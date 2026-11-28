@@ -279,14 +279,12 @@ func (s *Surface) stageAttachments(ctx context.Context, c authn.Caller, taskID s
 		name := dedupeName(base, used)
 		used[name] = true
 		rel := "inputs/attachments/" + name
-		_, err = s.d.Workspaces.AttachObject(ctx, c.Workspace.ID(), taskID, rel,
+		err = s.d.Workspaces.AttachObject(ctx, c.Workspace.ID(), taskID, rel,
 			sandboxapi.AttachSource{Key: ref, SHA256: head.SHA256, Size: head.Size, ContentType: contentType},
-			sandboxapi.WriteOptions{Owner: "task-attachment-upload-" + taskID})
+			sandboxapi.WriteOptions{})
 		switch {
 		case errors.Is(err, sandboxapi.ErrWorkspaceQuota):
 			return nil, httpx.HTTPError(http.StatusRequestEntityTooLarge, err.Error())
-		case errors.Is(err, sandboxapi.ErrWorkspaceConflict):
-			return nil, httpx.HTTPError(http.StatusConflict, err.Error())
 		case errors.Is(err, sandboxapi.ErrWorkspaceInvalid):
 			return nil, httpx.HTTPError(http.StatusUnprocessableEntity, err.Error())
 		case err != nil:

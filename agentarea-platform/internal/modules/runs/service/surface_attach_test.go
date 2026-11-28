@@ -20,13 +20,13 @@ type attachStore struct {
 	attached []string
 }
 
-func (f *attachStore) AttachObject(_ context.Context, _, taskID, path string, src sandboxapi.AttachSource, _ sandboxapi.WriteOptions) (sandboxapi.ManifestRef, error) {
+func (f *attachStore) AttachObject(_ context.Context, _, taskID, path string, src sandboxapi.AttachSource, _ sandboxapi.WriteOptions) error {
 	if f.files[taskID] == nil {
 		f.files[taskID] = map[string][]byte{}
 	}
 	f.files[taskID][path] = []byte(src.Key)
 	f.attached = append(f.attached, taskID+":"+path)
-	return sandboxapi.ManifestRef{}, nil
+	return nil
 }
 
 func (f *attachStore) Digest(_ context.Context, _, taskID, path string) (string, error) {

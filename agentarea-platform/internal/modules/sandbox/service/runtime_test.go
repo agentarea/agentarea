@@ -28,12 +28,8 @@ func TestTaskWorkspacePutGetImport(t *testing.T) {
 	f := newFixture(t, Deps{})
 	ctx := context.Background()
 	tw := f.svc.TaskWorkspace()
-	ref, err := tw.PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: "out/a.txt", Data: []byte("A")}}, api.WriteOptions{})
-	if err != nil {
+	if err := tw.PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: "out/a.txt", Data: []byte("A")}}, api.WriteOptions{}); err != nil {
 		t.Fatal(err)
-	}
-	if ref.Generation != 1 || !strings.HasPrefix(ref.ManifestURI, "s3://artifacts/workspaces/"+wsID+"/tasks/"+taskID+"/") {
-		t.Fatalf("ref = %+v", ref)
 	}
 	data, ct, err := tw.Get(ctx, wsID, taskID, "out/a.txt")
 	if err != nil || string(data) != "A" || ct != "text/plain" {
@@ -50,17 +46,13 @@ func TestTaskWorkspacePutGetImport(t *testing.T) {
 	}
 	f.put(t, "projects/p1/in.csv", "1,2")
 	f.put(t, "projects/p1/sub/x.txt", "x")
-	ref2, err := tw.ImportPrefix(ctx, wsID, taskID, "projects/p1", "inputs/project", api.WriteOptions{})
-	if err != nil {
+	if err := tw.ImportPrefix(ctx, wsID, taskID, "projects/p1", "inputs/project", api.WriteOptions{}); err != nil {
 		t.Fatal(err)
-	}
-	if ref2.Generation != 2 || ref2.BaseGeneration != 1 {
-		t.Fatalf("ref2 = %+v", ref2)
 	}
 	if data, _, err := tw.Get(ctx, wsID, taskID, "inputs/project/sub/x.txt"); err != nil || string(data) != "x" {
 		t.Fatalf("imported = %q %v", data, err)
 	}
-	if _, err := tw.PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: "../x", Data: []byte("x")}}, api.WriteOptions{}); !errors.Is(err, api.ErrWorkspaceInvalid) {
+	if err := tw.PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: "../x", Data: []byte("x")}}, api.WriteOptions{}); !errors.Is(err, api.ErrWorkspaceInvalid) {
 		t.Fatalf("traversal err = %v", err)
 	}
 	if _, _, err := tw.Get(ctx, wsID, "../t", "a"); !errors.Is(err, api.ErrWorkspaceInvalid) {
@@ -155,20 +147,13 @@ func TestBashRunsAndReadsOutputByReference(t *testing.T) {
 	m := &manager{}
 	f, _ := runtimeFixture(t, m)
 	ctx := context.Background()
-	ref, err := f.svc.TaskWorkspace().PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: ".agentarea/executions/e1/stdout.txt", Data: []byte("hi\n")}}, api.WriteOptions{})
-	if err != nil || ref.Generation != 1 {
-		t.Fatal(err)
-	}
-	key := "workspaces/" + wsID + "/tasks/" + taskID + "/objects/" + sha("hi\n")
+	key := f.execOutput(t, taskID, "hi\n")
 	info, err := f.store.Stat(ctx, key)
 	if err != nil {
 		t.Fatal(err)
 	}
 	stdoutRef := map[string]any{"relative_path": ".agentarea/executions/e1/stdout.txt", "object_uri": "s3://artifacts/" + key, "object_version_or_etag": info.ETag, "sha256": sha("hi\n"), "size": 3}
-	empty := "workspaces/" + wsID + "/tasks/" + taskID + "/objects/" + sha("")
-	if _, err := f.svc.TaskWorkspace().PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: ".agentarea/executions/e1/stderr.txt", Data: nil}}, api.WriteOptions{}); err != nil {
-		t.Fatal(err)
-	}
+	empty := f.execOutput(t, taskID, "")
 	einfo, _ := f.store.Stat(ctx, empty)
 	stderrRef := map[string]any{"relative_path": ".agentarea/executions/e1/stderr.txt", "object_uri": "s3://artifacts/" + empty, "object_version_or_etag": einfo.ETag, "sha256": sha(""), "size": 0}
 	m.handler = func(w http.ResponseWriter, r *http.Request) bool {

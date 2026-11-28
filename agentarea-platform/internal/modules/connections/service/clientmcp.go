@@ -557,7 +557,7 @@ func (b *clientBackend) CallTool(ctx context.Context, name string, args json.Raw
 			SkillName string `json:"skill_name"`
 		}
 		_ = json.Unmarshal(args, &in)
-		return textResult(b.activateSkill(in.SkillName), false), nil
+		return b.activateSkill(ctx, in.SkillName)
 	}
 	if name == DownloadURLTool && b.servesTaskFiles() {
 		if d := b.decide(name); !d.Allowed() {
@@ -606,15 +606,39 @@ func (b *clientBackend) CallTool(ctx context.Context, name string, args json.Raw
 	})
 }
 
-func (b *clientBackend) activateSkill(name string) string {
+// skillFileTTL is how long the download URLs activate_skill hands a client stay valid.
+const skillFileTTL = 15 * time.Minute
+
+// activateSkill is SKILL.md, and when the skill has other files, signed
+// downloads of its whole package: a client runs on its own disk, so it lays
+// the skill out there instead of reading it from a sandbox.
+func (b *clientBackend) activateSkill(ctx context.Context, name string) (mcpserve.Result, error) {
 	var names []string
 	for _, s := range b.skills {
-		if s.Name == name {
-			return `<skill_content name="` + name + `">` + "\n" + s.Content + "</skill_content>"
+		if s.Name != name {
+			names = append(names, s.Name)
+			continue
 		}
-		names = append(names, s.Name)
+		text := `<skill_content name="` + name + `">` + "\n" + s.Content + "</skill_content>"
+		files, err := b.s.d.ClientBundles.SkillFiles(ctx, b.c.Workspace, s.ID, skillFileTTL)
+		if err != nil {
+			return mcpserve.Result{}, fmt.Errorf("signing the files of skill %q: %w", name, err)
+		}
+		if len(files) > 1 {
+			text += "\n\n" + skillFilesNote(name, files)
+		}
+		return textResult(text, false), nil
 	}
-	return "Unknown skill '" + name + "'. Available: " + strings.Join(names, ", ")
+	return textResult("Unknown skill '"+name+"'. Available: "+strings.Join(names, ", "), false), nil
+}
+
+func skillFilesNote(name string, files []agentsapi.SkillFileURL) string {
+	lines := []string{fmt.Sprintf("This skill comes with %d files. Download them into a folder of their own, keeping these relative paths, "+
+		"before running its scripts (curl -fsSL -o <path> '<url>'); the links expire in %d minutes, so activate %s again for fresh ones:", len(files), int(skillFileTTL.Minutes()), name)}
+	for _, f := range files {
+		lines = append(lines, fmt.Sprintf("%s (%d bytes, sha256 %s)\n%s", f.Path, f.Size, f.SHA256, f.URL))
+	}
+	return strings.Join(lines, "\n\n")
 }
 
 // governed is _layered_call: the PDP judges the call, then judged passes it

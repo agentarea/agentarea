@@ -133,8 +133,8 @@ func (r RunInputs) snapshot(ctx context.Context, ws scope.Workspace, req api.Run
 		if ct == "" {
 			ct = defaultContentType
 		}
-		_, err = r.Workspace.PutFiles(ctx, ws.ID(), req.TaskID, []api.WorkspaceFile{{Path: target, Data: data, ContentType: ct}},
-			api.WriteOptions{Owner: "task-inputs-" + req.TaskID, Actor: userActor(req.UserID)})
+		err = r.Workspace.PutFiles(ctx, ws.ID(), req.TaskID, []api.WorkspaceFile{{Path: target, Data: data, ContentType: ct}},
+			api.WriteOptions{Actor: userActor(req.UserID)})
 		if err != nil {
 			return api.RunInput{}, unavailable(err)
 		}
@@ -212,8 +212,8 @@ func (r RunInputs) triggerEvent(ctx context.Context, ws scope.Workspace, req api
 		if content, err = eventDataJSON(req.TriggerEvent); err != nil {
 			return nil, refused("Trigger event data is not JSON: " + err.Error())
 		}
-		_, err = r.Workspace.PutFiles(ctx, ws.ID(), req.TaskID, []api.WorkspaceFile{{Path: target, Data: content, ContentType: triggerEventCT}},
-			api.WriteOptions{Owner: "task-inputs-" + req.TaskID, Actor: userActor(req.UserID)})
+		err = r.Workspace.PutFiles(ctx, ws.ID(), req.TaskID, []api.WorkspaceFile{{Path: target, Data: content, ContentType: triggerEventCT}},
+			api.WriteOptions{Actor: userActor(req.UserID)})
 	}
 	if err != nil {
 		return nil, err

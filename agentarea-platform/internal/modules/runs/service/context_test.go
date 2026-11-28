@@ -30,7 +30,7 @@ func (w *taskFiles) Get(_ context.Context, workspaceID, taskID, path string) ([]
 	return data, "application/json", nil
 }
 
-func (w *taskFiles) PutFiles(_ context.Context, workspaceID, taskID string, files []sandboxapi.WorkspaceFile, _ sandboxapi.WriteOptions) (sandboxapi.ManifestRef, error) {
+func (w *taskFiles) PutFiles(_ context.Context, workspaceID, taskID string, files []sandboxapi.WorkspaceFile, _ sandboxapi.WriteOptions) error {
 	if w.files == nil {
 		w.files, w.types = map[string][]byte{}, map[string]string{}
 	}
@@ -38,7 +38,7 @@ func (w *taskFiles) PutFiles(_ context.Context, workspaceID, taskID string, file
 		w.files[workspaceID+"/"+taskID+"/"+f.Path] = f.Data
 		w.types[workspaceID+"/"+taskID+"/"+f.Path] = f.ContentType
 	}
-	return sandboxapi.ManifestRef{}, nil
+	return nil
 }
 
 const triggerEventInput = "inputs/attachments/trigger-event.json"

@@ -22,24 +22,40 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/supervisor/runtimeinfo"
 )
 
+// testMount is what a fake provider serves: a mount and the full input
+// plan of its revision.
+type testMount struct {
+	WorkspaceID    string
+	TaskID         string
+	Root           string
+	Generation     int64
+	ManifestSHA256 string
+	RevisionSHA256 string
+	Hydration      workspace.Hydration
+}
+
 type fakeWorkspaceProvider struct {
-	mount         *sandboxworkspace.Mount
-	ensureCalls   int
-	additions     map[string][]workspace.Entry
-	additionCalls []string
+	mount       *testMount
+	ensureCalls int
+	changes     map[string][]workspace.Download
+	planCalls   []string
 }
 
 func (p *fakeWorkspaceProvider) Ensure(context.Context, string, string) (*sandboxworkspace.Mount, error) {
 	p.ensureCalls++
-	return p.mount, nil
+	return &sandboxworkspace.Mount{WorkspaceID: p.mount.WorkspaceID, TaskID: p.mount.TaskID, Root: p.mount.Root, RevisionSHA256: p.mount.RevisionSHA256}, nil
 }
 
-func (p *fakeWorkspaceProvider) HydrationAdditions(_ context.Context, _, _, fromRevision, toRevision string) ([]workspace.Entry, error) {
-	p.additionCalls = append(p.additionCalls, fromRevision+"->"+toRevision)
-	if entries, ok := p.additions[fromRevision+"->"+toRevision]; ok {
-		return entries, nil
+func (p *fakeWorkspaceProvider) Plan(_ context.Context, mount *sandboxworkspace.Mount, fromRevision string) (*sandboxworkspace.Plan, error) {
+	p.planCalls = append(p.planCalls, fromRevision+"->"+mount.RevisionSHA256)
+	if fromRevision == "" {
+		return sandboxworkspace.NewPlan(p.mount.Hydration.Downloads, nil), nil
 	}
-	return nil, fmt.Errorf("%w: hydration view %s is not an additive attachment change from %s", workspace.ErrWorkspaceConflict, toRevision, fromRevision)
+	downloads, ok := p.changes[fromRevision+"->"+mount.RevisionSHA256]
+	if !ok {
+		return nil, fmt.Errorf("no change recorded from %s to %s", fromRevision, mount.RevisionSHA256)
+	}
+	return sandboxworkspace.NewPlan(downloads, nil), nil
 }
 
 type fakeWorkspaceRuntime struct {
@@ -183,7 +199,7 @@ func (*fakeWorkspaceRuntime) RetireSandboxTask(context.Context, string, string, 
 
 func TestWorkspaceRuntimeStreamingReadHoldsDemandFenceUntilClose(t *testing.T) {
 	revision := strings.Repeat("a", 64)
-	provider := &fakeWorkspaceProvider{mount: &sandboxworkspace.Mount{
+	provider := &fakeWorkspaceProvider{mount: &testMount{
 		WorkspaceID: "workspace-1", TaskID: "task-1", Root: WorkspaceRoot,
 		RevisionSHA256: revision,
 		Hydration:      workspace.Hydration{RevisionSHA256: revision},
@@ -232,7 +248,7 @@ func TestWorkspaceRuntimeMaterializesInputsBeforeExecutionOnce(t *testing.T) {
 	}))
 	defer server.Close()
 
-	provider := &fakeWorkspaceProvider{mount: &sandboxworkspace.Mount{
+	provider := &fakeWorkspaceProvider{mount: &testMount{
 		WorkspaceID:    "workspace-1",
 		TaskID:         "task-1",
 		Root:           WorkspaceRoot,
@@ -294,7 +310,7 @@ func TestWorkspaceRuntimeRehydratesOnNextDemandAfterProviderSessionDisappears(t 
 		_, _ = response.Write(content)
 	}))
 	defer server.Close()
-	provider := &fakeWorkspaceProvider{mount: &sandboxworkspace.Mount{
+	provider := &fakeWorkspaceProvider{mount: &testMount{
 		WorkspaceID: "workspace-1", TaskID: "task-1", Root: WorkspaceRoot,
 		Generation: 1, ManifestSHA256: strings.Repeat("b", 64), RevisionSHA256: revision,
 		Hydration: workspace.Hydration{
@@ -340,7 +356,7 @@ func TestWorkspaceRuntimeWithManagerDoesNotReplaceMissingSessionWithinSameDemand
 	}))
 	defer server.Close()
 
-	workspaces := &fakeWorkspaceProvider{mount: &sandboxworkspace.Mount{
+	workspaces := &fakeWorkspaceProvider{mount: &testMount{
 		WorkspaceID: "workspace-1", TaskID: "task-1", Root: WorkspaceRoot,
 		Generation: 1, ManifestSHA256: strings.Repeat("b", 64), RevisionSHA256: revision,
 		Hydration: workspace.Hydration{
@@ -393,7 +409,7 @@ func TestWorkspaceRuntimeRejectsTamperedInputBeforeExecution(t *testing.T) {
 	}))
 	defer server.Close()
 
-	provider := &fakeWorkspaceProvider{mount: &sandboxworkspace.Mount{
+	provider := &fakeWorkspaceProvider{mount: &testMount{
 		WorkspaceID:    "workspace-1",
 		TaskID:         "task-1",
 		Root:           WorkspaceRoot,
@@ -426,7 +442,7 @@ func TestWorkspaceRuntimeRejectsTamperedInputBeforeExecution(t *testing.T) {
 }
 
 func TestWorkspaceRuntimeRejectsNonCanonicalInputPathFromProvider(t *testing.T) {
-	provider := &fakeWorkspaceProvider{mount: &sandboxworkspace.Mount{
+	provider := &fakeWorkspaceProvider{mount: &testMount{
 		WorkspaceID:    "workspace-1",
 		TaskID:         "task-1",
 		Root:           WorkspaceRoot,
@@ -460,7 +476,7 @@ func TestWorkspaceRuntimeRejectsNonCanonicalInputPathFromProvider(t *testing.T) 
 
 func TestWorkspaceRuntimeDoesNotRehydrateWhenOnlyContainingManifestChanges(t *testing.T) {
 	revisionSHA256 := strings.Repeat("d", 64)
-	provider := &fakeWorkspaceProvider{mount: &sandboxworkspace.Mount{
+	provider := &fakeWorkspaceProvider{mount: &testMount{
 		WorkspaceID:    "workspace-1",
 		TaskID:         "task-1",
 		Root:           WorkspaceRoot,
@@ -494,7 +510,7 @@ func TestWorkspaceRuntimeDoesNotRehydrateWhenOnlyContainingManifestChanges(t *te
 	}
 }
 
-func TestWorkspaceRuntimeRejectsInputRevisionChangeAfterMaterialization(t *testing.T) {
+func TestWorkspaceRuntimeBringsAChangedInputIntoTheLiveSandbox(t *testing.T) {
 	content := []byte("new input")
 	digest := sha256.Sum256(content)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
@@ -503,7 +519,7 @@ func TestWorkspaceRuntimeRejectsInputRevisionChangeAfterMaterialization(t *testi
 	defer server.Close()
 
 	initialManifestSHA256 := hex.EncodeToString(make([]byte, sha256.Size))
-	provider := &fakeWorkspaceProvider{mount: &sandboxworkspace.Mount{
+	provider := &fakeWorkspaceProvider{mount: &testMount{
 		WorkspaceID:    "workspace-1",
 		TaskID:         "task-1",
 		Root:           WorkspaceRoot,
@@ -525,24 +541,18 @@ func TestWorkspaceRuntimeRejectsInputRevisionChangeAfterMaterialization(t *testi
 		t.Fatal(err)
 	}
 
-	provider.mount.ManifestSHA256 = hex.EncodeToString(digest[:])
 	provider.mount.RevisionSHA256 = strings.Repeat("b", 64)
-	provider.mount.Hydration = workspace.Hydration{
-		Generation:     7,
-		ManifestSHA256: provider.mount.ManifestSHA256,
-		RevisionSHA256: provider.mount.RevisionSHA256,
-		Downloads: []workspace.Download{{
-			RelativePath: "inputs/new.txt",
-			URL:          server.URL,
-			SHA256:       hex.EncodeToString(digest[:]),
-			Size:         int64(len(content)),
-		}},
+	provider.changes = map[string][]workspace.Download{strings.Repeat("a", 64) + "->" + strings.Repeat("b", 64): {{
+		RelativePath: "inputs/new.txt",
+		URL:          server.URL,
+		SHA256:       hex.EncodeToString(digest[:]),
+		Size:         int64(len(content)),
+	}}}
+	if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err != nil {
+		t.Fatal(err)
 	}
-	if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err == nil || !strings.Contains(err.Error(), "input manifest changed") {
-		t.Fatalf("EnsureWorkspace() error = %v, want immutable input error", err)
-	}
-	if _, exists := dataPlane.files["inputs/new.txt"]; exists {
-		t.Fatal("changed input was materialized into an existing task workspace")
+	if got := string(dataPlane.files["inputs/new.txt"]); got != string(content) {
+		t.Fatalf("changed input on sandbox disk = %q", got)
 	}
 }
 
@@ -555,7 +565,7 @@ func TestWorkspaceRuntimeStreamsInputLargerThanLegacyInlineLimit(t *testing.T) {
 	}))
 	defer server.Close()
 
-	provider := &fakeWorkspaceProvider{mount: &sandboxworkspace.Mount{
+	provider := &fakeWorkspaceProvider{mount: &testMount{
 		WorkspaceID: "workspace-1", TaskID: "task-large", Root: WorkspaceRoot,
 		Generation: 1, ManifestSHA256: strings.Repeat("a", 64), RevisionSHA256: strings.Repeat("b", 64),
 		Hydration: workspace.Hydration{
@@ -586,11 +596,7 @@ func (f attachmentFixture) digest() string {
 	return hex.EncodeToString(digest[:])
 }
 
-func (f attachmentFixture) entry() workspace.Entry {
-	return workspace.Entry{RelativePath: f.path, SHA256: f.digest(), Size: int64(len(f.content)), Mode: 0o600}
-}
-
-func inputMount(t *testing.T, server *httptest.Server, revision string, inputs ...attachmentFixture) *sandboxworkspace.Mount {
+func inputMount(t *testing.T, server *httptest.Server, revision string, inputs ...attachmentFixture) *testMount {
 	t.Helper()
 	downloads := make([]workspace.Download, 0, len(inputs))
 	for _, input := range inputs {
@@ -599,7 +605,7 @@ func inputMount(t *testing.T, server *httptest.Server, revision string, inputs .
 			SHA256: input.digest(), Size: int64(len(input.content)), Mode: 0o600,
 		})
 	}
-	return &sandboxworkspace.Mount{
+	return &testMount{
 		WorkspaceID: "workspace-1", TaskID: "task-1", Root: WorkspaceRoot,
 		Generation: 1, ManifestSHA256: strings.Repeat("c", 64), RevisionSHA256: revision,
 		Hydration: workspace.Hydration{
@@ -627,7 +633,7 @@ func inputServer(t *testing.T, inputs ...attachmentFixture) *httptest.Server {
 	return server
 }
 
-func TestEnsureWorkspaceHydrated_AdditiveAttachmentsHydrateInPlace(t *testing.T) {
+func TestEnsureWorkspaceHydrated_NewInputsHydrateInPlace(t *testing.T) {
 	brief := attachmentFixture{path: "inputs/brief.txt", content: []byte("brief")}
 	added := attachmentFixture{path: "inputs/attachments/contract.pdf", content: []byte("%PDF follow-up")}
 	server := inputServer(t, brief, added)
@@ -643,7 +649,7 @@ func TestEnsureWorkspaceHydrated_AdditiveAttachmentsHydrateInPlace(t *testing.T)
 	}
 
 	workspaces.mount = inputMount(t, server, revisionY, brief, added)
-	workspaces.additions = map[string][]workspace.Entry{revisionX + "->" + revisionY: {added.entry()}}
+	workspaces.changes = map[string][]workspace.Download{revisionX + "->" + revisionY: {inputMount(t, server, revisionY, added).Hydration.Downloads[0]}}
 	if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err != nil {
 		t.Fatalf("EnsureWorkspace() after an added attachment error = %v", err)
 	}
@@ -662,64 +668,36 @@ func TestEnsureWorkspaceHydrated_AdditiveAttachmentsHydrateInPlace(t *testing.T)
 	if got := string(provider.files[WorkspaceRoot+"/"+added.path]); got != string(added.content) {
 		t.Fatalf("added attachment on sandbox disk = %q", got)
 	}
-	if fmt.Sprint(workspaces.additionCalls) != fmt.Sprint([]string{revisionX + "->" + revisionY}) {
-		t.Fatalf("addition lookups = %v, want one X->Y lookup and revision Y recorded", workspaces.additionCalls)
+	if fmt.Sprint(workspaces.planCalls) != fmt.Sprint([]string{"->" + revisionX, revisionX + "->" + revisionY}) {
+		t.Fatalf("plans = %v, want a full one and one X->Y with revision Y recorded", workspaces.planCalls)
 	}
 }
 
-func TestEnsureWorkspaceHydrated_NonAdditiveDiffStillRefused(t *testing.T) {
+func TestEnsureWorkspaceHydrated_AFailedPlanKeepsTheRecordedRevision(t *testing.T) {
 	brief := attachmentFixture{path: "inputs/brief.txt", content: []byte("brief")}
-	rewritten := attachmentFixture{path: "inputs/brief.txt", content: []byte("rewritten brief")}
-	outside := attachmentFixture{path: "inputs/extra.txt", content: []byte("extra")}
-	added := attachmentFixture{path: "inputs/attachments/contract.pdf", content: []byte("%PDF follow-up")}
-	forged := attachmentFixture{path: added.path, content: []byte("not what was downloaded")}
 	revisionX, revisionY := strings.Repeat("a", 64), strings.Repeat("b", 64)
-	cases := []struct {
-		name      string
-		inputs    []attachmentFixture
-		additions []workspace.Entry
-	}{
-		{name: "changed input refused by the data plane", inputs: []attachmentFixture{rewritten}},
-		{name: "path outside attachments", inputs: []attachmentFixture{brief, outside}, additions: []workspace.Entry{outside.entry()}},
-		{name: "nested attachment path", inputs: []attachmentFixture{brief, {path: "inputs/attachments/dir/c.pdf", content: []byte("c")}},
-			additions: []workspace.Entry{{RelativePath: "inputs/attachments/dir/c.pdf", SHA256: attachmentFixture{content: []byte("c")}.digest(), Size: 1}}},
-		{name: "addition absent from the hydration plan", inputs: []attachmentFixture{brief}, additions: []workspace.Entry{added.entry()}},
-		{name: "addition digest differs from the plan", inputs: []attachmentFixture{brief, added}, additions: []workspace.Entry{forged.entry()}},
+	initial := inputServer(t, brief)
+	workspaces := &fakeWorkspaceProvider{mount: inputMount(t, initial, revisionX, brief)}
+	manager, provider := newTestManager(t)
+	runtime, err := NewWorkspaceRuntime(manager, workspaces, http.DefaultTransport)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			initial := inputServer(t, brief)
-			next := inputServer(t, tc.inputs...)
-			workspaces := &fakeWorkspaceProvider{mount: inputMount(t, initial, revisionX, brief)}
-			manager, provider := newTestManager(t)
-			runtime, err := NewWorkspaceRuntime(manager, workspaces, http.DefaultTransport)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err != nil {
-				t.Fatal(err)
-			}
-
-			workspaces.mount = inputMount(t, next, revisionY, tc.inputs...)
-			if tc.additions != nil {
-				workspaces.additions = map[string][]workspace.Entry{revisionX + "->" + revisionY: tc.additions}
-			}
-			err = runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1")
-			want := fmt.Sprintf("live sandbox is hydrated from revision %s and cannot be mutated to %s", revisionX, revisionY)
-			if err == nil || !strings.HasPrefix(err.Error(), want) {
-				t.Fatalf("EnsureWorkspace() error = %v, want refusal %q", err, want)
-			}
-
-			workspaces.mount = inputMount(t, initial, revisionX, brief)
-			if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err != nil {
-				t.Fatalf("refusal moved the recorded revision: %v", err)
-			}
-			provider.mu.Lock()
-			defer provider.mu.Unlock()
-			if provider.puts != 1 {
-				t.Fatalf("uploads = %d, want only the original hydration", provider.puts)
-			}
-		})
+	if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err != nil {
+		t.Fatal(err)
+	}
+	workspaces.mount = inputMount(t, initial, revisionY, brief)
+	if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err == nil {
+		t.Fatal("a plan that failed was taken as hydrated")
+	}
+	workspaces.mount = inputMount(t, initial, revisionX, brief)
+	if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err != nil {
+		t.Fatalf("the failure moved the recorded revision: %v", err)
+	}
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
+	if provider.puts != 1 {
+		t.Fatalf("uploads = %d, want only the original hydration", provider.puts)
 	}
 }
 
@@ -727,7 +705,7 @@ func TestEnsureWorkspaceHydrated_NonAdditiveDiffStillRefused(t *testing.T) {
 // ensured the sandbox is live sees an empty workspace there, not an expired one.
 func TestWorkspaceRuntimeEnsuredReadOfAnUnwrittenWorkspaceIsEmpty(t *testing.T) {
 	revision := strings.Repeat("a", 64)
-	provider := &fakeWorkspaceProvider{mount: &sandboxworkspace.Mount{
+	provider := &fakeWorkspaceProvider{mount: &testMount{
 		WorkspaceID: "workspace-1", TaskID: "task-1", Root: WorkspaceRoot,
 		RevisionSHA256: revision,
 		Hydration:      workspace.Hydration{RevisionSHA256: revision},

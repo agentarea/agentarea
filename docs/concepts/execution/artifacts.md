@@ -1,20 +1,19 @@
 ---
 title: Artifacts
 type: concept
-description: "How files an agent produces become durable — content-addressed objects, an immutable manifest per generation."
+description: "How files an agent produces become durable — one verified object per artifact, keyed by path and digest."
 prerequisites:
   - /concepts/execution/tasks
 related:
   - /concepts/execution/events
   - /concepts/execution/durable-execution
   - /concepts/sandbox/the-file-model
-last_updated: 2026-07-29
+last_updated: 2026-11-28
 ---
 
 An artifact is a file the task produced that outlives the sandbox that produced
-it. Artifacts live in S3-compatible object storage, addressed by the SHA-256 of
-their contents, and are named through a manifest that maps ordinary relative
-paths onto those objects.
+it. Artifacts live in S3-compatible object storage, one object per artifact,
+identified by the path the agent wrote and the SHA-256 of the contents.
 
 ## The problem
 
@@ -33,7 +32,7 @@ storage URL that leaks past workspace scoping.
 
 ## How AgentArea approaches it
 
-Two stores exist, and they are not the same thing.
+Three stores exist, and they are not the same thing.
 
 **`ArtifactService`** is a workspace-scoped object store keyed by path:
 `workspaces/{workspace_id}/{path}`. Callers pass the plain path and the service
@@ -42,124 +41,95 @@ different `workspace_id`. Writes record a `sha256` in user metadata and set the
 S3-native `ChecksumSHA256`. This backs project files and general workspace
 storage.
 
-**`S3WorkspaceRepository`** is the task workspace, and this is the
-content-addressed one. Everything below describes it.
+**Task files** are the files a task works with: its inputs, attachments, long
+tool outputs and anything the agent saved with the file tool. The
+[file model](/concepts/sandbox/the-file-model) describes them.
 
-### Content-addressed bodies
+**Published artifacts** are what the task delivers. They are separate from the
+task files, and everything below describes them.
 
-A file body is written to `workspaces/{ws}/tasks/{task}/objects/{sha256}` with
-`IfNoneMatch: *`. The key is the digest of the content, so the object is
-immutable by construction. If the key already exists, the write is not a
-conflict — it is the same bytes, and the existing object's size and digest are
-checked to confirm that. A genuine mismatch raises `WorkspaceConflictError`
-rather than overwriting.
+### One object per artifact
 
-### Naming through a manifest
+An artifact is stored at
 
-A manifest is a JSON document listing entries:
-
-```json
-{
-  "relative_path": "reports/summary.md",
-  "object_uri": "s3://artifacts/workspaces/ws1/tasks/t1/objects/9f86d0...",
-  "object_version_or_etag": "\"a1b2c3\"",
-  "sha256": "9f86d0...",
-  "size": 1284,
-  "content_type": "text/markdown",
-  "mode": 420,
-  "deleted": false
-}
+```text
+workspaces/{workspace_id}/tasks/{task_id}/artifacts/{artifact_id}/{name}
 ```
 
-The manifest is itself immutable, stored at
-`manifests/{generation}-{sha256}.json`. Paths are canonical POSIX relative
-paths; anything absolute, containing `..`, or non-canonical is rejected before
-it reaches storage.
+`artifact_id` is `art_` followed by 32 hex characters of the SHA-256 of the
+source path and the content digest. The same file at the same path always gets
+the same ID, so publishing it again is a no-op: the repository sees the
+artifact already stored, checks its size and recorded digest, and returns it.
+The same path with different content is a different artifact.
 
-### Generations and compare-and-swap
+The body is written with a `sha256` in object metadata and the S3
+`ChecksumSHA256`, so the object store refuses a body corrupted in transit. The
+source path is kept in metadata as well, and every list and read re-derives
+the ID from path and digest and refuses an object whose key disagrees.
 
-Every commit produces a new generation. The manifest records its own
-`generation`, the `base_generation` it was derived from, and a `fencing_token`
-from the writer's lease. A small `current.json` pointer names the live
-generation and is advanced with `IfMatch` on its ETag.
-
-That gives three independent rejections instead of a last-write-wins clobber:
-
-- a stale `base_generation` fails the caller's explicit expectation check,
-- a stale lease fails the fencing-token assertion at commit time,
-- a concurrent pointer advance fails the compare-and-swap.
-
-Two sandbox executions racing on the same task therefore produce one committed
-generation and one rejected commit, not a silently merged workspace.
-
-Readers verify what they load. `_entries_for_ref` re-hashes the manifest body
-against the reference's `manifest_sha256` and re-checks its identity tuple
-before trusting a single entry.
+An S3 object appears whole or not at all. A listed artifact is therefore a
+complete one; there is no half-published state to filter out.
 
 ### How artifacts get produced
 
-Three paths write into the task workspace, and all three go through the same
-repository:
+Two paths publish, and both go through the same repository:
 
-- **Copy-out from the sandbox.** When the shell tool returns, it copies each
-  reported artifact out of the ephemeral sandbox into the durable workspace
-  synchronously, before the tool result reaches the model — copy before claim, so
-  the agent cannot assert success over a file that was never persisted. The
-  bytes are re-hashed on read and a mismatch against the digest the executor
-  reported is refused, so a swap in the live workspace between report and read
-  cannot commit content the executor never saw.
-- **Task attachments.** A client uploads to a staging key with a presigned PUT
-  whose signature binds `ChecksumSHA256`, so the object store rejects a body
-  that does not hash to the declared digest. The API then calls `attach_object`,
-  which verifies the staged object's identity and issues a server-side
-  `CopyObject` into the task's `objects/{sha256}` slot. The bytes never transit
-  the API process.
-- **Skill materialization and project inputs.** `put_files` commits a batch as
-  one generation; `import_workspace_prefix` streams a trusted project prefix in
-  one object at a time through a bounded spool, so neither the worker nor a
-  sandbox request ever holds the whole project.
+- **From the live sandbox at completion.** Before a task completes, every path
+  it declared as a deliverable is published, together with every file it
+  delivers by placement: a non-hidden file at the top of the working directory
+  (`report.pdf`) or any file under `outputs/`. Other folders — downloads, a
+  cloned repository, `inputs/` — stay task files. The sandbox manager reads
+  each file from the live sandbox, spools it to a temporary file while hashing
+  it, and refuses a body whose length differs from the size it was told.
+- **From a runner.** A file a runner produced outside any sandbox is uploaded
+  as the task's artifact at a path, through the same publication call.
+
+### Quota is counted from what is stored
+
+Before a new artifact is written, the repository lists the task's artifacts
+and adds their sizes. A publication that would exceed the count or the total
+bytes is refused with `artifact_quota_exceeded`. There is no separate counter
+to update, so there is nothing that can drift from the bucket.
 
 ### How artifacts get retrieved
 
 ```http
 GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/artifacts
-GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/artifacts/files/{artifact_path}
+GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/artifacts/files/{artifact_id}
 ```
 
-The list endpoint returns entries under the public path
-`tasks/{task_id}/workspace/{relative_path}`, each with an AgentArea download URL
-— not an object-store URL. The download endpoint verifies the task belongs to
-the agent and the caller's workspace, then streams the object through the API.
+The list endpoint returns each artifact's `id`, `path`, `name`, `size`,
+`content_type`, `sha256`, `created_at` and an AgentArea `download_url`, newest
+first — not an object-store URL. The download endpoint verifies the task
+belongs to the agent and the caller's workspace, then streams the object
+through the API.
 
-`ArtifactService.stream` verifies before it yields: it reads the whole body into
-a bounded spool, hashes it, and compares against the stored digest. If the
-digest is missing or the content does not match, it raises
-`ArtifactIntegrityError` and no bytes are returned.
+The stream is verified as it is read. Identity and metadata are checked before
+the first byte; size and SHA-256 are checked when the reader reaches the end,
+and a mismatch fails the read there.
 
 ### The completion gate
 
 The artifact validator that gates task completion is deliberately narrow. It
 returns identity-only evidence — path, validator, `sha256`, `size` — and issues
-with stable codes. It answers "does this file exist and is this its digest",
+with stable codes. It answers "was this file published and is this its digest",
 not "is this a valid PDF". Deciding whether the content is *right* belongs to
 the task's own success criteria, not to the storage layer.
 
 ## Why not address artifacts only by digest
 
-A pure content-addressed store has no names and no ordering. `9f86d0...` is not
-something an agent can reference in its next tool call or a user can find in a
-list. The manifest is the naming layer, and separating it from the bodies is
-what makes both properties available at once: bodies are immutable and
-deduplicated within the task, while names are mutable and versioned.
+A pure content-addressed store has no names. `9f86d0...` is not something a
+user can find in a list. Deriving the ID from path and digest keeps both: the
+artifact carries the name the agent gave it, and a given ID can only ever hold
+one body.
 
-## Why not mutable paths with last-write-wins
+## Why not one mutable object per path
 
-The simple design writes `tasks/{task}/workspace/report.md` directly and lets
-the newest write win. It fails the moment two executions touch the same task —
-which is the normal case for a retried activity or a re-provisioned sandbox.
-The corruption is silent: no error, only a file whose contents came from
-whichever call finished second. The lease plus fencing token plus CAS pointer
-converts that into a rejected commit, which is loud.
+Writing `artifacts/report.md` and letting the newest write win would make a
+download of "the report" return whichever publication finished last, with no
+error. Keying by path and digest turns two different reports into two
+artifacts, each verifiable on its own, and makes a retried publication of the
+same bytes idempotent rather than a second write.
 
 ## Why not hand out presigned download URLs
 
@@ -167,33 +137,31 @@ A presigned URL is a bearer token for an object-store key. It leaks the bucket
 layout, bypasses AgentArea's workspace check and audit trail, and cannot be
 revoked before expiry. Streaming through the API costs bandwidth through the
 platform and buys authorization, audit, and a stable URL that survives a storage
-migration. Presigned URLs are still used for *upload*, where the checksum
-binding makes the object store itself the verifier.
+migration. Presigned URLs are still used inside the platform — a sandbox
+downloads its inputs with presigned GETs and verifies each body against its
+recorded digest.
 
 ## Limits
 
-- **Deduplication is per task.** `objects/{sha256}` sits under the task prefix,
-  so identical bytes in two tasks are stored twice.
-- **A rejected commit can leave an orphan.** The total-bytes quota is checked at
-  commit, after the body has already been uploaded or copied. An attach or a
-  `put_files` that pushes the workspace over quota leaves an unreferenced blob
-  behind.
-- **Nothing garbage-collects old generations.** Superseded manifests and the
-  objects only they referenced stay in the bucket.
-- **Caps are hard, and there are four.** 10,000 files and 2 GiB total per task
-  workspace, 1 GiB per file at the repository (`sandboxRuntime.workspace.maxFileBytes`); the shell tool's copy-out
-  applies its own tighter caps of 16 MiB per artifact and 1 GiB of durable bytes
-  per task, and refuses the copy rather than truncating.
-- **Only the task workspace is downloadable through the task API.** The artifact
-  endpoints serve `tasks/{task_id}/workspace/...` and 404 on anything else.
-- **Verification is complete-before-first-byte.** `stream` buffers and hashes the
-  entire object before yielding, spooling to disk past 8 MiB. Time to first byte
-  scales with object size.
-- **Provenance is best-effort.** A failed artifact-event write is logged and the
-  file operation still succeeds, so the audit trail can be incomplete where
-  storage succeeded.
-- **The lease is time-based.** It defaults to 3600 seconds. A writer that stalls
-  past its lease loses the fencing-token assertion at commit and must retry.
+- **The quota is not atomic.** It is counted from a listing taken before the
+  write. Two publications for the same task that run at once can both pass the
+  count limit, and the task ends with one more artifact than the limit allows.
+- **Caps are hard, and there are three.** Per artifact, count per task, and
+  total bytes per task, from `AGENTAREA_SANDBOX_MAX_FILE_SIZE`,
+  `AGENTAREA_SANDBOX_MAX_FILES` and `AGENTAREA_SANDBOX_MAX_TOTAL_SIZE` (chart
+  defaults: 1 GiB, 10,000, 2 GiB). An over-quota publication is refused, not
+  truncated.
+- **Publication needs the live sandbox.** A deliverable is read from the
+  sandbox at completion. If the sandbox has already been reclaimed, only a file
+  published earlier counts; anything else fails the gate as `artifact_missing`.
+- **A republished path keeps both versions.** Changed content at the same path
+  is a new artifact; the earlier one stays listed and counts toward the quota.
+- **Verification of a download finishes at the last byte.** A corrupted body
+  fails at the end of the stream, after the client has received the bytes
+  before it. A client must treat a stream that ends in an error as failed.
+- **Provenance is best-effort.** A task-file write records an artifact event; if
+  that event write fails it is logged and the file operation still succeeds, so
+  the audit trail can be incomplete where storage succeeded.
 
 ## Related
 

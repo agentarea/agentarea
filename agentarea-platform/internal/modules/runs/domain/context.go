@@ -347,7 +347,7 @@ func filesNote(directory string, paths []string) string {
 	if len(paths) > len(shown) {
 		lines = append(lines, fmt.Sprintf("- ... and %d more", len(paths)-len(shown)))
 	}
-	return fmt.Sprintf("This skill's files are in %s/ in your sandbox:\n%s\nRun them with the shell tool, e.g. bash(\"python %s/<script>\").", directory, strings.Join(lines, "\n"), directory)
+	return fmt.Sprintf("This skill's files are at %s/:\n%s\nRead them with read_file. With a shell they are on disk there too, so run its scripts in place, e.g. bash(\"python %s/<script>\").", directory, strings.Join(lines, "\n"), directory)
 }
 
 // SkillEntry is skill_entry: the activated skill's log entry within
@@ -355,7 +355,7 @@ func filesNote(directory string, paths []string) string {
 func SkillEntry(name, body string, maxTokens int, directory string, paths []string, pointer string) (string, bool) {
 	notes := []string{""}
 	if directory != "" {
-		notes = []string{filesNote(directory, paths), fmt.Sprintf("This skill's files are in %s/ in your sandbox.", directory), ""}
+		notes = []string{filesNote(directory, paths), fmt.Sprintf("This skill's files are at %s/.", directory), ""}
 	}
 	withNote := func(content, note string) string {
 		if note == "" {

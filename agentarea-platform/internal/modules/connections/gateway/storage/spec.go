@@ -1,6 +1,8 @@
 // Package storage serves MCP instances a small object store: one prefix per
 // instance under its workspace, written only through conditional requests so
-// any number of stateless processes can share it without lost updates.
+// any number of stateless processes can share it without lost updates. The
+// precondition is checked in Postgres; the object store holds immutable
+// bodies, so any S3-compatible store serves, with or without conditional writes.
 //
 // An instance whose spec opts in with "storage": {"enabled": true} reaches it
 // at {MCP_MANAGER_URL}/mcp/{MCP_INSTANCE_ID}/storage with the bearer token
@@ -33,37 +35,21 @@ const (
 	EnvStorageToken = "MCP_STORAGE_TOKEN"
 )
 
-// ConditionalWrites is who enforces a write's precondition.
-type ConditionalWrites string
-
-const (
-	// NativeConditionalWrites hands the precondition to the object store,
-	// which checks it atomically with the write.
-	NativeConditionalWrites ConditionalWrites = "native"
-	// EmulatedConditionalWrites checks it here, under a per-object lock, for a
-	// store that refuses or ignores conditional writes (an S3-compatible store without conditional writes). Safe only
-	// with a single writer process.
-	EmulatedConditionalWrites ConditionalWrites = "emulated"
-)
-
 // Config is the storage API's environment.
 type Config struct {
 	// ManagerURL is the MCP role as workload containers reach it; empty
 	// refuses every instance that opts in.
 	ManagerURL string
-	Writes     ConditionalWrites
 }
 
-// LoadConfig reads AGENTAREA_MCP_STORAGE_URL and AGENTAREA_S3_CONDITIONAL_WRITES.
+// LoadConfig reads AGENTAREA_MCP_STORAGE_URL.
 func LoadConfig(l *config.Loader) Config {
 	raw, _ := l.OptionalEnv("AGENTAREA_MCP_STORAGE_URL")
 	managerURL, err := ParseManagerURL(raw)
 	if err != nil {
 		l.Fail("AGENTAREA_MCP_STORAGE_URL", err)
 	}
-	writes := l.OneOfEnv("AGENTAREA_S3_CONDITIONAL_WRITES", string(NativeConditionalWrites),
-		string(NativeConditionalWrites), string(EmulatedConditionalWrites))
-	return Config{ManagerURL: managerURL, Writes: ConditionalWrites(writes)}
+	return Config{ManagerURL: managerURL}
 }
 
 // Enabled reports whether a json_spec opts into storage. The only accepted

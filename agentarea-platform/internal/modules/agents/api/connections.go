@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 )
@@ -70,4 +71,13 @@ type ClientBundles interface {
 	// Bundle is the client's attachments in ws, read as userID; false when ws
 	// has no such client.
 	Bundle(ctx context.Context, ws scope.Workspace, userID, clientID string) (ClientBundle, bool, error)
+	// SkillFiles signs downloads of every file of the skill's package, valid
+	// for ttl, so a client with its own disk can lay the skill out there.
+	SkillFiles(ctx context.Context, ws scope.Workspace, skillID string, ttl time.Duration) ([]SkillFileURL, error)
+}
+
+// SkillFileURL is a signed download of one file of a skill's package.
+type SkillFileURL struct {
+	Path, URL, SHA256 string
+	Size              int64
 }

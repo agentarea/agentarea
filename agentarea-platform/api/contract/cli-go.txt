@@ -17,3 +17,5 @@ validate = agentarea-api validate, agentarea-worker validate
 skills = agentarea-api skills move-bodies-to-packages, agentarea-api skills move-own-copies-to-packages, agentarea-api skills delete-moved-own-copies, agentarea-api skills repin-catalog-installs, agentarea-api skills refresh-stub-installs
 operator = - the process of agentarea-operator (kopf run handler.py)
 declare = - the operator's reconcile, once, from manifests instead of a cluster
+task-files = - moves tasks from the manifest layout to one object per file (ADR-0062); no Python counterpart
+mcp-storage = - indexes MCP app storage objects written before their versions moved to Postgres (ADR-0062); no Python counterpart

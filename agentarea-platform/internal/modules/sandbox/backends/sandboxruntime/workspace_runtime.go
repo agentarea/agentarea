@@ -299,57 +299,22 @@ func (r *WorkspaceRuntime) EnsureWorkspace(ctx context.Context, workspaceID, tas
 	if mount == nil || mount.WorkspaceID != workspaceID || mount.TaskID != taskID || mount.Root != WorkspaceRoot {
 		return fmt.Errorf("workspace provider returned an invalid mount identity")
 	}
-	if mount.Generation != mount.Hydration.Generation ||
-		mount.ManifestSHA256 != mount.Hydration.ManifestSHA256 ||
-		mount.RevisionSHA256 != mount.Hydration.RevisionSHA256 {
-		return fmt.Errorf("workspace provider returned inconsistent manifest identity")
-	}
-	if mount.Generation < 0 ||
-		(mount.Generation == 0 && (mount.ManifestSHA256 != "" || len(mount.Hydration.Downloads) != 0)) ||
-		(mount.Generation > 0 && !validSHA256(mount.ManifestSHA256)) {
-		return fmt.Errorf("workspace provider returned an invalid manifest checksum")
-	}
 	if !validSHA256(mount.RevisionSHA256) {
-		return fmt.Errorf("workspace provider returned an invalid hydration revision")
+		return fmt.Errorf("workspace provider returned an invalid input revision")
+	}
+	bring := func(hydrationCtx context.Context, fromRevision string) error {
+		plan, err := r.workspaces.Plan(hydrationCtx, mount, fromRevision)
+		if err != nil {
+			return err
+		}
+		if err := r.materializeInputs(hydrationCtx, workspaceID, taskID, plan.Downloads); err != nil {
+			return err
+		}
+		return plan.Done(hydrationCtx)
 	}
 	return r.base.EnsureWorkspaceHydrated(ctx, workspaceID, taskID, mount.RevisionSHA256, func(hydrationCtx context.Context) error {
-		return r.materializeInputs(hydrationCtx, workspaceID, taskID, mount.Hydration.Downloads)
-	}, func(hydrationCtx context.Context, fromRevision string) error {
-		return r.materializeAddedAttachments(hydrationCtx, workspaceID, taskID, fromRevision, mount)
-	})
-}
-
-// materializeAddedAttachments brings a live binding from fromRevision to the
-// mount's revision by copying in only the attachment files the data plane
-// proves were added. Each one must match the signed hydration plan exactly.
-func (r *WorkspaceRuntime) materializeAddedAttachments(
-	ctx context.Context,
-	workspaceID, taskID, fromRevision string,
-	mount *sandboxworkspace.Mount,
-) error {
-	additions, err := r.workspaces.HydrationAdditions(ctx, workspaceID, taskID, fromRevision, mount.RevisionSHA256)
-	if err != nil {
-		return err
-	}
-	if len(additions) == 0 {
-		return fmt.Errorf("workspace provider reported no added inputs between distinct revisions")
-	}
-	planned := make(map[string]workspace.Download, len(mount.Hydration.Downloads))
-	for _, download := range mount.Hydration.Downloads {
-		planned[download.RelativePath] = download
-	}
-	downloads := make([]workspace.Download, 0, len(additions))
-	for _, entry := range additions {
-		if !workspace.IsAddableInputPath(entry.RelativePath) {
-			return fmt.Errorf("workspace provider attempted to add input %q, which is not an attachment, a skill file or a tool output", entry.RelativePath)
-		}
-		download, ok := planned[entry.RelativePath]
-		if !ok || download.SHA256 != entry.SHA256 || download.Size != entry.Size || download.Mode != entry.Mode {
-			return fmt.Errorf("added input %q does not match the hydration plan", entry.RelativePath)
-		}
-		downloads = append(downloads, download)
-	}
-	return r.materializeInputs(ctx, workspaceID, taskID, downloads)
+		return bring(hydrationCtx, "")
+	}, bring)
 }
 
 func (r *WorkspaceRuntime) materializeInputs(ctx context.Context, workspaceID, taskID string, downloads []workspace.Download) error {

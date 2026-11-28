@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
-	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
 // SkillActivation asks for a skill's entry at the seq and event id the workflow reserved.
@@ -78,15 +78,14 @@ func (s *Service) activateSkill(ctx context.Context, p Principal, ws scope.Works
 	case err != nil:
 		return SkillActivated{}, s.skillFailure(name, err)
 	}
-	directory, paths, err := s.putSkillFiles(ctx, p, in)
+	directory, paths, err := s.referenceSkill(ctx, p, in)
 	if err != nil {
-		s.d.Log.WarnContext(ctx, "could not put the skill's files in the sandbox", "skill", name, "error", err)
-		directory, paths = "", nil
+		return SkillActivated{}, s.skillFailure(name, err)
 	}
 	kept := domain.ToolOutputPath(in.ToolCallID, body)
 	pointer := fmt.Sprintf("Read it with read_file(\"%s\"), or search it with read_file(\"%s\", grep=\"pattern\").", kept, kept)
 	if directory != "" {
-		pointer = fmt.Sprintf("Read it in full from %s/SKILL.md with the shell tool, e.g. bash(\"cat %s/SKILL.md\").", directory, directory)
+		pointer = fmt.Sprintf("Read it in full with read_file(\"%s/SKILL.md\").", directory)
 	}
 	content, summarized := domain.SkillEntry(name, body, in.MaxTokens, directory, paths, pointer)
 	if summarized && directory == "" {
@@ -134,36 +133,29 @@ func (s *Service) skillFailure(name string, err error) error {
 	return nonRetryable("SkillActivationFailed", fmt.Sprintf("Skill '%s' could not be activated: %v", name, err), err)
 }
 
-// putSkillFiles copies the skill's package into the task workspace under its
-// directory (files.py _put_skill_files); the paths are the workspace's.
-func (s *Service) putSkillFiles(ctx context.Context, p Principal, in SkillActivation) (string, []string, error) {
+// referenceSkill shows the skill's package at its directory under
+// inputs/skills by reference: the task records which package, pinned to the
+// version activated, and nothing is copied. Without a task workspace the
+// skill has only its SKILL.md.
+func (s *Service) referenceSkill(ctx context.Context, p Principal, in SkillActivation) (string, []string, error) {
 	if s.d.Workspace == nil {
-		return "", nil, errors.New("putting a skill's files needs the task workspace")
+		return "", nil, nil
 	}
 	if p.WorkspaceID == "" || in.TaskID == "" {
-		return "", nil, errors.New("workspace_id and task_id are required for skill materialization")
+		return "", nil, errors.New("workspace_id and task_id are required to activate a skill")
 	}
-	pkg, err := s.d.Skills.Files(ctx, p, in.Skill)
+	pkg, err := s.d.Skills.Package(ctx, p, in.Skill)
 	if err != nil {
 		return "", nil, err
 	}
-	files := make([]domain.SkillFile, len(pkg))
-	for i, f := range pkg {
-		files[i] = domain.SkillFile(f)
+	directory := domain.SkillWorkspaceDir(in.Skill.Name, in.Skill.ID)
+	dir := strings.TrimPrefix(directory, domain.SkillsRoot+"/")
+	if err := s.d.Workspace.ReferenceSkill(ctx, p.WorkspaceID, firstOf(in.FilesTaskID, in.TaskID), dir, pkg); err != nil {
+		return "", nil, &UnreachableError{Service: "Task workspace", Err: err}
 	}
-	laid, err := domain.SkillWorkspaceFiles(in.Skill.Name, in.Skill.ID, files)
-	if err != nil {
-		return "", nil, err
+	paths := make([]string, len(pkg.Files))
+	for i, f := range pkg.Files {
+		paths[i] = directory + "/" + f.Path
 	}
-	put := make([]sandboxapi.WorkspaceFile, len(laid))
-	paths := make([]string, len(laid))
-	for i, f := range laid {
-		put[i] = sandboxapi.WorkspaceFile{Path: f.Path, Data: f.Data}
-		paths[i] = f.Path
-	}
-	opts := sandboxapi.WriteOptions{Owner: in.WorkflowID, Actor: agentActor(p, in.TaskID)}
-	if _, err := s.d.Workspace.PutFiles(ctx, p.WorkspaceID, firstOf(in.FilesTaskID, in.TaskID), put, opts); err != nil {
-		return "", nil, err
-	}
-	return domain.SkillWorkspaceDir(in.Skill.Name, in.Skill.ID), paths, nil
+	return directory, paths, nil
 }
