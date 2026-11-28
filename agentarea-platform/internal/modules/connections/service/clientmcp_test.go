@@ -228,7 +228,8 @@ func TestClientEndpointActivatesSkills(t *testing.T) {
 	}
 	text := out.(mcpserve.Result).Content[0].Text
 	for _, want := range []string{"<skill_content name=\"smeta\">\nRun calc.</skill_content>", "comes with 2 files",
-		"scripts/calc.py (8 bytes, sha256 " + strings.Repeat("b", 64) + ")\nhttps://s3.test/s2/scripts/calc.py?ttl=15m0s"} {
+		"- scripts/calc.py (8 bytes, sha256 " + strings.Repeat("b", 64) + ")",
+		"mkdir -p scripts && \\\ncurl -fsSL -o 'SKILL.md' 'https://s3.test/s2/SKILL.md' && \\\ncurl -fsSL -o 'scripts/calc.py' 'https://s3.test/s2/scripts/calc.py?ttl=15m0s'"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("a skill with files lacks %q:\n%s", want, text)
 		}

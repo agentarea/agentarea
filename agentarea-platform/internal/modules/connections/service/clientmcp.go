@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -633,13 +635,26 @@ func (b *clientBackend) activateSkill(ctx context.Context, name string) (mcpserv
 }
 
 func skillFilesNote(name string, files []agentsapi.SkillFileURL) string {
-	lines := []string{fmt.Sprintf("This skill comes with %d files. Download them into a folder of their own, keeping these relative paths, "+
-		"before running its scripts (curl -fsSL -o <path> '<url>'); the links expire in %d minutes, so activate %s again for fresh ones:", len(files), int(skillFileTTL.Minutes()), name)}
+	dirs := map[string]bool{}
+	var fetch []string
+	listing := make([]string, 0, len(files))
 	for _, f := range files {
-		lines = append(lines, fmt.Sprintf("%s (%d bytes, sha256 %s)\n%s", f.Path, f.Size, f.SHA256, f.URL))
+		if d := path.Dir(f.Path); d != "." && !dirs[d] {
+			dirs[d] = true
+		}
+		fetch = append(fetch, fmt.Sprintf("curl -fsSL -o %s %s", shellQuote(f.Path), shellQuote(f.URL)))
+		listing = append(listing, fmt.Sprintf("- %s (%d bytes, sha256 %s)", f.Path, f.Size, f.SHA256))
 	}
-	return strings.Join(lines, "\n\n")
+	mkdir := ""
+	if len(dirs) > 0 {
+		mkdir = "mkdir -p " + strings.Join(slices.Sorted(maps.Keys(dirs)), " ") + " && \\\n"
+	}
+	return fmt.Sprintf("This skill comes with %d files:\n%s\n\nLay them out in a folder of their own before running its scripts. "+
+		"Run this from that folder as it is; the links expire in %d minutes, so activate %s again for fresh ones:\n\n%s%s",
+		len(files), strings.Join(listing, "\n"), int(skillFileTTL.Minutes()), name, mkdir, strings.Join(fetch, " && \\\n"))
 }
+
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // governed is _layered_call: the PDP judges the call, then judged passes it
 // through its approval or runs' layer before it runs.
