@@ -814,7 +814,7 @@ func (p *OpenSandboxProvider) PutFile(ctx context.Context, session *Session, tra
 	if err := p.verifyOpenSandboxUpload(ctx, sandbox, tempPath, transfer); err != nil {
 		return p.cleanupOpenSandboxStaging(tempPath, sandbox, err)
 	}
-	if err := sandbox.MoveFiles(ctx, opensandbox.MoveRequest{{Src: tempPath, Dest: transfer.Path}}); err != nil {
+	if err := commitOpenSandboxFile(ctx, sandbox, tempPath, transfer.Path); err != nil {
 		return p.cleanupOpenSandboxStaging(
 			tempPath,
 			sandbox,
@@ -822,6 +822,34 @@ func (p *OpenSandboxProvider) PutFile(ctx context.Context, session *Session, tra
 		)
 	}
 	return nil
+}
+
+// openSandboxFiles is the part of the sandbox's file API a commit uses.
+type openSandboxFiles interface {
+	GetFileInfo(ctx context.Context, path string) (map[string]opensandbox.FileInfo, error)
+	DeleteFiles(ctx context.Context, paths []string) error
+	MoveFiles(ctx context.Context, req opensandbox.MoveRequest) error
+}
+
+// commitOpenSandboxFile moves the staged file to dest. OpenSandbox refuses to
+// move onto an existing path, and a put replaces what is there, so a file
+// already at dest is deleted first.
+func commitOpenSandboxFile(ctx context.Context, sandbox openSandboxFiles, tempPath, dest string) error {
+	info, err := sandbox.GetFileInfo(ctx, dest)
+	var apiErr *opensandbox.APIError
+	switch {
+	case err == nil:
+		file, ok := openSandboxFileInfo(info, dest)
+		if ok && file.Type != "file" {
+			return fmt.Errorf("%s exists and is not a file", dest)
+		}
+		if err := sandbox.DeleteFiles(ctx, []string{dest}); err != nil {
+			return fmt.Errorf("replace %s: %w", dest, mapOpenSandboxError(err))
+		}
+	case !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusNotFound:
+		return fmt.Errorf("inspect %s: %w", dest, mapOpenSandboxError(err))
+	}
+	return mapOpenSandboxError(sandbox.MoveFiles(ctx, opensandbox.MoveRequest{{Src: tempPath, Dest: dest}}))
 }
 
 func (p *OpenSandboxProvider) verifyOpenSandboxUpload(
