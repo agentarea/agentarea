@@ -13,16 +13,33 @@ import (
 var ErrLifecycleUnsupported = errors.New("workspace lifecycle operation is unsupported")
 
 // Mount is a provider-neutral description of a task workspace. Root is the
-// path visible inside the sandbox. Hydration contains short-lived transfer
-// descriptors and is never persisted in Redis or Temporal payloads.
+// path visible inside the sandbox; RevisionSHA256 names its inputs.
 type Mount struct {
 	WorkspaceID    string
 	TaskID         string
 	Root           string
-	Generation     int64
-	ManifestSHA256 string
 	RevisionSHA256 string
-	Hydration      workspace.Hydration
+	inputs         workspace.Inputs
+}
+
+// Plan is the downloads that bring a sandbox to a mount's inputs. Done is
+// called once they landed. URLs are short-lived and never persisted.
+type Plan struct {
+	Downloads []workspace.Download
+	done      func(context.Context) error
+}
+
+// Done records that the sandbox now holds the mount's inputs.
+func (p *Plan) Done(ctx context.Context) error {
+	if p.done == nil {
+		return nil
+	}
+	return p.done(ctx)
+}
+
+// NewPlan is a plan whose Done runs done; for providers outside this package.
+func NewPlan(downloads []workspace.Download, done func(context.Context) error) *Plan {
+	return &Plan{Downloads: downloads, done: done}
 }
 
 // Ensurer is the minimum workspace data-plane capability required by the
@@ -30,10 +47,9 @@ type Mount struct {
 // not have to implement operations the control plane never calls.
 type Ensurer interface {
 	Ensure(context.Context, string, string) (*Mount, error)
-	// HydrationAdditions returns the input entries a live binding hydrated
-	// from the first revision lacks under the second. Any change other than a
-	// pure addition of inputs/attachments/<name> files is refused.
-	HydrationAdditions(context.Context, string, string, string, string) ([]workspace.Entry, error)
+	// Plan is what a sandbox hydrated at fromRevision ("" for a new one)
+	// lacks of the mount's inputs.
+	Plan(ctx context.Context, mount *Mount, fromRevision string) (*Plan, error)
 }
 
 type Archiver interface {

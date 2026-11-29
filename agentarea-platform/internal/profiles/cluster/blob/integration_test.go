@@ -138,26 +138,12 @@ func TestRealPresignedPutIsContentVerified(t *testing.T) {
 	}
 }
 
-func TestRealConditionalPutAndCopyAndList(t *testing.T) {
+func TestRealPutAndCopyAndList(t *testing.T) {
 	_, st := realStore(t)
 	ctx := context.Background()
 	put := func(key, body string, o kernel.PutOptions) error {
 		return st.Put(ctx, key, strings.NewReader(body), int64(len(body)), o)
 	}
-	if err := put("ws/current.json", "{}", kernel.PutOptions{IfNoneMatch: true}); err != nil {
-		t.Fatal(err)
-	}
-	if err := put("ws/current.json", "{1}", kernel.PutOptions{IfNoneMatch: true}); !errors.Is(err, kernel.ErrPreconditionFailed) {
-		t.Errorf("create over existing: %v", err)
-	}
-	stat, _ := st.Stat(ctx, "ws/current.json")
-	if err := put("ws/current.json", "{2}", kernel.PutOptions{IfMatch: stat.ETag}); err != nil {
-		t.Errorf("cas: %v", err)
-	}
-	if err := put("ws/current.json", "{3}", kernel.PutOptions{IfMatch: stat.ETag}); !errors.Is(err, kernel.ErrPreconditionFailed) {
-		t.Errorf("stale cas: %v", err)
-	}
-
 	sum := digest([]byte("copy me"))
 	if err := put("ws/src dir/a+b.txt", "copy me", kernel.PutOptions{ContentType: "text/plain", Metadata: map[string]string{"sha256": sum}}); err != nil {
 		t.Fatal(err)

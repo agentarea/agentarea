@@ -96,7 +96,7 @@ func (r runtime) Bash(ctx context.Context, call api.BashCall) (api.ToolOutcome, 
 // pyExcText strips the Go error class prefix the api sentinels add.
 func pyExcText(err error) string {
 	msg := err.Error()
-	for _, sentinel := range []error{api.ErrWorkspaceInvalid, api.ErrWorkspaceConflict, api.ErrWorkspaceQuota} {
+	for _, sentinel := range []error{api.ErrWorkspaceInvalid, api.ErrWorkspaceQuota} {
 		if errors.Is(err, sentinel) {
 			msg = strings.TrimPrefix(msg, sentinel.Error()+": ")
 		}
@@ -117,8 +117,7 @@ func (r runtime) stageInputs(ctx context.Context, call api.BashCall) error {
 	if strings.Contains(pid, "/") || pid == "." || pid == ".." {
 		return errors.New("project_id is not a safe object prefix segment")
 	}
-	_, err := r.s.ws.ImportPrefix(ctx, call.WorkspaceID, call.TaskID, "projects/"+pid, "inputs/project", api.WriteOptions{})
-	return err
+	return r.s.ws.ImportPrefix(ctx, call.WorkspaceID, call.TaskID, "projects/"+pid, "inputs/project", api.WriteOptions{})
 }
 
 func deadlineReached(v any, now time.Time) (bool, error) {

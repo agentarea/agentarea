@@ -94,8 +94,7 @@ Environment (existing names only):
 - Optional: `AGENTAREA_MCP_BACKEND` (docker, kubernetes, dataplane; unset
   detects kubernetes from the service account, else docker),
   `AGENTAREA_MCP_BASE_IMAGE`, `AGENTAREA_MCP_MODE`, `AGENTAREA_MCP_MANAGER_URL`
-  (storage on when set), `AGENTAREA_S3_CONDITIONAL_WRITES`, the `AGENTAREA_S3_*`
-  blob variables.
+  (storage on when set), the `AGENTAREA_S3_*` blob variables.
 - Backends: docker `AGENTAREA_MCP_RUNTIME`, `_NETWORK`, `_NAME_PREFIX`,
   `_MAX_CONTAINERS`, `_MEMORY`, `_CPU`, `_ISOLATION`, `_MAX_MEMORY`,
   `_MAX_CPU`, `AGENTAREA_LOG_WORKLOAD`; kubernetes `KUBECONFIG`,

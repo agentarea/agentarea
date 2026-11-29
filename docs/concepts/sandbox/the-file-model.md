@@ -9,7 +9,7 @@ related:
   - /concepts/execution/artifacts
   - /concepts/sandbox/isolation
   - /concepts/governance/authorization-basics
-last_updated: 2026-07-29
+last_updated: 2026-11-28
 ---
 
 An agent reads and writes files across three surfaces, and they are not
@@ -62,25 +62,49 @@ no write or delete method to call. This is a property of the tool surface rather
 than a permission check that could be misconfigured. Writing to org context is a
 separate, explicit capability, so the sandbox never mutates it as a side effect.
 
-**The task workspace is content-addressed and scoped by both workspace and
-task.** Objects live under a key built from the workspace ID and task ID:
+**The task workspace holds one object per file, scoped by both workspace and
+task.** Every key starts with the workspace ID and task ID:
 
 ```text
-<prefix>/workspaces/<workspace_id>/tasks/<task_id>/objects/<sha256>
-<prefix>/workspaces/<workspace_id>/tasks/<task_id>/manifests/<generation>-<sha256>.json
-<prefix>/workspaces/<workspace_id>/tasks/<task_id>/current.json
+workspaces/<workspace_id>/tasks/<task_id>/files/<path>
+workspaces/<workspace_id>/tasks/<task_id>/skill-refs/<dir>.json
+workspaces/<workspace_id>/tasks/<task_id>/objects/<sha256>
 ```
 
-Every object reference is checked against that prefix before it is used. The
-check compares the full key against the one key the task is allowed to touch, and
-it runs *before* any transfer URL is signed — a manifest that points at another
-task's object is rejected with "workspace object is outside the authorized task
-prefix", and the signer is never called. Cross-task reads fail at the control
-plane rather than at the storage layer.
+A file is written whole at `files/<path>`, with its SHA-256 in object metadata
+and sent as the S3 checksum, so the object store rejects a body corrupted in
+transit. Writing the same path again replaces the object. There is no manifest,
+no pointer and no conditional request: nothing in the task workspace uses
+`If-Match` or `If-None-Match`, so any S3-compatible store works.
 
-Object identity is the content hash. An entry must carry a size, a lowercase
-SHA-256, and a version or ETag, and its URI must end in `/objects/<that same
-hash>`. A reference whose URI and digest disagree is malformed and rejected.
+Every read is verified. `read_file`, the download endpoints and the sandbox all
+check the body's size and SHA-256 against the recorded digest, and a file with
+no recorded digest is refused rather than served unverified.
+
+Quotas are counted from the stored files at write time: 10,000 files, 256 MiB
+per file and 2 GiB in total per task. A write that would cross one is refused.
+
+**Activated skills are references, not copies.** Activating a skill writes
+`skill-refs/<dir>.json`, which names the skill's immutable, content-addressed
+package under `skills/` and lists each file's path, size and SHA-256, pinned to
+the version that was activated. The task sees the package at
+`inputs/skills/<dir>/`, and `read_file`, download URLs and sandbox hydration
+resolve every path there through the reference to the package object. Nothing
+is ever written under `inputs/skills`; a write there is refused. A reference
+whose package lies outside `skills/` is rejected when it is read.
+
+**Project files are mirrored, not appended.** Importing a project into
+`inputs/project` copies the files that changed, removes the files deleted from
+the project, and does not re-read a source object whose ETag the last import
+already saw.
+
+**Execution output stays content-addressed.** A command's stdout and stderr
+are kept at `objects/<sha256>` under the task and referenced from the execution
+result. A reference is checked against the one key the task is allowed to
+touch, `objects/<that same hash>` under its own prefix, before it is read or a
+transfer URL is signed. A reference that points elsewhere is rejected with
+"workspace object is outside the authorized task prefix", so cross-task reads
+fail at the control plane rather than at the storage layer.
 
 Paths are normalized before use: absolute paths, backslashes, `..` traversal, and
 paths that are not already in canonical form are all refused rather than cleaned
@@ -106,23 +130,34 @@ Reads fall back to the durable workspace when the sandbox returns 404. That
 covers task inputs which are materialized onto the sandbox disk lazily: the agent
 can read an input file whether or not a shell command has run yet.
 
-### Concurrency is explicit, not last-write-wins
+### How a sandbox gets its inputs
 
-The task workspace is versioned. Each commit carries a generation, the generation
-it was based on, and a fencing token, and the pointer to the current manifest is
-updated conditionally. A commit built on a stale base fails with a workspace
-conflict rather than overwriting whatever landed in between.
+A sandbox's `inputs/` is the task files under `inputs/` plus every file of each
+activated skill's package. Its revision is the SHA-256 of two listings — the
+task files under `files/inputs/` and the skill references — by path, size and
+ETag, so it changes exactly when an input or a skill reference does, and
+computing it reads no file.
 
-Transfer URLs are deliberately excluded from the durable identity. The manifest
-reference that travels through Redis and workflow payloads carries no
-credentials; signed URLs are generated at activation time and are valid for a
-single short-lived request.
+A new sandbox gets every input. A live sandbox at an older revision gets only
+what was added or changed since, diffed against the inputs recorded for its
+revision at `input-views/<revision>.json`, which is written after a hydration
+succeeds. Each file is downloaded with a short-lived presigned GET, and the
+sandbox checks the size and SHA-256 of every body before it lands on disk.
+Signed URLs are generated at hydration time and never stored.
+
+### Concurrent writes: the last one per path wins
+
+Each write replaces one object at its own key, so no write needs a lock or a
+lease. Two writers of different paths never interfere. Two writers of the same
+path both succeed, and the later write is the file. This is deliberate: within
+a task, one agent works on its files, and a lock around every write would cost
+more than the race it prevents.
 
 ## Why not one shared filesystem for everything
 
 A single mounted volume that all tasks and the org store share is the smallest
-possible design. No manifests, no content addressing, no write-through, and the
-shell and file tools are trivially coherent because there is only one disk.
+possible design. No object store, no write-through, and the shell and file
+tools are trivially coherent because there is only one disk.
 
 It gives up the two properties that matter most here. Task isolation disappears —
 any task can read and overwrite any other task's files, and the "outside the
@@ -176,6 +211,11 @@ this happened.
 the file tool. A file created by `bash` and never collected as an artifact lives
 on the sandbox disk and is deleted with the pod. See
 [sessions](/concepts/sandbox/sessions) for when that happens.
+
+**Concurrent writes to one path are not detected.** The later write replaces
+the earlier one without an error. The file quotas are counted from a listing
+taken before the write, so concurrent writes can also take a task past its
+file-count or total-size limit.
 
 **Within a task, there is no separation between surfaces on disk.** The sandbox
 filesystem is one namespace. Task inputs, agent-authored files, and intermediate

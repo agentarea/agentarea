@@ -22,10 +22,19 @@ func (e *SkillUnreachableError) Error() string {
 }
 func (e *SkillUnreachableError) Unwrap() error { return e.Err }
 
+// SkillPackage is a skill's immutable package: its key prefix in the
+// artifacts bucket and each file's identity.
+type SkillPackage struct {
+	Prefix string
+	Files  []SkillPackageFile
+}
+
 // SkillPackageFile is one file of a skill's package, by its path in the package.
 type SkillPackageFile struct {
-	Path string
-	Data []byte
+	Path        string
+	Size        int64
+	SHA256      string
+	ContentType string
 }
 
 // RunSkills is what a run reads of skills (config.py _resolve_task_resources,
@@ -39,6 +48,8 @@ type RunSkills interface {
 	Allow(ctx context.Context, ws scope.Workspace, skill runsapi.Skill) error
 	// ReadSkillMD is the SKILL.md of the package the run was configured with.
 	ReadSkillMD(ctx context.Context, ws scope.Workspace, skill runsapi.Skill) (string, error)
-	// PackageFiles is every file of that package.
-	PackageFiles(ctx context.Context, ws scope.Workspace, skill runsapi.Skill) ([]SkillPackageFile, error)
+	// Package is that package. A skill that keeps its files in place is first
+	// stored as a content-addressed package, so what a task refers to never
+	// changes under it.
+	Package(ctx context.Context, ws scope.Workspace, skill runsapi.Skill) (SkillPackage, error)
 }

@@ -158,12 +158,6 @@ func (s *Store) Put(ctx context.Context, key string, body io.Reader, size int64,
 		}
 		in.ChecksumSHA256 = &sum
 	}
-	if opts.IfMatch != "" {
-		in.IfMatch = &opts.IfMatch
-	}
-	if opts.IfNoneMatch {
-		in.IfNoneMatch = aws.String("*")
-	}
 	if _, err := s.c.internal.PutObject(ctx, in); err != nil {
 		return mapErr(key, err)
 	}
@@ -425,8 +419,6 @@ func mapErr(key string, err error) error {
 		switch api.ErrorCode() {
 		case "NoSuchKey", "NotFound", "404":
 			return fmt.Errorf("%s: %w", key, kernel.ErrNotFound)
-		case "PreconditionFailed", "412", "ConditionalRequestConflict":
-			return fmt.Errorf("%s: %w", key, kernel.ErrPreconditionFailed)
 		}
 	}
 	var re *awshttp.ResponseError
@@ -434,8 +426,6 @@ func mapErr(key string, err error) error {
 		switch re.HTTPStatusCode() {
 		case http.StatusNotFound:
 			return fmt.Errorf("%s: %w", key, kernel.ErrNotFound)
-		case http.StatusPreconditionFailed:
-			return fmt.Errorf("%s: %w", key, kernel.ErrPreconditionFailed)
 		}
 	}
 	return fmt.Errorf("s3 %s: %w", key, err)

@@ -38,8 +38,8 @@ func (s *Service) keepToolOutput(ctx context.Context, p Principal, taskID, files
 		contentType = "application/json"
 	}
 	file := sandboxapi.WorkspaceFile{Path: path, Data: []byte(content), ContentType: contentType}
-	opts := sandboxapi.WriteOptions{Owner: workflowID, Actor: agentActor(p, taskID)}
-	if _, err := s.d.Workspace.PutFiles(ctx, p.WorkspaceID, filesTask, []sandboxapi.WorkspaceFile{file}, opts); err != nil {
+	opts := sandboxapi.WriteOptions{Actor: agentActor(p, taskID)}
+	if err := s.d.Workspace.PutFiles(ctx, p.WorkspaceID, filesTask, []sandboxapi.WorkspaceFile{file}, opts); err != nil {
 		return "", err
 	}
 	return path, nil

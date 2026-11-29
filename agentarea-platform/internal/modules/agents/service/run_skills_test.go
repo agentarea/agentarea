@@ -2,7 +2,10 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 	"testing"
 	"time"
 
@@ -174,9 +177,10 @@ func TestRunSkillsReadThePackageTheRunWasConfiguredWith(t *testing.T) {
 		t.Fatalf("current body %q %v", cur, err)
 	}
 	b.objs[v1.Package+"scripts/run.sh"] = []byte("echo hi")
-	files, err := r.PackageFiles(ctx, c.Workspace, v1)
-	if err != nil || len(files) != 2 {
-		t.Fatalf("files %+v %v", files, err)
+	pkg, err := r.Package(ctx, c.Workspace, v1)
+	if err != nil || pkg.Prefix != v1.Package || len(pkg.Files) != 2 || pkg.Files[1].Path != "scripts/run.sh" ||
+		pkg.Files[1].Size != 7 || pkg.Files[1].SHA256 != sha256Hex("echo hi") {
+		t.Fatalf("package %+v %v", pkg, err)
 	}
 
 	foreign := v1
@@ -186,7 +190,7 @@ func TestRunSkillsReadThePackageTheRunWasConfiguredWith(t *testing.T) {
 	}
 	escape := v1
 	escape.Package = "skills/catalog/../" + uuid.NewString() + "/"
-	if _, err := r.PackageFiles(ctx, c.Workspace, escape); !errors.Is(err, api.ErrSkillRefused) {
+	if _, err := r.Package(ctx, c.Workspace, escape); !errors.Is(err, api.ErrSkillRefused) {
 		t.Fatalf("a path out of the areas: %v", err)
 	}
 	if _, err := r.ReadSkillMD(ctx, c.Workspace, runsapi.Skill{ID: uuid.NewString()}); !errors.Is(err, api.ErrSkillNotFound) {
@@ -201,15 +205,23 @@ func TestRunSkillsReadThePackageTheRunWasConfiguredWith(t *testing.T) {
 
 func TestRunSkillsReadAnUnmovedBodyAsItIs(t *testing.T) {
 	ctx := context.Background()
-	d, _, r, c := runSkillsSetup(t, SkillPorts{})
+	d, b, r, c := runSkillsSetup(t, SkillPorts{})
 	id := newRunSkill(t, r, c, "---\nname: Old\n---\npackaged")
 	clientExec(t, d, c.Workspace, `UPDATE skills SET content = 'in the row' WHERE id = $1`, id)
 	body, err := r.ReadSkillMD(ctx, c.Workspace, runsapi.Skill{ID: id, Package: "skills/catalog/x/"})
 	if err != nil || body != "in the row" {
 		t.Fatalf("body %q %v", body, err)
 	}
-	files, err := r.PackageFiles(ctx, c.Workspace, runsapi.Skill{ID: id})
-	if err != nil || len(files) != 1 || string(files[0].Data) != "in the row" {
-		t.Fatalf("files %+v %v", files, err)
+	pkg, err := r.Package(ctx, c.Workspace, runsapi.Skill{ID: id})
+	if err != nil || len(pkg.Files) != 1 || pkg.Files[0].SHA256 != sha256Hex("in the row") || !domain.SkillIsWorkspacePackage(pkg.Prefix) {
+		t.Fatalf("package %+v %v", pkg, err)
 	}
+	if string(b.objs[pkg.Prefix+"SKILL.md"]) != "in the row" {
+		t.Fatal("a body kept in the row was not stored as a package a task can refer to")
+	}
+}
+
+func sha256Hex(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
 }

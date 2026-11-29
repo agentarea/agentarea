@@ -206,16 +206,16 @@ type fakeShared struct {
 	err  error
 }
 
-func (s *fakeShared) PutFiles(_ context.Context, _, taskID string, files []sandboxapi.WorkspaceFile, _ sandboxapi.WriteOptions) (sandboxapi.ManifestRef, error) {
+func (s *fakeShared) PutFiles(_ context.Context, _, taskID string, files []sandboxapi.WorkspaceFile, _ sandboxapi.WriteOptions) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
-		return sandboxapi.ManifestRef{}, s.err
+		return s.err
 	}
 	for _, f := range files {
 		s.puts = append(s.puts, taskID+":"+f.Path+"="+string(f.Data))
 	}
-	return sandboxapi.ManifestRef{}, nil
+	return nil
 }
 
 type fakeWorker struct {

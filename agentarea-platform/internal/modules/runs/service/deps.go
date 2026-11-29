@@ -91,11 +91,6 @@ type RunDefinitions interface {
 }
 
 // SkillFile is one file of a skill's package, by its path in the package.
-type SkillFile struct {
-	Path string
-	Data []byte
-}
-
 // SkillPackages reads a skill's package by its pointer (catalog/api, GitHub
 // over netguard). Allow returns ErrRefused when the install policy refuses,
 // ErrNotFound when the skill is gone; ReadSkillMD returns ErrRefused when the
@@ -103,7 +98,8 @@ type SkillFile struct {
 type SkillPackages interface {
 	Allow(ctx context.Context, p Principal, skill api.Skill) error
 	ReadSkillMD(ctx context.Context, p Principal, skill api.Skill) (string, error)
-	Files(ctx context.Context, p Principal, skill api.Skill) ([]SkillFile, error)
+	// Package is the skill's immutable package, which an activation refers to.
+	Package(ctx context.Context, p Principal, skill api.Skill) (sandboxapi.SkillPackage, error)
 }
 
 // RunnerTurn is one turn handed to the runner holding a client's socket.

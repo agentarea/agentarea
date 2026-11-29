@@ -52,7 +52,7 @@ type Artifacts interface {
 // Store commits files into a task's durable workspace (sandbox TaskWorkspace), the store a
 // sandbox hydrates from; it needs no live sandbox.
 type Store interface {
-	PutFiles(ctx context.Context, workspaceID, taskID string, files []sandboxapi.WorkspaceFile, opts sandboxapi.WriteOptions) (sandboxapi.ManifestRef, error)
+	PutFiles(ctx context.Context, workspaceID, taskID string, files []sandboxapi.WorkspaceFile, opts sandboxapi.WriteOptions) error
 }
 
 // Presence marks a client's runner connected (runner_presence.py).
@@ -330,7 +330,7 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 // and publishes it as that task's artifact: neither needs the task's sandbox to be up.
 func (h *handlers) deliverShared(ctx context.Context, c authn.Caller, taskID, shared, filePath, contentType string, body []byte) error {
 	files := []sandboxapi.WorkspaceFile{{Path: filePath, Data: body, ContentType: contentType}}
-	if _, err := h.d.Store.PutFiles(ctx, c.Workspace.ID(), shared, files, sandboxapi.WriteOptions{Owner: "runner-outputs-" + taskID}); err != nil {
+	if err := h.d.Store.PutFiles(ctx, c.Workspace.ID(), shared, files, sandboxapi.WriteOptions{}); err != nil {
 		return err
 	}
 	_, err := h.d.Artifacts.PublishArtifact(ctx, c.Workspace.ID(), shared, filePath, contentType, body)

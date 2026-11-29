@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -16,83 +14,70 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
-	"github.com/aws/smithy-go"
 )
 
 type fakeS3Client struct {
-	list         *s3.ListObjectsV2Output
-	head         *s3.HeadObjectOutput
-	listCalls    int
-	headCalls    int
-	putBytes     int64
-	mu           sync.Mutex
-	ledger       []byte
-	ledgerETag   string
-	ledgerWrites int
+	list        *s3.ListObjectsV2Output
+	head        *s3.HeadObjectOutput
+	listCalls   int
+	headCalls   int
+	putBytes    int64
+	conditional int
+	mu          sync.Mutex
+	stored      map[string]storedObject
 }
 
-func (f *fakeS3Client) GetObject(_ context.Context, input *s3.GetObjectInput, _ ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if strings.HasSuffix(aws.ToString(input.Key), "_quota-ledger.json") {
-		if f.ledger == nil {
-			return nil, &smithy.GenericAPIError{Code: "NoSuchKey", Message: "missing"}
-		}
-		return &s3.GetObjectOutput{Body: io.NopCloser(bytes.NewReader(append([]byte(nil), f.ledger...))), ETag: aws.String(f.ledgerETag)}, nil
-	}
+type storedObject struct {
+	size     int64
+	metadata map[string]string
+}
+
+func (f *fakeS3Client) GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
 	return &s3.GetObjectOutput{Body: io.NopCloser(strings.NewReader(""))}, nil
 }
 
-func (f *fakeS3Client) HeadObject(context.Context, *s3.HeadObjectInput, ...func(*s3.Options)) (*s3.HeadObjectOutput, error) {
+func (f *fakeS3Client) HeadObject(_ context.Context, input *s3.HeadObjectInput, _ ...func(*s3.Options)) (*s3.HeadObjectOutput, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.headCalls++
+	if o, ok := f.stored[aws.ToString(input.Key)]; ok {
+		return &s3.HeadObjectOutput{ContentLength: aws.Int64(o.size), Metadata: o.metadata}, nil
+	}
 	return f.head, nil
 }
 
 func (f *fakeS3Client) PutObject(_ context.Context, input *s3.PutObjectInput, _ ...func(*s3.Options)) (*s3.PutObjectOutput, error) {
-	if strings.HasSuffix(aws.ToString(input.Key), "_quota-ledger.json") {
-		body, err := io.ReadAll(input.Body)
-		if err != nil {
-			return nil, err
-		}
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		if input.IfNoneMatch != nil && f.ledger != nil {
-			return nil, &smithy.GenericAPIError{Code: "PreconditionFailed", Message: "exists"}
-		}
-		if input.IfMatch != nil && (f.ledger == nil || aws.ToString(input.IfMatch) != f.ledgerETag) {
-			return nil, &smithy.GenericAPIError{Code: "PreconditionFailed", Message: "etag mismatch"}
-		}
-		f.ledgerWrites++
-		f.ledger = append([]byte(nil), body...)
-		f.ledgerETag = fmt.Sprintf("etag-%d", f.ledgerWrites)
-		return &s3.PutObjectOutput{ETag: aws.String(f.ledgerETag)}, nil
-	}
 	written, err := io.Copy(io.Discard, input.Body)
 	if err != nil {
 		return nil, err
 	}
 	f.mu.Lock()
+	defer f.mu.Unlock()
+	if input.IfMatch != nil || input.IfNoneMatch != nil {
+		f.conditional++
+	}
 	f.putBytes = written
-	f.mu.Unlock()
+	if f.stored == nil {
+		f.stored = map[string]storedObject{}
+	}
+	f.stored[aws.ToString(input.Key)] = storedObject{size: written, metadata: input.Metadata}
 	return &s3.PutObjectOutput{}, nil
 }
 
-func (f *fakeS3Client) seedPublishedArtifact(t *testing.T, workspaceID, taskID, artifactID string, size int64) {
-	t.Helper()
-	body, err := json.Marshal(quotaLedger{
-		SchemaVersion: artifactLedgerSchemaVersion, WorkspaceID: workspaceID, TaskID: taskID,
-		Entries: map[string]quotaEntry{artifactID: {Size: size, Published: true}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.ledger = body
-	f.ledgerETag = "etag-seed"
-}
-
-func (f *fakeS3Client) ListObjectsV2(context.Context, *s3.ListObjectsV2Input, ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
+func (f *fakeS3Client) ListObjectsV2(_ context.Context, input *s3.ListObjectsV2Input, _ ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.listCalls++
-	return f.list, nil
+	if f.list != nil {
+		return f.list, nil
+	}
+	out := &s3.ListObjectsV2Output{}
+	for key, o := range f.stored {
+		if strings.HasPrefix(key, aws.ToString(input.Prefix)) {
+			out.Contents = append(out.Contents, types.Object{Key: aws.String(key), Size: aws.Int64(o.size)})
+		}
+	}
+	return out, nil
 }
 
 func TestListReturnsVerifiedSourceMetadata(t *testing.T) {
@@ -114,7 +99,6 @@ func TestListReturnsVerifiedSourceMetadata(t *testing.T) {
 			},
 		},
 	}
-	client.seedPublishedArtifact(t, "workspace-1", "task-1", id, 42)
 	repository, err := New(Config{Bucket: "artifacts", Prefix: "root", MaxBytes: 256 * 1024 * 1024, MaxCount: 100, MaxTotalBytes: 1024 * 1024 * 1024}, client)
 	if err != nil {
 		t.Fatal(err)
@@ -176,85 +160,31 @@ func TestPublishStreamAcceptsArtifactBeyondLegacyInlineLimit(t *testing.T) {
 	}
 }
 
-func TestPublishStreamEnforcesCountQuotaAcrossConcurrentWriters(t *testing.T) {
+func TestPublishCountsTheQuotaFromStoredArtifactsWithoutConditionalWrites(t *testing.T) {
 	client := &fakeS3Client{}
-	repository, err := New(Config{
-		Bucket: "artifacts", MaxBytes: 1024, MaxCount: 1, MaxTotalBytes: 1024,
-	}, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	start := make(chan struct{})
-	errorsByWriter := make(chan error, 2)
-	for _, sourcePath := range []string{"reports/a.txt", "reports/b.txt"} {
-		go func(path string) {
-			<-start
-			_, publishErr := repository.PublishStream(
-				context.Background(), "workspace-1", "task-1", path,
-				"text/plain", strings.NewReader(path), int64(len(path)),
-			)
-			errorsByWriter <- publishErr
-		}(sourcePath)
-	}
-	close(start)
-	var successes, quotaFailures int
-	for range 2 {
-		publishErr := <-errorsByWriter
-		switch {
-		case publishErr == nil:
-			successes++
-		case errors.Is(publishErr, ErrArtifactQuotaExceeded):
-			quotaFailures++
-		default:
-			t.Fatalf("unexpected publication error: %v", publishErr)
-		}
-	}
-	if successes != 1 || quotaFailures != 1 {
-		t.Fatalf("successes=%d quota_failures=%d, want one of each", successes, quotaFailures)
-	}
-}
-
-func TestPublishStreamReclaimsExpiredQuotaReservation(t *testing.T) {
-	client := &fakeS3Client{}
-	staleID := deriveArtifactID("reports/stale.txt", strings.Repeat("a", 64))
-	ledger, err := json.Marshal(quotaLedger{
-		SchemaVersion: artifactLedgerSchemaVersion,
-		WorkspaceID:   "workspace-1",
-		TaskID:        "task-1",
-		Entries: map[string]quotaEntry{
-			staleID: {
-				Size:             5,
-				ReservationToken: "abandoned",
-				ReservedUntil:    time.Now().UTC().Add(-time.Minute),
-			},
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	client.ledger = ledger
-	client.ledgerETag = "etag-seed"
 	repository, err := New(Config{Bucket: "artifacts", MaxBytes: 1024, MaxCount: 1, MaxTotalBytes: 1024}, client)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	artifact, err := repository.PublishStream(
-		context.Background(), "workspace-1", "task-1", "reports/current.txt",
-		"text/plain", strings.NewReader("current"), 7,
-	)
+	publish := func(path string) (Artifact, error) {
+		return repository.PublishStream(context.Background(), "workspace-1", "task-1", path, "text/plain", strings.NewReader(path), int64(len(path)))
+	}
+	first, err := publish("reports/a.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var stored quotaLedger
-	if err := json.Unmarshal(client.ledger, &stored); err != nil {
-		t.Fatal(err)
+	again, err := publish("reports/a.txt")
+	if err != nil || again.ID != first.ID {
+		t.Fatalf("publishing the same file again = %+v %v", again, err)
 	}
-	if _, exists := stored.Entries[staleID]; exists {
-		t.Fatal("expired reservation still consumes artifact quota")
+	if _, err := publish("reports/b.txt"); !errors.Is(err, ErrArtifactQuotaExceeded) {
+		t.Fatalf("a second artifact over a count of one = %v", err)
 	}
-	if entry := stored.Entries[artifact.ID]; !entry.Published || entry.Size != 7 {
-		t.Fatalf("published artifact ledger entry = %+v", entry)
+	items, err := repository.List(context.Background(), "workspace-1", "task-1")
+	if err != nil || len(items) != 1 || items[0].ID != first.ID {
+		t.Fatalf("listed = %+v %v", items, err)
+	}
+	if client.conditional != 0 {
+		t.Fatalf("%d conditional requests were sent", client.conditional)
 	}
 }

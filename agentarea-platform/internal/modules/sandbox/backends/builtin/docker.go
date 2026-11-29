@@ -36,8 +36,8 @@ type Docker struct {
 	retirementMu        sync.Mutex
 	retirements         map[string]*dockerTaskRetirement
 	activeOps           map[string]int
-	hydrationRunMu      sync.Mutex
 	hydrationMu         sync.Mutex
+	hydrationRuns       map[string]*sync.Mutex
 	hydrated            map[string]string
 	executorIncarnation string
 }
@@ -52,6 +52,7 @@ func NewDocker(executorURL string, allowWeakIsolation bool, executor warmpool.Ex
 		logger:             logger,
 		retirements:        make(map[string]*dockerTaskRetirement),
 		activeOps:          make(map[string]int),
+		hydrationRuns:      make(map[string]*sync.Mutex),
 		hydrated:           make(map[string]string),
 	}
 }
@@ -92,13 +93,14 @@ func (d *Docker) EnsureWorkspaceHydrated(
 	hydrate func(context.Context) error,
 	advance func(context.Context, string) error,
 ) error {
-	d.hydrationRunMu.Lock()
-	defer d.hydrationRunMu.Unlock()
+	key := dockerTaskKey(workspaceID, taskID)
+	run := d.hydrationRun(key)
+	run.Lock()
+	defer run.Unlock()
 	incarnation, _, err := d.observeExecutorIncarnation(ctx)
 	if err != nil {
 		return err
 	}
-	key := dockerTaskKey(workspaceID, taskID)
 	d.hydrationMu.Lock()
 	if d.hydrated[key] == revision {
 		d.hydrationMu.Unlock()
@@ -132,6 +134,19 @@ func (d *Docker) EnsureWorkspaceHydrated(
 	d.hydrated[key] = revision
 	d.hydrationMu.Unlock()
 	return nil
+}
+
+// hydrationRun is the task's own hydration lock: a task's hydration waits for
+// its earlier one, never for another task's.
+func (d *Docker) hydrationRun(key string) *sync.Mutex {
+	d.hydrationMu.Lock()
+	defer d.hydrationMu.Unlock()
+	run, ok := d.hydrationRuns[key]
+	if !ok {
+		run = &sync.Mutex{}
+		d.hydrationRuns[key] = run
+	}
+	return run
 }
 
 func (d *Docker) observeExecutorIncarnation(ctx context.Context) (string, bool, error) {
@@ -485,6 +500,7 @@ func (d *Docker) deleteTaskWorkspace(ctx context.Context, workspaceID, taskID st
 	}
 	d.hydrationMu.Lock()
 	delete(d.hydrated, dockerTaskKey(workspaceID, taskID))
+	delete(d.hydrationRuns, dockerTaskKey(workspaceID, taskID))
 	d.hydrationMu.Unlock()
 	return nil
 }

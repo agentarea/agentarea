@@ -39,6 +39,7 @@ mcp_runtime_instances,connections
 mcp_runtime_request_leases,connections
 mcp_server_instances,connections
 mcp_servers,catalog
+mcp_storage_objects,connections
 model_instances,models
 model_specs,catalog
 openapi_connections,connections
