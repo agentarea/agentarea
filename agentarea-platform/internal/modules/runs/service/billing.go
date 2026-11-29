@@ -29,6 +29,8 @@ type funding struct {
 	held           money.Decimal
 	heldCurrency   string
 	estimate       money.Decimal
+	// durationSeconds is the length a video was asked for; nil when it was not.
+	durationSeconds *int
 }
 
 // billingRefusal is a gate verdict the workflow reads as the entitlement gate's: never retried.

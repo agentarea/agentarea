@@ -217,7 +217,7 @@ func (s *Service) refuseAtSpendCap(ctx context.Context, p Principal, frozen *api
 	}
 	currency := string(s.d.Pricing.Currency())
 	scoped := modelCallCaps(budget, call, p.AgentID, currency)
-	if budget.MonthlySpendCap == nil && budget.AgentMonthlySpendCap == nil && !hasLLMCap(budget.SpendCaps) && len(scoped) == 0 {
+	if !capsApply(budget, scoped) {
 		return nil
 	}
 	ws, err := workspace(p)
@@ -266,6 +266,28 @@ func (s *Service) refuseAtSpendCap(ctx context.Context, p Principal, frozen *api
 		}
 		return nil
 	})
+}
+
+// capsApply is whether any cap counts a model call: the monthly ones, an llm cap, or one scoped to it.
+func capsApply(budget *api.BudgetPolicy, scoped []spendCap) bool {
+	return budget.MonthlySpendCap != nil || budget.AgentMonthlySpendCap != nil || hasLLMCap(budget.SpendCaps) || len(scoped) > 0
+}
+
+// refuseUnpricedUnderCap refuses, as billing refuses a platform call on an unpriced model, a call
+// with no price to count against a cap that applies to it; with no cap it runs as before.
+func (s *Service) refuseUnpricedUnderCap(ctx context.Context, p Principal, frozen *api.BudgetPolicy, call modelCall, model api.ResolvedModel, unpriced bool) error {
+	if !unpriced || s.d.Caps == nil {
+		return nil
+	}
+	live, err := s.budget(ctx, p)
+	if err != nil {
+		return err
+	}
+	budget := mergeBudget(live, frozen)
+	if budget == nil || !capsApply(budget, modelCallCaps(budget, call, p.AgentID, string(s.d.Pricing.Currency()))) {
+		return nil
+	}
+	return s.refuseCall("model_unpriced", fmt.Sprintf("model %s declares no price for this call, so a spend cap that applies to it could not count it", model.ModelID))
 }
 
 func hasLLMCap(caps []api.SpendCap) bool {
