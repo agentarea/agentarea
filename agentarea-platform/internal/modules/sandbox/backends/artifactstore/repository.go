@@ -142,7 +142,8 @@ func (r *Repository) PublishStream(ctx context.Context, workspaceID, taskID, sou
 		return Artifact{}, err
 	}
 	name := path.Base(normalized)
-	if contentType == "" {
+	declared := contentType != ""
+	if !declared {
 		contentType = mime.TypeByExtension(path.Ext(name))
 		if contentType == "" {
 			contentType = "application/octet-stream"
@@ -150,28 +151,36 @@ func (r *Repository) PublishStream(ctx context.Context, workspaceID, taskID, sou
 	}
 	key := path.Join(r.artifactPrefix(workspaceID, taskID), id, name)
 	now := time.Now().UTC()
+	write := !published
 	if published {
 		head, err := r.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(r.cfg.Bucket), Key: aws.String(key)})
 		if err != nil || aws.ToInt64(head.ContentLength) != expectedSize || head.Metadata["sha256"] != hash {
 			return Artifact{}, fmt.Errorf("artifact identity collision")
 		}
-		contentType = aws.ToString(head.ContentType)
-		if head.LastModified != nil {
-			now = head.LastModified.UTC()
+		if stored := aws.ToString(head.ContentType); !declared || stored == contentType {
+			contentType = stored
+			if head.LastModified != nil {
+				now = head.LastModified.UTC()
+			}
+		} else {
+			write = true
 		}
-	} else if _, err := r.client.PutObject(ctx, &s3.PutObjectInput{
-		Bucket:         aws.String(r.cfg.Bucket),
-		Key:            aws.String(key),
-		Body:           temp,
-		ContentLength:  aws.Int64(expectedSize),
-		ContentType:    aws.String(contentType),
-		ChecksumSHA256: aws.String(base64.StdEncoding.EncodeToString(digest)),
-		Metadata: map[string]string{
-			"sha256":      hash,
-			"source-path": base64.RawURLEncoding.EncodeToString([]byte(normalized)),
-		},
-	}); err != nil {
-		return Artifact{}, fmt.Errorf("publish artifact: %w", err)
+	}
+	if write {
+		if _, err := r.client.PutObject(ctx, &s3.PutObjectInput{
+			Bucket:         aws.String(r.cfg.Bucket),
+			Key:            aws.String(key),
+			Body:           temp,
+			ContentLength:  aws.Int64(expectedSize),
+			ContentType:    aws.String(contentType),
+			ChecksumSHA256: aws.String(base64.StdEncoding.EncodeToString(digest)),
+			Metadata: map[string]string{
+				"sha256":      hash,
+				"source-path": base64.RawURLEncoding.EncodeToString([]byte(normalized)),
+			},
+		}); err != nil {
+			return Artifact{}, fmt.Errorf("publish artifact: %w", err)
+		}
 	}
 	artifact := Artifact{ID: id, Path: normalized, Name: name, Size: expectedSize, ContentType: contentType, SHA256: hash, CreatedAt: now, objectKey: key}
 	if err := r.observePublication(ctx, workspaceID, taskID, artifact); err != nil {

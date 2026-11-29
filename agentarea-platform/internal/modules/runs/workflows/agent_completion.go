@@ -2,6 +2,7 @@ package workflows
 
 import (
 	"encoding/json"
+	"mime"
 	"strings"
 
 	"go.temporal.io/sdk/workflow"
@@ -60,6 +61,21 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 		}
 		seen[p] = true
 	}
+	rawTypes := args["media_types"]
+	if workflow.GetVersion(ctx, "completion-media-types", workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+		rawTypes = nil
+	}
+	typed, mediaTypes, reason := parseMediaTypes(rawTypes)
+	if reason != "" {
+		r.rejectCompletion(c, reason)
+		return nil
+	}
+	for _, p := range typed {
+		if !seen[p] {
+			seen[p] = true
+			paths = append(paths, p)
+		}
+	}
 	text := strings.TrimSpace(result)
 	outcome := "completed"
 	if v, has := args["outcome"]; has {
@@ -70,7 +86,7 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 			return nil
 		}
 	}
-	validation, err := r.validateArtifacts(ctx, paths)
+	validation, err := r.validateArtifacts(ctx, paths, mediaTypes)
 	if err != nil {
 		return err
 	}
@@ -154,6 +170,46 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 	return r.publish(ctx)
 }
 
+// parseMediaTypes is completion's media_types: the paths in the order given and
+// each one's media type, normalized; reason says what is malformed.
+func parseMediaTypes(raw any) ([]string, map[string]string, string) {
+	const shape = "media_types must be an array of at most 1000 {path, media_type} objects, " +
+		"each media_type a type/subtype such as application/vnd.example+json, each path listed once"
+	if raw == nil {
+		return nil, nil, ""
+	}
+	list, ok := raw.([]any)
+	if !ok || len(list) > maxDeclaredArtifacts {
+		return nil, nil, shape
+	}
+	paths := make([]string, 0, len(list))
+	out := make(map[string]string, len(list))
+	for _, item := range list {
+		entry, ok := item.(map[string]any)
+		if !ok {
+			return nil, nil, shape
+		}
+		p, _ := entry["path"].(string)
+		mt, _ := entry["media_type"].(string)
+		if strings.TrimSpace(p) == "" || len(mt) > 255 {
+			return nil, nil, shape
+		}
+		if _, dup := out[p]; dup {
+			return nil, nil, shape
+		}
+		base, params, err := mime.ParseMediaType(mt)
+		if err != nil {
+			return nil, nil, shape
+		}
+		if top, sub, ok := strings.Cut(base, "/"); !ok || top == "" || sub == "" || top == "*" || sub == "*" || strings.Contains(sub, "/") {
+			return nil, nil, shape
+		}
+		paths = append(paths, p)
+		out[p] = mime.FormatMediaType(base, params)
+	}
+	return paths, out, ""
+}
+
 func stringsAny(s []string) []any {
 	out := make([]any, 0, len(s))
 	for _, v := range s {
@@ -173,7 +229,7 @@ func (r *agentRun) rejectCompletion(c ToolCall, reason string) {
 	r.refuseCompletion(c, "invalid_completion_arguments", reason, domain.Ordered{
 		{Key: "instruction", Value: "Call completion again with a non-empty result. Files at the top of " +
 			"the working directory and in outputs/ are delivered on their own; artifacts, when given, is an " +
-			"array of other workspace-relative paths."},
+			"array of other workspace-relative paths; media_types, when given, is an array of {path, media_type}."},
 	}...)
 }
 
@@ -196,7 +252,7 @@ func issueValues(issues []ArtifactIssue) []any {
 	return out
 }
 
-func (r *agentRun) validateArtifacts(ctx workflow.Context, paths []string) (ArtifactValidationResult, error) {
+func (r *agentRun) validateArtifacts(ctx workflow.Context, paths []string, mediaTypes map[string]string) (ArtifactValidationResult, error) {
 	r.validationState = "running"
 	r.emit(ctx, domain.EventArtifactValidationStarted, map[string]any{
 		"validation_state": "running", "repair_attempt": r.validationRepairs, "declared_artifact_count": len(paths),
@@ -204,7 +260,7 @@ func (r *agentRun) validateArtifacts(ctx workflow.Context, paths []string) (Arti
 	if err := r.publish(ctx); err != nil {
 		return ArtifactValidationResult{}, err
 	}
-	req := ArtifactValidationRequest{Principal: r.principal, TaskID: r.filesTask(), ExecutionID: r.executionID, DeclaredPaths: paths}
+	req := ArtifactValidationRequest{Principal: r.principal, TaskID: r.filesTask(), ExecutionID: r.executionID, DeclaredPaths: paths, MediaTypes: mediaTypes}
 	var res ArtifactValidationResult
 	if err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityValidateArtifacts, "", 0), api.ActivityValidateArtifacts, req).Get(ctx, &res); err != nil {
 		if isCancellation(err) || ctx.Err() != nil {

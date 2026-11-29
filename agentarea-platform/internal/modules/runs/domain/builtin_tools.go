@@ -25,6 +25,20 @@ func CompletionTool() api.ToolDefinition {
 						"workspace-relative paths such as reports/result.pdf. Files at the top of " +
 						"the working directory and in outputs/ are delivered without being listed.",
 				},
+				"media_types": obj{
+					"type": "array", "maxItems": 1000,
+					"items": obj{
+						"type": "object",
+						"properties": obj{
+							"path":       obj{"type": "string", "description": "Workspace-relative path of a file the response delivers."},
+							"media_type": obj{"type": "string", "description": "Its media type, such as application/vnd.example.invoice+json."},
+						},
+						"required": []any{"path", "media_type"},
+					},
+					"description": "The format of a delivered file, when its extension does not say it: " +
+						"a JSON file in a known schema, for instance. The application showing the result " +
+						"picks its view by this type. A path listed here is delivered as well.",
+				},
 				"outcome": obj{
 					"type": "string", "enum": []any{"completed", "blocked"},
 					"description": "Use blocked only for an actual unmet prerequisite after attempting " +

@@ -22,14 +22,16 @@ type fakeS3Client struct {
 	listCalls   int
 	headCalls   int
 	putBytes    int64
+	putCalls    int
 	conditional int
 	mu          sync.Mutex
 	stored      map[string]storedObject
 }
 
 type storedObject struct {
-	size     int64
-	metadata map[string]string
+	size        int64
+	contentType string
+	metadata    map[string]string
 }
 
 func (f *fakeS3Client) GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
@@ -41,7 +43,7 @@ func (f *fakeS3Client) HeadObject(_ context.Context, input *s3.HeadObjectInput, 
 	defer f.mu.Unlock()
 	f.headCalls++
 	if o, ok := f.stored[aws.ToString(input.Key)]; ok {
-		return &s3.HeadObjectOutput{ContentLength: aws.Int64(o.size), Metadata: o.metadata}, nil
+		return &s3.HeadObjectOutput{ContentLength: aws.Int64(o.size), ContentType: aws.String(o.contentType), Metadata: o.metadata}, nil
 	}
 	return f.head, nil
 }
@@ -57,10 +59,11 @@ func (f *fakeS3Client) PutObject(_ context.Context, input *s3.PutObjectInput, _ 
 		f.conditional++
 	}
 	f.putBytes = written
+	f.putCalls++
 	if f.stored == nil {
 		f.stored = map[string]storedObject{}
 	}
-	f.stored[aws.ToString(input.Key)] = storedObject{size: written, metadata: input.Metadata}
+	f.stored[aws.ToString(input.Key)] = storedObject{size: written, contentType: aws.ToString(input.ContentType), metadata: input.Metadata}
 	return &s3.PutObjectOutput{}, nil
 }
 
@@ -186,5 +189,39 @@ func TestPublishCountsTheQuotaFromStoredArtifactsWithoutConditionalWrites(t *tes
 	}
 	if client.conditional != 0 {
 		t.Fatalf("%d conditional requests were sent", client.conditional)
+	}
+}
+
+func TestPublishWithADeclaredMediaTypeRelabelsTheSameArtifact(t *testing.T) {
+	client := &fakeS3Client{}
+	repository, err := New(Config{Bucket: "artifacts", MaxBytes: 1024, MaxCount: 10, MaxTotalBytes: 1024}, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const declared = "application/vnd.constractio.smeta+json"
+	publish := func(contentType string) Artifact {
+		t.Helper()
+		body := `{"format":"constractio.smeta/1"}`
+		a, err := repository.PublishStream(context.Background(), "workspace-1", "task-1", "outputs/smeta.json", contentType, strings.NewReader(body), int64(len(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	byExtension := publish("")
+	if byExtension.ContentType != "application/json" {
+		t.Fatalf("by extension = %q", byExtension.ContentType)
+	}
+	relabelled := publish(declared)
+	if relabelled.ID != byExtension.ID || relabelled.ContentType != declared || client.putCalls != 2 {
+		t.Fatalf("relabelled = %+v after %d puts", relabelled, client.putCalls)
+	}
+	kept := publish("")
+	if kept.ContentType != declared || client.putCalls != 2 {
+		t.Fatalf("an undeclared publication = %+v after %d puts", kept, client.putCalls)
+	}
+	items, err := repository.List(context.Background(), "workspace-1", "task-1")
+	if err != nil || len(items) != 1 || items[0].ContentType != declared {
+		t.Fatalf("listed = %+v %v", items, err)
 	}
 }

@@ -342,7 +342,7 @@ func TestValidateArtifactsFailsClosed(t *testing.T) {
 	for in, want := range map[string]string{"passed": "failed", "weird": "unavailable"} {
 		rt := &fakeRuntime{validation: sandboxapi.ArtifactValidation{State: in, Issues: []sandboxapi.ArtifactIssue{{Code: "x"}}}}
 		s := New(Deps{Runtime: rt, Log: quiet()})
-		v, err := s.ValidateArtifacts(context.Background(), testPrincipal(), "t1", nil)
+		v, err := s.ValidateArtifacts(context.Background(), testPrincipal(), "t1", nil, nil)
 		if err != nil || v.State != want {
 			t.Fatalf("%s: %+v %v", in, v, err)
 		}

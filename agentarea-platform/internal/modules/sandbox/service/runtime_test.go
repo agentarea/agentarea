@@ -283,7 +283,7 @@ func TestValidateArtifacts(t *testing.T) {
 	}}
 	f, _ := runtimeFixture(t, m)
 	ctx := context.Background()
-	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []string{"/workspace/report.pdf", "./report.pdf", "missing.txt"})
+	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, declare("/workspace/report.pdf", "./report.pdf", "missing.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestValidateArtifacts(t *testing.T) {
 	if len(v.Issues) != 1 || v.Issues[0].Code != "artifact_missing" {
 		t.Fatalf("issues = %+v", v.Issues)
 	}
-	v, _ = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []string{"../etc/passwd"})
+	v, _ = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, declare("../etc/passwd"))
 	if v.State != "failed" || v.Issues[0].Code != "invalid_artifact_path" {
 		t.Fatalf("traversal = %+v", v)
 	}
@@ -302,9 +302,55 @@ func TestValidateArtifacts(t *testing.T) {
 	if v.State != "passed" {
 		t.Fatalf("unconfigured empty = %+v", v)
 	}
-	v, _ = g.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []string{"a"})
+	v, _ = g.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, declare("a"))
 	if v.State != "unavailable" || v.Capability != "published_artifact_store" {
 		t.Fatalf("unconfigured = %+v", v)
+	}
+}
+
+func declare(paths ...string) []api.DeclaredArtifact {
+	out := make([]api.DeclaredArtifact, 0, len(paths))
+	for _, p := range paths {
+		out = append(out, api.DeclaredArtifact{Path: p})
+	}
+	return out
+}
+
+func TestValidateArtifactsPublishesADeclaredMediaType(t *testing.T) {
+	var mu sync.Mutex
+	sent := map[string]string{}
+	m := &manager{handler: func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.URL.Path {
+		case "/sandbox/files":
+			_, _ = io.WriteString(w, `{"paths":["outputs/smeta.json","outputs/notes.md"]}`)
+		case "/sandbox/artifacts":
+			var body map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			mu.Lock()
+			sent[body["path"]] = body["content_type"]
+			mu.Unlock()
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"sha256":"`+sha(body["path"])+`","size":4}`)
+		default:
+			return false
+		}
+		return true
+	}}
+	f, _ := runtimeFixture(t, m)
+	ctx := context.Background()
+	const smeta = "application/vnd.constractio.smeta+json"
+	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []api.DeclaredArtifact{{Path: "/workspace/outputs/smeta.json", MediaType: smeta}})
+	if err != nil || v.State != "passed" || len(v.Evidence) != 2 {
+		t.Fatalf("validation = %+v, %v", v, err)
+	}
+	if sent["outputs/smeta.json"] != smeta || sent["outputs/notes.md"] != "" {
+		t.Fatalf("content types sent = %v", sent)
+	}
+	v, _ = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []api.DeclaredArtifact{
+		{Path: "outputs/smeta.json", MediaType: smeta}, {Path: "./outputs/smeta.json", MediaType: "application/json"},
+	})
+	if v.State != "failed" || len(v.Issues) != 1 || v.Issues[0].Code != "conflicting_media_type" {
+		t.Fatalf("conflicting = %+v", v)
 	}
 }
 
@@ -320,7 +366,7 @@ func TestValidateArtifactsTakesAFilePublishedWithoutASandbox(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return true
 			}
-			_, _ = io.WriteString(w, `{"items":[{"id":"art_1","path":"outputs/x.png","name":"x.png","size":4,"sha256":"`+sha("x")+`"}]}`)
+			_, _ = io.WriteString(w, `{"items":[{"id":"art_1","path":"outputs/x.png","name":"x.png","size":4,"content_type":"image/png","sha256":"`+sha("x")+`"}]}`)
 		default:
 			return false
 		}
@@ -328,16 +374,24 @@ func TestValidateArtifactsTakesAFilePublishedWithoutASandbox(t *testing.T) {
 	}}
 	f, _ := runtimeFixture(t, m)
 	ctx := context.Background()
-	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []string{"outputs/x.png"})
+	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, declare("outputs/x.png"))
 	if err != nil || v.State != "passed" || len(v.Evidence) != 1 || v.Evidence[0].Path != "outputs/x.png" || v.Evidence[0].SHA256 != sha("x") || v.Evidence[0].Size != 4 {
 		t.Fatalf("published = %+v, %v", v, err)
 	}
-	v, err = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []string{"outputs/x.png", "outputs/cat.png"})
+	v, err = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, declare("outputs/x.png", "outputs/cat.png"))
 	if err != nil || v.State != "failed" || v.Capability != "" || len(v.Issues) != 1 {
 		t.Fatalf("missing = %+v, %v", v, err)
 	}
 	if i := v.Issues[0]; i.Path != "outputs/cat.png" || i.Code != "artifact_missing" || !strings.HasPrefix(i.Message, "file not found: outputs/cat.png") {
 		t.Fatalf("issue = %+v", i)
+	}
+	v, err = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []api.DeclaredArtifact{{Path: "outputs/x.png", MediaType: "IMAGE/PNG"}})
+	if err != nil || v.State != "passed" {
+		t.Fatalf("the type it already has = %+v, %v", v, err)
+	}
+	v, err = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []api.DeclaredArtifact{{Path: "outputs/x.png", MediaType: "image/vnd.example"}})
+	if err != nil || v.State != "failed" || len(v.Issues) != 1 || v.Issues[0].Code != "media_type_not_applied" {
+		t.Fatalf("a type it cannot be given = %+v, %v", v, err)
 	}
 }
 
