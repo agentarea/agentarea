@@ -177,7 +177,12 @@ grants approval at resolution.
 
 ### Merge and validation rules
 
-Applied per layer in order. A lower layer may only tighten.
+Applied per layer in order. A lower layer may only tighten. The refusal names
+the layer, the field, its value and the ceiling, for example
+`agent policy: max_tool_calls_per_turn 20 exceeds the workspace ceiling 10`.
+An agent or user rule that loosens the workspace layer is refused when it is
+written (`POST` and `PATCH` on `/policies`, and a bundle deploy), with the same
+message a run under it would get.
 
 | Dimension | Merge | Rejected when a lower layer |
 |---|---|---|

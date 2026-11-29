@@ -176,7 +176,7 @@ agent never attempting it rather than attempting and being refused.
     The resolver rejects a lower layer that would loosen a higher one. An
     agent-level allowlist has to be a subset of the workspace allowlist
     patterns; a task policy cannot re-enable a denied tool. The error names the
-    field that tried to widen.
+    layer, the field that tried to widen and the allowlist above it.
   </Accordion>
   <Accordion title="The task still calls the tool">
     The snapshot is taken at task creation. A rule written after the task

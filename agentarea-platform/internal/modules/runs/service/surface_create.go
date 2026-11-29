@@ -366,8 +366,8 @@ func (s *Surface) start(ctx context.Context, ws scope.Workspace, sp runSpec) err
 	effective, snap, err := s.d.Policies.Task(ctx, governanceapi.RunPrincipal{Workspace: ws, UserID: sourceUserID(sp.Provenance), AgentID: sp.AgentID},
 		governanceapi.TaskRequest{TaskPolicy: sp.TaskPolicy, ExecutionTurns: sp.ExecutionTurns, MaxIterations: maxIterations, RequiresHumanApproval: sp.RequiresHumanApproval})
 	if errors.Is(err, governanceapi.ErrPolicyRefused) {
-		s.d.Log.InfoContext(ctx, "Task policy rejected", "agent_id", sp.AgentID, "reason", err.Error())
-		return refused(http.StatusUnprocessableEntity, "http_error", "Task policy rejected", "policy_validation_error", fmt.Errorf("%w: %w", api.ErrTaskPolicyRejected, err))
+		return refused(http.StatusUnprocessableEntity, "http_error", policyRejectedDetail+s.policyRejected(ctx, ws, sp.AgentID, err), "policy_validation_error",
+			fmt.Errorf("%w: %w", api.ErrTaskPolicyRejected, err))
 	}
 	if err != nil {
 		return err

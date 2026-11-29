@@ -141,17 +141,33 @@ func mustMoney(t *testing.T, s string) money.Decimal {
 
 func TestResolveRefusesLoosening(t *testing.T) {
 	hi, lo := mustMoney(t, "10"), mustMoney(t, "20")
-	_, err := Resolve([]*api.Policy{{Budget: &api.Budget{RunBudgetUSD: &hi}}, {Budget: &api.Budget{RunBudgetUSD: &lo}}}, nil)
-	if !errors.Is(err, api.ErrPolicyRefused) || err.Error() != "run_budget_usd cannot loosen higher-scope ceiling" {
-		t.Fatalf("got %v", err)
-	}
-	got, err := Resolve([]*api.Policy{{Budget: &api.Budget{RunBudgetUSD: &lo}}, nil, {Budget: &api.Budget{RunBudgetUSD: &hi}}}, []string{"a"})
+	got, err := Resolve([]Layer{{Scope: "workspace", Policy: &api.Policy{Budget: &api.Budget{RunBudgetUSD: &lo}}}, {Scope: "agent", Policy: nil}, {Scope: "task", Policy: &api.Policy{Budget: &api.Budget{RunBudgetUSD: &hi}}}}, []string{"a"})
 	if err != nil || got.Budget.RunBudgetUSD.Cmp(hi) != 0 || got.SourcePolicyIDs[0] != "a" || got.ResolverVersion != api.ResolverVersion {
 		t.Fatalf("got %+v %v", got, err)
 	}
-	_, err = Resolve([]*api.Policy{{Tools: &api.Tools{Allowed: []string{"read_*"}}}, {Tools: &api.Tools{Allowed: []string{"write"}}}}, nil)
-	if err == nil || err.Error() != "tools.allowed cannot widen higher-scope allowlist" {
-		t.Fatalf("got %v", err)
+	turns := func(n int64) *api.Policy { return &api.Policy{Execution: &api.Execution{MaxModelTurns: &n}} }
+	perTurn := func(n int64) *api.Policy { return &api.Policy{Execution: &api.Execution{MaxToolCallsPerTurn: &n}} }
+	yes, no := true, false
+	for want, layers := range map[string][]Layer{
+		"agent policy: run_budget_usd 20 exceeds the workspace ceiling 10": {
+			{Scope: "workspace", Policy: &api.Policy{Budget: &api.Budget{RunBudgetUSD: &hi}}}, {Scope: "agent", Policy: &api.Policy{Budget: &api.Budget{RunBudgetUSD: &lo}}}},
+		"agent policy: max_tool_calls_per_turn 20 exceeds the workspace ceiling 10": {{Scope: "workspace", Policy: perTurn(10)}, {Scope: "agent", Policy: perTurn(20)}},
+		"task policy: max_model_turns 80 exceeds the agent ceiling 50":              {{Scope: "workspace", Policy: turns(100)}, {Scope: "agent", Policy: turns(50)}, {Scope: "task", Policy: turns(80)}},
+		"task policy: max_model_turns 80 exceeds the workspace ceiling 50":          {{Scope: "workspace", Policy: turns(50)}, {Scope: "agent", Policy: turns(50)}, {Scope: "task", Policy: turns(80)}},
+		"agent policy: agent_monthly_spend_cap_usd 20 exceeds the workspace monthly_spend_cap_usd 10": {
+			{Scope: "workspace", Policy: &api.Policy{Budget: &api.Budget{MonthlySpendCapUSD: &hi}}}, {Scope: "agent", Policy: &api.Policy{Budget: &api.Budget{AgentMonthlySpendCapUSD: &lo}}}},
+		"agent policy: tools.allowed write is outside the workspace allowlist read_*": {
+			{Scope: "workspace", Policy: &api.Policy{Tools: &api.Tools{Allowed: []string{"read_*"}}}}, {Scope: "agent", Policy: &api.Policy{Tools: &api.Tools{Allowed: []string{"write"}}}}},
+		"user policy: requires_human_approval cannot be disabled; the workspace policy requires it": {
+			{Scope: "workspace", Policy: &api.Policy{Approval: &api.Approval{RequiresHumanApproval: &yes}}}, {Scope: "user", Policy: &api.Policy{Approval: &api.Approval{RequiresHumanApproval: &no}}}},
+		"agent policy: prompt_injection_detection_enabled cannot be disabled; the workspace policy enables it": {
+			{Scope: "workspace", Policy: &api.Policy{ContentSafety: &api.ContentSafety{PromptInjectionDetectionEnabled: &yes}}},
+			{Scope: "agent", Policy: &api.Policy{ContentSafety: &api.ContentSafety{PromptInjectionDetectionEnabled: &no}}}},
+	} {
+		_, err := Resolve(layers, nil)
+		if !errors.Is(err, api.ErrPolicyRefused) || err.Error() != want {
+			t.Errorf("want %q, got %v", want, err)
+		}
 	}
 }
 
@@ -171,7 +187,7 @@ func TestFetchSeenLinksOnlyIsAnOptInSafetyRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	off, err := Resolve([]*api.Policy{&ws}, nil)
+	off, err := Resolve([]Layer{{Scope: "workspace", Policy: &ws}}, nil)
 	if err != nil || off.ContentSafety.FetchSeenLinksOnly != nil {
 		t.Fatalf("no rule turned it on, got %+v %v", off.ContentSafety, err)
 	}
@@ -184,13 +200,13 @@ func TestFetchSeenLinksOnlyIsAnOptInSafetyRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	on, err := Resolve([]*api.Policy{&ws, &agent}, nil)
+	on, err := Resolve([]Layer{{Scope: "workspace", Policy: &ws}, {Scope: "agent", Policy: &agent}}, nil)
 	if err != nil || on.ContentSafety.FetchSeenLinksOnly == nil || !*on.ContentSafety.FetchSeenLinksOnly {
 		t.Fatalf("agent opt-in lost, got %+v %v", on.ContentSafety, err)
 	}
 	no := false
-	_, err = Resolve([]*api.Policy{&agent, {ContentSafety: &api.ContentSafety{FetchSeenLinksOnly: &no}}}, nil)
-	if !errors.Is(err, api.ErrPolicyRefused) {
+	_, err = Resolve([]Layer{{Scope: "agent", Policy: &agent}, {Scope: "task", Policy: &api.Policy{ContentSafety: &api.ContentSafety{FetchSeenLinksOnly: &no}}}}, nil)
+	if !errors.Is(err, api.ErrPolicyRefused) || err.Error() != "task policy: fetch_seen_links_only cannot be disabled; the agent policy enables it" {
 		t.Fatalf("a lower layer turned the opt-in off: %v", err)
 	}
 }

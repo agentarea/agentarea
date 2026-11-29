@@ -378,6 +378,9 @@ type BundleRule struct {
 type BundleRules interface {
 	// RuleProblem is why assert_enforceable refuses the rule, "" when it does not.
 	RuleProblem(r BundleRule) string
+	// CeilingProblem is why the rule, an enforceable one, loosens a ceiling the
+	// layers above its subject set, so every run under it would be refused; "" when it does not.
+	CeilingProblem(ctx context.Context, c authn.Caller, r BundleRule) (string, error)
 	// MatchingRule is a rule with r's subject, target and effect, params and condition.
 	MatchingRule(ctx context.Context, c authn.Caller, r BundleRule) (string, bool, error)
 	RuleLive(ctx context.Context, c authn.Caller, id string) (bool, error)

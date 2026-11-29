@@ -415,6 +415,8 @@ type deployChecks interface {
 	openAPIProblem(ctx context.Context, spec catalogapi.BundleOpenAPISpec) (string, error)
 	// isAdmin is the policy API's admin check of the caller.
 	isAdmin(ctx context.Context) (bool, error)
+	// ceilingProblem is why the rule loosens a ceiling of the workspace, "" when it does not.
+	ceilingProblem(ctx context.Context, r catalogapi.BundleRule) (string, error)
 	// members are the members of the workspace the deploy writes into.
 	members(ctx context.Context) ([]identityapi.Member, error)
 }
@@ -1569,6 +1571,15 @@ func (a *bundleAnalyzer) analyzePolicies(ctx context.Context, b *Bundle, agentKe
 		if problem := a.shapes.RuleProblem(policyAsRule(rp, placeholderSubjectID)); problem != "" {
 			*issues = append(*issues, blockIssue(p.Key, fmt.Sprintf("policy '%s' target '%s' is invalid (%s); it would install but never enforce",
 				p.Key, p.Target, problem)))
+		} else if a.checks != nil {
+			problem, err := a.checks.ceilingProblem(ctx, policyAsRule(rp, placeholderSubjectID))
+			if err != nil {
+				return err
+			}
+			if problem != "" {
+				*issues = append(*issues, blockIssue(p.Key, fmt.Sprintf("policy '%s' loosens a workspace ceiling (%s); every run it binds would be refused",
+					p.Key, problem)))
+			}
 		}
 		deps, detail := []entityRef{{KindAgent, p.Subject}}, policyDetail(p, approvers.names)
 		if workspaceWide {

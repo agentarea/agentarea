@@ -196,7 +196,10 @@ never dispatched.
   </Accordion>
   <Accordion title="422 from the policy layer">
     A `task_policy` that widens any limit set at the workspace or agent scope is
-    rejected — task policy may only tighten. Compare against
+    rejected — task policy may only tighten. The detail names the layer, the
+    field, its value and the ceiling, for example
+    `Task policy rejected: task policy: run_budget_usd 100.00 exceeds the workspace ceiling 50.00`.
+    Compare against
     `POST /v1/workspaces/{workspace}/governance/effective-policy/preview` before retrying.
   </Accordion>
   <Accordion title="The task exists but nothing happens and `execution_id` is null">

@@ -202,8 +202,9 @@ running
     the `task.awaiting_continuation` event to see which.
   </Accordion>
   <Accordion title="409 with `policy_ceiling`">
-    The raised limit exceeds a workspace or agent policy ceiling. Grant less, or
-    raise the ceiling first.
+    The raised limit exceeds a workspace or agent policy ceiling. The detail
+    names the field, the value and the ceiling. Grant less, or raise the
+    ceiling first.
   </Accordion>
   <Accordion title="422 from `/continue`">
     `additional_iterations`, `additional_budget_usd`, `additional_tokens` and

@@ -1,6 +1,9 @@
 package service
 
 import (
+	"context"
+	"encoding/json"
+	"strconv"
 	"testing"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
@@ -36,5 +39,30 @@ func TestBundleRulesRuleProblem(t *testing.T) {
 				t.Fatalf("RuleProblem = %q, want problem=%v", got, tc.bad)
 			}
 		})
+	}
+}
+
+func TestBundleRulesCeilingProblem(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	if err := f.sv.ProvisionDefaults(ctx, nil, f.ws, "creator"); err != nil {
+		t.Fatal(err)
+	}
+	execution := func(subjectType string, perTurn int) catalogapi.BundleRule {
+		return catalogapi.BundleRule{Enabled: true, SubjectType: subjectType, SubjectID: "00000000-0000-0000-0000-000000000000", Target: "execution", Effect: "cap",
+			Params: wirejson.Object{{Key: "max_tool_calls_per_turn", Value: json.Number(strconv.Itoa(perTurn))}}}
+	}
+	for _, c := range []struct {
+		rule catalogapi.BundleRule
+		want string
+	}{
+		{execution("agent", 20), "agent policy: max_tool_calls_per_turn 20 exceeds the workspace ceiling 10"},
+		{execution("agent", 10), ""},
+		{execution("workspace", 20), ""},
+	} {
+		got, err := BundleRules{S: f.sv}.CeilingProblem(ctx, f.caller, c.rule)
+		if err != nil || got != c.want {
+			t.Errorf("%s %v: got %q %v, want %q", c.rule.SubjectType, c.rule.Params, got, err, c.want)
+		}
 	}
 }

@@ -140,12 +140,14 @@ func requestedPolicy(snap wirejson.Object) (governanceapi.Policy, error) {
 	return p, nil
 }
 
-func policyRefusal(err error) error {
-	if errors.Is(err, governanceapi.ErrPolicyRefused) {
-		return httpx.HTTPError(http.StatusUnprocessableEntity, "Task policy rejected").Wrap(err)
-	}
-	return err
+// policyRejected logs at warn why the resolved policy refuses a run of
+// agentID and is that reason, for the answer to carry.
+func (s *Surface) policyRejected(ctx context.Context, ws scope.Workspace, agentID string, err error) string {
+	s.d.Log.WarnContext(ctx, "Task policy rejected", "workspace_id", ws.ID(), "agent_id", agentID, "reason", err.Error())
+	return err.Error()
 }
+
+const policyRejectedDetail = "Task policy rejected: "
 
 // refreshGovernance is _refresh_governance_snapshot: the stored request
 // resolved again under today's layers and caps, as the next revision.
@@ -157,8 +159,11 @@ func (s *Surface) refreshGovernance(ctx context.Context, ws scope.Workspace, t T
 	}
 	effective, next, err := s.d.Policies.Task(ctx, governanceapi.RunPrincipal{Workspace: ws, UserID: provenanceUser(t.Provenance), AgentID: t.AgentID},
 		governanceapi.TaskRequest{TaskPolicy: &req})
+	if errors.Is(err, governanceapi.ErrPolicyRefused) {
+		return httpx.HTTPError(http.StatusUnprocessableEntity, policyRejectedDetail+s.policyRejected(ctx, ws, t.AgentID, err)).Wrap(err)
+	}
 	if err != nil {
-		return policyRefusal(err)
+		return err
 	}
 	if err := s.enforceBudget(ctx, ws, effective.Budget, t.AgentID); err != nil {
 		var r *Refusal
@@ -443,7 +448,8 @@ func (s *Surface) ContinueExecution(ctx context.Context, taskID string, g Contin
 	effective, next, err := s.d.Policies.Task(ctx, governanceapi.RunPrincipal{Workspace: c.Workspace, UserID: provenanceUser(t.Provenance), AgentID: t.AgentID},
 		governanceapi.TaskRequest{TaskPolicy: &req})
 	if errors.Is(err, governanceapi.ErrPolicyRefused) {
-		return nil, notAccepted("policy_ceiling")
+		return nil, httpx.HTTPError(http.StatusConflict, "Continuation was not accepted: "+s.policyRejected(ctx, c.Workspace, t.AgentID, err)).
+			With("reason", "policy_ceiling").Wrap(err)
 	}
 	if err != nil {
 		return nil, s.internal(ctx, "Failed to continue the task", err)
