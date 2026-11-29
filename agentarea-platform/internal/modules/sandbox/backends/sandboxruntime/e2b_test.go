@@ -128,6 +128,12 @@ func registerE2BFilesystemHandlers(
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Error(err)
 		}
+		if request.Path == WorkspaceRoot {
+			_ = json.NewEncoder(w).Encode(e2bStatResponse{Entry: e2bFilesystemEntry{
+				Name: "workspace", Type: "FILE_TYPE_DIRECTORY", Path: WorkspaceRoot, Mode: 0o777, Owner: "sandbox",
+			}})
+			return
+		}
 		mu.Lock()
 		content, ok := files[request.Path]
 		mu.Unlock()
@@ -289,6 +295,9 @@ func TestE2BAndCubeUseTheSameCompatibleContract(t *testing.T) {
 				filePath := r.URL.Query().Get("path")
 				switch r.Method {
 				case http.MethodPost:
+					if got := r.URL.Query().Get("username"); got != "sandbox" {
+						t.Errorf("upload username = %q, want the workspace owner", got)
+					}
 					file, _, err := r.FormFile("file")
 					if err != nil {
 						t.Fatalf("multipart file: %v", err)
@@ -383,7 +392,7 @@ func TestE2BMultipartUploadDoesNotDeadlockOnEarlyRejection(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	err = provider.uploadFile(ctx, &Session{ID: "sbx", Data: map[string]string{"envd_url": server.URL}}, "/workspace/large.bin", bytes.NewReader(bytes.Repeat([]byte("x"), 4*1024*1024)), 4*1024*1024)
+	err = provider.uploadFile(ctx, &Session{ID: "sbx", Data: map[string]string{"envd_url": server.URL}}, "/workspace/large.bin", "", bytes.NewReader(bytes.Repeat([]byte("x"), 4*1024*1024)), 4*1024*1024)
 	if err == nil || !strings.Contains(err.Error(), "returned 413") {
 		t.Fatalf("uploadFile() error = %v", err)
 	}
