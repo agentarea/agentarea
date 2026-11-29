@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -191,17 +192,51 @@ func (t sandboxTools) readFile(ctx context.Context, ws, task string, args map[st
 		return ToolOutput{Success: true, Result: imageReadNote(name, info, len(data)), Source: "builtin",
 			Images: []ToolImage{{Data: data, MimeType: info.MimeType}}}, nil
 	}
-	if !utf8.Valid(data) {
-		return text("Error reading file: 'utf-8' codec can't decode the file")
+	content, replaced, isText := decodeText(data)
+	if !isText {
+		return failed("binary file, not text")
 	}
-	content := string(data)
 	if offset != 0 || limit != 0 {
 		var why string
 		if content, why = readLines(content, offset, limit); why != "" {
 			return failed(why)
 		}
 	}
-	return text(domain.FilterOutput(content, grep, &head, &tail))
+	out := domain.FilterOutput(content, grep, &head, &tail)
+	if replaced > 0 {
+		out = fmt.Sprintf("[%d invalid UTF-8 sequences replaced]\n%s", replaced, out)
+	}
+	return text(out)
+}
+
+// binaryInvalidShare is the share of a file's bytes that, as invalid UTF-8
+// sequences, makes it binary instead of text with a few broken bytes.
+const binaryInvalidShare = 0.1
+
+// decodeText reads data as UTF-8 text, each invalid byte replaced by U+FFFD.
+// It is not text when it holds a NUL byte or its invalid sequences are more
+// than binaryInvalidShare of it.
+func decodeText(data []byte) (text string, replaced int, ok bool) {
+	if bytes.IndexByte(data, 0) >= 0 {
+		return "", 0, false
+	}
+	if utf8.Valid(data) {
+		return string(data), 0, true
+	}
+	var b strings.Builder
+	b.Grow(len(data))
+	for rest := data; len(rest) > 0; {
+		r, size := utf8.DecodeRune(rest)
+		if r == utf8.RuneError && size == 1 {
+			replaced++
+		}
+		b.WriteRune(r)
+		rest = rest[size:]
+	}
+	if float64(replaced) > binaryInvalidShare*float64(len(data)) {
+		return "", 0, false
+	}
+	return b.String(), replaced, true
 }
 
 // read is a task input from the task workspace, any other file from the sandbox.

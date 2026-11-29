@@ -413,11 +413,42 @@ func TestReadFileShowsAnImageToTheModel(t *testing.T) {
 	if want := fmt.Sprintf("docs/plan.png is an image (image/png, 3000x1500 px, %d KB); it is attached.", (b.Len()+1023)/1024); out.Result != want || !bytes.Equal(out.Images[0].Data, b.Bytes()) {
 		t.Fatalf("result %q, want %q", out.Result, want)
 	}
-	if out := read("docs/blob.bin"); len(out.Images) != 0 || !strings.Contains(out.Result, "can't decode") {
+	if out := read("docs/blob.bin"); len(out.Images) != 0 || out.Result != "Error reading file: docs/blob.bin: binary file, not text" {
 		t.Fatalf("binary %+v", out)
 	}
 	if out := read("docs/plan.pdf"); len(out.Images) != 0 || !strings.HasPrefix(out.Result, "Error reading file: docs/plan.pdf: not a readable PDF:") {
 		t.Fatalf("broken pdf %+v", out)
+	}
+}
+
+func TestReadFileReplacesInvalidUTF8(t *testing.T) {
+	lines := strings.Repeat("line of text\n", 30)
+	rt := &fakeRuntime{files: map[string][]byte{
+		"w4.txt":     []byte("\u043f\u0440" + string([]byte{0xd0}) + "\n" + lines),
+		"clean.txt":  []byte("\u043f\u0440\u0438\n"),
+		"mostly.txt": []byte("ab\xff\xfe\xff\xfe\xff"),
+		"nul.txt":    []byte("text\x00more"),
+	}}
+	s := New(Deps{Runtime: rt, Log: quiet()})
+	read := func(name string) string {
+		t.Helper()
+		in := ToolCall{TaskID: "t1", ToolName: "read_file", Args: map[string]any{"path": name}, Binding: domain.ReadFileBinding()}
+		out, err := s.dispatch(context.Background(), testPrincipal(), in, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.Result
+	}
+	if got, want := read("w4.txt"), "[1 invalid UTF-8 sequences replaced]\n\u043f\u0440\ufffd\n"+lines; got != want {
+		t.Errorf("broken byte: %q", got)
+	}
+	if got := read("clean.txt"); got != "\u043f\u0440\u0438\n" {
+		t.Errorf("clean: %q", got)
+	}
+	for _, name := range []string{"mostly.txt", "nul.txt"} {
+		if got, want := read(name), "Error reading file: "+name+": binary file, not text"; got != want {
+			t.Errorf("%s: %q", name, got)
+		}
 	}
 }
 
