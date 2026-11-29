@@ -44,11 +44,15 @@ func (r *agentRun) executeIteration(ctx workflow.Context) error {
 			if r.isDelegationChild() {
 				status = "completed"
 			}
-			r.emit(ctx, domain.EventTaskCompleted, map[string]any{
+			data := map[string]any{
 				"success": true, "iterations_completed": r.iteration, "total_cost": r.cost.String(),
 				"tokens_used": r.tokensUsed, "result": nullable(r.finalResponse), "validation_state": r.validationState,
 				"execution_status": status,
-			})
+			}
+			if r.blockedReason != "" {
+				data["blocked_reason"] = r.blockedReason
+			}
+			r.emit(ctx, domain.EventTaskCompleted, data)
 			r.completionPublished = true
 		}
 		if r.completedStatus != nil {
