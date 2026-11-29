@@ -264,7 +264,7 @@ func TestRelayHandlerRetries(t *testing.T) {
 	now := time.Now().UTC()
 	relay := kernel.NewRelay(d, nil, slog.Default(), kernel.RelayOptions{
 		Now: func() time.Time { return now },
-		Handlers: map[string]kernel.OutboxHandler{"MembershipEnded": func(ctx context.Context, s db.Session, env kernel.Envelope) error {
+		Handlers: map[string][]kernel.OutboxHandler{"MembershipEnded": {func(ctx context.Context, s db.Session, env kernel.Envelope) error {
 			seen = append(seen, s.Workspace().ID())
 			if _, err := s.Q().Exec(ctx, "CREATE TEMP TABLE handler_side_effect (n int)"); err != nil {
 				return err
@@ -273,7 +273,7 @@ func TestRelayHandlerRetries(t *testing.T) {
 				return errors.New("graph down")
 			}
 			return nil
-		}},
+		}}},
 	})
 	if n, err := relay.ProcessBatch(ctx); err != nil || n != 0 {
 		t.Fatalf("first pass %d %v", n, err)
@@ -288,6 +288,77 @@ func TestRelayHandlerRetries(t *testing.T) {
 	}
 	if !slices.Equal(seen, []string{ws.ID(), ws.ID()}) {
 		t.Errorf("handler ran in %v", seen)
+	}
+}
+
+// Several handlers of one event type run in order, each in its own savepoint: one failing keeps
+// the others' statements, and the row retries them all.
+func TestRelayRunsEveryHandlerOfAnEvent(t *testing.T) {
+	e := testEnv(t)
+	d := freshDatabase(t, e)
+	ctx := context.Background()
+	ws := workspace(t)
+	if err := d.Write(ctx, ws, func(ctx context.Context, s db.Session) error {
+		return kernel.Publish(ctx, s, "u", kernel.NewEnvelope("MembershipEnded", map[string]any{"member": "m"}))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+		_, err := q.Exec(ctx, "CREATE TABLE first_handler (n int)")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	written := func() int {
+		t.Helper()
+		var n int
+		if err := d.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+			return q.QueryRow(ctx, "SELECT count(*) FROM first_handler").Scan(&n)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	fail := true
+	var seen []string
+	now := time.Now().UTC()
+	relay := kernel.NewRelay(d, nil, slog.Default(), kernel.RelayOptions{
+		Now: func() time.Time { return now },
+		Handlers: map[string][]kernel.OutboxHandler{"MembershipEnded": {
+			func(ctx context.Context, s db.Session, _ kernel.Envelope) error {
+				seen = append(seen, "first")
+				_, err := s.Q().Exec(ctx, "INSERT INTO first_handler VALUES (1)")
+				return err
+			},
+			func(context.Context, db.Session, kernel.Envelope) error {
+				seen = append(seen, "second")
+				if fail {
+					return errors.New("graph down")
+				}
+				return nil
+			},
+			func(context.Context, db.Session, kernel.Envelope) error {
+				seen = append(seen, "third")
+				return nil
+			},
+		}},
+	})
+	if n, err := relay.ProcessBatch(ctx); err != nil || n != 0 {
+		t.Fatalf("first pass %d %v", n, err)
+	}
+	if n := written(); n != 1 {
+		t.Fatalf("the first handler's write after the second failed: %d rows", n)
+	}
+	now = now.Add(2 * time.Second)
+	fail = false
+	if n, err := relay.ProcessBatch(ctx); err != nil || n != 1 {
+		t.Fatalf("retry pass %d %v", n, err)
+	}
+	if n := written(); n != 2 {
+		t.Fatalf("rows after the retry: %d", n)
+	}
+	if !slices.Equal(seen, []string{"first", "second", "third", "first", "second", "third"}) {
+		t.Errorf("handlers ran %v", seen)
 	}
 }
 

@@ -115,6 +115,8 @@ type PlatformStreams interface {
 	// UpdateSource takes a Senders document.
 	UpdateSource(ctx context.Context, c authn.Caller, streamID, sourceID string, senders []byte) (any, error)
 	DeleteSource(ctx context.Context, c authn.Caller, streamID, sourceID string) error
+	// ResumeSource starts a source its creator's removal stopped; it is the caller's when that creator is gone.
+	ResumeSource(ctx context.Context, c authn.Caller, streamID, sourceID string) (any, error)
 	ListSubscriptions(ctx context.Context, c authn.Caller, streamID string) (any, error)
 	CreateForward(ctx context.Context, c authn.Caller, streamID string, outputs []string, eventFilter map[string]any) (any, error)
 	DeleteForward(ctx context.Context, c authn.Caller, streamID, subscriptionID string) error

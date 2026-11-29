@@ -700,6 +700,10 @@
   "router_file": "workspace_invitations"
  },
  {
+  "operation_id": "member_work_v1_members__user_id__work_get",
+  "router_file": "workspace_invitations"
+ },
+ {
   "operation_id": "list_model_instances_v1_model_instances__get",
   "router_file": "model_instances"
  },
@@ -1245,6 +1249,10 @@
  },
  {
   "operation_id": "patch_source_v1_streams__stream_id__sources__source_id__patch",
+  "router_file": "streams"
+ },
+ {
+  "operation_id": "resume_source_v1_streams__stream_id__sources__source_id__resume_post",
   "router_file": "streams"
  },
  {

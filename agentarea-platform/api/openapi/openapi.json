@@ -16788,6 +16788,19 @@
             "description": "The catalog slug of GET /streams/source-types.",
             "title": "Source Type"
           },
+          "stopped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When removing the member who added it stopped it: it polls no more and refuses webhooks.",
+            "title": "Stopped At"
+          },
           "webhook_id": {
             "anyOf": [
               {
@@ -17865,6 +17878,19 @@
             ],
             "description": "The catalog slug of GET /streams/source-types.",
             "title": "Source Type"
+          },
+          "stopped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When removing the member who added it stopped it: it polls no more and refuses webhooks.",
+            "title": "Stopped At"
           },
           "webhook_id": {
             "anyOf": [
@@ -22320,6 +22346,44 @@
           "redirect_to"
         ],
         "title": "OAuthConsentRedirect",
+        "type": "object"
+      },
+      "MemberWorkResponse": {
+        "description": "What a member owns in a workspace that removing them keeps running or stops.",
+        "properties": {
+          "lent_connections": {
+            "description": "Their personal connections lent to at least one agent.",
+            "title": "Lent Connections",
+            "type": "integer"
+          },
+          "runs": {
+            "description": "Runs they started that have not finished.",
+            "title": "Runs",
+            "type": "integer"
+          },
+          "stream_sources": {
+            "description": "Stream sources they added that run.",
+            "title": "Stream Sources",
+            "type": "integer"
+          },
+          "triggers": {
+            "description": "Their active triggers.",
+            "title": "Triggers",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "triggers",
+          "stream_sources",
+          "lent_connections",
+          "runs"
+        ],
+        "title": "MemberWorkResponse",
         "type": "object"
       }
     },
@@ -33285,7 +33349,7 @@
     },
     "/v1/workspaces/{workspace}/members/{user_id}": {
       "delete": {
-        "description": "Remove a member from the workspace.\n\nThe owner keeps their access until ownership moves, and the last member\ncannot leave \u2014 either would strand the workspace and everything in it.\n202 means the membership has ended but the member still has access until\nthe revocation, which is retried until it succeeds, reaches the graph.",
+        "description": "Remove a member from the workspace.\n\nThe owner keeps their access until ownership moves, and the last member\ncannot leave \u2014 either would strand the workspace and everything in it.\nwork says what becomes of everything the member owns: keep leaves it running,\nstop switches it off. GET .../members/{user_id}/work shows what that is.\n202 means the membership has ended but the member still has access until\nthe revocation, which is retried until it succeeds, reaches the graph.",
         "operationId": "remove_member_v1_members__user_id__delete",
         "parameters": [
           {
@@ -33296,6 +33360,21 @@
               "maxLength": 255,
               "minLength": 1,
               "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "What becomes of everything the member owns in this workspace. keep: their triggers keep firing, their stream sources keep running, the agents they lent their personal connections to keep using them, and their runs go on. stop: their triggers are switched off and wait for a new owner, their stream sources stop, those loans are withdrawn and their unfinished runs are cancelled. Nothing is deleted.",
+            "in": "query",
+            "name": "work",
+            "required": true,
+            "schema": {
+              "description": "What becomes of everything the member owns in this workspace. keep: their triggers keep firing, their stream sources keep running, the agents they lent their personal connections to keep using them, and their runs go on. stop: their triggers are switched off and wait for a new owner, their stream sources stop, those loans are withdrawn and their unfinished runs are cancelled. Nothing is deleted.",
+              "enum": [
+                "keep",
+                "stop"
+              ],
+              "title": "Work",
               "type": "string"
             }
           },
@@ -33344,6 +33423,71 @@
           }
         ],
         "summary": "Remove Member",
+        "tags": [
+          "v1",
+          "protected",
+          "workspace-invitations"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/members/{user_id}/work": {
+      "get": {
+        "description": "What the member owns in this workspace that removing them keeps running or stops: their active triggers, their stream sources that run, their personal connections lent to an agent, and their runs that have not finished. The owner, or the member themself, may ask.",
+        "operationId": "member_work_v1_members__user_id__work_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberWorkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Member Work",
         "tags": [
           "v1",
           "protected",
@@ -43546,6 +43690,80 @@
         ]
       }
     },
+    "/v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume": {
+      "post": {
+        "description": "Start a stream source again that removing the member who added it stopped. When that member is no longer in the workspace, the source becomes the caller's. A webhook source keeps its URL. Needs the same right as changing the source; a source that runs is returned as it is.",
+        "operationId": "resume_source_v1_streams__stream_id__sources__source_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "stream_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Stream Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamSourceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resume Source",
+        "tags": [
+          "v1",
+          "protected",
+          "streams"
+        ]
+      }
+    },
     "/v1/workspaces/{workspace}/streams/{stream_id}/subscriptions": {
       "get": {
         "operationId": "list_subscriptions_v1_streams__stream_id__subscriptions_get",
@@ -45309,7 +45527,7 @@
     },
     "/v1/workspaces/{workspace}/triggers/{trigger_id}/enable": {
       "post": {
-        "description": "Enable a trigger.\n\nEnables the specified trigger, allowing it to execute when conditions are met.\nFor cron triggers, this will resume the schedule.\n\nArgs:\n    trigger_id: The unique identifier of the trigger\n    user_context: Authentication context\n    trigger_service: Injected trigger service\n\nReturns:\n    Success status\n\nRaises:\n    HTTPException: If trigger not found",
+        "description": "Enable a trigger.\n\nEnables the specified trigger, allowing it to execute when conditions are met.\nFor cron triggers, this will resume the schedule.\n\nArgs:\n    trigger_id: The unique identifier of the trigger\n    user_context: Authentication context\n    trigger_service: Injected trigger service\n\nReturns:\n    Success status\n\nRaises:\n    HTTPException: If trigger not found When the trigger's creator is no longer in the workspace, the caller takes it over: they become its creator and its subscription's principal, and its kept mark is cleared.",
         "operationId": "enable_trigger_v1_triggers__trigger_id__enable_post",
         "parameters": [
           {

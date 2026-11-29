@@ -201,7 +201,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		OnWorkspaceCreated: m.governance.ProvisionDefaults, Directory: d.Directory, Audit: m.governance.Audit(),
 		Resources: explorerResources{lookup: m.agents.Lookup(), inventory: m.agents.Inventory(), mcp: lateMCPInventory{m: m}},
 		Workspace: e.Workspace, Principal: e.Principal, Admin: e.Admin, Log: d.Log,
-		Mailer: d.Mailer, AppURL: d.AppURL,
+		Mailer: d.Mailer, AppURL: d.AppURL, Work: lateMemberWork{m: m},
 	}
 	if artifacts != nil {
 		id.Logos = artifacts
@@ -300,7 +300,7 @@ func streamsDeps(e *edge, d coreDeps, m *moduleSet) streams.Deps {
 			return d.secretCatalog(nil, ws, actor)
 		},
 		Out: d.Outbound, APIURL: d.APIURL, WebhookURL: p.WebhookURL, Settings: p.Settings, Processors: processorRunner{p: m.sandbox.Processors()},
-		Links: m.identity.MessengerLinks(), Owners: m.identity.WorkspaceOwners(), AppURL: d.AppURL,
+		Links: m.identity.MessengerLinks(), Owners: m.identity.WorkspaceOwners(), Members: m.identity.Memberships(), AppURL: d.AppURL,
 		MCPEventSources: mcpEventSources{s: m.connections.MCPEventSources()}, TaskFiles: m.sandbox.TaskFiles(),
 		Slugs:      m.identity.WorkspaceSlugs(),
 		ModelKinds: m.models.ModelKinds(), Models: lateOneShotModels{m: m}, AgentModels: agentModels{d: m.agents.Definitions()}}

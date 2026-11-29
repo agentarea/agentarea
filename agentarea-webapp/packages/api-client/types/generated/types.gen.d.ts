@@ -9291,6 +9291,12 @@ export type SourceCreated = {
      */
     source_type: string | null;
     /**
+     * Stopped At
+     *
+     * When removing the member who added it stopped it: it polls no more and refuses webhooks.
+     */
+    stopped_at?: string | null;
+    /**
      * Webhook Id
      */
     webhook_id: string | null;
@@ -9857,6 +9863,12 @@ export type StreamSourceResponse = {
      * The catalog slug of GET /streams/source-types.
      */
     source_type: string | null;
+    /**
+     * Stopped At
+     *
+     * When removing the member who added it stopped it: it polls no more and refuses webhooks.
+     */
+    stopped_at?: string | null;
     /**
      * Webhook Id
      */
@@ -12248,6 +12260,41 @@ export type OAuthConsentRedirect = {
      * Redirect To
      */
     redirect_to: string;
+};
+/**
+ * MemberWorkResponse
+ *
+ * What a member owns in a workspace that removing them keeps running or stops.
+ */
+export type MemberWorkResponse = {
+    /**
+     * Lent Connections
+     *
+     * Their personal connections lent to at least one agent.
+     */
+    lent_connections: number;
+    /**
+     * Runs
+     *
+     * Runs they started that have not finished.
+     */
+    runs: number;
+    /**
+     * Stream Sources
+     *
+     * Stream sources they added that run.
+     */
+    stream_sources: number;
+    /**
+     * Triggers
+     *
+     * Their active triggers.
+     */
+    triggers: number;
+    /**
+     * User Id
+     */
+    user_id: string;
 };
 export type HydraJwksProxyWellKnownJwksJsonGetData = {
     body?: never;
@@ -16511,7 +16558,14 @@ export type RemoveMemberV1MembersUserIdDeleteData = {
          */
         user_id: string;
     };
-    query?: never;
+    query: {
+        /**
+         * Work
+         *
+         * What becomes of everything the member owns in this workspace. keep: their triggers keep firing, their stream sources keep running, the agents they lent their personal connections to keep using them, and their runs go on. stop: their triggers are switched off and wait for a new owner, their stream sources stop, those loans are withdrawn and their unfinished runs are cancelled. Nothing is deleted.
+         */
+        work: 'keep' | 'stop';
+    };
     url: '/v1/workspaces/{workspace}/members/{user_id}';
 };
 export type RemoveMemberV1MembersUserIdDeleteErrors = {
@@ -16532,6 +16586,31 @@ export type RemoveMemberV1MembersUserIdDeleteResponses = {
     204: void;
 };
 export type RemoveMemberV1MembersUserIdDeleteResponse = RemoveMemberV1MembersUserIdDeleteResponses[keyof RemoveMemberV1MembersUserIdDeleteResponses];
+export type MemberWorkV1MembersUserIdWorkGetData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/members/{user_id}/work';
+};
+export type MemberWorkV1MembersUserIdWorkGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type MemberWorkV1MembersUserIdWorkGetError = MemberWorkV1MembersUserIdWorkGetErrors[keyof MemberWorkV1MembersUserIdWorkGetErrors];
+export type MemberWorkV1MembersUserIdWorkGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemberWorkResponse;
+};
+export type MemberWorkV1MembersUserIdWorkGetResponse = MemberWorkV1MembersUserIdWorkGetResponses[keyof MemberWorkV1MembersUserIdWorkGetResponses];
 export type ListModelInstancesV1ModelInstancesGetData = {
     body?: never;
     path?: never;
@@ -20283,6 +20362,35 @@ export type PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponses = {
     200: StreamSourceResponse;
 };
 export type PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponse = PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponses[keyof PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponses];
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostData = {
+    body?: never;
+    path: {
+        /**
+         * Stream Id
+         */
+        stream_id: string;
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume';
+};
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostError = ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors[keyof ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors];
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: StreamSourceResponse;
+};
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponse = ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses[keyof ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses];
 export type ListSubscriptionsV1StreamsStreamIdSubscriptionsGetData = {
     body?: never;
     path: {

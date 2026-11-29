@@ -100,6 +100,8 @@ type Source struct {
 	Senders        map[string]any
 	CreatedBy      string
 	CreatedAt      time.Time
+	// StoppedAt is when its creator's removal stopped it: it polls no more and takes no webhook.
+	StoppedAt *time.Time
 }
 
 // Subscription is a stream_subscriptions row.

@@ -82,6 +82,9 @@ type Trigger struct {
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 	Binding          *Binding
+	// KeptBy and KeptAt name who chose, removing its creator, to keep it running, and when.
+	KeptBy *string
+	KeptAt *time.Time
 }
 
 // ShouldDisable is should_disable_due_to_failures.

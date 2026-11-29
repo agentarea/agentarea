@@ -421,6 +421,21 @@ func (p PlatformStreams) DeleteSource(ctx context.Context, c authn.Caller, strea
 	return toolText(sourceError(p.s.svc.DeleteSource(ctx, streamID, sourceID)))
 }
 
+func (p PlatformStreams) ResumeSource(ctx context.Context, c authn.Caller, streamID, sourceID string) (any, error) {
+	ctx = authn.WithCaller(ctx, c)
+	if err := p.require(ctx, "edit", streamID); err != nil {
+		return nil, err
+	}
+	if !p.s.svc.SourcesReady() {
+		return nil, errSourcesUnavailable
+	}
+	src, err := p.s.svc.ResumeSource(ctx, streamID, sourceID)
+	if err != nil {
+		return nil, toolText(sourceError(err))
+	}
+	return p.s.sourceOut(src), nil
+}
+
 func (p PlatformStreams) ListSubscriptions(ctx context.Context, c authn.Caller, streamID string) (any, error) {
 	ctx = authn.WithCaller(ctx, c)
 	if err := p.require(ctx, "read", streamID); err != nil {

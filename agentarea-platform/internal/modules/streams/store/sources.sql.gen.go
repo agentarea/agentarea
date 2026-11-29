@@ -50,7 +50,7 @@ func (q *Queries) EndSourceSubscription(ctx context.Context, arg EndSourceSubscr
 }
 
 const findWebhookSource = `-- name: FindWebhookSource :one
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders FROM stream_sources WHERE webhook_id = $1 AND kind = 'webhook'
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders, stopped_at FROM stream_sources WHERE webhook_id = $1 AND kind = 'webhook'
 `
 
 // FindWebhookSource runs before any workspace is known: the source names its workspace.
@@ -77,12 +77,13 @@ func (q *Queries) FindWebhookSource(ctx context.Context, webhookID pgtype.Text) 
 		&i.SubscriptionID,
 		&i.RefreshBefore,
 		&i.Senders,
+		&i.StoppedAt,
 	)
 	return i, err
 }
 
 const getSourceInStream = `-- name: GetSourceInStream :one
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders FROM stream_sources WHERE workspace_id = $1 AND stream_id = $2 AND id = $3
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders, stopped_at FROM stream_sources WHERE workspace_id = $1 AND stream_id = $2 AND id = $3
 `
 
 type GetSourceInStreamParams struct {
@@ -114,6 +115,7 @@ func (q *Queries) GetSourceInStream(ctx context.Context, arg GetSourceInStreamPa
 		&i.SubscriptionID,
 		&i.RefreshBefore,
 		&i.Senders,
+		&i.StoppedAt,
 	)
 	return i, err
 }
@@ -123,7 +125,7 @@ INSERT INTO stream_sources (id, workspace_id, created_by, created_at, updated_at
     webhook_type, webhook_config, credential_key, event_templates, senders)
 VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8,
     $9, $10, $11, $12)
-RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders
+RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders, stopped_at
 `
 
 type InsertSourceParams struct {
@@ -177,12 +179,13 @@ func (q *Queries) InsertSource(ctx context.Context, arg InsertSourceParams) (Str
 		&i.SubscriptionID,
 		&i.RefreshBefore,
 		&i.Senders,
+		&i.StoppedAt,
 	)
 	return i, err
 }
 
 const listSources = `-- name: ListSources :many
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders FROM stream_sources WHERE workspace_id = $1 AND stream_id = $2
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders, stopped_at FROM stream_sources WHERE workspace_id = $1 AND stream_id = $2
 ORDER BY created_at, id
 `
 
@@ -220,6 +223,7 @@ func (q *Queries) ListSources(ctx context.Context, arg ListSourcesParams) ([]Str
 			&i.SubscriptionID,
 			&i.RefreshBefore,
 			&i.Senders,
+			&i.StoppedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -234,7 +238,7 @@ func (q *Queries) ListSources(ctx context.Context, arg ListSourcesParams) ([]Str
 const setSourceSenders = `-- name: SetSourceSenders :one
 UPDATE stream_sources SET senders = $1, updated_at = $2
 WHERE workspace_id = $3 AND stream_id = $4 AND id = $5
-RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders
+RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders, stopped_at
 `
 
 type SetSourceSendersParams struct {
@@ -274,6 +278,7 @@ func (q *Queries) SetSourceSenders(ctx context.Context, arg SetSourceSendersPara
 		&i.SubscriptionID,
 		&i.RefreshBefore,
 		&i.Senders,
+		&i.StoppedAt,
 	)
 	return i, err
 }

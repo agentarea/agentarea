@@ -229,26 +229,29 @@ func (s *Service) admit(ctx context.Context, inv domain.Invitation, userID strin
 	if inv.MembershipGrantedAt != nil {
 		return nil
 	}
-	if err := authz.GrantWorkspaceMembership(ctx, s.d.Graph, inv.WorkspaceID, userID); err != nil {
-		return s.graphDown(ctx, err)
-	}
-	var granted, member bool
+	// The row is written first and the graph granted before it commits: a failed grant leaves
+	// no row and the invitation unspent, and the graph never holds a member without a row.
+	var granted, graphed bool
 	err := s.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
 		var err error
 		granted, err = s.d.Store.AddForInvitation(ctx, q, uuid.MustParse(inv.ID), inv.WorkspaceID, userID, s.utc(), s.local())
-		if err != nil || granted {
+		if err != nil || !granted {
 			return err
 		}
-		member, err = s.d.Store.MembershipExists(ctx, q, inv.WorkspaceID, userID)
-		return err
-	})
-	if err != nil || granted {
-		return err
-	}
-	if !member {
-		if err := authz.RevokeWorkspaceMembership(ctx, s.d.Graph, inv.WorkspaceID, userID); err != nil {
+		if err := authz.GrantWorkspaceMembership(ctx, s.d.Graph, inv.WorkspaceID, userID); err != nil {
 			return s.graphDown(ctx, err)
 		}
+		graphed = true
+		return nil
+	})
+	if err != nil && graphed {
+		if rerr := s.FinishRemoval(ctx, inv.WorkspaceID, userID); rerr != nil {
+			s.log.ErrorContext(ctx, "The membership row was not written and the graph grant could not be taken back",
+				"workspace_id", inv.WorkspaceID, "user_id", userID, "error", rerr)
+		}
+	}
+	if err != nil || granted {
+		return err
 	}
 	return domain.ErrInvitationRevoked
 }

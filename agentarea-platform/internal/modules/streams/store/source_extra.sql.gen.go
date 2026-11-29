@@ -12,7 +12,7 @@ import (
 )
 
 const sourceByID = `-- name: SourceByID :one
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders FROM stream_sources WHERE id = $1
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders, stopped_at FROM stream_sources WHERE id = $1
 `
 
 // SourceByID runs before any workspace is known: a polled item names only its source.
@@ -39,6 +39,7 @@ func (q *Queries) SourceByID(ctx context.Context, id uuid.UUID) (StreamSource, e
 		&i.SubscriptionID,
 		&i.RefreshBefore,
 		&i.Senders,
+		&i.StoppedAt,
 	)
 	return i, err
 }

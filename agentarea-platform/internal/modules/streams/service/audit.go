@@ -13,10 +13,18 @@ import (
 // audit is @audited's record (audit/decorator.py): written after the action in its
 // transaction; a failure is logged and never fails the action.
 func (s *Service) audit(ctx context.Context, sess db.Session, c authn.Caller, action, resourceID string) {
+	s.auditWith(ctx, sess, c, action, "trigger", resourceID, nil)
+}
+
+// auditWith is audit of any resource type, with extra metadata.
+func (s *Service) auditWith(ctx context.Context, sess db.Session, c authn.Caller, action, resourceType, resourceID string, extra map[string]any) {
 	if s.d.Audit == nil {
 		return
 	}
 	meta := map[string]any{}
+	for k, v := range extra {
+		meta[k] = v
+	}
 	if cr := c.Credential; cr != nil {
 		meta["credential"] = string(cr.Kind)
 		meta["surface"] = string(cr.Surface)
@@ -29,10 +37,10 @@ func (s *Service) audit(ctx context.Context, sess db.Session, c authn.Caller, ac
 		}
 	}
 	err := s.d.Audit.RecordOnce(ctx, sess, govapi.AuditRecord{
-		EventID: uuid.NewString(), Action: action, ResourceType: "trigger", ResourceID: resourceID,
+		EventID: uuid.NewString(), Action: action, ResourceType: resourceType, ResourceID: resourceID,
 		ActorType: "user", ActorID: c.UserID, Metadata: meta,
 	})
 	if err != nil {
-		s.log.WarnContext(ctx, "Failed to record audit event", "action", action, "resource_type", "trigger", "error", err.Error())
+		s.log.WarnContext(ctx, "Failed to record audit event", "action", action, "resource_type", resourceType, "error", err.Error())
 	}
 }

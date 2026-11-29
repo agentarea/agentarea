@@ -152,6 +152,45 @@ func (Store) MembershipExists(ctx context.Context, q db.Querier, workspaceID, us
 	return New(q).MembershipExists(ctx, MembershipExistsParams{WorkspaceID: workspaceID, UserID: userID})
 }
 
+// RecordRemoval keeps eventID as userID's latest removal from the session's workspace.
+func (Store) RecordRemoval(ctx context.Context, s db.Session, userID, eventID string, at time.Time) error {
+	id, err := uuid.Parse(eventID)
+	if err != nil {
+		return err
+	}
+	return New(s.Q()).RecordRemoval(ctx, RecordRemovalParams{WorkspaceID: s.Workspace().ID(), UserID: userID, EventID: id,
+		RemovedAt: naive(at.UTC())})
+}
+
+// LatestRemoval is the event of userID's latest removal from the session's workspace; "" when
+// none is recorded.
+func (Store) LatestRemoval(ctx context.Context, s db.Session, userID string) (string, error) {
+	id, err := New(s.Q()).LatestRemoval(ctx, LatestRemovalParams{WorkspaceID: s.Workspace().ID(), UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return id.String(), nil
+}
+
+// WorkspaceOwner is a workspace's id and its owner.
+type WorkspaceOwner struct{ ID, OwnerUserID string }
+
+// JoinedWorkspaceOwners is every workspace someone joined through an invitation, with its owner, by id.
+func (Store) JoinedWorkspaceOwners(ctx context.Context, q db.Querier) ([]WorkspaceOwner, error) {
+	rows, err := New(q).JoinedWorkspaceOwners(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]WorkspaceOwner, len(rows))
+	for i, r := range rows {
+		out[i] = WorkspaceOwner(r)
+	}
+	return out, nil
+}
+
 // NewAPIKey is a key to insert.
 type NewAPIKey struct {
 	ID          uuid.UUID

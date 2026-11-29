@@ -1,6 +1,10 @@
 import "server-only";
 import { cache } from "react";
-import { listWorkspaceMembers } from "@/lib/api";
+import {
+  getMemberWork,
+  listWorkspaceMembers,
+  type MemberWork,
+} from "@/lib/api";
 import { formatApiError } from "@/lib/api-errors";
 import { getAuthContext } from "@/lib/getAuthContext";
 import { resolveIdentityProfiles } from "@/lib/identities";
@@ -17,6 +21,35 @@ export type WorkspaceMembers =
     }
   | { ok: false; reason: "noWorkspace" }
   | { ok: false; reason: "failed"; message: string };
+
+/**
+ * What each member the viewer may remove owns here (the owner removes anyone
+ * else, a member only leaves), shown in the removal dialog. A member whose
+ * work could not be loaded maps to null.
+ */
+export async function loadRemovableWork(
+  members: DisplayMember[],
+  ownerUserId: string | null,
+  viewerId: string | null
+): Promise<Record<string, MemberWork | null>> {
+  const removable = members.filter(
+    (m) =>
+      m.user_id !== ownerUserId &&
+      (m.user_id === viewerId ||
+        (ownerUserId !== null && ownerUserId === viewerId))
+  );
+  const loaded = await Promise.all(
+    removable.map(async (m) => {
+      const { data, error } = await getMemberWork(m.user_id);
+      if (error || !data) {
+        console.error("Failed to load what a member owns", error);
+        return [m.user_id, null] as const;
+      }
+      return [m.user_id, data] as const;
+    })
+  );
+  return Object.fromEntries(loaded);
+}
 
 /**
  * The workspace's members as people, not ids, with the owner worked out.

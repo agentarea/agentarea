@@ -93,11 +93,13 @@ WHERE te.verdict = 'batched';
 
 -- name: HeldByTrigger :many
 SELECT event_id::uuid AS event_id, COALESCE(workflow_id, '')::text AS workflow_id FROM trigger_executions
-WHERE trigger_id = @trigger_id AND verdict = 'batched' AND workspace_id = @workspace_id AND event_id IS NOT NULL;
+WHERE trigger_id = @trigger_id AND verdict = 'batched' AND workspace_id = @workspace_id AND event_id IS NOT NULL
+  AND (@firing::text = '' OR COALESCE(workflow_id, '') <> @firing::text);
 
 -- name: SkipHeld :exec
 UPDATE trigger_executions SET status = 'skipped', verdict = 'skipped', reason = @reason, updated_at = @at
-WHERE trigger_id = @trigger_id AND verdict = 'batched' AND workspace_id = @workspace_id;
+WHERE trigger_id = @trigger_id AND verdict = 'batched' AND workspace_id = @workspace_id
+  AND (@firing::text = '' OR COALESCE(workflow_id, '') <> @firing::text);
 
 -- name: SubscriptionInWorkspace :one
 SELECT EXISTS (SELECT 1 FROM stream_subscriptions WHERE id = @id AND workspace_id = @workspace_id);

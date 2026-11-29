@@ -1139,12 +1139,22 @@ export const registry: CommandSpec[] = [
 	},
 	{
 		noun: 'workspace',
+		verb: 'member-work',
+		fn: 'memberWorkV1MembersUserIdWorkGet',
+		method: 'GET',
+		pathParams: ['user_id'],
+		body: false,
+		summary: 'Show what removing a member keeps running or stops',
+	},
+	{
+		noun: 'workspace',
 		verb: 'member-remove',
 		fn: 'removeMemberV1MembersUserIdDelete',
 		method: 'DELETE',
 		pathParams: ['user_id'],
 		body: false,
-		summary: 'Remove a workspace member',
+		summary:
+			'Remove a workspace member; --query \'{"work":"keep"}\' keeps their work running, "stop" stops it',
 	},
 	{
 		noun: 'workspace',

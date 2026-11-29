@@ -5,7 +5,7 @@ import { formatApiError } from "@/lib/api-errors";
 import { getViewerCapabilities } from "@/lib/workspace-context";
 import MembersClient from "./MembersClient";
 import MembersLoadError from "./MembersLoadError";
-import { loadWorkspaceMembers } from "./workspaceMembers";
+import { loadRemovableWork, loadWorkspaceMembers } from "./workspaceMembers";
 
 // The data-fetching half of the members page, isolated so the page can wrap it
 // in <Suspense> and show MembersSkeleton while it loads.
@@ -36,10 +36,16 @@ export default async function MembersData() {
     return loadError(formatApiError(invitationsRes.error));
   }
   const invitations: WorkspaceInvitation[] = invitationsRes?.data ?? [];
+  const memberWork = await loadRemovableWork(
+    loaded.members,
+    loaded.ownerUserId,
+    loaded.currentUser.id
+  );
 
   return (
     <MembersClient
       members={loaded.members}
+      memberWork={memberWork}
       invitations={invitations}
       currentUser={loaded.currentUser}
       ownerUserId={loaded.ownerUserId}

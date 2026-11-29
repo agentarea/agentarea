@@ -162,6 +162,24 @@ func (e TelegramLinkOfferResponseLinkedTo) Valid() bool {
 	}
 }
 
+// Defines values for RemoveMemberV1MembersUserIdDeleteParamsWork.
+const (
+	Keep RemoveMemberV1MembersUserIdDeleteParamsWork = "keep"
+	Stop RemoveMemberV1MembersUserIdDeleteParamsWork = "stop"
+)
+
+// Valid indicates whether the value is a known member of the RemoveMemberV1MembersUserIdDeleteParamsWork enum.
+func (e RemoveMemberV1MembersUserIdDeleteParamsWork) Valid() bool {
+	switch e {
+	case Keep:
+		return true
+	case Stop:
+		return true
+	default:
+		return false
+	}
+}
+
 // APIKeyCreateRequest defines model for APIKeyCreateRequest.
 type APIKeyCreateRequest struct {
 	// AgentId Bind the key to one agent of this workspace: it then reaches only that agent over A2A, nothing else. The key to hand to a caller outside the workspace.
@@ -364,6 +382,22 @@ type MemberResponse struct {
 	WorkspaceId  string              `json:"workspace_id"`
 }
 
+// MemberWorkResponse What a member owns in a workspace that removing them keeps running or stops.
+type MemberWorkResponse struct {
+	// LentConnections Their personal connections lent to at least one agent.
+	LentConnections int `json:"lent_connections"`
+
+	// Runs Runs they started that have not finished.
+	Runs int `json:"runs"`
+
+	// StreamSources Stream sources they added that run.
+	StreamSources int `json:"stream_sources"`
+
+	// Triggers Their active triggers.
+	Triggers int    `json:"triggers"`
+	UserId   string `json:"user_id"`
+}
+
 // PrincipalResponse defines model for PrincipalResponse.
 type PrincipalResponse struct {
 	DisplayName *string `json:"display_name"`
@@ -527,6 +561,15 @@ type ListApiKeysV1ApiKeysGetParams struct {
 	// AgentId Only the keys bound to this agent
 	AgentId *openapi_types.UUID `form:"agent_id,omitempty" json:"agent_id,omitempty"`
 }
+
+// RemoveMemberV1MembersUserIdDeleteParams defines parameters for RemoveMemberV1MembersUserIdDelete.
+type RemoveMemberV1MembersUserIdDeleteParams struct {
+	// Work What becomes of everything the member owns in this workspace. keep: their triggers keep firing, their stream sources keep running, the agents they lent their personal connections to keep using them, and their runs go on. stop: their triggers are switched off and wait for a new owner, their stream sources stop, those loans are withdrawn and their unfinished runs are cancelled. Nothing is deleted.
+	Work RemoveMemberV1MembersUserIdDeleteParamsWork `form:"work" json:"work"`
+}
+
+// RemoveMemberV1MembersUserIdDeleteParamsWork defines parameters for RemoveMemberV1MembersUserIdDelete.
+type RemoveMemberV1MembersUserIdDeleteParamsWork string
 
 // ResolvePrincipalsV1PrincipalsGetParams defines parameters for ResolvePrincipalsV1PrincipalsGet.
 type ResolvePrincipalsV1PrincipalsGetParams struct {
@@ -717,7 +760,10 @@ type ServerInterface interface {
 	ListMembersV1MembersGet(w http.ResponseWriter, r *http.Request, workspace string)
 	// RemoveMemberV1MembersUserIdDelete Remove Member
 	// (DELETE /v1/workspaces/{workspace}/members/{user_id})
-	RemoveMemberV1MembersUserIdDelete(w http.ResponseWriter, r *http.Request, workspace string, userId string)
+	RemoveMemberV1MembersUserIdDelete(w http.ResponseWriter, r *http.Request, workspace string, userId string, params RemoveMemberV1MembersUserIdDeleteParams)
+	// MemberWorkV1MembersUserIdWorkGet Member Work
+	// (GET /v1/workspaces/{workspace}/members/{user_id}/work)
+	MemberWorkV1MembersUserIdWorkGet(w http.ResponseWriter, r *http.Request, workspace string, userId string)
 	// ResolvePrincipalsV1PrincipalsGet Resolve Principals
 	// (GET /v1/workspaces/{workspace}/principals)
 	ResolvePrincipalsV1PrincipalsGet(w http.ResponseWriter, r *http.Request, workspace string, params ResolvePrincipalsV1PrincipalsGetParams)
@@ -885,7 +931,13 @@ func (_ Unimplemented) ListMembersV1MembersGet(w http.ResponseWriter, r *http.Re
 
 // RemoveMemberV1MembersUserIdDelete Remove Member
 // (DELETE /v1/workspaces/{workspace}/members/{user_id})
-func (_ Unimplemented) RemoveMemberV1MembersUserIdDelete(w http.ResponseWriter, r *http.Request, workspace string, userId string) {
+func (_ Unimplemented) RemoveMemberV1MembersUserIdDelete(w http.ResponseWriter, r *http.Request, workspace string, userId string, params RemoveMemberV1MembersUserIdDeleteParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MemberWorkV1MembersUserIdWorkGet Member Work
+// (GET /v1/workspaces/{workspace}/members/{user_id}/work)
+func (_ Unimplemented) MemberWorkV1MembersUserIdWorkGet(w http.ResponseWriter, r *http.Request, workspace string, userId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1567,8 +1619,59 @@ func (siw *ServerInterfaceWrapper) RemoveMemberV1MembersUserIdDelete(w http.Resp
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveMemberV1MembersUserIdDeleteParams
+
+	// ------------- Required query parameter "work" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "work", r.URL.Query(), &params.Work, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "work"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "work", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RemoveMemberV1MembersUserIdDelete(w, r, workspace, userId)
+		siw.Handler.RemoveMemberV1MembersUserIdDelete(w, r, workspace, userId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MemberWorkV1MembersUserIdWorkGet operation middleware
+func (siw *ServerInterfaceWrapper) MemberWorkV1MembersUserIdWorkGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "user_id" -------------
+	var userId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", chi.URLParam(r, "user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MemberWorkV1MembersUserIdWorkGet(w, r, workspace, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1813,6 +1916,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/members/{user_id}", wrapper.RemoveMemberV1MembersUserIdDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/members/{user_id}/work", wrapper.MemberWorkV1MembersUserIdWorkGet)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/principals", wrapper.ResolvePrincipalsV1PrincipalsGet)
@@ -2718,6 +2824,7 @@ func (response ListMembersV1MembersGet422JSONResponse) VisitListMembersV1Members
 type RemoveMemberV1MembersUserIdDeleteRequestObject struct {
 	Workspace string `json:"workspace"`
 	UserId    string `json:"user_id"`
+	Params    RemoveMemberV1MembersUserIdDeleteParams
 }
 
 type RemoveMemberV1MembersUserIdDeleteResponseObject interface {
@@ -2749,6 +2856,43 @@ func (response RemoveMemberV1MembersUserIdDelete204Response) VisitRemoveMemberV1
 type RemoveMemberV1MembersUserIdDelete422JSONResponse HTTPValidationError
 
 func (response RemoveMemberV1MembersUserIdDelete422JSONResponse) VisitRemoveMemberV1MembersUserIdDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MemberWorkV1MembersUserIdWorkGetRequestObject struct {
+	Workspace string `json:"workspace"`
+	UserId    string `json:"user_id"`
+}
+
+type MemberWorkV1MembersUserIdWorkGetResponseObject interface {
+	VisitMemberWorkV1MembersUserIdWorkGetResponse(w http.ResponseWriter) error
+}
+
+type MemberWorkV1MembersUserIdWorkGet200JSONResponse MemberWorkResponse
+
+func (response MemberWorkV1MembersUserIdWorkGet200JSONResponse) VisitMemberWorkV1MembersUserIdWorkGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MemberWorkV1MembersUserIdWorkGet422JSONResponse HTTPValidationError
+
+func (response MemberWorkV1MembersUserIdWorkGet422JSONResponse) VisitMemberWorkV1MembersUserIdWorkGetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -2880,6 +3024,9 @@ type StrictServerInterface interface {
 	// RemoveMemberV1MembersUserIdDelete Remove Member
 	// (DELETE /v1/workspaces/{workspace}/members/{user_id})
 	RemoveMemberV1MembersUserIdDelete(ctx context.Context, request RemoveMemberV1MembersUserIdDeleteRequestObject) (RemoveMemberV1MembersUserIdDeleteResponseObject, error)
+	// MemberWorkV1MembersUserIdWorkGet Member Work
+	// (GET /v1/workspaces/{workspace}/members/{user_id}/work)
+	MemberWorkV1MembersUserIdWorkGet(ctx context.Context, request MemberWorkV1MembersUserIdWorkGetRequestObject) (MemberWorkV1MembersUserIdWorkGetResponseObject, error)
 	// ResolvePrincipalsV1PrincipalsGet Resolve Principals
 	// (GET /v1/workspaces/{workspace}/principals)
 	ResolvePrincipalsV1PrincipalsGet(ctx context.Context, request ResolvePrincipalsV1PrincipalsGetRequestObject) (ResolvePrincipalsV1PrincipalsGetResponseObject, error)
@@ -3681,11 +3828,12 @@ func (sh *strictHandler) ListMembersV1MembersGet(w http.ResponseWriter, r *http.
 }
 
 // RemoveMemberV1MembersUserIdDelete operation middleware
-func (sh *strictHandler) RemoveMemberV1MembersUserIdDelete(w http.ResponseWriter, r *http.Request, workspace string, userId string) {
+func (sh *strictHandler) RemoveMemberV1MembersUserIdDelete(w http.ResponseWriter, r *http.Request, workspace string, userId string, params RemoveMemberV1MembersUserIdDeleteParams) {
 	var request RemoveMemberV1MembersUserIdDeleteRequestObject
 
 	request.Workspace = workspace
 	request.UserId = userId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.RemoveMemberV1MembersUserIdDelete(ctx, request.(RemoveMemberV1MembersUserIdDeleteRequestObject))
@@ -3700,6 +3848,33 @@ func (sh *strictHandler) RemoveMemberV1MembersUserIdDelete(w http.ResponseWriter
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemoveMemberV1MembersUserIdDeleteResponseObject); ok {
 		if err := validResponse.VisitRemoveMemberV1MembersUserIdDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MemberWorkV1MembersUserIdWorkGet operation middleware
+func (sh *strictHandler) MemberWorkV1MembersUserIdWorkGet(w http.ResponseWriter, r *http.Request, workspace string, userId string) {
+	var request MemberWorkV1MembersUserIdWorkGetRequestObject
+
+	request.Workspace = workspace
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MemberWorkV1MembersUserIdWorkGet(ctx, request.(MemberWorkV1MembersUserIdWorkGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MemberWorkV1MembersUserIdWorkGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MemberWorkV1MembersUserIdWorkGetResponseObject); ok {
+		if err := validResponse.VisitMemberWorkV1MembersUserIdWorkGetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

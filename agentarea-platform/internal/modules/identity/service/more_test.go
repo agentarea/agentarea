@@ -19,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
 )
 
@@ -171,7 +172,7 @@ func TestRemoveMemberAuthority(t *testing.T) {
 		svc, st, g := setup("")
 		st.workspaces[ws] = domain.Workspace{ID: ws, OwnerUserID: "owner"}
 		members(g, ws, c.graph...)
-		_, err := svc.RemoveMember(context.Background(), caller(t, c.actor, ws), c.target)
+		_, err := svc.RemoveMember(context.Background(), caller(t, c.actor, ws), c.target, api.WorkStop)
 		if refusalOf(err) != c.want {
 			t.Errorf("%s: got %v, want %v", c.name, err, c.want)
 		}
@@ -192,7 +193,7 @@ func TestAnAgentChangesNoMembership(t *testing.T) {
 		svc.d.Directory = directory{"a": {UserID: "a", Email: ptr("a@x.co")}}
 		run := caller(t, c.starter, ws, ws)
 		run.Subject = &authn.Subject{Kind: authn.SubjectAgent, ID: "agent-1"}
-		if _, err := svc.RemoveMember(context.Background(), run, c.target); refusalOf(err) != domain.ErrAgentMembership {
+		if _, err := svc.RemoveMember(context.Background(), run, c.target, api.WorkStop); refusalOf(err) != domain.ErrAgentMembership {
 			t.Errorf("%s's run removed %s: %v", c.starter, c.target, err)
 		}
 		if _, err := (Toolsets{S: svc}).Invite(context.Background(), run, nil, nil); err == nil {
@@ -204,7 +205,7 @@ func TestAnAgentChangesNoMembership(t *testing.T) {
 		if len(st.ended) != 0 {
 			t.Errorf("%s's run ended a membership", c.starter)
 		}
-		if revoked, err := svc.RemoveMember(context.Background(), caller(t, c.starter, ws, ws), c.target); err != nil || !revoked {
+		if revoked, err := svc.RemoveMember(context.Background(), caller(t, c.starter, ws, ws), c.target, api.WorkStop); err != nil || !revoked {
 			t.Errorf("%s removing %s in person: %v %v", c.starter, c.target, revoked, err)
 		}
 	}
@@ -218,7 +219,7 @@ func TestRemoveMemberEndsQueuesAndRevokes(t *testing.T) {
 	svc.d.Directory = directory{"a": {UserID: "a", Email: ptr("a@x.co")}}
 	out := &outbox{}
 	svc.d.Outbox = out.publish
-	revoked, err := svc.RemoveMember(context.Background(), caller(t, "owner", ws), "a")
+	revoked, err := svc.RemoveMember(context.Background(), caller(t, "owner", ws), "a", api.WorkStop)
 	if err != nil || !revoked {
 		t.Fatalf("revoked %v %v", revoked, err)
 	}
@@ -240,7 +241,7 @@ func TestSelfLeaveWithTheGraphDownIsPending(t *testing.T) {
 	members(g, ws, "owner", "a")
 	svc.d.Directory = directory{}
 	g.fail = &authz.UnavailableError{Op: "write", Err: errors.New("down")}
-	revoked, err := svc.RemoveMember(context.Background(), caller(t, "a", ws), "a")
+	revoked, err := svc.RemoveMember(context.Background(), caller(t, "a", ws), "a", api.WorkStop)
 	if err != nil || revoked {
 		t.Fatalf("revoked %v %v", revoked, err)
 	}
@@ -768,7 +769,7 @@ func TestRemovalRefusesWithoutADirectory(t *testing.T) {
 	out := &outbox{}
 	svc.d.Outbox = out.publish
 	for _, actor := range []string{"owner", "a"} {
-		if _, err := svc.RemoveMember(context.Background(), caller(t, actor, ws), "a"); refusalOf(err) != domain.ErrRemovalNeedsDirectory {
+		if _, err := svc.RemoveMember(context.Background(), caller(t, actor, ws), "a", api.WorkStop); refusalOf(err) != domain.ErrRemovalNeedsDirectory {
 			t.Fatalf("%s removed without a directory: %v", actor, err)
 		}
 	}
