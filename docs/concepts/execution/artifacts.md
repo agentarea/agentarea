@@ -8,7 +8,7 @@ related:
   - /concepts/execution/events
   - /concepts/execution/durable-execution
   - /concepts/sandbox/the-file-model
-last_updated: 2026-11-28
+last_updated: 2026-11-29
 ---
 
 An artifact is a file the task produced that outlives the sandbox that produced
@@ -83,6 +83,39 @@ Two paths publish, and both go through the same repository:
   it, and refuses a body whose length differs from the size it was told.
 - **From a runner.** A file a runner produced outside any sandbox is uploaded
   as the task's artifact at a path, through the same publication call.
+
+### What format an artifact is in
+
+An artifact's `content_type` comes from its file extension unless the agent
+says otherwise. When the extension does not tell the format — a `.json` file
+written to a schema an application knows, say — the agent names the media type
+in the `completion` call:
+
+```json
+{
+  "result": "The estimate is ready.",
+  "media_types": [
+    {"path": "outputs/estimate.json", "media_type": "application/vnd.example.estimate+json"}
+  ]
+}
+```
+
+A path listed in `media_types` is delivered, as if it were also in
+`artifacts`. The type must be a `type/subtype`, parameters allowed; anything
+else refuses the completion and the agent calls it again. The artifact keeps
+its ID: the type is a label on the stored object, not part of its identity, so
+a file published earlier with the type its extension gave is relabelled with
+the declared one, and publishing it again without a type keeps the label. A
+file the sandbox no longer holds cannot be relabelled: declaring a different
+type for it fails validation with `media_type_not_applied`, and the agent drops
+the type or the path. A runner sets the type with the `Content-Type` of its
+upload.
+
+An application that shows a task's results reads `content_type` from the
+artifact list and picks its view by it, rather than by the folder a file sits in
+or by opening the file to guess. The download always goes out as an attachment
+with `nosniff`, so a declared type changes how an application presents the
+file, never how a browser runs it.
 
 ### Quota is counted from what is stored
 

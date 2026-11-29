@@ -406,6 +406,8 @@ type ArtifactValidationRequest struct {
 	TaskID        string    `json:"task_id"`
 	ExecutionID   string    `json:"execution_id"`
 	DeclaredPaths []string  `json:"declared_paths"`
+	// MediaTypes is the content type a declared path is published with, by the path as declared.
+	MediaTypes map[string]string `json:"media_types,omitempty"`
 }
 
 type ArtifactEvidence struct {

@@ -204,7 +204,7 @@ func (a *Activities) DeliverToRunner(ctx context.Context, req DeliverToRunnerReq
 
 // ValidateArtifacts is validate_artifacts_activity.
 func (a *Activities) ValidateArtifacts(ctx context.Context, req ArtifactValidationRequest) (ArtifactValidationResult, error) {
-	v, err := a.svc.ValidateArtifacts(ctx, principal(req.Principal), req.TaskID, req.DeclaredPaths)
+	v, err := a.svc.ValidateArtifacts(ctx, principal(req.Principal), req.TaskID, req.DeclaredPaths, req.MediaTypes)
 	if err != nil {
 		return ArtifactValidationResult{}, err
 	}
