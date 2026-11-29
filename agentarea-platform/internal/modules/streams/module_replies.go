@@ -106,9 +106,9 @@ func readSecret(ctx context.Context, mgr ksecrets.Manager, name string) (string,
 	return v, err == nil, err
 }
 
-// TaskEventConsumers are the platform and trigger-outcomes groups on tasks.events: task
-// outcomes into each workspace's platform stream, and a fired task's end counted towards its
-// trigger. Empty without the subscriber or runs' task reads.
+// TaskEventConsumers are the platform, trigger-outcomes and monitors groups on tasks.events:
+// task outcomes into each workspace's platform stream, a fired task's end counted towards its
+// trigger, and an ended task's monitors removed. Empty without the subscriber or runs' task reads.
 func (m *Module) TaskEventConsumers() []lifecycle.Component {
 	if m.d.Subscriber == nil || m.d.TaskOutcomes == nil {
 		return nil
@@ -124,6 +124,12 @@ func (m *Module) TaskEventConsumers() []lifecycle.Component {
 		taskEventGroup("tasks-trigger-outcomes", m.d.Subscriber, events.TriggerOutcomeGroup, m.svc.CountTaskOutcome,
 			func(ctx context.Context, e events.IntegrationEvent) error {
 				log.ErrorContext(ctx, "The end of a task was not counted towards its trigger after the delivery limit; dead-lettered",
+					"event_id", e.ID, "type", e.Type, "task_id", e.Subject)
+				return nil
+			}),
+		taskEventGroup("tasks-monitors", m.d.Subscriber, events.MonitorsGroup, m.svc.EndTaskMonitors,
+			func(ctx context.Context, e events.IntegrationEvent) error {
+				log.ErrorContext(ctx, "The monitors of a task that ended were not removed after the delivery limit; dead-lettered",
 					"event_id", e.ID, "type", e.Type, "task_id", e.Subject)
 				return nil
 			}),

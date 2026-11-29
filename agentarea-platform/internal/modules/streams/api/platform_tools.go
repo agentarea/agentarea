@@ -157,6 +157,25 @@ type PlatformStreamEvents interface {
 	// Read is the events of the stream named or identified by stream after
 	// sequence after, oldest first; since keeps those received from then on.
 	Read(ctx context.Context, c authn.Caller, stream string, after int64, limit int, since *time.Time) (StreamEventsRead, error)
+	// Monitor queues every later event of stream that passes eventFilter into the
+	// caller's run, the task its turn token is bound to, until the run ends.
+	Monitor(ctx context.Context, c authn.Caller, stream string, eventFilter map[string]any) (MonitorView, error)
+	// StopMonitor removes one of the caller's run's monitors.
+	StopMonitor(ctx context.Context, c authn.Caller, monitorID string) (MonitorStopped, error)
+}
+
+// MonitorView is stream_events_monitor's output.
+type MonitorView struct {
+	MonitorID   string         `json:"monitor_id"`
+	Stream      StreamRef      `json:"stream"`
+	EventFilter map[string]any `json:"event_filter"`
+	Note        string         `json:"note"`
+}
+
+// MonitorStopped is stream_events_stop_monitor's output.
+type MonitorStopped struct {
+	MonitorID string `json:"monitor_id"`
+	Stopped   bool   `json:"stopped"`
 }
 
 // MessageSend is messages_send_message's arguments with its recipient resolved to a member.

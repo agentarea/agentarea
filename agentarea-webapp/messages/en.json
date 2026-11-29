@@ -2872,7 +2872,8 @@
       "close": "Close",
       "gone": "This event is no longer kept.",
       "title": "Event",
-      "processor": "Processor"
+      "processor": "Processor",
+      "monitor": "Run monitor"
     },
     "processors": {
       "title": "Processors",

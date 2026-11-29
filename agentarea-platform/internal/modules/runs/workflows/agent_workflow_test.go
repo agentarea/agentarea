@@ -512,6 +512,40 @@ func TestPauseEndsAWaitAndResumeContinuesTheRun(t *testing.T) {
 	}
 }
 
+func TestAMonitoredStreamEventEndsAWaitAndTheModelReadsIt(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(
+		calls(ToolCall{ID: "call-1", Name: domain.ToolWait, Arguments: `{"seconds": 86400, "reason": "the client's reply"}`}),
+		calls(complete("call-2", "done")),
+	)
+	env := newEnv(t, f)
+	env.RegisterDelayedCallback(func() {
+		env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: map[string]any{
+			"message": "## A stream you monitor received an event\n- Monitor: m1", "sender": map[string]any{"type": api.SenderStream, "id": "m1"},
+		}})
+	}, 2*time.Hour)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success || f.llmCalls[parentTask] != 2 {
+		t.Fatalf("result = %+v, llm calls %d", res, f.llmCalls[parentTask])
+	}
+	waited := f.eventData(parentTask, domain.EventToolResult)
+	if len(waited) == 0 || waited[0]["woken_by"] != "stream_event" {
+		t.Fatalf("wait result = %+v", waited)
+	}
+	tools := f.messages(parentTask, "tool")
+	if len(tools) == 0 || !strings.Contains(tools[0].Content, "an event from a stream you monitor arrived") {
+		t.Fatalf("tool rows = %+v", tools)
+	}
+	said := false
+	for _, m := range f.messages(parentTask, "user") {
+		said = said || strings.Contains(m.Content, "Monitor: m1")
+	}
+	if !said {
+		t.Fatal("the model never saw the stream event")
+	}
+}
+
 func TestModelCallRetriesThenAFatalErrorFailsTheTask(t *testing.T) {
 	f := newFakeRun()
 	attempts := 0

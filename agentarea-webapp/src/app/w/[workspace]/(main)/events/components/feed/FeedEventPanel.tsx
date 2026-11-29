@@ -183,7 +183,9 @@ function Handlers({
                 ? t("panel.forward")
                 : handler.kind === "processor"
                   ? t("panel.processor")
-                  : t("panel.deleted");
+                  : handler.kind === "monitor"
+                    ? t("panel.monitor")
+                    : t("panel.deleted");
           return (
             <li key={handler.subscription_id} className="space-y-1 px-3 py-2">
               <div className="flex items-center justify-between gap-2">

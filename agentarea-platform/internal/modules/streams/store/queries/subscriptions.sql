@@ -1,8 +1,8 @@
 -- name: InsertSubscription :one
 INSERT INTO stream_subscriptions (id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id,
-    filter, output_stream_ids, status, started_at, code)
+    filter, output_stream_ids, status, started_at, code, task_id)
 VALUES (@id, @workspace_id, @created_by, @now, @now, @stream_id, @kind, sqlc.narg(trigger_id),
-    @filter, @output_stream_ids, @status, @started_at, sqlc.narg(code))
+    @filter, @output_stream_ids, @status, @started_at, sqlc.narg(code), sqlc.narg(task_id))
 RETURNING *;
 
 -- name: ListSubscriptions :many
@@ -42,3 +42,13 @@ WHERE workspace_id = @workspace_id AND stream_id = @stream_id AND kind = 'extern
 
 -- name: ListStreamSubscriptionsAnyWorkspace :many
 SELECT * FROM stream_subscriptions WHERE stream_id = @stream_id ORDER BY created_at, id;
+
+-- name: MonitorsOfTask :many
+SELECT * FROM stream_subscriptions
+WHERE workspace_id = @workspace_id AND kind = 'monitor' AND task_id = @task_id
+ORDER BY created_at, id;
+
+-- name: DeleteMonitor :one
+DELETE FROM stream_subscriptions
+WHERE workspace_id = @workspace_id AND kind = 'monitor' AND task_id = @task_id AND id = @id
+RETURNING stream_id;

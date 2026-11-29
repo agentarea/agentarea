@@ -142,9 +142,11 @@ func WaitTool() api.ToolDefinition {
 			"you poll an asynchronous job such as a video render. Never wait with " +
 			"sleep, a timer or a background process in the shell: a shell command " +
 			"holds the user off until it returns, and its background processes stop " +
-			"when it does. A user message or a pause ends the wait early; the result " +
-			"says how long you waited and why it ended, so answer the message and " +
-			"then wait out the rest.",
+			"when it does. A user message, an event of a stream you monitor " +
+			"(stream_events_monitor) or a pause ends the wait early; the result says " +
+			"how long you waited and why it ended, so read what came and then wait " +
+			"out the rest. To wait for something outside, such as a reply or an " +
+			"email, monitor its stream first and then wait.",
 		Parameters: obj{
 			"type": "object",
 			"properties": obj{
