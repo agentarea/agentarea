@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -20,9 +21,11 @@ type UnfinishedRun struct {
 	TaskID, ExecutionID, Status string
 }
 
-// UnfinishedRunsBy is the tasks userID created in the session's workspace whose stored status has not ended, oldest first.
-func (Runs) UnfinishedRunsBy(ctx context.Context, s db.Session, userID string) ([]UnfinishedRun, error) {
-	rows, err := New(s.Q()).UnfinishedRunsBy(ctx, UnfinishedRunsByParams{WorkspaceID: s.Workspace().ID(), CreatedBy: userID})
+// UnfinishedRunsBy is the tasks userID created in the session's workspace at or before before
+// whose stored status has not ended, oldest first.
+func (Runs) UnfinishedRunsBy(ctx context.Context, s db.Session, userID string, before time.Time) ([]UnfinishedRun, error) {
+	rows, err := New(s.Q()).UnfinishedRunsBy(ctx, UnfinishedRunsByParams{WorkspaceID: s.Workspace().ID(), CreatedBy: userID,
+		Before: naive(before)})
 	if err != nil {
 		return nil, err
 	}
@@ -75,6 +78,16 @@ func (Runs) UnfinishedRunsFrom(ctx context.Context, s db.Session, originType, or
 		out[i] = UnfinishedRun{TaskID: r.ID.String(), ExecutionID: r.ExecutionID.String}
 	}
 	return out, nil
+}
+
+// CancelUnfinished stores a task cancelled unless its status already ended; false when it had.
+func (Runs) CancelUnfinished(ctx context.Context, s db.Session, taskID string, now time.Time) (bool, error) {
+	id, err := parseUUID("task id", taskID)
+	if err != nil {
+		return false, err
+	}
+	n, err := New(s.Q()).CancelUnfinishedTask(ctx, CancelUnfinishedTaskParams{Now: naive(now), ID: id, WorkspaceID: s.Workspace().ID()})
+	return n > 0, err
 }
 
 // TaskOriginOf is a workspace task's origin; false when the workspace has no such task.

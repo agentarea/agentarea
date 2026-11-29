@@ -12,6 +12,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cancelUnfinishedTask = `-- name: CancelUnfinishedTask :execrows
+UPDATE tasks SET status = 'cancelled', updated_at = $1::timestamp
+WHERE id = $2 AND workspace_id = $3
+  AND status NOT IN ('blocked', 'completed', 'failed', 'cancelled')
+`
+
+type CancelUnfinishedTaskParams struct {
+	Now         pgtype.Timestamp
+	ID          uuid.UUID
+	WorkspaceID string
+}
+
+// A run that ended between the read and this write keeps how it ended.
+func (q *Queries) CancelUnfinishedTask(ctx context.Context, arg CancelUnfinishedTaskParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelUnfinishedTask, arg.Now, arg.ID, arg.WorkspaceID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const taskCosts = `-- name: TaskCosts :many
 SELECT id,
     COALESCE(CASE WHEN json_typeof(result) = 'object' THEN result->>'own_cost' END, '')::text AS own_cost,
@@ -114,12 +135,14 @@ SELECT id, status, execution_id FROM tasks
 WHERE workspace_id = $1
   AND created_by = $2::text
   AND status NOT IN ('blocked', 'completed', 'failed', 'cancelled')
+  AND created_at <= $3::timestamp
 ORDER BY created_at
 `
 
 type UnfinishedRunsByParams struct {
 	WorkspaceID string
 	CreatedBy   string
+	Before      pgtype.Timestamp
 }
 
 type UnfinishedRunsByRow struct {
@@ -129,7 +152,7 @@ type UnfinishedRunsByRow struct {
 }
 
 func (q *Queries) UnfinishedRunsBy(ctx context.Context, arg UnfinishedRunsByParams) ([]UnfinishedRunsByRow, error) {
-	rows, err := q.db.Query(ctx, unfinishedRunsBy, arg.WorkspaceID, arg.CreatedBy)
+	rows, err := q.db.Query(ctx, unfinishedRunsBy, arg.WorkspaceID, arg.CreatedBy, arg.Before)
 	if err != nil {
 		return nil, err
 	}

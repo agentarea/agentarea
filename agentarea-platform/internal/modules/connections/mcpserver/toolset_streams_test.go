@@ -117,6 +117,10 @@ func (f fakeStreams) DeleteSource(_ context.Context, _ authn.Caller, id, src str
 	f.saw("unsource %s %s", id, src)
 	return nil
 }
+func (f fakeStreams) ResumeSource(_ context.Context, _ authn.Caller, id, src string) (any, error) {
+	f.saw("resume %s %s", id, src)
+	return map[string]any{"id": src, "stopped_at": nil}, nil
+}
 func (f fakeStreams) ListSubscriptions(_ context.Context, _ authn.Caller, id string) (any, error) {
 	f.saw("subs %s", id)
 	return []map[string]any{{"kind": "trigger"}}, nil
@@ -173,6 +177,7 @@ func TestStreamsToolset(t *testing.T) {
 		{"streams_update_source", `{"stream_id":"s1","source_id":"src1","senders":{"allow":"members"}}`, `senders s1 src1 {"allow":"members"}`, `"src1"`, false},
 		{"streams_update_source", `{"stream_id":"s1","source_id":"src1"}`, "", "senders: Input should be a valid dictionary", true},
 		{"streams_delete_source", `{"stream_id":"s1","source_id":"src1"}`, "unsource s1 src1", `{"deleted":true}`, false},
+		{"streams_resume_source", `{"stream_id":"s1","source_id":"src1"}`, "resume s1 src1", `"stopped_at":null`, false},
 		{"streams_list_subscriptions", `{"stream_id":"s1"}`, "subs s1", `"trigger"`, false},
 		{"streams_create_forward", `{"stream_id":"s1","output_stream_ids":["s2"]}`, "forward s1 [s2] map[]", `"forward"`, false},
 		{"streams_delete_forward", `{"stream_id":"s1","subscription_id":"f1"}`, "unforward s1 f1", `{"deleted":true}`, false},

@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 )
@@ -15,9 +17,11 @@ type NamedInstance struct {
 	ManagedBy *string
 }
 
-// CreatedBy are the ids of the MCP server instances and OpenAPI connections userID added to the session's workspace.
-func (Lookup) CreatedBy(ctx context.Context, s db.Session, userID string) ([]string, error) {
-	ids, err := New(s.Q()).ConnectionsCreatedBy(ctx, ConnectionsCreatedByParams{WorkspaceID: s.Workspace().ID(), CreatedBy: userID})
+// CreatedBy are the ids of the MCP server instances and OpenAPI connections userID added to the
+// session's workspace at or before before.
+func (Lookup) CreatedBy(ctx context.Context, s db.Session, userID string, before time.Time) ([]string, error) {
+	ids, err := New(s.Q()).ConnectionsCreatedBy(ctx, ConnectionsCreatedByParams{WorkspaceID: s.Workspace().ID(), CreatedBy: userID,
+		Before: pgtype.Timestamp{Time: before.UTC().Truncate(time.Microsecond), Valid: true}})
 	if err != nil {
 		return nil, err
 	}

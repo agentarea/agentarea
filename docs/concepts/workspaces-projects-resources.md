@@ -139,8 +139,20 @@ personal connections lent to agents, and their runs that have not finished.
   cancelled.
 
 The membership ends at once. Stopping the work happens right after, from the
-event the removal records, and is retried until it succeeds. The audit entry
-`member.remove` records the choice in `work`.
+event the removal records, and is retried until it succeeds. It touches only
+what the member had made by the time they were removed, and nothing at all if
+they are back in the workspace by then. The audit entry `member.remove` records
+the choice in `work`.
+
+What was stopped comes back one piece at a time. Switching a parked trigger on
+again makes whoever does it its creator. A stopped stream source starts again
+with `POST /v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume`
+(or the `streams_resume_source` tool), which needs the same right as changing
+the source; it becomes the caller's, and a webhook source keeps its URL. A
+withdrawn loan is lent again by attaching the connection to the agent.
+
+A trigger whose creator had already left before removals carried this choice
+was marked kept when this arrived (with no `kept_by`), so it fires as before.
 
 ## Why not one tier instead of three?
 

@@ -73,7 +73,7 @@ func newReadsFixture(t *testing.T) readsFixture {
 	f.svc = service.New(service.Deps{
 		DB: storetest.DB{Pool: pool}, Graph: &storetest.Graph{AllowAll: true},
 		Agents: storetest.Agents{Known: map[string]bool{f.agent: true}}, Schedules: f.sched,
-		TriggerQueue: "trigger-schedules", TaskReads: fakeTasks{costs: f.tasks}, Audit: f.audit,
+		TriggerQueue: "trigger-schedules", TaskReads: fakeTasks{costs: f.tasks}, Audit: f.audit, Members: storetest.Members{},
 		APIURL: "https://api.example.test", Settings: service.DefaultSettings(),
 	})
 	return f

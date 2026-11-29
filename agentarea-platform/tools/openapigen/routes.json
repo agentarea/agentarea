@@ -1252,6 +1252,10 @@
   "router_file": "streams"
  },
  {
+  "operation_id": "resume_source_v1_streams__stream_id__sources__source_id__resume_post",
+  "router_file": "streams"
+ },
+ {
   "operation_id": "list_subscriptions_v1_streams__stream_id__subscriptions_get",
   "router_file": "streams"
  },

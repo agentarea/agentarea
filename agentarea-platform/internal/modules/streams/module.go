@@ -65,8 +65,11 @@ type Deps struct {
 	Models      runsapi.OneShotModels
 	AgentModels service.AgentModels
 	// Links, Owners and Notices admit the senders of messenger sources; AppURL is where they link.
-	Links   identityapi.MessengerLinks
-	Owners  identityapi.WorkspaceOwners
+	Links  identityapi.MessengerLinks
+	Owners identityapi.WorkspaceOwners
+	// Members is who belongs to a workspace: the check on a trigger's creator before it fires
+	// unattended, and the removal's handler.
+	Members identityapi.Memberships
 	Notices events.Dedup
 	AppURL  string
 	// Tasks is runs' task creation; nil leaves run/execute and trigger firing unmounted.
@@ -123,7 +126,7 @@ func New(d Deps) *Module {
 		TaskReads: d.TaskReads, FiringTasks: d.FiringTasks, TaskOutcomes: d.TaskOutcomes, Executor: d.Executor,
 		APIURL: d.APIURL, WebhookURL: d.WebhookURL, Settings: d.Settings, Now: d.Now, Log: d.Log,
 		Out: d.Out, MCPEventSources: d.MCPEventSources, ModelKinds: d.ModelKinds, Models: d.Models, AgentModels: d.AgentModels,
-		Links: d.Links, Owners: d.Owners, Notices: d.Notices, AppURL: d.AppURL, TaskFiles: d.TaskFiles, Slugs: d.Slugs,
+		Links: d.Links, Owners: d.Owners, Members: d.Members, Notices: d.Notices, AppURL: d.AppURL, TaskFiles: d.TaskFiles, Slugs: d.Slugs,
 	})}
 }
 

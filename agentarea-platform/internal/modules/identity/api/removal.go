@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 )
@@ -20,12 +21,15 @@ const (
 )
 
 // MembershipEnded is a MembershipEndedEvent's data. An event queued before removals carried the
-// choice has Work WorkKeep and no RemovedBy.
+// choice has Work WorkKeep and no RemovedBy. A handler acts only while the membership is still
+// ended (Memberships.Belongs is false), and only on what the member created at or before
+// OccurredAt, when the removal was queued.
 type MembershipEnded struct {
 	WorkspaceID string
 	UserID      string
 	Work        string
 	RemovedBy   string
+	OccurredAt  time.Time
 }
 
 // MembershipEndedOf reads e's data; an error when it names no workspace or user, or a choice
@@ -45,7 +49,7 @@ func MembershipEndedOf(e events.Envelope) (MembershipEnded, error) {
 		return MembershipEnded{}, fmt.Errorf("%s %s: work %q is neither %s nor %s", MembershipEndedEvent, e.EventID, work, WorkKeep, WorkStop)
 	}
 	by, _ := e.Data["removed_by"].(string)
-	return MembershipEnded{WorkspaceID: ws, UserID: user, Work: work, RemovedBy: by}, nil
+	return MembershipEnded{WorkspaceID: ws, UserID: user, Work: work, RemovedBy: by, OccurredAt: e.Timestamp.UTC()}, nil
 }
 
 // MembershipEndedData is the event data of a removal of userID from workspaceID by removedBy.

@@ -169,17 +169,21 @@ func (m *Surface) MemberRuns(ctx context.Context, ws scope.Workspace, userID str
 }
 
 // MembershipEndedHandler acts on a removal from the outbox (workspace.membership.ended): with
-// stop, every run the member started that has not finished is cancelled.
-func (m *Surface) MembershipEndedHandler() events.OutboxHandler {
+// stop, every run the member started before the removal that has not finished is cancelled,
+// unless members says they are back in the workspace.
+func (m *Surface) MembershipEndedHandler(members identityapi.Memberships) events.OutboxHandler {
 	return func(ctx context.Context, sess db.Session, e events.Envelope) error {
 		ended, err := identityapi.MembershipEndedOf(e)
 		if err != nil || ended.Work != identityapi.WorkStop {
 			return err
 		}
+		if back, err := members.Belongs(ctx, ended.WorkspaceID, ended.UserID); err != nil || back {
+			return err
+		}
 		if ended.WorkspaceID != sess.Workspace().ID() {
 			return fmt.Errorf("%s %s names workspace %s, queued in %s", e.EventType, e.EventID, ended.WorkspaceID, sess.Workspace().ID())
 		}
-		n, err := m.s.CancelRunsOf(ctx, sess, ended.UserID)
+		n, err := m.s.CancelRunsOf(ctx, sess, ended.UserID, ended.OccurredAt)
 		if n > 0 && m.d.Service.Log != nil {
 			m.d.Service.Log.InfoContext(ctx, "Runs cancelled: the member who started them was removed", "user_id", ended.UserID, "runs", n)
 		}

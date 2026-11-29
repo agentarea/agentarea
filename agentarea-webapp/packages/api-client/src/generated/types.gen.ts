@@ -22252,6 +22252,40 @@ export type PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponses = {
 
 export type PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponse = PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponses[keyof PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponses];
 
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostData = {
+    body?: never;
+    path: {
+        /**
+         * Stream Id
+         */
+        stream_id: string;
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume';
+};
+
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostError = ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors[keyof ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors];
+
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: StreamSourceResponse;
+};
+
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponse = ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses[keyof ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses];
+
 export type ListSubscriptionsV1StreamsStreamIdSubscriptionsGetData = {
     body?: never;
     path: {

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
@@ -17,18 +18,19 @@ var errCancelNeedsExecutor = errors.New("cancelling a removed member's runs need
 func (s *Surface) MemberRuns(ctx context.Context, ws scope.Workspace, userID string) (int, error) {
 	var n int
 	err := s.readIn(ctx, ws, func(sess db.Session) error {
-		runs, err := store.Runs{}.UnfinishedRunsBy(ctx, sess, userID)
+		runs, err := store.Runs{}.UnfinishedRunsBy(ctx, sess, userID, s.d.Now())
 		n = len(runs)
 		return err
 	})
 	return n, err
 }
 
-// CancelRunsOf cancels every run userID started in sess's workspace that has not finished, as
-// cancelling one does: a scheduled run's delayed workflow, any other run's workflow, then the
-// task stored cancelled. A workflow already gone is not an error; run again, it finds none.
-func (s *Surface) CancelRunsOf(ctx context.Context, sess db.Session, userID string) (int, error) {
-	runs, err := store.Runs{}.UnfinishedRunsBy(ctx, sess, userID)
+// CancelRunsOf cancels every run userID started in sess's workspace at or before before that has
+// not finished, as cancelling one does: a scheduled run's delayed workflow, any other run's
+// workflow, then the task stored cancelled unless it ended meanwhile. A workflow already gone is
+// not an error; run again, it finds none.
+func (s *Surface) CancelRunsOf(ctx context.Context, sess db.Session, userID string, before time.Time) (int, error) {
+	runs, err := store.Runs{}.UnfinishedRunsBy(ctx, sess, userID, before)
 	if err != nil || len(runs) == 0 {
 		return 0, err
 	}
@@ -43,7 +45,7 @@ func (s *Surface) CancelRunsOf(ctx context.Context, sess db.Session, userID stri
 		if err := s.d.Executor.Cancel(ctx, workflow); err != nil && !errors.Is(err, durable.ErrNotFound) {
 			return i, err
 		}
-		if _, err := store.SetSurfaceTaskStatus(ctx, sess, r.TaskID, "cancelled", "", s.d.Now()); err != nil {
+		if _, err := (store.Runs{}).CancelUnfinished(ctx, sess, r.TaskID, s.d.Now()); err != nil {
 			return i, err
 		}
 	}

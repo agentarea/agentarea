@@ -529,8 +529,12 @@ func (s *Service) toggle(ctx context.Context, id string, active bool) (domain.Tr
 	if err != nil {
 		return domain.Trigger{}, err
 	}
+	var gone bool
 	if active {
 		if err := s.perms.Require(ctx, c, "execute", "agent", cur.AgentID); err != nil {
+			return domain.Trigger{}, err
+		}
+		if gone, err = s.creatorGone(ctx, c.Workspace, cur.CreatedBy); err != nil {
 			return domain.Trigger{}, err
 		}
 	}
@@ -548,6 +552,11 @@ func (s *Service) toggle(ctx context.Context, id string, active bool) (domain.Tr
 		}
 		if !ok {
 			return domain.ErrNotFound
+		}
+		if gone {
+			if err := s.takeOver(ctx, sess, c, cur); err != nil {
+				return err
+			}
 		}
 		if cur.Binding == nil {
 			return nil

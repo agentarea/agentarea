@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
@@ -18,7 +19,7 @@ import (
 // NamedStore reads MCP server instances by name (store.Lookup).
 type NamedStore interface {
 	MCPInstancesNamed(ctx context.Context, s db.Session, name string) ([]store.NamedInstance, error)
-	CreatedBy(ctx context.Context, s db.Session, userID string) ([]string, error)
+	CreatedBy(ctx context.Context, s db.Session, userID string, before time.Time) ([]string, error)
 }
 
 // LoanGraph reads and writes the loan tuples.
@@ -71,10 +72,10 @@ func (l Loans) Withdraw(ctx context.Context, connectionID, agentID string) error
 	return authz.WithdrawConnection(ctx, l.Graph, connectionID, agentID)
 }
 
-// LentOf is the agents each personal connection userID added to s's workspace is lent to,
-// by connection; a personal connection lent to no agent is left out.
-func (l Loans) LentOf(ctx context.Context, s db.Session, userID string) (map[string][]string, error) {
-	ids, err := l.Store.CreatedBy(ctx, s, userID)
+// LentOf is the agents each personal connection userID added to s's workspace at or before
+// before is lent to, by connection; a personal connection lent to no agent is left out.
+func (l Loans) LentOf(ctx context.Context, s db.Session, userID string, before time.Time) (map[string][]string, error) {
+	ids, err := l.Store.CreatedBy(ctx, s, userID, before)
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
@@ -111,14 +112,15 @@ func (l Loans) LentConnections(ctx context.Context, ws scope.Workspace, userID s
 		return 0, err
 	}
 	defer release()
-	lent, err := l.LentOf(ctx, s, userID)
+	lent, err := l.LentOf(ctx, s, userID, time.Now())
 	return len(lent), err
 }
 
-// WithdrawAllOf takes back every loan of a personal connection userID added to s's workspace: an
-// agent calling through one is then refused as not lent. Run again, it finds nothing to withdraw.
-func (l Loans) WithdrawAllOf(ctx context.Context, s db.Session, userID string) (int, error) {
-	lent, err := l.LentOf(ctx, s, userID)
+// WithdrawAllOf takes back every loan of a personal connection userID added to s's workspace at
+// or before before: an agent calling through one is then refused as not lent. Run again, it finds
+// nothing to withdraw.
+func (l Loans) WithdrawAllOf(ctx context.Context, s db.Session, userID string, before time.Time) (int, error) {
+	lent, err := l.LentOf(ctx, s, userID, before)
 	if err != nil {
 		return 0, err
 	}

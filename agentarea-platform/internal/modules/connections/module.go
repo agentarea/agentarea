@@ -232,11 +232,15 @@ func (m *Module) LentConnections(ctx context.Context, ws scope.Workspace, userID
 }
 
 // MembershipEndedHandler acts on a removal from the outbox (workspace.membership.ended): with
-// stop, every loan of the member's personal connections is withdrawn.
-func (m *Module) MembershipEndedHandler() events.OutboxHandler {
+// stop, every loan of a personal connection the member added before the removal is withdrawn,
+// unless members says they are back in the workspace.
+func (m *Module) MembershipEndedHandler(members identityapi.Memberships) events.OutboxHandler {
 	return func(ctx context.Context, sess db.Session, e events.Envelope) error {
 		ended, err := identityapi.MembershipEndedOf(e)
 		if err != nil || ended.Work != identityapi.WorkStop {
+			return err
+		}
+		if back, err := members.Belongs(ctx, ended.WorkspaceID, ended.UserID); err != nil || back {
 			return err
 		}
 		if ended.WorkspaceID != sess.Workspace().ID() {
@@ -246,7 +250,7 @@ func (m *Module) MembershipEndedHandler() events.OutboxHandler {
 		if !ok {
 			return ErrLoansNeedGraph
 		}
-		n, err := l.WithdrawAllOf(ctx, sess, ended.UserID)
+		n, err := l.WithdrawAllOf(ctx, sess, ended.UserID, ended.OccurredAt)
 		if n > 0 && m.d.Log != nil {
 			m.d.Log.InfoContext(ctx, "Loans withdrawn: their connection's creator was removed", "user_id", ended.UserID, "loans", n)
 		}

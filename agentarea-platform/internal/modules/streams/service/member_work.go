@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
@@ -16,6 +17,9 @@ import (
 
 // removedReason is why a trigger whose creator's removal stopped it was parked.
 const removedReason = "its creator was removed from the workspace"
+
+// errNoMemberships: the fire-time check and a removal's handler read who belongs to a workspace.
+var errNoMemberships = errors.New("streams needs identity's memberships to check a trigger's creator, which are not wired")
 
 // MemberWork is how many of the member's triggers are active and of their stream sources run in ws.
 func (s *Service) MemberWork(ctx context.Context, ws scope.Workspace, userID string) (triggers, sources int, err error) {
@@ -28,14 +32,16 @@ func (s *Service) MemberWork(ctx context.Context, ws scope.Workspace, userID str
 }
 
 // RecordRemovalChoice writes, in the removal's transaction, what the remover by chose: keep marks
-// the member's triggers kept so the fire-time check passes them; stop takes the marks back.
+// the member's triggers kept so the fire-time check passes them while the member is gone; stop
+// takes the marks back.
 func (s *Service) RecordRemovalChoice(ctx context.Context, sess db.Session, userID, by, work string) error {
+	now := s.now()
 	switch work {
 	case identityapi.WorkKeep:
-		_, err := store.MemberWork{}.Keep(ctx, sess, userID, by, s.now())
+		_, err := store.MemberWork{}.Keep(ctx, sess, userID, by, now, now)
 		return err
 	case identityapi.WorkStop:
-		_, err := store.MemberWork{}.Unkeep(ctx, sess, userID)
+		_, err := store.MemberWork{}.Unkeep(ctx, sess, userID, now)
 		return err
 	}
 	return fmt.Errorf("removal choice %q is neither %s nor %s", work, identityapi.WorkKeep, identityapi.WorkStop)
@@ -43,46 +49,58 @@ func (s *Service) RecordRemovalChoice(ctx context.Context, sess db.Session, user
 
 // MembershipEndedHandler is the outbox relay's side of a removal in streams: keep (or an event
 // from before removals carried the choice) marks the member's triggers kept; stop parks them and
-// stops their stream sources. Both change nothing when run again.
+// stops their stream sources. A member back in the workspace keeps everything as it is, and what
+// they created after the removal is never touched. Both change nothing when run again.
 func (s *Service) MembershipEndedHandler(ctx context.Context, sess db.Session, e identityapi.MembershipEnded) error {
+	if s.d.Members == nil {
+		return errNoMemberships
+	}
+	back, err := s.d.Members.Belongs(ctx, e.WorkspaceID, e.UserID)
+	if err != nil || back {
+		return err
+	}
 	if e.Work != identityapi.WorkStop {
-		_, err := store.MemberWork{}.Keep(ctx, sess, e.UserID, e.RemovedBy, s.now())
+		_, err := store.MemberWork{}.Keep(ctx, sess, e.UserID, e.RemovedBy, s.now(), e.OccurredAt)
 		return err
 	}
-	if _, err := (store.MemberWork{}).Unkeep(ctx, sess, e.UserID); err != nil {
+	if _, err := (store.MemberWork{}).Unkeep(ctx, sess, e.UserID, e.OccurredAt); err != nil {
 		return err
 	}
-	ts, err := store.MemberWork{}.ToPark(ctx, sess, e.UserID)
+	ts, err := store.MemberWork{}.ToPark(ctx, sess, e.UserID, e.OccurredAt)
 	if err != nil {
 		return err
 	}
 	actor := firstOf(e.RemovedBy, e.UserID)
 	for _, t := range ts {
-		batches, err := s.park(ctx, sess, t, actor, removedReason, true)
-		if err != nil {
+		if err := s.parkNow(ctx, sess, t, actor, removedReason); err != nil {
 			return err
 		}
-		s.CancelBatches(ctx, t.ID, batches)
-		t.IsActive = false
-		s.applySchedule(ctx, t)
 	}
 	if len(ts) > 0 {
 		s.log.InfoContext(ctx, "Triggers stopped: their creator was removed", "user_id", e.UserID, "triggers", len(ts))
 	}
-	_, err = store.MemberWork{}.StopSources(ctx, sess, e.UserID, s.now())
+	_, err = store.MemberWork{}.StopSources(ctx, sess, e.UserID, s.now(), e.OccurredAt)
 	return err
 }
 
+// parkNow parks t in sess, then cancels the batches it closed and pauses its cron schedule.
+func (s *Service) parkNow(ctx context.Context, sess db.Session, t domain.Trigger, actor, why string) error {
+	batches, err := s.park(ctx, sess, t, actor, why)
+	if err != nil {
+		return err
+	}
+	s.CancelBatches(ctx, t.ID, batches)
+	t.IsActive = false
+	s.applySchedule(ctx, t)
+	return nil
+}
+
 // park switches t off for a new owner in sess: needs_new_owner set, its stream subscription
-// paused and, with closeBatches, its open batches closed. It returns the batch workflows to
-// cancel; the caller pauses its cron schedule.
-func (s *Service) park(ctx context.Context, sess db.Session, t domain.Trigger, actor, why string, closeBatches bool) ([]string, error) {
-	var batches []string
-	if closeBatches {
-		var err error
-		if batches, err = s.CloseOpenBatches(ctx, sess, t, why); err != nil {
-			return nil, err
-		}
+// paused and its open batches closed. It returns the batch workflows to cancel.
+func (s *Service) park(ctx context.Context, sess db.Session, t domain.Trigger, actor, why string) ([]string, error) {
+	batches, err := s.CloseOpenBatches(ctx, sess, t, why)
+	if err != nil {
+		return nil, err
 	}
 	if _, err := (store.Router{}).MarkNeedsNewOwner(ctx, sess, t.ID, s.now()); err != nil {
 		return nil, err
@@ -101,35 +119,105 @@ func (s *Service) park(ctx context.Context, sess db.Session, t domain.Trigger, a
 	return batches, subscriptionsChanged(ctx, sess, actor, b.StreamID)
 }
 
-// errNoOwners: the fire-time check on a trigger's creator needs the workspace owners.
-var errNoOwners = errors.New("a trigger cannot fire unattended without the workspace owners to check its creator against")
-
-// creatorLost is the check before a firing nobody pressed: a trigger whose creator is no longer
-// the workspace's owner or member, or may no longer run its agent, does not fire and is parked
-// for a new owner, unless whoever removed its creator chose to keep it running.
+// creatorLost is the check before a firing nobody pressed. A trigger whose creator still owns
+// the workspace or holds a membership in it fires; one whose creator is gone fires only when
+// whoever removed them chose to keep it; any other does not fire and is parked for a new owner.
 func (f firer) creatorLost(ctx context.Context) (bool, Firing, error) {
 	t := f.t
-	if t.KeptAt != nil {
-		return false, Firing{}, nil
+	if f.s.d.Members == nil {
+		return false, Firing{}, errNoMemberships
 	}
-	if f.s.d.Owners == nil {
-		return false, Firing{}, errNoOwners
-	}
-	may, err := f.s.mayRun(ctx, t.CreatedBy, f.ws.ID(), t.AgentID)
-	if err != nil || may {
+	belongs, err := f.s.d.Members.Belongs(ctx, f.ws.ID(), t.CreatedBy)
+	if err != nil || belongs || t.KeptAt != nil {
 		return false, Firing{}, err
 	}
-	reason := fmt.Sprintf("needs_owner: %s, who set this trigger up, is no longer in the workspace or may not run agent %s", t.CreatedBy, t.AgentID)
+	reason := fmt.Sprintf("needs_owner: %s, who set this trigger up, is no longer in the workspace", t.CreatedBy)
 	if err := f.s.d.DB.Write(ctx, f.ws, func(ctx context.Context, sess db.Session) error {
-		_, err := f.s.park(ctx, sess, t, t.CreatedBy, reason, false)
-		return err
+		return f.s.parkNow(ctx, sess, t, t.CreatedBy, reason)
 	}); err != nil {
 		return true, Firing{}, err
 	}
-	parked := t
-	parked.IsActive = false
-	f.s.applySchedule(ctx, parked)
-	f.s.log.WarnContext(ctx, "Trigger stopped: its creator may no longer run it", "trigger_id", t.ID, "created_by", t.CreatedBy)
+	f.s.log.WarnContext(ctx, "Trigger stopped: its creator is no longer in the workspace", "trigger_id", t.ID, "created_by", t.CreatedBy)
 	ex, err := f.record(ctx, ExecSkipped, reason, "", 0)
 	return true, Firing{Outcome: OutcomeSkipped, Reason: reason, Execution: ex}, err
+}
+
+// takeOver hands a trigger whose creator is gone to c, who is switching it on: c becomes its
+// creator and its subscription's principal, its kept mark is cleared, and the audit records
+// both owners. In the switch's transaction.
+func (s *Service) takeOver(ctx context.Context, sess db.Session, c authn.Caller, t domain.Trigger) error {
+	u, err := uuid.Parse(t.ID)
+	if err != nil {
+		return err
+	}
+	ok, err := store.MemberWork{}.TakeOver(ctx, sess, u, c.UserID, s.now())
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain.ErrNotFound
+	}
+	s.auditWith(ctx, sess, c, "trigger.take_over", "trigger", t.ID, map[string]any{"previous_owner": t.CreatedBy, "new_owner": c.UserID})
+	return nil
+}
+
+// creatorGone is whether userID neither owns ws nor holds a membership in it.
+func (s *Service) creatorGone(ctx context.Context, ws scope.Workspace, userID string) (bool, error) {
+	if s.d.Members == nil {
+		return false, errNoMemberships
+	}
+	belongs, err := s.d.Members.Belongs(ctx, ws.ID(), userID)
+	return !belongs, err
+}
+
+// ResumeSource starts a stream source stopped by its creator's removal again; a source whose
+// creator is gone becomes the caller's. It needs edit on the stream, like changing the source;
+// a webhook source keeps its URL. A source that runs is returned as it is.
+func (s *Service) ResumeSource(ctx context.Context, streamID, sourceID string) (domain.Source, error) {
+	c, err := callerOf(ctx)
+	if err != nil {
+		return domain.Source{}, err
+	}
+	if err := s.perms.Require(ctx, c, "edit", "stream", streamID); err != nil {
+		return domain.Source{}, err
+	}
+	stream, sid, err := sourceIDs(streamID, sourceID)
+	if err != nil {
+		return domain.Source{}, err
+	}
+	var out domain.Source
+	err = s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
+		src, ok, err := s.ss.GetSource(ctx, sess, stream, sid)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.SourceNotFound(sourceID)
+		}
+		owner := src.CreatedBy
+		gone, err := s.creatorGone(ctx, c.Workspace, owner)
+		if err != nil {
+			return err
+		}
+		if gone {
+			owner = c.UserID
+		}
+		if src.StoppedAt == nil && owner == src.CreatedBy {
+			out = src
+			return nil
+		}
+		if out, ok, err = (store.MemberWork{}).ResumeSource(ctx, sess, stream, sid, owner, s.now()); err != nil {
+			return err
+		}
+		if !ok {
+			return domain.SourceNotFound(sourceID)
+		}
+		extra := map[string]any{"stream_id": streamID}
+		if owner != src.CreatedBy {
+			extra["previous_owner"], extra["new_owner"] = src.CreatedBy, owner
+		}
+		s.auditWith(ctx, sess, c, "stream_source.resume", "stream_source", sourceID, extra)
+		return nil
+	})
+	return out, err
 }

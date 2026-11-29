@@ -30,6 +30,7 @@ func mountSources(base chi.Router, w *gen.ServerInterfaceWrapper, s *Server) {
 	base.Post(p+"/{stream_id}/sources", w.AddSourceV1StreamsStreamIdSourcesPost)
 	base.Patch(p+"/{stream_id}/sources/{source_id}", w.PatchSourceV1StreamsStreamIdSourcesSourceIdPatch)
 	base.Delete(p+"/{stream_id}/sources/{source_id}", w.DeleteSourceV1StreamsStreamIdSourcesSourceIdDelete)
+	base.Post(p+"/{stream_id}/sources/{source_id}/resume", w.ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost)
 }
 
 type sendersJSON struct {
@@ -303,6 +304,18 @@ func (s *Server) PatchSourceV1StreamsStreamIdSourcesSourceIdPatch(ctx context.Co
 		return nil, sourceError(err)
 	}
 	return response{status: http.StatusOK, body: s.sourceOut(src)}, nil
+}
+
+func (s *Server) ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost(ctx context.Context, req gen.ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostRequestObject) (gen.ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponseObject, error) {
+	src, err := s.svc.ResumeSource(ctx, req.StreamId.String(), req.SourceId.String())
+	if err != nil {
+		return nil, sourceError(err)
+	}
+	return response{status: http.StatusOK, body: s.sourceOut(src)}, nil
+}
+
+func (x response) VisitResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponse(w http.ResponseWriter) error {
+	return x.write(w)
 }
 
 func (s *Server) DeleteSourceV1StreamsStreamIdSourcesSourceIdDelete(ctx context.Context, req gen.DeleteSourceV1StreamsStreamIdSourcesSourceIdDeleteRequestObject) (gen.DeleteSourceV1StreamsStreamIdSourcesSourceIdDeleteResponseObject, error) {

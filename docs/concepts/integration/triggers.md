@@ -142,13 +142,17 @@ agent going that they could not start by hand. When the trigger fires on its
 own (a schedule, a stream event, a batch), two things are checked. If the agent
 was deleted or is no longer active, the trigger is stopped and marked
 `needs_owner`, and the reaction is an `error` reading `agent_unavailable`. If
-the person who configured it is no longer the workspace's owner or a member, or
-may no longer run the agent, it does not fire: the execution is recorded
-`skipped` with a reason starting `needs_owner:`, and the trigger is stopped and
-marked `needs_owner`. A trigger kept running when its creator was removed (see
-[Removing a member](/concepts/workspaces-projects-resources#removing-a-member))
-passes this check and its runs are still attributed to that person. Enabling a
-trigger again clears the mark.
+the person who configured it is still the workspace's owner or a member, it
+fires. If they are gone, it fires only when whoever removed them chose to keep
+it running (see
+[Removing a member](/concepts/workspaces-projects-resources#removing-a-member)),
+and its runs are still attributed to that person. Otherwise it does not fire:
+the execution is recorded `skipped` with a reason starting `needs_owner:`, the
+trigger is stopped and marked `needs_owner`, and any batch waiting to fire is
+closed. Only membership is checked here, not whether the person may still run
+the agent. Switching a trigger on again clears the mark; when its creator is
+gone, whoever switches it on takes it over: they become its creator and its
+subscription's principal, and the audit entry `trigger.take_over` names both.
 
 **A trigger disables itself before it does damage.** Every trigger has a
 `failure_threshold` (default 5, bounded 1 to 100) and a `consecutive_failures`

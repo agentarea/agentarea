@@ -193,11 +193,13 @@ func (g *Graph) Write(_ context.Context, writes, _ []authz.Tuple) error {
 	return nil
 }
 
-// Owners answers that ID owns every workspace.
-type Owners struct{ ID string }
+// Members answers that everyone belongs to every workspace except the user ids in Gone.
+type Members struct{ Gone map[string]bool }
 
-// Owner is ID.
-func (o Owners) Owner(context.Context, string) (string, bool, error) { return o.ID, true, nil }
+// Belongs is whether userID is not in Gone.
+func (m Members) Belongs(_ context.Context, _, userID string) (bool, error) {
+	return !m.Gone[userID], nil
+}
 
 // Agents knows the agent ids in Known.
 type Agents struct{ Known map[string]bool }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -22,7 +23,7 @@ func (n namedStore) MCPInstancesNamed(_ context.Context, _ db.Session, name stri
 	return n[name], nil
 }
 
-func (n namedStore) CreatedBy(_ context.Context, _ db.Session, userID string) ([]string, error) {
+func (n namedStore) CreatedBy(_ context.Context, _ db.Session, userID string, _ time.Time) ([]string, error) {
 	var out []string
 	for _, rows := range n {
 		for _, r := range rows {
@@ -78,7 +79,7 @@ func TestWithdrawAllOfTakesBackOnlyTheMembersPersonalLoans(t *testing.T) {
 		t.Fatalf("lent connections = %d %v, want the one personal connection", n, err)
 	}
 	sess := db.NewSession(ws, nil)
-	if n, err := l.WithdrawAllOf(ctx, sess, "alice"); err != nil || n != 2 {
+	if n, err := l.WithdrawAllOf(ctx, sess, "alice", time.Now()); err != nil || n != 2 {
 		t.Fatalf("withdrew %d %v, want both loans of the personal connection", n, err)
 	}
 	for _, id := range []uuid.UUID{shared, theirs} {
@@ -87,7 +88,7 @@ func TestWithdrawAllOfTakesBackOnlyTheMembersPersonalLoans(t *testing.T) {
 		}
 	}
 	deletes := len(g.deletes)
-	if n, err := l.WithdrawAllOf(ctx, sess, "alice"); err != nil || n != 0 || len(g.deletes) != deletes {
+	if n, err := l.WithdrawAllOf(ctx, sess, "alice", time.Now()); err != nil || n != 0 || len(g.deletes) != deletes {
 		t.Fatalf("second withdraw = %d %v, %d more deletes; want nothing", n, err, len(g.deletes)-deletes)
 	}
 }

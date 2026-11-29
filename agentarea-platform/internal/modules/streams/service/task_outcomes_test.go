@@ -56,7 +56,7 @@ func newOutcomeRig(t *testing.T) *outcomeRig {
 	g := &fireRig{ctx: ctx, ws: ws, tasks: &storetest.Tasks{}, firing: &storetest.FiringTasks{}, agent: uuid.NewString()}
 	g.known = map[string]bool{g.agent: true}
 	r := &outcomeRig{fireRig: g, outcomes: &outcomeTasks{}, bus: &storetest.Bus{}, graph: &storetest.Graph{AllowAll: true}}
-	g.svc = service.New(service.Deps{Owners: storetest.Owners{ID: "owner"},
+	g.svc = service.New(service.Deps{Members: storetest.Members{},
 		DB: storetest.DB{Pool: pool}, Graph: r.graph, Agents: storetest.Agents{Known: g.known},
 		Schedules: &storetest.Schedules{}, TriggerQueue: "trigger-schedules", Tasks: g.tasks, FiringTasks: g.firing,
 		Broker: &storetest.Broker{}, Settings: service.DefaultSettings(), TaskOutcomes: r.outcomes,

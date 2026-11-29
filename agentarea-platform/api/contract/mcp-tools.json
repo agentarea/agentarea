@@ -3796,6 +3796,37 @@
     "toolset": "streams"
    },
    {
+    "name": "streams_resume_source",
+    "description": "Start a source again that removing the member who added it stopped. When that member is no longer in the workspace, the source becomes yours. A webhook source keeps its URL.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "stream_id": {
+       "description": "Stream id (UUID), from `streams_list` or `streams_create`.",
+       "title": "Stream Id",
+       "type": "string"
+      },
+      "source_id": {
+       "description": "Source id (UUID), from `streams_list_sources`.",
+       "title": "Source Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "stream_id",
+      "source_id"
+     ],
+     "title": "resume_sourceArguments",
+     "type": "object"
+    },
+    "toolset": "streams"
+   },
+   {
     "name": "streams_get",
     "description": "Get a stream.",
     "inputSchema": {
@@ -9309,6 +9340,31 @@
       "source_id"
      ],
      "title": "delete_sourceArguments",
+     "type": "object"
+    },
+    "toolset": "streams"
+   },
+   {
+    "name": "streams_resume_source",
+    "description": "Start a source again that removing the member who added it stopped. When that member is no longer in the workspace, the source becomes yours. A webhook source keeps its URL.",
+    "inputSchema": {
+     "properties": {
+      "stream_id": {
+       "description": "Stream id (UUID), from `streams_list` or `streams_create`.",
+       "title": "Stream Id",
+       "type": "string"
+      },
+      "source_id": {
+       "description": "Source id (UUID), from `streams_list_sources`.",
+       "title": "Source Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "stream_id",
+      "source_id"
+     ],
+     "title": "resume_sourceArguments",
      "type": "object"
     },
     "toolset": "streams"

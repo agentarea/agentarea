@@ -37,6 +37,7 @@ func (w lateMemberWork) Choose(ctx context.Context, s db.Session, userID, by, wo
 // the membership out of the graph, then streams, connections and runs keep or stop the member's work.
 func (m *moduleSet) membershipEndedHandlers() (string, []kevents.OutboxHandler) {
 	name, onRemoval := m.identity.MembershipRemovalHandler()
+	members := m.identity.Memberships()
 	return name, []kevents.OutboxHandler{onRemoval, m.streams.MembershipEndedHandler(),
-		m.connections.MembershipEndedHandler(), m.runsSurface.MembershipEndedHandler()}
+		m.connections.MembershipEndedHandler(members), m.runsSurface.MembershipEndedHandler(members)}
 }

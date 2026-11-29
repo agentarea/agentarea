@@ -43639,6 +43639,80 @@
         ]
       }
     },
+    "/v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume": {
+      "post": {
+        "description": "Start a stream source again that removing the member who added it stopped. When that member is no longer in the workspace, the source becomes the caller's. A webhook source keeps its URL. Needs the same right as changing the source; a source that runs is returned as it is.",
+        "operationId": "resume_source_v1_streams__stream_id__sources__source_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "stream_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Stream Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamSourceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resume Source",
+        "tags": [
+          "v1",
+          "protected",
+          "streams"
+        ]
+      }
+    },
     "/v1/workspaces/{workspace}/streams/{stream_id}/subscriptions": {
       "get": {
         "operationId": "list_subscriptions_v1_streams__stream_id__subscriptions_get",
@@ -45402,7 +45476,7 @@
     },
     "/v1/workspaces/{workspace}/triggers/{trigger_id}/enable": {
       "post": {
-        "description": "Enable a trigger.\n\nEnables the specified trigger, allowing it to execute when conditions are met.\nFor cron triggers, this will resume the schedule.\n\nArgs:\n    trigger_id: The unique identifier of the trigger\n    user_context: Authentication context\n    trigger_service: Injected trigger service\n\nReturns:\n    Success status\n\nRaises:\n    HTTPException: If trigger not found",
+        "description": "Enable a trigger.\n\nEnables the specified trigger, allowing it to execute when conditions are met.\nFor cron triggers, this will resume the schedule.\n\nArgs:\n    trigger_id: The unique identifier of the trigger\n    user_context: Authentication context\n    trigger_service: Injected trigger service\n\nReturns:\n    Success status\n\nRaises:\n    HTTPException: If trigger not found When the trigger's creator is no longer in the workspace, the caller takes it over: they become its creator and its subscription's principal, and its kept mark is cleared.",
         "operationId": "enable_trigger_v1_triggers__trigger_id__enable_post",
         "parameters": [
           {

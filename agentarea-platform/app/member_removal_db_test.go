@@ -273,6 +273,16 @@ func (r *removal) refusedAsNotLent(t *testing.T) bool {
 	return strings.Contains(res.Error, "was not lent to this agent")
 }
 
+func (r *removal) exec(t *testing.T, sql string, args ...any) {
+	t.Helper()
+	if err := r.d.Global().Write(context.Background(), func(ctx context.Context, q db.Querier) error {
+		_, err := q.Exec(ctx, sql, args...)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (r *removal) scalar(t *testing.T, sql string, args ...any) string {
 	t.Helper()
 	var v string
@@ -352,14 +362,58 @@ func TestAKeptTriggerFiresBeforeTheRelayRuns(t *testing.T) {
 
 func TestAnUnkeptTriggerOfAGoneCreatorIsParkedAtFireTime(t *testing.T) {
 	r := newRemoval(t)
-	if err := authz.RevokeWorkspaceMembership(context.Background(), r.graph, r.ws.ID(), "bob"); err != nil {
-		t.Fatal(err)
-	}
+	r.exec(t, `DELETE FROM workspace_memberships WHERE workspace_id = $1 AND user_id = 'bob'`, r.ws.ID())
 	f := r.fire(t)
 	if f.Outcome != "skipped" || !strings.HasPrefix(f.Reason, "needs_owner:") || len(r.tasks.req) != 0 {
 		t.Fatalf("firing %+v, runs %+v", f, r.tasks.req)
 	}
 	if got := r.scalar(t, `SELECT status || ':' || coalesce(error_message, '') FROM trigger_executions WHERE trigger_id = $1`, r.trigger); got != "skipped:"+f.Reason {
 		t.Fatalf("execution %q", got)
+	}
+}
+
+// A member re-invited before the relay acts on their removal keeps everything they own.
+func TestStoppingTheWorkOfAMemberWhoIsBackStopsNothing(t *testing.T) {
+	r := newRemoval(t)
+	if _, err := r.m.identity.Members().RemoveMember(context.Background(), r.owner, "bob", identityapi.WorkStop); err != nil {
+		t.Fatal(err)
+	}
+	r.exec(t, `INSERT INTO workspace_memberships (id, workspace_id, user_id, created_at, updated_at) VALUES (gen_random_uuid(), $1, 'bob', now(), now())`, r.ws.ID())
+	r.relay(t)
+	if got := r.scalar(t, `SELECT is_active::text FROM triggers WHERE id = $1`, r.trigger); got != "true" {
+		t.Fatal("the trigger of a member who is back was parked")
+	}
+	if got := r.scalar(t, `SELECT (stopped_at IS NULL)::text FROM stream_sources WHERE id = $1`, r.source); got != "true" {
+		t.Fatal("the source of a member who is back was stopped")
+	}
+	if r.refusedAsNotLent(t) {
+		t.Fatal("the loan of a member who is back was withdrawn")
+	}
+	if got := r.scalar(t, `SELECT status FROM tasks WHERE id = $1`, r.run); got != "running" || len(r.workflow.ids) != 0 {
+		t.Fatalf("run %s, workflows cancelled %v", got, r.workflow.ids)
+	}
+}
+
+// What the member made after the removal was queued is not part of it.
+func TestStoppingTheWorkLeavesWhatTheMemberMadeAfterTheRemoval(t *testing.T) {
+	r := newRemoval(t)
+	if _, err := r.m.identity.Members().RemoveMember(context.Background(), r.owner, "bob", identityapi.WorkStop); err != nil {
+		t.Fatal(err)
+	}
+	later, run := uuid.NewString(), uuid.NewString()
+	r.exec(t, `INSERT INTO triggers (id, name, description, agent_id, trigger_type, is_active, task_parameters, conditions, failure_threshold,
+		consecutive_failures, workspace_id, created_by, created_at) VALUES
+		($1, 'later', '', $2, 'cron', true, '{"text": "x"}', '{}', 5, 0, $3, 'bob', (now() AT TIME ZONE 'UTC') + interval '1 hour')`, later, r.agent, r.ws.ID())
+	r.exec(t, `INSERT INTO tasks (id, agent_id, description, status, workspace_id, created_by, execution_id, created_at)
+		VALUES ($1, $2, 'd', 'running', $3, 'bob', 'wf-later', (now() AT TIME ZONE 'UTC') + interval '1 hour')`, run, r.agent, r.ws.ID())
+	r.relay(t)
+	if got := r.scalar(t, `SELECT is_active::text FROM triggers WHERE id = $1`, r.trigger); got != "false" {
+		t.Fatal("the trigger from before the removal still runs")
+	}
+	if got := r.scalar(t, `SELECT is_active::text FROM triggers WHERE id = $1`, later); got != "true" {
+		t.Fatal("a trigger made after the removal was parked")
+	}
+	if got := r.scalar(t, `SELECT status FROM tasks WHERE id = $1`, run); got != "running" {
+		t.Fatalf("a run started after the removal is %s", got)
 	}
 }

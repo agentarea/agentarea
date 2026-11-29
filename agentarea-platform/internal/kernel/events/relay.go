@@ -15,9 +15,9 @@ import (
 
 // OutboxHandler performs a row instead of publishing it, on the relay's
 // transaction in the row's workspace. Delivery is at least once and it never
-// gives up, so it must be idempotent. An event type may have several: they
-// run in order, and one failing rolls back every one's statements and retries
-// them all.
+// gives up, so it must be idempotent. An event type may have several: each
+// runs in order in its own savepoint, so one failing rolls back only its own
+// statements; the row is then retried, every handler again.
 type OutboxHandler func(ctx context.Context, s db.Session, e Envelope) error
 
 // RelayOptions are outbox_relay.py's constructor defaults when zero.
@@ -181,20 +181,33 @@ func (r *Relay) deliver(ctx context.Context, q db.Querier, row outboxRow, handle
 	if err != nil {
 		return err
 	}
-	// A savepoint keeps a failed handler's statements from aborting the batch.
-	if _, err := q.Exec(ctx, "SAVEPOINT outbox_handler"); err != nil {
-		return err
-	}
+	var failed []error
 	for _, handler := range handlers {
-		if herr := handler(ctx, db.NewTxSession(ws, q), env); herr != nil {
-			if _, err := q.Exec(ctx, "ROLLBACK TO SAVEPOINT outbox_handler"); err != nil {
-				return errors.Join(herr, err)
-			}
-			return herr
+		herr, err := runSaved(ctx, q, ws, env, handler)
+		if err != nil {
+			return errors.Join(append(failed, err)...)
+		}
+		if herr != nil {
+			failed = append(failed, herr)
 		}
 	}
+	return errors.Join(failed...)
+}
+
+// runSaved runs one handler in a savepoint: its failure (herr) rolls back its own statements
+// only, keeping the batch and the other handlers' work; err is the savepoint itself failing.
+func runSaved(ctx context.Context, q db.Querier, ws scope.Workspace, env Envelope, handler OutboxHandler) (herr, err error) {
+	if _, err := q.Exec(ctx, "SAVEPOINT outbox_handler"); err != nil {
+		return nil, err
+	}
+	if herr := handler(ctx, db.NewTxSession(ws, q), env); herr != nil {
+		if _, err := q.Exec(ctx, "ROLLBACK TO SAVEPOINT outbox_handler"); err != nil {
+			return herr, errors.Join(herr, err)
+		}
+		return herr, nil
+	}
 	_, err = q.Exec(ctx, "RELEASE SAVEPOINT outbox_handler")
-	return err
+	return nil, err
 }
 
 // DomainEvent is the integration event the relay publishes for an outbox

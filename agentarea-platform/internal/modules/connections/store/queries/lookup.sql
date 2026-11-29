@@ -27,5 +27,7 @@ ORDER BY created_at DESC;
 
 -- name: ConnectionsCreatedBy :many
 SELECT i.id FROM mcp_server_instances i WHERE i.workspace_id = @workspace_id::text AND i.created_by = @created_by::text
+    AND i.created_at <= @before::timestamp
 UNION ALL
-SELECT o.id FROM openapi_connections o WHERE o.workspace_id = @workspace_id::text AND o.created_by = @created_by::text;
+SELECT o.id FROM openapi_connections o WHERE o.workspace_id = @workspace_id::text AND o.created_by = @created_by::text
+    AND o.created_at <= @before::timestamp;

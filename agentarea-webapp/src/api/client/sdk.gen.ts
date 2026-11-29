@@ -858,6 +858,9 @@ import type {
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostData,
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostErrors,
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostResponses,
+  ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostData,
+  ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors,
+  ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses,
   RetryAgentTaskV1AgentsAgentIdTasksTaskIdRetryPostData,
   RetryAgentTaskV1AgentsAgentIdTasksTaskIdRetryPostErrors,
   RetryAgentTaskV1AgentsAgentIdTasksTaskIdRetryPostResponses,
@@ -11417,6 +11420,39 @@ export const patchSourceV1StreamsStreamIdSourcesSourceIdPatch = <
   });
 
 /**
+ * Resume Source
+ *
+ * Start a stream source again that removing the member who added it stopped. When that member is no longer in the workspace, the source becomes the caller's. A webhook source keeps its URL. Needs the same right as changing the source; a source that runs is returned as it is.
+ */
+export const resumeSourceV1StreamsStreamIdSourcesSourceIdResumePost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostData,
+    ThrowOnError
+  >
+): RequestResult<
+  ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses,
+  ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses,
+    ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume",
+    ...options,
+  });
+
+/**
  * List Subscriptions
  */
 export const listSubscriptionsV1StreamsStreamIdSubscriptionsGet = <
@@ -12238,7 +12274,7 @@ export const disableTriggerV1TriggersTriggerIdDisablePost = <
  * Success status
  *
  * Raises:
- * HTTPException: If trigger not found
+ * HTTPException: If trigger not found When the trigger's creator is no longer in the workspace, the caller takes it over: they become its creator and its subscription's principal, and its kept mark is cleared.
  */
 export const enableTriggerV1TriggersTriggerIdEnablePost = <
   ThrowOnError extends boolean = false,

@@ -8407,6 +8407,18 @@ export const zPatchSourceV1StreamsStreamIdSourcesSourceIdPatchPath = z.object({
 export const zPatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponse =
   zStreamSourceResponse;
 
+export const zResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostPath =
+  z.object({
+    stream_id: z.uuid(),
+    source_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponse =
+  zStreamSourceResponse;
+
 export const zListSubscriptionsV1StreamsStreamIdSubscriptionsGetPath = z.object(
   {
     stream_id: z.uuid(),

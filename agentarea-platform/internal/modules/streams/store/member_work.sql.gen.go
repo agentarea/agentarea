@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -48,6 +49,7 @@ func (q *Queries) CountMemberTriggers(ctx context.Context, arg CountMemberTrigge
 const keepMemberTriggers = `-- name: KeepMemberTriggers :execrows
 UPDATE triggers SET kept_by = $1, kept_at = $2
 WHERE workspace_id = $3 AND created_by = $4 AND kept_at IS NULL
+  AND created_at <= $5::timestamp
 `
 
 type KeepMemberTriggersParams struct {
@@ -55,6 +57,7 @@ type KeepMemberTriggersParams struct {
 	At          pgtype.Timestamp
 	WorkspaceID string
 	CreatedBy   string
+	Before      pgtype.Timestamp
 }
 
 func (q *Queries) KeepMemberTriggers(ctx context.Context, arg KeepMemberTriggersParams) (int64, error) {
@@ -63,6 +66,7 @@ func (q *Queries) KeepMemberTriggers(ctx context.Context, arg KeepMemberTriggers
 		arg.At,
 		arg.WorkspaceID,
 		arg.CreatedBy,
+		arg.Before,
 	)
 	if err != nil {
 		return 0, err
@@ -74,16 +78,18 @@ const memberTriggersToPark = `-- name: MemberTriggersToPark :many
 SELECT id, name, description, agent_id, trigger_type, is_active, task_parameters, conditions, failure_threshold, consecutive_failures, last_execution_at, cron_expression, timezone, next_run_time, workspace_id, created_by, created_at, updated_at, needs_new_owner_at, session, batch, task_definition_id, kept_by, kept_at FROM triggers
 WHERE workspace_id = $1 AND created_by = $2
   AND (is_active OR needs_new_owner_at IS NULL)
+  AND created_at <= $3::timestamp
 ORDER BY created_at, id
 `
 
 type MemberTriggersToParkParams struct {
 	WorkspaceID string
 	CreatedBy   string
+	Before      pgtype.Timestamp
 }
 
 func (q *Queries) MemberTriggersToPark(ctx context.Context, arg MemberTriggersToParkParams) ([]Trigger, error) {
-	rows, err := q.db.Query(ctx, memberTriggersToPark, arg.WorkspaceID, arg.CreatedBy)
+	rows, err := q.db.Query(ctx, memberTriggersToPark, arg.WorkspaceID, arg.CreatedBy, arg.Before)
 	if err != nil {
 		return nil, err
 	}
@@ -127,19 +133,120 @@ func (q *Queries) MemberTriggersToPark(ctx context.Context, arg MemberTriggersTo
 	return items, nil
 }
 
+const resumeSource = `-- name: ResumeSource :one
+UPDATE stream_sources SET stopped_at = NULL, created_by = $1, updated_at = $2
+WHERE workspace_id = $3 AND stream_id = $4 AND id = $5
+RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, webhook_id, webhook_type, webhook_config, credential_key, event_templates, poll_cursor, polled_at, poll_error, registered_url, subscription_id, refresh_before, senders, stopped_at
+`
+
+type ResumeSourceParams struct {
+	CreatedBy   string
+	Now         pgtype.Timestamp
+	WorkspaceID string
+	StreamID    uuid.UUID
+	ID          uuid.UUID
+}
+
+func (q *Queries) ResumeSource(ctx context.Context, arg ResumeSourceParams) (StreamSource, error) {
+	row := q.db.QueryRow(ctx, resumeSource,
+		arg.CreatedBy,
+		arg.Now,
+		arg.WorkspaceID,
+		arg.StreamID,
+		arg.ID,
+	)
+	var i StreamSource
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StreamID,
+		&i.Kind,
+		&i.WebhookID,
+		&i.WebhookType,
+		&i.WebhookConfig,
+		&i.CredentialKey,
+		&i.EventTemplates,
+		&i.PollCursor,
+		&i.PolledAt,
+		&i.PollError,
+		&i.RegisteredUrl,
+		&i.SubscriptionID,
+		&i.RefreshBefore,
+		&i.Senders,
+		&i.StoppedAt,
+	)
+	return i, err
+}
+
 const stopMemberSources = `-- name: StopMemberSources :execrows
 UPDATE stream_sources SET stopped_at = $1
 WHERE workspace_id = $2 AND created_by = $3 AND stopped_at IS NULL
+  AND created_at <= $4::timestamp
 `
 
 type StopMemberSourcesParams struct {
 	At          pgtype.Timestamptz
 	WorkspaceID string
 	CreatedBy   string
+	Before      pgtype.Timestamp
 }
 
 func (q *Queries) StopMemberSources(ctx context.Context, arg StopMemberSourcesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, stopMemberSources, arg.At, arg.WorkspaceID, arg.CreatedBy)
+	result, err := q.db.Exec(ctx, stopMemberSources,
+		arg.At,
+		arg.WorkspaceID,
+		arg.CreatedBy,
+		arg.Before,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const takeOverTrigger = `-- name: TakeOverTrigger :execrows
+UPDATE triggers SET created_by = $1, kept_by = NULL, kept_at = NULL, updated_at = $2
+WHERE workspace_id = $3 AND id = $4
+`
+
+type TakeOverTriggerParams struct {
+	CreatedBy   string
+	Now         pgtype.Timestamp
+	WorkspaceID string
+	ID          uuid.UUID
+}
+
+// A trigger whose creator is gone is handed to whoever switches it on again: its creator,
+// its subscription's principal, its kept mark.
+func (q *Queries) TakeOverTrigger(ctx context.Context, arg TakeOverTriggerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, takeOverTrigger,
+		arg.CreatedBy,
+		arg.Now,
+		arg.WorkspaceID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const takeOverTriggerSubscription = `-- name: TakeOverTriggerSubscription :execrows
+UPDATE stream_subscriptions SET created_by = $1
+WHERE workspace_id = $2 AND trigger_id = $3 AND kind = 'trigger'
+`
+
+type TakeOverTriggerSubscriptionParams struct {
+	CreatedBy   string
+	WorkspaceID string
+	TriggerID   uuid.NullUUID
+}
+
+func (q *Queries) TakeOverTriggerSubscription(ctx context.Context, arg TakeOverTriggerSubscriptionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, takeOverTriggerSubscription, arg.CreatedBy, arg.WorkspaceID, arg.TriggerID)
 	if err != nil {
 		return 0, err
 	}
@@ -149,15 +256,17 @@ func (q *Queries) StopMemberSources(ctx context.Context, arg StopMemberSourcesPa
 const unkeepMemberTriggers = `-- name: UnkeepMemberTriggers :execrows
 UPDATE triggers SET kept_by = NULL, kept_at = NULL
 WHERE workspace_id = $1 AND created_by = $2 AND kept_at IS NOT NULL
+  AND created_at <= $3::timestamp
 `
 
 type UnkeepMemberTriggersParams struct {
 	WorkspaceID string
 	CreatedBy   string
+	Before      pgtype.Timestamp
 }
 
 func (q *Queries) UnkeepMemberTriggers(ctx context.Context, arg UnkeepMemberTriggersParams) (int64, error) {
-	result, err := q.db.Exec(ctx, unkeepMemberTriggers, arg.WorkspaceID, arg.CreatedBy)
+	result, err := q.db.Exec(ctx, unkeepMemberTriggers, arg.WorkspaceID, arg.CreatedBy, arg.Before)
 	if err != nil {
 		return 0, err
 	}

@@ -443,13 +443,9 @@ func (s *Service) FinishRemoval(ctx context.Context, workspaceID, userID string)
 	if err != nil {
 		return err
 	}
-	row, err := s.d.Store.MembershipExists(ctx, q, workspaceID, userID)
-	var owner string
-	if err == nil && !row {
-		owner, err = s.ownerUserID(ctx, q, workspaceID)
-	}
+	back, err := belongs(ctx, s.d.Store, q, workspaceID, userID)
 	release()
-	if err != nil || row || userID == owner {
+	if err != nil || back {
 		return err
 	}
 	return authz.RevokeWorkspaceMembership(ctx, s.d.Graph, workspaceID, userID)

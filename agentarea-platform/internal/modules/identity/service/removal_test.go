@@ -49,7 +49,8 @@ func TestRemovalRecordsTheChoiceWithTheMembershipsEnd(t *testing.T) {
 			t.Fatalf("%s: outbox %+v", work, out.queued)
 		}
 		ended, err := api.MembershipEndedOf(out.queued[0])
-		if err != nil || ended != (api.MembershipEnded{WorkspaceID: ws, UserID: "a", Work: work, RemovedBy: "owner"}) {
+		if err != nil || ended != (api.MembershipEnded{WorkspaceID: ws, UserID: "a", Work: work, RemovedBy: "owner", OccurredAt: out.queued[0].Timestamp.UTC()}) ||
+			ended.OccurredAt.IsZero() {
 			t.Errorf("%s: event %+v %v", work, ended, err)
 		}
 		if len(a.recs) != 1 || a.recs[0].Action != "member.remove" || a.recs[0].Metadata["work"] != work {
