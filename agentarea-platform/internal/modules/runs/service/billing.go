@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/analytics"
@@ -171,15 +172,17 @@ func (s *Service) convertCost(ctx context.Context, payer, connector, tool string
 // snapshots on the task's live channel, at most one per interval; the final
 // one and the first after a switch between text and thinking always go out.
 func (s *Service) chunkPublisher(ctx context.Context, taskID, executionID string, iteration int, streamText bool) func(modelsapi.Chunk) {
-	var text, thinking, publishedType string
+	// Builders, not +=: a long reply streamed in small deltas would copy all of it on every delta.
+	var text, thinking strings.Builder
+	var publishedType string
 	var publishedAt time.Time
 	return func(c modelsapi.Chunk) {
 		chunkType := "text"
 		if c.Thinking {
 			chunkType = "thinking"
-			thinking += c.Delta
+			thinking.WriteString(c.Delta)
 		} else {
-			text += c.Delta
+			text.WriteString(c.Delta)
 		}
 		if !streamText && chunkType == "text" && publishedType == "text" && !c.Final {
 			return
@@ -189,13 +192,13 @@ func (s *Service) chunkPublisher(ctx context.Context, taskID, executionID string
 			return
 		}
 		publishedAt, publishedType = now, chunkType
-		shown := text
-		if !streamText {
-			shown = ""
+		shown := ""
+		if streamText {
+			shown = text.String()
 		}
 		e := taskEvent(taskID, "", domain.EventLLMChunk, newID(), s.now(), map[string]any{
 			"task_id": taskID, "execution_id": executionID, "iteration": iteration, "chunk": shown,
-			"thinking": thinking, "chunk_index": c.Index, "is_final": c.Final, "chunk_type": chunkType,
+			"thinking": thinking.String(), "chunk_index": c.Index, "is_final": c.Final, "chunk_type": chunkType,
 		}, nil)
 		if err := s.d.Events.Broadcast(ctx, e); err != nil {
 			s.d.Log.ErrorContext(ctx, "failed to publish a chunk event", "task_id", taskID, "error", err)

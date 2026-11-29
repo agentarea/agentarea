@@ -331,8 +331,10 @@ func TestARemoteTaskPastTheDeadlineIsStopped(t *testing.T) {
 	}
 }
 
-func TestOrdinaryToolsOfOneTurnRunInOrder(t *testing.T) {
+// Sandbox tools share the task's working directory, so a turn's calls to them never overlap.
+func TestSandboxToolsOfOneTurnRunInOrder(t *testing.T) {
 	f := newFakeRun()
+	f.cfg.Bindings["search"] = api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: "agentarea/shell", Method: "run"}}
 	var mu sync.Mutex
 	running, overlapped := 0, false
 	var ran []string

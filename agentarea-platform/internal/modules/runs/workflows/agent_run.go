@@ -29,15 +29,17 @@ type agentRun struct {
 	// modelOverride is the model a change_model command chose; a turn's reloaded config keeps it.
 	modelOverride string
 
-	status             string
-	iteration          int
-	toolCallsUsed      int
-	tokensUsed         int64
-	lastPromptTokens   int64
-	messages           []Message
-	nextSeq            int64
-	seenURLs           []string
-	truncatedReply     string
+	status           string
+	iteration        int
+	toolCallsUsed    int
+	tokensUsed       int64
+	lastPromptTokens int64
+	messages         []Message
+	nextSeq          int64
+	seenURLs         []string
+	truncatedReply   string
+	// emptyReplies counts the model's replies in a row with no answer and no tool call.
+	emptyReplies       int
 	success            bool
 	finalResponse      string
 	failureReason      string
@@ -214,6 +216,9 @@ func (r *agentRun) recordTurn(ctx workflow.Context, status *TaskStatus, turnStar
 	r.rememberExternalURLs(messages)
 	r.messages = slices.Clone(r.messages[len(messages):])
 	r.nextSeq += int64(len(rows))
+	if len(messages) > 0 && workflow.GetVersion(ctx, versionRecordedMessagesCount, workflow.DefaultVersion, 1) == 1 {
+		r.lastPromptTokens += recordedTokens(messages)
+	}
 	for _, m := range messages {
 		switch {
 		case m.Role == "assistant":
@@ -405,4 +410,21 @@ func (r *agentRun) offered(name string) bool {
 		}
 	}
 	return false
+}
+
+// versionRecordedMessagesCount: messages recorded since the last model call count toward
+// the context window; before it, only the messages still pending did, so a turn's tool
+// results reached the model before a compaction could make room for them.
+const versionRecordedMessagesCount = "recorded-messages-count-toward-the-window"
+
+// recordedTokens are what recorded messages add to the next prompt. A compaction row is
+// left out: the compaction already set the prompt to its own size.
+func recordedTokens(messages []Message) int64 {
+	var kept []Message
+	for _, m := range messages {
+		if m.Kind != "compaction" {
+			kept = append(kept, m)
+		}
+	}
+	return estimateMessages(kept)
 }

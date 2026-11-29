@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -269,5 +270,39 @@ func TestTaskEventsOncePerID(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("%d task events, want 1", n)
+	}
+}
+
+func TestWindowAfterACompactionKeepsTheLatestPromptAndTheFirstMessage(t *testing.T) {
+	ctx := context.Background()
+	pool := openPool(t)
+	s := workspace(t, pool)
+	var r Runs
+	task := newTask(t, s)
+	rows := []domain.Entry{
+		{Seq: 0, Kind: domain.KindMessage, Role: "system", Content: "old prompt"},
+		{Seq: 1, Kind: domain.KindMessage, Role: "user", Content: "the task"},
+		{Seq: 2, Kind: domain.KindMessage, Role: "assistant", Content: "working"},
+		{Seq: 3, Kind: domain.KindMessage, Role: "system", Content: "new prompt"},
+		{Seq: 4, Kind: domain.KindMessage, Role: "user", Content: "a follow-up"},
+		{Seq: 5, Kind: domain.KindCompaction, Role: "user", Content: "summary"},
+		{Seq: 6, Kind: domain.KindMessage, Role: "assistant", Content: "after"},
+	}
+	for _, e := range rows {
+		e.EventID = uuid.NewString()
+		if err := r.InsertEntry(ctx, s, task, e, "user-1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	window, err := r.Window(ctx, s, task.ID, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range window {
+		got = append(got, e.Content)
+	}
+	if strings.Join(got, "|") != "the task|new prompt|summary|after" {
+		t.Fatalf("window = %q", got)
 	}
 }

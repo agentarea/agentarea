@@ -218,7 +218,7 @@ func TestAnthropicTrailingDeltaCarriesUsageAndConfiguredCost(t *testing.T) {
 }
 
 func TestAnthropicFinishWithoutUsageHasNoUsage(t *testing.T) {
-	srv, _ := serveRaw(t, 200, anthropicSSE(t, `{"type":"message_delta","delta":{"stop_reason":"end_turn"}}`))
+	srv, _ := serveRaw(t, 200, anthropicSSE(t, `{"type":"message_delta","delta":{"stop_reason":"end_turn"}}`, `{"type":"message_stop"}`))
 	o, err := runStream(context.Background(), claude(t, srv.URL), Request{Messages: userHi()})
 	if err != nil {
 		t.Fatalf("Stream: %v", err)
@@ -356,5 +356,20 @@ func TestAnthropicToolResultWithPartsIsJSONDumped(t *testing.T) {
 	block := turns[0].(map[string]any)["content"].([]any)[0].(map[string]any)
 	if got := block["content"]; got != `[{"type": "text", "text": "ok"}]` {
 		t.Errorf("differs from Python: json.dumps keeps the dict's key order, Go writes %q", got)
+	}
+}
+
+func TestAnthropicStreamCutBeforeMessageStopIsAFailureNotAnAnswer(t *testing.T) {
+	srv, _ := serveRaw(t, 200, anthropicSSE(t,
+		`{"type":"message_start","message":{"usage":{"input_tokens":5}}}`,
+		`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"half an ans"}}`,
+	))
+	_, err := runStream(context.Background(), claude(t, srv.URL), Request{Messages: userHi()})
+	var te *TransportError
+	if !errors.As(err, &te) {
+		t.Fatalf("err = %v, want a transport error", err)
+	}
+	if f, ok := Classify(err); !ok || !f.Retryable {
+		t.Errorf("classified as %+v, want a retryable failure", f)
 	}
 }

@@ -19,9 +19,12 @@ WHERE e.task_id = @task_id AND e.workspace_id = @workspace_id AND e.seq < @end_s
   AND (e.seq >= COALESCE((SELECT max(c.seq) FROM task_conversation_entries c
           WHERE c.task_id = @task_id AND c.workspace_id = @workspace_id AND c.seq < @end_seq
             AND c.kind = 'compaction'), 0)
-       OR e.seq = (SELECT min(s.seq) FROM task_conversation_entries s
+       OR e.seq = (SELECT max(s.seq) FROM task_conversation_entries s
           WHERE s.task_id = @task_id AND s.workspace_id = @workspace_id AND s.seq < @end_seq
-            AND s.kind = 'message' AND s.role = 'system'))
+            AND s.kind = 'message' AND s.role = 'system')
+       OR e.seq = (SELECT min(u.seq) FROM task_conversation_entries u
+          WHERE u.task_id = @task_id AND u.workspace_id = @workspace_id AND u.seq < @end_seq
+            AND u.kind = 'message' AND u.role = 'user'))
 ORDER BY e.seq;
 
 -- name: LatestFeedEntries :many
