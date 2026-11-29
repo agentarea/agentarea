@@ -20,13 +20,14 @@ func mountVerify(g group) {
 		return g.base.With(append(mws, rq.middleware(g.errs))...)
 	}
 	edit := requires(g.s, g.errs, "edit", "mcp_instance", "instance_id")
+	sends := sendsCredential(g.s, g.errs, "mcp_instance", "instance_id")
 	p := httpx.WorkspacePrefix + "/mcp-server-instances"
 	id := []string{"instance_id"}
 
 	with(request{body: validateBody}).Post(p+"/validate", http.HandlerFunc(v.validate))
 	with(request{body: plainDictBody}).Post(p+"/validate-connection", http.HandlerFunc(v.validateConnection))
-	with(request{pathUUIDs: id}, edit).Post(p+"/{instance_id}/verify", http.HandlerFunc(v.verify))
-	with(request{pathUUIDs: id}, edit).Post(p+"/{instance_id}/discover-tools", http.HandlerFunc(v.discover))
+	with(request{pathUUIDs: id}, edit, sends).Post(p+"/{instance_id}/verify", http.HandlerFunc(v.verify))
+	with(request{pathUUIDs: id}, edit, sends).Post(p+"/{instance_id}/discover-tools", http.HandlerFunc(v.discover))
 	with(request{pathUUIDs: id}, edit).Post(p+"/{instance_id}/probe", http.HandlerFunc(v.probe))
 }
 

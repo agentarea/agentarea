@@ -176,6 +176,9 @@ func (t OpenAPIToolset) DiscoverTools(ctx context.Context, c authn.Caller, conne
 	if err != nil {
 		return api.OpenAPIDiscovery{}, err
 	}
+	if err := t.Svc.RequireCredentialUse(ctx, c, "openapi_connection", id.String()); err != nil {
+		return api.OpenAPIDiscovery{}, err
+	}
 	d, err := t.Svc.DiscoverTools(ctx, c, id)
 	if err != nil {
 		return api.OpenAPIDiscovery{}, err

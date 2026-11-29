@@ -17,11 +17,13 @@ func mountOpenAPIWrites(g group) {
 	}
 	p := httpx.WorkspacePrefix + "/openapi-connections"
 	id := []string{"connection_id"}
-	route := func(rq request, need string, method, path string, h func(http.ResponseWriter, *http.Request, *service.Service) error) {
+	route := func(rq request, need string, method, path string, h func(http.ResponseWriter, *http.Request, *service.Service) error,
+		mws ...func(http.Handler) http.Handler) {
 		r := g.base
 		if need != "" {
 			r = r.With(requires(g.s, g.errs, need, "openapi_connection", "connection_id"))
 		}
+		r = r.With(mws...)
 		r.With(rq.middleware(g.errs)).Method(method, path, g.errs.Handler(func(w http.ResponseWriter, r *http.Request) error {
 			return h(w, r, svc)
 		}))
@@ -35,7 +37,8 @@ func mountOpenAPIWrites(g group) {
 	route(request{pathUUIDs: id, body: oaBody(connectionPatchBody)}, "edit", http.MethodPatch, p+"/{connection_id}", updateConnection)
 	route(request{pathUUIDs: id, body: oaBody(oaSharingBody)}, "view", http.MethodPut, p+"/{connection_id}/sharing", setConnectionSharing)
 	route(request{pathUUIDs: id}, "", http.MethodGet, p+"/{connection_id}/tool-policies", connectionToolPolicies)
-	route(request{pathUUIDs: id}, "edit", http.MethodPost, p+"/{connection_id}/discover-tools", discoverConnectionTools)
+	route(request{pathUUIDs: id}, "edit", http.MethodPost, p+"/{connection_id}/discover-tools", discoverConnectionTools,
+		sendsCredential(g.s, g.errs, "openapi_connection", "connection_id"))
 
 	if svc.CatalogConnectReady() {
 		item := []string{"catalog_item_id"}

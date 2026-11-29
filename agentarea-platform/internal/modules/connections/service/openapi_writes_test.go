@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -133,12 +134,17 @@ func (m *writesStore) SetLastDispatch(_ context.Context, _ db.Session, id uuid.U
 type writesGraph struct {
 	personal map[string]bool
 	owners   map[string]bool
-	// allowed holds the subject#resource checks that pass.
+	// allowed holds the subject#resource checks that pass; managers the
+	// subject#resource manager tuples written, which alone answer manager.
 	allowed  map[string]bool
+	managers map[string]bool
 	writeErr error
 }
 
-func (g *writesGraph) Check(_ context.Context, subject, _, _, id string) (bool, error) {
+func (g *writesGraph) Check(_ context.Context, subject, relation, _, id string) (bool, error) {
+	if relation == authz.RelManager {
+		return g.managers[subject+"#"+id], nil
+	}
 	return g.allowed[subject+"#"+id], nil
 }
 func (g *writesGraph) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
@@ -153,9 +159,13 @@ func (g *writesGraph) Write(_ context.Context, writes, _ []authz.Tuple) error {
 	}
 	for _, t := range writes {
 		id := strings.TrimPrefix(t.Object, "resource:")
-		if t.Relation == authz.RelPersonal {
+		switch t.Relation {
+		case authz.RelPersonal:
 			g.personal[id] = true
-		} else {
+		case authz.RelManager:
+			g.managers[t.User+"#"+id] = true
+			g.owners[id] = true
+		default:
 			g.owners[id] = true
 		}
 	}
@@ -205,7 +215,7 @@ func newWritesFixture(t *testing.T, allowPrivate bool, policy governanceapi.Poli
 	f := &writesFixture{
 		conns:   &writesStore{rows: map[uuid.UUID]domain.Connection{}, dispatch: map[uuid.UUID]map[string]any{}},
 		secrets: &memSecrets{values: map[string]string{}},
-		graph:   &writesGraph{personal: map[string]bool{}, owners: map[string]bool{}, allowed: map[string]bool{}},
+		graph:   &writesGraph{personal: map[string]bool{}, owners: map[string]bool{}, allowed: map[string]bool{}, managers: map[string]bool{}},
 		ws:      ws,
 		caller:  authn.Caller{Principal: authn.Principal{UserID: "owner"}, Workspace: ws},
 	}
@@ -682,5 +692,94 @@ func TestCallConnectionToolJudgesTheCanonicalIdentity(t *testing.T) {
 		if tc.refuse == "" && res.IsError || tc.refuse != "" && res.Text != tc.refuse {
 			t.Fatalf("%+v: res = %+v", tc.tools, res)
 		}
+	}
+}
+
+// A workspace writer or admin holds edit on a personal connection someone
+// else added: before, that let them point its base URL at their own host and
+// receive the creator's credential on the next call.
+func TestUpdatePersonalConnectionCredentialNeedsItsOwner(t *testing.T) {
+	cfg := uuid.New()
+	elsewhere := "https://elsewhere.example.com/openapi.json"
+	cases := []struct {
+		name string
+		p    ConnectionPatch
+	}{
+		{"base_url", ConnectionPatch{BaseURLSet: true, BaseURL: "https://elsewhere.example.com"}},
+		{"spec_url", ConnectionPatch{SpecURLSet: true, SpecURL: &elsewhere}},
+		{"spec_content", ConnectionPatch{SpecContentSet: true, SpecContent: writesSpecOf(t, writesPetSpec)}},
+		{"auth_config_id", ConnectionPatch{AuthConfigSet: true, AuthConfigID: &cfg}},
+		{"custom_headers", ConnectionPatch{HeadersSet: true, Headers: []HeaderIn{{Name: "Authorization", Value: "mine"}}}},
+		{"custom_query", ConnectionPatch{QuerySet: true, Query: []QueryIn{{Name: "key", Secret: true}}}},
+		{"url_variables", ConnectionPatch{URLVariablesSet: true, URLVariables: []VarIn{{Name: "tenant", Value: "x"}}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newWritesFixture(t, true, governanceapi.Policy{})
+			id := seedWritesConnection(t, f)
+			row := f.conns.rows[id]
+			secrets := map[string]string{}
+			for k, v := range f.secrets.values {
+				secrets[k] = v
+			}
+			admin := authn.Caller{Principal: authn.Principal{UserID: "admin"}, Workspace: f.ws}
+			_, err := f.svc.UpdateConnection(context.Background(), admin, id, tc.p)
+			if !errors.Is(err, ErrNotCredentialOwner) {
+				t.Fatalf("err = %v", err)
+			}
+			if !reflect.DeepEqual(f.conns.rows[id], row) || !reflect.DeepEqual(f.secrets.values, secrets) {
+				t.Fatalf("a refused update wrote: row %+v, secrets %v", f.conns.rows[id], f.secrets.values)
+			}
+		})
+	}
+}
+
+func TestUpdatePersonalConnectionNameStaysOnEdit(t *testing.T) {
+	f := newWritesFixture(t, true, governanceapi.Policy{})
+	id := seedWritesConnection(t, f)
+	admin := authn.Caller{Principal: authn.Principal{UserID: "admin"}, Workspace: f.ws}
+	desc := "renamed by an editor"
+	v, err := f.svc.UpdateConnection(context.Background(), admin, id, ConnectionPatch{
+		NameSet: true, Name: "pets v2", DescriptionSet: true, Description: &desc,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Connection.Name != "pets v2" || v.Connection.BaseURL != "https://api.example.com" {
+		t.Fatalf("connection = %+v", v.Connection)
+	}
+	v, err = f.svc.UpdateConnection(context.Background(), f.caller, id, ConnectionPatch{BaseURLSet: true, BaseURL: "https://api2.example.com"})
+	if err != nil || v.Connection.BaseURL != "https://api2.example.com" {
+		t.Fatalf("the owner's update: %+v, %v", v.Connection, err)
+	}
+}
+
+func TestUpdateWorkspaceConnectionCredentialStaysOnEdit(t *testing.T) {
+	f := newWritesFixture(t, true, governanceapi.Policy{})
+	id := seedWritesConnection(t, f)
+	f.graph.personal[id.String()] = false
+	admin := authn.Caller{Principal: authn.Principal{UserID: "admin"}, Workspace: f.ws}
+	v, err := f.svc.UpdateConnection(context.Background(), admin, id, ConnectionPatch{BaseURLSet: true, BaseURL: "https://api2.example.com"})
+	if err != nil || v.Connection.BaseURL != "https://api2.example.com" {
+		t.Fatalf("connection = %+v, err = %v", v.Connection, err)
+	}
+}
+
+func TestRequireCredentialUse(t *testing.T) {
+	f := newWritesFixture(t, true, governanceapi.Policy{})
+	id := seedWritesConnection(t, f).String()
+	ctx := context.Background()
+	admin := authn.Caller{Principal: authn.Principal{UserID: "admin"}, Workspace: f.ws}
+	if err := f.svc.RequireCredentialUse(ctx, admin, "openapi_connection", id); !errors.Is(err, ErrNotCredentialUser) {
+		t.Fatalf("a non-user of a personal connection: err = %v", err)
+	}
+	f.graph.allowed[admin.GraphSubject()+"#"+id] = true
+	if err := f.svc.RequireCredentialUse(ctx, admin, "openapi_connection", id); err != nil {
+		t.Fatalf("a user it was lent to: %v", err)
+	}
+	clear(f.graph.allowed)
+	f.graph.personal[id] = false
+	if err := f.svc.RequireCredentialUse(ctx, admin, "openapi_connection", id); err != nil {
+		t.Fatalf("a workspace connection: %v", err)
 	}
 }

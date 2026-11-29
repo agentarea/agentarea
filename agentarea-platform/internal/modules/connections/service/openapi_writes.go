@@ -96,6 +96,12 @@ func (p ConnectionPatch) Empty() bool {
 		!p.AuthConfigSet && !p.HeadersSet && !p.QuerySet && !p.URLVariablesSet && !p.CostSet
 }
 
+// TouchesCredential is a body that changes where the connection's credential
+// is sent or what it carries; name, description and cost do not.
+func (p ConnectionPatch) TouchesCredential() bool {
+	return p.BaseURLSet || p.SpecURLSet || p.SpecContentSet || p.AuthConfigSet || p.HeadersSet || p.QuerySet || p.URLVariablesSet
+}
+
 // safeHeaders are never sensitive: stored in the row in plain text.
 func safeHeaders() map[string]bool {
 	return map[string]bool{
@@ -412,6 +418,11 @@ func (s *Service) CreateConnection(ctx context.Context, c authn.Caller, in Conne
 // UpdateConnection is update_connection with every check made before the
 // first write: a refused field leaves the row and its secrets as they were.
 func (s *Service) UpdateConnection(ctx context.Context, c authn.Caller, id uuid.UUID, p ConnectionPatch) (ConnectionView, error) {
+	if p.TouchesCredential() {
+		if err := s.requireCredentialOwner(ctx, c, id.String()); err != nil {
+			return ConnectionView{}, err
+		}
+	}
 	var written []string
 	err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
 		cur, ok, err := s.d.OpenAPIWrites.Lock(ctx, sess, id)
