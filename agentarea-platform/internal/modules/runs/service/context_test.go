@@ -132,7 +132,7 @@ func TestReadFileShowsAnImageInputToTheModel(t *testing.T) {
 	if out := readFileCall(s, map[string]any{"path": "inputs/attachments/a.png"}, nil); len(out.Images) != 1 || !bytes.Equal(out.Images[0].Data, b.Bytes()) {
 		t.Fatalf("image %+v", out)
 	}
-	if out := readFileCall(s, map[string]any{"path": "inputs/attachments/b.bin"}, nil); len(out.Images) != 0 || !strings.Contains(out.Result, "can't decode") {
+	if out := readFileCall(s, map[string]any{"path": "inputs/attachments/b.bin"}, nil); len(out.Images) != 0 || !strings.Contains(out.Result, "binary file, not text") {
 		t.Fatalf("binary %+v", out)
 	}
 }
