@@ -41,9 +41,11 @@ func CompletionTool() api.ToolDefinition {
 				},
 				"outcome": obj{
 					"type": "string", "enum": []any{"completed", "blocked"},
-					"description": "Use blocked only for an actual unmet prerequisite after attempting " +
-						"available autonomous alternatives. Explain what is missing in result. " +
-						"Unavailable questions alone are not a reason to stop.",
+					"description": "Use blocked only when the task cannot go on and nothing the user " +
+						"could reply would change that, after attempting available autonomous alternatives; " +
+						"explain what is missing in result. When the user can fix it by replying " +
+						"(top up, sign in, send a file, choose an option), use completed and tell them " +
+						"what to do. Unavailable questions alone are not a reason to stop.",
 				},
 			},
 			"required": []any{"result"},

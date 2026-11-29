@@ -117,7 +117,8 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 		r.validationFeedback(c, validation)
 		return nil
 	}
-	if outcome == "completed" && !answerChecked {
+	blockedTurn := outcome == "blocked" && r.endsTurnBlocked(ctx)
+	if (outcome == "completed" || blockedTurn) && !answerChecked {
 		checked, err := r.checkedAnswer(ctx, text)
 		if err != nil {
 			return err
@@ -132,7 +133,7 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 			{Key: "status", Value: outcome}, {Key: "result", Value: text}, {Key: "artifacts", Value: stringsAny(paths)},
 		})})
 	}
-	if outcome == "blocked" {
+	if outcome == "blocked" && !blockedTurn {
 		r.success = false
 		r.status = StatusBlocked
 		r.failureReason = "unmet_prerequisite"
@@ -148,6 +149,9 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 	r.failureReason = ""
 	r.errorMessage = ""
 	r.blockedReason = ""
+	if blockedTurn {
+		r.blockedReason = text
+	}
 	r.validationTerminal = false
 	r.awaitingInput = true
 	evidence := make([]string, 0, len(validation.Evidence))
@@ -164,10 +168,22 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 		r.awaitingInput = false
 		return nil
 	}
-	r.emit(ctx, domain.EventTaskAwaitingFollowUp, map[string]any{
-		"state": "awaiting_follow_up", "timeout_seconds": int(window.Seconds()), "final_response": text,
-	})
+	data := map[string]any{"state": "awaiting_follow_up", "timeout_seconds": int(window.Seconds()), "final_response": text}
+	if blockedTurn {
+		data["blocked_reason"] = text
+	}
+	r.emit(ctx, domain.EventTaskAwaitingFollowUp, data)
 	return r.publish(ctx)
+}
+
+// endsTurnBlocked: a blocked outcome of a task that takes the next message
+// ends the turn with its answer; elsewhere it blocks the task. A history
+// recorded before the change replays the blocked task.
+func (r *agentRun) endsTurnBlocked(ctx workflow.Context) bool {
+	if _, ok := r.followUpWindow(); !ok || r.isDelegationChild() {
+		return false
+	}
+	return workflow.GetVersion(ctx, "completion-blocked-in-chat", workflow.DefaultVersion, 1) != workflow.DefaultVersion
 }
 
 // parseMediaTypes is completion's media_types: the paths in the order given and

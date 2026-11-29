@@ -67,7 +67,7 @@ written by some path today:
 | `waiting_for_infrastructure` | The workflow, while a service it needs (skill storage) is unreachable. It retries on its own and goes back to `running`. |
 | `completed` | The workflow, as soon as the completion gate passes — not at workflow exit. |
 | `failed` | The workflow, on an unsuccessful termination or an unhandled error. |
-| `blocked` | The workflow, when a required capability is unavailable. |
+| `blocked` | The workflow, when a required capability is unavailable, a governance gate refuses, a requested input is never answered, or the agent completes with `outcome: blocked` in a task that takes no follow-up. |
 | `cancelled` | `TemporalTaskManager.cancel_task`. |
 | `working` | Nothing. It is accepted by validation and mapped for A2A, but no code path writes it. |
 
@@ -92,7 +92,16 @@ the more specific reason. `failure_reason` carries the machine-readable code in
 both cases — `capability_unavailable`, `validation_failed`, `iteration_limit`,
 `budget_exceeded`, `missing_final_response`, `task_unsuccessful`, and, when a
 governance gate refuses the model call, the gate's code (`no_credits`,
-`model_unpriced`, `billing_unavailable`, … or `governance_denied`).
+`model_unpriced`, `billing_unavailable`, … or `governance_denied`), and
+`unmet_prerequisite` when the agent itself completes with `outcome: blocked`.
+
+An agent's `outcome: blocked` blocks the task only when nobody can reply to it:
+a task without a follow-up window, or a delegation child. In a task that takes
+follow-ups (a chat), it ends the turn the way `completed` does: the answer is
+the response, the row is written `completed`, the feed emits `task.completed`
+and `task.awaiting_follow_up`, and the next message continues the task. Both
+events carry the agent's reason as `blocked_reason`, and the turn is not
+counted as a failure.
 
 ### Completion is gated, not asserted
 
