@@ -18,7 +18,7 @@ type Memberships interface {
 	// Belongs is whether userID owns workspaceID or holds a membership row in it: what a
 	// removal ends and FinishRemoval checks before taking the membership out of the graph.
 	Belongs(ctx context.Context, q db.Querier, workspaceID, userID string) (bool, error)
-	// Ended is whether e still stands: the member has not come back, and e is their latest
-	// removal from the workspace. A removal's handler acts only then.
-	Ended(ctx context.Context, q db.Querier, e MembershipEnded) (bool, error)
+	// Ended is whether e still stands in s's workspace: the member has not come back, and e is
+	// their latest removal from it. A removal's handler acts only then.
+	Ended(ctx context.Context, s db.Session, e MembershipEnded) (bool, error)
 }

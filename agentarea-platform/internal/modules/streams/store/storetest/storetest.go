@@ -207,7 +207,7 @@ func (m Members) Belongs(_ context.Context, _ db.Querier, _, userID string) (boo
 }
 
 // Ended is whether the member is gone and e is their latest removal.
-func (m Members) Ended(_ context.Context, _ db.Querier, e identityapi.MembershipEnded) (bool, error) {
+func (m Members) Ended(_ context.Context, _ db.Session, e identityapi.MembershipEnded) (bool, error) {
 	latest := m.Latest[e.UserID]
 	return m.Gone[e.UserID] && (latest == "" || latest == e.EventID), nil
 }

@@ -177,7 +177,7 @@ func (m *Surface) MembershipEndedHandler(members identityapi.Memberships) events
 		if err != nil || ended.Work != identityapi.WorkStop {
 			return err
 		}
-		if stands, err := members.Ended(ctx, sess.Q(), ended); err != nil || !stands {
+		if stands, err := members.Ended(ctx, sess, ended); err != nil || !stands {
 			return err
 		}
 		if ended.WorkspaceID != sess.Workspace().ID() {

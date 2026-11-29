@@ -72,8 +72,8 @@ func (f *fakeStore) RecordRemoval(_ context.Context, s db.Session, userID, event
 	return nil
 }
 
-func (f *fakeStore) LatestRemoval(_ context.Context, _ db.Querier, ws, userID string) (string, error) {
-	return f.removals[ws+"/"+userID], nil
+func (f *fakeStore) LatestRemoval(_ context.Context, s db.Session, userID string) (string, error) {
+	return f.removals[s.Workspace().ID()+"/"+userID], nil
 }
 
 func (f *fakeStore) SlugTaken(_ context.Context, _ db.Querier, slug string) (bool, error) {

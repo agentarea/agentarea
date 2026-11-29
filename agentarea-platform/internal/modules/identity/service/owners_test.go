@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
 )
@@ -38,6 +40,10 @@ func TestARemovalStandsOnlyWhileTheMemberIsGoneAndItIsTheirLatest(t *testing.T) 
 	st := &fakeStore{workspaces: map[string]domain.Workspace{"w1": {ID: "w1", OwnerUserID: "u-owner"}}, members: map[string]bool{},
 		removals: map[string]string{"w1/u-gone": "e2"}}
 	m := Memberships{Store: st}
+	ws, err := scope.NewWorkspace("w1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		user, event string
 		back, want  bool
@@ -48,9 +54,12 @@ func TestARemovalStandsOnlyWhileTheMemberIsGoneAndItIsTheirLatest(t *testing.T) 
 		{"u-legacy", "e0", false, true},
 	} {
 		st.members["w1/"+c.user] = c.back
-		got, err := m.Ended(context.Background(), nil, api.MembershipEnded{EventID: c.event, WorkspaceID: "w1", UserID: c.user})
+		got, err := m.Ended(context.Background(), db.NewTxSession(ws, nil), api.MembershipEnded{EventID: c.event, WorkspaceID: "w1", UserID: c.user})
 		if err != nil || got != c.want {
 			t.Errorf("%+v: %v %v", c, got, err)
 		}
+	}
+	if _, err := m.Ended(context.Background(), db.NewTxSession(ws, nil), api.MembershipEnded{EventID: "e2", WorkspaceID: "w2", UserID: "u-gone"}); err == nil {
+		t.Error("a removal from another workspace was read in w1")
 	}
 }

@@ -56,7 +56,7 @@ func (s *Service) MembershipEndedHandler(ctx context.Context, sess db.Session, e
 	if s.d.Members == nil {
 		return errNoMemberships
 	}
-	stands, err := s.d.Members.Ended(ctx, sess.Q(), e)
+	stands, err := s.d.Members.Ended(ctx, sess, e)
 	if err != nil || !stands {
 		return err
 	}
