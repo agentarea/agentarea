@@ -67,7 +67,7 @@ func mergeDocuments(a *api.Policy, b api.Policy) (*api.Policy, error) {
 	if a == nil {
 		return &b, nil
 	}
-	m, err := domain.Resolve([]*api.Policy{a, &b}, nil)
+	m, err := domain.Resolve([]domain.Layer{{Scope: "task", Policy: a}, {Scope: "task", Policy: &b}}, nil)
 	if err != nil {
 		return nil, err
 	}

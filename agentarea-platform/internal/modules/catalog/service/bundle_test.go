@@ -320,9 +320,14 @@ type fakeBundleRules struct {
 	log   *deployLog
 	rules map[string]catalogapi.BundleRule
 	n     int
+	// loosening is the ceiling problem of a rule by its target.
+	loosening map[string]string
 }
 
 func (fakeBundleRules) RuleProblem(catalogapi.BundleRule) string { return "" }
+func (f *fakeBundleRules) CeilingProblem(_ context.Context, _ authn.Caller, r catalogapi.BundleRule) (string, error) {
+	return f.loosening[r.Target], nil
+}
 func (f *fakeBundleRules) MatchingRule(context.Context, authn.Caller, catalogapi.BundleRule) (string, bool, error) {
 	return "", false, nil
 }

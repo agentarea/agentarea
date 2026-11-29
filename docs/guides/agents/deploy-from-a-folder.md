@@ -239,6 +239,9 @@ change the object; changing its `name` does — see
 
   <Step title="Add policies">
     A policy in a bundle only tightens, and only for the bundle's own agents.
+    A cap above the workspace's ceiling, such as `max_tool_calls_per_turn: 20`
+    under a workspace limit of 10, is a blocking issue in the plan that names
+    the policy, the field, the value and the ceiling.
 
     ```yaml
     # policies/publish-approval.yaml

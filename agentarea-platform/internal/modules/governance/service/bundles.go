@@ -9,7 +9,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/domain"
 )
 
@@ -28,6 +30,14 @@ func (BundleRules) RuleProblem(r catalogapi.BundleRule) string {
 		return err.Error()
 	}
 	return ""
+}
+
+func (b BundleRules) CeilingProblem(ctx context.Context, c authn.Caller, r catalogapi.BundleRule) (string, error) {
+	err := b.S.read(ctx, c.Workspace, func(s db.Session) error { return b.S.withinCeilings(ctx, s, ruleOf(r)) })
+	if errors.Is(err, api.ErrPolicyRefused) {
+		return err.Error(), nil
+	}
+	return "", err
 }
 
 // sameJSON is Python's == over two JSON values: an int equals the float of its value.

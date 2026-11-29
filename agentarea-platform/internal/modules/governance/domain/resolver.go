@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strconv"
@@ -11,18 +12,26 @@ import (
 
 func refused(msg string) error { return &api.ValidationError{Message: msg} }
 
+// Layer is one scope of the stack Resolve folds: who set it (workspace,
+// agent, user, task, ...) and its policy; a nil Policy is skipped.
+type Layer struct {
+	Scope  string
+	Policy *api.Policy
+}
+
 // Resolve is PolicyResolver.resolve: the layers, highest first, folded into
-// one monotonic policy. A lower layer that loosens a higher one is refused.
-func Resolve(layers []*api.Policy, sourceIDs []string) (api.Policy, error) {
+// one monotonic policy. A lower layer that loosens a higher one is refused
+// with the field, its value, the ceiling and the layers that set them.
+func Resolve(layers []Layer, sourceIDs []string) (api.Policy, error) {
 	var current api.Policy
-	for _, l := range layers {
-		if l == nil {
+	for i, l := range layers {
+		if l.Policy == nil {
 			continue
 		}
-		if err := validateTightens(current, *l); err != nil {
-			return api.Policy{}, err
+		if v := loosens(current, *l.Policy); v != nil {
+			return api.Policy{}, refused(v.say(l.Scope, origin(layers[:i], *l.Policy, v.key)))
 		}
-		current = merge(current, *l)
+		current = merge(current, *l.Policy)
 	}
 	if sourceIDs == nil {
 		sourceIDs = []string{}
@@ -32,46 +41,108 @@ func Resolve(layers []*api.Policy, sourceIDs []string) (api.Policy, error) {
 	return current, nil
 }
 
+// origin is the scope of the highest layer above whose fold already sets the
+// ceiling l loosens: the first prefix l loosens with the same key.
+func origin(above []Layer, l api.Policy, key string) string {
+	var ceiling api.Policy
+	for _, h := range above {
+		if h.Policy == nil {
+			continue
+		}
+		ceiling = merge(ceiling, *h.Policy)
+		if v := loosens(ceiling, l); v != nil && v.key == key {
+			return h.Scope
+		}
+	}
+	return "higher-scope"
+}
+
 // LowerLimits is a layer with the lower of a's and b's token and execution
 // limits, so it tightens both.
 func LowerLimits(a, b api.Policy) api.Policy {
 	return api.Policy{Tokens: mergeTokens(a.Tokens, b.Tokens), Execution: mergeExecution(a.Execution, b.Execution)}
 }
 
-func validateTightens(h, l api.Policy) error {
+// loosening is how a lower layer loosens a higher one: key is the field and
+// the ceiling, say the refusal given the lower layer and the one that set it.
+type loosening struct {
+	key string
+	say func(lower, origin string) string
+}
+
+func exceeded(field, value, ceiling string) *loosening {
+	return &loosening{key: field + " " + ceiling, say: func(lower, origin string) string {
+		return fmt.Sprintf("%s policy: %s %s exceeds the %s ceiling %s", lower, field, value, origin, ceiling)
+	}}
+}
+
+type decimal[T any] interface {
+	ordered[T]
+	String() string
+}
+
+func overMoney[T decimal[T]](field string, h, l *T) *loosening {
+	if h == nil || l == nil || (*l).Cmp(*h) <= 0 {
+		return nil
+	}
+	return exceeded(field, (*l).String(), (*h).String())
+}
+
+func overInt(field string, h, l *int64) *loosening {
+	if h == nil || l == nil || *l <= *h {
+		return nil
+	}
+	return exceeded(field, itoa(*l), itoa(*h))
+}
+
+func disabled(field, verb string) *loosening {
+	return &loosening{key: field, say: func(lower, origin string) string {
+		return fmt.Sprintf("%s policy: %s cannot be disabled; the %s policy %s it", lower, field, origin, verb)
+	}}
+}
+
+func first(vs ...*loosening) *loosening {
+	for _, v := range vs {
+		if v != nil {
+			return v
+		}
+	}
+	return nil
+}
+
+func loosens(h, l api.Policy) *loosening {
 	if h.Budget != nil && l.Budget != nil {
-		switch {
-		case looserMoney(h.Budget.MonthlySpendCapUSD, l.Budget.MonthlySpendCapUSD):
-			return refused("monthly_spend_cap_usd cannot loosen higher-scope ceiling")
-		case looserMoney(h.Budget.AgentMonthlySpendCapUSD, l.Budget.AgentMonthlySpendCapUSD):
-			return refused("agent_monthly_spend_cap_usd cannot loosen higher-scope ceiling")
-		case looserMoney(h.Budget.RunBudgetUSD, l.Budget.RunBudgetUSD):
-			return refused("run_budget_usd cannot loosen higher-scope ceiling")
-		case looserMoney(h.Budget.ServiceBudgetUSD, l.Budget.ServiceBudgetUSD):
-			return refused("service_budget_usd cannot loosen higher-scope ceiling")
+		if v := first(
+			overMoney("monthly_spend_cap_usd", h.Budget.MonthlySpendCapUSD, l.Budget.MonthlySpendCapUSD),
+			overMoney("agent_monthly_spend_cap_usd", h.Budget.AgentMonthlySpendCapUSD, l.Budget.AgentMonthlySpendCapUSD),
+			overMoney("run_budget_usd", h.Budget.RunBudgetUSD, l.Budget.RunBudgetUSD),
+			overMoney("service_budget_usd", h.Budget.ServiceBudgetUSD, l.Budget.ServiceBudgetUSD),
+		); v != nil {
+			return v
 		}
 		if h.Budget.MonthlySpendCapUSD != nil && l.Budget.AgentMonthlySpendCapUSD != nil &&
 			l.Budget.AgentMonthlySpendCapUSD.Cmp(*h.Budget.MonthlySpendCapUSD) > 0 {
-			return refused("agent_monthly_spend_cap_usd cannot exceed the higher-scope monthly_spend_cap_usd")
+			value, ceiling := l.Budget.AgentMonthlySpendCapUSD.String(), h.Budget.MonthlySpendCapUSD.String()
+			return &loosening{key: "agent_monthly_spend_cap_usd monthly_spend_cap_usd " + ceiling, say: func(lower, origin string) string {
+				return fmt.Sprintf("%s policy: agent_monthly_spend_cap_usd %s exceeds the %s monthly_spend_cap_usd %s", lower, value, origin, ceiling)
+			}}
 		}
 	}
 	if h.Tokens != nil && l.Tokens != nil {
-		if looser(h.Tokens.MaxTokens, l.Tokens.MaxTokens) {
-			return refused("max_tokens cannot loosen higher-scope ceiling")
-		}
-		if looser(h.Tokens.MaxTokensPerCall, l.Tokens.MaxTokensPerCall) {
-			return refused("max_tokens_per_call cannot loosen higher-scope ceiling")
+		if v := first(
+			overInt("max_tokens", h.Tokens.MaxTokens, l.Tokens.MaxTokens),
+			overInt("max_tokens_per_call", h.Tokens.MaxTokensPerCall, l.Tokens.MaxTokensPerCall),
+		); v != nil {
+			return v
 		}
 	}
 	if h.Execution != nil && l.Execution != nil {
-		if looser(h.Execution.MaxModelTurns, l.Execution.MaxModelTurns) {
-			return refused("max_model_turns cannot loosen higher-scope ceiling")
-		}
-		if looser(h.Execution.MaxToolCallsPerTurn, l.Execution.MaxToolCallsPerTurn) {
-			return refused("max_tool_calls_per_turn cannot loosen higher-scope ceiling")
-		}
-		if looser(h.Execution.MaxToolCallsTotal, l.Execution.MaxToolCallsTotal) {
-			return refused("max_tool_calls_total cannot loosen higher-scope ceiling")
+		if v := first(
+			overInt("max_model_turns", h.Execution.MaxModelTurns, l.Execution.MaxModelTurns),
+			overInt("max_tool_calls_per_turn", h.Execution.MaxToolCallsPerTurn, l.Execution.MaxToolCallsPerTurn),
+			overInt("max_tool_calls_total", h.Execution.MaxToolCallsTotal, l.Execution.MaxToolCallsTotal),
+		); v != nil {
+			return v
 		}
 	}
 	if h.Tools != nil && l.Tools != nil && h.Tools.Allowed != nil && l.Tools.Allowed != nil {
@@ -84,28 +155,29 @@ func validateTightens(h, l api.Policy) error {
 				}
 			}
 			if !within {
-				return refused("tools.allowed cannot widen higher-scope allowlist")
+				allowlist := strings.Join(h.Tools.Allowed, ", ")
+				return &loosening{key: "tools.allowed " + pattern + " " + allowlist, say: func(lower, origin string) string {
+					return fmt.Sprintf("%s policy: tools.allowed %s is outside the %s allowlist %s", lower, pattern, origin, allowlist)
+				}}
 			}
 		}
 	}
 	if h.Approval != nil && l.Approval != nil && isTrue(h.Approval.RequiresHumanApproval) && isFalse(l.Approval.RequiresHumanApproval) {
-		return refused("requires_human_approval cannot be disabled")
+		return disabled("requires_human_approval", "requires")
 	}
 	if h.ContentSafety != nil && l.ContentSafety != nil &&
 		isTrue(h.ContentSafety.PromptInjectionDetectionEnabled) && isFalse(l.ContentSafety.PromptInjectionDetectionEnabled) {
-		return refused("prompt_injection_detection_enabled cannot be disabled")
+		return disabled("prompt_injection_detection_enabled", "enables")
 	}
 	if h.ContentSafety != nil && l.ContentSafety != nil &&
 		isTrue(h.ContentSafety.FetchSeenLinksOnly) && isFalse(l.ContentSafety.FetchSeenLinksOnly) {
-		return refused("fetch_seen_links_only cannot be disabled")
+		return disabled("fetch_seen_links_only", "enables")
 	}
 	return nil
 }
 
 func isTrue(b *bool) bool  { return b != nil && *b }
 func isFalse(b *bool) bool { return b != nil && !*b }
-
-func looser(h, l *int64) bool { return h != nil && l != nil && *l > *h }
 
 func merge(h, l api.Policy) api.Policy {
 	return api.Policy{
@@ -241,8 +313,6 @@ func Dedupe(values []string) []string {
 }
 
 type ordered[T any] interface{ Cmp(T) int }
-
-func looserMoney[T ordered[T]](h, l *T) bool { return h != nil && l != nil && (*l).Cmp(*h) > 0 }
 
 func minMoney[T ordered[T]](a, b *T) *T {
 	if a == nil {

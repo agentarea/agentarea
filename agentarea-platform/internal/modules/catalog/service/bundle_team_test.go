@@ -127,6 +127,23 @@ policies:
 	}
 }
 
+func TestAnalyzeBlocksAPolicyAboveAWorkspaceCeiling(t *testing.T) {
+	f := newDeployFixture(t)
+	f.rules.loosening = map[string]string{"execution": "agent policy: max_tool_calls_per_turn 20 exceeds the workspace ceiling 10"}
+	p := analyzeWith(t, f, `
+name: loose
+agents: [{key: a, name: A, model: us-model}]
+policies:
+  - {key: execution, subject: a, target: execution, effect: cap, params: {max_tool_calls_per_turn: 20}}
+  - {key: tokens, subject: a, target: tokens, effect: cap, params: {max_tokens: 1000}}
+`, nil)
+	want := []string{"policy 'execution' loosens a workspace ceiling (agent policy: max_tool_calls_per_turn 20 exceeds the workspace ceiling 10); " +
+		"every run it binds would be refused"}
+	if got := blockMessages(p); !reflect.DeepEqual(got, want) {
+		t.Fatalf("blocks = %q", got)
+	}
+}
+
 func TestAnalyzeBlocksBadDelegation(t *testing.T) {
 	f := newDeployFixture(t)
 	p := analyzeWith(t, f, `

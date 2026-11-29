@@ -362,6 +362,10 @@ func (w *workspace) members(ctx context.Context) ([]identityapi.Member, error) {
 	return w.people, nil
 }
 
+func (w *workspace) ceilingProblem(ctx context.Context, r catalogapi.BundleRule) (string, error) {
+	return w.b.d.Rules.CeilingProblem(ctx, w.c, r)
+}
+
 func (w *workspace) billingCurrency() string { return w.b.d.ModelNames.BillingCurrency() }
 
 const maxModelCandidates = 10
