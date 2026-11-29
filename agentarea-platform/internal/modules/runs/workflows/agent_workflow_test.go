@@ -640,6 +640,9 @@ func TestAFailedDelegateChargesItsSpendNotItsReserve(t *testing.T) {
 	if len(failed) != 1 || failed[0]["child_task_id"] != childTask || failed[0]["child_cost"] != 0.02 || failed[0]["reserved_budget"] != "9.99" {
 		t.Fatalf("delegation.failed = %+v", failed)
 	}
+	if failed[0]["error"] != "413 request too large" {
+		t.Fatalf("the parent should hear why the subtask failed, got %q", failed[0]["error"])
+	}
 }
 
 func TestContinueAsNewCarriesTheRunIntoTheNextExecution(t *testing.T) {
