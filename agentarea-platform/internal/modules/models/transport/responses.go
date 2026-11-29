@@ -112,7 +112,7 @@ func (m Model) streamResponses(ctx context.Context, r Request, yield func(Delta)
 			payload["tools"] = responsesTools(r.Tools)
 		}
 		payload["tool_choice"] = "auto"
-		payload["parallel_tool_calls"] = false
+		payload["parallel_tool_calls"] = true
 	}
 	payload["input"] = input
 	if r.ResponseSchema != nil {

@@ -122,7 +122,7 @@ func userFacingError(err error) string {
 	if m, _ := llmFailure(err)["message"].(string); m != "" {
 		return m
 	}
-	if t := appErrorType(err); t == ErrRunInputExceedsWindow || t == ErrDependencyUnavailable {
+	if t := appErrorType(err); t == ErrRunInputExceedsWindow || t == ErrDependencyUnavailable || t == ErrUnfinishedReply {
 		return causeText(err)
 	}
 	activity := strings.ToLower(activityName(err))
@@ -175,6 +175,8 @@ func userFacingErrorType(err error) string {
 		return "ContextWindowExceeded"
 	case ErrDependencyUnavailable:
 		return ErrDependencyUnavailable
+	case ErrUnfinishedReply:
+		return ErrUnfinishedReply
 	}
 	if t, _ := llmFailure(err)["error_type"].(string); t != "" {
 		return t

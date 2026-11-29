@@ -125,15 +125,21 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 			return err
 		}
 	}
-	for _, c := range regular {
-		var err error
-		if c.Name == domain.ToolWait {
-			err = r.wait(ctx, c)
-		} else {
-			err = r.executeTool(ctx, c)
-		}
-		if err != nil {
+	if workflow.GetVersion(ctx, versionConcurrentTools, workflow.DefaultVersion, 1) == 1 {
+		if err := r.executeRegular(ctx, regular); err != nil {
 			return err
+		}
+	} else {
+		for _, c := range regular {
+			var err error
+			if c.Name == domain.ToolWait {
+				err = r.wait(ctx, c)
+			} else {
+				err = r.executeTool(ctx, c)
+			}
+			if err != nil {
+				return err
+			}
 		}
 	}
 	if len(completion) == 1 {
@@ -362,6 +368,12 @@ func governanceVerdict(err error) (string, string, bool, bool) {
 
 func (r *agentRun) governedTool(ctx workflow.Context, c ToolCall, args map[string]any, req ToolCallRequest) (*ToolCallResult, error) {
 	res, err := r.toolActivity(ctx, c, req)
+	return r.governedOutcome(ctx, c, args, req, res, err)
+}
+
+// governedOutcome is a tool activity's result once governance had its say: a denial
+// is answered, an escalation waits for a person and runs the call again if approved.
+func (r *agentRun) governedOutcome(ctx workflow.Context, c ToolCall, args map[string]any, req ToolCallRequest, res ToolCallResult, err error) (*ToolCallResult, error) {
 	if err == nil {
 		return &res, nil
 	}
@@ -429,6 +441,11 @@ func (r *agentRun) executeTool(ctx workflow.Context, c ToolCall) error {
 	}
 	started := workflow.Now(ctx).UTC()
 	res, err := r.governedTool(ctx, c, args, req)
+	return r.finishTool(ctx, c, args, res, err, started)
+}
+
+// finishTool answers a tool call with its result, or with why it failed.
+func (r *agentRun) finishTool(ctx workflow.Context, c ToolCall, args map[string]any, res *ToolCallResult, err error, started time.Time) error {
 	if err != nil {
 		if isCancellation(err) || ctx.Err() != nil {
 			return err
@@ -1131,4 +1148,137 @@ func optionStrings(v any) []any {
 		}
 	}
 	return out
+}
+
+// versionConcurrentTools: the connector and web calls of one turn run together; before
+// it every call waited for the one before it.
+const versionConcurrentTools = "concurrent-tool-calls"
+
+// concurrent is whether a call can run beside the others of its turn: it reaches an
+// outside service and touches nothing of the task's own. Shell, files and the other
+// built-in tools share the task's sandbox and files, so they run one after another. A
+// connector that declares a price runs alone too, so the spend cap it may reach still
+// denies the calls after it.
+func (r *agentRun) concurrent(c ToolCall) bool {
+	if c.Name == domain.ToolWait {
+		return false
+	}
+	b := r.binding(c.Name)
+	if b.Cost != nil {
+		return false
+	}
+	switch b.Source {
+	case "mcp", "openapi":
+		return true
+	case "code":
+		return b.Code != nil && b.Code.Namespace == "agentarea/web"
+	}
+	return false
+}
+
+// executeRegular runs a turn's regular calls in the order made, each run of calls
+// that can go together at once.
+func (r *agentRun) executeRegular(ctx workflow.Context, calls []ToolCall) error {
+	var batch []ToolCall
+	flush := func() error {
+		defer func() { batch = nil }()
+		if len(batch) == 1 {
+			return r.executeTool(ctx, batch[0])
+		}
+		return r.executeTogether(ctx, batch)
+	}
+	for _, c := range calls {
+		if r.concurrent(c) {
+			batch = append(batch, c)
+			continue
+		}
+		if len(batch) > 0 {
+			if err := flush(); err != nil {
+				return err
+			}
+		}
+		var err error
+		if c.Name == domain.ToolWait {
+			err = r.wait(ctx, c)
+		} else {
+			err = r.executeTool(ctx, c)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if len(batch) > 0 {
+		return flush()
+	}
+	return nil
+}
+
+// executeTogether gates and announces calls in order, runs their activities at once,
+// and answers them in call order. A call the gate refuses is answered at the gate,
+// before the results of the calls beside it.
+func (r *agentRun) executeTogether(ctx workflow.Context, calls []ToolCall) error {
+	type prepared struct {
+		c       ToolCall
+		args    map[string]any
+		req     ToolCallRequest
+		started time.Time
+		res     ToolCallResult
+		err     error
+	}
+	var ps []*prepared
+	for _, c := range calls {
+		args := parseArgs(c)
+		allowed, granted, err := r.gate(ctx, c)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			continue
+		}
+		r.emit(ctx, domain.EventToolCall, map[string]any{
+			"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": domain.SanitizeToolEventValue(args, ""),
+		})
+		ps = append(ps, &prepared{c: c, args: args, req: ToolCallRequest{
+			Principal: r.principal, TaskID: r.taskID, ExecutionID: r.executionID, ToolCallID: c.ID, ToolName: c.Name,
+			Args: args, Binding: r.binding(c.Name), Policy: r.cfg.Policy, Counters: r.counters(),
+			RunMetadata: r.metadata, PolicyApprovalGranted: granted,
+		}})
+	}
+	if err := r.publish(ctx); err != nil {
+		return err
+	}
+	wg := workflow.NewWaitGroup(ctx)
+	for _, p := range ps {
+		wg.Add(1)
+		workflow.Go(ctx, func(ctx workflow.Context) {
+			defer wg.Done()
+			p.started = workflow.Now(ctx).UTC()
+			p.res, p.err = r.toolActivity(ctx, p.c, p.req)
+		})
+	}
+	wg.Wait(ctx)
+	// Once the run is stopping, every call that finished is still answered and charged:
+	// it ran, and the model must not be told it did not.
+	var stop error
+	for _, p := range ps {
+		if stop == nil && (isCancellation(p.err) || ctx.Err() != nil) {
+			stop = p.err
+			if stop == nil {
+				stop = ctx.Err()
+			}
+		}
+		if stop != nil {
+			if p.err == nil {
+				if err := r.recordToolResult(ctx, p.c, p.args, p.res, p.started); err != nil && !isCancellation(err) && ctx.Err() == nil {
+					return err
+				}
+			}
+			continue
+		}
+		res, err := r.governedOutcome(ctx, p.c, p.args, p.req, p.res, p.err)
+		if err := r.finishTool(ctx, p.c, p.args, res, err, p.started); err != nil {
+			stop = err
+		}
+	}
+	return stop
 }

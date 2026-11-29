@@ -337,10 +337,17 @@ func (s *Service) compact(ctx context.Context, p Principal, in Compaction) (Comp
 	}
 	original := domain.MessagesTokens(messagesOf(removed))
 	compaction := domain.Entry{Kind: domain.KindCompaction, Role: "user", Content: domain.CompactionSummaryHeader + "\n" + reply.Content}
+	if len(skills) > 0 {
+		compaction.Meta = map[string]any{"skills": skills}
+	}
+	head := system
+	if pinned := domain.PinnedFirstMessage(entries); pinned != nil {
+		head = append(head, *pinned)
+	}
 	return Compacted{
 		Summary: reply.Content, Skills: skills, OriginalMessageCount: len(removed),
 		EstimatedTokensSaved: max(0, original-len([]rune(reply.Content))/4),
-		ContextTokens:        domain.MessagesTokens(messagesOf(append(system, compaction))),
+		ContextTokens:        domain.MessagesTokens(messagesOf(append(head, compaction))),
 		HistoryChunkStored:   stored, Cost: charge.Amount, Usage: reply.Usage, Billing: &charge,
 	}, nil
 }

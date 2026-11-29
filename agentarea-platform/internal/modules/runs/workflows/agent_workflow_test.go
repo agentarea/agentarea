@@ -37,6 +37,7 @@ type fakeRun struct {
 	statuses  map[string][]TaskStatus
 	llm       map[string]llmScript
 	llmCalls  map[string]int
+	compacts  int
 	toolCalls []ToolCallRequest
 	tool      func(ToolCallRequest) (ToolCallResult, error)
 	created   []CreateDelegationTaskRequest
@@ -186,6 +187,9 @@ func (f *fakeRun) spendCap(_ context.Context, _ MonthlySpendCapRequest) (Monthly
 }
 
 func (f *fakeRun) compact(_ context.Context, _ CompactMessagesRequest) (CompactMessagesResult, error) {
+	f.mu.Lock()
+	f.compacts++
+	f.mu.Unlock()
 	return CompactMessagesResult{}, nil
 }
 
@@ -890,5 +894,143 @@ func TestACompletionBesideOtherCallsWaitsUntilTheModelHasSeenTheirResults(t *tes
 	}
 	if !strings.Contains(refusal, "completion_beside_other_calls") {
 		t.Fatalf("completion beside the failed call answered %q", refusal)
+	}
+}
+
+func TestAReplyTheContentFilterStoppedIsNotTheAnswer(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(LLMCallResult{Role: "assistant", Content: "Here is half of", FinishReason: "content_filter"})
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if env.GetWorkflowError() == nil {
+		t.Fatal("want the run to fail")
+	}
+	contains(t, f.events(parentTask), domain.EventTaskFailed)
+	failed := f.eventData(parentTask, domain.EventTaskFailed)
+	if msg, _ := failed[0]["message"].(string); !strings.Contains(msg, "content filter") {
+		t.Fatalf("task.failed = %+v", failed[0])
+	}
+	if f.llmCalls[parentTask] != 1 {
+		t.Fatalf("model called %d times", f.llmCalls[parentTask])
+	}
+}
+
+func TestEmptyRepliesEndTheRunInsteadOfCallingTheModelUntilTheTurnLimit(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = func(LLMCallRequest, int32) (LLMCallResult, error) {
+		return LLMCallResult{Role: "assistant", FinishReason: "stop"}, nil
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if env.GetWorkflowError() == nil {
+		t.Fatal("want the run to fail")
+	}
+	if f.llmCalls[parentTask] != 2 {
+		t.Fatalf("model called %d times, want one retry after the empty reply", f.llmCalls[parentTask])
+	}
+	failed := f.eventData(parentTask, domain.EventTaskFailed)
+	if msg, _ := failed[0]["message"].(string); !strings.Contains(msg, "empty") {
+		t.Fatalf("task.failed = %+v", failed[0])
+	}
+}
+
+func TestToolResultsSinceTheLastModelCallCountTowardTheWindow(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.Model.ContextWindow = 4096
+	first := calls(ToolCall{ID: "c1", Name: "search", Arguments: `{}`})
+	first.Usage = LLMUsage{PromptTokens: 1850, CompletionTokens: 20, TotalTokens: 1870}
+	first.Cost = money.MustParse("0.01")
+	f.llm[parentTask] = turns(first, text("done"))
+	f.tool = func(ToolCallRequest) (ToolCallResult, error) {
+		return ToolCallResult{Success: true, Result: strings.Repeat("found ", 2550), Source: "mcp"}, nil
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success {
+		t.Fatalf("result = %+v", res)
+	}
+	if f.compacts != 1 {
+		t.Fatalf("compactions = %d: a 1850-token prompt plus a ~3800-token tool result is past 75%% of a 4096 window", f.compacts)
+	}
+}
+
+func TestIndependentConnectorCallsOfOneTurnRunTogether(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(
+		calls(
+			ToolCall{ID: "c1", Name: "search", Arguments: `{"q":"a"}`},
+			ToolCall{ID: "c2", Name: "search", Arguments: `{"q":"b"}`},
+			ToolCall{ID: "c3", Name: "search", Arguments: `{"q":"c"}`},
+		),
+		calls(complete("c4", "done")),
+	)
+	var mu sync.Mutex
+	arrived := 0
+	all := make(chan struct{})
+	f.tool = func(req ToolCallRequest) (ToolCallResult, error) {
+		mu.Lock()
+		arrived++
+		if arrived == 3 {
+			close(all)
+		}
+		mu.Unlock()
+		select {
+		case <-all:
+			return ToolCallResult{Success: true, Result: "found " + req.ToolCallID, Source: "mcp"}, nil
+		case <-time.After(2 * time.Second):
+			return ToolCallResult{Success: false, Error: "ran alone", Source: "mcp"}, nil
+		}
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success {
+		t.Fatalf("result = %+v", res)
+	}
+	var got []string
+	for _, m := range f.messages(parentTask, "tool") {
+		got = append(got, m.ToolCallID+"="+m.Content)
+	}
+	if strings.Join(got[:3], " ") != "c1=found c1 c2=found c2 c3=found c3" {
+		t.Fatalf("tool messages = %q, want all three, in the order called", got)
+	}
+}
+
+func TestACallThatFinishedBesideAStoppedOneIsAnsweredAndCharged(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(
+		calls(
+			ToolCall{ID: "c1", Name: "search", Arguments: `{"q":"slow"}`},
+			ToolCall{ID: "c2", Name: "search", Arguments: `{"q":"sent"}`},
+		),
+		calls(complete("c3", "done")),
+	)
+	f.tool = func(req ToolCallRequest) (ToolCallResult, error) {
+		if req.ToolCallID == "c1" {
+			return ToolCallResult{}, temporal.NewCanceledError()
+		}
+		return ToolCallResult{Success: true, Result: "email sent", Source: "mcp", Cost: money.MustParse("0.5")}, nil
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	answers := map[string]string{}
+	for _, m := range f.messages(parentTask, "tool") {
+		answers[m.ToolCallID] = m.Content
+	}
+	if answers["c2"] != "email sent" {
+		t.Fatalf("c2 answered %q, want its result: it ran", answers["c2"])
+	}
+	var charged bool
+	for _, st := range f.statuses[parentTask] {
+		if st.TotalCost != nil && st.TotalCost.Cmp(money.MustParse("0.5")) >= 0 {
+			charged = true
+		}
+	}
+	if !charged {
+		t.Fatalf("c2's 0.5 never reached the run's cost: %+v", f.statuses[parentTask])
 	}
 }

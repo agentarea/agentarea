@@ -622,6 +622,7 @@ func (m Model) streamAnthropic(ctx context.Context, r Request, yield func(Delta)
 	}
 	usageFields := map[string]any{}
 	finish := ""
+	stopped := false
 	var calls []*api.ToolCall
 	atBlock := map[int]*api.ToolCall{}
 	snapshot := func() []api.ToolCall {
@@ -704,6 +705,7 @@ func (m Model) streamAnthropic(ctx context.Context, r Request, yield func(Delta)
 			}
 			return false, &ProviderHTTPError{StatusCode: status, ProviderMessage: message}
 		case "message_stop":
+			stopped = true
 			return true, nil
 		}
 		return false, nil
@@ -711,6 +713,11 @@ func (m Model) streamAnthropic(ctx context.Context, r Request, yield func(Delta)
 	_ = body.Close()
 	if err != nil {
 		return err
+	}
+	if !stopped && finish == "" {
+		// A message ends with a stop reason, then message_stop; a stream with neither was cut
+		// off. Some Anthropic-compatible servers send the stop reason but no message_stop.
+		return &TransportError{Kind: "ReadError", Err: errors.New("the provider's stream ended before the message did")}
 	}
 	if len(usageFields) > 0 || finish != "" {
 		d := Delta{FinishReason: finish, Cost: money.FromInt(0)}

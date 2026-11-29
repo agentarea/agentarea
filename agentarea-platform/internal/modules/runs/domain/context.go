@@ -207,13 +207,33 @@ type ChatMessage struct {
 	Attachments []ImageRef
 }
 
-// AsMessage is the entry as the model reads it; a compaction is a user message.
+// AsMessage is the entry as the model reads it; a compaction is a user message
+// that carries the skills active before it word for word after its summary.
 func (e Entry) AsMessage() ChatMessage {
-	role := e.Role
+	role, content := e.Role, e.Content
 	if e.Kind == KindCompaction {
 		role = "user"
+		if skills := carriedSkills(e); len(skills) > 0 {
+			content += "\n\n" + strings.Join(skills, "\n\n")
+		}
 	}
-	return ChatMessage{Role: role, Content: e.Content, ToolCalls: e.ToolCalls, ToolCallID: e.ToolCallID, Name: e.Name, Attachments: e.Attachments}
+	return ChatMessage{Role: role, Content: content, ToolCalls: e.ToolCalls, ToolCallID: e.ToolCallID, Name: e.Name, Attachments: e.Attachments}
+}
+
+// carriedSkills are the skill texts a compaction keeps.
+func carriedSkills(e Entry) []string {
+	var out []string
+	if carried, ok := e.Meta["skills"].([]any); ok {
+		for _, s := range carried {
+			if text, ok := s.(string); ok {
+				out = append(out, text)
+			}
+		}
+	}
+	if carried, ok := e.Meta["skills"].([]string); ok {
+		out = append(out, carried...)
+	}
+	return out
 }
 
 // MessagesTokens estimates the tokens of a message list.
@@ -241,18 +261,14 @@ func CompactionInput(window []Entry) ([]ChatMessage, []string, []Entry) {
 	var skills []string
 	var summarize []ChatMessage
 	if previous != nil {
-		if carried, ok := previous.Meta["skills"].([]any); ok {
-			for _, s := range carried {
-				if text, ok := s.(string); ok {
-					skills = append(skills, text)
-				}
-			}
-		}
+		skills = carriedSkills(*previous)
 		summarize = append(summarize, ChatMessage{Role: "user", Content: previous.Content})
 	}
+	// The first user message stays in the window word for word: it is neither summarized nor replaced.
+	pinned := PinnedFirstMessage(window)
 	var replaced []Entry
 	for _, e := range window {
-		if e.Kind == KindMessage && e.Role != "system" {
+		if e.Kind == KindMessage && e.Role != "system" && (pinned == nil || e.Seq != pinned.Seq) {
 			replaced = append(replaced, e)
 		}
 	}

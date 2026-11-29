@@ -119,6 +119,7 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 	}
 	blockedTurn := outcome == "blocked" && r.endsTurnBlocked(ctx)
 	if (outcome == "completed" || blockedTurn) && !answerChecked {
+		spent := r.tokensUsed
 		checked, err := r.checkedAnswer(ctx, text)
 		if err != nil {
 			return err
@@ -127,6 +128,11 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 			r.replaceAnswer(text, checked)
 		}
 		text = checked
+		if r.tokensUsed != spent && workflow.GetVersion(ctx, versionAnswerCheckLimits, workflow.DefaultVersion, 1) == 1 {
+			if err := r.enforceInferenceLimits("Answer check"); err != nil {
+				return err
+			}
+		}
 	}
 	if r.callInHistory(c.ID) {
 		r.messages = append(r.messages, Message{Role: "tool", Name: domain.ToolCompletion, ToolCallID: c.ID, Content: domain.PyDumpsCompact(domain.Ordered{

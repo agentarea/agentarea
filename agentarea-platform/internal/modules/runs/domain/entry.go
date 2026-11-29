@@ -140,8 +140,10 @@ func AnsweredMessages(entries []Entry) []Entry {
 	return valid
 }
 
-// ModelWindow is what the model sees: the latest system prompt, the latest
-// compaction, the answered messages after it. Event rows never enter.
+// ModelWindow is what the model sees: the latest system prompt, the run's
+// first user message (the task, kept word for word once a compaction would
+// otherwise summarize it), the latest compaction, the answered messages after
+// it. Event rows never enter.
 func ModelWindow(entries []Entry) []Entry {
 	var ordered []Entry
 	for _, e := range entries {
@@ -183,6 +185,9 @@ func ModelWindow(entries []Entry) []Entry {
 	var head []Entry
 	if system != nil {
 		head = append(head, *system)
+	}
+	if first := PinnedFirstMessage(ordered); first != nil && first.Seq <= start {
+		head = append(head, *first)
 	}
 	if compaction != nil {
 		head = append(head, *compaction)
@@ -279,4 +284,31 @@ func strOrNil(s string) any {
 		return nil
 	}
 	return s
+}
+
+// PinnedFirstMessageMaxTokens bounds the first user message a window keeps word for
+// word: a larger one (a pasted spec) is summarized like the rest, or every compaction
+// would have to leave it whole and the run would run out of window.
+const PinnedFirstMessageMaxTokens = 2000
+
+// PinnedFirstMessage is the run's first user message when the window keeps it word
+// for word; nil without one, or when it is past PinnedFirstMessageMaxTokens.
+func PinnedFirstMessage(entries []Entry) *Entry {
+	first := FirstUserMessage(entries)
+	if first == nil || EstimateTokens(first.Content) > PinnedFirstMessageMaxTokens {
+		return nil
+	}
+	return first
+}
+
+// FirstUserMessage is the run's first user message among entries, nil without one.
+func FirstUserMessage(entries []Entry) *Entry {
+	var first *Entry
+	for i := range entries {
+		e := &entries[i]
+		if e.Kind == KindMessage && e.Role == "user" && (first == nil || e.Seq < first.Seq) {
+			first = e
+		}
+	}
+	return first
 }

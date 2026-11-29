@@ -80,6 +80,12 @@ func (r *agentRun) checkedAnswer(ctx workflow.Context, text string) (string, err
 	return checked, nil
 }
 
+// versionAnswerCheckLimits: on an explicit completion, the answer check's rewrite call
+// is held to the run's limits; before it, the run could complete past its budget on
+// that call. A plain-text answer needs nothing more: its turn checks the limits after
+// the check, keeping the reply.
+const versionAnswerCheckLimits = "answer-check-within-limits"
+
 func leakValues(leaks []domain.Leak) []any {
 	out := make([]any, len(leaks))
 	for i, l := range leaks {

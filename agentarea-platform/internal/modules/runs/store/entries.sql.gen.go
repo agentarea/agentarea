@@ -160,9 +160,12 @@ WHERE e.task_id = $1 AND e.workspace_id = $2 AND e.seq < $3
   AND (e.seq >= COALESCE((SELECT max(c.seq) FROM task_conversation_entries c
           WHERE c.task_id = $1 AND c.workspace_id = $2 AND c.seq < $3
             AND c.kind = 'compaction'), 0)
-       OR e.seq = (SELECT min(s.seq) FROM task_conversation_entries s
+       OR e.seq = (SELECT max(s.seq) FROM task_conversation_entries s
           WHERE s.task_id = $1 AND s.workspace_id = $2 AND s.seq < $3
-            AND s.kind = 'message' AND s.role = 'system'))
+            AND s.kind = 'message' AND s.role = 'system')
+       OR e.seq = (SELECT min(u.seq) FROM task_conversation_entries u
+          WHERE u.task_id = $1 AND u.workspace_id = $2 AND u.seq < $3
+            AND u.kind = 'message' AND u.role = 'user'))
 ORDER BY e.seq
 `
 
