@@ -50,6 +50,22 @@ func (q *Queries) InsertMembership(ctx context.Context, arg InsertMembershipPara
 	return err
 }
 
+const latestRemoval = `-- name: LatestRemoval :one
+SELECT event_id FROM workspace_member_removals WHERE workspace_id = $1 AND user_id = $2
+`
+
+type LatestRemovalParams struct {
+	WorkspaceID string
+	UserID      string
+}
+
+func (q *Queries) LatestRemoval(ctx context.Context, arg LatestRemovalParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, latestRemoval, arg.WorkspaceID, arg.UserID)
+	var event_id uuid.UUID
+	err := row.Scan(&event_id)
+	return event_id, err
+}
+
 const listMemberships = `-- name: ListMemberships :many
 SELECT user_id, created_at, invitation_id FROM workspace_memberships
 WHERE workspace_id = $1 ORDER BY created_at
@@ -119,4 +135,28 @@ func (q *Queries) MembershipUserIDs(ctx context.Context, workspaceID string) ([]
 		return nil, err
 	}
 	return items, nil
+}
+
+const recordRemoval = `-- name: RecordRemoval :exec
+INSERT INTO workspace_member_removals (workspace_id, user_id, event_id, removed_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT ON CONSTRAINT pk_workspace_member_removals
+DO UPDATE SET event_id = EXCLUDED.event_id, removed_at = EXCLUDED.removed_at
+`
+
+type RecordRemovalParams struct {
+	WorkspaceID string
+	UserID      string
+	EventID     uuid.UUID
+	RemovedAt   pgtype.Timestamp
+}
+
+func (q *Queries) RecordRemoval(ctx context.Context, arg RecordRemovalParams) error {
+	_, err := q.db.Exec(ctx, recordRemoval,
+		arg.WorkspaceID,
+		arg.UserID,
+		arg.EventID,
+		arg.RemovedAt,
+	)
+	return err
 }

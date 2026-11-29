@@ -66,6 +66,9 @@ type FireRequest struct {
 	Cause *store.Cause
 	// Actor is who the rows are written as; empty is the trigger's creator.
 	Actor string
+	// BatchWorkflowID is the batch workflow firing the trigger; parking it then leaves that batch
+	// to settle its own events.
+	BatchWorkflowID string
 }
 
 // ExecutionRef is the trigger_executions row a firing wrote.
@@ -475,7 +478,7 @@ func (s *Service) countFailure(ctx context.Context, sess db.Session, triggerID, 
 		return nil, err
 	}
 	if cur.Type == domain.TypeStream {
-		if _, err := s.closeOpenBatches(ctx, sess, cur.ID, "trigger disabled while the event waited in a batch", now); err != nil {
+		if _, err := s.closeOpenBatches(ctx, sess, cur.ID, "trigger disabled while the event waited in a batch", "", now); err != nil {
 			return nil, err
 		}
 	}

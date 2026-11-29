@@ -197,17 +197,28 @@ func (r *Relay) deliver(ctx context.Context, q db.Querier, row outboxRow, handle
 // runSaved runs one handler in a savepoint: its failure (herr) rolls back its own statements
 // only, keeping the batch and the other handlers' work; err is the savepoint itself failing.
 func runSaved(ctx context.Context, q db.Querier, ws scope.Workspace, env Envelope, handler OutboxHandler) (herr, err error) {
-	if _, err := q.Exec(ctx, "SAVEPOINT outbox_handler"); err != nil {
+	exec := func(ctx context.Context, sql string) error {
+		_, err := q.Exec(ctx, sql)
+		return err
+	}
+	return saved(ctx, exec, func() error { return handler(ctx, db.NewTxSession(ws, q), env) })
+}
+
+// saved runs run between SAVEPOINT and RELEASE, rolling back to the savepoint when run fails.
+// The savepoint is released either way, so none pile up within a batch.
+func saved(ctx context.Context, exec func(context.Context, string) error, run func() error) (herr, err error) {
+	if err := exec(ctx, "SAVEPOINT outbox_handler"); err != nil {
 		return nil, err
 	}
-	if herr := handler(ctx, db.NewTxSession(ws, q), env); herr != nil {
-		if _, err := q.Exec(ctx, "ROLLBACK TO SAVEPOINT outbox_handler"); err != nil {
+	if herr = run(); herr != nil {
+		if err := exec(ctx, "ROLLBACK TO SAVEPOINT outbox_handler"); err != nil {
 			return herr, errors.Join(herr, err)
 		}
-		return herr, nil
 	}
-	_, err = q.Exec(ctx, "RELEASE SAVEPOINT outbox_handler")
-	return nil, err
+	if err := exec(ctx, "RELEASE SAVEPOINT outbox_handler"); err != nil {
+		return herr, errors.Join(herr, err)
+	}
+	return herr, nil
 }
 
 // DomainEvent is the integration event the relay publishes for an outbox

@@ -76,5 +76,6 @@ triggers,streams
 user_external_identities,identity
 video_generation_jobs,models
 workspace_invitations,identity
+workspace_member_removals,identity
 workspace_memberships,identity
 workspaces,identity

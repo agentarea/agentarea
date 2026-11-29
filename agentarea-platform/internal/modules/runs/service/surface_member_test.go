@@ -122,6 +122,13 @@ func TestCancelRunsOfCancelsEveryUnfinishedRunOfTheMemberOnce(t *testing.T) {
 			t.Errorf("%s: %s, want %s", name, got, want)
 		}
 	}
+	var stamped int
+	if err := d.Write(ctx, ws, func(ctx context.Context, sess db.Session) error {
+		return sess.Q().QueryRow(ctx, `SELECT count(*) FROM tasks WHERE workspace_id = $1 AND status = 'cancelled' AND completed_at IS NOT NULL`,
+			p.WorkspaceID).Scan(&stamped)
+	}); err != nil || stamped != 4 {
+		t.Fatalf("cancelled runs with completed_at: %d %v", stamped, err)
+	}
 	asked := len(exec.asked)
 	if n := cancel(); n != 0 || len(exec.asked) != asked {
 		t.Fatalf("the second cancel did %d runs and asked %v", n, exec.asked[asked:])

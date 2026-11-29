@@ -25,6 +25,7 @@ const (
 // ended (Memberships.Belongs is false), and only on what the member created at or before
 // OccurredAt, when the removal was queued.
 type MembershipEnded struct {
+	EventID     string
 	WorkspaceID string
 	UserID      string
 	Work        string
@@ -49,7 +50,7 @@ func MembershipEndedOf(e events.Envelope) (MembershipEnded, error) {
 		return MembershipEnded{}, fmt.Errorf("%s %s: work %q is neither %s nor %s", MembershipEndedEvent, e.EventID, work, WorkKeep, WorkStop)
 	}
 	by, _ := e.Data["removed_by"].(string)
-	return MembershipEnded{WorkspaceID: ws, UserID: user, Work: work, RemovedBy: by, OccurredAt: e.Timestamp.UTC()}, nil
+	return MembershipEnded{EventID: e.EventID, WorkspaceID: ws, UserID: user, Work: work, RemovedBy: by, OccurredAt: e.Timestamp.UTC()}, nil
 }
 
 // MembershipEndedData is the event data of a removal of userID from workspaceID by removedBy.

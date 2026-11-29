@@ -148,11 +148,13 @@ it running (see
 [Removing a member](/concepts/workspaces-projects-resources#removing-a-member)),
 and its runs are still attributed to that person. Otherwise it does not fire:
 the execution is recorded `skipped` with a reason starting `needs_owner:`, the
-trigger is stopped and marked `needs_owner`, and any batch waiting to fire is
-closed. Only membership is checked here, not whether the person may still run
-the agent. Switching a trigger on again clears the mark; when its creator is
-gone, whoever switches it on takes it over: they become its creator and its
-subscription's principal, and the audit entry `trigger.take_over` names both.
+trigger is stopped and marked `needs_owner`, and its other batches waiting to
+fire are closed; a batch whose own firing was refused records its events
+`skipped` once. Only membership is checked here, not whether the person may
+still run the agent. Switching a trigger on again, with enable or an update
+that sets `enabled`, clears the mark; when its creator is gone, whoever
+switches it on takes it over: they become its creator and its subscription's
+principal, and the audit entry `trigger.take_over` names both.
 
 **A trigger disables itself before it does damage.** Every trigger has a
 `failure_threshold` (default 5, bounded 1 to 100) and a `consecutive_failures`

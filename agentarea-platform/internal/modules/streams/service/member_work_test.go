@@ -56,7 +56,7 @@ func newRemovalRig(t *testing.T) *removalRig {
 	ws := storetest.Workspace(t, pool)
 	ctx, _ := storetest.Caller(context.Background(), ws, "u1")
 	g := &removalRig{ctx: ctx, ws: ws, db: storetest.DB{Pool: pool}, graph: &storetest.Graph{AllowAll: true},
-		members: storetest.Members{Gone: map[string]bool{}}, sched: &storetest.Schedules{}, tasks: &storetest.Tasks{},
+		members: storetest.Members{Gone: map[string]bool{}, Latest: map[string]string{}}, sched: &storetest.Schedules{}, tasks: &storetest.Tasks{},
 		batches: &cancelled{}, audit: &fakeAudit{}, agent: uuid.NewString()}
 	g.svc = service.New(service.Deps{
 		DB: g.db, Graph: g.graph, Agents: storetest.Agents{Known: map[string]bool{g.agent: true}},
@@ -109,12 +109,28 @@ func (g *removalRig) trigger(t *testing.T, id string) domain.Trigger {
 
 func (g *removalRig) ended(t *testing.T, work string, at time.Time) {
 	t.Helper()
+	g.endedAs(t, "", work, at)
+}
+
+func (g *removalRig) endedAs(t *testing.T, eventID, work string, at time.Time) {
+	t.Helper()
 	if err := g.db.Write(g.ctx, g.ws, func(ctx context.Context, s db.Session) error {
-		return g.svc.MembershipEndedHandler(ctx, s, identityapi.MembershipEnded{WorkspaceID: g.ws.ID(), UserID: "u1", Work: work,
-			RemovedBy: "owner", OccurredAt: at})
+		return g.svc.MembershipEndedHandler(ctx, s, identityapi.MembershipEnded{EventID: eventID, WorkspaceID: g.ws.ID(), UserID: "u1",
+			Work: work, RemovedBy: "owner", OccurredAt: at})
 	}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func (g *removalRig) held(t *testing.T, triggerID, workflowID string) string {
+	t.Helper()
+	id := uuid.NewString()
+	if _, err := g.db.Pool.Exec(g.ctx, `INSERT INTO trigger_executions (id, trigger_id, status, execution_time_ms, trigger_data,
+		workspace_id, created_by, workflow_id, event_id, verdict) VALUES ($1, $2, 'batched', 0, '{}', $3, 'u1', $4, $5, 'batched')`,
+		id, triggerID, g.ws.ID(), workflowID, uuid.NewString()); err != nil {
+		t.Fatal(err)
+	}
+	return id
 }
 
 func (g *removalRig) choose(t *testing.T, work string) {
@@ -206,6 +222,70 @@ func TestParkingAtFireTimeClosesOpenBatches(t *testing.T) {
 	}
 	if got := g.scalar(t, `SELECT status FROM stream_subscriptions WHERE trigger_id = $1`, tr.ID); got != domain.SubPaused {
 		t.Fatalf("subscription %q", got)
+	}
+}
+
+// The batch firing the trigger settles its own events once; parking leaves it open and does not
+// cancel its workflow, and closes the trigger's other batches.
+func TestParkingWhileABatchFiresLeavesThatBatchToSettle(t *testing.T) {
+	g := newRemovalRig(t)
+	tr := g.stream(t)
+	own, other := g.held(t, tr.ID, "wf-own"), g.held(t, tr.ID, "wf-other")
+	g.members.Gone["u1"] = true
+	f, err := g.svc.Fire(g.ctx, g.ws, service.FireRequest{TriggerID: tr.ID, BatchWorkflowID: "wf-own"})
+	if err != nil || f.Outcome != service.OutcomeSkipped {
+		t.Fatalf("firing = %+v %v", f, err)
+	}
+	if got := g.scalar(t, `SELECT verdict FROM trigger_executions WHERE id = $1`, own); got != "batched" {
+		t.Fatalf("the firing batch's event was settled by the park: %q", got)
+	}
+	if got := g.scalar(t, `SELECT verdict FROM trigger_executions WHERE id = $1`, other); got != domain.VerdictSkipped {
+		t.Fatalf("another batch's event = %q", got)
+	}
+	if slices.Contains(g.batches.ids, "wf-own") || !slices.Contains(g.batches.ids, "wf-other") {
+		t.Fatalf("batch workflows cancelled %v", g.batches.ids)
+	}
+}
+
+// A stop retried after the member came back and was removed again with keep does nothing: only
+// the latest removal acts.
+func TestAnOlderRemovalDoesNotOverrideTheLatest(t *testing.T) {
+	g := newRemovalRig(t)
+	tr := g.cron(t)
+	_, src := g.source(t, "u1")
+	g.members.Gone["u1"] = true
+	g.members.Latest["u1"] = "e2"
+	g.endedAs(t, "e2", identityapi.WorkKeep, time.Now())
+	g.endedAs(t, "e1", identityapi.WorkStop, time.Now())
+	got := g.trigger(t, tr.ID)
+	if got.Status() != domain.StatusActive || got.KeptAt == nil || g.stopped(t, src) {
+		t.Fatalf("trigger %s kept %v, source stopped %v", got.Status(), got.KeptAt, g.stopped(t, src))
+	}
+}
+
+// Switching a parked trigger on through an update hands it over as /enable does.
+func TestEnablingThroughAnUpdateTakesOverAsEnableDoes(t *testing.T) {
+	g := newRemovalRig(t)
+	tr := g.cron(t)
+	g.members.Gone["u1"] = true
+	g.ended(t, identityapi.WorkStop, time.Now())
+	ctx, _ := storetest.Caller(context.Background(), g.ws, "u2")
+	on := true
+	got, err := g.svc.Update(ctx, tr.ID, service.Patch{Enabled: &on})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CreatedBy != "u2" || got.Status() != domain.StatusActive || got.KeptAt != nil {
+		t.Fatalf("updated = %+v", got)
+	}
+	var took int
+	for _, r := range g.audit.recs {
+		if r.Action == "trigger.take_over" && r.ResourceID == tr.ID && r.Metadata["previous_owner"] == "u1" {
+			took++
+		}
+	}
+	if took != 1 {
+		t.Fatalf("take-over audits %d", took)
 	}
 }
 

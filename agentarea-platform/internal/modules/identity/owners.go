@@ -13,7 +13,7 @@ func (m *Module) WorkspaceOwners() api.WorkspaceOwners {
 
 // Memberships is whether someone belongs to a workspace, read from the database.
 func (m *Module) Memberships() api.Memberships {
-	return service.Memberships{DB: m.d.DB, Store: store.Store{}}
+	return service.Memberships{Store: store.Store{}}
 }
 
 // MessengerLinks is the link handshake messenger bots run for their senders.

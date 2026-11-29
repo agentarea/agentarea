@@ -41,6 +41,8 @@ type Store interface {
 	MembershipUserIDs(ctx context.Context, q db.Querier, workspaceID string) ([]string, error)
 	AddMembership(ctx context.Context, q db.Querier, workspaceID, userID string, now time.Time) error
 	EndMembership(ctx context.Context, s db.Session, userID string, emails []string, address func(string) string, now time.Time) error
+	RecordRemoval(ctx context.Context, s db.Session, userID, eventID string, at time.Time) error
+	LatestRemoval(ctx context.Context, q db.Querier, workspaceID, userID string) (string, error)
 	APIKeyByID(ctx context.Context, s db.Session, id uuid.UUID) (domain.APIKey, bool, error)
 	ListAPIKeys(ctx context.Context, s db.Session, createdBy *string, agentID *uuid.UUID) ([]domain.APIKey, error)
 	ListClientAPIKeys(ctx context.Context, s db.Session, clientID uuid.UUID) ([]domain.APIKey, error)

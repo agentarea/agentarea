@@ -31,6 +31,6 @@ ORDER BY created_at;
 
 -- A run that ended between the read and this write keeps how it ended.
 -- name: CancelUnfinishedTask :execrows
-UPDATE tasks SET status = 'cancelled', updated_at = @now::timestamp
+UPDATE tasks SET status = 'cancelled', updated_at = @now::timestamp, completed_at = COALESCE(completed_at, @now::timestamp)
 WHERE id = @id AND workspace_id = @workspace_id
   AND status NOT IN ('blocked', 'completed', 'failed', 'cancelled');

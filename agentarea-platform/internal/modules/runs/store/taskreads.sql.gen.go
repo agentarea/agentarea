@@ -13,7 +13,7 @@ import (
 )
 
 const cancelUnfinishedTask = `-- name: CancelUnfinishedTask :execrows
-UPDATE tasks SET status = 'cancelled', updated_at = $1::timestamp
+UPDATE tasks SET status = 'cancelled', updated_at = $1::timestamp, completed_at = COALESCE(completed_at, $1::timestamp)
 WHERE id = $2 AND workspace_id = $3
   AND status NOT IN ('blocked', 'completed', 'failed', 'cancelled')
 `

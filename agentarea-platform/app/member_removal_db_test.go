@@ -417,3 +417,29 @@ func TestStoppingTheWorkLeavesWhatTheMemberMadeAfterTheRemoval(t *testing.T) {
 		t.Fatalf("a run started after the removal is %s", got)
 	}
 }
+
+// A stop the relay had not reached when the member came back and was removed again with keep
+// does nothing: only the latest removal acts.
+func TestAnOlderStopDoesNotOverrideALaterKeep(t *testing.T) {
+	r := newRemoval(t)
+	if _, err := r.m.identity.Members().RemoveMember(context.Background(), r.owner, "bob", identityapi.WorkStop); err != nil {
+		t.Fatal(err)
+	}
+	r.exec(t, `INSERT INTO workspace_memberships (id, workspace_id, user_id, created_at, updated_at) VALUES (gen_random_uuid(), $1, 'bob', now(), now())`, r.ws.ID())
+	if _, err := r.m.identity.Members().RemoveMember(context.Background(), r.owner, "bob", identityapi.WorkKeep); err != nil {
+		t.Fatal(err)
+	}
+	r.relay(t)
+	if got := r.scalar(t, `SELECT (is_active AND kept_at IS NOT NULL)::text FROM triggers WHERE id = $1`, r.trigger); got != "true" {
+		t.Fatal("the older stop parked a trigger the later removal kept")
+	}
+	if got := r.scalar(t, `SELECT (stopped_at IS NULL)::text FROM stream_sources WHERE id = $1`, r.source); got != "true" {
+		t.Fatal("the older stop stopped the source")
+	}
+	if r.refusedAsNotLent(t) {
+		t.Fatal("the older stop withdrew the loan")
+	}
+	if got := r.scalar(t, `SELECT status FROM tasks WHERE id = $1`, r.run); got != "running" || len(r.workflow.ids) != 0 {
+		t.Fatalf("run %s, workflows cancelled %v", got, r.workflow.ids)
+	}
+}

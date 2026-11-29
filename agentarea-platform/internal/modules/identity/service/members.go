@@ -106,18 +106,22 @@ func (s *Service) ownerUserID(ctx context.Context, q db.Querier, workspaceID str
 	return w.OwnerUserID, nil
 }
 
-// record is WorkspaceMembershipService.record with no invitation.
+// record is WorkspaceMembershipService.record with no invitation. The membership row is written
+// before the graph grant: whoever the graph holds as a member has a row.
 func (s *Service) record(ctx context.Context, workspaceID, userID string) error {
-	if err := authz.GrantWorkspaceMembership(ctx, s.d.Graph, workspaceID, userID); err != nil {
-		return s.listDown(ctx, err)
-	}
-	return s.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+	if err := s.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
 		ok, err := s.d.Store.MembershipExists(ctx, q, workspaceID, userID)
 		if err != nil || ok {
 			return err
 		}
 		return s.d.Store.AddMembership(ctx, q, workspaceID, userID, s.local())
-	})
+	}); err != nil {
+		return err
+	}
+	if err := authz.GrantWorkspaceMembership(ctx, s.d.Graph, workspaceID, userID); err != nil {
+		return s.listDown(ctx, err)
+	}
+	return nil
 }
 
 // ListMembers is list_members: any member of the workspace may list it; the
@@ -394,14 +398,18 @@ func (s *Service) RemoveMember(ctx context.Context, c authn.Caller, target, work
 	if err != nil {
 		return false, err
 	}
+	ended := events.NewEnvelope(api.MembershipEndedEvent, api.MembershipEndedData(ws, target, work, c.UserID))
 	err = s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
 		if err := s.d.Store.EndMembership(ctx, sess, target, emails, fold, s.local()); err != nil {
+			return err
+		}
+		if err := s.d.Store.RecordRemoval(ctx, sess, target, ended.EventID, s.utc()); err != nil {
 			return err
 		}
 		if err := s.d.Work.Choose(ctx, sess, target, c.UserID, work); err != nil {
 			return err
 		}
-		return s.d.Outbox(ctx, sess, c.UserID, events.NewEnvelope(api.MembershipEndedEvent, api.MembershipEndedData(ws, target, work, c.UserID)))
+		return s.d.Outbox(ctx, sess, c.UserID, ended)
 	})
 	if err != nil {
 		return false, err
@@ -438,13 +446,15 @@ func (s *Service) emailsOf(ctx context.Context, userID string) ([]string, error)
 
 // FinishRemoval is finish_removal: take an ended membership out of the
 // graph unless the user was admitted again or owns the workspace.
+// The read goes to the primary: a replica behind it may still show the ended membership.
 func (s *Service) FinishRemoval(ctx context.Context, workspaceID, userID string) error {
-	q, release, err := s.d.DB.Global().Read(ctx)
-	if err != nil {
-		return err
-	}
+	return s.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+		return s.finishRemoval(ctx, q, workspaceID, userID)
+	})
+}
+
+func (s *Service) finishRemoval(ctx context.Context, q db.Querier, workspaceID, userID string) error {
 	back, err := belongs(ctx, s.d.Store, q, workspaceID, userID)
-	release()
 	if err != nil || back {
 		return err
 	}
@@ -454,12 +464,12 @@ func (s *Service) FinishRemoval(ctx context.Context, workspaceID, userID string)
 // MembershipRemovalHandler is membership_removal_handler: the outbox relay's
 // side of a removal.
 func (s *Service) MembershipRemovalHandler() events.OutboxHandler {
-	return func(ctx context.Context, _ db.Session, e events.Envelope) error {
+	return func(ctx context.Context, sess db.Session, e events.Envelope) error {
 		ended, err := api.MembershipEndedOf(e)
 		if err != nil {
 			return err
 		}
-		return s.FinishRemoval(ctx, ended.WorkspaceID, ended.UserID)
+		return s.finishRemoval(ctx, sess.Q(), ended.WorkspaceID, ended.UserID)
 	}
 }
 

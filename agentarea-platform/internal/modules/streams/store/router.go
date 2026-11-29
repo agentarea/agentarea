@@ -388,13 +388,13 @@ func (Router) Settle(ctx context.Context, s db.Session, causes []Cause, createdB
 // Held is an event held in an open batch of a trigger.
 type Held struct{ EventID, WorkflowID string }
 
-// HeldByTrigger is every event held in the trigger's open batches.
-func (Router) HeldByTrigger(ctx context.Context, s db.Session, triggerID string) ([]Held, error) {
+// HeldByTrigger is every event held in the trigger's open batches but the batch of workflow except.
+func (Router) HeldByTrigger(ctx context.Context, s db.Session, triggerID, except string) ([]Held, error) {
 	trig, err := nu(triggerID)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := New(s.Q()).HeldByTrigger(ctx, HeldByTriggerParams{TriggerID: trig, WorkspaceID: s.Workspace().ID()})
+	rows, err := New(s.Q()).HeldByTrigger(ctx, HeldByTriggerParams{TriggerID: trig, WorkspaceID: s.Workspace().ID(), Firing: except})
 	if err != nil {
 		return nil, err
 	}
@@ -405,13 +405,14 @@ func (Router) HeldByTrigger(ctx context.Context, s db.Session, triggerID string)
 	return out, nil
 }
 
-// SkipHeld records every held event of the trigger skipped with reason.
-func (Router) SkipHeld(ctx context.Context, s db.Session, triggerID, reason string, now time.Time) error {
+// SkipHeld records every held event of the trigger but the batch of workflow except skipped with reason.
+func (Router) SkipHeld(ctx context.Context, s db.Session, triggerID, reason, except string, now time.Time) error {
 	trig, err := nu(triggerID)
 	if err != nil {
 		return err
 	}
-	return New(s.Q()).SkipHeld(ctx, SkipHeldParams{Reason: pgText(reason), At: naive(now), TriggerID: trig, WorkspaceID: s.Workspace().ID()})
+	return New(s.Q()).SkipHeld(ctx, SkipHeldParams{Reason: pgText(reason), At: naive(now), TriggerID: trig, WorkspaceID: s.Workspace().ID(),
+		Firing: except})
 }
 
 // SubscriptionExists reports whether the subscription is still in the session's workspace.

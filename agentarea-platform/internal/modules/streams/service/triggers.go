@@ -428,6 +428,11 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (domain.Trigge
 		if !ok {
 			return domain.ErrNotFound
 		}
+		if p.Enabled != nil && *p.Enabled {
+			if err := s.takeOverIfGone(ctx, sess, c, cur); err != nil {
+				return err
+			}
+		}
 		if next.Binding != nil && (p.EventFilter != nil || p.Enabled != nil) {
 			if err := s.syncSubscription(ctx, sess, c, uid, *next.Binding, next.IsActive); err != nil {
 				return err
@@ -529,12 +534,8 @@ func (s *Service) toggle(ctx context.Context, id string, active bool) (domain.Tr
 	if err != nil {
 		return domain.Trigger{}, err
 	}
-	var gone bool
 	if active {
 		if err := s.perms.Require(ctx, c, "execute", "agent", cur.AgentID); err != nil {
-			return domain.Trigger{}, err
-		}
-		if gone, err = s.creatorGone(ctx, c.Workspace, cur.CreatedBy); err != nil {
 			return domain.Trigger{}, err
 		}
 	}
@@ -553,8 +554,8 @@ func (s *Service) toggle(ctx context.Context, id string, active bool) (domain.Tr
 		if !ok {
 			return domain.ErrNotFound
 		}
-		if gone {
-			if err := s.takeOver(ctx, sess, c, cur); err != nil {
+		if active {
+			if err := s.takeOverIfGone(ctx, sess, c, cur); err != nil {
 				return err
 			}
 		}

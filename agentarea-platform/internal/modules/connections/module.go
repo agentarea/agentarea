@@ -233,14 +233,14 @@ func (m *Module) LentConnections(ctx context.Context, ws scope.Workspace, userID
 
 // MembershipEndedHandler acts on a removal from the outbox (workspace.membership.ended): with
 // stop, every loan of a personal connection the member added before the removal is withdrawn,
-// unless members says they are back in the workspace.
+// unless members says the removal no longer stands (they are back, or were removed again since).
 func (m *Module) MembershipEndedHandler(members identityapi.Memberships) events.OutboxHandler {
 	return func(ctx context.Context, sess db.Session, e events.Envelope) error {
 		ended, err := identityapi.MembershipEndedOf(e)
 		if err != nil || ended.Work != identityapi.WorkStop {
 			return err
 		}
-		if back, err := members.Belongs(ctx, ended.WorkspaceID, ended.UserID); err != nil || back {
+		if stands, err := members.Ended(ctx, sess.Q(), ended); err != nil || !stands {
 			return err
 		}
 		if ended.WorkspaceID != sess.Workspace().ID() {

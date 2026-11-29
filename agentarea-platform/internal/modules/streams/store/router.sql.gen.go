@@ -179,11 +179,13 @@ func (q *Queries) ForgetGivenUp(ctx context.Context, arg ForgetGivenUpParams) er
 const heldByTrigger = `-- name: HeldByTrigger :many
 SELECT event_id::uuid AS event_id, COALESCE(workflow_id, '')::text AS workflow_id FROM trigger_executions
 WHERE trigger_id = $1 AND verdict = 'batched' AND workspace_id = $2 AND event_id IS NOT NULL
+  AND ($3::text = '' OR COALESCE(workflow_id, '') <> $3::text)
 `
 
 type HeldByTriggerParams struct {
 	TriggerID   uuid.NullUUID
 	WorkspaceID string
+	Firing      string
 }
 
 type HeldByTriggerRow struct {
@@ -192,7 +194,7 @@ type HeldByTriggerRow struct {
 }
 
 func (q *Queries) HeldByTrigger(ctx context.Context, arg HeldByTriggerParams) ([]HeldByTriggerRow, error) {
-	rows, err := q.db.Query(ctx, heldByTrigger, arg.TriggerID, arg.WorkspaceID)
+	rows, err := q.db.Query(ctx, heldByTrigger, arg.TriggerID, arg.WorkspaceID, arg.Firing)
 	if err != nil {
 		return nil, err
 	}
@@ -507,6 +509,7 @@ func (q *Queries) SettledOfBatch(ctx context.Context, arg SettledOfBatchParams) 
 const skipHeld = `-- name: SkipHeld :exec
 UPDATE trigger_executions SET status = 'skipped', verdict = 'skipped', reason = $1, updated_at = $2
 WHERE trigger_id = $3 AND verdict = 'batched' AND workspace_id = $4
+  AND ($5::text = '' OR COALESCE(workflow_id, '') <> $5::text)
 `
 
 type SkipHeldParams struct {
@@ -514,6 +517,7 @@ type SkipHeldParams struct {
 	At          pgtype.Timestamp
 	TriggerID   uuid.NullUUID
 	WorkspaceID string
+	Firing      string
 }
 
 func (q *Queries) SkipHeld(ctx context.Context, arg SkipHeldParams) error {
@@ -522,6 +526,7 @@ func (q *Queries) SkipHeld(ctx context.Context, arg SkipHeldParams) error {
 		arg.At,
 		arg.TriggerID,
 		arg.WorkspaceID,
+		arg.Firing,
 	)
 	return err
 }

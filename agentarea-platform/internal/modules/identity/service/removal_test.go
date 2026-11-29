@@ -3,10 +3,16 @@ package service
 import (
 	"context"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
@@ -49,7 +55,7 @@ func TestRemovalRecordsTheChoiceWithTheMembershipsEnd(t *testing.T) {
 			t.Fatalf("%s: outbox %+v", work, out.queued)
 		}
 		ended, err := api.MembershipEndedOf(out.queued[0])
-		if err != nil || ended != (api.MembershipEnded{WorkspaceID: ws, UserID: "a", Work: work, RemovedBy: "owner", OccurredAt: out.queued[0].Timestamp.UTC()}) ||
+		if err != nil || ended != (api.MembershipEnded{EventID: out.queued[0].EventID, WorkspaceID: ws, UserID: "a", Work: work, RemovedBy: "owner", OccurredAt: out.queued[0].Timestamp.UTC()}) ||
 			ended.OccurredAt.IsZero() {
 			t.Errorf("%s: event %+v %v", work, ended, err)
 		}
@@ -92,5 +98,84 @@ func TestWhoMayRemoveAMemberMaySeeTheirWork(t *testing.T) {
 	}
 	if len(w.counted) != 2 {
 		t.Errorf("counted %v", w.counted)
+	}
+}
+
+// replicaDB reads through a replica that has not seen the latest writes.
+type replicaDB struct{ fakeDB }
+
+func (replicaDB) Global() db.Global { return replicaGlobal{} }
+
+type replicaGlobal struct{ fakeGlobal }
+
+func (replicaGlobal) Read(context.Context) (db.Querier, func(), error) {
+	return staleReplica{}, func() {}, nil
+}
+
+// A replica that still shows the ended membership does not stop the removal from reaching the graph.
+func TestFinishingARemovalReadsThePrimary(t *testing.T) {
+	ws := uuid.NewString()
+	svc, st, g := setup("")
+	svc.d.DB = replicaDB{}
+	st.workspaces[ws] = domain.Workspace{ID: ws, OwnerUserID: "owner"}
+	st.replica = map[string]bool{ws + "/a": true}
+	members(g, ws, "owner", "a")
+	if err := svc.FinishRemoval(context.Background(), ws, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(g.deletes, authz.WorkspaceMembership(ws, "a")) {
+		t.Fatalf("the replica's stale membership kept a in the graph: deletes %v", g.deletes)
+	}
+}
+
+func TestARemovalIsRecordedAsTheMembersLatest(t *testing.T) {
+	ws := uuid.NewString()
+	svc, st, g := setup("")
+	st.workspaces[ws] = domain.Workspace{ID: ws, OwnerUserID: "owner"}
+	members(g, ws, "owner", "a")
+	svc.d.Directory = directory{"a": {UserID: "a"}}
+	out := &outbox{}
+	svc.d.Outbox = out.publish
+	if _, err := svc.RemoveMember(context.Background(), caller(t, "owner", ws), "a", api.WorkStop); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.queued) != 1 || st.removals[ws+"/a"] != out.queued[0].EventID {
+		t.Fatalf("removals %v, queued %+v", st.removals, out.queued)
+	}
+}
+
+// rowFirst fails the test when the graph is told someone is a member before their row exists.
+type rowFirst struct {
+	*graph
+	t  *testing.T
+	st *fakeStore
+}
+
+func (r rowFirst) Write(ctx context.Context, w, d []authz.Tuple) error {
+	for _, tp := range w {
+		if tp.Relation == authz.RelMembers {
+			ws, user := tp.ObjectID(), strings.TrimPrefix(tp.User, authz.TypeUser+":")
+			if !r.st.members[ws+"/"+user] {
+				r.t.Errorf("the graph made %s a member of %s before their membership row existed", user, ws)
+			}
+		}
+	}
+	return r.graph.Write(ctx, w, d)
+}
+
+func TestTheGraphNeverHoldsAMemberWithoutARow(t *testing.T) {
+	ctx := context.Background()
+	svc, st, g := setup("")
+	svc.d.Graph = rowFirst{graph: g, t: t, st: st}
+	invitation(st, "t", nil, domain.StatusPending, now().Add(time.Hour))
+	if _, err := svc.AcceptInvitation(ctx, authn.Principal{UserID: "member"}, "t"); err != nil {
+		t.Fatal(err)
+	}
+	personal := uuid.NewString()
+	if _, err := svc.ListMembers(ctx, caller(t, personal, personal)); err != nil {
+		t.Fatal(err)
+	}
+	if !st.members[personal+"/"+personal] {
+		t.Fatal("the personal workspace's owner has no membership row")
 	}
 }

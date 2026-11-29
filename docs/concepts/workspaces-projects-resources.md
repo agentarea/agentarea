@@ -141,7 +141,8 @@ personal connections lent to agents, and their runs that have not finished.
 The membership ends at once. Stopping the work happens right after, from the
 event the removal records, and is retried until it succeeds. It touches only
 what the member had made by the time they were removed, and nothing at all if
-they are back in the workspace by then. The audit entry `member.remove` records
+they are back in the workspace by then or have been removed again since: only
+their latest removal acts. The audit entry `member.remove` records
 the choice in `work`.
 
 What was stopped comes back one piece at a time. Switching a parked trigger on

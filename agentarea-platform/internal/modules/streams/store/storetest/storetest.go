@@ -18,6 +18,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/schema"
 )
 
@@ -193,12 +194,22 @@ func (g *Graph) Write(_ context.Context, writes, _ []authz.Tuple) error {
 	return nil
 }
 
-// Members answers that everyone belongs to every workspace except the user ids in Gone.
-type Members struct{ Gone map[string]bool }
+// Members answers that everyone belongs to every workspace except the user ids in Gone; Latest
+// is each user's latest removal event, none meaning any removal is the latest.
+type Members struct {
+	Gone   map[string]bool
+	Latest map[string]string
+}
 
 // Belongs is whether userID is not in Gone.
-func (m Members) Belongs(_ context.Context, _, userID string) (bool, error) {
+func (m Members) Belongs(_ context.Context, _ db.Querier, _, userID string) (bool, error) {
 	return !m.Gone[userID], nil
+}
+
+// Ended is whether the member is gone and e is their latest removal.
+func (m Members) Ended(_ context.Context, _ db.Querier, e identityapi.MembershipEnded) (bool, error) {
+	latest := m.Latest[e.UserID]
+	return m.Gone[e.UserID] && (latest == "" || latest == e.EventID), nil
 }
 
 // Agents knows the agent ids in Known.

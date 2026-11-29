@@ -56,6 +56,24 @@ type fakeStore struct {
 	deactivated []uuid.UUID
 	ended       []string
 	revoked     []uuid.UUID
+	removals    map[string]string
+	// replica is what a read on a replica still shows of memberships.
+	replica map[string]bool
+}
+
+// staleReplica is the querier a replica's read hands out.
+type staleReplica struct{ db.Querier }
+
+func (f *fakeStore) RecordRemoval(_ context.Context, s db.Session, userID, eventID string, _ time.Time) error {
+	if f.removals == nil {
+		f.removals = map[string]string{}
+	}
+	f.removals[s.Workspace().ID()+"/"+userID] = eventID
+	return nil
+}
+
+func (f *fakeStore) LatestRemoval(_ context.Context, _ db.Querier, ws, userID string) (string, error) {
+	return f.removals[ws+"/"+userID], nil
 }
 
 func (f *fakeStore) SlugTaken(_ context.Context, _ db.Querier, slug string) (bool, error) {
@@ -105,7 +123,10 @@ func (f *fakeStore) AddForInvitation(_ context.Context, _ db.Querier, id uuid.UU
 	return false, nil
 }
 
-func (f *fakeStore) MembershipExists(_ context.Context, _ db.Querier, ws, userID string) (bool, error) {
+func (f *fakeStore) MembershipExists(_ context.Context, q db.Querier, ws, userID string) (bool, error) {
+	if _, stale := q.(staleReplica); stale {
+		return f.replica[ws+"/"+userID], nil
+	}
 	return f.members[ws+"/"+userID], nil
 }
 

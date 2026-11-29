@@ -33,24 +33,30 @@ func (w WorkspaceOwners) Owner(ctx context.Context, workspaceID string) (string,
 type MembershipRows interface {
 	WorkspaceRows
 	MembershipExists(ctx context.Context, q db.Querier, workspaceID, userID string) (bool, error)
+	LatestRemoval(ctx context.Context, q db.Querier, workspaceID, userID string) (string, error)
 }
 
-// Memberships implements api.Memberships over the read pool.
+// Memberships implements api.Memberships on the querier it is given.
 type Memberships struct {
-	DB    db.Database
 	Store MembershipRows
 }
 
 var _ api.Memberships = Memberships{}
 
 // Belongs implements api.Memberships.
-func (m Memberships) Belongs(ctx context.Context, workspaceID, userID string) (bool, error) {
-	q, release, err := m.DB.Global().Read(ctx)
-	if err != nil {
+func (m Memberships) Belongs(ctx context.Context, q db.Querier, workspaceID, userID string) (bool, error) {
+	return belongs(ctx, m.Store, q, workspaceID, userID)
+}
+
+// Ended implements api.Memberships. An event with no removal recorded (queued before removals
+// were recorded) stands while the member is gone.
+func (m Memberships) Ended(ctx context.Context, q db.Querier, e api.MembershipEnded) (bool, error) {
+	back, err := belongs(ctx, m.Store, q, e.WorkspaceID, e.UserID)
+	if err != nil || back {
 		return false, err
 	}
-	defer release()
-	return belongs(ctx, m.Store, q, workspaceID, userID)
+	latest, err := m.Store.LatestRemoval(ctx, q, e.WorkspaceID, e.UserID)
+	return latest == "" || latest == e.EventID, err
 }
 
 func belongs(ctx context.Context, st MembershipRows, q db.Querier, workspaceID, userID string) (bool, error) {
