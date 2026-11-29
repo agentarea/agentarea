@@ -70,11 +70,12 @@ type e2bCreateResponse struct {
 }
 
 type e2bFilesystemEntry struct {
-	Name string `json:"name"`
-	Type string `json:"type"`
-	Path string `json:"path"`
-	Size int64  `json:"size"`
-	Mode uint32 `json:"mode"`
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Path  string `json:"path"`
+	Size  int64  `json:"size"`
+	Mode  uint32 `json:"mode"`
+	Owner string `json:"owner"`
 }
 
 // UnmarshalJSON reads envd's protobuf JSON, which writes int64 as a string.
@@ -381,7 +382,14 @@ func (p *E2BProvider) PutFile(ctx context.Context, session *Session, transfer Fi
 	if err != nil {
 		return err
 	}
-	if err := p.uploadFile(ctx, session, tempPath, content, transfer.Size); err != nil {
+	// envd writes as root unless told otherwise; the file belongs to the
+	// workspace's owner, the user commands run as, so the agent's shell can
+	// read and change it.
+	root, err := p.statFile(ctx, session, WorkspaceRoot)
+	if err != nil {
+		return fmt.Errorf("%s inspect %s: %w", p.Name(), WorkspaceRoot, err)
+	}
+	if err := p.uploadFile(ctx, session, tempPath, root.Owner, content, transfer.Size); err != nil {
 		return err
 	}
 	if err := p.verifyE2BUpload(ctx, session, tempPath, transfer); err != nil {
@@ -393,10 +401,13 @@ func (p *E2BProvider) PutFile(ctx context.Context, session *Session, transfer Fi
 	return nil
 }
 
-func (p *E2BProvider) uploadFile(ctx context.Context, session *Session, remotePath string, content io.Reader, size int64) error {
+func (p *E2BProvider) uploadFile(ctx context.Context, session *Session, remotePath, owner string, content io.Reader, size int64) error {
 	endpoint, err := p.fileURL(session, remotePath)
 	if err != nil {
 		return err
+	}
+	if owner != "" {
+		endpoint += "&username=" + url.QueryEscape(owner)
 	}
 	pipeReader, pipeWriter := io.Pipe()
 	multipartWriter := multipart.NewWriter(pipeWriter)
