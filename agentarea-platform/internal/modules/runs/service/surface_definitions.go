@@ -28,11 +28,15 @@ func (s *Surface) StartDefinition(ctx context.Context, c authn.Caller, in api.De
 	for k, v := range in.Parameters {
 		params[k] = v
 	}
+	ask, err := api.TaskAsk(in.Description, params)
+	if err != nil {
+		return nil, s.internal(ctx, "Task creation failed", err)
+	}
 	taskID := uuid.NewString()
 	prov := provenanceOf(c)
 	prov.TaskDefinitionID = in.DefinitionID
 	spec := runSpec{
-		TaskID: taskID, AgentID: in.AgentID, Description: in.Description, Parameters: params,
+		TaskID: taskID, AgentID: in.AgentID, Description: ask, Parameters: params,
 		UserID: c.UserID, Metadata: map[string]any{"created_via": in.CreatedVia}, Provenance: prov, Credential: c.Credential,
 	}
 	if err := s.start(ctx, c.Workspace, spec); err != nil {

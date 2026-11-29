@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 )
 
@@ -21,11 +22,11 @@ const EventInlineLimitBytes = 16 * 1024
 
 // Reserved parameters only a firing writes (reserved_task_parameters.py, trigger_event_file.py).
 const (
-	DeliveryAddressParameter = "delivery_address"
-	SessionParameter         = "session"
-	FollowUpMessageParameter = "follow_up_message"
-	TriggerEventParameter    = "trigger_event"
-	TriggerEventFileParam    = "trigger_event_file"
+	DeliveryAddressParameter = runsapi.ParamDeliveryAddress
+	SessionParameter         = runsapi.ParamSession
+	FollowUpMessageParameter = runsapi.ParamFollowUpMessage
+	TriggerEventParameter    = runsapi.ParamTriggerEvent
+	TriggerEventFileParam    = runsapi.ParamTriggerEventFile
 	triggerEventFileName     = "trigger-event.json"
 )
 
@@ -147,14 +148,18 @@ func eventText(triggerData map[string]any) string {
 }
 
 // resolveTaskQuery is what the agent is asked to do, "" when nothing says (resolve_task_query).
-func resolveTaskQuery(t domain.Trigger, triggerData map[string]any, def *TaskDefinitionText) string {
+func resolveTaskQuery(t domain.Trigger, triggerData map[string]any, def *TaskDefinitionText) (string, error) {
 	if def != nil {
-		return strings.TrimSpace(def.Description)
+		description := strings.TrimSpace(def.Description)
+		if description == "" {
+			return "", nil
+		}
+		return runsapi.TaskAsk(description, domain.DropReserved(def.Parameters))
 	}
 	if text, ok := t.TaskParameters["text"].(string); ok && strings.TrimSpace(text) != "" {
-		return strings.TrimSpace(text)
+		return strings.TrimSpace(text), nil
 	}
-	return eventText(triggerData)
+	return eventText(triggerData), nil
 }
 
 // TaskDefinitionText is the saved task a trigger runs.
@@ -199,7 +204,10 @@ var errEventDataMismatch = errors.New("the event a trigger fired on must carry t
 
 // composeTaskInput is compose_task_input; false when nothing asks.
 func composeTaskInput(t domain.Trigger, triggerData map[string]any, ev *TriggerEvent, def *TaskDefinitionText) (taskInput, bool, error) {
-	ask := resolveTaskQuery(t, triggerData, def)
+	ask, err := resolveTaskQuery(t, triggerData, def)
+	if err != nil {
+		return taskInput{}, false, err
+	}
 	if ask == "" {
 		return taskInput{}, false, nil
 	}

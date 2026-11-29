@@ -1,6 +1,7 @@
 package service
 
 import (
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"strings"
 	"testing"
 	"time"
@@ -87,5 +88,27 @@ func TestATextOutsideAConversationKeepsItsEventBlock(t *testing.T) {
 	in := fireOn(t, domain.Trigger{Name: "PRs", Type: "stream", TaskParameters: map[string]any{"text": "Review it."}}, e, data)
 	if !strings.Contains(in.message, "## What started this run") || !strings.Contains(in.message, "```json") {
 		t.Errorf("an event with no session keeps its block:\n%s", in.message)
+	}
+}
+
+func TestASavedTaskCarriesItsParametersUnderItsDescription(t *testing.T) {
+	def := &TaskDefinitionText{Description: "Plan the episodes.", Parameters: map[string]any{"count": "1", "follow_up_message": "x", "session": map[string]any{"continue": true}}}
+	in, asks, err := composeTaskInput(domain.Trigger{Name: "Weekly", Type: "cron"}, nil, nil, def)
+	if err != nil || !asks {
+		t.Fatalf("compose: asks=%v err=%v", asks, err)
+	}
+	if want := "Plan the episodes.\n\nParameters:\n- count: 1"; in.ask != want || in.message != want {
+		t.Errorf("ask %q message %q, want %q", in.ask, in.message, want)
+	}
+}
+
+func TestTheReservedParametersAreTheOnesTheRunsModuleNames(t *testing.T) {
+	for _, k := range runsapi.ReservedTaskParameters() {
+		if got := domain.DropReserved(map[string]any{k: 1}); len(got) != 0 {
+			t.Errorf("%s is reserved by runs and kept by streams", k)
+		}
+	}
+	if got := domain.DropReserved(map[string]any{"a": 1, "b": 2}); len(got) != 2 {
+		t.Errorf("streams reserves more than runs names: %v", got)
 	}
 }
