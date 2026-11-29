@@ -614,6 +614,34 @@ func TestDelegationRunsTheOtherAgentAsAChild(t *testing.T) {
 	}
 }
 
+func TestAFailedDelegateChargesItsSpendNotItsReserve(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.Tools = append(f.cfg.Tools, api.ToolDefinition{Name: "delegate_to_helper", Parameters: map[string]any{"type": "object"}})
+	f.cfg.Delegates = map[string]api.Delegate{"delegate_to_helper": {AgentID: "agent-2", AgentName: "helper"}}
+	f.llm[parentTask] = turns(
+		calls(ToolCall{ID: "call-1", Name: "delegate_to_helper", Arguments: `{"message": "summarize"}`}),
+		calls(complete("call-2", "the helper failed")),
+	)
+	f.llm[childTask] = func(LLMCallRequest, int32) (LLMCallResult, error) {
+		return LLMCallResult{}, temporal.NewNonRetryableApplicationError("413 request too large", "BadRequest", nil)
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	res := result(t, env)
+	if !res.Success || res.TotalCost.String() != "0.04" {
+		t.Fatalf("result = %+v", res)
+	}
+	started := f.eventData(parentTask, domain.EventDelegationStarted)
+	if len(started) != 1 || started[0]["reserved_budget"] != "9.99" {
+		t.Fatalf("delegation.started = %+v", started)
+	}
+	failed := f.eventData(parentTask, domain.EventDelegationFailed)
+	if len(failed) != 1 || failed[0]["child_task_id"] != childTask || failed[0]["child_cost"] != 0.02 || failed[0]["reserved_budget"] != "9.99" {
+		t.Fatalf("delegation.failed = %+v", failed)
+	}
+}
+
 func TestContinueAsNewCarriesTheRunIntoTheNextExecution(t *testing.T) {
 	f := newFakeRun()
 	f.llm[parentTask] = turns(text("first"), text("second"))
