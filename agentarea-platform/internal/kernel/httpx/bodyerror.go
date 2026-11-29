@@ -12,8 +12,6 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 )
 
-var textUnmarshaler = reflect.TypeFor[encoding.TextUnmarshaler]()
-
 // WriteRequest renders an error oapi-codegen's strict handler raises before the handler runs: a body
 // it could not decode is the caller's, a 422 naming the field, never the catch-all 500.
 func (x *Errors) WriteRequest(w http.ResponseWriter, r *http.Request, err error) {
@@ -64,12 +62,12 @@ func typeMismatch(te *json.UnmarshalTypeError, loc []any) FieldError {
 	if t == nil {
 		return ValueError(te.Error(), loc...)
 	}
-	if reflect.PointerTo(t).Implements(textUnmarshaler) {
+	if reflect.PointerTo(t).Implements(reflect.TypeFor[encoding.TextUnmarshaler]()) {
 		return StringType(loc...)
 	}
-	switch t.Kind() {
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
-		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+	k := t.Kind()
+	switch {
+	case k >= reflect.Int && k <= reflect.Uint64 && k != reflect.Uintptr:
 		number, isNumber := strings.CutPrefix(te.Value, "number ")
 		switch {
 		case isNumber && strings.ContainsAny(number, ".eE"):
@@ -78,20 +76,21 @@ func typeMismatch(te *json.UnmarshalTypeError, loc []any) FieldError {
 			return FieldError{Type: "int_out_of_range", Loc: loc, Msg: "Input should be an integer that fits in 64 bits"}
 		}
 		return IntType(loc...)
-	case reflect.Float32, reflect.Float64:
+	case k == reflect.Float32 || k == reflect.Float64:
 		return FloatType(loc...)
-	case reflect.String:
+	case k == reflect.String:
 		return StringType(loc...)
-	case reflect.Bool:
+	case k == reflect.Bool:
 		return BoolType(loc...)
-	case reflect.Slice, reflect.Array:
+	case k == reflect.Slice || k == reflect.Array:
 		return ListType(loc...)
-	case reflect.Map:
+	case k == reflect.Map:
 		return DictType(loc...)
-	case reflect.Struct:
+	case k == reflect.Struct:
 		return ModelAttributesType(loc...)
+	default:
+		return ValueError(te.Error(), loc...)
 	}
-	return ValueError(te.Error(), loc...)
 }
 
 // storageRefusal is a database refusal of text the caller sent: Postgres stores no NUL character and
