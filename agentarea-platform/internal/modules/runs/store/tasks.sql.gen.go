@@ -178,7 +178,7 @@ func (q *Queries) TaskForLog(ctx context.Context, arg TaskForLogParams) (TaskFor
 }
 
 const taskProvenance = `-- name: TaskProvenance :one
-SELECT id, agent_id, correlation_id, source_identity, project_id FROM tasks
+SELECT id, agent_id, correlation_id, source_identity, project_id, task_metadata FROM tasks
 WHERE id = $1 AND workspace_id = $2
 `
 
@@ -193,6 +193,7 @@ type TaskProvenanceRow struct {
 	CorrelationID  pgtype.Text
 	SourceIdentity pgtype.Text
 	ProjectID      uuid.NullUUID
+	TaskMetadata   []byte
 }
 
 func (q *Queries) TaskProvenance(ctx context.Context, arg TaskProvenanceParams) (TaskProvenanceRow, error) {
@@ -204,6 +205,7 @@ func (q *Queries) TaskProvenance(ctx context.Context, arg TaskProvenanceParams) 
 		&i.CorrelationID,
 		&i.SourceIdentity,
 		&i.ProjectID,
+		&i.TaskMetadata,
 	)
 	return i, err
 }

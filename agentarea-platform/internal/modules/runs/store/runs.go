@@ -39,6 +39,7 @@ type TaskOrigin struct {
 	AgentID        string
 	CorrelationID  string
 	SourceIdentity string
+	Metadata       map[string]any
 }
 
 // NewTask is a task row a run creates (a delegation child).
@@ -178,7 +179,7 @@ func (Runs) Origin(ctx context.Context, s db.Session, taskID string) (TaskOrigin
 	if err != nil {
 		return TaskOrigin{}, err
 	}
-	return TaskOrigin{ID: row.ID.String(), AgentID: row.AgentID.String(), CorrelationID: row.CorrelationID.String, SourceIdentity: row.SourceIdentity.String}, nil
+	return TaskOrigin{ID: row.ID.String(), AgentID: row.AgentID.String(), CorrelationID: row.CorrelationID.String, SourceIdentity: row.SourceIdentity.String, Metadata: objectOf(row.TaskMetadata)}, nil
 }
 
 // CreateTask inserts a task row; a task no event started begins its own correlation chain.
