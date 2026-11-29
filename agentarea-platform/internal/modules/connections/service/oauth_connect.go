@@ -359,7 +359,12 @@ func (s *Service) instanceTarget(ctx context.Context, c authn.Caller, id uuid.UU
 		required: func(p oauthProfile) string {
 			return oauthAppRequiredDetail(oaFirstNonEmpty(p.Issuer, p.AuthorizationEndpoint))
 		},
-		ensure: func(ctx context.Context) error { return s.Require(ctx, c, "edit", "mcp_instance", inst.ID) },
+		ensure: func(ctx context.Context) error {
+			if err := s.Require(ctx, c, "edit", "mcp_instance", inst.ID); err != nil {
+				return err
+			}
+			return s.requireCredentialOwner(ctx, c, inst.ID)
+		},
 		create: func(context.Context) (string, uuid.UUID, error) { return kindMCPInstance, id, nil },
 		authName: func(id uuid.UUID) string {
 			return "mcp-oauth-" + id.String()[:8]
@@ -614,7 +619,10 @@ func (s *Service) connectionTarget(ctx context.Context, c authn.Caller, id uuid.
 		},
 		required: func(p oauthProfile) string { return catalog.required(p) },
 		ensure: func(ctx context.Context) error {
-			return s.Require(ctx, c, "edit", "openapi_connection", conn.ID)
+			if err := s.Require(ctx, c, "edit", "openapi_connection", conn.ID); err != nil {
+				return err
+			}
+			return s.requireCredentialOwner(ctx, c, conn.ID)
 		},
 		create: func(context.Context) (string, uuid.UUID, error) { return kindOpenAPIConnection, id, nil },
 		authName: func(id uuid.UUID) string {
