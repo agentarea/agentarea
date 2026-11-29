@@ -814,7 +814,7 @@ func (p *OpenSandboxProvider) PutFile(ctx context.Context, session *Session, tra
 	if err := p.verifyOpenSandboxUpload(ctx, sandbox, tempPath, transfer); err != nil {
 		return p.cleanupOpenSandboxStaging(tempPath, sandbox, err)
 	}
-	if err := commitOpenSandboxFile(ctx, sandbox, tempPath, transfer.Path); err != nil {
+	if err := commitOpenSandboxFile(ctx, sandbox, tempPath, transfer.Path, apiMode); err != nil {
 		return p.cleanupOpenSandboxStaging(
 			tempPath,
 			sandbox,
@@ -829,12 +829,15 @@ type openSandboxFiles interface {
 	GetFileInfo(ctx context.Context, path string) (map[string]opensandbox.FileInfo, error)
 	DeleteFiles(ctx context.Context, paths []string) error
 	MoveFiles(ctx context.Context, req opensandbox.MoveRequest) error
+	SetPermissions(ctx context.Context, req opensandbox.PermissionsRequest) error
 }
 
 // commitOpenSandboxFile moves the staged file to dest. OpenSandbox refuses to
 // move onto an existing path, and a put replaces what is there, so a file
-// already at dest is deleted first.
-func commitOpenSandboxFile(ctx context.Context, sandbox openSandboxFiles, tempPath, dest string) error {
+// already at dest is deleted first. execd writes as root; the file and the
+// folders made for it are then given to the workspace's owner, the user
+// commands run as, so the agent's shell can read and change them.
+func commitOpenSandboxFile(ctx context.Context, sandbox openSandboxFiles, tempPath, dest string, mode int) error {
 	info, err := sandbox.GetFileInfo(ctx, dest)
 	var apiErr *opensandbox.APIError
 	switch {
@@ -849,7 +852,29 @@ func commitOpenSandboxFile(ctx context.Context, sandbox openSandboxFiles, tempPa
 	case !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusNotFound:
 		return fmt.Errorf("inspect %s: %w", dest, mapOpenSandboxError(err))
 	}
-	return mapOpenSandboxError(sandbox.MoveFiles(ctx, opensandbox.MoveRequest{{Src: tempPath, Dest: dest}}))
+	if err := mapOpenSandboxError(sandbox.MoveFiles(ctx, opensandbox.MoveRequest{{Src: tempPath, Dest: dest}})); err != nil {
+		return err
+	}
+	return giveToWorkspaceOwner(ctx, sandbox, dest, mode)
+}
+
+func giveToWorkspaceOwner(ctx context.Context, sandbox openSandboxFiles, dest string, mode int) error {
+	info, err := sandbox.GetFileInfo(ctx, WorkspaceRoot)
+	if err != nil {
+		return fmt.Errorf("inspect %s: %w", WorkspaceRoot, mapOpenSandboxError(err))
+	}
+	root, ok := openSandboxFileInfo(info, WorkspaceRoot)
+	if !ok || root.Owner == "" || root.Owner == "root" {
+		return nil
+	}
+	perms := opensandbox.PermissionsRequest{dest: {Owner: root.Owner, Group: root.Group, Mode: mode}}
+	for dir := path.Dir(dest); strings.HasPrefix(dir, WorkspaceRoot+"/"); dir = path.Dir(dir) {
+		perms[dir] = opensandbox.Permission{Owner: root.Owner, Group: root.Group, Mode: 755}
+	}
+	if err := sandbox.SetPermissions(ctx, perms); err != nil {
+		return fmt.Errorf("give %s to %s: %w", dest, root.Owner, mapOpenSandboxError(err))
+	}
+	return nil
 }
 
 func (p *OpenSandboxProvider) verifyOpenSandboxUpload(
