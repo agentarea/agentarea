@@ -275,6 +275,9 @@ func (s *Service) validateUpdate(ctx context.Context, c authn.Caller, cur domain
 	if p.Name != nil && isBlank(*p.Name) {
 		return domain.Invalid("Trigger name cannot be empty")
 	}
+	if err := domain.CheckNameAndDescription(p.Name, p.Description); err != nil {
+		return err
+	}
 	if p.AgentID != nil {
 		if err := s.requireAgent(ctx, c.Workspace, *p.AgentID); err != nil {
 			return err
