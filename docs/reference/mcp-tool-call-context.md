@@ -255,7 +255,9 @@ second line. Both fields are absent on a first, fresh call.
 
 The model cannot set `metadata` or `end_user_id`: they are task metadata,
 written when the task is created and carried into every tool call of the task,
-follow-ups included. Reading the task back (`GET …/tasks/{task_id}`, the task
+follow-ups included. A task an agent delegates to another agent of the same
+workspace carries the same two values; it does not carry the parent's webhook,
+so the webhook fires once, for the parent. Reading the task back (`GET …/tasks/{task_id}`, the task
 lists) returns both to API key and service-client callers and `null` to anyone
 else. To bill per end user, see
 [Charge your users for task cost](/guides/tasks/charge-for-task-cost).

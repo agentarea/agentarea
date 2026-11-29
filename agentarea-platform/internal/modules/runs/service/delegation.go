@@ -93,6 +93,11 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 		if in.WorkspaceTaskID != "" {
 			meta[WorkspaceTaskKey] = in.WorkspaceTaskID
 		}
+		for _, k := range []string{endUserIDKey, appMetadataKey} {
+			if v, ok := parent.Metadata[k]; ok {
+				meta[k] = v
+			}
+		}
 		if err := s.store.CreateTask(ctx, tx, store.NewTask{
 			ID: taskID, AgentID: in.TargetAgentID, Description: "Delegated task to " + in.TargetAgentName,
 			Parameters: map[string]any{"source": "agent_delegation", "parent_agent_id": p.AgentID, "parent_task_id": in.ParentTaskID},
