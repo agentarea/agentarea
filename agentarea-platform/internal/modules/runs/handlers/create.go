@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
@@ -22,9 +23,7 @@ import (
 const taskMetadataMaxBytes = 4096
 
 // reservedParameters are RESERVED_TASK_PARAMETERS, in sorted order.
-func reservedParameters() []string {
-	return []string{"delivery_address", "follow_up_message", "session", "trigger_event", "trigger_event_file"}
-}
+func reservedParameters() []string { return runsapi.ReservedTaskParameters() }
 
 // integer is a pydantic int field: an integral JSON number.
 func integer(o wirejson.Object, key string, loc []any, errs *[]httpx.FieldError) (int64, bool) {

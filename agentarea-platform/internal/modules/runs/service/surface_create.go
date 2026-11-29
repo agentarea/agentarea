@@ -186,7 +186,7 @@ func (s *Surface) Create(ctx context.Context, req CreateRequest) (Created, error
 		if err != nil {
 			return out, err
 		}
-		params["attachments"] = descriptors
+		params[api.ParamAttachments] = descriptors
 		meta["workspace_attachments"] = descriptors
 	}
 	spec := runSpec{
@@ -362,7 +362,7 @@ func (s *Surface) start(ctx context.Context, ws scope.Workspace, sp runSpec) err
 	if s.d.Audit == nil {
 		return errors.New("task.create cannot be audited: no audit writer")
 	}
-	maxIterations := sp.Parameters["max_iterations"]
+	maxIterations := sp.Parameters[api.ParamMaxIterations]
 	effective, snap, err := s.d.Policies.Task(ctx, governanceapi.RunPrincipal{Workspace: ws, UserID: sourceUserID(sp.Provenance), AgentID: sp.AgentID},
 		governanceapi.TaskRequest{TaskPolicy: sp.TaskPolicy, ExecutionTurns: sp.ExecutionTurns, MaxIterations: maxIterations, RequiresHumanApproval: sp.RequiresHumanApproval})
 	if errors.Is(err, governanceapi.ErrPolicyRefused) {
@@ -372,7 +372,7 @@ func (s *Surface) start(ctx context.Context, ws scope.Workspace, sp runSpec) err
 	if err != nil {
 		return err
 	}
-	delete(sp.Parameters, "max_iterations")
+	delete(sp.Parameters, api.ParamMaxIterations)
 	if err := s.enforceBudget(ctx, ws, effective.Budget, sp.AgentID); err != nil {
 		return err
 	}
@@ -383,7 +383,7 @@ func (s *Surface) start(ctx context.Context, ws scope.Workspace, sp runSpec) err
 	if def.Archived {
 		return refused(http.StatusConflict, httpx.CodeConflict, fmt.Sprintf("Agent %s is archived; restore it first", sp.AgentID), "agent_archived", api.ErrAgentArchived)
 	}
-	if def.ClientID == "" && !truthy(sp.Parameters["model_override"]) && def.ModelID == "" {
+	if def.ClientID == "" && !truthy(sp.Parameters[api.ParamModelOverride]) && def.ModelID == "" {
 		return refused(http.StatusUnprocessableEntity, "http_error", "Agent model is not configured", "model_not_configured", api.ErrModelNotConfigured)
 	}
 	meta := map[string]any{}

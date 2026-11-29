@@ -502,10 +502,10 @@ func callIDs(calls []ToolCall) []string {
 
 // reasoningSettings is reasoning_settings: a task's own setting wins over the agent's.
 func reasoningSettings(params map[string]any, effort string, maxTokens *int) (string, *int) {
-	if v, ok := params["reasoning_effort"].(string); ok && v != "" {
+	if v, ok := params[api.ParamReasoningEffort].(string); ok && v != "" {
 		return v, nil
 	}
-	if v, ok := params["reasoning_max_tokens"].(float64); ok && v > 0 {
+	if v, ok := params[api.ParamReasoningMaxToken].(float64); ok && v > 0 {
 		return "", ptr(int(v))
 	}
 	return effort, maxTokens

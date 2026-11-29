@@ -58,7 +58,10 @@ task it came from in `provenance.task_definition_id`. In the app they are under
     ```
 
     The body is optional; its `parameters` are merged over the saved ones for
-    this run only. The response is the task, as `POST .../agents/{id}/tasks/sync`
+    this run only. The agent is asked the description with a `Parameters:`
+    block under it, one `- name: value` line per parameter; keys the platform
+    reads itself (`model_override`, `reasoning_effort`, `files`, `session` and
+    the like) are not listed. The response is the task, as `POST .../agents/{id}/tasks/sync`
     returns it. The run belongs to the caller: `provenance.origin_type` is
     `user` and `provenance.source_identity` is `user:<your id>`. A caller
     without `execute` on the agent gets `403` and nothing starts.

@@ -35,7 +35,7 @@ func (r *agentRun) initialize(ctx workflow.Context, req AgentRunRequest) error {
 		params = map[string]any{}
 	}
 	var criteria []string
-	if list, isList := params["success_criteria"].([]any); isList {
+	if list, isList := params[api.ParamSuccessCriteria].([]any); isList {
 		for _, c := range list {
 			if s, isStr := c.(string); isStr {
 				criteria = append(criteria, s)
