@@ -61,3 +61,18 @@ func TestACompactionNeitherSummarizesNorReplacesThePinnedFirstMessage(t *testing
 		t.Fatalf("skills = %q, want the carried skill once", skills)
 	}
 }
+
+func TestAFirstMessageTooLargeToPinIsSummarizedLikeTheRest(t *testing.T) {
+	run := compactedRun()
+	run[1].Content = strings.Repeat("spec ", PinnedFirstMessageMaxTokens) // past the pin limit
+	window := ModelWindow(run)
+	for _, e := range window {
+		if e.Seq == 1 {
+			t.Fatal("a first message past the pin limit stayed in the window after the compaction")
+		}
+	}
+	summarize, _, replaced := CompactionInput([]Entry{run[0], run[1], run[3]})
+	if len(replaced) != 2 || !strings.Contains(summarize[0].Content, "spec spec") {
+		t.Fatalf("replaced = %d, want the oversized first message summarized and replaced", len(replaced))
+	}
+}

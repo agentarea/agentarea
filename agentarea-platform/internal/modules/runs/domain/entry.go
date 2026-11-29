@@ -186,7 +186,7 @@ func ModelWindow(entries []Entry) []Entry {
 	if system != nil {
 		head = append(head, *system)
 	}
-	if first := FirstUserMessage(ordered); first != nil && first.Seq <= start {
+	if first := PinnedFirstMessage(ordered); first != nil && first.Seq <= start {
 		head = append(head, *first)
 	}
 	if compaction != nil {
@@ -284,6 +284,21 @@ func strOrNil(s string) any {
 		return nil
 	}
 	return s
+}
+
+// PinnedFirstMessageMaxTokens bounds the first user message a window keeps word for
+// word: a larger one (a pasted spec) is summarized like the rest, or every compaction
+// would have to leave it whole and the run would run out of window.
+const PinnedFirstMessageMaxTokens = 2000
+
+// PinnedFirstMessage is the run's first user message when the window keeps it word
+// for word; nil without one, or when it is past PinnedFirstMessageMaxTokens.
+func PinnedFirstMessage(entries []Entry) *Entry {
+	first := FirstUserMessage(entries)
+	if first == nil || EstimateTokens(first.Content) > PinnedFirstMessageMaxTokens {
+		return nil
+	}
+	return first
 }
 
 // FirstUserMessage is the run's first user message among entries, nil without one.

@@ -373,3 +373,15 @@ func TestAnthropicStreamCutBeforeMessageStopIsAFailureNotAnAnswer(t *testing.T) 
 		t.Errorf("classified as %+v, want a retryable failure", f)
 	}
 }
+
+func TestAnthropicCompatibleStreamWithAStopReasonButNoMessageStopIsWhole(t *testing.T) {
+	srv, _ := serveRaw(t, 200, anthropicSSE(t,
+		`{"type":"message_start","message":{"usage":{"input_tokens":5}}}`,
+		`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"all of it"}}`,
+		`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3}}`,
+	))
+	o, err := runStream(context.Background(), claude(t, srv.URL), Request{Messages: userHi()})
+	if err != nil || o.content != "all of it" || o.finish != "stop" {
+		t.Fatalf("content, finish, err = %q, %q, %v", o.content, o.finish, err)
+	}
+}

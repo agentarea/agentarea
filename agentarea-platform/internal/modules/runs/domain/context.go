@@ -265,7 +265,7 @@ func CompactionInput(window []Entry) ([]ChatMessage, []string, []Entry) {
 		summarize = append(summarize, ChatMessage{Role: "user", Content: previous.Content})
 	}
 	// The first user message stays in the window word for word: it is neither summarized nor replaced.
-	pinned := FirstUserMessage(window)
+	pinned := PinnedFirstMessage(window)
 	var replaced []Entry
 	for _, e := range window {
 		if e.Kind == KindMessage && e.Role != "system" && (pinned == nil || e.Seq != pinned.Seq) {

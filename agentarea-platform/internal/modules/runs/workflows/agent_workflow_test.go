@@ -998,3 +998,39 @@ func TestIndependentConnectorCallsOfOneTurnRunTogether(t *testing.T) {
 		t.Fatalf("tool messages = %q, want all three, in the order called", got)
 	}
 }
+
+func TestACallThatFinishedBesideAStoppedOneIsAnsweredAndCharged(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(
+		calls(
+			ToolCall{ID: "c1", Name: "search", Arguments: `{"q":"slow"}`},
+			ToolCall{ID: "c2", Name: "search", Arguments: `{"q":"sent"}`},
+		),
+		calls(complete("c3", "done")),
+	)
+	f.tool = func(req ToolCallRequest) (ToolCallResult, error) {
+		if req.ToolCallID == "c1" {
+			return ToolCallResult{}, temporal.NewCanceledError()
+		}
+		return ToolCallResult{Success: true, Result: "email sent", Source: "mcp", Cost: money.MustParse("0.5")}, nil
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	answers := map[string]string{}
+	for _, m := range f.messages(parentTask, "tool") {
+		answers[m.ToolCallID] = m.Content
+	}
+	if answers["c2"] != "email sent" {
+		t.Fatalf("c2 answered %q, want its result: it ran", answers["c2"])
+	}
+	var charged bool
+	for _, st := range f.statuses[parentTask] {
+		if st.TotalCost != nil && st.TotalCost.Cmp(money.MustParse("0.5")) >= 0 {
+			charged = true
+		}
+	}
+	if !charged {
+		t.Fatalf("c2's 0.5 never reached the run's cost: %+v", f.statuses[parentTask])
+	}
+}

@@ -1156,12 +1156,17 @@ const versionConcurrentTools = "concurrent-tool-calls"
 
 // concurrent is whether a call can run beside the others of its turn: it reaches an
 // outside service and touches nothing of the task's own. Shell, files and the other
-// built-in tools share the task's sandbox and files, so they run one after another.
+// built-in tools share the task's sandbox and files, so they run one after another. A
+// connector that declares a price runs alone too, so the spend cap it may reach still
+// denies the calls after it.
 func (r *agentRun) concurrent(c ToolCall) bool {
 	if c.Name == domain.ToolWait {
 		return false
 	}
 	b := r.binding(c.Name)
+	if b.Cost != nil {
+		return false
+	}
 	switch b.Source {
 	case "mcp", "openapi":
 		return true
@@ -1209,7 +1214,8 @@ func (r *agentRun) executeRegular(ctx workflow.Context, calls []ToolCall) error 
 }
 
 // executeTogether gates and announces calls in order, runs their activities at once,
-// and answers them in order: the transcript reads as if they ran one by one.
+// and answers them in call order. A call the gate refuses is answered at the gate,
+// before the results of the calls beside it.
 func (r *agentRun) executeTogether(ctx workflow.Context, calls []ToolCall) error {
 	type prepared struct {
 		c       ToolCall
@@ -1251,11 +1257,28 @@ func (r *agentRun) executeTogether(ctx workflow.Context, calls []ToolCall) error
 		})
 	}
 	wg.Wait(ctx)
+	// Once the run is stopping, every call that finished is still answered and charged:
+	// it ran, and the model must not be told it did not.
+	var stop error
 	for _, p := range ps {
+		if stop == nil && (isCancellation(p.err) || ctx.Err() != nil) {
+			stop = p.err
+			if stop == nil {
+				stop = ctx.Err()
+			}
+		}
+		if stop != nil {
+			if p.err == nil {
+				if err := r.recordToolResult(ctx, p.c, p.args, p.res, p.started); err != nil && !isCancellation(err) && ctx.Err() == nil {
+					return err
+				}
+			}
+			continue
+		}
 		res, err := r.governedOutcome(ctx, p.c, p.args, p.req, p.res, p.err)
 		if err := r.finishTool(ctx, p.c, p.args, res, err, p.started); err != nil {
-			return err
+			stop = err
 		}
 	}
-	return nil
+	return stop
 }

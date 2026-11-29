@@ -77,19 +77,13 @@ func (r *agentRun) checkedAnswer(ctx workflow.Context, text string) (string, err
 	if err := r.publish(ctx); err != nil {
 		return "", err
 	}
-	// The rewrite is a model call like any other: past the run's budget or token limit, the run stops.
-	if rewrite != nil || res.Usage.TotalTokens > 0 {
-		if workflow.GetVersion(ctx, versionAnswerCheckLimits, workflow.DefaultVersion, 1) == 1 {
-			if err := r.enforceInferenceLimits("Answer check"); err != nil {
-				return "", err
-			}
-		}
-	}
 	return checked, nil
 }
 
-// versionAnswerCheckLimits: the answer check's rewrite call is held to the run's
-// limits; before it, a run could complete past its budget on that call.
+// versionAnswerCheckLimits: on an explicit completion, the answer check's rewrite call
+// is held to the run's limits; before it, the run could complete past its budget on
+// that call. A plain-text answer needs nothing more: its turn checks the limits after
+// the check, keeping the reply.
 const versionAnswerCheckLimits = "answer-check-within-limits"
 
 func leakValues(leaks []domain.Leak) []any {

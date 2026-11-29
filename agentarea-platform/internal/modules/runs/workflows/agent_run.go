@@ -417,14 +417,17 @@ func (r *agentRun) offered(name string) bool {
 // results reached the model before a compaction could make room for them.
 const versionRecordedMessagesCount = "recorded-messages-count-toward-the-window"
 
-// recordedTokens are what recorded messages add to the next prompt. A compaction row is
-// left out: the compaction already set the prompt to its own size.
+// recordedTokens are what recorded messages add to the next prompt. A compaction row and
+// the messages before it are left out: it summarized them and already set the prompt to
+// its own size.
 func recordedTokens(messages []Message) int64 {
 	var kept []Message
 	for _, m := range messages {
-		if m.Kind != "compaction" {
-			kept = append(kept, m)
+		if m.Kind == "compaction" {
+			kept = nil
+			continue
 		}
+		kept = append(kept, m)
 	}
 	return estimateMessages(kept)
 }
