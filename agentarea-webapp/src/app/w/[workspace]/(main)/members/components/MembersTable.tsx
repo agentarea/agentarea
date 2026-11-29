@@ -9,6 +9,7 @@ import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import { Badge } from "@/components/ui/badge";
 import { BlueprintBadge } from "@/components/ui/blueprint-badge";
 import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
+import type { MemberWork } from "@/lib/api";
 import { deterministicHue } from "@/lib/avatar-hue";
 import { MemberRemoveButton } from "./MemberRemoveButton";
 import {
@@ -25,6 +26,7 @@ import {
 
 interface MembersTableProps {
   members: DisplayMember[];
+  memberWork: Record<string, MemberWork | null>;
   currentUser: CurrentUser;
   ownerUserId: string | null;
   workspaceName: string;
@@ -94,6 +96,7 @@ function MemberCell({
 
 export function MembersTable({
   members,
+  memberWork,
   currentUser,
   ownerUserId,
   workspaceName,
@@ -186,6 +189,7 @@ export function MembersTable({
             ownerUserId={ownerUserId}
             workspaceName={workspaceName}
             placement="row"
+            work={memberWork[member.user_id] ?? null}
             onRemovalPending={setRemovalPending}
           />
         ) : null,

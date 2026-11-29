@@ -176,6 +176,11 @@ func (f firer) fire(ctx context.Context) (Firing, error) {
 		ex, err := f.record(ctx, ExecFailed, reason, "", 0)
 		return Firing{Outcome: OutcomeError, Reason: reason, Execution: ex}, err
 	}
+	if r.FiredBy == "" {
+		if lost, firing, err := f.creatorLost(ctx); lost || err != nil {
+			return firing, err
+		}
+	}
 	var def *TaskDefinitionText
 	if t.TaskDefinitionID != nil {
 		if f.s.d.FiringTasks == nil {

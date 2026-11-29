@@ -24,3 +24,8 @@ WHERE id = ANY(@ids::uuid[]) AND (workspace_id = @workspace_id OR managed_by = '
 SELECT id, created_by, managed_by FROM mcp_server_instances
 WHERE name = @name AND (workspace_id = @workspace_id OR managed_by = 'platform')
 ORDER BY created_at DESC;
+
+-- name: ConnectionsCreatedBy :many
+SELECT i.id FROM mcp_server_instances i WHERE i.workspace_id = @workspace_id::text AND i.created_by = @created_by::text
+UNION ALL
+SELECT o.id FROM openapi_connections o WHERE o.workspace_id = @workspace_id::text AND o.created_by = @created_by::text;

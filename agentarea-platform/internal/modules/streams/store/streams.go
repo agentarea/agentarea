@@ -225,7 +225,7 @@ func ToSource(r StreamSource) domain.Source {
 		PollCursor: fromText(r.PollCursor), PolledAt: fromTZ(r.PolledAt), PollError: fromText(r.PollError),
 		RegisteredURL: fromText(r.RegisteredUrl), SubscriptionID: fromText(r.SubscriptionID),
 		RefreshBefore: fromTZ(r.RefreshBefore), Senders: mapOrNil(r.Senders), CreatedBy: r.CreatedBy,
-		CreatedAt: fromNaive(r.CreatedAt),
+		CreatedAt: fromNaive(r.CreatedAt), StoppedAt: fromTZ(r.StoppedAt),
 	}
 }
 

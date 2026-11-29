@@ -113,7 +113,7 @@ func newJudgedRig(t *testing.T, models *oneShot) *fireRig {
 	ctx, _ := storetest.Caller(context.Background(), ws, "u1")
 	g := &fireRig{ctx: ctx, ws: ws, tasks: &storetest.Tasks{}, firing: &storetest.FiringTasks{}, agent: uuid.NewString()}
 	g.known = map[string]bool{g.agent: true}
-	g.svc = service.New(service.Deps{
+	g.svc = service.New(service.Deps{Owners: storetest.Owners{ID: "owner"},
 		DB: storetest.DB{Pool: pool}, Graph: &storetest.Graph{AllowAll: true}, Agents: storetest.Agents{Known: g.known},
 		Schedules: &storetest.Schedules{}, TriggerQueue: "trigger-schedules", Tasks: g.tasks, FiringTasks: g.firing,
 		Broker: &storetest.Broker{}, Settings: service.DefaultSettings(),

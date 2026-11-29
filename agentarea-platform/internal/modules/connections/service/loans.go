@@ -3,10 +3,13 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/store"
@@ -15,13 +18,20 @@ import (
 // NamedStore reads MCP server instances by name (store.Lookup).
 type NamedStore interface {
 	MCPInstancesNamed(ctx context.Context, s db.Session, name string) ([]store.NamedInstance, error)
+	CreatedBy(ctx context.Context, s db.Session, userID string) ([]string, error)
+}
+
+// LoanGraph reads and writes the loan tuples.
+type LoanGraph interface {
+	authz.Reader
+	authz.Writer
 }
 
 // Loans implements api.Loans over the read pool and the graph.
 type Loans struct {
 	DB    db.Database
 	Store NamedStore
-	Graph authz.Writer
+	Graph LoanGraph
 }
 
 var _ api.Loans = Loans{}
@@ -59,4 +69,67 @@ func (l Loans) Lend(ctx context.Context, connectionID, agentID string) error {
 // Withdraw is withdraw_connection.
 func (l Loans) Withdraw(ctx context.Context, connectionID, agentID string) error {
 	return authz.WithdrawConnection(ctx, l.Graph, connectionID, agentID)
+}
+
+// LentOf is the agents each personal connection userID added to s's workspace is lent to,
+// by connection; a personal connection lent to no agent is left out.
+func (l Loans) LentOf(ctx context.Context, s db.Session, userID string) (map[string][]string, error) {
+	ids, err := l.Store.CreatedBy(ctx, s, userID)
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	personal, err := authz.PersonalConnectionIDs(ctx, l.Graph, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, id := range ids {
+		if _, ok := personal[id]; !ok {
+			continue
+		}
+		tuples, err := l.Graph.Read(ctx, authz.Query{Type: authz.TypeResource, ID: id, Relation: authz.RelConnectionUser})
+		if err != nil {
+			return nil, err
+		}
+		var agents []string
+		for _, t := range tuples {
+			if agent, ok := strings.CutPrefix(t.User, authz.TypeAgent+":"); ok && !slices.Contains(agents, agent) {
+				agents = append(agents, agent)
+			}
+		}
+		if len(agents) > 0 {
+			out[id] = agents
+		}
+	}
+	return out, nil
+}
+
+// LentConnections is how many personal connections userID added to ws are lent to an agent.
+func (l Loans) LentConnections(ctx context.Context, ws scope.Workspace, userID string) (int, error) {
+	s, release, err := l.DB.Read(ctx, ws)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
+	lent, err := l.LentOf(ctx, s, userID)
+	return len(lent), err
+}
+
+// WithdrawAllOf takes back every loan of a personal connection userID added to s's workspace: an
+// agent calling through one is then refused as not lent. Run again, it finds nothing to withdraw.
+func (l Loans) WithdrawAllOf(ctx context.Context, s db.Session, userID string) (int, error) {
+	lent, err := l.LentOf(ctx, s, userID)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for id, agents := range lent {
+		for _, agent := range agents {
+			if err := l.Withdraw(ctx, id, agent); err != nil {
+				return n, err
+			}
+			n++
+		}
+	}
+	return n, nil
 }

@@ -193,6 +193,12 @@ func (g *Graph) Write(_ context.Context, writes, _ []authz.Tuple) error {
 	return nil
 }
 
+// Owners answers that ID owns every workspace.
+type Owners struct{ ID string }
+
+// Owner is ID.
+func (o Owners) Owner(context.Context, string) (string, bool, error) { return o.ID, true, nil }
+
 // Agents knows the agent ids in Known.
 type Agents struct{ Known map[string]bool }
 

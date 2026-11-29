@@ -135,14 +135,20 @@ their answer arrives as a chat message and continues the session like any
 other. See [Platform toolsets](/reference/platform-toolsets).
 
 **A trigger's run acts as its agent.** The run reaches what the agent was
-granted, not what the person who configured the trigger can reach, so that
-person leaving the workspace stops nothing. Pointing a trigger at an agent,
-switching it on, pressing "run now" and replaying events each require being
-allowed to run that agent (`can_invoke`), so nobody sets an agent going that
-they could not start by hand. When the trigger fires, only the agent is checked:
-if it was deleted or is no longer active, the trigger is stopped and marked
-`needs_owner`, and the reaction is an `error` reading `agent_unavailable`.
-Enabling it again clears the mark.
+granted, not what the person who configured the trigger can reach. Pointing a
+trigger at an agent, switching it on, pressing "run now" and replaying events
+each require being allowed to run that agent (`can_invoke`), so nobody sets an
+agent going that they could not start by hand. When the trigger fires on its
+own (a schedule, a stream event, a batch), two things are checked. If the agent
+was deleted or is no longer active, the trigger is stopped and marked
+`needs_owner`, and the reaction is an `error` reading `agent_unavailable`. If
+the person who configured it is no longer the workspace's owner or a member, or
+may no longer run the agent, it does not fire: the execution is recorded
+`skipped` with a reason starting `needs_owner:`, and the trigger is stopped and
+marked `needs_owner`. A trigger kept running when its creator was removed (see
+[Removing a member](/concepts/workspaces-projects-resources#removing-a-member))
+passes this check and its runs are still attributed to that person. Enabling a
+trigger again clears the mark.
 
 **A trigger disables itself before it does damage.** Every trigger has a
 `failure_threshold` (default 5, bounded 1 to 100) and a `consecutive_failures`

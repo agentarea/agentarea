@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -21,11 +22,74 @@ func (n namedStore) MCPInstancesNamed(_ context.Context, _ db.Session, name stri
 	return n[name], nil
 }
 
-type tupleLog struct{ writes, deletes []authz.Tuple }
+func (n namedStore) CreatedBy(_ context.Context, _ db.Session, userID string) ([]string, error) {
+	var out []string
+	for _, rows := range n {
+		for _, r := range rows {
+			if r.CreatedBy == userID {
+				out = append(out, r.ID.String())
+			}
+		}
+	}
+	return out, nil
+}
+
+type tupleLog struct{ writes, deletes, held []authz.Tuple }
 
 func (t *tupleLog) Write(_ context.Context, w, d []authz.Tuple) error {
 	t.writes, t.deletes = append(t.writes, w...), append(t.deletes, d...)
+	t.held = append(t.held, w...)
+	for _, del := range d {
+		t.held = slices.DeleteFunc(t.held, func(h authz.Tuple) bool { return h == del })
+	}
 	return nil
+}
+
+func (t *tupleLog) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
+	var out []authz.Tuple
+	for _, h := range t.held {
+		if h.Object == authz.ObjectRef(q.Type, q.ID) && (q.Relation == "" || h.Relation == q.Relation) {
+			out = append(out, h)
+		}
+	}
+	return out, nil
+}
+
+func TestWithdrawAllOfTakesBackOnlyTheMembersPersonalLoans(t *testing.T) {
+	ws, _ := scope.NewWorkspace(uuid.NewString(), "w")
+	personal, shared, theirs := uuid.New(), uuid.New(), uuid.New()
+	g := &tupleLog{}
+	for _, id := range []uuid.UUID{personal, theirs} {
+		g.held = append(g.held, authz.Tuple{User: authz.EveryUser, Relation: authz.RelPersonal, Object: authz.ObjectRef(authz.TypeResource, id.String())})
+	}
+	l := Loans{DB: memDB{}, Graph: g, Store: namedStore{
+		"p": {{ID: personal, CreatedBy: "alice"}}, "s": {{ID: shared, CreatedBy: "alice"}}, "t": {{ID: theirs, CreatedBy: "bob"}},
+	}}
+	ctx := context.Background()
+	for _, id := range []uuid.UUID{personal, shared, theirs} {
+		if err := l.Lend(ctx, id.String(), "a1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := l.Lend(ctx, personal.String(), "a2"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := l.LentConnections(ctx, ws, "alice"); err != nil || n != 1 {
+		t.Fatalf("lent connections = %d %v, want the one personal connection", n, err)
+	}
+	sess := db.NewSession(ws, nil)
+	if n, err := l.WithdrawAllOf(ctx, sess, "alice"); err != nil || n != 2 {
+		t.Fatalf("withdrew %d %v, want both loans of the personal connection", n, err)
+	}
+	for _, id := range []uuid.UUID{shared, theirs} {
+		if got, _ := g.Read(ctx, authz.Query{Type: authz.TypeResource, ID: id.String(), Relation: authz.RelConnectionUser}); len(got) != 1 {
+			t.Errorf("loan on %s = %v, want it kept", id, got)
+		}
+	}
+	deletes := len(g.deletes)
+	if n, err := l.WithdrawAllOf(ctx, sess, "alice"); err != nil || n != 0 || len(g.deletes) != deletes {
+		t.Fatalf("second withdraw = %d %v, %d more deletes; want nothing", n, err, len(g.deletes)-deletes)
+	}
 }
 
 func TestBindMCPName(t *testing.T) {

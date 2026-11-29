@@ -275,6 +275,11 @@ on top of the route's own bit:
 | Share it with the workspace or make it personal again | The creator only | The creator only |
 | Delete it | `can_manage` | `can_manage` |
 
+A loan outlives its creator's membership unless whoever removes the creator
+chooses to stop their work: then every loan of the creator's personal
+connections is withdrawn, and an agent calling through one is refused as not
+lent. See [Removing a member](/concepts/workspaces-projects-resources#removing-a-member).
+
 An instance's `tool_timeout_seconds` is not part of its credential: changing
 only it needs `can_write`. A `json_spec` equal to the stored one changes
 nothing and is not refused.

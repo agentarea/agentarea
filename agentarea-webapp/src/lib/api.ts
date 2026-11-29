@@ -36,6 +36,7 @@ import type {
   McpServerResponse,
   McpServerUpdate,
   MemberResponse,
+  MemberWorkResponse,
   ModelInstanceBulkCreateRequest,
   ModelInstanceCreate,
   ModelInstanceResponse,
@@ -57,6 +58,7 @@ import type {
   ProviderConfigUpdate,
   ProviderSpecResponse,
   ProviderSpecWithModelsResponse,
+  RemoveMemberV1MembersUserIdDeleteData,
   ScheduleTaskCreate,
   SkillContentResponse,
   SkillCreateRequest,
@@ -1657,12 +1659,28 @@ export const listWorkspaceMembers = async () => {
   return { data, error };
 };
 
-export const removeWorkspaceMember = async (userId: string) => {
+export type MemberRemovalWork =
+  RemoveMemberV1MembersUserIdDeleteData["query"]["work"];
+
+export const removeWorkspaceMember = async (
+  userId: string,
+  work: MemberRemovalWork
+) => {
   const result = await sdk.removeMemberV1MembersUserIdDelete({
     client: serverClient,
     path: { user_id: userId },
+    query: { work },
   });
   return withStatus(result);
+};
+
+/** What removing the member keeps running or stops: counts of what they own here. */
+export const getMemberWork = async (userId: string) => {
+  const { data, error } = await sdk.memberWorkV1MembersUserIdWorkGet({
+    client: serverClient,
+    path: { user_id: userId },
+  });
+  return { data, error };
 };
 
 export const listWorkspaceInvitations = async () => {
@@ -2626,6 +2644,7 @@ export type { SkillCreateRequest, SkillUpdateRequest };
 export type Project = ProjectResponse;
 
 export type WorkspaceMember = MemberResponse;
+export type MemberWork = MemberWorkResponse;
 export type WorkspaceInvitation = InvitationResponse;
 export type WorkspaceInvitationCreated = InvitationCreatedResponse;
 export type WorkspaceInvitationPreview = InvitationPreviewResponse;

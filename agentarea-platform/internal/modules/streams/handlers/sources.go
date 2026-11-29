@@ -49,6 +49,7 @@ type sourceJSON struct {
 	Registered     bool           `json:"registered"`
 	Senders        *sendersJSON   `json:"senders"`
 	SendersSetBy   *string        `json:"senders_set_by"`
+	StoppedAt      *time.Time     `json:"stopped_at"`
 	CreatedAt      time.Time      `json:"created_at"`
 }
 
@@ -70,6 +71,10 @@ func (s *Server) sourceOut(src domain.Source) sourceJSON {
 	if src.PolledAt != nil {
 		t := src.PolledAt.UTC()
 		out.PolledAt = &t
+	}
+	if src.StoppedAt != nil {
+		t := src.StoppedAt.UTC()
+		out.StoppedAt = &t
 	}
 	if rec, ok := domain.SendersRecordOf(src.Senders); ok {
 		ids := rec.IDs

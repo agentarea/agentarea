@@ -15,9 +15,22 @@ type TaskCostText struct {
 	OwnCost, TotalCost string
 }
 
-// UnfinishedRun is an unended task of an origin and its workflow id, "" when it never started.
+// UnfinishedRun is an unended task and its workflow id, "" when it never started.
 type UnfinishedRun struct {
-	TaskID, ExecutionID string
+	TaskID, ExecutionID, Status string
+}
+
+// UnfinishedRunsBy is the tasks userID created in the session's workspace whose stored status has not ended, oldest first.
+func (Runs) UnfinishedRunsBy(ctx context.Context, s db.Session, userID string) ([]UnfinishedRun, error) {
+	rows, err := New(s.Q()).UnfinishedRunsBy(ctx, UnfinishedRunsByParams{WorkspaceID: s.Workspace().ID(), CreatedBy: userID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]UnfinishedRun, len(rows))
+	for i, r := range rows {
+		out[i] = UnfinishedRun{TaskID: r.ID.String(), ExecutionID: r.ExecutionID.String, Status: r.Status}
+	}
+	return out, nil
 }
 
 // TaskOriginRow is a task's origin and causation, "" for each one unset.

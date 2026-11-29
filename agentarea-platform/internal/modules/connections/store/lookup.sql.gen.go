@@ -12,6 +12,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const connectionsCreatedBy = `-- name: ConnectionsCreatedBy :many
+SELECT i.id FROM mcp_server_instances i WHERE i.workspace_id = $1::text AND i.created_by = $2::text
+UNION ALL
+SELECT o.id FROM openapi_connections o WHERE o.workspace_id = $1::text AND o.created_by = $2::text
+`
+
+type ConnectionsCreatedByParams struct {
+	WorkspaceID string
+	CreatedBy   string
+}
+
+func (q *Queries) ConnectionsCreatedBy(ctx context.Context, arg ConnectionsCreatedByParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, connectionsCreatedBy, arg.WorkspaceID, arg.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mCPInstanceExists = `-- name: MCPInstanceExists :one
 SELECT EXISTS (
     SELECT 1 FROM mcp_server_instances

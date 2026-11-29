@@ -46,7 +46,7 @@ func (q *Queries) DeleteTrigger(ctx context.Context, arg DeleteTriggerParams) (i
 }
 
 const getTrigger = `-- name: GetTrigger :one
-SELECT id, name, description, agent_id, trigger_type, is_active, task_parameters, conditions, failure_threshold, consecutive_failures, last_execution_at, cron_expression, timezone, next_run_time, workspace_id, created_by, created_at, updated_at, needs_new_owner_at, session, batch, task_definition_id FROM triggers WHERE workspace_id = $1 AND id = $2
+SELECT id, name, description, agent_id, trigger_type, is_active, task_parameters, conditions, failure_threshold, consecutive_failures, last_execution_at, cron_expression, timezone, next_run_time, workspace_id, created_by, created_at, updated_at, needs_new_owner_at, session, batch, task_definition_id, kept_by, kept_at FROM triggers WHERE workspace_id = $1 AND id = $2
 `
 
 type GetTriggerParams struct {
@@ -80,12 +80,14 @@ func (q *Queries) GetTrigger(ctx context.Context, arg GetTriggerParams) (Trigger
 		&i.Session,
 		&i.Batch,
 		&i.TaskDefinitionID,
+		&i.KeptBy,
+		&i.KeptAt,
 	)
 	return i, err
 }
 
 const getTriggerAnyWorkspace = `-- name: GetTriggerAnyWorkspace :one
-SELECT id, name, description, agent_id, trigger_type, is_active, task_parameters, conditions, failure_threshold, consecutive_failures, last_execution_at, cron_expression, timezone, next_run_time, workspace_id, created_by, created_at, updated_at, needs_new_owner_at, session, batch, task_definition_id FROM triggers WHERE id = $1
+SELECT id, name, description, agent_id, trigger_type, is_active, task_parameters, conditions, failure_threshold, consecutive_failures, last_execution_at, cron_expression, timezone, next_run_time, workspace_id, created_by, created_at, updated_at, needs_new_owner_at, session, batch, task_definition_id, kept_by, kept_at FROM triggers WHERE id = $1
 `
 
 func (q *Queries) GetTriggerAnyWorkspace(ctx context.Context, id uuid.UUID) (Trigger, error) {
@@ -114,6 +116,8 @@ func (q *Queries) GetTriggerAnyWorkspace(ctx context.Context, id uuid.UUID) (Tri
 		&i.Session,
 		&i.Batch,
 		&i.TaskDefinitionID,
+		&i.KeptBy,
+		&i.KeptAt,
 	)
 	return i, err
 }
@@ -369,7 +373,7 @@ func (q *Queries) ListTriggerExecutions(ctx context.Context, arg ListTriggerExec
 }
 
 const listTriggers = `-- name: ListTriggers :many
-SELECT id, name, description, agent_id, trigger_type, is_active, task_parameters, conditions, failure_threshold, consecutive_failures, last_execution_at, cron_expression, timezone, next_run_time, workspace_id, created_by, created_at, updated_at, needs_new_owner_at, session, batch, task_definition_id FROM triggers
+SELECT id, name, description, agent_id, trigger_type, is_active, task_parameters, conditions, failure_threshold, consecutive_failures, last_execution_at, cron_expression, timezone, next_run_time, workspace_id, created_by, created_at, updated_at, needs_new_owner_at, session, batch, task_definition_id, kept_by, kept_at FROM triggers
 WHERE workspace_id = $1
   AND ($2::uuid IS NULL OR agent_id = $2::uuid)
   AND ($3::varchar IS NULL OR trigger_type = $3::varchar)
@@ -424,6 +428,8 @@ func (q *Queries) ListTriggers(ctx context.Context, arg ListTriggersParams) ([]T
 			&i.Session,
 			&i.Batch,
 			&i.TaskDefinitionID,
+			&i.KeptBy,
+			&i.KeptAt,
 		); err != nil {
 			return nil, err
 		}

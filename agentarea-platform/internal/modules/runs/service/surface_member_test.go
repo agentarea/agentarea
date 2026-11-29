@@ -1,0 +1,107 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
+)
+
+// cancelLog records the workflows asked to cancel; gone answers not found for those ids.
+type cancelLog struct {
+	fakeExecutor
+	asked []string
+	gone  map[string]bool
+}
+
+func (c *cancelLog) Cancel(_ context.Context, id string) error {
+	c.asked = append(c.asked, id)
+	if c.gone[id] {
+		return fmt.Errorf("cancel %s: %w", id, durable.ErrNotFound)
+	}
+	return nil
+}
+
+func TestCancelRunsOfCancelsEveryUnfinishedRunOfTheMemberOnce(t *testing.T) {
+	d := openDB(t)
+	p, running := seed(t, d)
+	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
+	ctx := context.Background()
+	ids := map[string]string{"running": running}
+	if err := d.Write(ctx, ws, func(ctx context.Context, s db.Session) error {
+		for _, r := range []struct{ name, status, exec, by string }{
+			{"scheduled", "scheduled", "", p.UserID}, {"pending", "pending", "", p.UserID}, {"waiting", "waiting_for_input", "wf-waiting", p.UserID},
+			{"done", "completed", "wf-done", p.UserID}, {"theirs", "running", "wf-theirs", "user-2"},
+		} {
+			ids[r.name] = uuid.NewString()
+			if err := (store.Runs{}).CreateTask(ctx, s, store.NewTask{ID: ids[r.name], AgentID: p.AgentID, Description: "d", Status: r.status,
+				ExecutionID: r.exec, CreatedBy: r.by}, time.Now()); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	exec := &cancelLog{gone: map[string]bool{"task-" + ids["pending"]: true}}
+	s := NewSurface(SurfaceDeps{DB: d, Executor: exec, Log: quiet(), Now: fixedNow})
+	if n, err := s.MemberRuns(ctx, ws, p.UserID); err != nil || n != 4 {
+		t.Fatalf("member runs = %d %v", n, err)
+	}
+	cancel := func() int {
+		t.Helper()
+		var n int
+		if err := d.Write(ctx, ws, func(ctx context.Context, sess db.Session) error {
+			var err error
+			n, err = s.CancelRunsOf(ctx, sess, p.UserID)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := cancel(); n != 4 {
+		t.Fatalf("cancelled %d", n)
+	}
+	for _, want := range []string{"task-" + ids["running"], "task-" + ids["scheduled"], "task-" + ids["pending"], "wf-waiting"} {
+		if !slices.Contains(exec.asked, want) {
+			t.Errorf("workflow %s was not cancelled: %v", want, exec.asked)
+		}
+	}
+	statuses, err := func() (map[string]string, error) {
+		sess, release, err := d.Read(ctx, ws)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		var all []uuid.UUID
+		for _, id := range ids {
+			all = append(all, uuid.MustParse(id))
+		}
+		return store.Runs{}.TaskStatuses(ctx, sess, all)
+	}()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"running": "cancelled", "scheduled": "cancelled", "pending": "cancelled", "waiting": "cancelled",
+		"done": "completed", "theirs": "running"} {
+		if got := statuses[ids[name]]; got != want {
+			t.Errorf("%s: %s, want %s", name, got, want)
+		}
+	}
+	asked := len(exec.asked)
+	if n := cancel(); n != 0 || len(exec.asked) != asked {
+		t.Fatalf("the second cancel did %d runs and asked %v", n, exec.asked[asked:])
+	}
+	if n, err := s.MemberRuns(ctx, ws, p.UserID); err != nil || n != 0 {
+		t.Fatalf("member runs after = %d %v", n, err)
+	}
+}

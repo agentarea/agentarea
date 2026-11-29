@@ -67,7 +67,7 @@ func newFilesRig(t *testing.T) *filesRig {
 	g.known = map[string]bool{g.agent: true}
 	secrets := storetest.NewSecrets()
 	r := &filesRig{fireRig: g, blob: &storetest.Blob{}, bot: bot}
-	g.svc = service.New(service.Deps{
+	g.svc = service.New(service.Deps{Owners: storetest.Owners{ID: "owner"},
 		DB: storetest.DB{Pool: pool}, Graph: &storetest.Graph{AllowAll: true}, Agents: storetest.Agents{Known: g.known},
 		Schedules: &storetest.Schedules{}, TriggerQueue: "trigger-schedules", Tasks: g.tasks, Turns: g.turns, FiringTasks: g.firing,
 		Broker: &storetest.Broker{}, Settings: service.DefaultSettings(), SourceTypes: storetest.ShippedSourceTypes(t),

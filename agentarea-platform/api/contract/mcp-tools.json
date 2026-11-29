@@ -2492,7 +2492,7 @@
    },
    {
     "name": "members_remove",
-    "description": "Remove a member from the workspace.\n\nThe owner and the last remaining member cannot be removed, and only the\nowner can remove anyone other than themselves.",
+    "description": "Remove a member from the workspace.\n\nThe owner and the last remaining member cannot be removed, and only the\nowner can remove anyone other than themselves. Choose what becomes of\neverything the member owns with work.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -2504,11 +2504,21 @@
        "description": "User id of the member, from `members_list`.",
        "title": "User Id",
        "type": "string"
+      },
+      "work": {
+       "description": "What becomes of everything the member owns here: \"keep\" leaves their triggers, stream sources, connections lent to agents and runs as they are; \"stop\" stops all of it (triggers parked for a new owner, stream sources stopped, loans withdrawn, unfinished runs cancelled). Nothing is deleted.",
+       "enum": [
+        "keep",
+        "stop"
+       ],
+       "title": "Work",
+       "type": "string"
       }
      },
      "required": [
       "workspace",
-      "user_id"
+      "user_id",
+      "work"
      ],
      "title": "removeArguments",
      "type": "object"
@@ -8156,17 +8166,27 @@
    },
    {
     "name": "members_remove",
-    "description": "Remove a member from the workspace.\n\nThe owner and the last remaining member cannot be removed, and only the\nowner can remove anyone other than themselves.",
+    "description": "Remove a member from the workspace.\n\nThe owner and the last remaining member cannot be removed, and only the\nowner can remove anyone other than themselves. Choose what becomes of\neverything the member owns with work.",
     "inputSchema": {
      "properties": {
       "user_id": {
        "description": "User id of the member, from `members_list`.",
        "title": "User Id",
        "type": "string"
+      },
+      "work": {
+       "description": "What becomes of everything the member owns here: \"keep\" leaves their triggers, stream sources, connections lent to agents and runs as they are; \"stop\" stops all of it (triggers parked for a new owner, stream sources stopped, loans withdrawn, unfinished runs cancelled). Nothing is deleted.",
+       "enum": [
+        "keep",
+        "stop"
+       ],
+       "title": "Work",
+       "type": "string"
       }
      },
      "required": [
-      "user_id"
+      "user_id",
+      "work"
      ],
      "title": "removeArguments",
      "type": "object"

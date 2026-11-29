@@ -15,6 +15,19 @@ type NamedInstance struct {
 	ManagedBy *string
 }
 
+// CreatedBy are the ids of the MCP server instances and OpenAPI connections userID added to the session's workspace.
+func (Lookup) CreatedBy(ctx context.Context, s db.Session, userID string) ([]string, error) {
+	ids, err := New(s.Q()).ConnectionsCreatedBy(ctx, ConnectionsCreatedByParams{WorkspaceID: s.Workspace().ID(), CreatedBy: userID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
+	}
+	return out, nil
+}
+
 // MCPInstancesNamed are the instances visible to the session's workspace named name, newest first.
 func (Lookup) MCPInstancesNamed(ctx context.Context, s db.Session, name string) ([]NamedInstance, error) {
 	rows, err := New(s.Q()).MCPInstancesNamed(ctx, MCPInstancesNamedParams{Name: name, WorkspaceID: s.Workspace().ID()})

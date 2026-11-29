@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/store"
 )
@@ -175,7 +176,24 @@ func setup(agentID string) (*Service, *fakeStore, *graph) {
 	st.workspaces, st.byID = map[string]domain.Workspace{}, map[string]domain.Invitation{}
 	g := &graph{}
 	discard := func(context.Context, db.Session, string, events.Envelope) error { return nil }
-	return New(Deps{DB: fakeDB{}, Store: st, Graph: g, Reader: g, Agents: agents{agentID}, Now: now, Outbox: discard}, nil), st, g
+	return New(Deps{DB: fakeDB{}, Store: st, Graph: g, Reader: g, Agents: agents{agentID}, Now: now, Outbox: discard, Work: &workLog{}}, nil), st, g
+}
+
+// workLog counts what it is told the member owns and records each removal choice.
+type workLog struct {
+	owns    api.MemberWork
+	chosen  []string
+	counted []string
+}
+
+func (w *workLog) Count(_ context.Context, ws scope.Workspace, userID string) (api.MemberWork, error) {
+	w.counted = append(w.counted, ws.ID()+"/"+userID)
+	return w.owns, nil
+}
+
+func (w *workLog) Choose(_ context.Context, _ db.Session, userID, by, work string) error {
+	w.chosen = append(w.chosen, userID+" "+work+" by "+by)
+	return nil
 }
 
 func TestCreateWorkspaceTakesTheNextFreeSlugAndRetriesARace(t *testing.T) {

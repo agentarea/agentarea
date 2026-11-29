@@ -507,7 +507,10 @@ type SourceCreated struct {
 
 	// SourceType The catalog slug of GET /streams/source-types.
 	SourceType *string `json:"source_type"`
-	WebhookId  *string `json:"webhook_id"`
+
+	// StoppedAt When removing the member who added it stopped it: it polls no more and refuses webhooks.
+	StoppedAt *time.Time `json:"stopped_at"`
+	WebhookId *string    `json:"webhook_id"`
 
 	// WebhookUrl Public URL the provider posts to; null for a poll source.
 	WebhookUrl *string `json:"webhook_url"`
@@ -762,7 +765,10 @@ type StreamSourceResponse struct {
 
 	// SourceType The catalog slug of GET /streams/source-types.
 	SourceType *string `json:"source_type"`
-	WebhookId  *string `json:"webhook_id"`
+
+	// StoppedAt When removing the member who added it stopped it: it polls no more and refuses webhooks.
+	StoppedAt *time.Time `json:"stopped_at"`
+	WebhookId *string    `json:"webhook_id"`
 
 	// WebhookUrl Public URL the provider posts to; null for a poll source.
 	WebhookUrl *string `json:"webhook_url"`

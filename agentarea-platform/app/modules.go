@@ -201,7 +201,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		OnWorkspaceCreated: m.governance.ProvisionDefaults, Directory: d.Directory, Audit: m.governance.Audit(),
 		Resources: explorerResources{lookup: m.agents.Lookup(), inventory: m.agents.Inventory(), mcp: lateMCPInventory{m: m}},
 		Workspace: e.Workspace, Principal: e.Principal, Admin: e.Admin, Log: d.Log,
-		Mailer: d.Mailer, AppURL: d.AppURL,
+		Mailer: d.Mailer, AppURL: d.AppURL, Work: lateMemberWork{m: m},
 	}
 	if artifacts != nil {
 		id.Logos = artifacts

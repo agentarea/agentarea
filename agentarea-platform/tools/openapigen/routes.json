@@ -700,6 +700,10 @@
   "router_file": "workspace_invitations"
  },
  {
+  "operation_id": "member_work_v1_members__user_id__work_get",
+  "router_file": "workspace_invitations"
+ },
+ {
   "operation_id": "list_model_instances_v1_model_instances__get",
   "router_file": "model_instances"
  },

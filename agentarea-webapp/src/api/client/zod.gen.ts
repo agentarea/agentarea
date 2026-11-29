@@ -3913,6 +3913,7 @@ export const zSourceCreated = z.object({
   senders: zSenders.nullish(),
   senders_set_by: z.string().nullish(),
   source_type: z.string().nullable(),
+  stopped_at: z.iso.datetime().nullish(),
   webhook_id: z.string().nullable(),
   webhook_url: z.string().nullable(),
 });
@@ -4128,6 +4129,7 @@ export const zStreamSourceResponse = z.object({
   senders: zSenders.nullish(),
   senders_set_by: z.string().nullish(),
   source_type: z.string().nullable(),
+  stopped_at: z.iso.datetime().nullish(),
   webhook_id: z.string().nullable(),
   webhook_url: z.string().nullable(),
 });
@@ -5402,6 +5404,19 @@ export const zOAuthConsentDecision = z.object({
  */
 export const zOAuthConsentRedirect = z.object({
   redirect_to: z.string(),
+});
+
+/**
+ * MemberWorkResponse
+ *
+ * What a member owns in a workspace that removing them keeps running or stops.
+ */
+export const zMemberWorkResponse = z.object({
+  lent_connections: z.int(),
+  runs: z.int(),
+  stream_sources: z.int(),
+  triggers: z.int(),
+  user_id: z.string(),
 });
 
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
@@ -6888,10 +6903,23 @@ export const zRemoveMemberV1MembersUserIdDeletePath = z.object({
   user_id: z.string().min(1).max(255),
 });
 
+export const zRemoveMemberV1MembersUserIdDeleteQuery = z.object({
+  work: z.enum(["keep", "stop"]),
+});
+
 export const zRemoveMemberV1MembersUserIdDeleteResponse = z.union([
   zMemberRemovalPendingResponse,
   z.void(),
 ]);
+
+export const zMemberWorkV1MembersUserIdWorkGetPath = z.object({
+  user_id: z.string().min(1).max(255),
+});
+
+/**
+ * Successful Response
+ */
+export const zMemberWorkV1MembersUserIdWorkGetResponse = zMemberWorkResponse;
 
 export const zListModelInstancesV1ModelInstancesGetQuery = z.object({
   provider_config_id: z.uuid().nullish(),

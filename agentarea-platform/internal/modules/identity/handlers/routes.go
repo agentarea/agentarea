@@ -18,6 +18,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/service"
 )
@@ -53,6 +54,7 @@ func MountRest(r chi.Router, errs *httpx.Errors, edge Edge, svc *service.Service
 	w.Delete(ws+"/invitations/{invitation_id}", h(s.revokeInvitation))
 	w.Get(ws+"/members", h(s.listMembers))
 	w.Delete(ws+"/members/{user_id}", h(s.removeMember))
+	w.Get(ws+"/members/{user_id}/work", h(s.memberWork))
 	w.Get(ws+"/api-keys/", h(s.listAPIKeys))
 	w.Get(ws+"/api-keys/{token_id}", h(s.getAPIKey))
 	w.Delete(ws+"/api-keys/{token_id}", h(s.revokeAPIKey))
@@ -347,11 +349,20 @@ func (s *Server) removeMember(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	target := chi.URLParam(r, "user_id")
-	if utf8.RuneCountInString(target) > MaxMemberIDLength {
-		return httpx.Validation(httpx.StringTooLong(MaxMemberIDLength, "path", "user_id"))
+	target, err := memberParam(r)
+	if err != nil {
+		return err
 	}
-	revoked, err := s.svc.RemoveMember(r.Context(), c, target)
+	var work string
+	switch vs, ok := r.URL.Query()["work"]; {
+	case !ok:
+		return httpx.Validation(httpx.Missing("query", "work"))
+	case vs[0] != api.WorkKeep && vs[0] != api.WorkStop:
+		return httpx.Validation(httpx.EnumError([]string{api.WorkKeep, api.WorkStop}, "query", "work"))
+	default:
+		work = vs[0]
+	}
+	revoked, err := s.svc.RemoveMember(r.Context(), c, target, work)
 	if err != nil {
 		return err
 	}
@@ -359,6 +370,36 @@ func (s *Server) removeMember(w http.ResponseWriter, r *http.Request) error {
 		return noContent(w)
 	}
 	return writeJSON(w, http.StatusAccepted, wirejson.Object{{Key: "status", Value: "revocation_pending"}})
+}
+
+func memberParam(r *http.Request) (string, error) {
+	target := chi.URLParam(r, "user_id")
+	if utf8.RuneCountInString(target) > MaxMemberIDLength {
+		return "", httpx.Validation(httpx.StringTooLong(MaxMemberIDLength, "path", "user_id"))
+	}
+	return target, nil
+}
+
+func (s *Server) memberWork(w http.ResponseWriter, r *http.Request) error {
+	c, err := caller(r.Context())
+	if err != nil {
+		return err
+	}
+	target, err := memberParam(r)
+	if err != nil {
+		return err
+	}
+	work, err := s.svc.MemberWork(r.Context(), c, target)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, wirejson.Object{
+		{Key: "user_id", Value: target},
+		{Key: "triggers", Value: work.Triggers},
+		{Key: "stream_sources", Value: work.StreamSources},
+		{Key: "lent_connections", Value: work.LentConnections},
+		{Key: "runs", Value: work.Runs},
+	})
 }
 
 func apiKeyObject(k domain.APIKey) wirejson.Object {

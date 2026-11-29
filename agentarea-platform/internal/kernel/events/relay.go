@@ -15,7 +15,9 @@ import (
 
 // OutboxHandler performs a row instead of publishing it, on the relay's
 // transaction in the row's workspace. Delivery is at least once and it never
-// gives up, so it must be idempotent.
+// gives up, so it must be idempotent. An event type may have several: they
+// run in order, and one failing rolls back every one's statements and retries
+// them all.
 type OutboxHandler func(ctx context.Context, s db.Session, e Envelope) error
 
 // RelayOptions are outbox_relay.py's constructor defaults when zero.
@@ -23,7 +25,7 @@ type RelayOptions struct {
 	Interval    time.Duration // 1s
 	BatchSize   int           // 100
 	MaxAttempts int           // 10
-	Handlers    map[string]OutboxHandler
+	Handlers    map[string][]OutboxHandler
 	RetryBase   time.Duration // 1s
 	RetryCap    time.Duration // 300s
 	AlertAfter  int           // 20
@@ -104,8 +106,8 @@ func (r *Relay) ProcessBatch(ctx context.Context) (int, error) {
 			return err
 		}
 		for _, row := range rows {
-			handler := r.o.Handlers[row.eventType]
-			err := r.deliver(ctx, q, row, handler)
+			handlers := r.o.Handlers[row.eventType]
+			err := r.deliver(ctx, q, row, handlers)
 			switch {
 			case err == nil:
 				if _, err := q.Exec(ctx, `UPDATE event_outbox SET published_at = $2, updated_at = $3 WHERE id = $1`,
@@ -113,7 +115,7 @@ func (r *Relay) ProcessBatch(ctx context.Context) (int, error) {
 					return err
 				}
 				published++
-			case handler != nil:
+			case len(handlers) > 0:
 				if err := r.retryLater(ctx, q, row, err, now); err != nil {
 					return err
 				}
@@ -167,12 +169,12 @@ func (r *Relay) fetch(ctx context.Context, q db.Querier, now time.Time) ([]outbo
 	return out, rs.Err()
 }
 
-func (r *Relay) deliver(ctx context.Context, q db.Querier, row outboxRow, handler OutboxHandler) error {
+func (r *Relay) deliver(ctx context.Context, q db.Querier, row outboxRow, handlers []OutboxHandler) error {
 	env, err := ParseEnvelope(row.payload)
 	if err != nil {
 		return err
 	}
-	if handler == nil {
+	if len(handlers) == 0 {
 		return r.pub.Publish(ctx, DomainEvent(env), DomainEventsTopic(env.EventType))
 	}
 	ws, err := scope.NewWorkspace(row.workspaceID, "")
@@ -183,11 +185,13 @@ func (r *Relay) deliver(ctx context.Context, q db.Querier, row outboxRow, handle
 	if _, err := q.Exec(ctx, "SAVEPOINT outbox_handler"); err != nil {
 		return err
 	}
-	if herr := handler(ctx, db.NewTxSession(ws, q), env); herr != nil {
-		if _, err := q.Exec(ctx, "ROLLBACK TO SAVEPOINT outbox_handler"); err != nil {
-			return errors.Join(herr, err)
+	for _, handler := range handlers {
+		if herr := handler(ctx, db.NewTxSession(ws, q), env); herr != nil {
+			if _, err := q.Exec(ctx, "ROLLBACK TO SAVEPOINT outbox_handler"); err != nil {
+				return errors.Join(herr, err)
+			}
+			return herr
 		}
-		return herr
 	}
 	_, err = q.Exec(ctx, "RELEASE SAVEPOINT outbox_handler")
 	return err

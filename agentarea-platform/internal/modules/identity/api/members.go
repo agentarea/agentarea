@@ -54,8 +54,11 @@ type Members interface {
 	ListInvitations(ctx context.Context, c authn.Caller) ([]Invitation, error)
 	// RevokeInvitation refuses an id outside c's workspace as "Invitation not found".
 	RevokeInvitation(ctx context.Context, c authn.Caller, invitationID string) error
-	// RemoveMember is false while the graph still grants the ended membership.
-	RemoveMember(ctx context.Context, c authn.Caller, userID string) (bool, error)
+	// RemoveMember is false while the graph still grants the ended membership. work is
+	// WorkKeep or WorkStop: what becomes of everything the member owns.
+	RemoveMember(ctx context.Context, c authn.Caller, userID, work string) (bool, error)
+	// MemberWork is what removing userID keeps running or stops; who may remove them may ask.
+	MemberWork(ctx context.Context, c authn.Caller, userID string) (MemberWork, error)
 	ListWorkspaces(ctx context.Context, p authn.Principal) ([]Workspace, error)
 	CreateWorkspace(ctx context.Context, p authn.Principal, name string) (Workspace, error)
 	SetLogo(ctx context.Context, c authn.Caller, data []byte) (Workspace, error)

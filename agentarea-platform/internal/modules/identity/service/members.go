@@ -15,14 +15,15 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
 )
 
 // MembershipEndedEvent is the outbox event a removal queues; its handler
 // finishes the removal in the graph.
 const (
-	MembershipEndedEvent = "workspace.membership.ended"
-	MembershipAggregate  = "workspace_membership"
+	MembershipEndedEvent = api.MembershipEndedEvent
+	MembershipAggregate  = api.MembershipAggregate
 )
 
 // MemberView is MemberResponse.
@@ -312,48 +313,80 @@ func (s *Service) redeemable(ctx context.Context, q db.Querier, token, userID st
 	return found, nil
 }
 
-// RemoveMember is remove then the route's audit: false means the
-// membership ended but the graph still grants it until the outbox relay
-// finishes the revocation (202).
-func (s *Service) RemoveMember(ctx context.Context, c authn.Caller, target string) (bool, error) {
+// removable checks c may remove target from c's workspace: the owner, or the member
+// themself, of a member who is not the owner. It returns the graph's members and whether
+// target is among them.
+func (s *Service) removable(ctx context.Context, c authn.Caller, target string) ([]string, bool, error) {
 	if c.ActsAsAgent() {
-		return false, domain.ErrAgentMembership
+		return nil, false, domain.ErrAgentMembership
 	}
 	ws := c.Workspace.ID()
 	q, release, err := s.d.DB.Global().Read(ctx)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	owner, err := s.ownerUserID(ctx, q, ws)
 	release()
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	if target == owner {
-		return false, domain.ErrOwnerRemoval
+		return nil, false, domain.ErrOwnerRemoval
 	}
 	if c.UserID != owner && c.UserID != target {
-		return false, domain.ErrRemovalOwner
+		return nil, false, domain.ErrRemovalOwner
 	}
 	ids, err := s.memberIDs(ctx, ws)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	inGraph := slices.Contains(ids, target)
 	if !inGraph {
 		q, release, err := s.d.DB.Global().Read(ctx)
 		if err != nil {
-			return false, err
+			return nil, false, err
 		}
 		row, err := s.d.Store.MembershipExists(ctx, q, ws, target)
 		release()
 		if err != nil {
-			return false, err
+			return nil, false, err
 		}
 		if !row {
-			return false, domain.ErrMemberGone
+			return nil, false, domain.ErrMemberGone
 		}
 	}
+	return ids, inGraph, nil
+}
+
+// MemberWork is what target owns in c's workspace that removing them keeps running or stops;
+// who may remove target may ask.
+func (s *Service) MemberWork(ctx context.Context, c authn.Caller, target string) (api.MemberWork, error) {
+	if s.d.Work == nil {
+		return api.MemberWork{}, domain.ErrRemovalNoWork
+	}
+	if _, _, err := s.removable(ctx, c, target); err != nil {
+		return api.MemberWork{}, err
+	}
+	return s.d.Work.Count(ctx, c.Workspace, target)
+}
+
+// RemoveMember is remove then the route's audit: false means the
+// membership ended but the graph still grants it until the outbox relay
+// finishes the revocation (202). work is the remover's choice for
+// everything target owns, api.WorkKeep or api.WorkStop: recorded with the
+// membership's end, and stopped by the relay's handlers.
+func (s *Service) RemoveMember(ctx context.Context, c authn.Caller, target, work string) (bool, error) {
+	if work != api.WorkKeep && work != api.WorkStop {
+		return false, domain.ErrRemovalWork
+	}
+	if s.d.Work == nil {
+		return false, domain.ErrRemovalNoWork
+	}
+	ids, inGraph, err := s.removable(ctx, c, target)
+	if err != nil {
+		return false, err
+	}
+	ws := c.Workspace.ID()
 	if inGraph && len(ids) <= 1 {
 		return false, domain.ErrLastMember
 	}
@@ -365,9 +398,10 @@ func (s *Service) RemoveMember(ctx context.Context, c authn.Caller, target strin
 		if err := s.d.Store.EndMembership(ctx, sess, target, emails, fold, s.local()); err != nil {
 			return err
 		}
-		return s.d.Outbox(ctx, sess, c.UserID, events.NewEnvelope(MembershipEndedEvent, map[string]any{
-			"workspace_id": ws, "user_id": target, "aggregate_id": target, "aggregate_type": MembershipAggregate,
-		}))
+		if err := s.d.Work.Choose(ctx, sess, target, c.UserID, work); err != nil {
+			return err
+		}
+		return s.d.Outbox(ctx, sess, c.UserID, events.NewEnvelope(api.MembershipEndedEvent, api.MembershipEndedData(ws, target, work, c.UserID)))
 	})
 	if err != nil {
 		return false, err
@@ -382,7 +416,7 @@ func (s *Service) RemoveMember(ctx context.Context, c authn.Caller, target strin
 		s.log.WarnContext(ctx, "graph revocation failed; the outbox relay retries it", "user_id", target, "workspace_id", ws, "error", err)
 		revoked = false
 	}
-	return revoked, s.audit(ctx, c, "member.remove", "member", target, map[string]any{"self_removal": target == c.UserID, "access_revoked": revoked})
+	return revoked, s.audit(ctx, c, "member.remove", "member", target, map[string]any{"self_removal": target == c.UserID, "access_revoked": revoked, "work": work})
 }
 
 // emailsOf is _emails_of: where a removed member's invitations may have been sent.
@@ -425,12 +459,11 @@ func (s *Service) FinishRemoval(ctx context.Context, workspaceID, userID string)
 // side of a removal.
 func (s *Service) MembershipRemovalHandler() events.OutboxHandler {
 	return func(ctx context.Context, _ db.Session, e events.Envelope) error {
-		ws, _ := e.Data["workspace_id"].(string)
-		user, _ := e.Data["user_id"].(string)
-		if ws == "" || user == "" {
-			return fmt.Errorf("%s %s: workspace_id and user_id are required", MembershipEndedEvent, e.EventID)
+		ended, err := api.MembershipEndedOf(e)
+		if err != nil {
+			return err
 		}
-		return s.FinishRemoval(ctx, ws, user)
+		return s.FinishRemoval(ctx, ended.WorkspaceID, ended.UserID)
 	}
 }
 

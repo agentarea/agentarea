@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/store"
 )
@@ -118,6 +119,15 @@ type Resources interface {
 	Skills(ctx context.Context, ws scope.Workspace) ([]Named, error)
 }
 
+// MemberWork is what streams, connections and runs hold of a member that removing them keeps
+// running or stops.
+type MemberWork interface {
+	// Count is what userID owns in ws.
+	Count(ctx context.Context, ws scope.Workspace, userID string) (api.MemberWork, error)
+	// Choose records the choice by made, api.WorkKeep or api.WorkStop, in the removal's transaction s.
+	Choose(ctx context.Context, s db.Session, userID, by, work string) error
+}
+
 // WorkspaceCreated runs in the transaction that inserts a workspace and
 // fails it when it fails (get_workspace_service on_workspace_created:
 // governance's provision_default_policies).
@@ -148,6 +158,8 @@ type Deps struct {
 	Mailer Mailer
 	// AppURL is the webapp's base, where an invitation link points.
 	AppURL string
+	// Work is what other modules hold of a member a removal keeps or stops; nil refuses removals.
+	Work MemberWork
 	// Outbox queues an event in the caller's transaction; events.Publish when nil.
 	Outbox func(ctx context.Context, tx db.Session, createdBy string, e events.Envelope) error
 	// Now is the process clock; rows Python stamps with datetime.now() get

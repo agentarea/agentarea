@@ -725,6 +725,9 @@ import type {
   ListWorkspaceRegistriesV1WorkspaceRegistriesGetResponses,
   ListWorkspacesV1WorkspacesGetData,
   ListWorkspacesV1WorkspacesGetResponses,
+  MemberWorkV1MembersUserIdWorkGetData,
+  MemberWorkV1MembersUserIdWorkGetErrors,
+  MemberWorkV1MembersUserIdWorkGetResponses,
   MoveWorkspaceFileV1FilesMovePostData,
   MoveWorkspaceFileV1FilesMovePostErrors,
   MoveWorkspaceFileV1FilesMovePostResponses,
@@ -6840,6 +6843,8 @@ export const listMembersV1MembersGet = <ThrowOnError extends boolean = false>(
  *
  * The owner keeps their access until ownership moves, and the last member
  * cannot leave — either would strand the workspace and everything in it.
+ * work says what becomes of everything the member owns: keep leaves it running,
+ * stop switches it off. GET .../members/{user_id}/work shows what that is.
  * 202 means the membership has ended but the member still has access until
  * the revocation, which is retried until it succeeds, reaches the graph.
  */
@@ -6865,6 +6870,36 @@ export const removeMemberV1MembersUserIdDelete = <
       },
     ],
     url: "/v1/workspaces/{workspace}/members/{user_id}",
+    ...options,
+  });
+
+/**
+ * Member Work
+ *
+ * What the member owns in this workspace that removing them keeps running or stops: their active triggers, their stream sources that run, their personal connections lent to an agent, and their runs that have not finished. The owner, or the member themself, may ask.
+ */
+export const memberWorkV1MembersUserIdWorkGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<MemberWorkV1MembersUserIdWorkGetData, ThrowOnError>
+): RequestResult<
+  MemberWorkV1MembersUserIdWorkGetResponses,
+  MemberWorkV1MembersUserIdWorkGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    MemberWorkV1MembersUserIdWorkGetResponses,
+    MemberWorkV1MembersUserIdWorkGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/members/{user_id}/work",
     ...options,
   });
 

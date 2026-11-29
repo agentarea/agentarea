@@ -3,13 +3,18 @@ package runs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/lifecycle"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
+	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
@@ -156,6 +161,30 @@ func (l lazyExecutor) Query(ctx context.Context, workflowID, query string, out a
 }
 func (l lazyExecutor) Update(ctx context.Context, workflowID, update string, out any, args ...any) error {
 	return l.src.Executor().Update(ctx, workflowID, update, out, args...)
+}
+
+// MemberRuns is how many runs a member started in ws that have not finished.
+func (m *Surface) MemberRuns(ctx context.Context, ws scope.Workspace, userID string) (int, error) {
+	return m.s.MemberRuns(ctx, ws, userID)
+}
+
+// MembershipEndedHandler acts on a removal from the outbox (workspace.membership.ended): with
+// stop, every run the member started that has not finished is cancelled.
+func (m *Surface) MembershipEndedHandler() events.OutboxHandler {
+	return func(ctx context.Context, sess db.Session, e events.Envelope) error {
+		ended, err := identityapi.MembershipEndedOf(e)
+		if err != nil || ended.Work != identityapi.WorkStop {
+			return err
+		}
+		if ended.WorkspaceID != sess.Workspace().ID() {
+			return fmt.Errorf("%s %s names workspace %s, queued in %s", e.EventType, e.EventID, ended.WorkspaceID, sess.Workspace().ID())
+		}
+		n, err := m.s.CancelRunsOf(ctx, sess, ended.UserID)
+		if n > 0 && m.d.Service.Log != nil {
+			m.d.Service.Log.InfoContext(ctx, "Runs cancelled: the member who started them was removed", "user_id", ended.UserID, "runs", n)
+		}
+		return err
+	}
 }
 
 // HeldCalls passes calls outside a run that the policy holds through their approval.

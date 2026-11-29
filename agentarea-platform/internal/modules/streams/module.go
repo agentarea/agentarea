@@ -2,11 +2,13 @@
 package streams
 
 import (
-	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"context"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
-	"log/slog"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	kblob "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
@@ -140,6 +142,24 @@ func (m *Module) Consumers() []lifecycle.Component {
 		Service: m.svc, DB: m.d.DB, Subscriber: m.d.Subscriber, Broker: m.d.Broker, Runner: m.d.Processors,
 		Settings: m.d.Settings, Now: m.d.Now, Log: m.d.Log,
 	})
+}
+
+// MemberWork is what a removal counts and records of a member's triggers and stream sources.
+func (m *Module) MemberWork() api.MemberWork { return m.svc }
+
+// MembershipEndedHandler acts on a removal from the outbox (workspace.membership.ended): the
+// member's triggers kept, or parked with their stream sources stopped.
+func (m *Module) MembershipEndedHandler() events.OutboxHandler {
+	return func(ctx context.Context, sess db.Session, e events.Envelope) error {
+		ended, err := identityapi.MembershipEndedOf(e)
+		if err != nil {
+			return err
+		}
+		if ended.WorkspaceID != sess.Workspace().ID() {
+			return fmt.Errorf("%s %s names workspace %s, queued in %s", e.EventType, e.EventID, ended.WorkspaceID, sess.Workspace().ID())
+		}
+		return m.svc.MembershipEndedHandler(ctx, sess, ended)
+	}
 }
 
 // Name is the module's name in the role table.

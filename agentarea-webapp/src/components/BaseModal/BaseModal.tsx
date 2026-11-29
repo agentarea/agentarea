@@ -19,6 +19,8 @@ import { ModalFeaturedIcon } from "./ModalFeaturedIcon";
 interface BaseModalProps {
   title: string | React.ReactNode;
   description: string | React.ReactNode;
+  /** Shown under the description, e.g. a choice the confirmation depends on. */
+  body?: React.ReactNode;
   /** Trigger element. Omit when the dialog is driven by `open`/`onOpenChange`. */
   children?: React.ReactNode;
   /** Return `false` to keep the dialog open, e.g. when the action failed. */
@@ -44,6 +46,7 @@ interface BaseModalProps {
 export default function BaseModal({
   title,
   description,
+  body,
   children,
   onConfirm,
   type,
@@ -88,6 +91,7 @@ export default function BaseModal({
           <DialogTitle className="pb-2">{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {body ? <div className="relative z-10">{body}</div> : null}
         {error ? (
           <FormError className="relative z-10">{error}</FormError>
         ) : null}

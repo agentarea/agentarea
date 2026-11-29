@@ -161,6 +161,7 @@ func toTrigger(r Trigger) (domain.Trigger, error) {
 		Timezone: fromText(r.Timezone), NeedsNewOwnerAt: fromNaivePtr(r.NeedsNewOwnerAt),
 		Session: sess, Batch: batch, CreatedBy: r.CreatedBy,
 		CreatedAt: fromNaive(r.CreatedAt), UpdatedAt: fromNaive(r.UpdatedAt),
+		KeptBy: fromText(r.KeptBy), KeptAt: fromNaivePtr(r.KeptAt),
 	}, nil
 }
 
