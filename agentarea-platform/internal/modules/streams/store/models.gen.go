@@ -82,6 +82,7 @@ type StreamSubscription struct {
 	LastError       pgtype.Text
 	FailedSince     pgtype.Timestamptz
 	Code            pgtype.Text
+	TaskID          uuid.NullUUID
 }
 
 type Trigger struct {

@@ -14,7 +14,7 @@ type GroupRoute struct {
 	DLQ    string
 }
 
-// ConfiguredRoutes are ingest, delivery, the platform stream, trigger outcomes, then each
+// ConfiguredRoutes are ingest, delivery, the platform stream, trigger outcomes, monitors, then each
 // stream-events partition per group (configured_routes).
 func ConfiguredRoutes(partitions int) []GroupRoute {
 	routes := []GroupRoute{
@@ -22,6 +22,7 @@ func ConfiguredRoutes(partitions int) []GroupRoute {
 		{TaskEvents, DeliveryGroup, DeadLetterTopic(TaskEvents, DeliveryGroup)},
 		{TaskEvents, PlatformGroup, DeadLetterTopic(TaskEvents, PlatformGroup)},
 		{TaskEvents, TriggerOutcomeGroup, DeadLetterTopic(TaskEvents, TriggerOutcomeGroup)},
+		{TaskEvents, MonitorsGroup, DeadLetterTopic(TaskEvents, MonitorsGroup)},
 	}
 	for _, g := range []string{RouterGroup, EventsViewGroup} {
 		for _, p := range StreamEventsPartitions(partitions) {

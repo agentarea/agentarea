@@ -203,6 +203,16 @@ func (f fakeStreamEvents) Read(_ context.Context, _ authn.Caller, stream string,
 	return streamsapi.StreamEventsRead{Stream: streamsapi.StreamRef{ID: "s1", Name: stream}, Events: []streamsapi.StreamEventItem{}, NextAfter: after}, nil
 }
 
+func (f fakeStreamEvents) Monitor(_ context.Context, _ authn.Caller, stream string, filter map[string]any) (streamsapi.MonitorView, error) {
+	f.saw("monitor %s %v", stream, filter)
+	return streamsapi.MonitorView{MonitorID: "m1", Stream: streamsapi.StreamRef{ID: "s1", Name: stream}, EventFilter: filter}, nil
+}
+
+func (f fakeStreamEvents) StopMonitor(_ context.Context, _ authn.Caller, id string) (streamsapi.MonitorStopped, error) {
+	f.saw("stop %s", id)
+	return streamsapi.MonitorStopped{MonitorID: id, Stopped: true}, nil
+}
+
 func TestStreamEventsToolset(t *testing.T) {
 	rec := &recorder{}
 	ts := toolsetNamed(t, Providers{StreamEvents: fakeStreamEvents{rec}}, "stream_events")
@@ -214,5 +224,7 @@ func TestStreamEventsToolset(t *testing.T) {
 		{"stream_events_read_stream", `{"stream":"orders","since":"2026-11-01T09:00:00"}`, "", "since must carry a timezone (e.g. Z or +03:00), got '2026-11-01T09:00:00'", true},
 		{"stream_events_read_stream", `{"stream":"orders","since":"soon"}`, "", "since must be an ISO 8601 time, got 'soon'", true},
 		{"stream_events_read_stream", `{"stream":"gone"}`, "read gone 0 50 none", "Stream gone not found", true},
+		{"stream_events_monitor", `{"stream":"inbox","event_filter":{"fields":{"from":"client@example.com"}}}`, "monitor inbox map[fields:map[from:client@example.com]]", `"monitor_id":"m1"`, false},
+		{"stream_events_stop_monitor", `{"monitor_id":"m1"}`, "stop m1", `"stopped":true`, false},
 	})
 }

@@ -14,6 +14,24 @@ type Tasks interface {
 	// Submit routes a session follow-up into the live task it continues, or
 	// stores the task under its resolved policy and starts its workflow.
 	Submit(ctx context.Context, ws scope.Workspace, req TaskRequest) (TaskSubmitted, error)
+	// Notify queues a notice into the run of a task while it runs.
+	Notify(ctx context.Context, ws scope.Workspace, n RunNotice) (NoticeResult, error)
+}
+
+// SenderStream marks a queued message a stream monitor wrote, not a person.
+const SenderStream = "stream"
+
+// RunNotice is what a monitor tells its run: Message, from the monitor MonitorID.
+// Claim, when set, makes it go out at most once per event.
+type RunNotice struct {
+	TaskID, MonitorID, Message string
+	Claim                      FollowUpClaim
+}
+
+// NoticeResult: Delivered when the run took the notice, Ended when the task no
+// longer runs and never will take one.
+type NoticeResult struct {
+	Delivered, Ended bool
 }
 
 // TaskRequest is a run to start. UserID is whom it acts for; Metadata is

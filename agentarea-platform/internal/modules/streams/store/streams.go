@@ -342,7 +342,7 @@ func ToSubscription(r StreamSubscription) domain.Subscription {
 		StartedAt: r.StartedAt.Time.UTC(), ExternalID: fromText(r.ExternalID), Subscriber: fromText(r.Subscriber),
 		CallbackURL: fromText(r.CallbackUrl), SecretName: fromText(r.SecretName), ExpiresAt: fromTZ(r.ExpiresAt),
 		VerifiedAt: fromTZ(r.VerifiedAt), LastDeliveryAt: fromTZ(r.LastDeliveryAt), LastError: fromText(r.LastError),
-		FailedSince: fromTZ(r.FailedSince), Code: fromText(r.Code), CreatedBy: r.CreatedBy, CreatedAt: fromNaive(r.CreatedAt),
+		FailedSince: fromTZ(r.FailedSince), Code: fromText(r.Code), TaskID: fromNullUUID(r.TaskID), CreatedBy: r.CreatedBy, CreatedAt: fromNaive(r.CreatedAt),
 	}
 }
 
@@ -360,6 +360,10 @@ func (Streams) InsertSubscription(ctx context.Context, s db.Session, sub domain.
 	if err != nil {
 		return domain.Subscription{}, err
 	}
+	task, err := nullUUID(sub.TaskID)
+	if err != nil {
+		return domain.Subscription{}, err
+	}
 	f, err := marshal(sub.Filter)
 	if err != nil {
 		return domain.Subscription{}, err
@@ -374,7 +378,7 @@ func (Streams) InsertSubscription(ctx context.Context, s db.Session, sub domain.
 	}
 	r, err := New(s.Q()).InsertSubscription(ctx, InsertSubscriptionParams{ID: id, WorkspaceID: s.Workspace().ID(), CreatedBy: sub.CreatedBy,
 		Now: naive(now), StreamID: stream, Kind: sub.Kind, TriggerID: trig, Filter: f, OutputStreamIds: o, Status: sub.Status,
-		StartedAt: tz(now), Code: text(sub.Code)})
+		StartedAt: tz(now), Code: text(sub.Code), TaskID: task})
 	if err != nil {
 		return domain.Subscription{}, err
 	}
@@ -444,6 +448,31 @@ func (Streams) UpdateProcessor(ctx context.Context, s db.Session, sub domain.Sub
 func (Streams) DeleteSubscription(ctx context.Context, s db.Session, id uuid.UUID) (bool, error) {
 	n, err := New(s.Q()).DeleteSubscription(ctx, DeleteSubscriptionParams{WorkspaceID: s.Workspace().ID(), ID: id})
 	return n == 1, err
+}
+
+// MonitorsOfTask lists the monitors of a run, oldest first.
+func (Streams) MonitorsOfTask(ctx context.Context, s db.Session, taskID uuid.UUID) ([]domain.Subscription, error) {
+	rows, err := New(s.Q()).MonitorsOfTask(ctx, MonitorsOfTaskParams{WorkspaceID: s.Workspace().ID(), TaskID: uuid.NullUUID{UUID: taskID, Valid: true}})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Subscription, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ToSubscription(r))
+	}
+	return out, nil
+}
+
+// DeleteMonitor removes a run's monitor and names its stream; false when the run has no such monitor.
+func (Streams) DeleteMonitor(ctx context.Context, s db.Session, taskID, id uuid.UUID) (string, bool, error) {
+	stream, err := New(s.Q()).DeleteMonitor(ctx, DeleteMonitorParams{WorkspaceID: s.Workspace().ID(), TaskID: uuid.NullUUID{UUID: taskID, Valid: true}, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return stream.String(), true, nil
 }
 
 // TriggerIDsOnStream lists the triggers subscribed to the stream.

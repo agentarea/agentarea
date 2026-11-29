@@ -190,6 +190,19 @@ read the same feed with the `streams_list_events` tool, and one stream from a
 cursor with `read_stream` from the `agentarea/stream_events` toolset, which
 hands event data over under a notice that it is data, not instructions.
 
+**A running task can monitor a stream.** `stream_events_monitor`, in the same
+toolset, subscribes the run that calls it to a stream, with the same
+`{"kinds": [...], "fields": {...}}` filter a forward takes. Each event that
+arrives afterwards and passes the filter is queued into the run as a message,
+under the same data-not-instructions notice, and ends a `wait` early: its result
+says `woken_by: stream_event`. An agent that has to wait for something outside
+the run, such as a client's reply by email or a webhook, monitors the stream it
+arrives in and then calls `wait`. The monitor needs read on the stream, counts
+in the event's detail as a subscription of kind `monitor` named by its task, and
+lasts while the run does: it is removed when the task completes, fails or is
+cancelled, or earlier with `stream_events_stop_monitor`. A run holds at most 10
+monitors. Only a run can monitor; the tool refuses a call from outside one.
+
 **A stored event can be replayed.** The `streams_replay_event` tool appends a
 copy of an event still in the feed to its stream under a new key, received now:
 the same source, sender, session, body and files. Every subscription reacts to

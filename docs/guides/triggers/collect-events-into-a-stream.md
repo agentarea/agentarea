@@ -115,7 +115,7 @@ arrives. When each event should start a run, create a
     "tools": [{"type": "code", "name": "agentarea/stream_events"}]
     ```
 
-    Its one tool, `read_stream(stream, after_sequence, limit)`, takes the
+    Its reading tool, `read_stream(stream, after_sequence, limit)`, takes the
     stream's name or id and returns up to `limit` events (1–200) after
     `after_sequence`, oldest first, with `next_after` and `has_more`. It reads
     only streams of the agent's workspace that the run's user may read, strips

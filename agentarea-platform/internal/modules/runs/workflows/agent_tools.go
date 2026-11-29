@@ -854,8 +854,11 @@ func (r *agentRun) waitInterruption() string {
 	if r.paused {
 		return "pause"
 	}
-	if len(r.messageQueue) > 0 || len(r.a2uiQueue) > 0 {
+	if len(r.a2uiQueue) > 0 || slices.ContainsFunc(r.messageQueue, func(m QueuedMessage) bool { return m.Sender["type"] != api.SenderStream }) {
 		return "user_message"
+	}
+	if len(r.messageQueue) > 0 {
+		return "stream_event"
 	}
 	return ""
 }
@@ -912,6 +915,8 @@ func (r *agentRun) wait(ctx workflow.Context, c ToolCall) error {
 	switch woken {
 	case "user_message":
 		content = fmt.Sprintf("Wait for '%s' ended after %d of %d s: a user message arrived. Read it before waiting again.", reason, waited, seconds)
+	case "stream_event":
+		content = fmt.Sprintf("Wait for '%s' ended after %d of %d s: an event from a stream you monitor arrived. Read it before waiting again.", reason, waited, seconds)
 	case "pause":
 		content = fmt.Sprintf("Wait for '%s' ended after %d of %d s: the task was paused.", reason, waited, seconds)
 	}
