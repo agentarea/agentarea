@@ -224,7 +224,7 @@ func (r *agentRun) settleLocal(ctx workflow.Context, d *delegation) error {
 		r.delegatedCost = r.delegatedCost.Add(s)
 		r.cost = r.cost.Add(s)
 	}
-	text, status := failureText(err), "failed"
+	text, status := delegateFailureText(err), "failed"
 	if alone {
 		text, status = "The delegated agent's run was stopped by a person before it finished.", "cancelled"
 	}
@@ -365,4 +365,13 @@ func (r *agentRun) recordStoppedDelegation(ctx workflow.Context, d *delegation, 
 	}
 	r.emit(ctx, domain.EventDelegationFailed, data)
 	return nil
+}
+
+// delegateFailureText is why a delegated run failed, in the words the run itself gave:
+// the reason under Temporal's child and activity wrappers, which say only where it failed.
+func delegateFailureText(err error) string {
+	if a := appErr(err); a != nil && a.Message() != "" {
+		return a.Message()
+	}
+	return failureText(err)
 }
