@@ -127,7 +127,8 @@ func (t sandboxTools) saveFile(ctx context.Context, ws, task string, args map[st
 	if refusal := domain.BinaryFileRefusal(name); refusal != "" {
 		return refusal, nil
 	}
-	if refusal := domain.FilePathRefusal(name); refusal != "" {
+	name, refusal := domain.CleanFilePath(name)
+	if refusal != "" {
 		return "Error saving to file: " + refusal, nil
 	}
 	if !overwrite {
@@ -160,7 +161,8 @@ func (t sandboxTools) readFile(ctx context.Context, ws, task string, args map[st
 	grep, _ := args["grep"].(string)
 	offset, limit := intArg(args, "offset"), intArg(args, "limit")
 	head, tail := intArg(args, "head"), intArg(args, "tail")
-	if refusal := domain.FilePathRefusal(name); refusal != "" {
+	name, refusal := domain.CleanFilePath(name)
+	if refusal != "" {
 		return text("Error reading file: " + refusal)
 	}
 	data, err := t.read(ctx, ws, task, name)

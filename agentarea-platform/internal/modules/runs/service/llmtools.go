@@ -209,7 +209,8 @@ func outputPath(args map[string]any) (string, string) {
 	if p == "" {
 		return "", ""
 	}
-	if refusal := domain.FilePathRefusal(p); refusal != "" {
+	p, refusal := domain.CleanFilePath(p)
+	if refusal != "" {
 		return "", refusal
 	}
 	if domain.BinaryFileRefusal(p) != "" {
@@ -294,7 +295,8 @@ func (t llmTools) attachments(ctx context.Context, inv ToolInvocation, model mod
 	var parts []domain.ContentPart
 	images, pages := 0, 0
 	for _, name := range paths {
-		if refusal := domain.FilePathRefusal(name); refusal != "" {
+		name, refusal := domain.CleanFilePath(name)
+		if refusal != "" {
 			return nil, refusal, nil
 		}
 		data, _, err := t.s.d.Runtime.ReadFile(ctx, inv.Principal.WorkspaceID, filesTask(inv), name)
@@ -530,7 +532,8 @@ func (t llmTools) decisionState(ctx context.Context, inv ToolInvocation, model m
 		if !ok {
 			return nil, "files must be a list of task workspace paths", nil
 		}
-		if refusal := domain.FilePathRefusal(name); refusal != "" {
+		name, refusal := domain.CleanFilePath(name)
+		if refusal != "" {
 			return nil, refusal, nil
 		}
 		data, _, err := t.s.d.Runtime.ReadFile(ctx, inv.Principal.WorkspaceID, filesTask(inv), name)

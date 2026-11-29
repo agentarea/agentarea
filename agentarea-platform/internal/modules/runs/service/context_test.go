@@ -97,14 +97,16 @@ func TestReadFileStaysInsideTheTasksInputs(t *testing.T) {
 	}}
 	s := New(Deps{Workspace: ws, Runtime: &fakeRuntime{files: map[string][]byte{}}, Log: quiet()})
 	for _, name := range []string{
-		"inputs/../../t2/" + triggerEventInput, "inputs/attachments/../../t2/" + triggerEventInput, "/inputs/x", "inputs\\x",
+		"inputs/../../t2/" + triggerEventInput, "/inputs/x", "inputs\\x",
 	} {
 		if got := readFileCall(s, map[string]any{"path": name}, nil).Result; !strings.HasPrefix(got, "Error reading file: path escapes workspace sandbox") {
 			t.Errorf("%q: %q", name, got)
 		}
 	}
-	if got := readFileCall(s, map[string]any{"path": triggerEventInput}, nil).Result; !strings.Contains(got, "does not exist") {
-		t.Errorf("another task's input was read: %q", got)
+	for _, name := range []string{triggerEventInput, "inputs/attachments/../../t2/" + triggerEventInput} {
+		if got := readFileCall(s, map[string]any{"path": name}, nil).Result; !strings.Contains(got, "does not exist") {
+			t.Errorf("%q read another task's input: %q", name, got)
+		}
 	}
 	if got := readFileCall(s, map[string]any{"path": "inputs/tool-outputs/o1"}, map[string]any{WorkspaceTaskKey: "parent"}).Result; got != "the parent's" {
 		t.Errorf("a subtask read %q, not its parent's file", got)
