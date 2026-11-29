@@ -24,7 +24,7 @@ import (
 // tree, its errors rendered by Errors:
 //
 //	srv := projects.NewStrictHandlerWithOptions(impl, nil, projects.StrictHTTPServerOptions{
-//		RequestErrorHandlerFunc: rt.Errors.Write, ResponseErrorHandlerFunc: rt.Errors.Write})
+//		RequestErrorHandlerFunc: rt.Errors.WriteRequest, ResponseErrorHandlerFunc: rt.Errors.Write})
 //	projects.HandlerWithOptions(srv, projects.ChiServerOptions{
 //		BaseRouter: rt.Mux.Chi(), ErrorHandlerFunc: rt.Errors.Write})
 //

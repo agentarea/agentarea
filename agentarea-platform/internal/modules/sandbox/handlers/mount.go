@@ -13,7 +13,7 @@ import (
 // edge's middleware that admits the caller into /v1/workspaces/{workspace}.
 func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.Handler, s *Server) {
 	strict := gen.NewStrictHandlerWithOptions(s, nil, gen.StrictHTTPServerOptions{
-		RequestErrorHandlerFunc: errs.Write, ResponseErrorHandlerFunc: errs.Write,
+		RequestErrorHandlerFunc: errs.WriteRequest, ResponseErrorHandlerFunc: errs.Write,
 	})
 	w := &gen.ServerInterfaceWrapper{Handler: strict, ErrorHandlerFunc: errs.Write}
 	base := r.With(workspace)

@@ -44,7 +44,7 @@ type Ports struct {
 func Mount(r chi.Router, errs *httpx.Errors, e Edge, s *Server, ports Ports) {
 	w := &gen.ServerInterfaceWrapper{
 		Handler: gen.NewStrictHandlerWithOptions(s, nil, gen.StrictHTTPServerOptions{
-			RequestErrorHandlerFunc: errs.Write, ResponseErrorHandlerFunc: errs.Write,
+			RequestErrorHandlerFunc: errs.WriteRequest, ResponseErrorHandlerFunc: errs.Write,
 		}),
 		ErrorHandlerFunc: errs.Write,
 	}

@@ -20,7 +20,7 @@ func chiParam(r *http.Request, name string) string { return chi.URLParam(r, name
 func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.Handler, h *Server) {
 	w := &gen.ServerInterfaceWrapper{
 		Handler: gen.NewStrictHandlerWithOptions(h, nil, gen.StrictHTTPServerOptions{
-			RequestErrorHandlerFunc: errs.Write, ResponseErrorHandlerFunc: errs.Write,
+			RequestErrorHandlerFunc: errs.WriteRequest, ResponseErrorHandlerFunc: errs.Write,
 		}),
 		ErrorHandlerFunc: errs.Write,
 	}

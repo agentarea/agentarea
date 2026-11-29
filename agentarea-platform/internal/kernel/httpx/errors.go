@@ -200,6 +200,12 @@ func (x *Errors) Resolve(err error) (*Error, bool) {
 	if errors.Is(err, ErrBodyTooLarge) {
 		return HTTPError(http.StatusRequestEntityTooLarge, "Request body too large").Wrap(err), false
 	}
+	if e, ok := errors.AsType[sqlStateError](err); ok {
+		if fe, refused := storageRefusal(e.SQLState()); refused {
+			v := NewError(http.StatusUnprocessableEntity, CodeValidation, "Request validation failed").Wrap(err)
+			return v.With("errors", []FieldError{fe}), false
+		}
+	}
 	if e, ok := errors.AsType[sqlStateError](err); ok && strings.HasPrefix(e.SQLState(), "23") {
 		// IntegrityError: unique and foreign key violations are 409, the
 		// rest (not-null) a server bug (handlers.py:30,171-189).
