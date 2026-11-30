@@ -46,7 +46,7 @@ type Workers interface {
 
 // Artifacts publishes a task's file as its artifact (sandbox TaskFiles).
 type Artifacts interface {
-	PublishArtifact(ctx context.Context, workspaceID, taskID, path, contentType string, body []byte) (sandboxapi.TaskArtifact, error)
+	PublishArtifact(ctx context.Context, workspaceID, taskID, path string, body []byte) (sandboxapi.TaskArtifact, error)
 }
 
 // Store commits files into a task's durable workspace (sandbox TaskWorkspace), the store a
@@ -318,7 +318,7 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(filePath, outputsDir) {
-		if _, err := h.d.Artifacts.PublishArtifact(ctx, c.Workspace.ID(), taskID, filePath, contentType, body); err != nil {
+		if _, err := h.d.Artifacts.PublishArtifact(ctx, c.Workspace.ID(), taskID, filePath, body); err != nil {
 			h.outputLost(w, r, c, taskID, filePath, err)
 			return
 		}
@@ -333,7 +333,7 @@ func (h *handlers) deliverShared(ctx context.Context, c authn.Caller, taskID, sh
 	if err := h.d.Store.PutFiles(ctx, c.Workspace.ID(), shared, files, sandboxapi.WriteOptions{}); err != nil {
 		return err
 	}
-	_, err := h.d.Artifacts.PublishArtifact(ctx, c.Workspace.ID(), shared, filePath, contentType, body)
+	_, err := h.d.Artifacts.PublishArtifact(ctx, c.Workspace.ID(), shared, filePath, body)
 	return err
 }
 

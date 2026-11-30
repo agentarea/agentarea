@@ -26,12 +26,14 @@ type fakeS3Client struct {
 	conditional int
 	mu          sync.Mutex
 	stored      map[string]storedObject
+	clock       time.Time
 }
 
 type storedObject struct {
 	size        int64
 	contentType string
 	metadata    map[string]string
+	modified    time.Time
 }
 
 func (f *fakeS3Client) GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
@@ -43,7 +45,7 @@ func (f *fakeS3Client) HeadObject(_ context.Context, input *s3.HeadObjectInput, 
 	defer f.mu.Unlock()
 	f.headCalls++
 	if o, ok := f.stored[aws.ToString(input.Key)]; ok {
-		return &s3.HeadObjectOutput{ContentLength: aws.Int64(o.size), ContentType: aws.String(o.contentType), Metadata: o.metadata}, nil
+		return &s3.HeadObjectOutput{ContentLength: aws.Int64(o.size), ContentType: aws.String(o.contentType), Metadata: o.metadata, LastModified: aws.Time(o.modified)}, nil
 	}
 	return f.head, nil
 }
@@ -63,7 +65,11 @@ func (f *fakeS3Client) PutObject(_ context.Context, input *s3.PutObjectInput, _ 
 	if f.stored == nil {
 		f.stored = map[string]storedObject{}
 	}
-	f.stored[aws.ToString(input.Key)] = storedObject{size: written, contentType: aws.ToString(input.ContentType), metadata: input.Metadata}
+	if f.clock.IsZero() {
+		f.clock = time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	}
+	f.clock = f.clock.Add(time.Second)
+	f.stored[aws.ToString(input.Key)] = storedObject{size: written, contentType: aws.ToString(input.ContentType), metadata: input.Metadata, modified: f.clock}
 	return &s3.PutObjectOutput{}, nil
 }
 
@@ -77,7 +83,7 @@ func (f *fakeS3Client) ListObjectsV2(_ context.Context, input *s3.ListObjectsV2I
 	out := &s3.ListObjectsV2Output{}
 	for key, o := range f.stored {
 		if strings.HasPrefix(key, aws.ToString(input.Prefix)) {
-			out.Contents = append(out.Contents, types.Object{Key: aws.String(key), Size: aws.Int64(o.size)})
+			out.Contents = append(out.Contents, types.Object{Key: aws.String(key), Size: aws.Int64(o.size), LastModified: aws.Time(o.modified)})
 		}
 	}
 	return out, nil
@@ -198,11 +204,11 @@ func TestPublishWithADeclaredMediaTypeRelabelsTheSameArtifact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const declared = "application/vnd.constractio.smeta+json"
+	const declared = "application/vnd.example.estimate+json"
 	publish := func(contentType string) Artifact {
 		t.Helper()
-		body := `{"format":"constractio.smeta/1"}`
-		a, err := repository.PublishStream(context.Background(), "workspace-1", "task-1", "outputs/smeta.json", contentType, strings.NewReader(body), int64(len(body)))
+		body := `{"format":"example.estimate/1"}`
+		a, err := repository.PublishStream(context.Background(), "workspace-1", "task-1", "outputs/estimate.json", contentType, strings.NewReader(body), int64(len(body)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -223,5 +229,88 @@ func TestPublishWithADeclaredMediaTypeRelabelsTheSameArtifact(t *testing.T) {
 	items, err := repository.List(context.Background(), "workspace-1", "task-1")
 	if err != nil || len(items) != 1 || items[0].ContentType != declared {
 		t.Fatalf("listed = %+v %v", items, err)
+	}
+}
+
+func TestAFileChangedWithoutANewDeclarationKeepsItsDeclaredMediaType(t *testing.T) {
+	client := &fakeS3Client{}
+	repository, err := New(Config{Bucket: "artifacts", MaxBytes: 1024, MaxCount: 10, MaxTotalBytes: 1024}, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const estimate, invoice = "application/vnd.example.estimate+json", "application/vnd.example.invoice+json"
+	publish := func(task, path, contentType, body string) Artifact {
+		t.Helper()
+		a, err := repository.PublishStream(context.Background(), "workspace-1", task, path, contentType, strings.NewReader(body), int64(len(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	first := publish("task-1", "outputs/estimate.json", estimate, `{"total":1}`)
+	changed := publish("task-1", "outputs/estimate.json", "", `{"total":2}`)
+	if changed.ID == first.ID || changed.ContentType != estimate {
+		t.Fatalf("changed without a declaration = %+v", changed)
+	}
+	if again := publish("task-1", "outputs/estimate.json", "", `{"total":3}`); again.ContentType != estimate {
+		t.Fatalf("changed a second time = %+v", again)
+	}
+	items, err := repository.List(context.Background(), "workspace-1", "task-1")
+	if err != nil || len(items) != 3 || items[0].SHA256 == first.SHA256 {
+		t.Fatalf("listed = %+v %v", items, err)
+	}
+	for _, item := range items {
+		if item.ContentType != estimate {
+			t.Fatalf("listed = %+v", items)
+		}
+	}
+
+	if other := publish("task-1", "estimate.json", "", `{"total":2}`); other.ContentType != "application/json" {
+		t.Fatalf("another path of the same name = %+v", other)
+	}
+	if other := publish("task-2", "outputs/estimate.json", "", `{"total":2}`); other.ContentType != "application/json" {
+		t.Fatalf("the same path in another task = %+v", other)
+	}
+
+	redeclared := publish("task-1", "outputs/estimate.json", invoice, `{"total":4}`)
+	if redeclared.ContentType != invoice {
+		t.Fatalf("declared anew = %+v", redeclared)
+	}
+	if after := publish("task-1", "outputs/estimate.json", "", `{"total":5}`); after.ContentType != invoice {
+		t.Fatalf("changed after the new declaration = %+v", after)
+	}
+	puts := client.putCalls
+	reverted := publish("task-1", "outputs/estimate.json", "", `{"total":1}`)
+	if reverted.ID != first.ID || reverted.ContentType != invoice || client.putCalls != puts+1 {
+		t.Fatalf("changed back to its first content = %+v after %d puts", reverted, client.putCalls-puts)
+	}
+	if items, err = repository.List(context.Background(), "workspace-1", "task-1"); err != nil || items[0].ID != first.ID {
+		t.Fatalf("listed = %+v %v", items, err)
+	}
+}
+
+func TestAMediaTypeFromTheExtensionIsNeverInherited(t *testing.T) {
+	client := &fakeS3Client{}
+	repository, err := New(Config{Bucket: "artifacts", MaxBytes: 1024, MaxCount: 10, MaxTotalBytes: 1024}, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publish := func(path, body string) Artifact {
+		t.Helper()
+		a, err := repository.PublishStream(context.Background(), "workspace-1", "task-1", path, "", strings.NewReader(body), int64(len(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	if a := publish("outputs/report", "v1"); a.ContentType != "application/octet-stream" {
+		t.Fatalf("no extension = %+v", a)
+	}
+	for key, o := range client.stored {
+		o.contentType = "text/x-stale"
+		client.stored[key] = o
+	}
+	if a := publish("outputs/report", "v2"); a.ContentType != "application/octet-stream" {
+		t.Fatalf("changed = %+v", a)
 	}
 }

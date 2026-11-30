@@ -32,6 +32,10 @@ var (
 	sha256Pattern     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
+// declaredTypeKey marks an object whose content type an agent declared, as
+// opposed to one the file extension gave.
+const declaredTypeKey = "declared-type"
+
 var ErrArtifactNotFound = errors.New("artifact_not_found")
 var ErrArtifactQuotaExceeded = errors.New("artifact_quota_exceeded")
 
@@ -137,12 +141,22 @@ func (r *Repository) PublishStream(ctx context.Context, workspaceID, taskID, sou
 	digest := hasher.Sum(nil)
 	hash := hex.EncodeToString(digest)
 	id := deriveArtifactID(normalized, hash)
-	published, err := r.admit(ctx, workspaceID, taskID, id, expectedSize)
+	stored, err := r.stored(ctx, workspaceID, taskID)
+	if err != nil {
+		return Artifact{}, err
+	}
+	published, err := r.admit(stored, id, expectedSize)
 	if err != nil {
 		return Artifact{}, err
 	}
 	name := path.Base(normalized)
 	declared := contentType != ""
+	if !declared {
+		if contentType, err = r.declaredType(ctx, workspaceID, taskID, stored, normalized); err != nil {
+			return Artifact{}, err
+		}
+		declared = contentType != ""
+	}
 	if !declared {
 		contentType = mime.TypeByExtension(path.Ext(name))
 		if contentType == "" {
@@ -157,8 +171,9 @@ func (r *Repository) PublishStream(ctx context.Context, workspaceID, taskID, sou
 		if err != nil || aws.ToInt64(head.ContentLength) != expectedSize || head.Metadata["sha256"] != hash {
 			return Artifact{}, fmt.Errorf("artifact identity collision")
 		}
-		if stored := aws.ToString(head.ContentType); !declared || stored == contentType {
-			contentType = stored
+		current := aws.ToString(head.ContentType)
+		if !declared || (current == contentType && head.Metadata[declaredTypeKey] != "") {
+			contentType = current
 			if head.LastModified != nil {
 				now = head.LastModified.UTC()
 			}
@@ -167,6 +182,13 @@ func (r *Repository) PublishStream(ctx context.Context, workspaceID, taskID, sou
 		}
 	}
 	if write {
+		metadata := map[string]string{
+			"sha256":      hash,
+			"source-path": base64.RawURLEncoding.EncodeToString([]byte(normalized)),
+		}
+		if declared {
+			metadata[declaredTypeKey] = "true"
+		}
 		if _, err := r.client.PutObject(ctx, &s3.PutObjectInput{
 			Bucket:         aws.String(r.cfg.Bucket),
 			Key:            aws.String(key),
@@ -174,10 +196,7 @@ func (r *Repository) PublishStream(ctx context.Context, workspaceID, taskID, sou
 			ContentLength:  aws.Int64(expectedSize),
 			ContentType:    aws.String(contentType),
 			ChecksumSHA256: aws.String(base64.StdEncoding.EncodeToString(digest)),
-			Metadata: map[string]string{
-				"sha256":      hash,
-				"source-path": base64.RawURLEncoding.EncodeToString([]byte(normalized)),
-			},
+			Metadata:       metadata,
 		}); err != nil {
 			return Artifact{}, fmt.Errorf("publish artifact: %w", err)
 		}
@@ -341,28 +360,43 @@ func (r *Repository) Open(ctx context.Context, workspaceID, taskID, artifactID s
 	return item, &verifyingReadCloser{source: object.Body, expectedSize: size, expectedSHA256: hash, hasher: sha256.New()}, nil
 }
 
-// admit is the task's artifact quota, counted from what is stored: true when
-// the artifact is already published. An S3 object appears whole or not at all,
-// so a listed artifact is a complete one.
-func (r *Repository) admit(ctx context.Context, workspaceID, taskID, artifactID string, size int64) (bool, error) {
+type storedArtifact struct {
+	id, name string
+	size     int64
+	modified time.Time
+}
+
+// stored is the task's artifacts as the bucket lists them. An S3 object appears
+// whole or not at all, so a listed artifact is a complete one.
+func (r *Repository) stored(ctx context.Context, workspaceID, taskID string) ([]storedArtifact, error) {
 	prefix := r.artifactPrefix(workspaceID, taskID) + "/"
-	sizes := map[string]int64{}
+	var out []storedArtifact
 	var token *string
 	for {
 		page, err := r.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(r.cfg.Bucket), Prefix: aws.String(prefix), ContinuationToken: token})
 		if err != nil {
-			return false, fmt.Errorf("list artifacts: %w", err)
+			return nil, fmt.Errorf("list artifacts: %w", err)
 		}
 		for _, object := range page.Contents {
 			parts := strings.Split(strings.TrimPrefix(aws.ToString(object.Key), prefix), "/")
 			if len(parts) == 2 && artifactIDPattern.MatchString(parts[0]) && parts[1] != "" {
-				sizes[parts[0]] += aws.ToInt64(object.Size)
+				out = append(out, storedArtifact{id: parts[0], name: parts[1], size: aws.ToInt64(object.Size), modified: aws.ToTime(object.LastModified)})
 			}
 		}
 		if !aws.ToBool(page.IsTruncated) || page.NextContinuationToken == nil {
 			break
 		}
 		token = page.NextContinuationToken
+	}
+	return out, nil
+}
+
+// admit is the task's artifact quota, counted from what is stored: true when
+// the artifact is already published.
+func (r *Repository) admit(stored []storedArtifact, artifactID string, size int64) (bool, error) {
+	sizes := map[string]int64{}
+	for _, a := range stored {
+		sizes[a.id] += a.size
 	}
 	if existing, ok := sizes[artifactID]; ok {
 		if existing != size {
@@ -378,6 +412,36 @@ func (r *Repository) admit(ctx context.Context, workspaceID, taskID, artifactID 
 		return false, fmt.Errorf("%w: artifact count or total bytes would exceed policy", ErrArtifactQuotaExceeded)
 	}
 	return false, nil
+}
+
+// declaredType is the media type last declared for sourcePath in the task, "" when none
+// was: a file changed without a new declaration is still the format its path was declared as.
+func (r *Repository) declaredType(ctx context.Context, workspaceID, taskID string, stored []storedArtifact, sourcePath string) (string, error) {
+	name := path.Base(sourcePath)
+	encoded := base64.RawURLEncoding.EncodeToString([]byte(sourcePath))
+	var versions []storedArtifact
+	for _, a := range stored {
+		if a.name == name {
+			versions = append(versions, a)
+		}
+	}
+	sort.Slice(versions, func(i, j int) bool {
+		if versions[i].modified.Equal(versions[j].modified) {
+			return versions[i].id < versions[j].id
+		}
+		return versions[i].modified.After(versions[j].modified)
+	})
+	for _, a := range versions {
+		key := path.Join(r.artifactPrefix(workspaceID, taskID), a.id, a.name)
+		head, err := r.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(r.cfg.Bucket), Key: aws.String(key)})
+		if err != nil {
+			return "", fmt.Errorf("read artifact metadata: %w", err)
+		}
+		if head.Metadata["source-path"] == encoded && head.Metadata[declaredTypeKey] != "" {
+			return aws.ToString(head.ContentType), nil
+		}
+	}
+	return "", nil
 }
 
 type verifyingReadCloser struct {
