@@ -23,3 +23,12 @@ DO UPDATE SET event_id = EXCLUDED.event_id, removed_at = EXCLUDED.removed_at;
 
 -- name: LatestRemoval :one
 SELECT event_id FROM workspace_member_removals WHERE workspace_id = @workspace_id AND user_id = @user_id;
+
+-- name: KnownUserIDs :many
+SELECT m.user_id FROM workspace_memberships m WHERE m.workspace_id = @workspace_id AND m.user_id = ANY(@ids::text[])
+UNION
+SELECT r.user_id FROM workspace_member_removals r WHERE r.workspace_id = @workspace_id AND r.user_id = ANY(@ids::text[])
+UNION
+SELECT i.invited_by FROM workspace_invitations i WHERE i.workspace_id = @workspace_id AND i.invited_by = ANY(@ids::text[])
+UNION
+SELECT i.accepted_by_user_id::text FROM workspace_invitations i WHERE i.workspace_id = @workspace_id AND i.accepted_by_user_id = ANY(@ids::text[]);

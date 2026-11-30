@@ -1,4 +1,4 @@
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
@@ -32,9 +32,15 @@ const FIELDS = [
 type AddModelSpecProps = {
   providerSpecId: string;
   onAdded: (spec: ModelSpecResponse) => Promise<void> | void;
+  // The provider form must not save while an add is running: the model is not selected yet.
+  onPendingChange?: (pending: boolean) => void;
 };
 
-export default function AddModelSpec({ providerSpecId, onAdded }: AddModelSpecProps) {
+export default function AddModelSpec({
+  providerSpecId,
+  onAdded,
+  onPendingChange,
+}: AddModelSpecProps) {
   const t = useTranslations("ProviderConfigForm");
   const tCommon = useTranslations("Common");
   const [open, setOpen] = useState(false);
@@ -50,6 +56,10 @@ export default function AddModelSpec({ providerSpecId, onAdded }: AddModelSpecPr
     defaultValues: EMPTY,
     mode: "onChange",
   });
+
+  useEffect(() => {
+    onPendingChange?.(pending);
+  }, [pending, onPendingChange]);
 
   if (!open) {
     return (

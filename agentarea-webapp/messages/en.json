@@ -1578,6 +1578,7 @@
     "addModel": "Add model",
     "addingModel": "Adding...",
     "failedToAddModel": "Failed to add the model",
+    "modelStillAdding": "A model is still being added. Save once it appears in the list.",
     "manualModelName": "Model ID",
     "manualModelNameInvalid": "Enter the model ID the provider expects",
     "manualContextWindow": "Context window, tokens",

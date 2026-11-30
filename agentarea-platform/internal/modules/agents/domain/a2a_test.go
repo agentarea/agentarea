@@ -201,7 +201,7 @@ func TestA2ATask(t *testing.T) {
 	row := A2ATaskRow{ID: "t1", Status: "completed", Result: a2aDecode(t, `{"response":"  ","text":"Done"}`),
 		Metadata: a2aDecode(t, `{"a2a_context_id":"c1","n":3}`).(A2AJSON), UpdatedAt: &at}
 	want := `{"id":"t1","contextId":"c1","status":{"state":"TASK_STATE_COMPLETED","message":{"messageId":"t1-status","role":"ROLE_AGENT","parts":[{"text":"Done"}]},"timestamp":"2026-01-02T03:04:05.120Z"},` +
-		`"artifacts":[{"artifactId":"t1","name":"agent-response","parts":[{"text":"Done"}]}],"metadata":{"a2a_context_id":"c1","n":3.0}}`
+		`"artifacts":[{"artifactId":"t1","name":"agent-response","parts":[{"text":"Done"}]}],"metadata":{"a2a_context_id":"c1"}}`
 	if got := a2aRender(t, A2ATask(row, at)); got != want {
 		t.Errorf("\n got %s\nwant %s", got, want)
 	}
@@ -211,6 +211,21 @@ func TestA2ATask(t *testing.T) {
 	}
 	failed := A2ATaskRow{ID: "t3", Status: "blocked", ErrorMessage: ptrTo("boom")}
 	if got := a2aRender(t, A2ATask(failed, at)); !strings.Contains(got, `"state":"TASK_STATE_FAILED","message":{"messageId":"t3-status","role":"ROLE_AGENT","parts":[{"text":"boom"}]}`) {
+		t.Error(got)
+	}
+}
+
+func TestA2ATaskShowsOnlyPublicMetadata(t *testing.T) {
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	md := a2aDecode(t, `{"source":"a2a","a2a_context_id":"c1","governance_snapshot":{"monthly_cap":"100"},`+
+		`"security_context":{"user_id":"u1"},"client_metadata":{"client_ip":"10.0.0.1"},"monitoring":{"task_source":"a2a_protocol"},`+
+		`"auth_method":"agent_key","a2a_agent_key_id":"k1","a2a_request_id":7,"target_agent_name":"x","topic":"mine"}`).(A2AJSON)
+	got := a2aRender(t, A2ATask(A2ATaskRow{ID: "t1", Status: "working", Metadata: md, UpdatedAt: &at}, at))
+	if !strings.HasSuffix(got, `"metadata":{"source":"a2a","a2a_context_id":"c1"}}`) {
+		t.Error(got)
+	}
+	got = a2aRender(t, A2ATask(A2ATaskRow{ID: "t2", Status: "working", Metadata: A2AJSON{{Key: "monitoring", Value: A2AJSON{}}}, UpdatedAt: &at}, at))
+	if strings.Contains(got, "metadata") {
 		t.Error(got)
 	}
 }

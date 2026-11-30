@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -259,5 +260,39 @@ func TestExternalIdentitiesLiveOnly(t *testing.T) {
 	}
 	if ids, err := st.LinkedExternalIDs(ctx, pool, user, "slack"); err != nil || len(ids) != 0 {
 		t.Fatalf("another provider's ids %v %v", ids, err)
+	}
+}
+
+func TestKnownUserIDs(t *testing.T) {
+	ctx := context.Background()
+	pool := openPool(t)
+	var st Store
+	s := newWorkspace(t, pool, "owner")
+	other := newWorkspace(t, pool, "owner")
+	ws := s.Workspace().ID()
+	at := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
+	if err := st.AddMembership(ctx, pool, ws, "member", at); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddMembership(ctx, pool, other.Workspace().ID(), "elsewhere", at); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordRemoval(ctx, s, "removed", uuid.NewString(), at); err != nil {
+		t.Fatal(err)
+	}
+	inv, err := st.InsertInvitation(ctx, s, uuid.New(), nil, uuid.NewString(), "inviter", at.Add(time.Hour), at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MarkAccepted(ctx, pool, uuid.MustParse(inv.ID), "joined", at, at); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.KnownUserIDs(ctx, pool, ws, []string{"member", "removed", "inviter", "joined", "elsewhere", "stranger"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(got)
+	if want := []string{"inviter", "joined", "member", "removed"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
 	}
 }

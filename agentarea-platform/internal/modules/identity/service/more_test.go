@@ -681,17 +681,25 @@ func TestSyncWritesMembersAndOwner(t *testing.T) {
 
 func TestResolvePrincipals(t *testing.T) {
 	ws := uuid.NewString()
-	svc, _, _ := setup("")
+	svc, st, _ := setup("")
+	st.workspaces[ws] = domain.Workspace{ID: ws, OwnerUserID: "owner"}
+	st.rows = []domain.MembershipRow{{UserID: "u1"}}
+	st.known = []string{"former"}
 	agent := uuid.NewString()
 	svc.d.Agents = agentNames{agent: "Bot"}
-	svc.d.Directory = directory{"u1": {UserID: "u1", Email: ptr("u1@x.co"), DisplayName: ptr("U One")}}
+	svc.d.Directory = directory{
+		"u1":       {UserID: "u1", Email: ptr("u1@x.co"), DisplayName: ptr("U One")},
+		"owner":    {UserID: "owner", Email: ptr("owner@x.co")},
+		"former":   {UserID: "former", DisplayName: ptr("Left")},
+		"stranger": {UserID: "stranger", Email: ptr("stranger@x.co"), DisplayName: ptr("Not Here")},
+	}
 	c := caller(t, "me", ws)
 	c.Email = "me@x.co"
-	got, err := svc.ResolvePrincipals(context.Background(), c, []string{"system", "", agent, "u1", "ghost", "me", "u1"})
+	got, err := svc.ResolvePrincipals(context.Background(), c, []string{"system", "", agent, "u1", "ghost", "stranger", "owner", "former", "me", "u1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"system:platform", agent + ":agent", "u1:user", "me:user"}
+	want := []string{"system:platform", agent + ":agent", "u1:user", "owner:user", "former:user", "me:user"}
 	var have []string
 	for _, p := range got {
 		have = append(have, p.ID+":"+p.Type)
@@ -704,8 +712,11 @@ func TestResolvePrincipals(t *testing.T) {
 		many = append(many, uuid.NewString())
 	}
 	svc.d.Directory = everyone{}
-	got, _ = svc.ResolvePrincipals(context.Background(), c, many)
-	if len(got) != MaxPrincipalIDs {
+	if got, _ = svc.ResolvePrincipals(context.Background(), c, many); len(got) != 0 {
+		t.Fatalf("resolved %d users unknown to the workspace", len(got))
+	}
+	st.known = many
+	if got, _ = svc.ResolvePrincipals(context.Background(), c, many); len(got) != MaxPrincipalIDs {
 		t.Fatalf("resolved %d", len(got))
 	}
 }

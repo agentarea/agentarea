@@ -50,6 +50,41 @@ func (q *Queries) InsertMembership(ctx context.Context, arg InsertMembershipPara
 	return err
 }
 
+const knownUserIDs = `-- name: KnownUserIDs :many
+SELECT m.user_id FROM workspace_memberships m WHERE m.workspace_id = $1 AND m.user_id = ANY($2::text[])
+UNION
+SELECT r.user_id FROM workspace_member_removals r WHERE r.workspace_id = $1 AND r.user_id = ANY($2::text[])
+UNION
+SELECT i.invited_by FROM workspace_invitations i WHERE i.workspace_id = $1 AND i.invited_by = ANY($2::text[])
+UNION
+SELECT i.accepted_by_user_id::text FROM workspace_invitations i WHERE i.workspace_id = $1 AND i.accepted_by_user_id = ANY($2::text[])
+`
+
+type KnownUserIDsParams struct {
+	WorkspaceID string
+	Ids         []string
+}
+
+func (q *Queries) KnownUserIDs(ctx context.Context, arg KnownUserIDsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, knownUserIDs, arg.WorkspaceID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const latestRemoval = `-- name: LatestRemoval :one
 SELECT event_id FROM workspace_member_removals WHERE workspace_id = $1 AND user_id = $2
 `

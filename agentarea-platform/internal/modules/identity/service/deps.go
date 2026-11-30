@@ -39,6 +39,8 @@ type Store interface {
 	RevokeInvitation(ctx context.Context, s db.Session, id uuid.UUID, now time.Time) error
 	ListMemberships(ctx context.Context, q db.Querier, workspaceID string) ([]domain.MembershipRow, error)
 	MembershipUserIDs(ctx context.Context, q db.Querier, workspaceID string) ([]string, error)
+	// KnownUserIDs are those of ids the workspace knows: a membership row, a recorded removal, an invitation sent or accepted.
+	KnownUserIDs(ctx context.Context, q db.Querier, workspaceID string, ids []string) ([]string, error)
 	AddMembership(ctx context.Context, q db.Querier, workspaceID, userID string, now time.Time) error
 	EndMembership(ctx context.Context, s db.Session, userID string, emails []string, address func(string) string, now time.Time) error
 	RecordRemoval(ctx context.Context, s db.Session, userID, eventID string, at time.Time) error

@@ -97,6 +97,7 @@ export default function ProviderConfigForm({
   const searchParams = useSearchParams();
   const { canAdminister } = useViewerCapabilities();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [addingModel, setAddingModel] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(() =>
@@ -563,6 +564,11 @@ export default function ProviderConfigForm({
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        // The pages' own save buttons submit this form too, so the guard lives here.
+        if (addingModel) {
+          setError(t("modelStillAdding"));
+          return;
+        }
         handleSubmit(onSubmit)(e);
       }}
       className={cn("form-content", className)}
@@ -646,6 +652,7 @@ export default function ProviderConfigForm({
               apiKey={watchedApiKey ?? undefined}
               endpointUrl={watchedEndpointUrl ?? undefined}
               onModelsDiscovered={() => loadData({ silent: true })}
+              onAddPendingChange={setAddingModel}
             />
           )}
         </div>
@@ -667,7 +674,7 @@ export default function ProviderConfigForm({
           </Button>
           <Button
             type="submit"
-            disabled={isSubmitting || !isValid}
+            disabled={isSubmitting || !isValid || addingModel}
             onClick={(e) => {
               e.stopPropagation();
             }}
