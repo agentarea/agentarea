@@ -319,3 +319,27 @@ func TestListPagesTenantRowsThenTheCatalogTheyDoNotInstantiate(t *testing.T) {
 		t.Fatalf("nothing readable: %+v total %d", got, total)
 	}
 }
+
+// A secret default a hand-made spec stored before it was refused is never read back.
+func TestMCPSpecNeverReturnsASecretDefault(t *testing.T) {
+	ctx, ws := context.Background(), testWS(t)
+	f := newFakeMCPSpecs()
+	id := uuid.New()
+	f.own[id] = api.MCPSpec{ID: id.String(), WorkspaceID: "ws1", EnvSchema: []any{
+		map[string]any{"name": "API_KEY", "isSecret": true, "default": "hunter2"},
+		map[string]any{"name": "REGION", "default": "eu"},
+	}}
+	got, ok, err := mcpSpecs(f).Get(ctx, ws, id.String(), api.MCPSpecGet{})
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if _, has := got.EnvSchema[0].(map[string]any)["default"]; has {
+		t.Fatalf("secret default returned: %v", got.EnvSchema)
+	}
+	if got.EnvSchema[1].(map[string]any)["default"] != "eu" {
+		t.Fatalf("a plain default was dropped: %v", got.EnvSchema)
+	}
+	if _, has := f.own[id].EnvSchema[0].(map[string]any)["default"]; !has {
+		t.Fatal("the stored row was changed in place")
+	}
+}

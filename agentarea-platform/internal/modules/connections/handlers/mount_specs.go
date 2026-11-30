@@ -184,7 +184,7 @@ func specUpdateBody(v any, in *input, errs *[]httpx.FieldError) any {
 		}
 	}
 	if notNull("env_schema") {
-		if l, good := f.dictList("env_schema"); good {
+		if l, good := f.envSchema("env_schema"); good {
 			p.EnvSchema, p.Set["env_schema"] = l, true
 		}
 	}

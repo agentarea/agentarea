@@ -89,7 +89,7 @@ func (s *Service) NeedsConnecting(ctx context.Context, c authn.Caller, inst doma
 		}
 	}
 	if len(required) > 0 {
-		values, err := s.instanceSecrets(ctx, inst, required)
+		values, err := s.instanceSecrets(ctx, domain.ReadForPlatformToolset, inst, required)
 		if err != nil {
 			return false, err
 		}
@@ -103,7 +103,7 @@ func (s *Service) NeedsConnecting(ctx context.Context, c authn.Caller, inst doma
 	if !probe && !recorded || v.Status == domain.VerifyInProgress || inst.Transport != domain.TransportURL {
 		return false, nil
 	}
-	values, err := s.instanceSecrets(ctx, inst, inst.EnvVars())
+	values, err := s.instanceSecrets(ctx, domain.ReadForPlatformToolset, inst, inst.EnvVars())
 	if err != nil {
 		return false, err
 	}

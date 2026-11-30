@@ -15,6 +15,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
@@ -223,7 +224,7 @@ func (r *Runtime) URLHeaders(ctx context.Context, t gateway.Target) (map[string]
 	if t.URL == nil {
 		return nil, fmt.Errorf("instance %s is not a url instance", t.InstanceID)
 	}
-	return r.resolveSecrets(ctx, t.WorkspaceID, t.InstanceID, t.URL.Headers, t.URL.EnvVars)
+	return r.resolveSecrets(ctx, domain.ReadForURLInstanceCall, t.WorkspaceID, t.InstanceID, t.URL.Headers, t.URL.EnvVars)
 }
 
 // Retire stops the instance's workload (DELETE /mcp/{id}). service callers
