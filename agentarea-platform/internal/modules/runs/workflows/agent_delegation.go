@@ -311,6 +311,11 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 			"parent_agent_id": r.principal.AgentID, "parent_task_id": r.taskID, workspaceTaskKey: r.filesTask(),
 		},
 	}
+	for _, k := range []string{"end_user_id", "app_metadata"} {
+		if v, ok := r.metadata[k]; ok {
+			child.WorkflowMetadata[k] = v
+		}
+	}
 	if created.RunnerClientID != "" {
 		child.WorkflowMetadata[runnerClientKey] = created.RunnerClientID // pragma: allowlist secret
 		*onRunner = true

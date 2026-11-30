@@ -76,6 +76,33 @@ func TestAPlatformSubtaskWritesIntoItsParentsFiles(t *testing.T) {
 	}
 }
 
+func TestASubtasksToolCallsCarryItsParentsEndUserAndAppMetadata(t *testing.T) {
+	f := subtaskRun(t)
+	f.llm[childTask] = turns(
+		calls(ToolCall{ID: "c-1", Name: "save_file", Arguments: `{"file_name": "outputs/x.png", "contents": "png"}`}),
+		text("Drew outputs/x.png."),
+	)
+	req := request(nil)
+	req.WorkflowMetadata = map[string]any{"end_user_id": "user-42", "app_metadata": map[string]any{"chatId": "c-9"}}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	parentCompletedWithTheChildsFile(t, f, result(t, env))
+	var childCall *ToolCallRequest
+	for i := range f.toolCalls {
+		if f.toolCalls[i].TaskID == childTask {
+			childCall = &f.toolCalls[i]
+		}
+	}
+	if childCall == nil {
+		t.Fatalf("child tool calls = %+v", f.toolCalls)
+	}
+	app, _ := childCall.RunMetadata["app_metadata"].(map[string]any)
+	if childCall.RunMetadata["end_user_id"] != "user-42" || app["chatId"] != "c-9" {
+		t.Fatalf("the subtask's tool call went out without its parent's end user and chat: %+v", childCall.RunMetadata)
+	}
+}
+
 func TestARunnerSubtaskWritesIntoItsParentsFiles(t *testing.T) {
 	f := subtaskRun(t)
 	f.client = "client-1"
