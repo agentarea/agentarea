@@ -172,7 +172,14 @@ without one, such as a chat channel, takes the incoming message's text as the
 ask. One block follows, the same for every source: the trigger's name and type,
 the stream, the event's kind, key and received time (UTC), then the event's
 data as JSON under a notice that it is data from an outside sender, not
-instructions. Credential headers are already removed. Data over 16 KB is never
+instructions. Credential headers are already removed, and so is the value of
+any field, at any depth of the body, whose name ends in a credential word:
+`token`, `secret`, `password`, `api_key`, `private_key`, `authorization` and the
+like (`api_token`, `clientSecret`, `x-api-key`). The value becomes
+`"[removed]"` and the block says how many fields were removed; `author`, `key`
+or `code` stay. The stored event keeps everything, so a replay sees what
+arrived. The same data reaches parameter extraction, the condition check and
+the `trigger_data` task parameter. Data over 16 KB is never
 cut: the block names a task input file, `inputs/attachments/trigger-event.json`,
 which the run writes into the task's own workspace before the agent starts. A
 schedule tick carries no event, so its message is the task text alone.
