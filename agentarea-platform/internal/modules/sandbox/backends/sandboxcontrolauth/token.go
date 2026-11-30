@@ -9,17 +9,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 )
 
 const (
-	SecretEnv        = "AGENTAREA_SANDBOX_CONTROL_SECRET"
-	ScopeCreate      = "execution.create"
-	ScopeRead        = "execution.read"
-	ScopeCancel      = "execution.cancel"
-	DefaultTokenTTL  = 5 * time.Minute
-	minimumSecretLen = 32
+	SecretEnv   = "AGENTAREA_SANDBOX_CONTROL_SECRET"
+	ScopeCreate = "execution.create"
+	ScopeRead   = "execution.read"
+	ScopeCancel = "execution.cancel"
+	// The file plane's scopes, signed with AGENTAREA_SANDBOX_FILE_SECRET.
+	ScopeFilesRead      = "files.read"
+	ScopeFilesWrite     = "files.write"
+	ScopeArtifactsRead  = "artifacts.read"
+	ScopeArtifactsWrite = "artifacts.write"
+	DefaultTokenTTL     = 5 * time.Minute
+	minimumSecretLen    = 32
 )
 
 type Identity struct {
@@ -44,9 +50,16 @@ func BodySHA256(body []byte) string {
 	return hex.EncodeToString(digest[:])
 }
 
+// RequestSHA256 is the digest a file-plane token binds: the method, the
+// query and the body. A streamed body is signed as empty; its query carries
+// what binds it (size and sha256 for file content).
+func RequestSHA256(method string, query url.Values, body []byte) string {
+	return BodySHA256([]byte(method + "\n" + query.Encode() + "\n" + BodySHA256(body)))
+}
+
 func Verify(token string, secret []byte, scope string, identity Identity, bodySHA256 string, now time.Time) error {
 	if len(secret) < minimumSecretLen {
-		return fmt.Errorf("%s must contain at least %d bytes", SecretEnv, minimumSecretLen)
+		return fmt.Errorf("sandbox auth secret must contain at least %d bytes", minimumSecretLen)
 	}
 	if err := validateExpected(scope, identity, bodySHA256); err != nil {
 		return err
@@ -81,8 +94,6 @@ func Verify(token string, secret []byte, scope string, identity Identity, bodySH
 	return nil
 }
 
-// Sign exists for compatibility tests and non-Python control-plane clients.
-// Production Python callers use the same documented claims/HMAC contract.
 func Sign(secret []byte, scope string, identity Identity, bodySHA256 string, now time.Time, ttl time.Duration, nonce string) (string, error) {
 	if len(secret) < minimumSecretLen {
 		return "", errors.New("sandbox control secret must contain at least 32 bytes")
@@ -123,11 +134,15 @@ func BearerToken(header string) (string, error) {
 }
 
 func validateExpected(scope string, identity Identity, bodySHA256 string) error {
-	if scope != ScopeCreate && scope != ScopeRead && scope != ScopeCancel {
+	var execution bool
+	switch scope {
+	case ScopeRead, ScopeCancel:
+		execution = true
+	case ScopeCreate, ScopeFilesRead, ScopeFilesWrite, ScopeArtifactsRead, ScopeArtifactsWrite:
+	default:
 		return fmt.Errorf("unsupported sandbox control scope %q", scope)
 	}
-	if identity.WorkspaceID == "" || identity.TaskID == "" || (scope != ScopeCreate && identity.ExecutionID == "") ||
-		(scope == ScopeCreate && identity.ExecutionID != "") {
+	if identity.WorkspaceID == "" || identity.TaskID == "" || execution != (identity.ExecutionID != "") {
 		return errors.New("sandbox control identity is incomplete")
 	}
 	if len(bodySHA256) != sha256.Size*2 {

@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
 )
 
 var errNoManagerClient = errors.New("the sandbox manager is unreachable: no outbound clients were given")
@@ -40,11 +42,14 @@ func publishedSecret(v string) bool {
 }
 
 // ValidateSecrets is SandboxSettings' validator: FILE and CONTROL may not
-// be a value published in the repository.
+// be a value published in the repository, and sign with at least 32 bytes.
 func ValidateSecrets(m Manager) error {
 	for _, s := range []struct{ name, v string }{{"FILE_SECRET", m.FileSecret}, {"CONTROL_SECRET", m.ControlSecret}} {
 		if s.v != "" && publishedSecret(s.v) {
 			return fmt.Errorf("%s is set to a value published in the AgentArea repository; generate a new one (scripts/gen-dev-secrets.sh rotates it) and restart", s.name)
+		}
+		if s.v != "" && len(s.v) < 32 {
+			return fmt.Errorf("AGENTAREA_SANDBOX_%s must contain at least 32 bytes", s.name)
 		}
 	}
 	return nil
@@ -155,6 +160,24 @@ func (s *Service) call(ctx context.Context, method, rawURL string, h http.Header
 		return managerResponse{}, err
 	}
 	return managerResponse{Status: resp.StatusCode, Header: resp.Header, Body: raw}, nil
+}
+
+// fileAuth signs one file-plane request: scope, workspace and task, over its
+// method, query and body (nil for a streamed body).
+func (s *Service) fileAuth(scope, workspaceID, taskID, method string, q url.Values, body []byte) (http.Header, error) {
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return nil, err
+	}
+	token, err := sandboxcontrolauth.Sign([]byte(s.d.Manager.FileSecret), scope,
+		sandboxcontrolauth.Identity{WorkspaceID: workspaceID, TaskID: taskID},
+		sandboxcontrolauth.RequestSHA256(method, q, body), s.d.Now(), sandboxcontrolauth.DefaultTokenTTL, hex.EncodeToString(nonce[:]))
+	if err != nil {
+		return nil, fmt.Errorf("sign sandbox file request: %w", err)
+	}
+	h := http.Header{}
+	h.Set("Authorization", "Bearer "+token)
+	return h, nil
 }
 
 func bearer(secret string) http.Header {

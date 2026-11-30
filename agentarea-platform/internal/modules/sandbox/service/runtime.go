@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/domain"
 )
 
@@ -48,7 +49,10 @@ func (r runtime) PutFile(ctx context.Context, workspaceID, taskID, p string, dat
 		"workspace_id": {workspaceID}, "task_id": {taskID}, "path": {p},
 		"size": {itoa(int64(len(data)))}, "sha256": {hex.EncodeToString(sum[:])}, "mode": {"600"},
 	}
-	h := bearer(r.s.d.Manager.FileSecret)
+	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesWrite, workspaceID, taskID, http.MethodPut, q, nil)
+	if err != nil {
+		return api.StoredFile{}, err
+	}
 	h.Set("Content-Type", "application/octet-stream")
 	resp, err := r.s.call(ctx, http.MethodPut, r.s.managerURL("/sandbox/file-content", q), h, data, fileTimeout)
 	if err != nil {
@@ -76,7 +80,11 @@ func (r runtime) ReadFile(ctx context.Context, workspaceID, taskID, p string) ([
 		return nil, "", err
 	}
 	q := url.Values{"workspace_id": {workspaceID}, "task_id": {taskID}, "path": {p}}
-	resp, err := r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/file-content", q), bearer(r.s.d.Manager.FileSecret), nil, fileTimeout)
+	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	resp, err := r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/file-content", q), h, nil, fileTimeout)
 	if err != nil {
 		return nil, "", err
 	}
@@ -94,7 +102,11 @@ func (r runtime) ListFiles(ctx context.Context, workspaceID, taskID, prefix stri
 		return nil, err
 	}
 	q := url.Values{"workspace_id": {workspaceID}, "task_id": {taskID}, "list": {prefix}}
-	resp, err := r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/files", q), bearer(r.s.d.Manager.FileSecret), nil, fileTimeout)
+	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/files", q), h, nil, fileTimeout)
 	if err != nil {
 		return nil, err
 	}

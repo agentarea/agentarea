@@ -21,7 +21,7 @@ import (
 const (
 	taskID  = "task-1"
 	control = "0123456789abcdef0123456789abcdef-control"
-	fileKey = "file-secret-for-tests"
+	fileKey = "0123456789abcdef0123456789abcdef-file"
 )
 
 func TestTaskWorkspacePutGetImport(t *testing.T) {
@@ -251,7 +251,7 @@ func TestBashCancelsAbandonedExecution(t *testing.T) {
 
 func TestValidateArtifacts(t *testing.T) {
 	m := &manager{handler: func(w http.ResponseWriter, r *http.Request) bool {
-		if r.Header.Get("Authorization") != "Bearer "+fileKey {
+		if !fileAuthorized(r) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return true
 		}
@@ -457,8 +457,11 @@ func TestRuntimeManifest(t *testing.T) {
 }
 
 func TestValidateSecretsRefusesPublished(t *testing.T) {
-	if err := ValidateSecrets(Manager{FileSecret: "fresh"}); err != nil {
+	if err := ValidateSecrets(Manager{FileSecret: fileKey}); err != nil {
 		t.Fatal(err)
+	}
+	if err := ValidateSecrets(Manager{FileSecret: "fresh"}); err == nil {
+		t.Fatal("a file secret under 32 bytes accepted")
 	}
 	if err := ValidateSecrets(Manager{ControlSecret: "agentarea-dev-sandbox-control-secret-change-me"}); err == nil {
 		t.Fatal("published control secret accepted")

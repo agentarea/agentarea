@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/domain"
 )
 
@@ -86,7 +87,10 @@ func (r runtime) ValidateArtifacts(ctx context.Context, workspaceID, taskID stri
 		if err != nil {
 			return api.ArtifactValidation{}, err
 		}
-		h := bearer(m.FileSecret)
+		h, err := r.s.fileAuth(sandboxcontrolauth.ScopeArtifactsWrite, workspaceID, taskID, http.MethodPost, nil, body)
+		if err != nil {
+			return api.ArtifactValidation{}, err
+		}
 		h.Set("Content-Type", "application/json")
 		resp, err := r.s.call(ctx, http.MethodPost, r.s.managerURL("/sandbox/artifacts", nil), h, body, 60*time.Second)
 		if err != nil {
@@ -145,7 +149,11 @@ func delivered(p string) bool {
 
 func (r runtime) deliveredInSandbox(ctx context.Context, workspaceID, taskID string) ([]string, *api.ArtifactValidation) {
 	q := url.Values{"workspace_id": {workspaceID}, "task_id": {taskID}, "list": {""}, "ensure": {"false"}}
-	resp, err := r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/files", q), bearer(r.s.d.Manager.FileSecret), nil, 60*time.Second)
+	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
+	var resp managerResponse
+	if err == nil {
+		resp, err = r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/files", q), h, nil, 60*time.Second)
+	}
 	if err != nil {
 		r.s.d.Log.WarnContext(ctx, "sandbox outputs could not be listed", "error", err)
 		v := storeUnavailable("sandbox outputs could not be listed")
@@ -191,7 +199,12 @@ type publishedArtifact struct {
 // publishedArtifacts is the newest published file of the task at each path: what a declared
 // path the sandbox does not hold (gone, or never there: a runner's, a delegate's) is.
 func (r runtime) publishedArtifacts(ctx context.Context, workspaceID, taskID string) (map[string]publishedArtifact, *api.ArtifactValidation) {
-	resp, err := r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/artifacts", taskQuery(workspaceID, taskID)), bearer(r.s.d.Manager.FileSecret), nil, 60*time.Second)
+	q := taskQuery(workspaceID, taskID)
+	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeArtifactsRead, workspaceID, taskID, http.MethodGet, q, nil)
+	var resp managerResponse
+	if err == nil {
+		resp, err = r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/artifacts", q), h, nil, 60*time.Second)
+	}
 	if err != nil {
 		r.s.d.Log.WarnContext(ctx, "published artifacts could not be listed", "error", err)
 		v := storeUnavailable("published artifacts could not be listed")

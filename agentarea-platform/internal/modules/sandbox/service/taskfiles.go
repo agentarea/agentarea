@@ -16,6 +16,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/domain"
 )
 
@@ -89,7 +90,11 @@ func (t taskFiles) PublishArtifact(ctx context.Context, workspaceID, taskID, p s
 	}
 	q := taskQuery(workspaceID, taskID)
 	q.Set("path", p)
-	resp, err := t.s.call(ctx, http.MethodPut, t.s.managerURL("/sandbox/artifacts", q), bearer(secret), body, fileTimeout)
+	h, err := t.s.fileAuth(sandboxcontrolauth.ScopeArtifactsWrite, workspaceID, taskID, http.MethodPut, q, nil)
+	if err != nil {
+		return api.TaskArtifact{}, err
+	}
+	resp, err := t.s.call(ctx, http.MethodPut, t.s.managerURL("/sandbox/artifacts", q), h, body, fileTimeout)
 	if err != nil {
 		if ctx.Err() != nil {
 			return api.TaskArtifact{}, ctx.Err()
@@ -125,8 +130,16 @@ func (t taskFiles) open(ctx context.Context, p string, q url.Values, idle time.D
 	if err == nil && t.s.http == nil {
 		err = errNoManagerClient
 	}
+	scope := sandboxcontrolauth.ScopeFilesRead
+	if strings.HasPrefix(p, "/sandbox/artifacts") {
+		scope = sandboxcontrolauth.ScopeArtifactsRead
+	}
+	var auth http.Header
 	if err == nil {
-		req.Header.Set("Authorization", "Bearer "+secret)
+		auth, err = t.s.fileAuth(scope, q.Get("workspace_id"), q.Get("task_id"), http.MethodGet, q, nil)
+	}
+	if err == nil {
+		req.Header.Set("Authorization", auth.Get("Authorization"))
 		client := *t.s.http
 		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 		var resp *http.Response
