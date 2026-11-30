@@ -19,3 +19,8 @@ ORDER BY created_at;
 
 -- name: SetWorkspaceLogo :exec
 UPDATE workspaces SET logo_key = @logo_key, updated_at = @now WHERE id = @id;
+
+-- name: JoinedWorkspaceOwners :many
+SELECT w.id, w.owner_user_id FROM workspaces w
+WHERE EXISTS (SELECT 1 FROM workspace_invitations i WHERE i.workspace_id = w.id AND i.accepted_by_user_id IS NOT NULL)
+ORDER BY w.id;

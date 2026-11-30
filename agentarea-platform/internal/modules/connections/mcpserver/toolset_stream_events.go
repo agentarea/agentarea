@@ -59,5 +59,24 @@ func streamEventTools(e streamsapi.PlatformStreamEvents) map[string]toolDef {
 			}
 			return e.Read(ctx, c, in.Stream, in.AfterSequence, limit, since)
 		}},
+		"monitor": {title: "Monitor a stream", effect: effectWrite, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+			in, err := decodeArgs[struct {
+				Stream      string         `json:"stream"`
+				EventFilter map[string]any `json:"event_filter"`
+			}](args)
+			if err != nil {
+				return nil, err
+			}
+			return e.Monitor(ctx, c, in.Stream, in.EventFilter)
+		}},
+		"stop_monitor": {title: "Stop monitoring a stream", effect: effectWrite, idempotent: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+			in, err := decodeArgs[struct {
+				MonitorID string `json:"monitor_id"`
+			}](args)
+			if err != nil {
+				return nil, err
+			}
+			return e.StopMonitor(ctx, c, in.MonitorID)
+		}},
 	}
 }

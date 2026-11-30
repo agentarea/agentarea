@@ -131,8 +131,9 @@ func (d coreDeps) secretCatalog(audit ksecrets.Auditor, ws kscope.Workspace, act
 func buildModules(e *edge, d coreDeps) *moduleSet {
 	m := &moduleSet{edge: e}
 	var artifacts, harness kblob.Store
+	var fileStoreHost string
 	if d.Blob != nil {
-		artifacts, harness = d.Blob.Artifacts(), d.Blob.Default()
+		artifacts, harness, fileStoreHost = d.Blob.Artifacts(), d.Blob.Default(), d.Blob.PublicHost()
 	}
 	m.agents = agents.New(func() agents.Deps {
 		ad := agents.Deps{DB: d.DB, Graph: d.Graph, Config: d.Agents, Workspace: e.Workspace, Principal: e.Principal, Admin: e.Admin, Log: d.Log}
@@ -200,7 +201,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		OnWorkspaceCreated: m.governance.ProvisionDefaults, Directory: d.Directory, Audit: m.governance.Audit(),
 		Resources: explorerResources{lookup: m.agents.Lookup(), inventory: m.agents.Inventory(), mcp: lateMCPInventory{m: m}},
 		Workspace: e.Workspace, Principal: e.Principal, Admin: e.Admin, Log: d.Log,
-		Mailer: d.Mailer, AppURL: d.AppURL,
+		Mailer: d.Mailer, AppURL: d.AppURL, Work: lateMemberWork{m: m},
 	}
 	if artifacts != nil {
 		id.Logos = artifacts
@@ -248,7 +249,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		return err
 	})
 	m.runner = runs.NewRunnerSurface(runs.RunnerDeps{DB: d.DB, Gate: e.gate, Clients: m.agents.RunnerClients(), Slugs: m.identity.WorkspaceSlugs(),
-		Broker: d.Broker, Redis: d.Redis, Files: harness, Artifacts: m.sandbox.TaskFiles(), Store: m.sandbox.Runtime(), Workers: d.Durable, Tokens: d.TurnTokens, Live: d.LiveTurns, Log: d.Log})
+		Broker: d.Broker, Redis: d.Redis, Files: harness, Artifacts: m.sandbox.TaskFiles(), Store: m.sandbox.TaskWorkspace(), FileStoreHost: fileStoreHost, Workers: d.Durable, Tokens: d.TurnTokens, Live: d.LiveTurns, Log: d.Log})
 	m.streamsDeps = streamsDeps(e, d, m)
 	m.streams = streams.New(m.streamsDeps)
 	m.catalog.UseBundles(catalogBundles(d, m))
@@ -299,7 +300,7 @@ func streamsDeps(e *edge, d coreDeps, m *moduleSet) streams.Deps {
 			return d.secretCatalog(nil, ws, actor)
 		},
 		Out: d.Outbound, APIURL: d.APIURL, WebhookURL: p.WebhookURL, Settings: p.Settings, Processors: processorRunner{p: m.sandbox.Processors()},
-		Links: m.identity.MessengerLinks(), Owners: m.identity.WorkspaceOwners(), AppURL: d.AppURL,
+		Links: m.identity.MessengerLinks(), Owners: m.identity.WorkspaceOwners(), Members: m.identity.Memberships(), AppURL: d.AppURL,
 		MCPEventSources: mcpEventSources{s: m.connections.MCPEventSources()}, TaskFiles: m.sandbox.TaskFiles(),
 		Slugs:      m.identity.WorkspaceSlugs(),
 		ModelKinds: m.models.ModelKinds(), Models: lateOneShotModels{m: m}, AgentModels: agentModels{d: m.agents.Definitions()}}
@@ -336,7 +337,8 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		ToolCosts: m.connections.ToolCosts(),
 		Agents:    m.agents.Definitions(), CatalogAgents: m.agents.CatalogRuns(), Resolver: m.models.Resolver(), Models: m.models.Caller(),
 		Describer: m.models.Describer(), Decider: m.models.Decider(), Media: m.models.Media(), VideoJobs: m.models.VideoJobs(),
-		Runtime: m.sandbox.Runtime(), Workspace: m.sandbox.TaskWorkspace(),
+		ModelNames: m.models.ModelKinds(),
+		Runtime:    m.sandbox.Runtime(), Workspace: m.sandbox.TaskWorkspace(),
 		Tools: map[string]runsservice.ToolCaller{
 			"mcp":          mcpCaller{t: m.connections.MCPTools()},
 			"openapi":      openAPICaller{t: m.connections.OpenAPITools()},

@@ -192,11 +192,6 @@ global:
     existingSecret: ""
     accessKeyKey: "access-key-id"
     secretKeyKey: "secret-access-key"
-    # Who enforces If-Match / If-None-Match on MCP app storage writes: "native"
-    # (the store: AWS S3, MinIO, RustFS) or "emulated" (mcp-manager, under a
-    # per-object lock) for an S3-compatible store without conditional writes.
-    # Emulated is safe only with a single mcp-manager replica.
-    conditionalWrites: "native"
     # Client-reachable endpoint used to sign presigned URLs for browser-direct
     # uploads/downloads. Leave empty to fall back to the internal endpoint
     # (works only when the object store is itself reachable from the browser,

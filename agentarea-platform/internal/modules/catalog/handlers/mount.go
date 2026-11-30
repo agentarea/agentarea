@@ -45,7 +45,7 @@ func (s *Server) adminOnly(errs *httpx.Errors) func(http.Handler) http.Handler {
 func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.Handler, s *Server) {
 	w := &gen.ServerInterfaceWrapper{
 		Handler: gen.NewStrictHandlerWithOptions(s, nil, gen.StrictHTTPServerOptions{
-			RequestErrorHandlerFunc: errs.Write, ResponseErrorHandlerFunc: errs.Write,
+			RequestErrorHandlerFunc: errs.WriteRequest, ResponseErrorHandlerFunc: errs.Write,
 		}),
 		ErrorHandlerFunc: errs.Write,
 	}

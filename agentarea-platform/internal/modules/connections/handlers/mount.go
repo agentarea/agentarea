@@ -44,7 +44,7 @@ type Ports struct {
 func Mount(r chi.Router, errs *httpx.Errors, e Edge, s *Server, ports Ports) {
 	w := &gen.ServerInterfaceWrapper{
 		Handler: gen.NewStrictHandlerWithOptions(s, nil, gen.StrictHTTPServerOptions{
-			RequestErrorHandlerFunc: errs.Write, ResponseErrorHandlerFunc: errs.Write,
+			RequestErrorHandlerFunc: errs.WriteRequest, ResponseErrorHandlerFunc: errs.Write,
 		}),
 		ErrorHandlerFunc: errs.Write,
 	}
@@ -98,6 +98,20 @@ func Mount(r chi.Router, errs *httpx.Errors, e Edge, s *Server, ports Ports) {
 // requires is route_authz.requires(permission, id_param=param): it runs before
 // the route's parameters and body are validated, so a refusal (403) comes first.
 func requires(s *Server, errs *httpx.Errors, permission, resourceType, param string) func(http.Handler) http.Handler {
+	return checks(errs, param, func(ctx context.Context, c authn.Caller, id string) error {
+		return s.svc.Require(ctx, c, permission, resourceType, id)
+	})
+}
+
+// sendsCredential guards a route that calls the connection with its
+// credential: on a personal one the caller must be able to use it.
+func sendsCredential(s *Server, errs *httpx.Errors, resourceType, param string) func(http.Handler) http.Handler {
+	return checks(errs, param, func(ctx context.Context, c authn.Caller, id string) error {
+		return s.svc.RequireCredentialUse(ctx, c, resourceType, id)
+	})
+}
+
+func checks(errs *httpx.Errors, param string, check func(context.Context, authn.Caller, string) error) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			raw, fe := httpx.ValidateUUID(chi.URLParam(r, param), "path", param)
@@ -107,7 +121,7 @@ func requires(s *Server, errs *httpx.Errors, permission, resourceType, param str
 			}
 			c, err := caller(r.Context())
 			if err == nil {
-				err = s.svc.Require(r.Context(), c, permission, resourceType, uuid.MustParse(raw).String())
+				err = check(r.Context(), c, uuid.MustParse(raw).String())
 			}
 			if err != nil {
 				errs.Write(w, r, err)

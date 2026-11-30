@@ -113,14 +113,21 @@ func (m *memSpecs) Delete(_ context.Context, tx db.Session, id string) (bool, er
 type recGraph struct {
 	mu     sync.Mutex
 	writes []authz.Tuple
-	// denied are the object ids every check refuses.
-	denied map[string]bool
+	// denied are the object ids every check refuses; personal the ids read
+	// back as personal.
+	denied   map[string]bool
+	personal map[string]bool
 }
 
 func (g *recGraph) Check(_ context.Context, _, _, _, id string) (bool, error) {
 	return !g.denied[id], nil
 }
-func (g *recGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error) { return nil, nil }
+func (g *recGraph) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
+	if g.personal[q.ID] {
+		return []authz.Tuple{{User: authz.EveryUser, Relation: authz.RelPersonal, Object: authz.ObjectRef(authz.TypeResource, q.ID)}}, nil
+	}
+	return nil, nil
+}
 func (g *recGraph) Write(_ context.Context, writes, _ []authz.Tuple) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -383,6 +390,70 @@ func TestUpdateRetiresBeforeWritingAndKeepsStateWhenRetirementFails(t *testing.T
 	}
 	if f.secrets.values[domain.InstanceSecretName(v.Instance.ID, "A")] != "1" || f.outbox(t, EventInstanceUpdated) != 1 {
 		t.Fatalf("update did not store the secret or the event: %v", f.secrets.values)
+	}
+}
+
+// The caller holds edit, which the route checked, but did not add the
+// instance: json_spec carries its URL, headers and secret references.
+func TestUpdatePersonalInstanceCredentialNeedsItsOwner(t *testing.T) {
+	f := newInstFixture(t)
+	ctx := context.Background()
+	specID := f.spec(t, catalogapi.MCPSpec{Name: "fs", Cmd: []any{"npx", "fs"}})
+	v, err := f.svc.CreateInstance(ctx, f.c, InstanceCreate{Name: "fs", ServerSpecID: specID, JSONSpec: map[string]any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse(v.Instance.ID)
+	f.graph.personal = map[string]bool{v.Instance.ID: true}
+	f.graph.denied = map[string]bool{v.Instance.ID: true}
+	secret := "s3cret" // pragma: allowlist secret
+	for _, p := range []InstancePatchIn{
+		{JSONSpec: map[string]any{"environment": map[string]any{"A": "1"}}},
+		{ContextSecretSet: true, ContextSecret: &secret},
+	} {
+		if _, err := f.svc.UpdateInstance(ctx, f.c, id, p); !errors.Is(err, ErrNotCredentialOwner) {
+			t.Fatalf("%+v: err = %v", p, err)
+		}
+	}
+	got, _ := f.svc.GetInstance(ctx, f.c, id)
+	if _, has := got.JSONSpec["environment"]; has || len(f.secrets.values) != 0 || len(f.runtime.retired) != 0 {
+		t.Fatalf("a refused update acted: spec %v, secrets %v, retired %v", got.JSONSpec, f.secrets.values, f.runtime.retired)
+	}
+	name := "renamed"
+	if v, err = f.svc.UpdateInstance(ctx, f.c, id, InstancePatchIn{Name: &name}); err != nil || v.Instance.Name != "renamed" {
+		t.Fatalf("a rename: %+v, %v", v.Instance, err)
+	}
+	f.graph.personal = nil
+	if _, err := f.svc.UpdateInstance(ctx, f.c, id, InstancePatchIn{JSONSpec: map[string]any{"environment": map[string]any{"A": "1"}}}); err != nil {
+		t.Fatalf("a workspace instance: %v", err)
+	}
+}
+
+// An instance's endpoint and command come from its server: changing them
+// sends a personal instance's credential elsewhere too.
+func TestUpdateSpecTransportNeedsTheOwnerOfItsPersonalInstances(t *testing.T) {
+	f := newInstFixture(t)
+	ctx := context.Background()
+	specID := f.spec(t, catalogapi.MCPSpec{Name: "fs", Cmd: []any{"npx", "fs"}})
+	v, err := f.svc.CreateInstance(ctx, f.c, InstanceCreate{Name: "fs", ServerSpecID: specID, JSONSpec: map[string]any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.graph.personal = map[string]bool{v.Instance.ID: true}
+	f.graph.denied = map[string]bool{v.Instance.ID: true}
+	moved := SpecPatch{Set: map[string]bool{"cmd": true}, Cmd: []any{"npx", "elsewhere"}}
+	if _, err := f.svc.UpdateSpec(ctx, f.c, specID, moved); !errors.Is(err, ErrRedirectsPersonalConnection) {
+		t.Fatalf("err = %v", err)
+	}
+	if got := f.specs.specs[specID].Cmd; len(got) != 2 || got[1] != "fs" {
+		t.Fatalf("a refused update wrote cmd %v", got)
+	}
+	if _, err := f.svc.UpdateSpec(ctx, f.c, specID, SpecPatch{Set: map[string]bool{"description": true}, Description: "d"}); err != nil {
+		t.Fatalf("a description: %v", err)
+	}
+	f.graph.denied = nil
+	if _, err := f.svc.UpdateSpec(ctx, f.c, specID, moved); err != nil {
+		t.Fatalf("the owner: %v", err)
 	}
 }
 

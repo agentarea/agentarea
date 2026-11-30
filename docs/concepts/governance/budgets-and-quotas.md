@@ -53,6 +53,28 @@ agent cap above the workspace cap is refused; `target: service` sets the service
 `target: tokens` sets both token values. A `cap` rule missing its amount is
 skipped and logged rather than treated as zero.
 
+A spend cap can also bound one model or one tool of `agentarea/llm`:
+
+| Param | Counts | Checked |
+|---|---|---|
+| `model` | the lines of the model of that name, as the model catalog shows it (`gemini-4-argon`): the agent's own turns, its compactions, trigger conditions, and `agentarea/llm` and `agentarea/media` calls of that model | before every call of that model |
+| `tool: llm_call` or `tool: llm_decide` | the model calls made through that tool of `agentarea/llm` | before every call of that tool |
+
+Both take `period` `month` or `run`; bound to an agent they count that agent's
+own lines. A model cap takes no `category`, `client_id`, `connection_id` or
+`tool`, and a cap on another model or tool does not refuse the call. The call
+that reaches the cap fails with `monthly spend cap on model gemini-4-argon
+reached (12.40 USD/12 USD)` or `run spend cap on tool llm_call reached (…)`.
+
+A media call is counted by what its provider reports. When the provider reports
+no cost, the line is the model spec's price (per image, or per second of video
+times the requested duration) and is labelled an estimate; a video asked for
+without a duration has no price and stays at 0. When a monthly or per-run cap
+applies to an image or video call and its model has no price to count, the call
+is refused before it runs with `model_unpriced`. With no cap set, the call runs
+as before. A decision call on an unpriced model is not refused: like an LLM
+call, its line is counted as unknown cost.
+
 The default baseline for a new workspace is 500.00 USD per month, 50.00 USD per
 run, 20,000,000 total tokens and 100,000 tokens per call.
 

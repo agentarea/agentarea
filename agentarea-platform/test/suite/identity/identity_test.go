@@ -148,19 +148,25 @@ func TestMemberRemoval(t *testing.T) {
 	leaverKey := h.Bearer(t, "leaver-key", key.Token)
 	leaverKey.Get(t, w.Path("/members")).Expect(http.StatusOK)
 
-	w.Member.Delete(t, w.Path("/members/"+leaver.ID)).Expect(http.StatusForbidden).
+	w.Member.Delete(t, w.Path("/members/"+leaver.ID+"?work=keep")).Expect(http.StatusForbidden).
 		Match(httpError(http.StatusForbidden, "Only the workspace owner can remove other members."))
-	w.Member.Delete(t, w.Path("/members/"+w.People.Owner.ID)).Expect(http.StatusConflict).
+	w.Member.Delete(t, w.Path("/members/"+w.People.Owner.ID+"?work=keep")).Expect(http.StatusConflict).
 		Match(httpError(http.StatusConflict, "The workspace owner cannot be removed; transfer ownership first."))
-	w.Owner.Delete(t, w.Path("/members/nobody")).Expect(http.StatusNotFound).
+	w.Owner.Delete(t, w.Path("/members/nobody?work=keep")).Expect(http.StatusNotFound).
 		Match(httpError(http.StatusNotFound, "Member not found"))
+	w.Owner.Delete(t, w.Path("/members/"+leaver.ID)).Expect(http.StatusUnprocessableEntity)
+	w.Owner.Delete(t, w.Path("/members/"+leaver.ID+"?work=pause")).Expect(http.StatusUnprocessableEntity)
+	nothing := map[string]any{"user_id": leaver.ID, "triggers": 0, "stream_sources": 0, "lent_connections": 0, "runs": 0}
+	w.Owner.Get(t, w.Path("/members/"+leaver.ID+"/work")).Expect(http.StatusOK).Match(nothing)
+	lc.Get(t, w.Path("/members/"+leaver.ID+"/work")).Expect(http.StatusOK).Match(nothing)
+	w.Member.Get(t, w.Path("/members/"+leaver.ID+"/work")).Expect(http.StatusForbidden)
 
-	lc.Delete(t, w.Path("/members/"+leaver.ID)).Expect(http.StatusNoContent)
+	lc.Delete(t, w.Path("/members/"+leaver.ID+"?work=stop")).Expect(http.StatusNoContent)
 	lc.Get(t, w.Path("/members")).Expect(http.StatusForbidden)
 	leaverKey.Get(t, w.Path("/members")).Expect(http.StatusUnauthorized)
 	lc.Post(t, "/v1/invitations/accept", map[string]any{"token": inv["token"]}).Expect(http.StatusGone)
 
-	w.Owner.Delete(t, w.Path("/members/"+w.People.Member.ID)).Expect(http.StatusNoContent)
+	w.Owner.Delete(t, w.Path("/members/"+w.People.Member.ID+"?work=keep")).Expect(http.StatusNoContent)
 	w.Member.Get(t, w.Path("/members")).Expect(http.StatusForbidden)
 }
 

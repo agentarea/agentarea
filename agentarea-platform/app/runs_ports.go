@@ -279,18 +279,18 @@ func (k skillPackages) ReadSkillMD(ctx context.Context, p runsservice.Principal,
 	return body, runsSkillErr(err)
 }
 
-func (k skillPackages) Files(ctx context.Context, p runsservice.Principal, sk runsapi.Skill) ([]runsservice.SkillFile, error) {
+func (k skillPackages) Package(ctx context.Context, p runsservice.Principal, sk runsapi.Skill) (sandboxapi.SkillPackage, error) {
 	ws, err := runsWorkspace(p)
 	if err != nil {
-		return nil, err
+		return sandboxapi.SkillPackage{}, err
 	}
-	files, err := k.s.PackageFiles(ctx, ws, sk)
+	pkg, err := k.s.Package(ctx, ws, sk)
 	if err != nil {
-		return nil, runsSkillErr(err)
+		return sandboxapi.SkillPackage{}, runsSkillErr(err)
 	}
-	out := make([]runsservice.SkillFile, len(files))
-	for i, f := range files {
-		out[i] = runsservice.SkillFile(f)
+	out := sandboxapi.SkillPackage{Prefix: pkg.Prefix, Files: make([]sandboxapi.PackageFile, len(pkg.Files))}
+	for i, f := range pkg.Files {
+		out.Files[i] = sandboxapi.PackageFile(f)
 	}
 	return out, nil
 }

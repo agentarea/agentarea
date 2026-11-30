@@ -29,6 +29,7 @@ const (
 	ErrEscalationRequired        = "EscalationRequiredError"
 	ErrSpendCapReached           = "SpendCapReached"
 	ErrDependencyUnavailable     = "DependencyUnavailable"
+	ErrUnfinishedReply           = "UnfinishedReply"
 )
 
 // Failure reasons a stop at a limit records.

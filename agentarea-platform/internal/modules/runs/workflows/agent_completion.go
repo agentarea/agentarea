@@ -2,6 +2,7 @@ package workflows
 
 import (
 	"encoding/json"
+	"mime"
 	"strings"
 
 	"go.temporal.io/sdk/workflow"
@@ -60,6 +61,21 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 		}
 		seen[p] = true
 	}
+	rawTypes := args["media_types"]
+	if workflow.GetVersion(ctx, "completion-media-types", workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+		rawTypes = nil
+	}
+	typed, mediaTypes, reason := parseMediaTypes(rawTypes)
+	if reason != "" {
+		r.rejectCompletion(c, reason)
+		return nil
+	}
+	for _, p := range typed {
+		if !seen[p] {
+			seen[p] = true
+			paths = append(paths, p)
+		}
+	}
 	text := strings.TrimSpace(result)
 	outcome := "completed"
 	if v, has := args["outcome"]; has {
@@ -70,7 +86,7 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 			return nil
 		}
 	}
-	validation, err := r.validateArtifacts(ctx, paths)
+	validation, err := r.validateArtifacts(ctx, paths, mediaTypes)
 	if err != nil {
 		return err
 	}
@@ -101,7 +117,9 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 		r.validationFeedback(c, validation)
 		return nil
 	}
-	if outcome == "completed" && !answerChecked {
+	blockedTurn := outcome == "blocked" && r.endsTurnBlocked(ctx)
+	if (outcome == "completed" || blockedTurn) && !answerChecked {
+		spent := r.tokensUsed
 		checked, err := r.checkedAnswer(ctx, text)
 		if err != nil {
 			return err
@@ -110,13 +128,18 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 			r.replaceAnswer(text, checked)
 		}
 		text = checked
+		if r.tokensUsed != spent && workflow.GetVersion(ctx, versionAnswerCheckLimits, workflow.DefaultVersion, 1) == 1 {
+			if err := r.enforceInferenceLimits("Answer check"); err != nil {
+				return err
+			}
+		}
 	}
 	if r.callInHistory(c.ID) {
 		r.messages = append(r.messages, Message{Role: "tool", Name: domain.ToolCompletion, ToolCallID: c.ID, Content: domain.PyDumpsCompact(domain.Ordered{
 			{Key: "status", Value: outcome}, {Key: "result", Value: text}, {Key: "artifacts", Value: stringsAny(paths)},
 		})})
 	}
-	if outcome == "blocked" {
+	if outcome == "blocked" && !blockedTurn {
 		r.success = false
 		r.status = StatusBlocked
 		r.failureReason = "unmet_prerequisite"
@@ -132,6 +155,9 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 	r.failureReason = ""
 	r.errorMessage = ""
 	r.blockedReason = ""
+	if blockedTurn {
+		r.blockedReason = text
+	}
 	r.validationTerminal = false
 	r.awaitingInput = true
 	evidence := make([]string, 0, len(validation.Evidence))
@@ -148,10 +174,62 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 		r.awaitingInput = false
 		return nil
 	}
-	r.emit(ctx, domain.EventTaskAwaitingFollowUp, map[string]any{
-		"state": "awaiting_follow_up", "timeout_seconds": int(window.Seconds()), "final_response": text,
-	})
+	data := map[string]any{"state": "awaiting_follow_up", "timeout_seconds": int(window.Seconds()), "final_response": text}
+	if blockedTurn {
+		data["blocked_reason"] = text
+	}
+	r.emit(ctx, domain.EventTaskAwaitingFollowUp, data)
 	return r.publish(ctx)
+}
+
+// endsTurnBlocked: a blocked outcome of a task that takes the next message
+// ends the turn with its answer; elsewhere it blocks the task. A history
+// recorded before the change replays the blocked task.
+func (r *agentRun) endsTurnBlocked(ctx workflow.Context) bool {
+	if _, ok := r.followUpWindow(); !ok || r.isDelegationChild() {
+		return false
+	}
+	return workflow.GetVersion(ctx, "completion-blocked-in-chat", workflow.DefaultVersion, 1) != workflow.DefaultVersion
+}
+
+// parseMediaTypes is completion's media_types: the paths in the order given and
+// each one's media type, normalized; reason says what is malformed.
+func parseMediaTypes(raw any) ([]string, map[string]string, string) {
+	const shape = "media_types must be an array of at most 1000 {path, media_type} objects, " +
+		"each media_type a type/subtype such as application/vnd.example+json, each path listed once"
+	if raw == nil {
+		return nil, nil, ""
+	}
+	list, ok := raw.([]any)
+	if !ok || len(list) > maxDeclaredArtifacts {
+		return nil, nil, shape
+	}
+	paths := make([]string, 0, len(list))
+	out := make(map[string]string, len(list))
+	for _, item := range list {
+		entry, ok := item.(map[string]any)
+		if !ok {
+			return nil, nil, shape
+		}
+		p, _ := entry["path"].(string)
+		mt, _ := entry["media_type"].(string)
+		if strings.TrimSpace(p) == "" || len(mt) > 255 {
+			return nil, nil, shape
+		}
+		if _, dup := out[p]; dup {
+			return nil, nil, shape
+		}
+		base, params, err := mime.ParseMediaType(mt)
+		if err != nil {
+			return nil, nil, shape
+		}
+		if top, sub, ok := strings.Cut(base, "/"); !ok || top == "" || sub == "" || top == "*" || sub == "*" || strings.Contains(sub, "/") {
+			return nil, nil, shape
+		}
+		paths = append(paths, p)
+		out[p] = mime.FormatMediaType(base, params)
+	}
+	return paths, out, ""
 }
 
 func stringsAny(s []string) []any {
@@ -170,16 +248,22 @@ func (r *agentRun) pairCompletionCall(c ToolCall) {
 
 // rejectCompletion answers a malformed completion with the contract error.
 func (r *agentRun) rejectCompletion(c ToolCall, reason string) {
+	r.refuseCompletion(c, "invalid_completion_arguments", reason, domain.Ordered{
+		{Key: "instruction", Value: "Call completion again with a non-empty result. Files at the top of " +
+			"the working directory and in outputs/ are delivered on their own; artifacts, when given, is an " +
+			"array of other workspace-relative paths; media_types, when given, is an array of {path, media_type}."},
+	}...)
+}
+
+// refuseCompletion answers a completion the run does not accept, so the model goes on.
+func (r *agentRun) refuseCompletion(c ToolCall, status, reason string, extra ...domain.KV) {
 	r.success = false
 	r.finalResponse = ""
 	r.awaitingInput = false
 	r.pairCompletionCall(c)
-	r.messages = append(r.messages, Message{Role: "tool", Name: domain.ToolCompletion, ToolCallID: c.ID, Content: domain.PyDumpsCompact(domain.Ordered{
-		{Key: "status", Value: "invalid_completion_arguments"}, {Key: "error", Value: reason},
-		{Key: "instruction", Value: "Call completion again with a non-empty result. Files in " +
-			"outputs/ are delivered on their own; artifacts, when given, is an " +
-			"array of other workspace-relative paths."},
-	})})
+	r.messages = append(r.messages, Message{Role: "tool", Name: domain.ToolCompletion, ToolCallID: c.ID, Content: domain.PyDumpsCompact(append(domain.Ordered{
+		{Key: "status", Value: status}, {Key: "error", Value: reason},
+	}, extra...))})
 }
 
 func issueValues(issues []ArtifactIssue) []any {
@@ -190,7 +274,7 @@ func issueValues(issues []ArtifactIssue) []any {
 	return out
 }
 
-func (r *agentRun) validateArtifacts(ctx workflow.Context, paths []string) (ArtifactValidationResult, error) {
+func (r *agentRun) validateArtifacts(ctx workflow.Context, paths []string, mediaTypes map[string]string) (ArtifactValidationResult, error) {
 	r.validationState = "running"
 	r.emit(ctx, domain.EventArtifactValidationStarted, map[string]any{
 		"validation_state": "running", "repair_attempt": r.validationRepairs, "declared_artifact_count": len(paths),
@@ -198,7 +282,7 @@ func (r *agentRun) validateArtifacts(ctx workflow.Context, paths []string) (Arti
 	if err := r.publish(ctx); err != nil {
 		return ArtifactValidationResult{}, err
 	}
-	req := ArtifactValidationRequest{Principal: r.principal, TaskID: r.filesTask(), ExecutionID: r.executionID, DeclaredPaths: paths}
+	req := ArtifactValidationRequest{Principal: r.principal, TaskID: r.filesTask(), ExecutionID: r.executionID, DeclaredPaths: paths, MediaTypes: mediaTypes}
 	var res ArtifactValidationResult
 	if err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityValidateArtifacts, "", 0), api.ActivityValidateArtifacts, req).Get(ctx, &res); err != nil {
 		if isCancellation(err) || ctx.Err() != nil {
@@ -236,7 +320,7 @@ func (r *agentRun) validationFeedback(c ToolCall, res ArtifactValidationResult) 
 		{Key: "status", Value: "validation_failed"}, {Key: "validation_state", Value: res.State},
 		{Key: "repair_attempt", Value: r.validationRepairs}, {Key: "repair_attempts_remaining", Value: 2 - r.validationRepairs},
 		{Key: "generation", Value: res.Generation}, {Key: "issues", Value: issueValues(res.Issues)},
-		{Key: "instruction", Value: "Repair or create the missing output in outputs/, or drop the path " +
+		{Key: "instruction", Value: "Repair or create the missing file, or drop the path " +
 			"from artifacts, then call completion again. Do not claim success until " +
 			"validation passes."},
 	})})

@@ -48,6 +48,24 @@ func New(cfg kernel.Config) *Client {
 	return &Client{cfg: cfg, internal: newS3(cfg, cfg.Endpoint), public: newS3(cfg, cfg.Signing())}
 }
 
+// PublicHost is the host the workspace file store's presigned URLs reach: the public endpoint's,
+// or on AWS the artifacts bucket's virtual host; "" when the endpoint is not a URL.
+func (c *Client) PublicHost() string {
+	endpoint := c.cfg.Signing()
+	if endpoint == "" {
+		host := "s3." + c.cfg.Region + ".amazonaws.com"
+		if c.cfg.Region == "us-east-1" {
+			host = "s3.amazonaws.com"
+		}
+		return c.cfg.ArtifactsBucket + "." + host
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
+}
+
 func newS3(cfg kernel.Config, endpoint string) *s3.Client {
 	return s3.New(s3.Options{
 		Region:      cfg.Region,
@@ -139,12 +157,6 @@ func (s *Store) Put(ctx context.Context, key string, body io.Reader, size int64,
 			return err
 		}
 		in.ChecksumSHA256 = &sum
-	}
-	if opts.IfMatch != "" {
-		in.IfMatch = &opts.IfMatch
-	}
-	if opts.IfNoneMatch {
-		in.IfNoneMatch = aws.String("*")
 	}
 	if _, err := s.c.internal.PutObject(ctx, in); err != nil {
 		return mapErr(key, err)
@@ -407,8 +419,6 @@ func mapErr(key string, err error) error {
 		switch api.ErrorCode() {
 		case "NoSuchKey", "NotFound", "404":
 			return fmt.Errorf("%s: %w", key, kernel.ErrNotFound)
-		case "PreconditionFailed", "412", "ConditionalRequestConflict":
-			return fmt.Errorf("%s: %w", key, kernel.ErrPreconditionFailed)
 		}
 	}
 	var re *awshttp.ResponseError
@@ -416,8 +426,6 @@ func mapErr(key string, err error) error {
 		switch re.HTTPStatusCode() {
 		case http.StatusNotFound:
 			return fmt.Errorf("%s: %w", key, kernel.ErrNotFound)
-		case http.StatusPreconditionFailed:
-			return fmt.Errorf("%s: %w", key, kernel.ErrPreconditionFailed)
 		}
 	}
 	return fmt.Errorf("s3 %s: %w", key, err)

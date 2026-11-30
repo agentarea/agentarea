@@ -496,7 +496,7 @@ func (c *Checker) spendCap(v any, loc []any) (SpendCap, bool) {
 	for _, f := range []struct {
 		key string
 		dst **string
-	}{{"client_id", &sc.ClientID}, {"connection_id", &sc.ConnectionID}, {"tool", &sc.Tool}, {"currency", &sc.Currency}} {
+	}{{"client_id", &sc.ClientID}, {"connection_id", &sc.ConnectionID}, {"tool", &sc.Tool}, {"model", &sc.Model}, {"currency", &sc.Currency}} {
 		x, pr := get(m, f.key)
 		*f.dst = c.OptStr(x, pr, at(loc, f.key), 0, 0)
 	}
@@ -510,7 +510,7 @@ func (c *Checker) spendCap(v any, loc []any) (SpendCap, bool) {
 			sc.Period = &s
 		}
 	}
-	c.Extra(m, []string{"amount_usd", "own_agent", "client_id", "connection_id", "tool", "currency", "category", "period"}, loc)
+	c.Extra(m, []string{"amount_usd", "own_agent", "client_id", "connection_id", "tool", "model", "currency", "category", "period"}, loc)
 	return sc, len(c.Errs) == before
 }
 
@@ -606,7 +606,9 @@ func (c *Checker) contentSafety(v any, loc []any) *ContentSafety {
 	if x, pr := get(m, "answer_check"); pr && x != nil {
 		cs.AnswerCheck = c.AnswerCheck(x, at(loc, "answer_check"))
 	}
-	c.Extra(m, []string{"prompt_injection_detection_enabled", "answer_check", "output_sanitizer_enabled"}, loc)
+	x, pr = get(m, "fetch_seen_links_only")
+	cs.FetchSeenLinksOnly = c.OptBool(x, pr, at(loc, "fetch_seen_links_only"))
+	c.Extra(m, []string{"prompt_injection_detection_enabled", "answer_check", "output_sanitizer_enabled", "fetch_seen_links_only"}, loc)
 	return &cs
 }
 

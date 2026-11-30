@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -38,6 +39,14 @@ func (f fakeBundles) Locate(_ context.Context, _ string, workspaces []string) (s
 
 func (f fakeBundles) Bundle(context.Context, scope.Workspace, string, string) (agentsapi.ClientBundle, bool, error) {
 	return f.bundle, true, nil
+}
+
+func (f fakeBundles) SkillFiles(_ context.Context, _ scope.Workspace, skillID string, ttl time.Duration) ([]agentsapi.SkillFileURL, error) {
+	files := []agentsapi.SkillFileURL{{Path: "SKILL.md", URL: "https://s3.test/" + skillID + "/SKILL.md", SHA256: strings.Repeat("a", 64), Size: 10}}
+	if skillID == "s2" {
+		files = append(files, agentsapi.SkillFileURL{Path: "scripts/calc.py", URL: "https://s3.test/s2/scripts/calc.py?ttl=" + ttl.String(), SHA256: strings.Repeat("b", 64), Size: 8})
+	}
+	return files, nil
 }
 
 type fakePolicies struct {
@@ -113,7 +122,10 @@ func newClientFixture(t *testing.T, denied []string) clientFixture {
 			ID: clientID, Name: "Desk",
 			OpenAPI:  []agentsapi.ClientAttachment{{ID: connID.String(), AllowedTools: []string{"list invoices"}}},
 			Toolsets: []agentsapi.ClientToolset{{Toolset: "agentarea/agents"}},
-			Skills:   []agentsapi.ClientSkill{{ID: "s1", Name: "triage", Description: "Triage", Content: "Do triage."}},
+			Skills: []agentsapi.ClientSkill{
+				{ID: "s1", Name: "triage", Description: "Triage", Content: "Do triage."},
+				{ID: "s2", Name: "smeta", Description: "Smeta", Content: "Run calc."},
+			},
 		}},
 	})
 	return f
@@ -197,7 +209,7 @@ func TestClientEndpointActivatesSkills(t *testing.T) {
 	b := f.backend(t, workspaceMember())
 	for arg, want := range map[string]string{
 		"triage": "<skill_content name=\"triage\">\nDo triage.</skill_content>",
-		"nope":   "Unknown skill 'nope'. Available: triage",
+		"nope":   "Unknown skill 'nope'. Available: triage, smeta",
 	} {
 		out, err := b.CallTool(context.Background(), ActivateSkillTool, json.RawMessage(`{"skill_name":"`+arg+`"}`))
 		if err != nil {
@@ -209,6 +221,18 @@ func TestClientEndpointActivatesSkills(t *testing.T) {
 	}
 	if len(f.audit.rows) != 0 {
 		t.Fatalf("skill activation audited: %+v", f.audit.rows)
+	}
+	out, err := b.CallTool(context.Background(), ActivateSkillTool, json.RawMessage(`{"skill_name":"smeta"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := out.(mcpserve.Result).Content[0].Text
+	for _, want := range []string{"<skill_content name=\"smeta\">\nRun calc.</skill_content>", "comes with 2 files",
+		"- scripts/calc.py (8 bytes, sha256 " + strings.Repeat("b", 64) + ")",
+		"mkdir -p scripts && \\\ncurl -fsSL -o 'SKILL.md' 'https://s3.test/s2/SKILL.md' && \\\ncurl -fsSL -o 'scripts/calc.py' 'https://s3.test/s2/scripts/calc.py?ttl=15m0s'"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("a skill with files lacks %q:\n%s", want, text)
+		}
 	}
 }
 

@@ -82,19 +82,20 @@ func memberTools(m identityapi.Members) map[string]toolDef {
 		"remove": {title: "Remove member", effect: effectPrivileged, idempotent: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
 				UserID string `json:"user_id"`
+				Work   string `json:"work"`
 			}](args)
 			if err != nil {
 				return nil, err
 			}
-			revoked, err := m.RemoveMember(ctx, c, in.UserID)
+			revoked, err := m.RemoveMember(ctx, c, in.UserID, in.Work)
 			if err != nil {
 				return nil, err
 			}
 			if !revoked {
-				return map[string]any{"status": "revocation_pending", "user_id": in.UserID,
+				return map[string]any{"status": "revocation_pending", "user_id": in.UserID, "work": in.Work,
 					"detail": "The membership has ended; its access is still being revoked."}, nil
 			}
-			return map[string]any{"removed": true, "user_id": in.UserID}, nil
+			return map[string]any{"removed": true, "user_id": in.UserID, "work": in.Work}, nil
 		}},
 	}
 }

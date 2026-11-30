@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"path"
 	"strconv"
 	"strings"
 )
@@ -30,12 +31,19 @@ func BinaryFileRefusal(fileName string) string {
 		"Produce binary deliverables by running a program in the shell that writes the file into your workspace."
 }
 
-// FilePathRefusal is FileToolset._resolve's refusal of a path that escapes the working directory.
-func FilePathRefusal(fileName string) string {
-	if strings.HasPrefix(fileName, "/") || fileName == "" || strings.Contains(fileName, `\`) || containsDotDot(strings.Split(fileName, "/")) {
-		return "path escapes workspace sandbox: " + PyStrRepr(fileName)
+// CleanFilePath is fileName as a path inside the working directory, "a/../b"
+// read as "b"; the refusal names a path that is absolute, empty, uses
+// backslashes, or leaves the directory once cleaned.
+func CleanFilePath(fileName string) (string, string) {
+	refusal := "path escapes workspace sandbox: " + PyStrRepr(fileName)
+	if strings.HasPrefix(fileName, "/") || fileName == "" || strings.Contains(fileName, `\`) {
+		return "", refusal
 	}
-	return ""
+	clean := path.Clean(fileName)
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
+		return "", refusal
+	}
+	return clean, ""
 }
 
 // FileListing is list_files' or search_files' JSON (json.dumps(..., indent=2)).

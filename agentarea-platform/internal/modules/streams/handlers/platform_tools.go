@@ -421,6 +421,21 @@ func (p PlatformStreams) DeleteSource(ctx context.Context, c authn.Caller, strea
 	return toolText(sourceError(p.s.svc.DeleteSource(ctx, streamID, sourceID)))
 }
 
+func (p PlatformStreams) ResumeSource(ctx context.Context, c authn.Caller, streamID, sourceID string) (any, error) {
+	ctx = authn.WithCaller(ctx, c)
+	if err := p.require(ctx, "edit", streamID); err != nil {
+		return nil, err
+	}
+	if !p.s.svc.SourcesReady() {
+		return nil, errSourcesUnavailable
+	}
+	src, err := p.s.svc.ResumeSource(ctx, streamID, sourceID)
+	if err != nil {
+		return nil, toolText(sourceError(err))
+	}
+	return p.s.sourceOut(src), nil
+}
+
 func (p PlatformStreams) ListSubscriptions(ctx context.Context, c authn.Caller, streamID string) (any, error) {
 	ctx = authn.WithCaller(ctx, c)
 	if err := p.require(ctx, "read", streamID); err != nil {
@@ -604,6 +619,36 @@ func NewPlatformStreamEvents(svc *service.Service) PlatformStreamEvents {
 func (p PlatformStreamEvents) Read(ctx context.Context, c authn.Caller, stream string, after int64, limit int, since *time.Time) (api.StreamEventsRead, error) {
 	out, err := p.svc.ReadStreamEvents(authn.WithCaller(ctx, c), stream, after, limit, since)
 	return out, toolText(err)
+}
+
+// monitorNote is what a monitor's caller is told about how its events arrive.
+const monitorNote = "Each matching event that arrives from now on comes into this run as a message, " +
+	"and ends a wait early. The monitor lasts while this run does: to wait for an event, call wait."
+
+func (p PlatformStreamEvents) Monitor(ctx context.Context, c authn.Caller, stream string, eventFilter map[string]any) (api.MonitorView, error) {
+	if c.BoundTaskID == "" {
+		return api.MonitorView{}, toolRefusal("Only an agent's run can monitor a stream: this call comes from no run")
+	}
+	f, err := filterOf(eventFilter)
+	if err != nil {
+		return api.MonitorView{}, err
+	}
+	m, err := p.svc.CreateMonitor(authn.WithCaller(ctx, c), c.BoundTaskID, stream, f)
+	if err != nil {
+		return api.MonitorView{}, toolText(err)
+	}
+	return api.MonitorView{MonitorID: m.ID, Stream: api.StreamRef{ID: m.StreamID, Name: m.StreamName}, EventFilter: m.Filter, Note: monitorNote}, nil
+}
+
+func (p PlatformStreamEvents) StopMonitor(ctx context.Context, c authn.Caller, monitorID string) (api.MonitorStopped, error) {
+	if c.BoundTaskID == "" {
+		return api.MonitorStopped{}, toolRefusal("Only an agent's run holds monitors: this call comes from no run")
+	}
+	if err := mustUUID("monitor_id", monitorID); err != nil {
+		return api.MonitorStopped{}, err
+	}
+	stopped, err := p.svc.StopMonitor(authn.WithCaller(ctx, c), c.BoundTaskID, monitorID)
+	return api.MonitorStopped{MonitorID: monitorID, Stopped: stopped}, toolText(err)
 }
 
 // PlatformMessages is api.PlatformMessages over the streams service.

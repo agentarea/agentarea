@@ -18,13 +18,25 @@ func (e *BundleRefusal) Error() string { return e.Msg }
 // ErrBundleEntityGone is an entity a redeploy updates that went away mid-update.
 var ErrBundleEntityGone = errors.New("the entity went away mid-update")
 
-// BundleTool names one tool of an agent: a code toolset, an MCP connection
-// by id, a delegate (Type "agent", Name its key in the bundle, AgentID the
-// agent), or an OpenAPI connection (Type "openapi", Name and ConnectionID its id).
+// BundleTool names one tool of an agent: a code toolset with the image and
+// video model instances it generates with and the models it calls, an MCP
+// connection by id, a delegate (Type "agent", Name its key in the bundle,
+// AgentID the agent), or an OpenAPI connection (Type "openapi", Name and
+// ConnectionID its id).
 type BundleTool struct {
-	Type, Name   string
-	AgentID      *string
-	ConnectionID *string
+	Type, Name                 string
+	AgentID                    *string
+	ConnectionID               *string
+	ImageModelID, VideoModelID *string
+	Models                     []BundleToolModel
+}
+
+// BundleToolModel is a model instance a code toolset calls and its default
+// reasoning and output budget.
+type BundleToolModel struct {
+	ModelID                       string
+	ReasoningEffort               *string
+	ReasoningMaxTokens, MaxTokens *int
 }
 
 // BundleFile is one file of a skill package, path relative to its root.
@@ -33,7 +45,7 @@ type BundleFile struct{ Path, Text string }
 // BundleAgentConfig is what validate_config checks of an agent a deploy writes.
 type BundleAgentConfig struct {
 	ModelID            string
-	Toolsets           []string
+	Toolsets           []BundleTool
 	ClientID           *string
 	ReasoningEffort    *string
 	ReasoningMaxTokens *int32
@@ -366,6 +378,9 @@ type BundleRule struct {
 type BundleRules interface {
 	// RuleProblem is why assert_enforceable refuses the rule, "" when it does not.
 	RuleProblem(r BundleRule) string
+	// CeilingProblem is why the rule, an enforceable one, loosens a ceiling the
+	// layers above its subject set, so every run under it would be refused; "" when it does not.
+	CeilingProblem(ctx context.Context, c authn.Caller, r BundleRule) (string, error)
 	// MatchingRule is a rule with r's subject, target and effect, params and condition.
 	MatchingRule(ctx context.Context, c authn.Caller, r BundleRule) (string, bool, error)
 	RuleLive(ctx context.Context, c authn.Caller, id string) (bool, error)

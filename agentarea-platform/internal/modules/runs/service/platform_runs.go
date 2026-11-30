@@ -51,9 +51,7 @@ const (
 )
 
 // reservedRunParameters are RESERVED_TASK_PARAMETERS, sorted.
-func reservedRunParameters() []string {
-	return []string{"delivery_address", "follow_up_message", "session", "trigger_event", "trigger_event_file"}
-}
+func reservedRunParameters() []string { return api.ReservedTaskParameters() }
 
 // toolText is err as the toolset reports it: a refused requires() is
 // "Permission denied", a caller who is not an admin is assert_workspace_admin's 403.

@@ -90,7 +90,7 @@ authorization endpoints, because they raise `HTTPException` directly. Branch on
 | 422 | `Unsupported relation for a resource grant: '<value>'` | relation outside the accepted aliases |
 | 422 | `Group (subject_set) grants are managed via project/role, not the explorer` | a `subject_set` body |
 | 422 | `subject_id is required` | neither `subject_id` nor `subject_set` supplied |
-| 422 | a policy validation message naming the field | a lower policy layer that would loosen a higher one |
+| 422 | a policy validation message naming the layer, the field, its value and the ceiling | a lower policy layer that would loosen a higher one |
 | 500 | `Failed to resolve escalation` | escalation signal could not be delivered |
 | 503 | `Graph authorization is disabled` | a graph write with no backend configured |
 | 503 | `Graph authorization write failed` / `delete failed` / `check failed` | backend reachable but the operation failed |
@@ -147,7 +147,7 @@ A lower policy layer attempting to raise a ceiling:
   "title": "Unprocessable Entity",
   "status": 422,
   "code": "http_error",
-  "detail": "run_budget_usd cannot loosen higher-scope ceiling"
+  "detail": "agent policy: run_budget_usd 100.00 exceeds the workspace ceiling 50.00"
 }
 ```
 

@@ -2,11 +2,13 @@
 package streams
 
 import (
-	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"context"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
-	"log/slog"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	kblob "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
@@ -63,8 +65,11 @@ type Deps struct {
 	Models      runsapi.OneShotModels
 	AgentModels service.AgentModels
 	// Links, Owners and Notices admit the senders of messenger sources; AppURL is where they link.
-	Links   identityapi.MessengerLinks
-	Owners  identityapi.WorkspaceOwners
+	Links  identityapi.MessengerLinks
+	Owners identityapi.WorkspaceOwners
+	// Members is who belongs to a workspace: the check on a trigger's creator before it fires
+	// unattended, and the removal's handler.
+	Members identityapi.Memberships
 	Notices events.Dedup
 	AppURL  string
 	// Tasks is runs' task creation; nil leaves run/execute and trigger firing unmounted.
@@ -121,7 +126,7 @@ func New(d Deps) *Module {
 		TaskReads: d.TaskReads, FiringTasks: d.FiringTasks, TaskOutcomes: d.TaskOutcomes, Executor: d.Executor,
 		APIURL: d.APIURL, WebhookURL: d.WebhookURL, Settings: d.Settings, Now: d.Now, Log: d.Log,
 		Out: d.Out, MCPEventSources: d.MCPEventSources, ModelKinds: d.ModelKinds, Models: d.Models, AgentModels: d.AgentModels,
-		Links: d.Links, Owners: d.Owners, Notices: d.Notices, AppURL: d.AppURL, TaskFiles: d.TaskFiles, Slugs: d.Slugs,
+		Links: d.Links, Owners: d.Owners, Members: d.Members, Notices: d.Notices, AppURL: d.AppURL, TaskFiles: d.TaskFiles, Slugs: d.Slugs,
 	})}
 }
 
@@ -140,6 +145,24 @@ func (m *Module) Consumers() []lifecycle.Component {
 		Service: m.svc, DB: m.d.DB, Subscriber: m.d.Subscriber, Broker: m.d.Broker, Runner: m.d.Processors,
 		Settings: m.d.Settings, Now: m.d.Now, Log: m.d.Log,
 	})
+}
+
+// MemberWork is what a removal counts and records of a member's triggers and stream sources.
+func (m *Module) MemberWork() api.MemberWork { return m.svc }
+
+// MembershipEndedHandler acts on a removal from the outbox (workspace.membership.ended): the
+// member's triggers kept, or parked with their stream sources stopped.
+func (m *Module) MembershipEndedHandler() events.OutboxHandler {
+	return func(ctx context.Context, sess db.Session, e events.Envelope) error {
+		ended, err := identityapi.MembershipEndedOf(e)
+		if err != nil {
+			return err
+		}
+		if ended.WorkspaceID != sess.Workspace().ID() {
+			return fmt.Errorf("%s %s names workspace %s, queued in %s", e.EventType, e.EventID, ended.WorkspaceID, sess.Workspace().ID())
+		}
+		return m.svc.MembershipEndedHandler(ctx, sess, ended)
+	}
 }
 
 // Name is the module's name in the role table.

@@ -82,8 +82,8 @@ func TestBrokerHealthGauges(t *testing.T) {
 	if got[kobs.BrokerGroupPending][0].Value != 2 || got[kobs.BrokerGroupOldestPending][0].Value != 3 {
 		t.Errorf("pending %v oldest %v", got[kobs.BrokerGroupPending], got[kobs.BrokerGroupOldestPending])
 	}
-	if n := len(got[kobs.BrokerDLQLength]); n != 6 {
-		t.Errorf("%d dead-letter streams, want 6 distinct", n)
+	if n := len(got[kobs.BrokerDLQLength]); n != 7 {
+		t.Errorf("%d dead-letter streams, want 7 distinct", n)
 	}
 	if got[kobs.BrokerHealth][0].Value != 1 {
 		t.Errorf("health %v", got[kobs.BrokerHealth])

@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/store"
 )
@@ -55,6 +56,24 @@ type fakeStore struct {
 	deactivated []uuid.UUID
 	ended       []string
 	revoked     []uuid.UUID
+	removals    map[string]string
+	// replica is what a read on a replica still shows of memberships.
+	replica map[string]bool
+}
+
+// staleReplica is the querier a replica's read hands out.
+type staleReplica struct{ db.Querier }
+
+func (f *fakeStore) RecordRemoval(_ context.Context, s db.Session, userID, eventID string, _ time.Time) error {
+	if f.removals == nil {
+		f.removals = map[string]string{}
+	}
+	f.removals[s.Workspace().ID()+"/"+userID] = eventID
+	return nil
+}
+
+func (f *fakeStore) LatestRemoval(_ context.Context, s db.Session, userID string) (string, error) {
+	return f.removals[s.Workspace().ID()+"/"+userID], nil
 }
 
 func (f *fakeStore) SlugTaken(_ context.Context, _ db.Querier, slug string) (bool, error) {
@@ -104,7 +123,10 @@ func (f *fakeStore) AddForInvitation(_ context.Context, _ db.Querier, id uuid.UU
 	return false, nil
 }
 
-func (f *fakeStore) MembershipExists(_ context.Context, _ db.Querier, ws, userID string) (bool, error) {
+func (f *fakeStore) MembershipExists(_ context.Context, q db.Querier, ws, userID string) (bool, error) {
+	if _, stale := q.(staleReplica); stale {
+		return f.replica[ws+"/"+userID], nil
+	}
 	return f.members[ws+"/"+userID], nil
 }
 
@@ -175,7 +197,24 @@ func setup(agentID string) (*Service, *fakeStore, *graph) {
 	st.workspaces, st.byID = map[string]domain.Workspace{}, map[string]domain.Invitation{}
 	g := &graph{}
 	discard := func(context.Context, db.Session, string, events.Envelope) error { return nil }
-	return New(Deps{DB: fakeDB{}, Store: st, Graph: g, Reader: g, Agents: agents{agentID}, Now: now, Outbox: discard}, nil), st, g
+	return New(Deps{DB: fakeDB{}, Store: st, Graph: g, Reader: g, Agents: agents{agentID}, Now: now, Outbox: discard, Work: &workLog{}}, nil), st, g
+}
+
+// workLog counts what it is told the member owns and records each removal choice.
+type workLog struct {
+	owns    api.MemberWork
+	chosen  []string
+	counted []string
+}
+
+func (w *workLog) Count(_ context.Context, ws scope.Workspace, userID string) (api.MemberWork, error) {
+	w.counted = append(w.counted, ws.ID()+"/"+userID)
+	return w.owns, nil
+}
+
+func (w *workLog) Choose(_ context.Context, _ db.Session, userID, by, work string) error {
+	w.chosen = append(w.chosen, userID+" "+work+" by "+by)
+	return nil
 }
 
 func TestCreateWorkspaceTakesTheNextFreeSlugAndRetriesARace(t *testing.T) {

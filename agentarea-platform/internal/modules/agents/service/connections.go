@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/store"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 // AgentTools implements api.AgentTools over the read pool.
@@ -219,4 +221,26 @@ func (b ClientBundles) Bundle(ctx context.Context, ws scope.Workspace, userID, c
 		out.Skills = append(out.Skills, cs)
 	}
 	return out, true, nil
+}
+
+// SkillFiles signs every file of the skill's package, made immutable first
+// when the skill keeps its files in place (RunSkills.Package).
+func (b ClientBundles) SkillFiles(ctx context.Context, ws scope.Workspace, skillID string, ttl time.Duration) ([]api.SkillFileURL, error) {
+	pkg, err := RunSkills{K: b.Skills}.Package(ctx, ws, runsapi.Skill{ID: skillID})
+	if err != nil {
+		return nil, err
+	}
+	st, err := b.Skills.store()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]api.SkillFileURL, 0, len(pkg.Files))
+	for _, f := range pkg.Files {
+		signed, err := st.PresignGet(ctx, pkg.Prefix+f.Path, ttl)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, api.SkillFileURL{Path: f.Path, URL: signed.URL, SHA256: f.SHA256, Size: f.Size})
+	}
+	return out, nil
 }

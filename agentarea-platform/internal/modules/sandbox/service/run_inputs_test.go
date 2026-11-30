@@ -33,10 +33,9 @@ func (f inputFakeFiles) Get(_ context.Context, _ scope.Workspace, path string) (
 
 type inputFakeWorkspace struct {
 	api.TaskWorkspace
-	files  map[string][]byte
-	types  map[string]string
-	owners []string
-	puts   int
+	files map[string][]byte
+	types map[string]string
+	puts  int
 }
 
 func (w *inputFakeWorkspace) Get(_ context.Context, _, taskID, path string) ([]byte, string, error) {
@@ -47,14 +46,13 @@ func (w *inputFakeWorkspace) Get(_ context.Context, _, taskID, path string) ([]b
 	return d, w.types[taskID+"/"+path], nil
 }
 
-func (w *inputFakeWorkspace) PutFiles(_ context.Context, _, taskID string, files []api.WorkspaceFile, opts api.WriteOptions) (api.ManifestRef, error) {
+func (w *inputFakeWorkspace) PutFiles(_ context.Context, _, taskID string, files []api.WorkspaceFile, _ api.WriteOptions) error {
 	w.puts++
-	w.owners = append(w.owners, opts.Owner)
 	for _, f := range files {
 		w.files[taskID+"/"+f.Path] = f.Data
 		w.types[taskID+"/"+f.Path] = f.ContentType
 	}
-	return api.ManifestRef{}, nil
+	return nil
 }
 
 func inputSetup(t *testing.T) (RunInputs, inputFakeFiles, *inputFakeWorkspace, scope.Workspace) {
@@ -91,8 +89,8 @@ func TestRunInputsSnapshotSelectedFilesOnce(t *testing.T) {
 		!strings.HasSuffix(got[1].Path, "-data.csv") || got[0].SHA256 != inputSHA([]byte("pdf")) {
 		t.Fatalf("inputs %+v", got)
 	}
-	if w.puts != 2 || w.owners[0] != "task-inputs-"+task {
-		t.Fatalf("puts %d owners %v", w.puts, w.owners)
+	if w.puts != 2 {
+		t.Fatalf("puts %d", w.puts)
 	}
 
 	f.put("docs/report.pdf", "changed", "application/pdf", inputSHA([]byte("changed")))

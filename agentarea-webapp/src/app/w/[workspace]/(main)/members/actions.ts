@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
+import { revalidatePath } from "next/cache";
 import {
   createWorkspaceInvitation,
   removeWorkspaceMember,
   revokeWorkspaceInvitation,
+  type MemberRemovalWork,
 } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { getAuthContext } from "@/lib/getAuthContext";
@@ -35,12 +36,15 @@ export async function revokeInvitationAction(invitationId: string) {
   return { ok: true };
 }
 
-export async function removeMemberAction(userId: string) {
+export async function removeMemberAction(
+  userId: string,
+  work: MemberRemovalWork
+) {
   const { userId: callerId } = await getAuthContext();
 
   const isSelf = Boolean(callerId) && userId === callerId;
 
-  const result = await removeWorkspaceMember(userId);
+  const result = await removeWorkspaceMember(userId, work);
   if (result.error) {
     const t = await getTranslations("MembersPage");
     return {

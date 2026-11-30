@@ -103,6 +103,9 @@ func (s *Service) HandleWebhook(ctx context.Context, d WebhookDelivery) (Webhook
 	if !ok {
 		return answerError(http.StatusNotFound, fmt.Sprintf("Webhook %s not found", d.WebhookID)), nil
 	}
+	if src.StoppedAt != nil {
+		return answerError(http.StatusGone, fmt.Sprintf("Webhook %s is stopped: the member who added it was removed", d.WebhookID)), nil
+	}
 	slug := ""
 	if src.SourceType != nil {
 		slug = *src.SourceType

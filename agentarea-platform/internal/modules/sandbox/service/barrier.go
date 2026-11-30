@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net/http"
 	"net/url"
 	"strings"
@@ -34,15 +35,25 @@ func storeUnavailable(msg string) api.ArtifactValidation {
 }
 
 // ValidateArtifacts is validate_published_artifacts: every declared path and
-// every file under outputs/ is published before the task completes.
-func (r runtime) ValidateArtifacts(ctx context.Context, workspaceID, taskID string, declaredPaths []string) (api.ArtifactValidation, error) {
+// every delivered file is published before the task completes.
+func (r runtime) ValidateArtifacts(ctx context.Context, workspaceID, taskID string, declaredArtifacts []api.DeclaredArtifact) (api.ArtifactValidation, error) {
 	var declared []string
-	for _, raw := range declaredPaths {
-		p, err := normalizeDeclared(raw)
+	mediaTypes := map[string]string{}
+	for _, a := range declaredArtifacts {
+		p, err := normalizeDeclared(a.Path)
 		if err != nil {
 			return api.ArtifactValidation{State: "failed", Issues: []api.ArtifactIssue{{
-				Path: raw, Validator: "published_artifact", Code: "invalid_artifact_path", Message: err.Error(),
+				Path: a.Path, Validator: "published_artifact", Code: "invalid_artifact_path", Message: err.Error(),
 			}}}, nil
+		}
+		if a.MediaType != "" {
+			if prev, ok := mediaTypes[p]; ok && prev != a.MediaType {
+				return api.ArtifactValidation{State: "failed", Issues: []api.ArtifactIssue{{
+					Path: a.Path, Validator: "published_artifact", Code: "conflicting_media_type",
+					Message: p + " is declared as both " + prev + " and " + a.MediaType,
+				}}}, nil
+			}
+			mediaTypes[p] = a.MediaType
 		}
 		if !containsString(declared, p) {
 			declared = append(declared, p)
@@ -55,7 +66,7 @@ func (r runtime) ValidateArtifacts(ctx context.Context, workspaceID, taskID stri
 		}
 		return storeUnavailable("artifact store authentication is not configured"), nil
 	}
-	outputs, fail := r.outputsInSandbox(ctx, workspaceID, taskID)
+	outputs, fail := r.deliveredInSandbox(ctx, workspaceID, taskID)
 	if fail != nil {
 		return *fail, ctx.Err()
 	}
@@ -65,9 +76,13 @@ func (r runtime) ValidateArtifacts(ctx context.Context, workspaceID, taskID stri
 		}
 	}
 	var out api.ArtifactValidation
-	var published map[string]api.ArtifactEvidence
+	var published map[string]publishedArtifact
 	for _, p := range declared {
-		body, err := json.Marshal(map[string]string{"workspace_id": workspaceID, "task_id": taskID, "path": p})
+		req := map[string]string{"workspace_id": workspaceID, "task_id": taskID, "path": p}
+		if mt := mediaTypes[p]; mt != "" {
+			req["content_type"] = mt
+		}
+		body, err := json.Marshal(req)
 		if err != nil {
 			return api.ArtifactValidation{}, err
 		}
@@ -88,11 +103,15 @@ func (r runtime) ValidateArtifacts(ctx context.Context, workspaceID, taskID stri
 					return *fail, ctx.Err()
 				}
 			}
-			if ev, ok := published[p]; ok {
-				out.Evidence = append(out.Evidence, ev)
-			} else {
+			if a, ok := published[p]; !ok {
 				out.Issues = append(out.Issues, api.ArtifactIssue{Path: p, Validator: "published_artifact", Code: "artifact_missing",
 					Message: "file not found: " + p + "; write it before completing, or drop it from artifacts"})
+			} else if mt := mediaTypes[p]; mt != "" && !sameMediaType(mt, a.contentType) {
+				out.Issues = append(out.Issues, api.ArtifactIssue{Path: p, Validator: "published_artifact", Code: "media_type_not_applied",
+					Message: p + " is already published as " + a.contentType + " and is not in the sandbox to publish again as " + mt +
+						"; drop it from media_types"})
+			} else {
+				out.Evidence = append(out.Evidence, a.evidence)
 			}
 			continue
 		}
@@ -113,8 +132,19 @@ func (r runtime) ValidateArtifacts(ctx context.Context, workspaceID, taskID stri
 	return out, nil
 }
 
-func (r runtime) outputsInSandbox(ctx context.Context, workspaceID, taskID string) ([]string, *api.ArtifactValidation) {
-	q := url.Values{"workspace_id": {workspaceID}, "task_id": {taskID}, "list": {outputsDir}, "ensure": {"false"}}
+// delivered is whether a task file goes out with the task's answer: a file at
+// the top of the working directory, as a task names one (answer.txt,
+// report.pdf), or one under outputs/. Dotfiles and folders other than outputs/
+// (downloads, a cloned repository, inputs/) stay task files only.
+func delivered(p string) bool {
+	if strings.HasPrefix(p, outputsDir+"/") {
+		return true
+	}
+	return !strings.Contains(p, "/") && !strings.HasPrefix(p, ".")
+}
+
+func (r runtime) deliveredInSandbox(ctx context.Context, workspaceID, taskID string) ([]string, *api.ArtifactValidation) {
+	q := url.Values{"workspace_id": {workspaceID}, "task_id": {taskID}, "list": {""}, "ensure": {"false"}}
 	resp, err := r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/files", q), bearer(r.s.d.Manager.FileSecret), nil, 60*time.Second)
 	if err != nil {
 		r.s.d.Log.WarnContext(ctx, "sandbox outputs could not be listed", "error", err)
@@ -146,16 +176,21 @@ func (r runtime) outputsInSandbox(ctx context.Context, workspaceID, taskID strin
 		if err != nil {
 			return invalid()
 		}
-		if strings.HasPrefix(p, outputsDir+"/") {
+		if delivered(p) {
 			out = append(out, p)
 		}
 	}
 	return out, nil
 }
 
+type publishedArtifact struct {
+	evidence    api.ArtifactEvidence
+	contentType string
+}
+
 // publishedArtifacts is the newest published file of the task at each path: what a declared
 // path the sandbox does not hold (gone, or never there: a runner's, a delegate's) is.
-func (r runtime) publishedArtifacts(ctx context.Context, workspaceID, taskID string) (map[string]api.ArtifactEvidence, *api.ArtifactValidation) {
+func (r runtime) publishedArtifacts(ctx context.Context, workspaceID, taskID string) (map[string]publishedArtifact, *api.ArtifactValidation) {
 	resp, err := r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/artifacts", taskQuery(workspaceID, taskID)), bearer(r.s.d.Manager.FileSecret), nil, 60*time.Second)
 	if err != nil {
 		r.s.d.Log.WarnContext(ctx, "published artifacts could not be listed", "error", err)
@@ -171,14 +206,23 @@ func (r runtime) publishedArtifacts(ctx context.Context, workspaceID, taskID str
 		v := storeUnavailable("published artifacts listing returned an invalid response")
 		return nil, &v
 	}
-	out := map[string]api.ArtifactEvidence{}
+	out := map[string]publishedArtifact{}
 	for _, a := range items {
 		if _, newer := out[a.Path]; newer || !isSHA256(a.SHA256) || a.Size < 0 {
 			continue
 		}
-		out[a.Path] = api.ArtifactEvidence{Path: a.Path, Validator: "published_artifact", SHA256: a.SHA256, Size: a.Size}
+		out[a.Path] = publishedArtifact{
+			evidence:    api.ArtifactEvidence{Path: a.Path, Validator: "published_artifact", SHA256: a.SHA256, Size: a.Size},
+			contentType: a.ContentType,
+		}
 	}
 	return out, nil
+}
+
+func sameMediaType(a, b string) bool {
+	aBase, aParams, errA := mime.ParseMediaType(a)
+	bBase, bParams, errB := mime.ParseMediaType(b)
+	return errA == nil && errB == nil && mime.FormatMediaType(aBase, aParams) == mime.FormatMediaType(bBase, bParams)
 }
 
 func publicationOutcome(p string, resp managerResponse) (*api.ArtifactEvidence, *api.ArtifactIssue, *api.ArtifactValidation) {

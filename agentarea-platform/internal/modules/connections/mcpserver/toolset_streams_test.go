@@ -117,6 +117,10 @@ func (f fakeStreams) DeleteSource(_ context.Context, _ authn.Caller, id, src str
 	f.saw("unsource %s %s", id, src)
 	return nil
 }
+func (f fakeStreams) ResumeSource(_ context.Context, _ authn.Caller, id, src string) (any, error) {
+	f.saw("resume %s %s", id, src)
+	return map[string]any{"id": src, "stopped_at": nil}, nil
+}
 func (f fakeStreams) ListSubscriptions(_ context.Context, _ authn.Caller, id string) (any, error) {
 	f.saw("subs %s", id)
 	return []map[string]any{{"kind": "trigger"}}, nil
@@ -173,6 +177,7 @@ func TestStreamsToolset(t *testing.T) {
 		{"streams_update_source", `{"stream_id":"s1","source_id":"src1","senders":{"allow":"members"}}`, `senders s1 src1 {"allow":"members"}`, `"src1"`, false},
 		{"streams_update_source", `{"stream_id":"s1","source_id":"src1"}`, "", "senders: Input should be a valid dictionary", true},
 		{"streams_delete_source", `{"stream_id":"s1","source_id":"src1"}`, "unsource s1 src1", `{"deleted":true}`, false},
+		{"streams_resume_source", `{"stream_id":"s1","source_id":"src1"}`, "resume s1 src1", `"stopped_at":null`, false},
 		{"streams_list_subscriptions", `{"stream_id":"s1"}`, "subs s1", `"trigger"`, false},
 		{"streams_create_forward", `{"stream_id":"s1","output_stream_ids":["s2"]}`, "forward s1 [s2] map[]", `"forward"`, false},
 		{"streams_delete_forward", `{"stream_id":"s1","subscription_id":"f1"}`, "unforward s1 f1", `{"deleted":true}`, false},
@@ -203,6 +208,16 @@ func (f fakeStreamEvents) Read(_ context.Context, _ authn.Caller, stream string,
 	return streamsapi.StreamEventsRead{Stream: streamsapi.StreamRef{ID: "s1", Name: stream}, Events: []streamsapi.StreamEventItem{}, NextAfter: after}, nil
 }
 
+func (f fakeStreamEvents) Monitor(_ context.Context, _ authn.Caller, stream string, filter map[string]any) (streamsapi.MonitorView, error) {
+	f.saw("monitor %s %v", stream, filter)
+	return streamsapi.MonitorView{MonitorID: "m1", Stream: streamsapi.StreamRef{ID: "s1", Name: stream}, EventFilter: filter}, nil
+}
+
+func (f fakeStreamEvents) StopMonitor(_ context.Context, _ authn.Caller, id string) (streamsapi.MonitorStopped, error) {
+	f.saw("stop %s", id)
+	return streamsapi.MonitorStopped{MonitorID: id, Stopped: true}, nil
+}
+
 func TestStreamEventsToolset(t *testing.T) {
 	rec := &recorder{}
 	ts := toolsetNamed(t, Providers{StreamEvents: fakeStreamEvents{rec}}, "stream_events")
@@ -214,5 +229,7 @@ func TestStreamEventsToolset(t *testing.T) {
 		{"stream_events_read_stream", `{"stream":"orders","since":"2026-11-01T09:00:00"}`, "", "since must carry a timezone (e.g. Z or +03:00), got '2026-11-01T09:00:00'", true},
 		{"stream_events_read_stream", `{"stream":"orders","since":"soon"}`, "", "since must be an ISO 8601 time, got 'soon'", true},
 		{"stream_events_read_stream", `{"stream":"gone"}`, "read gone 0 50 none", "Stream gone not found", true},
+		{"stream_events_monitor", `{"stream":"inbox","event_filter":{"fields":{"from":"client@example.com"}}}`, "monitor inbox map[fields:map[from:client@example.com]]", `"monitor_id":"m1"`, false},
+		{"stream_events_stop_monitor", `{"monitor_id":"m1"}`, "stop m1", `"stopped":true`, false},
 	})
 }

@@ -12,7 +12,7 @@ import (
 func Mount(r chi.Router, errs *httpx.Errors, e Edge, s *Server) {
 	w := &gen.ServerInterfaceWrapper{
 		Handler: gen.NewStrictHandlerWithOptions(s, nil, gen.StrictHTTPServerOptions{
-			RequestErrorHandlerFunc: errs.Write, ResponseErrorHandlerFunc: errs.Write,
+			RequestErrorHandlerFunc: errs.WriteRequest, ResponseErrorHandlerFunc: errs.Write,
 		}),
 		ErrorHandlerFunc: errs.Write,
 	}

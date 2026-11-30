@@ -420,6 +420,8 @@ func (s *Service) eventDetail(ctx context.Context, sess db.Session, c authn.Call
 			if n, ok := triggerNames[*o.TriggerIDOf]; ok {
 				h.Name = n
 			}
+		case hasSub && sub.Kind == domain.SubMonitor && sub.TaskID != nil:
+			h.Name = *sub.TaskID
 		case hasSub:
 			names := make([]string, len(sub.OutputStreamIDs))
 			for i, sid := range sub.OutputStreamIDs {

@@ -35,9 +35,9 @@ func (s *Surface) attachFiles(ctx context.Context, ws scope.Workspace, taskID st
 			ct = "application/octet-stream"
 		}
 		rel := "inputs/attachments/" + name
-		if _, err := s.d.Workspaces.AttachObject(ctx, ws.ID(), taskID, rel,
+		if err := s.d.Workspaces.AttachObject(ctx, ws.ID(), taskID, rel,
 			sandboxapi.AttachSource{Key: f.Key, SHA256: f.SHA256, Size: f.Size, ContentType: ct},
-			sandboxapi.WriteOptions{Owner: "task-attachment-event-" + taskID}); err != nil {
+			sandboxapi.WriteOptions{}); err != nil {
 			return nil, fmt.Errorf("attaching %s to task %s: %w", f.Key, taskID, err)
 		}
 		out = append(out, map[string]any{"relative_path": rel, "filename": name, "size": f.Size, "content_type": ct, "sha256": f.SHA256})

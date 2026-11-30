@@ -91,6 +91,8 @@ type Deps struct {
 	// Resources is nil until agents and connections provide the explorer's
 	// reads; the explorer routes other than sync are then unmounted.
 	Resources service.Resources
+	// Work is what streams, connections and runs hold of a member a removal keeps or stops.
+	Work service.MemberWork
 	// Mailer is nil when the deployment has no transactional mail; AppURL is the
 	// webapp's base an invitation link points at.
 	Mailer service.Mailer
@@ -129,7 +131,7 @@ func New(d Deps) *Module {
 		DB: d.DB, Store: store.Store{}, Graph: d.Graph, Reader: reader, Agents: d.Agents,
 		OnWorkspaceCreated: d.OnWorkspaceCreated, Directory: d.Directory, Logos: d.Logos,
 		LinkCodes: d.LinkCodes, Audit: d.Audit, Resources: d.Resources, Now: d.Now,
-		Mailer: d.Mailer, AppURL: d.AppURL,
+		Mailer: d.Mailer, AppURL: d.AppURL, Work: d.Work,
 	}, d.Log)}
 }
 

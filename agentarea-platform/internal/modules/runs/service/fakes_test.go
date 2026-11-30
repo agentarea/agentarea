@@ -241,6 +241,6 @@ func (f *fakeRuntime) FileExists(_ context.Context, _, _, path string) (bool, er
 	return ok, nil
 }
 
-func (f *fakeRuntime) ValidateArtifacts(context.Context, string, string, []string) (sandboxapi.ArtifactValidation, error) {
+func (f *fakeRuntime) ValidateArtifacts(context.Context, string, string, []sandboxapi.DeclaredArtifact) (sandboxapi.ArtifactValidation, error) {
 	return f.validation, nil
 }

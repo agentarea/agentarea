@@ -237,7 +237,6 @@
     "network": "Network",
     "members": "Members",
     "budgets": "Budgets",
-    "accessControl": "Access control",
     "secrets": "Secrets",
     "policies": "Policies",
     "settings": "Settings",
@@ -317,6 +316,20 @@
     "removeMemberTitle": "Remove member",
     "removeMemberText": "Remove {member} from “{workspace}”? They lose access immediately.",
     "leaveText": "Leave “{workspace}”? You will lose access to every agent in it.",
+    "workTitle": "Theirs in this workspace:",
+    "workTitleSelf": "Yours in this workspace:",
+    "workTriggers": "{count, plural, one {# active automation} other {# active automations}}",
+    "workSources": "{count, plural, one {# stream source} other {# stream sources}}",
+    "workConnections": "{count, plural, one {# personal connection lent to agents} other {# personal connections lent to agents}}",
+    "workRuns": "{count, plural, one {# unfinished run} other {# unfinished runs}}",
+    "workNothing": "Nothing they set up here is running.",
+    "workNothingSelf": "Nothing you set up here is running.",
+    "workUnavailable": "Couldn’t load what was set up here. Choose what happens to it anyway.",
+    "workChoice": "What happens to everything set up here",
+    "workKeep": "Keep everything running as it is",
+    "workKeepHint": "Automations keep firing, stream sources keep running, agents keep the connections lent to them, runs go on.",
+    "workStop": "Stop all of it",
+    "workStopHint": "Automations switch off and wait for a new owner, stream sources stop, lent connections are taken back, unfinished runs are cancelled. Nothing is deleted.",
     "removalInProgressText": "{member} is out of the workspace. Their access is still being revoked and ends shortly.",
     "removeFailed": "Couldn’t remove member",
     "leaveFailed": "Couldn’t leave the workspace",
@@ -397,12 +410,9 @@
       "relHours": "{count}h",
       "relDays": "{count}d",
       "agoFmt": "{time} ago",
-      "removeKeepsAutomations": "{count, plural, one {# active automation they set up keeps running} other {# active automations they set up keep running}}: automations act as their agent, not as the person who set them up.",
-      "leaveKeepsAutomations": "{count, plural, one {# active automation you set up keeps running} other {# active automations you set up keep running}}: automations act as their agent, not as you.",
-      "automationsOutlive": "These act as their agents, not as {member}: they keep running after {member} leaves, and the tasks they start stay attributed to them.",
-      "automationsOutliveSelf": "These act as their agents, not as you: they keep running if you leave, and the tasks they start stay attributed to you.",
+      "automationsOutlive": "These act as their agents and start runs attributed to {member}. Whoever removes {member} chooses whether they keep running or stop.",
+      "automationsOutliveSelf": "These act as their agents and start runs attributed to you. If you leave, you choose whether they keep running or stop.",
       "directAccess": "Direct access",
-      "accessView": "Access view",
       "grantsUnavailable": "Couldn’t load access grants",
       "noGrants": "Nothing is granted to this person directly.",
       "moreGrants": "and {count} more",
@@ -417,7 +427,8 @@
         "owner": "Owner",
         "editor": "Editor",
         "user": "User"
-      }
+      },
+      "openInNetwork": "Open in network"
     }
   },
   "InvitationDialog": {
@@ -1720,7 +1731,8 @@
       "attachmentNotice": "Files will be sent in a new task with {agent}.",
       "agentFallback": "agent",
       "compacted": "Context compacted: {count, plural, one {# earlier message was} other {# earlier messages were}} summarized",
-      "messageStoredSeparately": "The message is stored separately and is not shown here."
+      "messageStoredSeparately": "The message is stored separately and is not shown here.",
+      "publishedFiles": "{count, plural, one {Published # file} other {Published # files}}"
     },
     "runnerOffline": "{name} is offline: the task waits up to 10 minutes for it to come back."
   },
@@ -1823,7 +1835,6 @@
     "title": "Skills",
     "description": "Manage reusable skills that can be assigned to agents",
     "rowActions": {
-      "favorite": "Favorite skill",
       "duplicate": "Duplicate skill"
     },
     "addSkill": "Add Skill",
@@ -1865,19 +1876,7 @@
       "pageStatus": "Page {page} of {totalPages}"
     },
     "filters": {
-      "source": "Source",
-      "allSources": "All sources",
-      "scope": "Scope",
-      "allScopes": "All scopes",
-      "all": "All",
-      "clear": "Clear",
-      "scopeValues": {
-        "private": "Private",
-        "ingress": "Ingress",
-        "egress": "Egress"
-      },
-      "filter": "Filter",
-      "accessibleLabel": "Filter skills"
+      "clear": "Clear"
     },
     "table": {
       "name": "Name",
@@ -1907,7 +1906,10 @@
       "editable": "Editable",
       "catalogTemplate": "Catalog template",
       "customize": "Customize",
-      "installing": "Adding..."
+      "installing": "Adding...",
+      "duplicate": "Duplicate",
+      "managedByBundle": "Managed by bundle {bundle}",
+      "managedByBundleHint": "Change it in the bundle and redeploy; an edit made here would be overwritten. To change it here, duplicate it as a workspace skill."
     },
     "source": {
       "github": "GitHub",
@@ -1997,10 +1999,6 @@
       "chipSkillInside": "SKILL.md inside"
     },
     "display": {
-      "grouping": "Grouping",
-      "source": "Source",
-      "scope": "Scope",
-      "none": "No grouping",
       "ordering": "Ordering",
       "name": "Name",
       "created": "Created",
@@ -2041,8 +2039,11 @@
         "failed": "Failed"
       },
       "removedUpstream": "Removed upstream",
-      "removedUpstreamHint": "The registry no longer publishes this skill. The installed copy keeps working."
-    }
+      "removedUpstreamHint": "The registry no longer publishes this skill. The installed copy keeps working.",
+      "bundle": "Bundle · {name}",
+      "bundleHint": "Deployed by this bundle. Change it in the bundle and redeploy."
+    },
+    "agentCount": "{count, plural, =0 {No agents} one {# agent} other {# agents}}"
   },
   "TaskArtifactsPage": {
     "treeLabel": "Artifacts",
@@ -2366,8 +2367,6 @@
     "onStreamEvents": "On stream events",
     "onSourceEvents": "On {source} events",
     "filter": {
-      "all": "All",
-      "channels": "Channels",
       "events": "Events",
       "schedules": "Schedules"
     },
@@ -2383,9 +2382,6 @@
     "noTriggersHintHistory": "Every fire is recorded, so you can see what ran and why",
     "noMatchingTriggers": "No triggers match your search",
     "noMatchingTriggersDescription": "No triggers match your search \"{query}\"",
-    "noTriggersOfType": "No triggers of this type",
-    "noTriggersOfTypeDescription": "The rest of your triggers are under All.",
-    "showAllTriggers": "Show all",
     "table": {
       "name": "Name",
       "type": "Type",
@@ -2398,8 +2394,8 @@
       "when": "When"
     },
     "type": {
-      "cron": "Cron",
-      "stream": "Stream"
+      "cron": "Schedule",
+      "stream": "Stream events"
     },
     "status": {
       "active": "Active",
@@ -2664,6 +2660,15 @@
       "weekly": "Every {day, select, 0 {Sunday} 1 {Monday} 2 {Tuesday} 3 {Wednesday} 4 {Thursday} 5 {Friday} 6 {Saturday} other {day}} at {time}",
       "daily": "Every day at {time}",
       "monthly": "Monthly on the {day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} at {time}"
+    },
+    "groups": {
+      "channel": "Channel conversations",
+      "event": "On events",
+      "schedule": "On a schedule"
+    },
+    "switch": {
+      "turnOn": "Turn on “{name}”",
+      "turnOff": "Turn off “{name}”"
     }
   },
   "EventsPage": {
@@ -2879,7 +2884,8 @@
       "close": "Close",
       "gone": "This event is no longer kept.",
       "title": "Event",
-      "processor": "Processor"
+      "processor": "Processor",
+      "monitor": "Run monitor"
     },
     "processors": {
       "title": "Processors",
@@ -2949,7 +2955,8 @@
         "has_trigger": "Starts",
         "has_skill": "Has skill",
         "uses_mcp": "Uses server",
-        "uses_openapi": "Calls API"
+        "uses_openapi": "Calls API",
+        "member_of": "Part of"
       }
     },
     "accessDetails": {
@@ -2993,7 +3000,8 @@
       "refreshError": "Could not refresh the network. Showing the last loaded map.",
       "retry": "Try again",
       "emptyTitle": "Your network starts with an agent",
-      "emptyDescription": "Add an agent, trigger or connection. Configured relationships will appear here."
+      "emptyDescription": "Add an agent, trigger or connection. Configured relationships will appear here.",
+      "emptyAction": "Create an agent"
     },
     "people": {
       "title": "Members",
@@ -3037,7 +3045,8 @@
         "uses_mcp": "This MCP resource is connected to the source agent. Access to a specific tool depends on the execution rules.",
         "uses_openapi": "This API connection is attached to the source agent. Access to a specific operation depends on the execution rules.",
         "has_skill": "This skill is attached to the source agent configuration.",
-        "person_access": "Request access to this agent was evaluated against the current admission rules."
+        "person_access": "Request access to this agent was evaluated against the current admission rules.",
+        "member_of": "This skill is part of the selected skill."
       },
       "unknownRelation": "This connection is present in the network configuration.",
       "scope": {
@@ -3103,14 +3112,13 @@
       },
       "legend": {
         "agent": "Agent",
-        "internal": "Internal resource",
-        "external": "External system",
         "trigger": "Trigger",
         "delegates": "Delegates",
         "uses": "Uses",
         "starts": "Starts",
         "inbound": "Data in",
-        "outbound": "Data out"
+        "outbound": "Data out",
+        "resource": "Resource"
       },
       "isolated": "Not connected · {count}",
       "modes": {
@@ -3451,6 +3459,7 @@
     "allow": "Allow access",
     "deny": "Cancel",
     "redirectHeading": "Allowing gives access to",
+    "redirectUnverifiedTitle": "Not verified",
     "redirectUnverified": "The name “{clientName}” was chosen by the app itself and is not verified. Allow only if you recognise this address.",
     "redirectLoopback": "An app on this computer.",
     "redirectUnknown": "Where the access would go cannot be determined, so it cannot be allowed.",
@@ -3463,6 +3472,7 @@
     },
     "workspaceHeading": "Workspaces it can reach",
     "workspaceNone": "You have no workspace to give it access to.",
+    "firstPartyWarningTitle": "Started by you?",
     "firstPartyWarning": "Allow only if you just started signing in from the AgentArea CLI or AgentArea Desktop yourself. Any app on this computer can open this page under their name.",
     "workspaceHint": "It works only in the workspaces you tick. To change them, connect again."
   },
@@ -3703,8 +3713,7 @@
       "all": "All",
       "pending": "Needs approval",
       "input": "Needs input",
-      "completed": "Completed",
-      "failed": "Failed",
+      "blocked": "Blocked",
       "decided": "Decided"
     },
     "row": {
@@ -3712,9 +3721,9 @@
       "unknownAgent": "Unknown agent",
       "request": "Request {tool}",
       "waiting": "Waiting for approval",
-      "resultAvailable": "Result available",
-      "taskFailed": "Task failed",
-      "taskActivity": "Task activity",
+      "needsInput": "Waiting for your answer",
+      "blocked": "Blocked: needs you",
+      "resuming": "Moving on",
       "select": "Select task"
     },
     "selection": {
@@ -3740,8 +3749,8 @@
     },
     "emptyList": {
       "all": {
-        "title": "No inbox decisions yet",
-        "description": "When an agent needs approval, completes a governed action, or fails a controlled step, it will appear here for review."
+        "title": "Nothing waits on you",
+        "description": "When an agent needs an approval, asks a question, or is blocked on something only you can supply, it lands here. Finished and failed runs stay in task history."
       },
       "pending": {
         "title": "Approval queue is clear",
@@ -3751,13 +3760,9 @@
         "title": "No agent is waiting for input",
         "description": "When an agent stops to ask a question, it will appear here until someone answers it."
       },
-      "completed": {
-        "title": "No completed approvals",
-        "description": "Approved actions will appear here after operators release them, so you can audit what moved forward."
-      },
-      "failed": {
-        "title": "No rejected or failed approvals",
-        "description": "Rejected actions and failed escalations will appear here when a governed path is stopped."
+      "blocked": {
+        "title": "No agent is blocked",
+        "description": "When an agent stops on a prerequisite only you can supply, it appears here. Reply in the task to give it what it needs."
       },
       "viewAll": "View all",
       "taskHistory": "Open task history",
@@ -3819,10 +3824,6 @@
         "title": "Policies need a workspace admin",
         "description": "Only a workspace admin can view and change the policies that govern agents here."
       },
-      "accessControl": {
-        "title": "Access control needs a workspace admin",
-        "description": "Only a workspace admin can view and change who has access to what in this workspace."
-      },
       "policyEditor": {
         "title": "Editing policies needs a workspace admin",
         "description": "Only a workspace admin can create or edit policies in this workspace."
@@ -3873,21 +3874,9 @@
     "title": "Policies",
     "newPolicy": "New policy",
     "newRule": "New rule",
-    "tabs": {
-      "policies": "Policies",
-      "access": "Access"
-    },
     "empty": {
       "title": "No policies yet — agents run unrestricted",
       "description": "A policy governs what agents may do: which tools they call, what they spend, what needs approval."
-    },
-    "accessControl": {
-      "loadFailedTitle": "Couldn't load access control",
-      "loadFailed": "Failed to load access control",
-      "graphLoadFailed": "Failed to load the access-control graph",
-      "rulesLoadFailed": "Failed to load access-control rules",
-      "collectionsLoadFailed": "Failed to load skill collections",
-      "noData": "Access-control API returned no data"
     },
     "editor": {
       "loadFailedTitle": "Couldn't load policy",
@@ -3895,9 +3884,7 @@
       "breadcrumbPolicies": "Policies",
       "titles": {
         "edit": "Edit policy rule",
-        "newPolicy": "New policy rule",
-        "newAgent": "New agent policy",
-        "newWorkspace": "New workspace rule"
+        "newPolicy": "New policy rule"
       },
       "actions": {
         "addRule": "Add rule",
@@ -3906,17 +3893,17 @@
         "delete": "Delete",
         "deleteFailed": "Delete failed",
         "saveFailed": "Save failed",
-        "saveRule": "Save rule"
+        "saveRule": "Save rule",
+        "deleteTitle": "Delete this rule?",
+        "deleteText": "Agents stop following it right away. This can't be undone."
       },
       "sections": {
-        "controlPlane": "Policy control plane",
         "rules": "Policy Rules",
         "configuration": "Rule Config",
         "ruleType": "Rule type",
         "ruleTypeFixed": "The rule type is fixed once a rule is created.",
         "enabled": "Enabled",
-        "disabled": "Disabled",
-        "impactRail": "Impact Rail"
+        "disabled": "Disabled"
       },
       "effects": {
         "allow": "Allow",
@@ -3927,20 +3914,16 @@
         "install": "Installs"
       },
       "scope": {
-        "policyDescription": "This policy applies to {scope}. Tool access grants are managed in the <accessView>Access view</accessView>.",
+        "policyDescription": "This policy applies to {scope}.",
         "allAgentsInWorkspace": "every agent in this workspace",
         "selectedAgent": "the selected agent",
         "selectedAgents": "the selected agents",
-        "target": "Target",
-        "workspace": "Workspace",
         "allAgentsOption": "All agents",
         "selectedAgentsOption": "Selected agents",
         "selectAgentPlaceholder": "Select an agent",
         "addAgent": "Add agent",
         "removeAgent": "Remove {agent}",
         "addAgentsPrompt": "Add agents to scope this policy.",
-        "toolAccessManaged": "Granting tool access is managed in the",
-        "accessView": "Access view",
         "affectedAgents": "Affected agents",
         "workspaceAgentCount": "{count, plural, one {# workspace agent} other {# workspace agents}}",
         "selectedAgentCount": "{count, plural, one {# selected agent} other {# selected agents}}",
@@ -3948,9 +3931,9 @@
         "agent": "Agent",
         "noAgentsInWorkspace": "No agents in this workspace yet.",
         "selectAgentPreview": "Select an agent to preview the affected scope.",
-        "moreAgents": "{count, plural, one {+# more agent} other {+# more agents}}"
+        "moreAgents": "{count, plural, one {+# more agent} other {+# more agents}}",
+        "appliesTo": "Applies to"
       },
-      "ruleIndex": "Rule {number}",
       "removeRule": "Remove rule {number}",
       "budget": {
         "type": "Budget type",
@@ -4014,20 +3997,10 @@
         "installWorkspaceOnly": "Install rules apply to the whole workspace, not to agents. Switch the scope to all agents."
       },
       "summary": {
-        "agentScopePending": "agent scope pending",
-        "workspaceScopeMissing": "workspace scope missing",
         "scope": "Scope",
-        "workspace": "Workspace",
         "agentCount": "{count, plural, one {# agent} other {# agents}}",
-        "drafts": "Drafts",
-        "active": "Active",
-        "activeCount": "{enabled}/{total} enabled",
-        "selected": "Selected",
-        "target": "Target",
-        "params": "Params",
         "rules": "Rules",
-        "pending": "pending",
-        "compiledOutput": "Compiled output"
+        "title": "Summary"
       },
       "install": {
         "effect": "Rule",
@@ -4040,6 +4013,15 @@
         "githubImportType": "skill URL",
         "workspaceOnly": "Applies to every install in this workspace.",
         "manageRegistries": "Manage registries"
+      },
+      "describe": {
+        "notSet": "Not set up yet",
+        "tokens": "Up to {count} tokens",
+        "perMonth": "{amount} per month",
+        "perTask": "{amount} per task",
+        "perTaskWallet": "{amount} in wallet payments per task",
+        "tools": "{count, plural, one {# tool} other {# tools}}",
+        "sources": "{count, plural, one {# source} other {# sources}}"
       }
     }
   },
@@ -4117,7 +4099,7 @@
     "columnHarness": "Harness",
     "columnSkills": "Skills",
     "emptyTitle": "No harnesses yet",
-    "emptyDescription": "A harness is a coding agent running outside this workspace, such as Claude Code or Codex, that you let reach in for tools.",
+    "emptyDescription": "Connect Claude Code, Codex or another coding agent on your machine. AgentArea can send it tasks, and you choose which skills and connections it may use.",
     "emptyHintRegister": "Register the harness to get its connection command",
     "emptyHintPick": "Pick the skills and connections it may use",
     "emptyHintScope": "It gets that bundle and nothing else",

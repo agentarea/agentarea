@@ -232,6 +232,32 @@ func TestASubtaskIsStoredWithTheTaskItWorksOn(t *testing.T) {
 	}
 }
 
+func TestASubtaskActsForTheParentsEndUserWithoutItsWebhook(t *testing.T) {
+	d := openDB(t)
+	p, parent := seed(t, d)
+	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
+	if err := d.Write(context.Background(), ws, func(ctx context.Context, s db.Session) error {
+		_, err := s.Q().Exec(ctx, `UPDATE tasks SET task_metadata = '{"end_user_id": "eu-1", "app_metadata": {"company": "acme"}, "task_webhook": {"url": "https://app.example/hook", "signed": false}}' WHERE id = $1`, parent)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	child := uuid.NewString()
+	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
+		child: {Name: "estimator", ModelID: "m1"},
+	}})
+	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "estimator", RunBudget: dec("1")})
+	if err != nil || out.Status != "created" {
+		t.Fatalf("out %+v %v", out, err)
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND task_metadata->>'end_user_id' = 'eu-1' AND task_metadata->'app_metadata'->>'company' = 'acme'`, out.TaskID); n != 1 {
+		t.Fatal("the subtask does not act for the parent's end user and app metadata")
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND task_metadata->'task_webhook' IS NULL`, out.TaskID); n != 1 {
+		t.Fatal("the subtask carries the parent's webhook")
+	}
+}
+
 func TestExecuteToolMetersItsDeclaredCostOnce(t *testing.T) {
 	d := openDB(t)
 	p, taskID := seed(t, d)

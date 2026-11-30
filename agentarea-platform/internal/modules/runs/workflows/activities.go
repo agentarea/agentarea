@@ -41,7 +41,6 @@ func RegisterActivities(w durable.Worker, a *Activities) {
 func (a *Activities) byName() map[string]any {
 	return map[string]any{
 		api.ActivityStoreContextOutput:       a.StoreContextOutput,
-		api.ActivityReadContextOutput:        a.ReadContextOutput,
 		api.ActivitySearchHistory:            a.SearchHistory,
 		api.ActivityRecallHistory:            a.RecallHistory,
 		api.ActivityDelegatedTaskSpend:       a.DelegatedTaskSpend,
@@ -154,15 +153,12 @@ func contextResult(content string, err error) ContextResult {
 	return ContextResult{Success: true, Content: content}
 }
 
-// StoreContextOutput is store_context_output; a failure is reported, not raised.
+// StoreContextOutput is store_context_output: the output becomes a task file,
+// whose path is the content; a failure is reported, not raised.
 func (a *Activities) StoreContextOutput(ctx context.Context, req StoreOutputRequest) (ContextResult, error) {
-	return contextResult("", a.svc.StoreOutput(ctx, principal(req.Principal), req.TaskID, req.OutputID, req.Content)), nil
-}
-
-// ReadContextOutput is read_context_output.
-func (a *Activities) ReadContextOutput(ctx context.Context, req ReadOutputRequest) (ContextResult, error) {
-	content, err := a.svc.ReadOutput(ctx, principal(req.Principal), req.TaskID, req.FilesTaskID, req.OutputID, req.Grep, req.Head, req.Tail)
-	return contextResult(content, err), nil
+	path, err := a.svc.StoreOutput(ctx, principal(req.Principal), req.TaskID, req.FilesTaskID,
+		activity.GetInfo(ctx).WorkflowExecution.ID, req.OutputID, req.Content)
+	return contextResult(path, err), nil
 }
 
 // SearchHistory is search_history.
@@ -208,7 +204,7 @@ func (a *Activities) DeliverToRunner(ctx context.Context, req DeliverToRunnerReq
 
 // ValidateArtifacts is validate_artifacts_activity.
 func (a *Activities) ValidateArtifacts(ctx context.Context, req ArtifactValidationRequest) (ArtifactValidationResult, error) {
-	v, err := a.svc.ValidateArtifacts(ctx, principal(req.Principal), req.TaskID, req.DeclaredPaths)
+	v, err := a.svc.ValidateArtifacts(ctx, principal(req.Principal), req.TaskID, req.DeclaredPaths, req.MediaTypes)
 	if err != nil {
 		return ArtifactValidationResult{}, err
 	}
@@ -277,7 +273,7 @@ func (a *Activities) Record(ctx context.Context, req RecordRequest) (RecordResul
 		in.Live = append(in.Live, domain.StoredEvent{ID: e.ID, Type: e.Type, Timestamp: e.Timestamp, Data: e.Data})
 	}
 	out, err := a.svc.Record(ctx, principal(req.Principal), in)
-	return RecordResult{Rows: out.Rows, Events: out.Events}, err
+	return RecordResult{Rows: out.Rows, Events: out.Events, TurnStart: req.TurnStart}, err
 }
 
 // ActivateSkill is activate_skill_activity.

@@ -26,16 +26,20 @@ type agentRun struct {
 	tools       []api.ToolDefinition
 	metadata    map[string]any
 	interaction domain.InteractionCapabilities
+	// modelOverride is the model a change_model command chose; a turn's reloaded config keeps it.
+	modelOverride string
 
-	status             string
-	iteration          int
-	toolCallsUsed      int
-	tokensUsed         int64
-	lastPromptTokens   int64
-	messages           []Message
-	nextSeq            int64
-	seenURLs           []string
-	truncatedReply     string
+	status           string
+	iteration        int
+	toolCallsUsed    int
+	tokensUsed       int64
+	lastPromptTokens int64
+	messages         []Message
+	nextSeq          int64
+	seenURLs         []string
+	truncatedReply   string
+	// emptyReplies counts the model's replies in a row with no answer and no tool call.
+	emptyReplies       int
 	success            bool
 	finalResponse      string
 	failureReason      string
@@ -170,10 +174,17 @@ func sanitizeLLMCompleted(data map[string]any) map[string]any {
 // record writes the pending rows, the task status and the events in one
 // record activity; every row carries an id the workflow assigned.
 func (r *agentRun) record(ctx workflow.Context, status *TaskStatus) error {
+	_, err := r.recordTurn(ctx, status, false)
+	return err
+}
+
+// recordTurn is record that also marks the start of a follow-up turn; it answers whether the
+// recorded result confirmed the mark.
+func (r *agentRun) recordTurn(ctx workflow.Context, status *TaskStatus, turnStart bool) (bool, error) {
 	events := r.pending
 	messages := r.messages
 	if len(events) == 0 && len(messages) == 0 && status == nil {
-		return nil
+		return false, nil
 	}
 	r.pending = nil
 	iteration := r.iteration
@@ -197,14 +208,17 @@ func (r *agentRun) record(ctx workflow.Context, status *TaskStatus) error {
 			Meta: e.Data, Iteration: ptr(iteration), Timestamp: &ts,
 		})
 	}
-	req := RecordRequest{Principal: r.principal, TaskID: r.taskID, ExecutionID: r.executionID, Rows: rows, Live: live, Status: status}
+	req := RecordRequest{Principal: r.principal, TaskID: r.taskID, ExecutionID: r.executionID, Rows: rows, Live: live, Status: status, TurnStart: turnStart}
 	var res RecordResult
 	if err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityRecord, "", 0), api.ActivityRecord, req).Get(ctx, &res); err != nil {
-		return err
+		return false, err
 	}
 	r.rememberExternalURLs(messages)
 	r.messages = slices.Clone(r.messages[len(messages):])
 	r.nextSeq += int64(len(rows))
+	if len(messages) > 0 && workflow.GetVersion(ctx, versionRecordedMessagesCount, workflow.DefaultVersion, 1) == 1 {
+		r.lastPromptTokens += recordedTokens(messages)
+	}
 	for _, m := range messages {
 		switch {
 		case m.Role == "assistant":
@@ -214,7 +228,7 @@ func (r *agentRun) record(ctx workflow.Context, status *TaskStatus) error {
 			r.recordedTurnAnswered = append(r.recordedTurnAnswered, m.ToolCallID)
 		}
 	}
-	return nil
+	return res.TurnStart, nil
 }
 
 func kindOf(m Message) string {
@@ -396,4 +410,24 @@ func (r *agentRun) offered(name string) bool {
 		}
 	}
 	return false
+}
+
+// versionRecordedMessagesCount: messages recorded since the last model call count toward
+// the context window; before it, only the messages still pending did, so a turn's tool
+// results reached the model before a compaction could make room for them.
+const versionRecordedMessagesCount = "recorded-messages-count-toward-the-window"
+
+// recordedTokens are what recorded messages add to the next prompt. A compaction row and
+// the messages before it are left out: it summarized them and already set the prompt to
+// its own size.
+func recordedTokens(messages []Message) int64 {
+	var kept []Message
+	for _, m := range messages {
+		if m.Kind == "compaction" {
+			kept = nil
+			continue
+		}
+		kept = append(kept, m)
+	}
+	return estimateMessages(kept)
 }

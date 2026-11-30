@@ -57,6 +57,7 @@ type StreamSource struct {
 	SubscriptionID pgtype.Text
 	RefreshBefore  pgtype.Timestamptz
 	Senders        []byte
+	StoppedAt      pgtype.Timestamptz
 }
 
 type StreamSubscription struct {
@@ -82,6 +83,7 @@ type StreamSubscription struct {
 	LastError       pgtype.Text
 	FailedSince     pgtype.Timestamptz
 	Code            pgtype.Text
+	TaskID          uuid.NullUUID
 }
 
 type Trigger struct {
@@ -107,6 +109,8 @@ type Trigger struct {
 	Session             []byte
 	Batch               []byte
 	TaskDefinitionID    uuid.NullUUID
+	KeptBy              pgtype.Text
+	KeptAt              pgtype.Timestamp
 }
 
 type TriggerExecution struct {

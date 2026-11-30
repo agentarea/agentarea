@@ -8,7 +8,7 @@ import (
 
 func TestRoutesForDLQ(t *testing.T) {
 	routes := ConfiguredRoutes(3)
-	if len(routes) != 4+2*3 {
+	if len(routes) != 5+2*3 {
 		t.Fatalf("%d routes", len(routes))
 	}
 	router, err := RoutesForDLQ(routes, "streams.events.router.dlq")

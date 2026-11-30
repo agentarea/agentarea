@@ -310,7 +310,7 @@ func (b *Build) addWorker(ctx context.Context, g *lifecycle.Group, dur *durable.
 
 // addEvents adds streams' consumers, the pollers, external delivery, the
 // task-event groups (replies, platform stream, trigger outcomes) and the outbox
-// relay with identity's membership-removal handler.
+// relay with the membership-removal handlers.
 func addEvents(g *lifecycle.Group, profile *cluster.Profile, pcfg cluster.Config, pollCfg polling.Config, replyCfg replies.Config, m *moduleSet, bus *kevents.Bus, log *slog.Logger) error {
 	ns := pcfg.Events.Namespace
 	deliveryDedup, err := events.NewDedup(profile.Redis, ns, delivery.DedupPrefix(), kevents.BusRetention)
@@ -353,8 +353,8 @@ func addEvents(g *lifecycle.Group, profile *cluster.Profile, pcfg cluster.Config
 	if err != nil {
 		return err
 	}
-	name, onRemoval := m.identity.MembershipRemovalHandler()
-	relay := kevents.NewRelay(profile.DB, bus, log, kevents.RelayOptions{Handlers: map[string]kevents.OutboxHandler{name: onRemoval}})
+	name, onRemoval := m.membershipEndedHandlers()
+	relay := kevents.NewRelay(profile.DB, bus, log, kevents.RelayOptions{Handlers: map[string][]kevents.OutboxHandler{name: onRemoval}})
 	g.Add(lifecycle.Loop("outbox relay", relay.Run))
 	for _, c := range m.streams.Consumers() {
 		g.Add(c)

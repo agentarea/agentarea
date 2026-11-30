@@ -26,6 +26,22 @@ func digest(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
+func TestPublicHostIsWherePresignedURLsGo(t *testing.T) {
+	for _, c := range []struct {
+		cfg  kernel.Config
+		want string
+	}{
+		{kernel.Config{Endpoint: "http://rustfs:9000", PublicEndpoint: "https://storage.example.com", ArtifactsBucket: "artifacts"}, "storage.example.com"},
+		{kernel.Config{Endpoint: "http://localhost:9000", ArtifactsBucket: "artifacts"}, "localhost"},
+		{kernel.Config{Region: "eu-west-1", ArtifactsBucket: "artifacts"}, "artifacts.s3.eu-west-1.amazonaws.com"},
+		{kernel.Config{Region: "us-east-1", ArtifactsBucket: "artifacts"}, "artifacts.s3.amazonaws.com"},
+	} {
+		if got := New(c.cfg).PublicHost(); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.cfg, got, c.want)
+		}
+	}
+}
+
 func TestPutGetStatRoundTrip(t *testing.T) {
 	fake, srv := newFakeS3(t, "artifacts")
 	st := testClient(srv.URL, "").Artifacts()
@@ -104,28 +120,6 @@ func TestNotFoundAndDelete(t *testing.T) {
 	}
 	if err := st.Delete(ctx, "nope"); err != nil {
 		t.Errorf("delete of a missing key: %v", err)
-	}
-}
-
-func TestConditionalPuts(t *testing.T) {
-	_, srv := newFakeS3(t, "artifacts")
-	st := testClient(srv.URL, "").Artifacts()
-	ctx := context.Background()
-	put := func(body string, o kernel.PutOptions) error {
-		return st.Put(ctx, "current.json", strings.NewReader(body), int64(len(body)), o)
-	}
-	if err := put("v1", kernel.PutOptions{IfNoneMatch: true}); err != nil {
-		t.Fatal(err)
-	}
-	if err := put("v1b", kernel.PutOptions{IfNoneMatch: true}); !errors.Is(err, kernel.ErrPreconditionFailed) {
-		t.Errorf("create over existing: %v", err)
-	}
-	stat, _ := st.Stat(ctx, "current.json")
-	if err := put("v2", kernel.PutOptions{IfMatch: stat.ETag}); err != nil {
-		t.Fatalf("cas with current etag: %v", err)
-	}
-	if err := put("v3", kernel.PutOptions{IfMatch: stat.ETag}); !errors.Is(err, kernel.ErrPreconditionFailed) {
-		t.Errorf("cas with stale etag: %v", err)
 	}
 }
 

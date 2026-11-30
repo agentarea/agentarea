@@ -156,6 +156,9 @@ func (t MCPServersToolset) Verify(ctx context.Context, c authn.Caller, instanceI
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := t.Svc.RequireCredentialUse(ctx, c, "mcp_instance", id.String()); err != nil {
+		return nil, nil, err
+	}
 	result, err := t.Svc.Verify(ctx, c.Workspace, id, true)
 	if err != nil {
 		return nil, nil, err

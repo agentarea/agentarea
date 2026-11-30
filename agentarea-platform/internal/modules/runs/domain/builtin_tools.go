@@ -21,15 +21,31 @@ func CompletionTool() api.ToolDefinition {
 				"result": obj{"type": "string", "description": "Your complete response to the user. This is what they will read."},
 				"artifacts": obj{
 					"type": "array", "items": obj{"type": "string"}, "maxItems": 1000,
-					"description": "Files outside outputs/ the response also delivers, as " +
-						"workspace-relative paths such as reports/result.pdf. Everything " +
-						"in outputs/ is delivered without being listed.",
+					"description": "Other task files the response also delivers, as " +
+						"workspace-relative paths such as reports/result.pdf. Files at the top of " +
+						"the working directory and in outputs/ are delivered without being listed.",
+				},
+				"media_types": obj{
+					"type": "array", "maxItems": 1000,
+					"items": obj{
+						"type": "object",
+						"properties": obj{
+							"path":       obj{"type": "string", "description": "Workspace-relative path of a file the response delivers."},
+							"media_type": obj{"type": "string", "description": "Its media type, such as application/vnd.example.invoice+json."},
+						},
+						"required": []any{"path", "media_type"},
+					},
+					"description": "The format of a delivered file, when its extension does not say it: " +
+						"a JSON file in a known schema, for instance. The application showing the result " +
+						"picks its view by this type. A path listed here is delivered as well.",
 				},
 				"outcome": obj{
 					"type": "string", "enum": []any{"completed", "blocked"},
-					"description": "Use blocked only for an actual unmet prerequisite after attempting " +
-						"available autonomous alternatives. Explain what is missing in result. " +
-						"Unavailable questions alone are not a reason to stop.",
+					"description": "Use blocked only when the task cannot go on and nothing the user " +
+						"could reply would change that, after attempting available autonomous alternatives; " +
+						"explain what is missing in result. When the user can fix it by replying " +
+						"(top up, sign in, send a file, choose an option), use completed and tell them " +
+						"what to do. Unavailable questions alone are not a reason to stop.",
 				},
 			},
 			"required": []any{"result"},
@@ -103,23 +119,29 @@ func RecallHistoryTool() api.ToolDefinition {
 	}
 }
 
-// ReadToolOutputTool reads an offloaded tool output.
-func ReadToolOutputTool() api.ToolDefinition {
+// ReadFileTool reads a task file: an input or an offloaded tool output from
+// the task workspace, any other path from the sandbox.
+func ReadFileTool() api.ToolDefinition {
 	return api.ToolDefinition{
-		Name: ToolReadToolOutput,
-		Description: "Read a previously stored tool output, or a task input file. Use when you see " +
-			"'[Output stored as ...]' in a tool result and need the full content, or when the task " +
-			"names an input file at inputs/attachments/<name>; no sandbox is needed. " +
-			"Supports grep filtering and head/tail slicing.",
+		Name: ToolReadFile,
+		Description: "Read a file of this task. Files under inputs/ (attachments, skills, and tool outputs too long " +
+			"for the conversation, which a result names as '[Output stored in inputs/tool-outputs/...]') are read " +
+			"without a sandbox; any other path is read from the working directory the shell sees. Text comes back " +
+			"as text: offset and limit read a range of lines, then grep keeps matching lines and head or tail the " +
+			"first or last of them. An image (PNG, JPEG, GIF, WebP) is shown to you; a PDF is attached as the pages " +
+			"themselves, at most 20 at a time, and pages is required for one over 10 pages.",
 		Parameters: obj{
 			"type": "object",
 			"properties": obj{
-				"output_id": obj{"type": "string", "description": "The output ID from the stored result reference, or a task input file path inputs/attachments/<name>"},
-				"grep":      obj{"type": "string", "description": "Filter lines matching this regex pattern"},
-				"head":      obj{"type": "integer", "description": "Return only first N lines"},
-				"tail":      obj{"type": "integer", "description": "Return only last N lines"},
+				"path":   obj{"type": "string", "description": "Path relative to the working directory, e.g. inputs/tool-outputs/call_1.json or outputs/report.md."},
+				"pages":  obj{"type": "string", "description": `PDF pages to read, one page or a range, e.g. "3" or "1-5"; at most 20.`},
+				"offset": obj{"type": "integer", "description": "Text: the line to start from, 1-based."},
+				"limit":  obj{"type": "integer", "description": "Text: how many lines to read."},
+				"grep":   obj{"type": "string", "description": "Text: keep only lines matching this case-insensitive regex."},
+				"head":   obj{"type": "integer", "description": "Text: return only the first N lines."},
+				"tail":   obj{"type": "integer", "description": "Text: return only the last N lines."},
 			},
-			"required": []any{"output_id"},
+			"required": []any{"path"},
 		},
 	}
 }
@@ -136,9 +158,11 @@ func WaitTool() api.ToolDefinition {
 			"you poll an asynchronous job such as a video render. Never wait with " +
 			"sleep, a timer or a background process in the shell: a shell command " +
 			"holds the user off until it returns, and its background processes stop " +
-			"when it does. A user message or a pause ends the wait early; the result " +
-			"says how long you waited and why it ended, so answer the message and " +
-			"then wait out the rest.",
+			"when it does. A user message, an event of a stream you monitor " +
+			"(stream_events_monitor) or a pause ends the wait early; the result says " +
+			"how long you waited and why it ended, so read what came and then wait " +
+			"out the rest. To wait for something outside, such as a reply or an " +
+			"email, monitor its stream first and then wait.",
 		Parameters: obj{
 			"type": "object",
 			"properties": obj{

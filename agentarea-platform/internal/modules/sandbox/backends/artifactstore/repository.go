@@ -9,7 +9,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"hash"
@@ -24,8 +23,6 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
-	"github.com/aws/smithy-go"
-	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/workspace"
 )
@@ -92,23 +89,6 @@ func New(cfg Config, client ObjectStoreClient) (*Repository, error) {
 	return &Repository{cfg: cfg, client: client}, nil
 }
 
-type quotaLedger struct {
-	SchemaVersion int                   `json:"schema_version"`
-	WorkspaceID   string                `json:"workspace_id"`
-	TaskID        string                `json:"task_id"`
-	Entries       map[string]quotaEntry `json:"entries"`
-}
-
-type quotaEntry struct {
-	Size             int64     `json:"size"`
-	Published        bool      `json:"published"`
-	ReservationToken string    `json:"reservation_token,omitempty"`
-	ReservedUntil    time.Time `json:"reserved_until,omitempty"`
-}
-
-const artifactLedgerSchemaVersion = 1
-const artifactReservationTTL = time.Hour
-
 func (r *Repository) Publish(ctx context.Context, workspaceID, taskID, sourcePath, contentType string, content []byte) (Artifact, error) {
 	return r.PublishStream(ctx, workspaceID, taskID, sourcePath, contentType, bytes.NewReader(content), int64(len(content)))
 }
@@ -157,18 +137,13 @@ func (r *Repository) PublishStream(ctx context.Context, workspaceID, taskID, sou
 	digest := hasher.Sum(nil)
 	hash := hex.EncodeToString(digest)
 	id := deriveArtifactID(normalized, hash)
-	reservationToken, err := r.reserveArtifact(ctx, workspaceID, taskID, id, expectedSize)
+	published, err := r.admit(ctx, workspaceID, taskID, id, expectedSize)
 	if err != nil {
 		return Artifact{}, err
 	}
-	reservationCommitted := false
-	defer func() {
-		if reservationToken != "" && !reservationCommitted {
-			_ = r.releaseArtifactReservation(context.Background(), workspaceID, taskID, id, reservationToken)
-		}
-	}()
 	name := path.Base(normalized)
-	if contentType == "" {
+	declared := contentType != ""
+	if !declared {
 		contentType = mime.TypeByExtension(path.Ext(name))
 		if contentType == "" {
 			contentType = "application/octet-stream"
@@ -176,39 +151,37 @@ func (r *Repository) PublishStream(ctx context.Context, workspaceID, taskID, sou
 	}
 	key := path.Join(r.artifactPrefix(workspaceID, taskID), id, name)
 	now := time.Now().UTC()
-	_, putErr := r.client.PutObject(ctx, &s3.PutObjectInput{
-		Bucket:         aws.String(r.cfg.Bucket),
-		Key:            aws.String(key),
-		Body:           temp,
-		ContentLength:  aws.Int64(expectedSize),
-		ContentType:    aws.String(contentType),
-		ChecksumSHA256: aws.String(base64.StdEncoding.EncodeToString(digest)),
-		Metadata: map[string]string{
-			"sha256":      hash,
-			"source-path": base64.RawURLEncoding.EncodeToString([]byte(normalized)),
-		},
-		IfNoneMatch: aws.String("*"),
-	})
-	if putErr != nil {
-		var apiErr smithy.APIError
-		if !errors.As(putErr, &apiErr) || (apiErr.ErrorCode() != "PreconditionFailed" && apiErr.ErrorCode() != "412") {
-			return Artifact{}, fmt.Errorf("publish artifact: %w", putErr)
-		}
+	write := !published
+	if published {
 		head, err := r.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(r.cfg.Bucket), Key: aws.String(key)})
 		if err != nil || aws.ToInt64(head.ContentLength) != expectedSize || head.Metadata["sha256"] != hash {
 			return Artifact{}, fmt.Errorf("artifact identity collision")
 		}
-		contentType = aws.ToString(head.ContentType)
-		if head.LastModified != nil {
-			now = head.LastModified.UTC()
+		if stored := aws.ToString(head.ContentType); !declared || stored == contentType {
+			contentType = stored
+			if head.LastModified != nil {
+				now = head.LastModified.UTC()
+			}
+		} else {
+			write = true
 		}
 	}
-	if reservationToken != "" {
-		if err := r.publishArtifactReservation(ctx, workspaceID, taskID, id, reservationToken); err != nil {
-			return Artifact{}, err
+	if write {
+		if _, err := r.client.PutObject(ctx, &s3.PutObjectInput{
+			Bucket:         aws.String(r.cfg.Bucket),
+			Key:            aws.String(key),
+			Body:           temp,
+			ContentLength:  aws.Int64(expectedSize),
+			ContentType:    aws.String(contentType),
+			ChecksumSHA256: aws.String(base64.StdEncoding.EncodeToString(digest)),
+			Metadata: map[string]string{
+				"sha256":      hash,
+				"source-path": base64.RawURLEncoding.EncodeToString([]byte(normalized)),
+			},
+		}); err != nil {
+			return Artifact{}, fmt.Errorf("publish artifact: %w", err)
 		}
 	}
-	reservationCommitted = true
 	artifact := Artifact{ID: id, Path: normalized, Name: name, Size: expectedSize, ContentType: contentType, SHA256: hash, CreatedAt: now, objectKey: key}
 	if err := r.observePublication(ctx, workspaceID, taskID, artifact); err != nil {
 		return Artifact{}, err
@@ -224,10 +197,6 @@ func (r *Repository) List(ctx context.Context, workspaceID, taskID string) ([]Ar
 		return nil, err
 	}
 	prefix := r.artifactPrefix(workspaceID, taskID) + "/"
-	ledger, _, err := r.loadQuotaLedger(ctx, workspaceID, taskID)
-	if err != nil {
-		return nil, err
-	}
 	var token *string
 	items := make([]Artifact, 0)
 	for {
@@ -244,10 +213,6 @@ func (r *Repository) List(ctx context.Context, workspaceID, taskID string) ([]Ar
 			relative := strings.TrimPrefix(key, prefix)
 			parts := strings.Split(relative, "/")
 			if len(parts) != 2 || !artifactIDPattern.MatchString(parts[0]) || parts[1] == "" {
-				continue
-			}
-			entry, admitted := ledger.Entries[parts[0]]
-			if !admitted || !entry.Published {
 				continue
 			}
 			head, err := r.client.HeadObject(ctx, &s3.HeadObjectInput{
@@ -278,9 +243,6 @@ func (r *Repository) List(ctx context.Context, workspaceID, taskID string) ([]Ar
 				createdAt = head.LastModified.UTC()
 			} else if object.LastModified != nil {
 				createdAt = object.LastModified.UTC()
-			}
-			if entry.Size != aws.ToInt64(head.ContentLength) {
-				return nil, fmt.Errorf("artifact %q size does not match quota ledger", parts[0])
 			}
 			items = append(items, Artifact{
 				ID:          parts[0],
@@ -333,14 +295,6 @@ func (r *Repository) Open(ctx context.Context, workspaceID, taskID, artifactID s
 	if !artifactIDPattern.MatchString(artifactID) {
 		return Artifact{}, nil, ErrArtifactNotFound
 	}
-	ledger, _, err := r.loadQuotaLedger(ctx, workspaceID, taskID)
-	if err != nil {
-		return Artifact{}, nil, err
-	}
-	ledgerEntry, admitted := ledger.Entries[artifactID]
-	if !admitted || !ledgerEntry.Published {
-		return Artifact{}, nil, ErrArtifactNotFound
-	}
 	prefix := path.Join(r.artifactPrefix(workspaceID, taskID), artifactID) + "/"
 	page, err := r.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(r.cfg.Bucket), Prefix: aws.String(prefix), MaxKeys: aws.Int32(2)})
 	if err != nil {
@@ -358,10 +312,6 @@ func (r *Repository) Open(ctx context.Context, workspaceID, taskID, artifactID s
 	if size < 0 || size > r.cfg.MaxBytes {
 		_ = object.Body.Close()
 		return Artifact{}, nil, fmt.Errorf("artifact exceeds %d byte limit", r.cfg.MaxBytes)
-	}
-	if size != ledgerEntry.Size {
-		_ = object.Body.Close()
-		return Artifact{}, nil, fmt.Errorf("artifact size does not match quota ledger")
 	}
 	hash := object.Metadata["sha256"]
 	if !sha256Pattern.MatchString(hash) {
@@ -391,179 +341,43 @@ func (r *Repository) Open(ctx context.Context, workspaceID, taskID, artifactID s
 	return item, &verifyingReadCloser{source: object.Body, expectedSize: size, expectedSHA256: hash, hasher: sha256.New()}, nil
 }
 
-func (r *Repository) reserveArtifact(ctx context.Context, workspaceID, taskID, artifactID string, size int64) (string, error) {
-	token := uuid.NewString()
-	err := r.updateQuotaLedger(ctx, workspaceID, taskID, func(ledger *quotaLedger) (bool, error) {
-		now := time.Now().UTC()
-		pruned := false
-		for id, entry := range ledger.Entries {
-			if !entry.Published && !entry.ReservedUntil.IsZero() && !now.Before(entry.ReservedUntil) {
-				delete(ledger.Entries, id)
-				pruned = true
-			}
-		}
-		if existing, ok := ledger.Entries[artifactID]; ok {
-			if existing.Size != size {
-				return false, fmt.Errorf("artifact quota identity collision")
-			}
-			if existing.Published {
-				token = ""
-				return pruned, nil
-			}
-			if now.Before(existing.ReservedUntil) {
-				return false, fmt.Errorf("artifact publication is already in progress")
-			}
-			existing.ReservationToken = token
-			existing.ReservedUntil = now.Add(artifactReservationTTL)
-			ledger.Entries[artifactID] = existing
-			return true, nil
-		}
-		var total int64
-		for _, entry := range ledger.Entries {
-			total += entry.Size
-		}
-		if len(ledger.Entries)+1 > r.cfg.MaxCount || size > r.cfg.MaxTotalBytes-total {
-			return false, fmt.Errorf("%w: artifact count or total bytes would exceed policy", ErrArtifactQuotaExceeded)
-		}
-		ledger.Entries[artifactID] = quotaEntry{
-			Size: size, ReservationToken: token,
-			ReservedUntil: now.Add(artifactReservationTTL),
-		}
-		return true, nil
-	})
-	return token, err
-}
-
-func (r *Repository) publishArtifactReservation(ctx context.Context, workspaceID, taskID, artifactID, token string) error {
-	return r.updateQuotaLedger(ctx, workspaceID, taskID, func(ledger *quotaLedger) (bool, error) {
-		entry, ok := ledger.Entries[artifactID]
-		if !ok || entry.ReservationToken != token || entry.Published {
-			return false, fmt.Errorf("artifact reservation ownership was lost")
-		}
-		entry.Published = true
-		entry.ReservationToken = ""
-		entry.ReservedUntil = time.Time{}
-		ledger.Entries[artifactID] = entry
-		return true, nil
-	})
-}
-
-func (r *Repository) releaseArtifactReservation(ctx context.Context, workspaceID, taskID, artifactID, token string) error {
-	return r.updateQuotaLedger(ctx, workspaceID, taskID, func(ledger *quotaLedger) (bool, error) {
-		entry, ok := ledger.Entries[artifactID]
-		if !ok || entry.Published || entry.ReservationToken != token {
-			return false, nil
-		}
-		delete(ledger.Entries, artifactID)
-		return true, nil
-	})
-}
-
-func (r *Repository) updateQuotaLedger(
-	ctx context.Context,
-	workspaceID, taskID string,
-	mutate func(*quotaLedger) (bool, error),
-) error {
-	for attempts := 0; attempts < 32; attempts++ {
-		ledger, etag, err := r.loadQuotaLedger(ctx, workspaceID, taskID)
+// admit is the task's artifact quota, counted from what is stored: true when
+// the artifact is already published. An S3 object appears whole or not at all,
+// so a listed artifact is a complete one.
+func (r *Repository) admit(ctx context.Context, workspaceID, taskID, artifactID string, size int64) (bool, error) {
+	prefix := r.artifactPrefix(workspaceID, taskID) + "/"
+	sizes := map[string]int64{}
+	var token *string
+	for {
+		page, err := r.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(r.cfg.Bucket), Prefix: aws.String(prefix), ContinuationToken: token})
 		if err != nil {
-			return err
+			return false, fmt.Errorf("list artifacts: %w", err)
 		}
-		changed, err := mutate(&ledger)
-		if err != nil || !changed {
-			return err
-		}
-		if err := r.putQuotaLedger(ctx, ledger, etag); err != nil {
-			if isPreconditionFailed(err) {
-				continue
+		for _, object := range page.Contents {
+			parts := strings.Split(strings.TrimPrefix(aws.ToString(object.Key), prefix), "/")
+			if len(parts) == 2 && artifactIDPattern.MatchString(parts[0]) && parts[1] != "" {
+				sizes[parts[0]] += aws.ToInt64(object.Size)
 			}
-			return err
 		}
-		return nil
-	}
-	return fmt.Errorf("update artifact quota ledger after repeated concurrent conflicts")
-}
-
-func (r *Repository) loadQuotaLedger(ctx context.Context, workspaceID, taskID string) (quotaLedger, string, error) {
-	ledger := quotaLedger{
-		SchemaVersion: artifactLedgerSchemaVersion,
-		WorkspaceID:   workspaceID,
-		TaskID:        taskID,
-		Entries:       make(map[string]quotaEntry),
-	}
-	object, err := r.client.GetObject(ctx, &s3.GetObjectInput{
-		Bucket: aws.String(r.cfg.Bucket), Key: aws.String(r.quotaLedgerKey(workspaceID, taskID)),
-	})
-	if err != nil {
-		if isNotFound(err) {
-			return ledger, "", nil
+		if !aws.ToBool(page.IsTruncated) || page.NextContinuationToken == nil {
+			break
 		}
-		return quotaLedger{}, "", fmt.Errorf("read artifact quota ledger: %w", err)
+		token = page.NextContinuationToken
 	}
-	defer func() { _ = object.Body.Close() }()
-	maxLedgerBytes := int64(r.cfg.MaxCount)*256 + 4096
-	body, err := io.ReadAll(io.LimitReader(object.Body, maxLedgerBytes+1))
-	if err != nil || int64(len(body)) > maxLedgerBytes {
-		return quotaLedger{}, "", fmt.Errorf("read artifact quota ledger body: %w", err)
-	}
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&ledger); err != nil {
-		return quotaLedger{}, "", fmt.Errorf("decode artifact quota ledger: %w", err)
-	}
-	if ledger.SchemaVersion != artifactLedgerSchemaVersion || ledger.WorkspaceID != workspaceID || ledger.TaskID != taskID || ledger.Entries == nil {
-		return quotaLedger{}, "", fmt.Errorf("artifact quota ledger identity is invalid")
+	if existing, ok := sizes[artifactID]; ok {
+		if existing != size {
+			return false, fmt.Errorf("artifact quota identity collision")
+		}
+		return true, nil
 	}
 	var total int64
-	for id, entry := range ledger.Entries {
-		if !artifactIDPattern.MatchString(id) || entry.Size < 0 || entry.Size > r.cfg.MaxBytes {
-			return quotaLedger{}, "", fmt.Errorf("artifact quota ledger entry is invalid")
-		}
-		total += entry.Size
-		if total > r.cfg.MaxTotalBytes {
-			return quotaLedger{}, "", fmt.Errorf("artifact quota ledger exceeds configured total")
-		}
+	for _, n := range sizes {
+		total += n
 	}
-	if len(ledger.Entries) > r.cfg.MaxCount {
-		return quotaLedger{}, "", fmt.Errorf("artifact quota ledger exceeds configured count")
+	if len(sizes)+1 > r.cfg.MaxCount || size > r.cfg.MaxTotalBytes-total {
+		return false, fmt.Errorf("%w: artifact count or total bytes would exceed policy", ErrArtifactQuotaExceeded)
 	}
-	return ledger, aws.ToString(object.ETag), nil
-}
-
-func (r *Repository) putQuotaLedger(ctx context.Context, ledger quotaLedger, etag string) error {
-	body, err := json.Marshal(ledger)
-	if err != nil {
-		return fmt.Errorf("encode artifact quota ledger: %w", err)
-	}
-	digest := sha256.Sum256(body)
-	input := &s3.PutObjectInput{
-		Bucket: aws.String(r.cfg.Bucket), Key: aws.String(r.quotaLedgerKey(ledger.WorkspaceID, ledger.TaskID)),
-		Body: bytes.NewReader(body), ContentLength: aws.Int64(int64(len(body))),
-		ContentType: aws.String("application/json"), ChecksumSHA256: aws.String(base64.StdEncoding.EncodeToString(digest[:])),
-	}
-	if etag == "" {
-		input.IfNoneMatch = aws.String("*")
-	} else {
-		input.IfMatch = aws.String(etag)
-	}
-	if _, err := r.client.PutObject(ctx, input); err != nil {
-		return fmt.Errorf("write artifact quota ledger: %w", err)
-	}
-	return nil
-}
-
-func (r *Repository) quotaLedgerKey(workspaceID, taskID string) string {
-	return path.Join(r.artifactPrefix(workspaceID, taskID), "_quota-ledger.json")
-}
-
-func isPreconditionFailed(err error) bool {
-	var apiErr smithy.APIError
-	return errors.As(err, &apiErr) && (apiErr.ErrorCode() == "PreconditionFailed" || apiErr.ErrorCode() == "412")
-}
-
-func isNotFound(err error) bool {
-	var apiErr smithy.APIError
-	return errors.As(err, &apiErr) && (apiErr.ErrorCode() == "NoSuchKey" || apiErr.ErrorCode() == "NotFound" || apiErr.ErrorCode() == "404")
+	return false, nil
 }
 
 type verifyingReadCloser struct {

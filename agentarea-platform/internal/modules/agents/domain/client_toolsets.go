@@ -117,11 +117,14 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "list_sources", DisplayName: "List stream sources", Description: "List where a stream's events come from, with the public webhook URL.", Effect: "read"},
 			{Name: "list_subscriptions", DisplayName: "List stream subscriptions", Description: "List the triggers, forwards and processors that receive a stream's events.", Effect: "read"},
 			{Name: "replay_event", DisplayName: "Replay a stream event", Description: "Append a copy of a stored event to its stream as a new arrival; only its sender or a workspace admin.", Effect: "write"},
+			{Name: "resume_source", DisplayName: "Start a stopped stream source", Description: "Start a source again that removing the member who added it stopped; it becomes yours when that member is gone.", Effect: "write"},
 			{Name: "update_processor", DisplayName: "Update stream processor", Description: "Change a processor's code, outputs or filter; the next event runs the change.", Effect: "write"},
 			{Name: "update_source", DisplayName: "Change who may write to a source", Description: "Change who may write to a source whose type admits senders (Telegram).", Effect: "write"},
 		}},
-		{Namespace: "agentarea/stream_events", Name: "stream_events", DisplayName: "Stream Events", Description: "Read the events a stream recorded after a cursor or since a time, so an agent can take everything that arrived since its last run or since a moment it was told.", Methods: []ClientPlatformToolsetMethod{
+		{Namespace: "agentarea/stream_events", Name: "stream_events", DisplayName: "Stream Events", Description: "Read the events a stream recorded after a cursor or since a time, or monitor a stream so its new events come into the running task.", Methods: []ClientPlatformToolsetMethod{
+			{Name: "monitor", DisplayName: "Monitor a stream", Description: "Bring every later event of a stream that passes a filter into this run as a message, while the run lasts.", Effect: "write"},
 			{Name: "read_stream", DisplayName: "Read stream events", Description: "Events of ``stream`` (its name or id) after ``after_sequence``, oldest first.", Effect: "read"},
+			{Name: "stop_monitor", DisplayName: "Stop monitoring a stream", Description: "Remove a monitor this run set up.", Effect: "write"},
 		}},
 		{Namespace: "agentarea/workspace_files", Name: "workspace_files", DisplayName: "Workspace Files", Description: "List, read, upload, fetch download URLs for, and delete workspace files.", Methods: []ClientPlatformToolsetMethod{
 			{Name: "delete", DisplayName: "Delete workspace file", Description: "Delete a workspace file.", Effect: "destructive"},

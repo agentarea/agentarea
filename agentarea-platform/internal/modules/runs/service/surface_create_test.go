@@ -1,9 +1,12 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -90,6 +93,9 @@ func TestCapRefusalNamesTheCap(t *testing.T) {
 	}
 }
 
+// ceilingRefusal is what the resolver says of an agent cap above the workspace's.
+const ceilingRefusal = "agent policy: max_tool_calls_per_turn 20 exceeds the workspace ceiling 10"
+
 type taskPolicies struct {
 	refuse bool
 	got    []governanceapi.TaskRequest
@@ -106,7 +112,7 @@ func (f *taskPolicies) Delegation(context.Context, governanceapi.RunPrincipal, g
 func (f *taskPolicies) Task(_ context.Context, _ governanceapi.RunPrincipal, req governanceapi.TaskRequest) (governanceapi.Policy, governanceapi.Snapshot, error) {
 	f.got = append(f.got, req)
 	if f.refuse {
-		return governanceapi.Policy{}, governanceapi.Snapshot{}, governanceapi.ErrPolicyRefused
+		return governanceapi.Policy{}, governanceapi.Snapshot{}, &governanceapi.ValidationError{Message: ceilingRefusal}
 	}
 	return governanceapi.Policy{}, governanceapi.Snapshot{Revision: 1, ResolvedAt: fixedNow()}, nil
 }
@@ -261,6 +267,68 @@ func TestRefusedCreateIsNotAudited(t *testing.T) {
 	}
 	if n := len(s.d.Audit.(*fakeAudit).lines); n != 0 {
 		t.Fatalf("audit lines %d", n)
+	}
+}
+
+func TestAPolicyRefusalAnswersAndLogsItsReason(t *testing.T) {
+	var logged bytes.Buffer
+	s := NewSurface(SurfaceDeps{Log: slog.New(slog.NewTextHandler(&logged, nil)), Now: fixedNow, Policies: &taskPolicies{refuse: true}, Audit: &fakeAudit{}})
+	ws, _ := scope.NewWorkspace(uuid.NewString(), "ws")
+	want := "Task policy rejected: " + ceilingRefusal
+
+	err := s.start(context.Background(), ws, runSpec{TaskID: uuid.NewString(), AgentID: "agent-1", UserID: "u", Parameters: map[string]any{}})
+	var r *Refusal
+	if !errors.As(err, &r) || r.Status != http.StatusUnprocessableEntity || r.Detail != want || r.Type != "policy_validation_error" ||
+		!errors.Is(err, api.ErrTaskPolicyRejected) {
+		t.Fatalf("start: %v", err)
+	}
+	if he := r.HTTP(); he.Detail != want {
+		t.Fatalf("sync and schedule answer %q", he.Detail)
+	}
+
+	err = s.refreshGovernance(context.Background(), ws, Task{ID: uuid.NewString(), AgentID: "agent-1"})
+	var he *httpx.Error
+	if !errors.As(err, &he) || he.Status != http.StatusUnprocessableEntity || he.Detail != want {
+		t.Fatalf("resume: %v", err)
+	}
+
+	lines := strings.Split(strings.TrimSpace(logged.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("log %q", logged.String())
+	}
+	for _, l := range lines {
+		for _, part := range []string{"level=WARN", "workspace_id=" + ws.ID(), "agent_id=agent-1", "reason=\"" + ceilingRefusal + "\""} {
+			if !strings.Contains(l, part) {
+				t.Errorf("log line %q lacks %q", l, part)
+			}
+		}
+	}
+}
+
+func TestAContinuationPastACeilingSaysWhich(t *testing.T) {
+	s, p, pol, _, _, ctx := createSurface(t)
+	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
+	taskID := uuid.NewString()
+	effective := map[string]any{
+		"budget":    map[string]any{"run_budget_usd": "1.00"},
+		"tokens":    map[string]any{"max_tokens": 1000, "max_tokens_per_call": 100},
+		"execution": map[string]any{"max_model_turns": 3, "max_tool_calls_per_turn": 2, "max_tool_calls_total": 5},
+	}
+	if err := s.d.DB.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
+		return store.Runs{}.CreateTask(ctx, tx, store.NewTask{ID: taskID, AgentID: p.AgentID, Description: "d", Status: "waiting_for_continuation",
+			ExecutionID: "task-" + taskID, CreatedBy: p.UserID,
+			Metadata: map[string]any{"failure_reason": "iteration_limit", "governance_snapshot": map[string]any{"effective_policy": effective}}}, time.Now())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	pol.refuse = true
+	_, err := s.ContinueExecution(ctx, taskID, Continuation{Iterations: 1})
+	var he *httpx.Error
+	if !errors.As(err, &he) || he.Status != http.StatusConflict || he.Detail != "Continuation was not accepted: "+ceilingRefusal {
+		t.Fatalf("continue: %v", err)
+	}
+	if reason, _ := he.Extensions.Get("reason"); reason != "policy_ceiling" {
+		t.Fatalf("reason %v", reason)
 	}
 }
 

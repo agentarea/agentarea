@@ -44,6 +44,7 @@ type SpendCap struct {
 	ClientID     *string
 	ConnectionID *string
 	Tool         *string
+	Model        *string
 	Currency     *string
 	// Category is llm or tools; Period is run (nil: the calendar month).
 	Category *string
@@ -96,6 +97,8 @@ func (a Approval) ByTool() map[string][]string {
 type ContentSafety struct {
 	PromptInjectionDetectionEnabled *bool
 	AnswerCheck                     *AnswerCheck
+	// FetchSeenLinksOnly holds a page fetch to links the task has already seen.
+	FetchSeenLinksOnly *bool
 }
 
 // AnswerCheck is AnswerCheckPolicy.
@@ -244,6 +247,7 @@ func (e emit) spendCap(c SpendCap) wirejson.Object {
 	e.str(&o, "client_id", c.ClientID)
 	e.str(&o, "connection_id", c.ConnectionID)
 	e.str(&o, "tool", c.Tool)
+	e.str(&o, "model", c.Model)
 	e.str(&o, "currency", c.Currency)
 	e.str(&o, "category", c.Category)
 	e.str(&o, "period", c.Period)
@@ -301,6 +305,7 @@ func (e emit) contentSafety(c *ContentSafety) wirejson.Object {
 		e.str(&ac, "rewrite_instruction", c.AnswerCheck.RewriteInstruction)
 		e.put(&o, "answer_check", ac, false)
 	}
+	e.bool(&o, "fetch_seen_links_only", c.FetchSeenLinksOnly)
 	return o
 }
 

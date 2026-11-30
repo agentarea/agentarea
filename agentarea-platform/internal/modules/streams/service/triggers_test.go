@@ -29,7 +29,7 @@ func newFixture(t *testing.T, graph *storetest.Graph) (context.Context, *service
 	sched := &storetest.Schedules{}
 	svc := service.New(service.Deps{
 		DB: storetest.DB{Pool: pool}, Graph: graph, Agents: storetest.Agents{Known: map[string]bool{agent: true}},
-		Schedules: sched, TriggerQueue: "trigger-schedules",
+		Schedules: sched, TriggerQueue: "trigger-schedules", Members: storetest.Members{},
 	})
 	return ctx, svc, sched, agent, ws.ID()
 }

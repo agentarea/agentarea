@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { AdminOnlyHint } from "@/components/AdminOnlyState";
 import ContentBlock from "@/components/ContentBlock";
 import { useViewerCapabilities } from "@/components/ViewerCapabilities";
-import type { WorkspaceInvitation } from "@/lib/api";
+import type { MemberWork, WorkspaceInvitation } from "@/lib/api";
 import { InvitationsTable } from "./components/InvitationsTable";
 import { InviteButton, InviteDialog } from "./components/InviteDialog";
 import {
@@ -27,6 +27,8 @@ import { MembersToolbar } from "./components/MembersToolbar";
 
 interface MembersClientProps {
   members: DisplayMember[];
+  /** What each member the viewer may remove owns here, by user id. */
+  memberWork: Record<string, MemberWork | null>;
   invitations: WorkspaceInvitation[];
   currentUser: CurrentUser;
   ownerUserId: string | null;
@@ -35,6 +37,7 @@ interface MembersClientProps {
 
 export default function MembersClient({
   members,
+  memberWork,
   invitations,
   currentUser,
   ownerUserId,
@@ -138,6 +141,7 @@ export default function MembersClient({
       {tab === "members" ? (
         <MembersTable
           members={visibleMembers}
+          memberWork={memberWork}
           currentUser={currentUser}
           ownerUserId={ownerUserId}
           workspaceName={workspaceName}

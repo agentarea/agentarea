@@ -699,17 +699,38 @@ type CodeToolConfig struct {
 // CodeToolConfigType defines model for CodeToolConfig.Type.
 type CodeToolConfigType string
 
+// CodeToolModel A model instance agentarea/llm may call, with the reasoning and output budget a call gets unless it sets its own.
+//
+// reasoning_effort and reasoning_max_tokens exclude each other; a decision model takes neither, nor max_tokens.
+type CodeToolModel struct {
+	// MaxTokens The most tokens an answer may take.
+	MaxTokens *int `json:"max_tokens"`
+
+	// ModelId The model instance's id.
+	ModelId string `json:"model_id"`
+
+	// ReasoningEffort A reasoning level the model takes, such as low or high.
+	ReasoningEffort *string `json:"reasoning_effort"`
+
+	// ReasoningMaxTokens A reasoning token budget, for a provider that takes one.
+	ReasoningMaxTokens *int `json:"reasoning_max_tokens"`
+}
+
 // CodeToolSettings Settings for a built-in code toolset.
 //
 // The model ids are model instances of the workspace, each of the kind its
-// toolset needs: “agentarea/media“ takes an image and/or a video model.
+// toolset needs: “agentarea/media“ takes an image and/or a video model,
+// “agentarea/llm“ the chat and decision models it may call (“models“).
 // No other toolset takes one.
 type CodeToolSettings struct {
 	DisabledMethods *[]string `json:"disabled_methods"`
 
 	// ImageModelId agentarea/media: model instance generating images.
-	ImageModelId             *string `json:"image_model_id"`
-	RequiresUserConfirmation *bool   `json:"requires_user_confirmation"`
+	ImageModelId *string `json:"image_model_id"`
+
+	// Models agentarea/llm: the model instances the toolset may call, at least one, each a chat or decision model.
+	Models                   *[]CodeToolModel `json:"models"`
+	RequiresUserConfirmation *bool            `json:"requires_user_confirmation"`
 
 	// VideoModelId agentarea/media: model instance generating videos.
 	VideoModelId *string `json:"video_model_id"`
@@ -956,11 +977,19 @@ type SkillRef struct {
 
 // SkillResponse Skill response model.
 type SkillResponse struct {
-	CreatedAt       string                      `json:"created_at"`
-	Customized      *bool                       `json:"customized,omitempty"`
-	Description     *string                     `json:"description"`
-	Id              string                      `json:"id"`
-	IsCatalog       *bool                       `json:"is_catalog,omitempty"`
+	// AgentCount Live agents the skill is attached to.
+	AgentCount *int `json:"agent_count,omitempty"`
+
+	// Bundle Name of the bundle install that manages the skill; such a skill is edited in the bundle and redeployed, not here.
+	Bundle      *string `json:"bundle"`
+	CreatedAt   string  `json:"created_at"`
+	Customized  *bool   `json:"customized,omitempty"`
+	Description *string `json:"description"`
+	Id          string  `json:"id"`
+	IsCatalog   *bool   `json:"is_catalog,omitempty"`
+
+	// LatestVersion The catalog item's current version; an update waits when it differs from version.
+	LatestVersion   *string                     `json:"latest_version"`
 	Name            string                      `json:"name"`
 	NetworkScope    string                      `json:"network_scope"`
 	RegistryItemId  *string                     `json:"registry_item_id"`
@@ -968,12 +997,18 @@ type SkillResponse struct {
 	RegistryScope   *SkillResponseRegistryScope `json:"registry_scope"`
 	RegistryTrust   *SkillResponseRegistryTrust `json:"registry_trust"`
 	RemovedUpstream *bool                       `json:"removed_upstream,omitempty"`
-	Slug            string                      `json:"slug"`
-	SourceType      string                      `json:"source_type"`
-	SourceUrl       *string                     `json:"source_url"`
-	UpdateAvailable *bool                       `json:"update_available,omitempty"`
-	UpdatedAt       string                      `json:"updated_at"`
-	WorkspaceId     string                      `json:"workspace_id"`
+
+	// Revision Versions the skill has saved, the current one included.
+	Revision        *int    `json:"revision,omitempty"`
+	Slug            string  `json:"slug"`
+	SourceType      string  `json:"source_type"`
+	SourceUrl       *string `json:"source_url"`
+	UpdateAvailable *bool   `json:"update_available,omitempty"`
+	UpdatedAt       string  `json:"updated_at"`
+
+	// Version Catalog version this install runs; null for a skill that did not come from the catalog.
+	Version     *string `json:"version"`
+	WorkspaceId string  `json:"workspace_id"`
 }
 
 // SkillResponseRegistryScope defines model for SkillResponse.RegistryScope.

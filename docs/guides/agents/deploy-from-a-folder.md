@@ -9,7 +9,7 @@ related:
   - /guides/agents/attach-skills
   - /guides/triggers/schedule-an-agent
   - /guides/governance/set-a-budget
-last_updated: 2026-11-22
+last_updated: 2026-11-26
 ---
 
 A bundle folder is a directory with `agentarea.yaml` at its root. That file
@@ -127,7 +127,7 @@ change the object; changing its `name` does — see
     | `model` | A model instance id, an instance name, or a model name that exactly one active chat instance of the workspace has. A literal or `${setup.<key>}` |
     | `reasoning_effort` or `reasoning_max_tokens` | A reasoning level the model lists, or a token budget. Not both |
     | `client` | The id of a Codex or Claude Code client whose runner runs the agent's tasks |
-    | `toolsets` | Built-in toolsets, such as `agentarea/shell` |
+    | `toolsets` | Built-in toolsets, such as `agentarea/shell`. An entry is a name, or a mapping of `name` and the toolset's settings |
     | `skills`, `mcp` | Keys of skills and MCP servers of this bundle the agent uses |
     | `openapi` | Keys of OpenAPI connections of this bundle the agent calls |
     | `delegates` | Keys of agents of this bundle this agent may hand work to |
@@ -140,6 +140,40 @@ change the object; changing its `name` does — see
     so every grant of access is a line in that agent's file. A delegate that
     is not an agent of the bundle, or agents that delegate in a cycle, fail
     the plan.
+
+    `agentarea/media` generates with an image or a video model, so it takes
+    `image_model`, `video_model` or both, each named as `model` is, among the
+    workspace's active image or video instances:
+
+    ```yaml
+    toolsets:
+      - agentarea/files
+      - name: agentarea/media
+        image_model: ${setup.image_model}
+        video_model: veo-3
+    ```
+
+    `agentarea/llm` calls the models it lists, so it takes `models`: each entry
+    names a chat or decision instance as `model` is, or is a mapping of `name`
+    and the budget a call gets unless it sets its own, `reasoning_effort` or
+    `reasoning_max_tokens`, and `max_tokens`:
+
+    ```yaml
+    toolsets:
+      - name: agentarea/llm
+        models:
+          - gemini-3.8-flash
+          - name: gemini-4-argon
+            reasoning_effort: high
+            max_tokens: 8000
+    ```
+
+    `name` and `reasoning_effort` may be `${setup.<key>}`. A level the model
+    does not list, or both a level and a budget, blocks the plan; see
+    [Platform toolsets](/reference/platform-toolsets).
+
+    On a redeploy the agent's toolset takes the models the file names, and a
+    change of any of them, or of an entry's budget, is an update in the plan.
 
     A model name that matches no instance, or several, blocks the plan and
     lists the candidates. `<cur>` in a limit is the deployment's billing
@@ -205,6 +239,9 @@ change the object; changing its `name` does — see
 
   <Step title="Add policies">
     A policy in a bundle only tightens, and only for the bundle's own agents.
+    A cap above the workspace's ceiling, such as `max_tool_calls_per_turn: 20`
+    under a workspace limit of 10, is a blocking issue in the plan that names
+    the policy, the field, the value and the ceiling.
 
     ```yaml
     # policies/publish-approval.yaml
@@ -221,6 +258,20 @@ change the object; changing its `name` does — see
     are refused here: a rule for the whole workspace, or one that loosens, is a
     [workspace policy](#workspace-policies). The other fields are `params`,
     `condition`, `priority`, `enabled`, `message` and `approvers`.
+
+    A spend cap takes its scope in `params`, here one model for each run:
+
+    ```yaml
+    # policies/argon-run-cap.yaml
+    name: argon-run-cap
+    subject: writer
+    target: spend
+    effect: cap
+    params: {amount_usd: "2.00", period: run, model: gemini-4-argon}
+    ```
+
+    `tool: llm_call` in place of `model` caps what the agent spends through
+    `agentarea/llm`; see [budgets and quotas](/concepts/governance/budgets-and-quotas).
 
     #### Who approves
 

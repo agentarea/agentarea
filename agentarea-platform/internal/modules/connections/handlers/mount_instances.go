@@ -31,9 +31,10 @@ func mountInstances(g group) {
 		Delete(p+"/{instance_id}", w.DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDelete)
 	with(request{pathUUIDs: id, body: sharingBody}, need("view")).
 		Put(p+"/{instance_id}/sharing", w.SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPut)
-	with(request{pathUUIDs: id}, need("edit")).
+	sends := sendsCredential(g.s, g.errs, "mcp_instance", "instance_id")
+	with(request{pathUUIDs: id}, need("edit"), sends).
 		Post(p+"/{instance_id}/test-auth", w.RunTestAuthV1McpServerInstancesInstanceIdTestAuthPost)
-	with(request{pathUUIDs: id, body: anyDictBody}, need("edit")).
+	with(request{pathUUIDs: id, body: anyDictBody}, need("edit"), sends).
 		Post(p+"/{instance_id}/oauth-link", w.CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPost)
 	g.adminOn(request{pathUUIDs: id}).
 		Get(p+"/{instance_id}/environment", w.GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGet)

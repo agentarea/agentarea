@@ -32,6 +32,8 @@ const (
 	SubForward   = "forward"
 	SubExternal  = "external"
 	SubProcessor = "processor"
+	// SubMonitor queues each matching event into the live run TaskID names.
+	SubMonitor = "monitor"
 )
 
 // Subscription statuses (SubscriptionStatus).
@@ -98,6 +100,8 @@ type Source struct {
 	Senders        map[string]any
 	CreatedBy      string
 	CreatedAt      time.Time
+	// StoppedAt is when its creator's removal stopped it: it polls no more and takes no webhook.
+	StoppedAt *time.Time
 }
 
 // Subscription is a stream_subscriptions row.
@@ -121,6 +125,7 @@ type Subscription struct {
 	LastError       *string
 	FailedSince     *time.Time
 	Code            *string
+	TaskID          *string
 	CreatedBy       string
 	CreatedAt       time.Time
 }
@@ -307,6 +312,7 @@ var (
 	ErrProcessorCode        = errors.New("processor code refused")
 	ErrProcessorLoop        = errors.New("processor loop")
 	ErrQuotaExceeded        = errors.New("quota exceeded")
+	ErrMonitorRefused       = errors.New("monitor refused")
 )
 
 // StreamError is a stream failure whose text is Python's and whose kind is one of the Err values.

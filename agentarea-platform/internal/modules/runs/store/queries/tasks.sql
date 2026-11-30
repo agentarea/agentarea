@@ -29,7 +29,7 @@ UPDATE tasks SET
 WHERE id = @id AND workspace_id = @workspace_id;
 
 -- name: TaskProvenance :one
-SELECT id, agent_id, correlation_id, source_identity, project_id FROM tasks
+SELECT id, agent_id, correlation_id, source_identity, project_id, task_metadata FROM tasks
 WHERE id = @id AND workspace_id = @workspace_id;
 
 -- name: InsertTask :exec

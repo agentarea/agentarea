@@ -106,8 +106,7 @@ func (e ToolCallApprovalStatus) Valid() bool {
 
 // Defines values for GetInboxItemsV1InboxGetParamsStatus.
 const (
-	GetInboxItemsV1InboxGetParamsStatusCompleted          GetInboxItemsV1InboxGetParamsStatus = "completed"
-	GetInboxItemsV1InboxGetParamsStatusFailed             GetInboxItemsV1InboxGetParamsStatus = "failed"
+	GetInboxItemsV1InboxGetParamsStatusBlocked            GetInboxItemsV1InboxGetParamsStatus = "blocked"
 	GetInboxItemsV1InboxGetParamsStatusWaitingForApproval GetInboxItemsV1InboxGetParamsStatus = "waiting_for_approval"
 	GetInboxItemsV1InboxGetParamsStatusWaitingForInput    GetInboxItemsV1InboxGetParamsStatus = "waiting_for_input"
 )
@@ -115,9 +114,7 @@ const (
 // Valid indicates whether the value is a known member of the GetInboxItemsV1InboxGetParamsStatus enum.
 func (e GetInboxItemsV1InboxGetParamsStatus) Valid() bool {
 	switch e {
-	case GetInboxItemsV1InboxGetParamsStatusCompleted:
-		return true
-	case GetInboxItemsV1InboxGetParamsStatusFailed:
+	case GetInboxItemsV1InboxGetParamsStatusBlocked:
 		return true
 	case GetInboxItemsV1InboxGetParamsStatusWaitingForApproval:
 		return true
@@ -280,6 +277,7 @@ type BudgetPolicyInputServiceBudgetUsd1 = string
 // ContentSafetyPolicy Content-safety governance controls.
 type ContentSafetyPolicy struct {
 	AnswerCheck                     *AnswerCheckPolicy `json:"answer_check"`
+	FetchSeenLinksOnly              *bool              `json:"fetch_seen_links_only"`
 	PromptInjectionDetectionEnabled *bool              `json:"prompt_injection_detection_enabled"`
 }
 
@@ -395,9 +393,9 @@ type ScheduleTaskCreate struct {
 	Webhook *TaskWebhook `json:"webhook"`
 }
 
-// ScopedSpendCapInput A cap on part of the spend: one kind, client, connection or tool of a connection.
+// ScopedSpendCapInput A cap on part of the spend: one kind, client, connection, tool of a connection or of agentarea/llm, or model.
 //
-// “category“ counts only model (“llm“) or tool (“tools“) lines. “period“
+// “model“ counts only the lines of the model of that name. “category“ counts only model (“llm“) or tool (“tools“) lines. “period“
 // “run“ sums the run's own lines; absent, the calendar month's. “own_agent“
 // narrows it further to the calling agent's lines: the rule was bound to that
 // agent. “currency“ is the cap's currency, the billing currency when absent; it
@@ -409,6 +407,7 @@ type ScopedSpendCapInput struct {
 	ClientId     *string                       `json:"client_id"`
 	ConnectionId *string                       `json:"connection_id"`
 	Currency     *string                       `json:"currency"`
+	Model        *string                       `json:"model"`
 	OwnAgent     *bool                         `json:"own_agent,omitempty"`
 	Period       *ScopedSpendCapInputPeriod    `json:"period"`
 	Tool         *string                       `json:"tool"`
@@ -445,6 +444,8 @@ type TaskArtifactItem struct {
 
 // TaskCommandPayload defines model for TaskCommandPayload.
 type TaskCommandPayload struct {
+	// Attachments queue_message only: staging refs of uploaded files to attach to the running task; they are named under the message.
+	Attachments     *[]string                     `json:"attachments"`
 	BudgetUsd       *TaskCommandPayload_BudgetUsd `json:"budget_usd"`
 	Command         string                        `json:"command"`
 	Message         *string                       `json:"message"`

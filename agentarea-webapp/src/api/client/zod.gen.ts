@@ -354,28 +354,6 @@ export const zBrokenTrigger = z.object({
 export const zBudgetPeriod = z.enum(["execution", "daily", "monthly"]);
 
 /**
- * BundleAgent
- *
- * An agent to create for the package.
- */
-export const zBundleAgent = z.object({
-  client: z.string().nullish(),
-  delegates: z.array(z.string()).optional(),
-  description: z.string().max(1000).optional().default(""),
-  instruction: z.string().max(20000).optional().default(""),
-  key: z.string().min(1),
-  mcps: z.array(z.string()).optional(),
-  model: z.string().nullish(),
-  name: z.string().min(1).max(255),
-  openapi: z.array(z.string()).optional(),
-  reasoning_effort: z.string().nullish(),
-  reasoning_max_tokens: z.int().nullish(),
-  renamed_from: z.string().nullish(),
-  skills: z.array(z.string()).optional(),
-  toolsets: z.array(z.string()).optional(),
-});
-
-/**
  * BundleChannel
  *
  * An inbound webhook trigger bound to one of the package's agents.
@@ -608,6 +586,52 @@ export const zBundleTask = z.object({
   parameters: z.record(z.string(), z.unknown()).optional(),
   prompt: z.string().min(1),
   renamed_from: z.string().nullish(),
+});
+
+/**
+ * BundleToolsetModel
+ *
+ * A model agentarea/llm may call and the reasoning and output budget a call gets unless it sets its own; reasoning_effort and reasoning_max_tokens exclude each other.
+ */
+export const zBundleToolsetModel = z.object({
+  max_tokens: z.int().gte(1).lte(2147483647).nullish(),
+  name: z.string().min(1),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().gte(1).lte(2147483647).nullish(),
+});
+
+/**
+ * BundleToolset
+ *
+ * A built-in toolset with its settings. agentarea/media needs image_model or video_model; agentarea/llm needs models.
+ */
+export const zBundleToolset = z.object({
+  image_model: z.string().nullish(),
+  models: z.array(z.union([z.string(), zBundleToolsetModel])).optional(),
+  name: z.string().min(1),
+  video_model: z.string().nullish(),
+});
+
+/**
+ * BundleAgent
+ *
+ * An agent to create for the package.
+ */
+export const zBundleAgent = z.object({
+  client: z.string().nullish(),
+  delegates: z.array(z.string()).optional(),
+  description: z.string().max(1000).optional().default(""),
+  instruction: z.string().max(20000).optional().default(""),
+  key: z.string().min(1),
+  mcps: z.array(z.string()).optional(),
+  model: z.string().nullish(),
+  name: z.string().min(1).max(255),
+  openapi: z.array(z.string()).optional(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  renamed_from: z.string().nullish(),
+  skills: z.array(z.string()).optional(),
+  toolsets: z.array(z.union([z.string(), zBundleToolset])).optional(),
 });
 
 /**
@@ -907,17 +931,33 @@ export const zClientUpdate = z.object({
 });
 
 /**
+ * CodeToolModel
+ *
+ * A model instance agentarea/llm may call, with the reasoning and output budget a call gets unless it sets its own.
+ *
+ * reasoning_effort and reasoning_max_tokens exclude each other; a decision model takes neither, nor max_tokens.
+ */
+export const zCodeToolModel = z.object({
+  max_tokens: z.int().gte(1).nullish(),
+  model_id: z.string(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().gte(1).nullish(),
+});
+
+/**
  * CodeToolSettings
  *
  * Settings for a built-in code toolset.
  *
  * The model ids are model instances of the workspace, each of the kind its
- * toolset needs: ``agentarea/media`` takes an image and/or a video model.
+ * toolset needs: ``agentarea/media`` takes an image and/or a video model,
+ * ``agentarea/llm`` the chat and decision models it may call (``models``).
  * No other toolset takes one.
  */
 export const zCodeToolSettings = z.object({
   disabled_methods: z.array(z.string()).nullish(),
   image_model_id: z.string().nullish(),
+  models: z.array(zCodeToolModel).nullish(),
   requires_user_confirmation: z.boolean().nullish(),
   video_model_id: z.string().nullish(),
 });
@@ -971,6 +1011,7 @@ export const zConnectionSharingRequest = z.object({
  */
 export const zContentSafetyPolicy = z.object({
   answer_check: zAnswerCheckPolicy.nullish(),
+  fetch_seen_links_only: z.boolean().nullish(),
   prompt_injection_detection_enabled: z.boolean().nullish(),
 });
 
@@ -3325,9 +3366,9 @@ export const zSchedule = z.object({
 /**
  * ScopedSpendCap
  *
- * A cap on part of the spend: one kind, client, connection or tool of a connection.
+ * A cap on part of the spend: one kind, client, connection, tool of a connection or of agentarea/llm, or model.
  *
- * ``category`` counts only model (``llm``) or tool (``tools``) lines. ``period``
+ * ``model`` counts only the lines of the model of that name. ``category`` counts only model (``llm``) or tool (``tools``) lines. ``period``
  * ``run`` sums the run's own lines; absent, the calendar month's. ``own_agent``
  * narrows it further to the calling agent's lines: the rule was bound to that
  * agent. ``currency`` is the cap's currency, the billing currency when absent; it
@@ -3343,6 +3384,7 @@ export const zScopedSpendCapInput = z.object({
   client_id: z.string().nullish(),
   connection_id: z.string().nullish(),
   currency: z.string().nullish(),
+  model: z.string().nullish(),
   own_agent: z.boolean().optional().default(false),
   period: z.literal("run").nullish(),
   tool: z.string().nullish(),
@@ -3378,9 +3420,9 @@ export const zBudgetPolicyInput = z.object({
 /**
  * ScopedSpendCap
  *
- * A cap on part of the spend: one kind, client, connection or tool of a connection.
+ * A cap on part of the spend: one kind, client, connection, tool of a connection or of agentarea/llm, or model.
  *
- * ``category`` counts only model (``llm``) or tool (``tools``) lines. ``period``
+ * ``model`` counts only the lines of the model of that name. ``category`` counts only model (``llm``) or tool (``tools``) lines. ``period``
  * ``run`` sums the run's own lines; absent, the calendar month's. ``own_agent``
  * narrows it further to the calling agent's lines: the rule was bound to that
  * agent. ``currency`` is the cap's currency, the billing currency when absent; it
@@ -3393,6 +3435,7 @@ export const zScopedSpendCapOutput = z.object({
   client_id: z.string().nullish(),
   connection_id: z.string().nullish(),
   currency: z.string().nullish(),
+  model: z.string().nullish(),
   own_agent: z.boolean().optional().default(false),
   period: z.literal("run").nullish(),
   tool: z.string().nullish(),
@@ -3724,11 +3767,14 @@ export const zCollectionDetailResponse = z.object({
  * Skill response model.
  */
 export const zSkillResponse = z.object({
+  agent_count: z.int().optional().default(0),
+  bundle: z.string().nullish().default(null),
   created_at: z.string(),
   customized: z.boolean().optional().default(false),
   description: z.string().nullable(),
   id: z.string(),
   is_catalog: z.boolean().optional().default(false),
+  latest_version: z.string().nullish().default(null),
   name: z.string(),
   network_scope: z.string(),
   registry_item_id: z.string().nullish(),
@@ -3738,11 +3784,13 @@ export const zSkillResponse = z.object({
     .enum(["official", "verified", "community", "private"])
     .nullish(),
   removed_upstream: z.boolean().optional().default(false),
+  revision: z.int().optional().default(0),
   slug: z.string(),
   source_type: z.string(),
   source_url: z.string().nullable(),
   update_available: z.boolean().optional().default(false),
   updated_at: z.string(),
+  version: z.string().nullish().default(null),
   workspace_id: z.string(),
 });
 
@@ -3865,6 +3913,7 @@ export const zSourceCreated = z.object({
   senders: zSenders.nullish(),
   senders_set_by: z.string().nullish(),
   source_type: z.string().nullable(),
+  stopped_at: z.iso.datetime().nullish(),
   webhook_id: z.string().nullable(),
   webhook_url: z.string().nullable(),
 });
@@ -4080,6 +4129,7 @@ export const zStreamSourceResponse = z.object({
   senders: zSenders.nullish(),
   senders_set_by: z.string().nullish(),
   source_type: z.string().nullable(),
+  stopped_at: z.iso.datetime().nullish(),
   webhook_id: z.string().nullable(),
   webhook_url: z.string().nullable(),
 });
@@ -4138,6 +4188,7 @@ export const zTaskArtifactItem = z.object({
  * TaskCommandPayload
  */
 export const zTaskCommandPayload = z.object({
+  attachments: z.array(z.string()).nullish(),
   budget_usd: z
     .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
     .nullish(),
@@ -5355,6 +5406,19 @@ export const zOAuthConsentRedirect = z.object({
   redirect_to: z.string(),
 });
 
+/**
+ * MemberWorkResponse
+ *
+ * What a member owns in a workspace that removing them keeps running or stops.
+ */
+export const zMemberWorkResponse = z.object({
+  lent_connections: z.int(),
+  runs: z.int(),
+  stream_sources: z.int(),
+  triggers: z.int(),
+  user_id: z.string(),
+});
+
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
   z.object({
     resource_path: z.string(),
@@ -6462,7 +6526,7 @@ export const zGetTaskPolicySnapshotV1GovernanceTaskPolicySnapshotsTaskIdGetRespo
 
 export const zGetInboxItemsV1InboxGetQuery = z.object({
   status: z
-    .enum(["waiting_for_approval", "waiting_for_input", "completed", "failed"])
+    .enum(["waiting_for_approval", "waiting_for_input", "blocked"])
     .nullish(),
   agent_id: z.uuid().nullish(),
   page: z.int().gte(1).lte(1000000).optional().default(1),
@@ -6839,10 +6903,23 @@ export const zRemoveMemberV1MembersUserIdDeletePath = z.object({
   user_id: z.string().min(1).max(255),
 });
 
+export const zRemoveMemberV1MembersUserIdDeleteQuery = z.object({
+  work: z.enum(["keep", "stop"]),
+});
+
 export const zRemoveMemberV1MembersUserIdDeleteResponse = z.union([
   zMemberRemovalPendingResponse,
   z.void(),
 ]);
+
+export const zMemberWorkV1MembersUserIdWorkGetPath = z.object({
+  user_id: z.string().min(1).max(255),
+});
+
+/**
+ * Successful Response
+ */
+export const zMemberWorkV1MembersUserIdWorkGetResponse = zMemberWorkResponse;
 
 export const zListModelInstancesV1ModelInstancesGetQuery = z.object({
   provider_config_id: z.uuid().nullish(),
@@ -8328,6 +8405,18 @@ export const zPatchSourceV1StreamsStreamIdSourcesSourceIdPatchPath = z.object({
  * Successful Response
  */
 export const zPatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponse =
+  zStreamSourceResponse;
+
+export const zResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostPath =
+  z.object({
+    stream_id: z.uuid(),
+    source_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponse =
   zStreamSourceResponse;
 
 export const zListSubscriptionsV1StreamsStreamIdSubscriptionsGetPath = z.object(

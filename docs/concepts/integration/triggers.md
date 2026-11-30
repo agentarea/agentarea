@@ -135,14 +135,26 @@ their answer arrives as a chat message and continues the session like any
 other. See [Platform toolsets](/reference/platform-toolsets).
 
 **A trigger's run acts as its agent.** The run reaches what the agent was
-granted, not what the person who configured the trigger can reach, so that
-person leaving the workspace stops nothing. Pointing a trigger at an agent,
-switching it on, pressing "run now" and replaying events each require being
-allowed to run that agent (`can_invoke`), so nobody sets an agent going that
-they could not start by hand. When the trigger fires, only the agent is checked:
-if it was deleted or is no longer active, the trigger is stopped and marked
-`needs_owner`, and the reaction is an `error` reading `agent_unavailable`.
-Enabling it again clears the mark.
+granted, not what the person who configured the trigger can reach. Pointing a
+trigger at an agent, switching it on, pressing "run now" and replaying events
+each require being allowed to run that agent (`can_invoke`), so nobody sets an
+agent going that they could not start by hand. When the trigger fires on its
+own (a schedule, a stream event, a batch), two things are checked. If the agent
+was deleted or is no longer active, the trigger is stopped and marked
+`needs_owner`, and the reaction is an `error` reading `agent_unavailable`. If
+the person who configured it is still the workspace's owner or a member, it
+fires. If they are gone, it fires only when whoever removed them chose to keep
+it running (see
+[Removing a member](/concepts/workspaces-projects-resources#removing-a-member)),
+and its runs are still attributed to that person. Otherwise it does not fire:
+the execution is recorded `skipped` with a reason starting `needs_owner:`, the
+trigger is stopped and marked `needs_owner`, and its other batches waiting to
+fire are closed; a batch whose own firing was refused records its events
+`skipped` once. Only membership is checked here, not whether the person may
+still run the agent. Switching a trigger on again, with enable or an update
+that sets `enabled`, clears the mark; when its creator is gone, whoever
+switches it on takes it over: they become its creator and its subscription's
+principal, and the audit entry `trigger.take_over` names both.
 
 **A trigger disables itself before it does damage.** Every trigger has a
 `failure_threshold` (default 5, bounded 1 to 100) and a `consecutive_failures`

@@ -14,3 +14,12 @@ SELECT user_id FROM workspace_memberships WHERE workspace_id = @workspace_id;
 
 -- name: DeleteMembership :exec
 DELETE FROM workspace_memberships WHERE workspace_id = @workspace_id AND user_id = @user_id;
+
+-- name: RecordRemoval :exec
+INSERT INTO workspace_member_removals (workspace_id, user_id, event_id, removed_at)
+VALUES (@workspace_id, @user_id, @event_id, @removed_at)
+ON CONFLICT ON CONSTRAINT pk_workspace_member_removals
+DO UPDATE SET event_id = EXCLUDED.event_id, removed_at = EXCLUDED.removed_at;
+
+-- name: LatestRemoval :one
+SELECT event_id FROM workspace_member_removals WHERE workspace_id = @workspace_id AND user_id = @user_id;

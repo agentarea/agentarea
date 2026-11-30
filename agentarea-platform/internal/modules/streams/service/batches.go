@@ -72,12 +72,12 @@ func (s *Service) AddToBatch(ctx context.Context, spec BatchSpec, eventID, workf
 // closeOpenBatches skips every event held in an open batch of the trigger, in sess's transaction,
 // and rewrites their tallies (batch_firing.close_open_batches); the batches' workflow ids.
 // It runs before the trigger is switched off or deleted: deleting it deletes its reactions.
-func (s *Service) closeOpenBatches(ctx context.Context, sess db.Session, triggerID, reason string, now time.Time) ([]string, error) {
-	held, err := store.Router{}.HeldByTrigger(ctx, sess, triggerID)
+func (s *Service) closeOpenBatches(ctx context.Context, sess db.Session, triggerID, reason, except string, now time.Time) ([]string, error) {
+	held, err := store.Router{}.HeldByTrigger(ctx, sess, triggerID, except)
 	if err != nil || len(held) == 0 {
 		return nil, err
 	}
-	if err := (store.Router{}).SkipHeld(ctx, sess, triggerID, reason, now); err != nil {
+	if err := (store.Router{}).SkipHeld(ctx, sess, triggerID, reason, except, now); err != nil {
 		return nil, err
 	}
 	var ids []string
@@ -117,10 +117,15 @@ func (s *Service) closeOpenBatches(ctx context.Context, sess db.Session, trigger
 // CloseOpenBatches is _close_open_batches for a stream trigger being switched off or deleted:
 // call it in the transaction before the trigger write, then CancelBatches after commit.
 func (s *Service) CloseOpenBatches(ctx context.Context, sess db.Session, t domain.Trigger, why string) ([]string, error) {
+	return s.closeBatchesBut(ctx, sess, t, why, "")
+}
+
+// closeBatchesBut is CloseOpenBatches leaving the batch of workflow except open ("" closes all).
+func (s *Service) closeBatchesBut(ctx context.Context, sess db.Session, t domain.Trigger, why, except string) ([]string, error) {
 	if t.Type != domain.TypeStream {
 		return nil, nil
 	}
-	return s.closeOpenBatches(ctx, sess, t.ID, why+" while the event waited in a batch", s.now())
+	return s.closeOpenBatches(ctx, sess, t.ID, why+" while the event waited in a batch", except, s.now())
 }
 
 // CancelBatches cancels the batch workflows CloseOpenBatches returned; without an executor
@@ -299,7 +304,7 @@ func (b *Batches) fired(ctx context.Context, ws scope.Workspace, ob OpenBatch, e
 		Provenance: &runsapi.TaskProvenance{OriginType: "trigger", OriginID: t.ID, CorrelationID: last.CorrelationID,
 			CausationID: last.CausationID, Depth: maxDepth},
 		RaiseRetryable: true, Caller: spec.Caller, Delivery: delivery, SkipConditions: true,
-		Cause: &causes[0], Actor: firstOf(spec.Caller, spec.ConfiguredBy),
+		Cause: &causes[0], Actor: firstOf(spec.Caller, spec.ConfiguredBy), BatchWorkflowID: ob.WorkflowID,
 	})
 	if err != nil {
 		return store.Result{}, err

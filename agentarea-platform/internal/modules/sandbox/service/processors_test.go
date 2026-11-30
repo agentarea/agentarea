@@ -17,10 +17,7 @@ const session = "processor-p1"
 func (f fixture) outputRef(t *testing.T, path, data string) map[string]any {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := f.svc.TaskWorkspace().PutFiles(ctx, wsID, session, []api.WorkspaceFile{{Path: path, Data: []byte(data)}}, api.WriteOptions{}); err != nil {
-		t.Fatal(err)
-	}
-	key := "workspaces/" + wsID + "/tasks/" + session + "/objects/" + sha(data)
+	key := f.execOutput(t, session, data)
 	info, err := f.store.Stat(ctx, key)
 	if err != nil {
 		t.Fatal(err)

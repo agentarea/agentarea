@@ -16,7 +16,7 @@ const pollingSources = `-- name: PollingSources :many
 SELECT id, workspace_id, created_by, kind, webhook_type, webhook_id, credential_key, webhook_config,
     poll_cursor, registered_url, subscription_id, refresh_before, poll_error, polled_at
 FROM stream_sources
-WHERE kind IN ('poll', 'webhook') AND webhook_type IS NOT NULL
+WHERE kind IN ('poll', 'webhook') AND webhook_type IS NOT NULL AND stopped_at IS NULL
 ORDER BY created_at
 `
 

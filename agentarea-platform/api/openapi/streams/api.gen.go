@@ -507,7 +507,10 @@ type SourceCreated struct {
 
 	// SourceType The catalog slug of GET /streams/source-types.
 	SourceType *string `json:"source_type"`
-	WebhookId  *string `json:"webhook_id"`
+
+	// StoppedAt When removing the member who added it stopped it: it polls no more and refuses webhooks.
+	StoppedAt *time.Time `json:"stopped_at"`
+	WebhookId *string    `json:"webhook_id"`
 
 	// WebhookUrl Public URL the provider posts to; null for a poll source.
 	WebhookUrl *string `json:"webhook_url"`
@@ -762,7 +765,10 @@ type StreamSourceResponse struct {
 
 	// SourceType The catalog slug of GET /streams/source-types.
 	SourceType *string `json:"source_type"`
-	WebhookId  *string `json:"webhook_id"`
+
+	// StoppedAt When removing the member who added it stopped it: it polls no more and refuses webhooks.
+	StoppedAt *time.Time `json:"stopped_at"`
+	WebhookId *string    `json:"webhook_id"`
 
 	// WebhookUrl Public URL the provider posts to; null for a poll source.
 	WebhookUrl *string `json:"webhook_url"`
@@ -1839,6 +1845,9 @@ type ServerInterface interface {
 	// PatchSourceV1StreamsStreamIdSourcesSourceIdPatch Patch Source
 	// (PATCH /v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id})
 	PatchSourceV1StreamsStreamIdSourcesSourceIdPatch(w http.ResponseWriter, r *http.Request, workspace string, streamId openapi_types.UUID, sourceId openapi_types.UUID)
+	// ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost Resume Source
+	// (POST /v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume)
+	ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost(w http.ResponseWriter, r *http.Request, workspace string, streamId openapi_types.UUID, sourceId openapi_types.UUID)
 	// ListSubscriptionsV1StreamsStreamIdSubscriptionsGet List Subscriptions
 	// (GET /v1/workspaces/{workspace}/streams/{stream_id}/subscriptions)
 	ListSubscriptionsV1StreamsStreamIdSubscriptionsGet(w http.ResponseWriter, r *http.Request, workspace string, streamId openapi_types.UUID)
@@ -2010,6 +2019,12 @@ func (_ Unimplemented) DeleteSourceV1StreamsStreamIdSourcesSourceIdDelete(w http
 // PatchSourceV1StreamsStreamIdSourcesSourceIdPatch Patch Source
 // (PATCH /v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id})
 func (_ Unimplemented) PatchSourceV1StreamsStreamIdSourcesSourceIdPatch(w http.ResponseWriter, r *http.Request, workspace string, streamId openapi_types.UUID, sourceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost Resume Source
+// (POST /v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume)
+func (_ Unimplemented) ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost(w http.ResponseWriter, r *http.Request, workspace string, streamId openapi_types.UUID, sourceId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3109,6 +3124,50 @@ func (siw *ServerInterfaceWrapper) PatchSourceV1StreamsStreamIdSourcesSourceIdPa
 	handler.ServeHTTP(w, r)
 }
 
+// ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost operation middleware
+func (siw *ServerInterfaceWrapper) ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "stream_id" -------------
+	var streamId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stream_id", chi.URLParam(r, "stream_id"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stream_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "source_id" -------------
+	var sourceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source_id", chi.URLParam(r, "source_id"), &sourceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost(w, r, workspace, streamId, sourceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSubscriptionsV1StreamsStreamIdSubscriptionsGet operation middleware
 func (siw *ServerInterfaceWrapper) ListSubscriptionsV1StreamsStreamIdSubscriptionsGet(w http.ResponseWriter, r *http.Request) {
 
@@ -4151,6 +4210,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}", wrapper.PatchSourceV1StreamsStreamIdSourcesSourceIdPatch)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume", wrapper.ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/streams/{stream_id}/subscriptions", wrapper.ListSubscriptionsV1StreamsStreamIdSubscriptionsGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -4904,6 +4966,44 @@ func (response PatchSourceV1StreamsStreamIdSourcesSourceIdPatch200JSONResponse) 
 type PatchSourceV1StreamsStreamIdSourcesSourceIdPatch422JSONResponse HTTPValidationError
 
 func (response PatchSourceV1StreamsStreamIdSourcesSourceIdPatch422JSONResponse) VisitPatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostRequestObject struct {
+	Workspace string             `json:"workspace"`
+	StreamId  openapi_types.UUID `json:"stream_id"`
+	SourceId  openapi_types.UUID `json:"source_id"`
+}
+
+type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponseObject interface {
+	VisitResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponse(w http.ResponseWriter) error
+}
+
+type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost200JSONResponse StreamSourceResponse
+
+func (response ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost200JSONResponse) VisitResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost422JSONResponse HTTPValidationError
+
+func (response ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost422JSONResponse) VisitResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -5690,6 +5790,9 @@ type StrictServerInterface interface {
 	// PatchSourceV1StreamsStreamIdSourcesSourceIdPatch Patch Source
 	// (PATCH /v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id})
 	PatchSourceV1StreamsStreamIdSourcesSourceIdPatch(ctx context.Context, request PatchSourceV1StreamsStreamIdSourcesSourceIdPatchRequestObject) (PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponseObject, error)
+	// ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost Resume Source
+	// (POST /v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume)
+	ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost(ctx context.Context, request ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostRequestObject) (ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponseObject, error)
 	// ListSubscriptionsV1StreamsStreamIdSubscriptionsGet List Subscriptions
 	// (GET /v1/workspaces/{workspace}/streams/{stream_id}/subscriptions)
 	ListSubscriptionsV1StreamsStreamIdSubscriptionsGet(ctx context.Context, request ListSubscriptionsV1StreamsStreamIdSubscriptionsGetRequestObject) (ListSubscriptionsV1StreamsStreamIdSubscriptionsGetResponseObject, error)
@@ -6316,6 +6419,34 @@ func (sh *strictHandler) PatchSourceV1StreamsStreamIdSourcesSourceIdPatch(w http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponseObject); ok {
 		if err := validResponse.VisitPatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost operation middleware
+func (sh *strictHandler) ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost(w http.ResponseWriter, r *http.Request, workspace string, streamId openapi_types.UUID, sourceId openapi_types.UUID) {
+	var request ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostRequestObject
+
+	request.Workspace = workspace
+	request.StreamId = streamId
+	request.SourceId = sourceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost(ctx, request.(ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponseObject); ok {
+		if err := validResponse.VisitResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
