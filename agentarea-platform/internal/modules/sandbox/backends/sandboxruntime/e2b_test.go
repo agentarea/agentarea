@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"errors"
 	"io"
 	"net/http"
@@ -101,6 +102,9 @@ func (f fakeE2BProcess) Start(_ context.Context, req *connect.Request[process.St
 	}})
 }
 
+// e2bListDirCalls counts ListDir requests the fake envd served; guarded by the handlers' mutex.
+var e2bListDirCalls int
+
 func registerE2BFilesystemHandlers(
 	t *testing.T,
 	mux *http.ServeMux,
@@ -159,27 +163,31 @@ func registerE2BFilesystemHandlers(
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Error(err)
 		}
-		if request.Depth != 1 {
-			t.Errorf("ListDir depth = %d", request.Depth)
+		// As envd does: every entry under the path down to depth levels, 0 meaning 1.
+		depth := request.Depth
+		if depth == 0 {
+			depth = 1
 		}
 		entriesByPath := make(map[string]e2bFilesystemEntry)
 		prefix := strings.TrimRight(request.Path, "/") + "/"
 		mu.Lock()
+		e2bListDirCalls++
 		for filePath, content := range files {
 			if !strings.HasPrefix(filePath, prefix) {
 				continue
 			}
-			relative := strings.TrimPrefix(filePath, prefix)
-			if slash := strings.IndexByte(relative, '/'); slash >= 0 {
-				directoryPath := prefix + relative[:slash]
+			parts := strings.Split(strings.TrimPrefix(filePath, prefix), "/")
+			for level := 1; level < len(parts) && level <= depth; level++ {
+				directoryPath := prefix + strings.Join(parts[:level], "/")
 				entriesByPath[directoryPath] = e2bFilesystemEntry{
 					Name: path.Base(directoryPath), Type: "FILE_TYPE_DIRECTORY", Path: directoryPath, Mode: 0o755,
 				}
-				continue
 			}
-			entriesByPath[filePath] = e2bFilesystemEntry{
-				Name: path.Base(filePath), Type: "FILE_TYPE_FILE", Path: filePath,
-				Size: int64(len(content)), Mode: 0o600,
+			if len(parts) <= depth {
+				entriesByPath[filePath] = e2bFilesystemEntry{
+					Name: path.Base(filePath), Type: "FILE_TYPE_FILE", Path: filePath,
+					Size: int64(len(content)), Mode: 0o600,
+				}
 			}
 		}
 		mu.Unlock()
@@ -561,6 +569,49 @@ func TestE2BAuditsLiveWorkspaceUsage(t *testing.T) {
 	}
 	if usage.Entries != 9 || usage.TotalBytes != 900 || usage.LargestBytes != 400 {
 		t.Fatalf("AuditWorkspace() = %+v", usage)
+	}
+}
+
+func TestE2BReadsAWorkspaceTreeInOneRequest(t *testing.T) {
+	var mu sync.Mutex
+	files := map[string][]byte{WorkspaceRoot + "/outputs/final.mp4": []byte("mp4")}
+	for i := range 40 {
+		files[fmt.Sprintf("%s/.cache/pip/d%02d/wheel.whl", WorkspaceRoot, i)] = []byte("w")
+	}
+	mux := http.NewServeMux()
+	registerE2BFilesystemHandlers(t, mux, &mu, files)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	provider, err := NewE2BProvider(testE2BConfig("e2b", server.URL), http.DefaultTransport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := &Session{ID: "sbx-1", Data: map[string]string{"envd_url": server.URL, "envd_access_token": "envd-token"}}
+
+	mu.Lock()
+	e2bListDirCalls = 0
+	mu.Unlock()
+	paths, err := provider.ListFiles(context.Background(), session, WorkspaceRoot)
+	if err != nil {
+		t.Fatalf("ListFiles() error = %v", err)
+	}
+	if len(paths) != 41 {
+		t.Fatalf("ListFiles() returned %d paths, want 41", len(paths))
+	}
+	usage, err := provider.AuditWorkspace(context.Background(), session)
+	if err != nil {
+		t.Fatalf("AuditWorkspace() error = %v", err)
+	}
+	if usage.Entries != 84 {
+		t.Fatalf("AuditWorkspace() = %+v, want 84 entries", usage)
+	}
+	mu.Lock()
+	calls := e2bListDirCalls
+	mu.Unlock()
+	// One request each, however deep the tree: a walk paid a sandbox round trip per
+	// directory, and a workspace with a pip cache outlasted the files screen's 8 s.
+	if calls != 2 {
+		t.Fatalf("listing and auditing the tree took %d ListDir requests, want 2", calls)
 	}
 }
 

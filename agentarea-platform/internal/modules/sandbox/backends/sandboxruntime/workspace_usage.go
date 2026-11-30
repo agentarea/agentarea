@@ -74,28 +74,74 @@ func auditWorkspaceFilesystem(
 				return WorkspaceUsage{}, fmt.Errorf("%s returned duplicate workspace entry %q", provider, clean)
 			}
 			seen[clean] = struct{}{}
-			usage.Entries++
 
-			switch entry.Kind {
-			case workspaceEntryDirectory:
+			if entry.Kind == workspaceEntryDirectory {
 				directories = append(directories, clean)
-			case workspaceEntryFile, workspaceEntrySymlink:
-				if entry.Size < 0 {
-					return WorkspaceUsage{}, fmt.Errorf("%s returned a negative size for %q", provider, clean)
-				}
-				if usage.TotalBytes > int64(^uint64(0)>>1)-entry.Size {
-					return WorkspaceUsage{}, fmt.Errorf("%s workspace usage overflowed", provider)
-				}
-				usage.TotalBytes += entry.Size
-				if entry.Size > usage.LargestBytes {
-					usage.LargestBytes = entry.Size
-				}
-			default:
-				return WorkspaceUsage{}, fmt.Errorf("%s returned an unknown type for workspace entry %q", provider, clean)
+			}
+			if err := usage.add(provider, clean, entry); err != nil {
+				return WorkspaceUsage{}, err
 			}
 		}
 	}
 	return usage, nil
+}
+
+// summarizeWorkspaceTree is auditWorkspaceFilesystem for a provider that returns
+// the whole tree in one listing. The list is held to the same rules as a walk:
+// every entry inside root, none twice, and each one's parent is root or a
+// directory the same listing holds.
+func summarizeWorkspaceTree(provider, root string, entries []workspaceEntry) (WorkspaceUsage, error) {
+	root = path.Clean(root)
+	if root == "." || root == "/" {
+		return WorkspaceUsage{}, fmt.Errorf("%s workspace audit root is invalid", provider)
+	}
+	if len(entries) > maxWorkspaceAuditEntries {
+		return WorkspaceUsage{}, fmt.Errorf("%s workspace audit exceeded %d entries", provider, maxWorkspaceAuditEntries)
+	}
+	kinds := make(map[string]workspaceEntryKind, len(entries))
+	for _, entry := range entries {
+		clean := path.Clean(entry.Path)
+		if !pathWithinRoot(root, clean) {
+			return WorkspaceUsage{}, fmt.Errorf("%s returned out-of-scope workspace entry %q", provider, entry.Path)
+		}
+		if _, exists := kinds[clean]; exists {
+			return WorkspaceUsage{}, fmt.Errorf("%s returned duplicate workspace entry %q", provider, clean)
+		}
+		kinds[clean] = entry.Kind
+	}
+	usage := WorkspaceUsage{}
+	for _, entry := range entries {
+		clean := path.Clean(entry.Path)
+		if parent := path.Dir(clean); parent != root && kinds[parent] != workspaceEntryDirectory {
+			return WorkspaceUsage{}, fmt.Errorf("%s returned workspace entry %q outside any listed directory", provider, clean)
+		}
+		if err := usage.add(provider, clean, entry); err != nil {
+			return WorkspaceUsage{}, err
+		}
+	}
+	return usage, nil
+}
+
+// add counts one entry: a directory by itself, a file or symlink by its size too.
+func (u *WorkspaceUsage) add(provider, clean string, entry workspaceEntry) error {
+	switch entry.Kind {
+	case workspaceEntryDirectory:
+	case workspaceEntryFile, workspaceEntrySymlink:
+		if entry.Size < 0 {
+			return fmt.Errorf("%s returned a negative size for %q", provider, clean)
+		}
+		if u.TotalBytes > int64(^uint64(0)>>1)-entry.Size {
+			return fmt.Errorf("%s workspace usage overflowed", provider)
+		}
+		u.TotalBytes += entry.Size
+		if entry.Size > u.LargestBytes {
+			u.LargestBytes = entry.Size
+		}
+	default:
+		return fmt.Errorf("%s returned an unknown type for workspace entry %q", provider, clean)
+	}
+	u.Entries++
+	return nil
 }
 
 func pathWithinRoot(root, candidate string) bool {
