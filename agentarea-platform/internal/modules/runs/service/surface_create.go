@@ -58,6 +58,8 @@ func refused(status int, code, detail, typ string, cause error) *Refusal {
 type Webhook struct {
 	URL    string
 	Secret *string
+	// Events are the event types the webhook is sent; nil is the terminal ones.
+	Events []string
 }
 
 // CreateRequest is TaskCreate (and ScheduleTaskCreate) after validation.
@@ -119,7 +121,21 @@ func (s *Surface) trustedMetadata(ctx context.Context, c authn.Caller, req Creat
 		if err := s.d.WebhookURL(ctx, req.Webhook.URL); err != nil {
 			return nil, httpx.HTTPError(http.StatusUnprocessableEntity, "webhook.url: "+err.Error())
 		}
-		out[webhookKey] = map[string]any{"url": req.Webhook.URL, "signed": req.Webhook.Secret != nil}
+		hook := map[string]any{"url": req.Webhook.URL, "signed": req.Webhook.Secret != nil}
+		if req.Webhook.Events != nil {
+			if len(req.Webhook.Events) == 0 {
+				return nil, httpx.HTTPError(http.StatusUnprocessableEntity, "webhook.events: must name at least one event type")
+			}
+			subscribed := make([]any, 0, len(req.Webhook.Events))
+			for _, t := range req.Webhook.Events {
+				if !domain.WebhookEventType(t) {
+					return nil, httpx.HTTPError(http.StatusUnprocessableEntity, "webhook.events: "+t+" cannot be sent to a webhook")
+				}
+				subscribed = append(subscribed, t)
+			}
+			hook["events"] = subscribed
+		}
+		out[webhookKey] = hook
 	}
 	return out, nil
 }

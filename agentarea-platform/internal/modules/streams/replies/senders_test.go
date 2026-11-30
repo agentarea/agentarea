@@ -142,6 +142,62 @@ func TestTaskWebhookBody(t *testing.T) {
 	}
 }
 
+func TestTaskWebhookTargetCarriesTheEventsItSubscribedTo(t *testing.T) {
+	task := func(webhook map[string]any) runsapi.OutcomeTask {
+		return runsapi.OutcomeTask{Metadata: map[string]any{"task_webhook": webhook}}
+	}
+	ts, malformed := replies.Targets(task(map[string]any{"url": "https://x.test/hook", "events": []any{"delegation.completed", "task.failed"}}))
+	if len(malformed) != 0 || len(ts) != 1 {
+		t.Fatalf("targets = %+v malformed = %v", ts, malformed)
+	}
+	for kind, want := range map[string]bool{"delegation.completed": true, "task.failed": true, "workflow.task.failed": true,
+		"task.completed": false, "delegation.started": false, "tool.call": false} {
+		if got := ts[0].Shows(kind); got != want {
+			t.Errorf("a webhook subscribed to delegation.completed and task.failed shows %s = %v", kind, got)
+		}
+	}
+	ts, _ = replies.Targets(task(map[string]any{"url": "https://x.test/hook"}))
+	for kind, want := range map[string]bool{"task.completed": true, "task.failed": true, "task.cancelled": true, "delegation.completed": false} {
+		if got := ts[0].Shows(kind); got != want {
+			t.Errorf("a webhook with no events shows %s = %v", kind, got)
+		}
+	}
+	for _, bad := range []any{"task.completed", []any{}, []any{"task.completed", 1}} {
+		ts, malformed = replies.Targets(task(map[string]any{"url": "https://x.test/hook", "events": bad}))
+		if len(ts) != 0 || len(malformed) != 1 {
+			t.Errorf("events %v: targets = %+v malformed = %v", bad, ts, malformed)
+		}
+	}
+}
+
+func TestTaskWebhookWrapsANonTerminalEventInTheEnvelope(t *testing.T) {
+	data := map[string]any{"task_id": "t1", "agent_id": "a1", "execution_id": "x1", "child_task_id": "c1", "success": true, "child_cost": 0.25}
+	sent := map[string]any{"end_user_id": "eu1", "app_metadata": map[string]any{"k": "v"}}
+	for k, v := range data {
+		sent[k] = v
+	}
+	seq := int64(7)
+	got, err := replies.TaskWebhook{}.Format(replies.Send{
+		Event: replies.Event{Type: "workflow.delegation.completed", ID: "ev1", TaskID: "t1", Timestamp: "2026-11-15T10:00:00", Seq: &seq, Data: sent},
+		Target: replies.Target{Key: replies.TaskWebhookTarget,
+			Data: map[string]any{"end_user_id": "eu1", "app_metadata": map[string]any{"k": "v"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"version":"1","type":"delegation.completed","event_id":"ev1","task_id":"t1","agent_id":"a1","execution_id":"x1",` +
+		`"end_user_id":"eu1","metadata":{"k":"v"},"seq":7,"timestamp":"2026-11-15T10:00:00",` +
+		`"data":{"agent_id":"a1","child_cost":0.25,"child_task_id":"c1","execution_id":"x1","success":true,"task_id":"t1"}}`
+	if got != want {
+		t.Fatalf("body =\n%s\nwant\n%s", got, want)
+	}
+	terminal := replies.Event{Type: "task.completed", ID: "ev2", TaskID: "t1", Data: map[string]any{"result": "done"}}
+	body, _ := replies.TaskWebhookBody(terminal)
+	if got, err := (replies.TaskWebhook{}).Format(replies.Send{Event: terminal}); err != nil || got != string(body) || strings.Contains(got, `"data"`) {
+		t.Fatalf("a terminal event = %s, %v", got, err)
+	}
+}
+
 type hook struct {
 	mu      sync.Mutex
 	status  int

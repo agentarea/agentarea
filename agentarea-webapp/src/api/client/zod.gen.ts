@@ -4355,9 +4355,29 @@ export const zTaskSummary = z.object({
 /**
  * TaskWebhook
  *
- * Where to POST each terminal event of the task, with its cost.
+ * Where to POST the task's events: the terminal ones, with the task's cost, unless events names others.
  */
 export const zTaskWebhook = z.object({
+  events: z
+    .array(
+      z.enum([
+        "task.started",
+        "task.completed",
+        "task.failed",
+        "task.cancelled",
+        "delegation.started",
+        "delegation.completed",
+        "delegation.failed",
+        "approval.requested",
+        "approval.decided",
+        "input.request",
+        "input.response",
+        "budget.warning",
+        "budget.exceeded",
+      ])
+    )
+    .min(1)
+    .nullish(),
   secret: z.string().min(32).max(512).nullish(),
   url: z.string().min(1).max(2048),
 });
