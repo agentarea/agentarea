@@ -144,7 +144,9 @@ kubectl get pods -n agentarea -l mcp.agentarea.io/task-id=$TASK_ID \
     [sandbox isolation](/concepts/sandbox/isolation) .
   </Accordion>
   <Accordion title="A tool the agent needs is not in the image (a speech model, a CLI)">
-    The image carries ffmpeg and ffprobe. Commands run as an unprivileged user,
+    The image carries ffmpeg and ffprobe, and the libraries a headless Chromium
+    needs: a browser Playwright or HyperFrames downloads at run time starts
+    without root. Commands run as an unprivileged user,
     so `apt-get` fails. Install into the image's Python environment with `pip`,
     and fetch static binaries into the workspace. Downloads need
     `sandboxRuntime.allowInternet`. Every file a command writes, a model's
