@@ -49,6 +49,8 @@ export interface ToolbarSelectProps<T extends string = string> {
    * For long lists that would otherwise run down the page.
    */
   collapsible?: boolean;
+  /** Class for the button label, e.g. to drop it below a wider breakpoint. */
+  labelClassName?: string;
 }
 
 /**
@@ -64,6 +66,7 @@ export default function ToolbarSelect<T extends string>({
   value,
   onChange,
   collapsible = false,
+  labelClassName,
 }: ToolbarSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const sections = groups
@@ -107,7 +110,10 @@ export default function ToolbarSelect<T extends string>({
         <ToolbarButton active={open}>
           {selected?.icon ?? icon}
           {/* `data-toolbar-label`: a page may cap its width in a tight toolbar. */}
-          <span data-toolbar-label className="max-sm:sr-only">
+          <span
+            data-toolbar-label
+            className={cn("max-sm:sr-only", labelClassName)}
+          >
             {selected?.triggerLabel ?? selected?.label ?? label}
           </span>
           <ChevronDown
