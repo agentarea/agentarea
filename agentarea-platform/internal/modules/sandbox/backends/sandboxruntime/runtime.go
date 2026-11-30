@@ -15,13 +15,14 @@ import (
 	"strings"
 	"time"
 
+	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/workspace"
 	execsupervisor "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/supervisor"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/supervisor/runtimeinfo"
 )
 
-const WorkspaceRoot = "/workspace"
+const WorkspaceRoot = sandboxapi.WorkspaceRoot
 
 const (
 	defaultOutputCaptureBytes int64 = 1024 * 1024

@@ -128,7 +128,7 @@ func (t sandboxTools) saveFile(ctx context.Context, ws, task string, args map[st
 	if refusal := domain.BinaryFileRefusal(name); refusal != "" {
 		return refusal, nil
 	}
-	name, refusal := domain.CleanFilePath(name)
+	name, refusal := domain.CleanFilePath(inWorkspace(name))
 	if refusal != "" {
 		return "Error saving to file: " + refusal, nil
 	}
@@ -162,7 +162,7 @@ func (t sandboxTools) readFile(ctx context.Context, ws, task string, args map[st
 	grep, _ := args["grep"].(string)
 	offset, limit := intArg(args, "offset"), intArg(args, "limit")
 	head, tail := intArg(args, "head"), intArg(args, "tail")
-	name, refusal := domain.CleanFilePath(name)
+	name, refusal := domain.CleanFilePath(inWorkspace(name))
 	if refusal != "" {
 		return text("Error reading file: " + refusal)
 	}
@@ -239,17 +239,30 @@ func decodeText(data []byte) (text string, replaced int, ok bool) {
 	return b.String(), replaced, true
 }
 
-// read is a task input from the task workspace, any other file from the sandbox.
+// read is a file from the sandbox, except a task input the task workspace
+// holds, read there without a sandbox. An inputs/ file the shell wrote is only
+// in the sandbox.
 func (t sandboxTools) read(ctx context.Context, ws, task, name string) ([]byte, error) {
-	if !strings.HasPrefix(name, domain.TaskInputsPrefix) {
-		data, _, err := t.rt.ReadFile(ctx, ws, task, name)
-		return data, err
+	if strings.HasPrefix(name, domain.TaskInputsPrefix) {
+		if t.ws == nil {
+			return nil, errors.New("task input files cannot be read: this deployment has no task workspace")
+		}
+		data, _, err := t.ws.Get(ctx, ws, task, name)
+		if !errors.Is(err, sandboxapi.ErrFileNotFound) {
+			return data, err
+		}
 	}
-	if t.ws == nil {
-		return nil, errors.New("task input files cannot be read: this deployment has no task workspace")
-	}
-	data, _, err := t.ws.Get(ctx, ws, task, name)
+	data, _, err := t.rt.ReadFile(ctx, ws, task, name)
 	return data, err
+}
+
+// inWorkspace is a path the shell shows, under the sandbox's working
+// directory, as the path the file tools take.
+func inWorkspace(name string) string {
+	if rest, ok := strings.CutPrefix(name, sandboxapi.WorkspaceRoot+"/"); ok {
+		return rest
+	}
+	return name
 }
 
 func intArg(args map[string]any, name string) int {

@@ -89,6 +89,29 @@ func TestReadFileReadsOtherPathsFromTheSandbox(t *testing.T) {
 	}
 }
 
+func TestReadFileReadsAnInputTheShellDownloaded(t *testing.T) {
+	const pdf = "inputs/files/Обмерный_план.pdf"
+	ws := &taskFiles{}
+	rt := &fakeRuntime{files: map[string][]byte{pdf: []byte("plain text, not a PDF")}}
+	s := New(Deps{Workspace: ws, Runtime: rt, Log: quiet()})
+	if got := readFileCall(s, map[string]any{"path": pdf}, nil).Result; got != "plain text, not a PDF" {
+		t.Fatalf("read %q", got)
+	}
+}
+
+func TestFileToolsTakeThePathTheShellShows(t *testing.T) {
+	rt := &fakeRuntime{files: map[string][]byte{"work/plan.txt": []byte("plan")}}
+	s := New(Deps{Workspace: &taskFiles{}, Runtime: rt, Log: quiet()})
+	if got := readFileCall(s, map[string]any{"path": "/workspace/work/plan.txt"}, nil).Result; got != "plan" {
+		t.Fatalf("read %q", got)
+	}
+	for _, name := range []string{"/workspace/../etc/passwd", "/workspacex/a", "/etc/passwd"} {
+		if got := readFileCall(s, map[string]any{"path": name}, nil).Result; !strings.HasPrefix(got, "Error reading file: path escapes workspace sandbox") {
+			t.Errorf("%q: %q", name, got)
+		}
+	}
+}
+
 func TestReadFileStaysInsideTheTasksInputs(t *testing.T) {
 	p := testPrincipal()
 	ws := &taskFiles{files: map[string][]byte{
