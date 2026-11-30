@@ -5,14 +5,14 @@
 -- +goose Up
 UPDATE public.mcp_servers s
 SET env_schema = (
-        SELECT json_agg(CASE WHEN json_typeof(e.elem) = 'object' AND e.elem ->> 'isSecret' = 'true'
+        SELECT json_agg(CASE WHEN json_typeof(e.elem) = 'object' AND e.elem ->> 'isSecret' = 'true' -- pragma: allowlist secret
                              THEN (e.elem::jsonb - 'default')::json ELSE e.elem END ORDER BY e.n)
         FROM json_array_elements(s.env_schema) WITH ORDINALITY AS e(elem, n)
     )
 WHERE json_typeof(s.env_schema) = 'array'
   AND EXISTS (
         SELECT 1 FROM json_array_elements(s.env_schema) AS e(elem)
-        WHERE json_typeof(e.elem) = 'object' AND e.elem ->> 'isSecret' = 'true' AND e.elem::jsonb ? 'default'
+        WHERE json_typeof(e.elem) = 'object' AND e.elem ->> 'isSecret' = 'true' AND e.elem::jsonb ? 'default' -- pragma: allowlist secret
     );
 
 -- +goose Down
