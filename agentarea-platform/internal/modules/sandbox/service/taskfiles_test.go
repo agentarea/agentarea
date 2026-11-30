@@ -271,7 +271,7 @@ func TestTaskArtifactPublish(t *testing.T) {
 	})
 	tf, _ := taskFilesOver(t, m.srv.URL, fileKey)
 	ctx := context.Background()
-	a, err := tf.PublishArtifact(ctx, wsID, taskID, "outputs/logo.png", "image/png", []byte("png"))
+	a, err := tf.PublishArtifact(ctx, wsID, taskID, "outputs/logo.png", []byte("png"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,18 +280,18 @@ func TestTaskArtifactPublish(t *testing.T) {
 		t.Fatalf("call = %+v %s", c, got.method)
 	}
 	wantQuery(t, c.query, map[string]string{"workspace_id": wsID, "task_id": taskID, "path": "outputs/logo.png"})
-	if got.contentType != "image/png" || got.length != 3 || got.body != "png" {
+	if got.contentType != "" || got.length != 3 || got.body != "png" {
 		t.Fatalf("sent = %+v", got)
 	}
 	if a.ID != "art_1" || a.Path != "outputs/logo.png" || a.Size != 3 {
 		t.Fatalf("artifact = %+v", a)
 	}
-	if _, err := tf.PublishArtifact(ctx, wsID, taskID, "outputs/full.png", "image/png", []byte("png")); !errors.Is(err, api.ErrTaskFilesUnavailable) {
+	if _, err := tf.PublishArtifact(ctx, wsID, taskID, "outputs/full.png", []byte("png")); !errors.Is(err, api.ErrTaskFilesUnavailable) {
 		t.Fatalf("refused publish err = %v", err)
 	}
 
 	unset, _ := taskFilesOver(t, m.srv.URL, "")
-	if _, err := unset.PublishArtifact(ctx, wsID, taskID, "outputs/logo.png", "image/png", []byte("png")); !errors.Is(err, api.ErrTaskFilesNotConfigured) {
+	if _, err := unset.PublishArtifact(ctx, wsID, taskID, "outputs/logo.png", []byte("png")); !errors.Is(err, api.ErrTaskFilesNotConfigured) {
 		t.Fatalf("unconfigured err = %v", err)
 	}
 }

@@ -95,7 +95,8 @@ func (h *Handler) publishSandboxArtifact(c *reqctx) {
 }
 
 // uploadSandboxArtifact publishes the request body, a file made outside any
-// sandbox (a runner's), as the task's artifact at path.
+// sandbox (a runner's), as the task's artifact at path. An upload declares no
+// media type.
 func (h *Handler) uploadSandboxArtifact(c *reqctx) {
 	workspaceID, taskID, filePath := c.Query("workspace_id"), c.Query("task_id"), c.Query("path")
 	if workspaceID == "" || taskID == "" || filePath == "" {
@@ -106,7 +107,7 @@ func (h *Handler) uploadSandboxArtifact(c *reqctx) {
 		c.JSON(http.StatusLengthRequired, jsonObject{"error": "invalid_request", "message": "Content-Length is required"})
 		return
 	}
-	artifact, err := h.sandboxArtifacts.PublishStream(c.Request.Context(), workspaceID, taskID, filePath, c.GetHeader("Content-Type"), c.Request.Body, c.Request.ContentLength)
+	artifact, err := h.sandboxArtifacts.PublishStream(c.Request.Context(), workspaceID, taskID, filePath, "", c.Request.Body, c.Request.ContentLength)
 	if err != nil {
 		if errors.Is(err, artifactstore.ErrArtifactQuotaExceeded) {
 			c.JSON(http.StatusRequestEntityTooLarge, jsonObject{"error": "artifact_quota_exceeded", "message": err.Error()})

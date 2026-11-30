@@ -68,9 +68,9 @@ func paths(inputs []Input) []string {
 func TestInputsAreTheTaskInputFilesAndTheActivatedSkillsPackages(t *testing.T) {
 	repository, storage := inputsFixture(t)
 	ctx := context.Background()
-	storage.taskFile("inputs/attachments/smeta.pdf", "%PDF")
+	storage.taskFile("inputs/attachments/estimate.pdf", "%PDF")
 	storage.taskFile("outputs/report.md", "not an input")
-	storage.skill(t, "smeta-1a2b3c4d", map[string]string{"SKILL.md": "# smeta", "scripts/calc.py": "print(1)"})
+	storage.skill(t, "estimate-1a2b3c4d", map[string]string{"SKILL.md": "# estimate", "scripts/calc.py": "print(1)"})
 
 	current, err := repository.CurrentInputs(ctx, "ws-1", "task-1")
 	if err != nil {
@@ -80,7 +80,7 @@ func TestInputsAreTheTaskInputFilesAndTheActivatedSkillsPackages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "inputs/attachments/smeta.pdf inputs/skills/smeta-1a2b3c4d/SKILL.md inputs/skills/smeta-1a2b3c4d/scripts/calc.py"
+	want := "inputs/attachments/estimate.pdf inputs/skills/estimate-1a2b3c4d/SKILL.md inputs/skills/estimate-1a2b3c4d/scripts/calc.py"
 	if got := strings.Join(paths(inputs), " "); got != want {
 		t.Fatalf("inputs = %s", got)
 	}
@@ -114,7 +114,7 @@ func TestAMovedRevisionCopiesOnlyWhatChanged(t *testing.T) {
 	}
 
 	storage.taskFile("inputs/tool-outputs/t1.txt", "long output")
-	storage.skill(t, "smeta-1a2b3c4d", map[string]string{"SKILL.md": "# smeta"})
+	storage.skill(t, "estimate-1a2b3c4d", map[string]string{"SKILL.md": "# estimate"})
 	next, _ := repository.CurrentInputs(ctx, "ws-1", "task-1")
 	if next.Revision == first.Revision {
 		t.Fatal("the revision did not move")
@@ -124,7 +124,7 @@ func TestAMovedRevisionCopiesOnlyWhatChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	now, _ := repository.Expand(ctx, next)
-	if got := strings.Join(paths(Changed(previous, now)), " "); got != "inputs/skills/smeta-1a2b3c4d/SKILL.md inputs/tool-outputs/t1.txt" {
+	if got := strings.Join(paths(Changed(previous, now)), " "); got != "inputs/skills/estimate-1a2b3c4d/SKILL.md inputs/tool-outputs/t1.txt" {
 		t.Fatalf("changed = %s", got)
 	}
 	storage.taskFile("inputs/attachments/a.txt", "a, edited")

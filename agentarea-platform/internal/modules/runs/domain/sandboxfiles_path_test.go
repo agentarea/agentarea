@@ -4,7 +4,7 @@ import "testing"
 
 func TestCleanFilePathReadsAPathThatStaysInsideAsItsCleanForm(t *testing.T) {
 	for in, want := range map[string]string{
-		"inputs/skills/smeta-1/rules/../samples/sanuzel.md": "inputs/skills/smeta-1/samples/sanuzel.md",
+		"inputs/skills/estimate-1/rules/../samples/bathroom.md": "inputs/skills/estimate-1/samples/bathroom.md",
 		"./outputs/a.md": "outputs/a.md",
 		"a//b.txt":       "a/b.txt",
 	} {

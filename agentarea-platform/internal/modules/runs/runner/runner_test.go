@@ -179,8 +179,8 @@ func (f *fakeFiles) Put(_ context.Context, key string, body io.Reader, _ int64, 
 }
 
 type published struct {
-	workspaceID, taskID, path, contentType string
-	body                                   []byte
+	workspaceID, taskID, path string
+	body                      []byte
 }
 
 type fakeArtifacts struct {
@@ -189,13 +189,13 @@ type fakeArtifacts struct {
 	err  error
 }
 
-func (f *fakeArtifacts) PublishArtifact(_ context.Context, workspaceID, taskID, p, contentType string, body []byte) (sandboxapi.TaskArtifact, error) {
+func (f *fakeArtifacts) PublishArtifact(_ context.Context, workspaceID, taskID, p string, body []byte) (sandboxapi.TaskArtifact, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
 		return sandboxapi.TaskArtifact{}, f.err
 	}
-	f.pubs = append(f.pubs, published{workspaceID, taskID, p, contentType, body})
+	f.pubs = append(f.pubs, published{workspaceID, taskID, p, body})
 	return sandboxapi.TaskArtifact{Path: p}, nil
 }
 
@@ -465,9 +465,9 @@ func TestUploadPublishesAFileUnderOutputsAsATaskArtifact(t *testing.T) {
 	if len(r.files.puts) != 1 || r.files.puts[0].key != "harness-files/"+wsID+"/"+turnTaskID+"/outputs/logo.png" {
 		t.Fatalf("puts: %+v", r.files.puts)
 	}
-	want := published{wsID, turnTaskID, "outputs/logo.png", "image/png", []byte("png")}
+	want := published{wsID, turnTaskID, "outputs/logo.png", []byte("png")}
 	if len(r.outputs.pubs) != 1 || r.outputs.pubs[0].path != want.path || r.outputs.pubs[0].workspaceID != want.workspaceID ||
-		r.outputs.pubs[0].taskID != want.taskID || r.outputs.pubs[0].contentType != want.contentType || string(r.outputs.pubs[0].body) != "png" {
+		r.outputs.pubs[0].taskID != want.taskID || string(r.outputs.pubs[0].body) != "png" {
 		t.Fatalf("published: %+v", r.outputs.pubs)
 	}
 

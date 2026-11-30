@@ -322,7 +322,7 @@ func TestValidateArtifactsPublishesADeclaredMediaType(t *testing.T) {
 	m := &manager{handler: func(w http.ResponseWriter, r *http.Request) bool {
 		switch r.URL.Path {
 		case "/sandbox/files":
-			_, _ = io.WriteString(w, `{"paths":["outputs/smeta.json","outputs/notes.md"]}`)
+			_, _ = io.WriteString(w, `{"paths":["outputs/estimate.json","outputs/notes.md"]}`)
 		case "/sandbox/artifacts":
 			var body map[string]string
 			_ = json.NewDecoder(r.Body).Decode(&body)
@@ -338,16 +338,16 @@ func TestValidateArtifactsPublishesADeclaredMediaType(t *testing.T) {
 	}}
 	f, _ := runtimeFixture(t, m)
 	ctx := context.Background()
-	const smeta = "application/vnd.constractio.smeta+json"
-	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []api.DeclaredArtifact{{Path: "/workspace/outputs/smeta.json", MediaType: smeta}})
+	const estimate = "application/vnd.acme.estimate+json"
+	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []api.DeclaredArtifact{{Path: "/workspace/outputs/estimate.json", MediaType: estimate}})
 	if err != nil || v.State != "passed" || len(v.Evidence) != 2 {
 		t.Fatalf("validation = %+v, %v", v, err)
 	}
-	if sent["outputs/smeta.json"] != smeta || sent["outputs/notes.md"] != "" {
+	if sent["outputs/estimate.json"] != estimate || sent["outputs/notes.md"] != "" {
 		t.Fatalf("content types sent = %v", sent)
 	}
 	v, _ = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []api.DeclaredArtifact{
-		{Path: "outputs/smeta.json", MediaType: smeta}, {Path: "./outputs/smeta.json", MediaType: "application/json"},
+		{Path: "outputs/estimate.json", MediaType: estimate}, {Path: "./outputs/estimate.json", MediaType: "application/json"},
 	})
 	if v.State != "failed" || len(v.Issues) != 1 || v.Issues[0].Code != "conflicting_media_type" {
 		t.Fatalf("conflicting = %+v", v)

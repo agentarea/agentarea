@@ -82,16 +82,14 @@ func (t taskFiles) ReadFile(ctx context.Context, workspaceID, taskID, p string, 
 	return t.download(ctx, "/sandbox/file-content", q, "Sandbox file", path.Base(p), domain.ContentTypeOf(p))
 }
 
-func (t taskFiles) PublishArtifact(ctx context.Context, workspaceID, taskID, p, contentType string, body []byte) (api.TaskArtifact, error) {
+func (t taskFiles) PublishArtifact(ctx context.Context, workspaceID, taskID, p string, body []byte) (api.TaskArtifact, error) {
 	secret := t.s.d.Manager.FileSecret
 	if secret == "" {
 		return api.TaskArtifact{}, api.ErrTaskFilesNotConfigured
 	}
 	q := taskQuery(workspaceID, taskID)
 	q.Set("path", p)
-	h := bearer(secret)
-	h.Set("Content-Type", contentType)
-	resp, err := t.s.call(ctx, http.MethodPut, t.s.managerURL("/sandbox/artifacts", q), h, body, fileTimeout)
+	resp, err := t.s.call(ctx, http.MethodPut, t.s.managerURL("/sandbox/artifacts", q), bearer(secret), body, fileTimeout)
 	if err != nil {
 		if ctx.Err() != nil {
 			return api.TaskArtifact{}, ctx.Err()

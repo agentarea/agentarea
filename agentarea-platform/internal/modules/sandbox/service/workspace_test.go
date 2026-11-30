@@ -52,14 +52,14 @@ func TestTaskFilesWorkWithoutConditionalWrites(t *testing.T) {
 		api.AttachSource{Key: "staging/u1/report.pdf", SHA256: sha("%PDF"), Size: 4, ContentType: "application/pdf"}, api.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tw.ReferenceSkill(ctx, wsID, taskID, "smeta-1a2b3c4d", skillPackage(t, f, map[string]string{"SKILL.md": "# smeta"})); err != nil {
+	if err := tw.ReferenceSkill(ctx, wsID, taskID, "estimate-1a2b3c4d", skillPackage(t, f, map[string]string{"SKILL.md": "# estimate"})); err != nil {
 		t.Fatal(err)
 	}
 	f.object(t, "workspaces/"+wsID+"/projects/p1/in.csv", "1,2")
 	if err := tw.ImportPrefix(ctx, wsID, taskID, "projects/p1", "inputs/project", api.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"inputs/attachments/report.pdf", "inputs/skills/smeta-1a2b3c4d/SKILL.md", "inputs/project/in.csv"} {
+	for _, p := range []string{"inputs/attachments/report.pdf", "inputs/skills/estimate-1a2b3c4d/SKILL.md", "inputs/project/in.csv"} {
 		if ok, err := tw.Exists(ctx, wsID, taskID, p); !ok || err != nil {
 			t.Fatalf("%s: %v %v", p, ok, err)
 		}

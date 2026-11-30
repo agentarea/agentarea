@@ -8,7 +8,7 @@ related:
   - /concepts/execution/events
   - /concepts/execution/durable-execution
   - /concepts/sandbox/the-file-model
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 ---
 
 An artifact is a file the task produced that outlives the sandbox that produced
@@ -105,11 +105,20 @@ A path listed in `media_types` is delivered, as if it were also in
 else refuses the completion and the agent calls it again. The artifact keeps
 its ID: the type is a label on the stored object, not part of its identity, so
 a file published earlier with the type its extension gave is relabelled with
-the declared one, and publishing it again without a type keeps the label. A
-file the sandbox no longer holds cannot be relabelled: declaring a different
-type for it fails validation with `media_type_not_applied`, and the agent drops
-the type or the path. A runner sets the type with the `Content-Type` of its
-upload.
+the declared one. A file the sandbox no longer holds cannot be relabelled:
+declaring a different type for it fails validation with
+`media_type_not_applied`, and the agent drops the type or the path.
+
+A declaration belongs to the path, for the rest of the task. A file published
+later at that path without a type — changed by the same agent in a later turn,
+by the parent of the subtask that declared it, or uploaded by a runner — is
+published with the type last declared for the path, so a new version never
+falls back to what the extension says while an older one keeps the declared
+type. Only a declaration carries over: a type that came from the extension is
+never inherited, and a new declaration replaces the old one from then on. A
+subtask publishes into the task it works for, so the type it declares is the
+type that task's artifact has. A runner's upload declares nothing; its file
+takes the path's declared type, or the extension's.
 
 An application that shows a task's results reads `content_type` from the
 artifact list and picks its view by it, rather than by the folder a file sits in
@@ -133,7 +142,8 @@ GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/artifacts/files
 
 The list endpoint returns each artifact's `id`, `path`, `name`, `size`,
 `content_type`, `sha256`, `created_at` and an AgentArea `download_url`, newest
-first — not an object-store URL. The download endpoint verifies the task
+first — not an object-store URL. Every published version of a path is listed;
+the current one is the first item with that `path`. The download endpoint verifies the task
 belongs to the agent and the caller's workspace, then streams the object
 through the API.
 
@@ -189,6 +199,9 @@ recorded digest.
   published earlier counts; anything else fails the gate as `artifact_missing`.
 - **A republished path keeps both versions.** Changed content at the same path
   is a new artifact; the earlier one stays listed and counts toward the quota.
+  The list has no "current version" flag: a reader takes the first item per
+  `path`. A file changed back to content it had before is the earlier artifact
+  again and keeps that artifact's `created_at`, so it is not listed first.
 - **Verification of a download finishes at the last byte.** A corrupted body
   fails at the end of the stream, after the client has received the bytes
   before it. A client must treat a stream that ends in an error as failed.

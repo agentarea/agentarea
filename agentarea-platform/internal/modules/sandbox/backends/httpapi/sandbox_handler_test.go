@@ -385,8 +385,8 @@ func TestSandboxArtifactUploadPublishesTheBodyWithoutASandbox(t *testing.T) {
 		t.Fatalf("an uploaded artifact read the sandbox: %+v", runtime.fileRead)
 	}
 	if string(store.published) != "png bytes" || !strings.Contains(recorder.Body.String(), `"path":"outputs/logo.png"`) ||
-		!strings.Contains(recorder.Body.String(), `"content_type":"image/png"`) {
-		t.Fatalf("published %q answered %s", store.published, recorder.Body.String())
+		!strings.Contains(recorder.Body.String(), `"content_type":""`) {
+		t.Fatalf("published %q, its Content-Type taken as a declaration or not: %s", store.published, recorder.Body.String())
 	}
 
 	for _, target := range []string{

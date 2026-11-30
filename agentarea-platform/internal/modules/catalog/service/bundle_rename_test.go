@@ -8,19 +8,19 @@ import (
 	"testing"
 )
 
-// The Constractio channel: a one-agent folder (agent key "agent") moved to agentarea.yaml.
-func constractioLegacy() StrPairs {
+// The Acme channel: a one-agent folder (agent key "agent") moved to agentarea.yaml.
+func acmeLegacy() StrPairs {
 	return StrPairs{
-		{"agent.yaml", "name: constractio-channel\nmodel: us-model\n"},
+		{"agent.yaml", "name: acme-channel\nmodel: us-model\n"},
 		{"instructions.md", "Run the channel."},
 		{"policies/instagram-off.yaml", "target: 'tool:instagram_post'\neffect: deny\n"},
 		{"policies/telegram-publish-approval.yaml", "target: 'tool:telegram_send'\neffect: approval\n"},
 	}
 }
 
-func constractioTeam(agentFront string) StrPairs {
+func acmeTeam(agentFront string) StrPairs {
 	return StrPairs{
-		{"agentarea.yaml", "name: constractio-channel\nschema_version: 1\nagents: {include: ./agents/*.md}\npolicies: {include: ./policies/*.yaml}\n"},
+		{"agentarea.yaml", "name: acme-channel\nschema_version: 1\nagents: {include: ./agents/*.md}\npolicies: {include: ./policies/*.yaml}\n"},
 		{"agents/channel-host.md", "---\nname: channel-host\nmodel: us-model\n" + agentFront + "---\nRun the channel.\n"},
 		{"policies/instagram-off.yaml", "name: instagram-off\nsubject: [channel-host]\ntarget: 'tool:instagram_post'\neffect: deny\n"},
 		{"policies/telegram-publish-approval.yaml", "name: telegram-publish-approval\nsubject: channel-host\ntarget: 'tool:telegram_send'\neffect: approval\n"},
@@ -57,23 +57,23 @@ func planned(p ImportPreview) []string {
 	return out
 }
 
-func TestConstractioMovesToAgentareaYAMLByRenamedFrom(t *testing.T) {
+func TestAcmeMovesToAgentareaYAMLByRenamedFrom(t *testing.T) {
 	f := newDeployFixture(t)
-	legacy := loadFolder(t, constractioLegacy())
+	legacy := loadFolder(t, acmeLegacy())
 	_, first, err := f.install(t, &legacy, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	prior := &priorInstall{bundle: legacy, result: first}
 
-	unrenamed := planOf(t, f, loadFolder(t, constractioTeam("")), prior)
+	unrenamed := planOf(t, f, loadFolder(t, acmeTeam("")), prior)
 	want := "the last install was a one-agent folder whose agent is 'agent'; add renamed_from: agent to agent 'channel-host' to update " +
 		"that agent in place, or this deploy creates a second agent and leaves 'agent' orphaned"
 	if got := blockMessages(unrenamed); !reflect.DeepEqual(got, []string{want}) {
 		t.Fatalf("blocks = %q", got)
 	}
 
-	team := loadFolder(t, constractioTeam("renamed_from: agent\n"))
+	team := loadFolder(t, acmeTeam("renamed_from: agent\n"))
 	if got := keysOf(team.Policies); !reflect.DeepEqual(got, []string{"instagram-off", "telegram-publish-approval"}) {
 		t.Fatalf("policies = %v: a one-agent subject keeps its key", got)
 	}
