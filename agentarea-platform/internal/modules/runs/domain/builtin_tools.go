@@ -103,9 +103,10 @@ func RecallHistoryTool() api.ToolDefinition {
 	return api.ToolDefinition{
 		Name: ToolRecallHistory,
 		Description: "Recall context from past executions of this task. " +
-			"Use when you need information that may have been compacted " +
-			"out of the current conversation, or to review what happened " +
-			"in earlier execution attempts. Supports grep to search stored history.",
+			"Your current conversation is already in your context: do not call this to " +
+			"re-read what was just said. Use it only for information compacted out of " +
+			"the conversation, or to review what happened in earlier execution attempts. " +
+			"Supports grep to search stored history.",
 		Parameters: obj{
 			"type": "object",
 			"properties": obj{

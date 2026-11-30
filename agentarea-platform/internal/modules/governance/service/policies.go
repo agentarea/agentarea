@@ -101,7 +101,9 @@ func (sv *Service) createRule(ctx context.Context, s db.Session, createdBy strin
 // UpdateRule checks the rule as it would read after the patch as CreateRule does, then writes
 // the sent non-null fields (repository.update skips None) and records
 // governance_policy.update without a diff. sent applies the patch as sent,
-// nulls included, for the check (model_copy(update=...)).
+// nulls included, for the check (model_copy(update=...)). A rule stored before
+// a check existed is refused only for a problem the patch brings, so it can
+// still be switched off or mended one field at a time.
 func (sv *Service) UpdateRule(ctx context.Context, c authn.Caller, id uuid.UUID, sent func(domain.Rule) domain.Rule, p RulePatch) (domain.Rule, error) {
 	var updated domain.Rule
 	err := sv.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, s db.Session) error {
@@ -111,7 +113,9 @@ func (sv *Service) UpdateRule(ctx context.Context, c authn.Caller, id uuid.UUID,
 		}
 		next := sent(existing)
 		if err := domain.AssertEnforceable(next); err != nil {
-			return err
+			if was := domain.AssertEnforceable(existing); was == nil || was.Error() != err.Error() {
+				return err
+			}
 		}
 		if err := sv.withinCeilings(ctx, s, next); err != nil {
 			return err

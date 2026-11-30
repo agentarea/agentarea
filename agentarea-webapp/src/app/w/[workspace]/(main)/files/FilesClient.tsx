@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert } from "@/components/ui/alert";
 import {
   useCallback,
   useEffect,
@@ -77,6 +78,7 @@ export default function WorkspaceFilesClient({
   );
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(initialLoadError);
+  const [truncated, setTruncated] = useState(Boolean(initialData.truncated));
   const [uploading, setUploading] = useState(false);
   const [moving, setMoving] = useState(false);
   const [folderDialog, setFolderDialog] = useState(false);
@@ -96,6 +98,7 @@ export default function WorkspaceFilesClient({
       }
       setFiles(result.data.files);
       setDirectories(result.data.directories ?? []);
+      setTruncated(Boolean(result.data.truncated));
     } catch (err) {
       console.error("Failed to load workspace files", err);
       setLoadError(`${t("loadFailed")}: ${formatApiError(err)}`);
@@ -381,6 +384,9 @@ export default function WorkspaceFilesClient({
       className="min-h-0 overflow-hidden p-0"
     >
       {actionError && <FormError className="m-3 mb-0">{actionError}</FormError>}
+      {truncated && !loadError && (
+        <Alert className="m-3 mb-0 w-auto">{t("truncated")}</Alert>
+      )}
       <FileBrowser
         files={files}
         directories={directories}
