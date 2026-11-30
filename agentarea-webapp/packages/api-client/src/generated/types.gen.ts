@@ -10800,9 +10800,15 @@ export type TaskSummary = {
 /**
  * TaskWebhook
  *
- * Where to POST each terminal event of the task, with its cost.
+ * Where to POST the task's events: the terminal ones, with the task's cost, unless events names others.
  */
 export type TaskWebhook = {
+    /**
+     * Events
+     *
+     * Event types to POST. Omitted or null: task.completed, task.failed and task.cancelled. A list replaces that default, so name the terminal types in it to keep receiving them. A terminal event keeps its flat body; any other type is sent as an envelope with the event's data under data.
+     */
+    events?: Array<'task.started' | 'task.completed' | 'task.failed' | 'task.cancelled' | 'delegation.started' | 'delegation.completed' | 'delegation.failed' | 'approval.requested' | 'approval.decided' | 'input.request' | 'input.response' | 'budget.warning' | 'budget.exceeded'> | null;
     /**
      * Secret
      *

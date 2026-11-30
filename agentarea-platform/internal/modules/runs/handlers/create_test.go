@@ -91,3 +91,27 @@ func TestContinueBoundsEachGrant(t *testing.T) {
 		t.Fatalf("%d %s", code, body)
 	}
 }
+
+func TestWebhookEventsAreRefusedAtTheField(t *testing.T) {
+	h := createRouter(t, nil)
+	path := "/v1/workspaces/acme/agents/" + uuid.NewString() + "/tasks/sync"
+	for events, want := range map[string][]string{
+		`["delegation.completed","nope"]`: {`"loc":["body","webhook","events",1]`, `"type":"enum"`, `'delegation.completed'`},
+		`["llm.call.chunk"]`:              {`"loc":["body","webhook","events",0]`, "llm.call.chunk is live-only: it is never stored, so it is never sent to a webhook"},
+		`["tool.result"]`:                 {`"loc":["body","webhook","events",0]`, `"type":"enum"`},
+		`[]`:                              {`"loc":["body","webhook","events"]`, "events must name at least one event type"},
+		`"task.completed"`:                {`"loc":["body","webhook","events"]`, `"type":"list_type"`},
+		`[1]`:                             {`"loc":["body","webhook","events",0]`, `"type":"string_type"`},
+		`["task.failed","task.failed"]`:   {`"loc":["body","webhook","events",1]`, "task.failed is listed twice"},
+	} {
+		code, body := call(t, h, "POST", path, `{"description":"x","webhook":{"url":"https://x.test/hook","events":`+events+`}}`)
+		if code != http.StatusUnprocessableEntity {
+			t.Errorf("events %s = %d %s", events, code, body)
+		}
+		for _, w := range want {
+			if !strings.Contains(body, w) {
+				t.Errorf("events %s: no %s in %s", events, w, body)
+			}
+		}
+	}
+}

@@ -8,7 +8,7 @@ related:
   - /guides/tasks/stream-events
   - /reference/mcp-tool-call-context
   - /guides/governance/set-a-budget
-last_updated: 2026-10-12
+last_updated: 2026-11-30
 ---
 
 Do this when your app runs AgentArea tasks on behalf of its own users and bills
@@ -52,7 +52,7 @@ follow, and `total_cost` can still grow by that call's cost on the task read).
       -H "Authorization: Bearer $AGENTAREA_API_KEY" \
       -H "Content-Type: application/json" \
       -d '{
-        "description": "Посчитай смету по плану",
+        "description": "Summarize the attached report",
         "end_user_id": "user-42",
         "metadata": {"chatId": "c-9"},
         "webhook": {"url": "https://app.example.com/agentarea/webhook", "secret": "'"$WEBHOOK_SECRET"'"}
@@ -65,7 +65,8 @@ follow, and `total_cost` can still grow by that call's cost on the task read).
 
   <Step title="Receive the webhook">
     AgentArea POSTs one JSON body per terminal event, `task.completed`,
-    `task.failed` or `task.cancelled`:
+    `task.failed` or `task.cancelled` (other events:
+    [Bill a delegation when it happens](#bill-a-delegation-when-it-happens)):
 
     ```http
     POST /agentarea/webhook HTTP/1.1
@@ -98,6 +99,72 @@ follow, and `total_cost` can still grow by that call's cost on the task read).
     task reads the totals of its last finished turn.
   </Step>
 </Steps>
+
+## Bill a delegation when it happens
+
+Do this when a charge depends on something inside the turn, such as the agent
+delegating to another agent, and must not wait for the turn to end or depend on
+your app reading the task's event stream at that moment.
+
+Name the event types in `webhook.events`:
+
+```json
+"webhook": {
+  "url": "https://app.example.com/agentarea/webhook",
+  "secret": "…",
+  "events": ["delegation.completed", "task.completed", "task.failed", "task.cancelled"]
+}
+```
+
+The list replaces the default, so keep the three terminal types in it if you
+still want them. The types a webhook can take:
+
+| Types | Sent when |
+|---|---|
+| `task.started`, `task.completed`, `task.failed`, `task.cancelled` | The task's run starts, and each time a turn ends |
+| `delegation.started`, `delegation.completed`, `delegation.failed` | The agent hands work to another agent, and how that ended |
+| `approval.requested`, `approval.decided`, `input.request`, `input.response` | The task waits for a person, and the answer |
+| `budget.warning`, `budget.exceeded` | The task nears or hits its budget |
+
+Any other type, a live-only one like `llm.call.chunk`, an empty list or a type
+listed twice is refused with 422 at `webhook.events`.
+
+A terminal event keeps the body shown above. Every other type arrives in one
+envelope, with under `data` the event's stored data, the fields the task's
+event feed carries for it:
+
+```json
+{"version":"1","type":"delegation.completed","event_id":"4c1e…","task_id":"3f2a…",
+ "agent_id":"9b1d…","execution_id":"task-3f2a…","end_user_id":"user-42",
+ "metadata":{"chatId":"c-9"},"seq":17,"timestamp":"2026-11-30T10:00:00+00:00",
+ "data":{"tool_name":"…","tool_call_id":"…","target_agent_id":"7a0c…",
+  "target_agent_name":"Estimator","child_task_id":"b81f…","success":true,
+  "child_cost":0.0412,"child_iterations":3,"reserved_budget":"0.50","iteration":2,
+  "task_id":"3f2a…","agent_id":"9b1d…","execution_id":"task-3f2a…","workspace_id":"…"}}
+```
+
+Headers and signature are the same as for a terminal event; the signature
+covers this body.
+
+What to rely on:
+
+- **Charge on `delegation.completed`**, where `data.success` and
+  `data.child_cost` (USD the child task spent) are final.
+  `delegation.started` is sent before the child task exists and can be followed
+  by `delegation.failed` instead.
+- **At least once.** `event_id` (also `X-AgentArea-Delivery`) is the same on
+  every retry and replay of an event: make the charge idempotent on it.
+- **No order.** An event whose delivery failed is retried while later ones go
+  out. `seq` is the event's position in the task's feed; sort by it when order
+  matters.
+- **Retries.** A 5xx, a 429 or no answer is retried, up to 20 attempts over
+  several hours; then the delivery is set aside until an operator replays it. A
+  4xx is set aside at once.
+- **Events are sent on the task they happen in.** Delegation events belong to
+  the delegating task, so its webhook receives them. A delegated child task
+  does not inherit the webhook: nothing is posted for the child's own events.
+- `total_cost` on the delegating task's terminal event already includes its
+  children. Do not add `child_cost` to it.
 
 ## Verify
 

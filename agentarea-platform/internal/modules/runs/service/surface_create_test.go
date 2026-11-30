@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -445,5 +446,27 @@ func TestStartDefinitionStoresProvenanceAndMergedParameters(t *testing.T) {
 	}
 	if _, err := s.StartDefinition(ctx, c, api.DefinitionRun{DefinitionID: defID, AgentID: uuid.NewString()}); err == nil {
 		t.Fatal("an unknown agent must refuse")
+	}
+}
+
+func TestTheTaskWebhookKeepsTheEventsItSubscribedTo(t *testing.T) {
+	s := NewSurface(SurfaceDeps{WebhookURL: func(context.Context, string) error { return nil }})
+	c := authn.Caller{Credential: &authn.Credential{Kind: authn.KindAPIKey}}
+	got, err := s.trustedMetadata(context.Background(), c, CreateRequest{
+		Webhook: &Webhook{URL: "https://x.test/hook", Events: []string{"delegation.completed", "task.completed"}}})
+	want := map[string]any{"url": "https://x.test/hook", "signed": false, "events": []any{"delegation.completed", "task.completed"}}
+	if err != nil || !reflect.DeepEqual(got[webhookKey], want) {
+		t.Fatalf("task webhook = %v, %v", got[webhookKey], err)
+	}
+	got, err = s.trustedMetadata(context.Background(), c, CreateRequest{Webhook: &Webhook{URL: "https://x.test/hook"}})
+	if err != nil || !reflect.DeepEqual(got[webhookKey], map[string]any{"url": "https://x.test/hook", "signed": false}) {
+		t.Fatalf("a webhook that names no events = %v, %v", got[webhookKey], err)
+	}
+	for _, events := range [][]string{{"llm.call.chunk"}, {}} {
+		_, err = s.trustedMetadata(context.Background(), c, CreateRequest{Webhook: &Webhook{URL: "https://x.test/hook", Events: events}})
+		var he *httpx.Error
+		if !errors.As(err, &he) || he.Status != http.StatusUnprocessableEntity || !strings.Contains(err.Error(), "webhook.events") {
+			t.Fatalf("events %v = %v", events, err)
+		}
 	}
 }

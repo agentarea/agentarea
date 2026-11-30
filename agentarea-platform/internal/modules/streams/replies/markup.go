@@ -11,7 +11,9 @@ type Event struct {
 	ID        string
 	TaskID    string
 	Timestamp string
-	Data      map[string]any
+	// Seq is the event's place in its task's feed; nil when the publisher gave none.
+	Seq  *int64
+	Data map[string]any
 }
 
 // Markup is how a chat renders bold, italic and quotes, which emoji it reads, and how text is

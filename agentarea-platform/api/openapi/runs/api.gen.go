@@ -77,6 +77,57 @@ func (e TaskProvenanceOriginType) Valid() bool {
 	}
 }
 
+// Defines values for TaskWebhookEvents.
+const (
+	TaskWebhookEventApprovalDecided     TaskWebhookEvents = "approval.decided"
+	TaskWebhookEventApprovalRequested   TaskWebhookEvents = "approval.requested"
+	TaskWebhookEventBudgetExceeded      TaskWebhookEvents = "budget.exceeded"
+	TaskWebhookEventBudgetWarning       TaskWebhookEvents = "budget.warning"
+	TaskWebhookEventDelegationCompleted TaskWebhookEvents = "delegation.completed"
+	TaskWebhookEventDelegationFailed    TaskWebhookEvents = "delegation.failed"
+	TaskWebhookEventDelegationStarted   TaskWebhookEvents = "delegation.started"
+	TaskWebhookEventInputRequest        TaskWebhookEvents = "input.request"
+	TaskWebhookEventInputResponse       TaskWebhookEvents = "input.response"
+	TaskWebhookEventTaskCancelled       TaskWebhookEvents = "task.cancelled"
+	TaskWebhookEventTaskCompleted       TaskWebhookEvents = "task.completed"
+	TaskWebhookEventTaskFailed          TaskWebhookEvents = "task.failed"
+	TaskWebhookEventTaskStarted         TaskWebhookEvents = "task.started"
+)
+
+// Valid indicates whether the value is a known member of the TaskWebhookEvents enum.
+func (e TaskWebhookEvents) Valid() bool {
+	switch e {
+	case TaskWebhookEventApprovalDecided:
+		return true
+	case TaskWebhookEventApprovalRequested:
+		return true
+	case TaskWebhookEventBudgetExceeded:
+		return true
+	case TaskWebhookEventBudgetWarning:
+		return true
+	case TaskWebhookEventDelegationCompleted:
+		return true
+	case TaskWebhookEventDelegationFailed:
+		return true
+	case TaskWebhookEventDelegationStarted:
+		return true
+	case TaskWebhookEventInputRequest:
+		return true
+	case TaskWebhookEventInputResponse:
+		return true
+	case TaskWebhookEventTaskCancelled:
+		return true
+	case TaskWebhookEventTaskCompleted:
+		return true
+	case TaskWebhookEventTaskFailed:
+		return true
+	case TaskWebhookEventTaskStarted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ToolCallApprovalStatus.
 const (
 	ToolCallApprovalStatusApproved ToolCallApprovalStatus = "approved"
@@ -591,14 +642,20 @@ type TaskSummary struct {
 	WorkspaceId   string             `json:"workspace_id"`
 }
 
-// TaskWebhook Where to POST each terminal event of the task, with its cost.
+// TaskWebhook Where to POST the task's events: the terminal ones, with the task's cost, unless events names others.
 type TaskWebhook struct {
+	// Events Event types to POST. Omitted or null: task.completed, task.failed and task.cancelled. A list replaces that default, so name the terminal types in it to keep receiving them. A terminal event keeps its flat body; any other type is sent as an envelope with the event's data under data.
+	Events *[]TaskWebhookEvents `json:"events"`
+
 	// Secret Signs each delivery as X-AgentArea-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "<t>.<body>">. Write-only: stored in the secret manager.
 	Secret *string `json:"secret"`
 
 	// Url http(s) URL to POST to.
 	Url string `json:"url"`
 }
+
+// TaskWebhookEvents defines model for TaskWebhook.Events.
+type TaskWebhookEvents string
 
 // TaskWithAgent Task response with agent information for global task listing.
 type TaskWithAgent struct {

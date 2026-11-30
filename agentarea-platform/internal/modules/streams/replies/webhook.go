@@ -41,8 +41,9 @@ func Sign(secret string, body []byte, timestamp int64) string {
 // Secret reads a workspace secret as owner; false when there is none.
 type Secret func(ctx context.Context, ws scope.Workspace, owner, name string) (string, bool, error)
 
-// TaskWebhook tells the API caller a task's turn ended, with what it cost: a POST of the body
-// for each terminal event, signed when the caller gave a secret.
+// TaskWebhook tells the API caller what happened in a task: a POST for each event of the types
+// the caller subscribed to (the terminal ones, with what the turn cost, when it named none),
+// signed when the caller gave a secret.
 type TaskWebhook struct {
 	Secret Secret
 	// Client posts to the caller's URL (netguard.Member, no redirects).
@@ -52,7 +53,31 @@ type TaskWebhook struct {
 
 func (w TaskWebhook) Format(s Send) (string, error) {
 	body, err := TaskWebhookBody(s.Event)
+	if body == nil && err == nil {
+		body, err = taskEventBody(s)
+	}
 	return string(body), err
+}
+
+// taskEventBody is the body of a non-terminal event: the envelope around the event's data as it
+// was published, without what the target added to it.
+func taskEventBody(s Send) ([]byte, error) {
+	e := s.Event
+	data := make(map[string]any, len(e.Data))
+	for k, v := range e.Data {
+		if _, added := s.Target.Data[k]; !added {
+			data[k] = v
+		}
+	}
+	var seq any
+	if e.Seq != nil {
+		seq = *e.Seq
+	}
+	return orderedJSON([]field{
+		{"version", webhookVersion}, {"type", CanonicalType(e.Type)}, {"event_id", e.ID}, {"task_id", e.TaskID},
+		{"agent_id", data["agent_id"]}, {"execution_id", data["execution_id"]}, {"end_user_id", e.Data["end_user_id"]},
+		{"metadata", e.Data["app_metadata"]}, {"seq", seq}, {"timestamp", e.Timestamp}, {"data", data},
+	})
 }
 
 // TaskWebhookBody is build_task_webhook_body: the JSON body of a terminal task event, nil for

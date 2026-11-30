@@ -8,6 +8,7 @@ package replies
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -39,8 +40,18 @@ type Target struct {
 	Sender       string
 	Config       map[string]any
 	Presentation string
+	// Events are the event types the target subscribed to; nil leaves it to Presentation.
+	Events []string
 	// Data is what the target adds to the event data it is sent.
 	Data map[string]any
+}
+
+// Shows reports whether the target is sent an event of type t.
+func (t Target) Shows(eventType string) bool {
+	if t.Events != nil {
+		return slices.Contains(t.Events, CanonicalType(eventType))
+	}
+	return Visible(eventType, t.Presentation)
 }
 
 // Fatal is a send no retry can make: the target is dead-lettered at once.
@@ -57,8 +68,8 @@ func IsFatal(err error) bool {
 }
 
 // Targets is delivery_targets: the task's delivery address, its task webhook and its A2A push
-// configs. A delivery address without type or sender, or a push config without id or url, is
-// logged by the caller and left out.
+// configs. A delivery address without type or sender, a task webhook whose events are not a list
+// of types, or a push config without id or url, is logged by the caller and left out.
 func Targets(task runsapi.OutcomeTask) ([]Target, []string) {
 	var out []Target
 	var malformed []string
@@ -78,15 +89,41 @@ func Targets(task runsapi.OutcomeTask) ([]Target, []string) {
 	if webhook, ok := task.Metadata[taskWebhookKey].(map[string]any); ok {
 		if url, _ := webhook["url"].(string); url != "" {
 			signed, _ := webhook["signed"].(bool)
-			out = append(out, Target{
-				Key: TaskWebhookTarget, Sender: TaskWebhookTarget, Presentation: Silent,
-				Config: map[string]any{"type": TaskWebhookTarget, "url": url, "signed": signed, "presentation": Silent},
-				Data:   map[string]any{"end_user_id": task.Metadata["end_user_id"], "app_metadata": task.Metadata["app_metadata"]},
-			})
+			if subscribed, ok := webhookEvents(webhook); ok {
+				out = append(out, Target{
+					Key: TaskWebhookTarget, Sender: TaskWebhookTarget, Presentation: Silent, Events: subscribed,
+					Config: map[string]any{"type": TaskWebhookTarget, "url": url, "signed": signed, "presentation": Silent},
+					Data:   map[string]any{"end_user_id": task.Metadata["end_user_id"], "app_metadata": task.Metadata["app_metadata"]},
+				})
+			} else {
+				malformed = append(malformed, fmt.Sprintf("task webhook whose events are not a list of event types: %v", webhook["events"]))
+			}
 		}
 	}
 	push, bad := pushTargets(task.Parameters)
 	return append(out, push...), append(malformed, bad...)
+}
+
+// webhookEvents is the event types a task webhook subscribed to: nil when it named none (it is
+// sent the terminal ones), false when what is stored is not a list of types.
+func webhookEvents(webhook map[string]any) ([]string, bool) {
+	raw, present := webhook["events"]
+	if !present || raw == nil {
+		return nil, true
+	}
+	list, ok := raw.([]any)
+	if !ok || len(list) == 0 {
+		return nil, false
+	}
+	out := make([]string, 0, len(list))
+	for _, v := range list {
+		s, ok := v.(string)
+		if !ok || s == "" {
+			return nil, false
+		}
+		out = append(out, s)
+	}
+	return out, true
 }
 
 // CanonicalType strips the workflow. prefix an older publisher put on the wire.

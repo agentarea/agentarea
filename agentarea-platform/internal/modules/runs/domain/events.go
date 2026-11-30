@@ -1,5 +1,7 @@
 package domain
 
+import "slices"
+
 // Task event types, the closed vocabulary of agentarea_common.events.contract
 // (VOCABULARY_VERSION 5). Clients read them over SSE; the names are a contract.
 const (
@@ -96,3 +98,17 @@ func LiveOnly(t string) bool {
 func Terminal(t string) bool {
 	return t == EventTaskCompleted || t == EventTaskFailed || t == EventTaskCancelled
 }
+
+// WebhookEventTypes are the types a task webhook may subscribe to: stored events that tell an
+// outside system what the task did or waits for, not the model and tool traffic of a turn.
+func WebhookEventTypes() []string {
+	return []string{
+		EventTaskStarted, EventTaskCompleted, EventTaskFailed, EventTaskCancelled,
+		EventDelegationStarted, EventDelegationCompleted, EventDelegationFailed,
+		EventApprovalRequested, EventApprovalDecided, EventInputRequest, EventInputResponse,
+		EventBudgetWarning, EventBudgetExceeded,
+	}
+}
+
+// WebhookEventType reports whether a task webhook may subscribe to t.
+func WebhookEventType(t string) bool { return slices.Contains(WebhookEventTypes(), t) }

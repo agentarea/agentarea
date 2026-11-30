@@ -22,6 +22,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - MCP access token management API with scope-based permissions
 - Skill membership model for fine-grained agent capability sharing
 - OAuth link flow for connecting external MCP providers to workspaces
+- A task webhook can subscribe to chosen event types with `webhook.events` (delegations, approvals, input requests, budget). Without it the webhook is sent the three terminal events, as before.
 
 ### Changed
 - MCP manager proxy layer refactored for direct container routing (removed intermediate registry)

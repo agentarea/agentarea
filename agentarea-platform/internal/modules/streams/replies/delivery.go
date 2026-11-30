@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"strconv"
 	"sync"
 	"time"
 
@@ -258,7 +259,7 @@ func (x *Delivery) Handle(ctx context.Context, m events.Message) error {
 	exhausted := m.DeliveryCount > x.d.Config.MaxAttempts
 	failed := false
 	for _, t := range targets {
-		if (replay && t.Key != only) || !Visible(e.Type, t.Presentation) {
+		if (replay && t.Key != only) || !t.Shows(e.Type) {
 			continue
 		}
 		key := e.ID + ":" + t.Key
@@ -326,7 +327,7 @@ func (x *Delivery) send(ctx context.Context, e events.IntegrationEvent, ws scope
 	maps.Copy(data, e.Data)
 	maps.Copy(data, t.Data)
 	s := Send{
-		Event:  Event{Type: e.Type, ID: e.ID, TaskID: e.Subject, Timestamp: events.PyISO(e.Time), Data: data},
+		Event:  Event{Type: e.Type, ID: e.ID, TaskID: e.Subject, Timestamp: events.PyISO(e.Time), Seq: seqOf(e), Data: data},
 		Target: t, Workspace: ws, Owner: owner,
 	}
 	if t.Key == AddressTarget {
@@ -345,6 +346,14 @@ func (x *Delivery) send(ctx context.Context, e events.IntegrationEvent, ws scope
 		return fatalf("cannot format %s: %v", e.Type, err)
 	}
 	return sender.Send(ctx, s, message)
+}
+
+func seqOf(e events.IntegrationEvent) *int64 {
+	n, err := strconv.ParseInt(e.Extensions["seq"], 10, 64)
+	if err != nil {
+		return nil
+	}
+	return &n
 }
 
 func (x *Delivery) reply(ctx context.Context, slug string) (*domain.Reply, error) {

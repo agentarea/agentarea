@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
@@ -227,13 +229,49 @@ func taskCreate(o wirejson.Object, loc []any, errs *[]httpx.FieldError) service.
 	if v, present := o.Get("webhook"); present && v != nil {
 		l := at(loc, "webhook")
 		if wo, ok := model(v, l, errs); ok {
-			extraForbidden(wo, []string{"url", "secret"}, l, errs)
+			extraForbidden(wo, []string{"url", "secret", "events"}, l, errs)
 			u := required(wo, "url", 1, 2048, l, errs)
 			secret, _ := str(wo, "secret", 32, 512, true, l, errs)
-			req.Webhook = &service.Webhook{URL: u, Secret: secret}
+			req.Webhook = &service.Webhook{URL: u, Secret: secret, Events: webhookEvents(wo, l, errs)}
 		}
 	}
 	return req
+}
+
+// webhookEvents is TaskWebhook.events: the event types the webhook subscribes to, nil when it
+// names none.
+func webhookEvents(o wirejson.Object, loc []any, errs *[]httpx.FieldError) []string {
+	v, present := o.Get("events")
+	if !present || v == nil {
+		return nil
+	}
+	l := at(loc, "events")
+	list, isList := v.([]any)
+	if !isList {
+		*errs = append(*errs, httpx.ListType(l...))
+		return nil
+	}
+	if len(list) == 0 {
+		*errs = append(*errs, httpx.ValueError("events must name at least one event type", l...))
+		return nil
+	}
+	out := make([]string, 0, len(list))
+	for i, item := range list {
+		t, isStr := item.(string)
+		switch {
+		case !isStr:
+			*errs = append(*errs, httpx.StringType(at(l, i)...))
+		case domain.LiveOnly(t):
+			*errs = append(*errs, httpx.ValueError(t+" is live-only: it is never stored, so it is never sent to a webhook", at(l, i)...))
+		case !domain.WebhookEventType(t):
+			*errs = append(*errs, httpx.EnumError(domain.WebhookEventTypes(), at(l, i)...))
+		case slices.Contains(out, t):
+			*errs = append(*errs, httpx.ValueError(t+" is listed twice", at(l, i)...))
+		default:
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // continueBody is ContinueTaskPayload.

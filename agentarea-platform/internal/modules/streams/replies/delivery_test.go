@@ -2,9 +2,12 @@ package replies_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
@@ -351,5 +354,75 @@ func TestReplayForAnotherGroupIsAckedUnsent(t *testing.T) {
 	}
 	if len(r.broker.acked) != 1 || len(r.chat.messages()) != 0 || len(r.webhook.messages()) != 0 {
 		t.Fatalf("acked %v chat %v webhook %v", r.broker.acked, r.chat.messages(), r.webhook.messages())
+	}
+}
+
+func TestAWebhookSubscribedToDelegationsIsPostedEachSignedAndOnce(t *testing.T) {
+	var mu sync.Mutex
+	var bodies, signatures, kinds []string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		defer mu.Unlock()
+		bodies = append(bodies, string(b))
+		signatures = append(signatures, r.Header.Get(replies.SignatureHeader))
+		kinds = append(kinds, r.Header.Get(replies.EventHeader)+" "+r.Header.Get(replies.DeliveryHeader))
+	}))
+	defer srv.Close()
+	ws, task, at := uuid.NewString(), uuid.NewString(), time.Unix(1_700_000_000, 0)
+	b := &broker{}
+	x, err := replies.New(replies.Deps{
+		Broker: b, Dedup: &dedup{keys: map[string]bool{}}, Turns: turns{}, Consumer: "c1", Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Tasks: tasks{task: {ID: task, Owner: "u1", Metadata: map[string]any{"end_user_id": "eu1",
+			"task_webhook": map[string]any{"url": srv.URL, "signed": true, "events": []any{"delegation.completed", "task.completed"}}}}},
+		Replies: func(context.Context, string) (*domain.Reply, bool, error) { return nil, false, nil },
+		Senders: map[string]replies.Sender{"task_webhook": replies.TaskWebhook{Client: srv.Client(), Now: func() time.Time { return at },
+			Secret: func(context.Context, scope.Workspace, string, string) (string, bool, error) {
+				return "s3cret", true, nil
+			}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := func(kind, id string, data map[string]any) events.Message {
+		fields, err := events.Encode(events.IntegrationEvent{ID: id, Type: kind, Source: "runs", Time: at.UTC(), Subject: task,
+			Data: data, Extensions: map[string]string{"workspace": ws, "seq": "4"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return events.Message{ID: uuid.NewString(), Fields: fields, DeliveryCount: 1}
+	}
+	ctx := context.Background()
+	doneID, endID := uuid.NewString(), uuid.NewString()
+	done := event("delegation.completed", doneID, map[string]any{"child_task_id": "c1", "success": true, "child_cost": 0.25})
+	for _, m := range []events.Message{
+		event("delegation.started", uuid.NewString(), map[string]any{"target_agent_name": "estimator"}),
+		done, done,
+		event("task.failed", uuid.NewString(), map[string]any{"error": "boom"}),
+		event("task.completed", endID, map[string]any{"result": "ok"}),
+	} {
+		if err := x.Handle(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(kinds) != 2 || kinds[0] != "delegation.completed "+doneID || kinds[1] != "task.completed "+endID {
+		t.Fatalf("posted %v", kinds)
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(bodies[0]), &got); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := got["data"].(map[string]any)
+	if got["type"] != "delegation.completed" || got["event_id"] != doneID || got["task_id"] != task || got["end_user_id"] != "eu1" ||
+		got["seq"] != float64(4) || data["child_task_id"] != "c1" || data["success"] != true || data["child_cost"] != 0.25 {
+		t.Fatalf("body %s", bodies[0])
+	}
+	for i, body := range bodies {
+		if signatures[i] != replies.Sign("s3cret", []byte(body), at.Unix()) {
+			t.Fatalf("signature of %s = %q", body, signatures[i])
+		}
+	}
+	if len(b.acked) != 5 || len(b.dead) != 0 {
+		t.Fatalf("acked %v dead %v", b.acked, b.dead)
 	}
 }

@@ -18923,8 +18923,55 @@
       },
       "TaskWebhook": {
         "additionalProperties": false,
-        "description": "Where to POST each terminal event of the task, with its cost.",
+        "description": "Where to POST the task's events: the terminal ones, with the task's cost, unless events names others.",
         "properties": {
+          "events": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "task.started",
+                    "task.completed",
+                    "task.failed",
+                    "task.cancelled",
+                    "delegation.started",
+                    "delegation.completed",
+                    "delegation.failed",
+                    "approval.requested",
+                    "approval.decided",
+                    "input.request",
+                    "input.response",
+                    "budget.warning",
+                    "budget.exceeded"
+                  ],
+                  "type": "string",
+                  "x-enum-varnames": [
+                    "TaskWebhookEventTaskStarted",
+                    "TaskWebhookEventTaskCompleted",
+                    "TaskWebhookEventTaskFailed",
+                    "TaskWebhookEventTaskCancelled",
+                    "TaskWebhookEventDelegationStarted",
+                    "TaskWebhookEventDelegationCompleted",
+                    "TaskWebhookEventDelegationFailed",
+                    "TaskWebhookEventApprovalRequested",
+                    "TaskWebhookEventApprovalDecided",
+                    "TaskWebhookEventInputRequest",
+                    "TaskWebhookEventInputResponse",
+                    "TaskWebhookEventBudgetWarning",
+                    "TaskWebhookEventBudgetExceeded"
+                  ]
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Event types to POST. Omitted or null: task.completed, task.failed and task.cancelled. A list replaces that default, so name the terminal types in it to keep receiving them. A terminal event keeps its flat body; any other type is sent as an envelope with the event's data under data.",
+            "title": "Events"
+          },
           "secret": {
             "anyOf": [
               {
