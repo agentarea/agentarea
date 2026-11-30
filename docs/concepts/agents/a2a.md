@@ -196,6 +196,13 @@ role `ROLE_AGENT`. The duplication is intentional — a spec-minimal client that
 reads `status.message` still gets the answer. On failure, `error_message` goes
 into `status.message`.
 
+The task's `metadata` on the wire carries only `source` and `a2a_context_id`.
+The rest of the task row's metadata stays in the workspace: the governance
+snapshot (policy, spend cap, budgets), the security context, the caller's
+address and the agent key id. An agent-key caller is outside the workspace and
+must not read its limits. Metadata the client sent with its message is stored
+on the task but not echoed back.
+
 Streaming maps the real workflow event stream onto the v1.0.0 `StreamResponse`
 union, one of `task`, `statusUpdate` or `artifactUpdate` per frame. The first
 frame is always the `task`. Incremental LLM output becomes an `artifactUpdate`

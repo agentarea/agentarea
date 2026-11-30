@@ -57,12 +57,24 @@ type fakeStore struct {
 	ended       []string
 	revoked     []uuid.UUID
 	removals    map[string]string
+	// known are users a removal or an invitation ties to the workspace.
+	known []string
 	// replica is what a read on a replica still shows of memberships.
 	replica map[string]bool
 }
 
 // staleReplica is the querier a replica's read hands out.
 type staleReplica struct{ db.Querier }
+
+func (f *fakeStore) KnownUserIDs(_ context.Context, _ db.Querier, _ string, ids []string) ([]string, error) {
+	var out []string
+	for _, id := range ids {
+		if slices.Contains(f.known, id) || slices.ContainsFunc(f.rows, func(r domain.MembershipRow) bool { return r.UserID == id }) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
 
 func (f *fakeStore) RecordRemoval(_ context.Context, s db.Session, userID, eventID string, _ time.Time) error {
 	if f.removals == nil {

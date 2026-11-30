@@ -1579,6 +1579,7 @@
     "addModel": "Добавить модель",
     "addingModel": "Добавляем...",
     "failedToAddModel": "Не удалось добавить модель",
+    "modelStillAdding": "Модель ещё добавляется. Сохраните, когда она появится в списке.",
     "manualModelName": "ID модели",
     "manualModelNameInvalid": "Укажите ID модели, который ждёт провайдер",
     "manualContextWindow": "Контекстное окно, токенов",

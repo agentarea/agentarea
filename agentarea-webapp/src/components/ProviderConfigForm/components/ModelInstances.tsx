@@ -33,6 +33,7 @@ type ModelInstancesProps = {
   apiKey?: string;
   endpointUrl?: string | null;
   onModelsDiscovered?: () => Promise<void> | void;
+  onAddPendingChange?: (pending: boolean) => void;
 };
 
 export default function ModelInstances({
@@ -45,6 +46,7 @@ export default function ModelInstances({
   apiKey,
   endpointUrl,
   onModelsDiscovered,
+  onAddPendingChange,
 }: ModelInstancesProps) {
   const t = useTranslations("ProviderConfigForm");
   const [isDiscovering, setIsDiscovering] = useState(false);
@@ -292,6 +294,7 @@ export default function ModelInstances({
         <AddModelSpec
           providerSpecId={selectedProvider.id}
           onAdded={handleModelAdded}
+          onPendingChange={onAddPendingChange}
         />
       </div>
 

@@ -104,6 +104,12 @@ func (Store) MembershipUserIDs(ctx context.Context, q db.Querier, workspaceID st
 	return New(q).MembershipUserIDs(ctx, workspaceID)
 }
 
+// KnownUserIDs are those of ids with a membership row, a recorded removal, or an
+// invitation of the workspace they sent or accepted.
+func (Store) KnownUserIDs(ctx context.Context, q db.Querier, workspaceID string, ids []string) ([]string, error) {
+	return New(q).KnownUserIDs(ctx, KnownUserIDsParams{WorkspaceID: workspaceID, Ids: ids})
+}
+
 // AddMembership writes a membership row with no invitation.
 func (Store) AddMembership(ctx context.Context, q db.Querier, workspaceID, userID string, now time.Time) error {
 	return New(q).InsertMembership(ctx, InsertMembershipParams{ID: uuid.New(), Now: naive(now), WorkspaceID: workspaceID, UserID: userID})

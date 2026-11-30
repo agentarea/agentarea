@@ -214,10 +214,24 @@ func A2ATask(t A2ATaskRow, now time.Time) A2AJSON {
 	if artifacts != nil {
 		task = append(task, A2AMember{Key: "artifacts", Value: artifacts})
 	}
-	if len(t.Metadata) > 0 {
-		task = append(task, A2AMember{Key: "metadata", Value: A2AStruct(t.Metadata)})
+	if md := a2aPublicMetadata(t.Metadata); len(md) > 0 {
+		task = append(task, A2AMember{Key: "metadata", Value: A2AStruct(md)})
 	}
 	return task
+}
+
+// a2aPublicMetadata keeps the task metadata an A2A caller may see. The rest
+// (governance snapshot, security context, client address, key id) is the
+// workspace's, and an agent-key caller is outside the workspace.
+func a2aPublicMetadata(md A2AJSON) A2AJSON {
+	var out A2AJSON
+	for _, m := range md {
+		switch m.Key {
+		case "source", "a2a_context_id":
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // A2APart is one part of a message; Kind is the oneof it sets (text, raw, url, data).
