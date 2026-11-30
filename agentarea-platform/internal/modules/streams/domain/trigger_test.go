@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
@@ -20,6 +21,8 @@ func TestNewTriggerValidate(t *testing.T) {
 		{"cron without text", domain.NewTrigger{Name: "a", Type: domain.TypeCron, CronExpression: &expr, Timezone: &tz}, "Task text is required for CRON triggers"},
 		{"stream without stream", domain.NewTrigger{Name: "a", Type: domain.TypeStream}, "stream_id is required for STREAM triggers"},
 		{"bad type", domain.NewTrigger{Name: "a", Type: "webhook"}, "trigger_type must be cron or stream"},
+		{"long name", domain.NewTrigger{Name: strings.Repeat("я", 256), Type: domain.TypeCron}, "name: String should have at most 255 characters"},
+		{"long description", domain.NewTrigger{Name: "a", Description: strings.Repeat("x", 1001), Type: domain.TypeCron}, "description: String should have at most 1000 characters"},
 		{"filter unknown key", domain.NewTrigger{Name: "a", Type: domain.TypeStream, StreamID: &sid, EventFilter: map[string]any{"nope": 1}}, "event_filter.nope: Extra inputs are not permitted"},
 	}
 	for _, c := range cases {
@@ -29,7 +32,7 @@ func TestNewTriggerValidate(t *testing.T) {
 			t.Errorf("%s: got %v, want %q", c.name, err, c.want)
 		}
 	}
-	ok := domain.NewTrigger{Name: "a", Type: domain.TypeCron, CronExpression: &expr, Timezone: &tz, TaskParameters: map[string]any{"text": "x"}}
+	ok := domain.NewTrigger{Name: strings.Repeat("я", 255), Description: strings.Repeat("x", 1000), Type: domain.TypeCron, CronExpression: &expr, Timezone: &tz, TaskParameters: map[string]any{"text": "x"}}
 	if err := ok.Validate(); err != nil {
 		t.Fatalf("valid cron refused: %v", err)
 	}
@@ -94,5 +97,15 @@ func TestValidateBatch(t *testing.T) {
 		if !errors.As(err, &v) || v.Msg != c.want {
 			t.Errorf("%s: got %v, want %q", c.name, err, c.want)
 		}
+	}
+}
+
+func TestCheckNameAndDescription(t *testing.T) {
+	long := strings.Repeat("x", 256)
+	if err := domain.CheckNameAndDescription(&long, nil); err == nil || err.Error() != "name: String should have at most 255 characters" {
+		t.Fatalf("long name: %v", err)
+	}
+	if err := domain.CheckNameAndDescription(nil, nil); err != nil {
+		t.Fatalf("nothing sent: %v", err)
 	}
 }

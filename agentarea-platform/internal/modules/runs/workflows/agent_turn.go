@@ -44,11 +44,15 @@ func (r *agentRun) executeIteration(ctx workflow.Context) error {
 			if r.isDelegationChild() {
 				status = "completed"
 			}
-			r.emit(ctx, domain.EventTaskCompleted, map[string]any{
+			data := map[string]any{
 				"success": true, "iterations_completed": r.iteration, "total_cost": r.cost.String(),
 				"tokens_used": r.tokensUsed, "result": nullable(r.finalResponse), "validation_state": r.validationState,
 				"execution_status": status,
-			})
+			}
+			if r.blockedReason != "" {
+				data["blocked_reason"] = r.blockedReason
+			}
+			r.emit(ctx, domain.EventTaskCompleted, data)
 			r.completionPublished = true
 		}
 		if r.completedStatus != nil {
@@ -498,10 +502,10 @@ func callIDs(calls []ToolCall) []string {
 
 // reasoningSettings is reasoning_settings: a task's own setting wins over the agent's.
 func reasoningSettings(params map[string]any, effort string, maxTokens *int) (string, *int) {
-	if v, ok := params["reasoning_effort"].(string); ok && v != "" {
+	if v, ok := params[api.ParamReasoningEffort].(string); ok && v != "" {
 		return v, nil
 	}
-	if v, ok := params["reasoning_max_tokens"].(float64); ok && v > 0 {
+	if v, ok := params[api.ParamReasoningMaxToken].(float64); ok && v > 0 {
 		return "", ptr(int(v))
 	}
 	return effort, maxTokens
@@ -532,6 +536,12 @@ func (r *agentRun) processResponse(ctx workflow.Context, reply llmReply) error {
 		r.messages = append(r.messages, Message{Role: reply.role, Content: content, ToolCalls: reply.toolCalls, Meta: reply.model})
 		r.turnCallIDs = callIDs(reply.toolCalls)
 	}
+	// An A2UI-only reply has no text left in content, but it is not empty.
+	if len(reply.toolCalls) == 0 && (reply.finishReason == "content_filter" || strings.TrimSpace(reply.content) == "") &&
+		workflow.GetVersion(ctx, versionUnfinishedReplies, workflow.DefaultVersion, 1) == 1 {
+		return r.unfinishedReply(reply.finishReason, reply.thinking != "")
+	}
+	r.emptyReplies = 0
 	switch {
 	case len(reply.toolCalls) > 0:
 		return r.executeToolCalls(ctx, reply.toolCalls)
@@ -592,4 +602,28 @@ func (r *agentRun) applyA2UIEvent(ctx workflow.Context, ev map[string]any) {
 	data["task_id"] = r.taskID
 	canonical, _ := domain.A2UICanonical(typ)
 	r.emit(ctx, canonical, data)
+}
+
+// versionUnfinishedReplies: a reply the content filter stopped, or empty twice in a row,
+// ends the run; before it the first was taken as the answer and the second asked again
+// until the turn limit.
+const versionUnfinishedReplies = "unfinished-replies-end-the-run"
+
+// unfinishedReply handles a reply with no tool call that is not an answer: one the
+// provider's content filter stopped, or one with no text. An empty reply is asked
+// for again once.
+func (r *agentRun) unfinishedReply(finishReason string, reasoned bool) error {
+	if finishReason == "content_filter" {
+		return nonRetryable("The model provider's content filter stopped the reply before it was finished, "+
+			"so it is not taken as the answer.", ErrUnfinishedReply)
+	}
+	r.emptyReplies++
+	if r.emptyReplies >= 2 {
+		return nonRetryable(fmt.Sprintf("The model returned an empty reply %d times in a row, with no answer and no tool call.",
+			r.emptyReplies), ErrUnfinishedReply)
+	}
+	if !reasoned {
+		r.messages = append(r.messages, Message{Role: "user", Content: "Your previous reply was empty. Reply with your answer or call a tool."})
+	}
+	return nil
 }

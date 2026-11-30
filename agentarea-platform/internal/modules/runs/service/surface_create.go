@@ -186,7 +186,7 @@ func (s *Surface) Create(ctx context.Context, req CreateRequest) (Created, error
 		if err != nil {
 			return out, err
 		}
-		params["attachments"] = descriptors
+		params[api.ParamAttachments] = descriptors
 		meta["workspace_attachments"] = descriptors
 	}
 	spec := runSpec{
@@ -267,41 +267,24 @@ func (s *Surface) stageAttachments(ctx context.Context, c authn.Caller, taskID s
 	used := map[string]bool{}
 	out := make([]any, 0, len(refs))
 	for _, ref := range refs {
-		if !strings.HasPrefix(ref, "staging/") {
-			return nil, httpx.HTTPError(http.StatusUnprocessableEntity, "Invalid attachment ref: "+ref)
-		}
-		head, found, err := s.d.Files.Head(ctx, c.Workspace, ref)
-		if errors.Is(err, sandboxapi.ErrInvalidPath) {
-			return nil, httpx.HTTPError(http.StatusUnprocessableEntity, "Invalid attachment ref: "+ref)
-		}
+		staged, err := s.stagedAttachment(ctx, c, ref)
 		if err != nil {
-			return nil, s.internal(ctx, "Failed to read a staged attachment", err)
+			return nil, err
 		}
-		if !found {
-			return nil, httpx.NotFound("attachment ref not found")
-		}
-		if head.SHA256 == "" {
-			return nil, httpx.HTTPError(http.StatusUnprocessableEntity, "attachment integrity digest is unavailable")
-		}
-		contentType := head.ContentType
-		if contentType == "" {
-			contentType = "application/octet-stream"
-		}
-		base := ref[strings.LastIndex(ref, "/")+1:]
-		if base == "" {
-			base = "attachment"
-		}
+		head := struct {
+			SHA256 string
+			Size   int64
+		}{staged.SHA256, staged.Size}
+		contentType, base := staged.ContentType, staged.Name
 		name := dedupeName(base, used)
 		used[name] = true
 		rel := "inputs/attachments/" + name
-		_, err = s.d.Workspaces.AttachObject(ctx, c.Workspace.ID(), taskID, rel,
+		err = s.d.Workspaces.AttachObject(ctx, c.Workspace.ID(), taskID, rel,
 			sandboxapi.AttachSource{Key: ref, SHA256: head.SHA256, Size: head.Size, ContentType: contentType},
-			sandboxapi.WriteOptions{Owner: "task-attachment-upload-" + taskID})
+			sandboxapi.WriteOptions{})
 		switch {
 		case errors.Is(err, sandboxapi.ErrWorkspaceQuota):
 			return nil, httpx.HTTPError(http.StatusRequestEntityTooLarge, err.Error())
-		case errors.Is(err, sandboxapi.ErrWorkspaceConflict):
-			return nil, httpx.HTTPError(http.StatusConflict, err.Error())
 		case errors.Is(err, sandboxapi.ErrWorkspaceInvalid):
 			return nil, httpx.HTTPError(http.StatusUnprocessableEntity, err.Error())
 		case err != nil:
@@ -313,6 +296,36 @@ func (s *Surface) stageAttachments(ctx context.Context, c authn.Caller, taskID s
 		})
 	}
 	return out, nil
+}
+
+// stagedAttachment is an uploaded staging object as a file to attach: its
+// digest, size, type and name, checked as stageAttachments checks them.
+func (s *Surface) stagedAttachment(ctx context.Context, c authn.Caller, ref string) (api.TaskAttachment, error) {
+	if !strings.HasPrefix(ref, "staging/") {
+		return api.TaskAttachment{}, httpx.HTTPError(http.StatusUnprocessableEntity, "Invalid attachment ref: "+ref)
+	}
+	head, found, err := s.d.Files.Head(ctx, c.Workspace, ref)
+	if errors.Is(err, sandboxapi.ErrInvalidPath) {
+		return api.TaskAttachment{}, httpx.HTTPError(http.StatusUnprocessableEntity, "Invalid attachment ref: "+ref)
+	}
+	if err != nil {
+		return api.TaskAttachment{}, s.internal(ctx, "Failed to read a staged attachment", err)
+	}
+	if !found {
+		return api.TaskAttachment{}, httpx.NotFound("attachment ref not found")
+	}
+	if head.SHA256 == "" {
+		return api.TaskAttachment{}, httpx.HTTPError(http.StatusUnprocessableEntity, "attachment integrity digest is unavailable")
+	}
+	contentType := head.ContentType
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	base := ref[strings.LastIndex(ref, "/")+1:]
+	if base == "" {
+		base = "attachment"
+	}
+	return api.TaskAttachment{Key: ref, Name: base, SHA256: head.SHA256, Size: head.Size, ContentType: contentType}, nil
 }
 
 // deleteStaging is _delete_staging_refs: a failure is logged, never raised.
@@ -349,17 +362,17 @@ func (s *Surface) start(ctx context.Context, ws scope.Workspace, sp runSpec) err
 	if s.d.Audit == nil {
 		return errors.New("task.create cannot be audited: no audit writer")
 	}
-	maxIterations := sp.Parameters["max_iterations"]
+	maxIterations := sp.Parameters[api.ParamMaxIterations]
 	effective, snap, err := s.d.Policies.Task(ctx, governanceapi.RunPrincipal{Workspace: ws, UserID: sourceUserID(sp.Provenance), AgentID: sp.AgentID},
 		governanceapi.TaskRequest{TaskPolicy: sp.TaskPolicy, ExecutionTurns: sp.ExecutionTurns, MaxIterations: maxIterations, RequiresHumanApproval: sp.RequiresHumanApproval})
 	if errors.Is(err, governanceapi.ErrPolicyRefused) {
-		s.d.Log.InfoContext(ctx, "Task policy rejected", "agent_id", sp.AgentID, "reason", err.Error())
-		return refused(http.StatusUnprocessableEntity, "http_error", "Task policy rejected", "policy_validation_error", fmt.Errorf("%w: %w", api.ErrTaskPolicyRejected, err))
+		return refused(http.StatusUnprocessableEntity, "http_error", policyRejectedDetail+s.policyRejected(ctx, ws, sp.AgentID, err), "policy_validation_error",
+			fmt.Errorf("%w: %w", api.ErrTaskPolicyRejected, err))
 	}
 	if err != nil {
 		return err
 	}
-	delete(sp.Parameters, "max_iterations")
+	delete(sp.Parameters, api.ParamMaxIterations)
 	if err := s.enforceBudget(ctx, ws, effective.Budget, sp.AgentID); err != nil {
 		return err
 	}
@@ -370,7 +383,7 @@ func (s *Surface) start(ctx context.Context, ws scope.Workspace, sp runSpec) err
 	if def.Archived {
 		return refused(http.StatusConflict, httpx.CodeConflict, fmt.Sprintf("Agent %s is archived; restore it first", sp.AgentID), "agent_archived", api.ErrAgentArchived)
 	}
-	if def.ClientID == "" && !truthy(sp.Parameters["model_override"]) && def.ModelID == "" {
+	if def.ClientID == "" && !truthy(sp.Parameters[api.ParamModelOverride]) && def.ModelID == "" {
 		return refused(http.StatusUnprocessableEntity, "http_error", "Agent model is not configured", "model_not_configured", api.ErrModelNotConfigured)
 	}
 	meta := map[string]any{}

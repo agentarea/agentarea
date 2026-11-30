@@ -17,6 +17,9 @@ const (
 	delegationStopped = "Stopped by the user while the delegated agent was running."
 	// workspaceTaskKey names, in a subtask's metadata, the task whose files it works on.
 	workspaceTaskKey = "workspace_task_id"
+	// versionDelegateChargesSpend: a delegate that fails or is stopped charges what the
+	// ledger says it spent; before it, the whole share it was given.
+	versionDelegateChargesSpend = "delegate-charges-its-spend"
 )
 
 // delegation is one call handed to another agent: a local one runs as a child run, a
@@ -114,6 +117,7 @@ func (r *agentRun) startDelegation(ctx workflow.Context, c ToolCall, share money
 	if target, ok := r.cfg.Delegates[c.Name]; ok {
 		d.local, d.budget = &target, share
 		data["target_agent_id"], data["target_agent_name"] = target.AgentID, target.AgentName
+		data["reserved_budget"] = share.String()
 	} else {
 		b := r.cfg.Bindings[c.Name]
 		d.remote = b.RemoteAgent
@@ -191,7 +195,7 @@ func (r *agentRun) settleLocal(ctx workflow.Context, d *delegation) error {
 		r.emit(ctx, domain.EventDelegationCompleted, map[string]any{
 			"tool_name": c.Name, "tool_call_id": c.ID, "target_agent_id": target.AgentID, "target_agent_name": target.AgentName,
 			"child_task_id": d.childTaskID, "success": res.Success, "iteration": r.iteration,
-			"child_iterations": res.ReasoningIterations, "child_cost": floatOf(res.TotalCost),
+			"child_iterations": res.ReasoningIterations, "child_cost": floatOf(res.TotalCost), "reserved_budget": d.budget.String(),
 		})
 		if res.TotalCost.Sign() > 0 {
 			r.delegatedCost = r.delegatedCost.Add(res.TotalCost)
@@ -201,35 +205,36 @@ func (r *agentRun) settleLocal(ctx workflow.Context, d *delegation) error {
 	}
 	alone := childStoppedAlone(ctx, err)
 	if (isCancellation(err) || ctx.Err() != nil) && !alone {
-		var reserved *money.Decimal
-		if d.childTaskID != "" {
-			reserved = &d.budget
+		if serr := r.recordStoppedDelegation(ctx, d, target); serr != nil {
+			return errors.Join(err, serr)
 		}
-		r.recordStoppedDelegation(ctx, d, target, reserved)
 		return err
 	}
+	var spent *money.Decimal
 	if d.childTaskID != "" {
-		spent := d.budget
-		if alone {
-			var s DelegatedSpendResult
-			req := DelegatedSpendRequest{Principal: r.principal, TaskID: d.childTaskID}
-			if serr := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityDelegatedTaskSpend, "", 0), api.ActivityDelegatedTaskSpend, req).Get(ctx, &s); serr != nil {
+		s := d.budget
+		if alone || workflow.GetVersion(ctx, versionDelegateChargesSpend, workflow.DefaultVersion, 1) == 1 {
+			var serr error
+			if s, serr = r.delegatedSpend(ctx, d.childTaskID); serr != nil {
 				d.settle(domain.Ordered{{Key: "status", Value: "failed"}, {Key: "agent", Value: target.AgentName}, {Key: "error", Value: failureText(serr)}})
 				return serr
 			}
-			spent = s.Spent
 		}
-		r.delegatedCost = r.delegatedCost.Add(spent)
-		r.cost = r.cost.Add(spent)
+		spent = &s
+		r.delegatedCost = r.delegatedCost.Add(s)
+		r.cost = r.cost.Add(s)
 	}
-	text, status := failureText(err), "failed"
+	text, status := delegateFailureText(err), "failed"
 	if alone {
 		text, status = "The delegated agent's run was stopped by a person before it finished.", "cancelled"
 	}
 	d.settle(domain.Ordered{{Key: "status", Value: status}, {Key: "agent", Value: target.AgentName}, {Key: "error", Value: text}})
 	data := map[string]any{
 		"tool_name": c.Name, "tool_call_id": c.ID, "target_agent_id": target.AgentID, "target_agent_name": target.AgentName,
-		"error": text, "iteration": r.iteration,
+		"child_task_id": nullable(d.childTaskID), "error": text, "iteration": r.iteration, "reserved_budget": d.budget.String(),
+	}
+	if spent != nil {
+		data["child_cost"] = floatOf(*spent)
 	}
 	if alone {
 		data["cancelled"] = true
@@ -325,19 +330,48 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 	return res, nil
 }
 
-func (r *agentRun) recordStoppedDelegation(ctx workflow.Context, d *delegation, target api.Delegate, reserved *money.Decimal) {
+// delegatedSpend is what a delegated task spent, as the ledger has it.
+func (r *agentRun) delegatedSpend(ctx workflow.Context, taskID string) (money.Decimal, error) {
+	var s DelegatedSpendResult
+	req := DelegatedSpendRequest{Principal: r.principal, TaskID: taskID}
+	err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityDelegatedTaskSpend, "", 0), api.ActivityDelegatedTaskSpend, req).Get(ctx, &s)
+	return s.Spent, err
+}
+
+// recordStoppedDelegation charges a delegate stopped with its parent what it spent; the
+// parent's context is done by then, so the ledger is read on a disconnected one.
+func (r *agentRun) recordStoppedDelegation(ctx workflow.Context, d *delegation, target api.Delegate) error {
 	d.settle(domain.Ordered{
 		{Key: "status", Value: "cancelled"}, {Key: "agent", Value: target.AgentName},
 		{Key: "task_id", Value: nullable(d.childTaskID)}, {Key: "error", Value: delegationStopped},
 	})
-	var reservedText any
-	if reserved != nil {
-		r.delegatedCost = r.delegatedCost.Add(*reserved)
-		r.cost = r.cost.Add(*reserved)
-		reservedText = reserved.String()
-	}
-	r.emit(ctx, domain.EventDelegationFailed, map[string]any{
+	data := map[string]any{
 		"tool_name": d.call.Name, "tool_call_id": d.call.ID, "target_agent_id": target.AgentID, "target_agent_name": target.AgentName,
-		"child_task_id": nullable(d.childTaskID), "cancelled": true, "error": delegationStopped, "reserved_cost": reservedText, "iteration": r.iteration,
-	})
+		"child_task_id": nullable(d.childTaskID), "cancelled": true, "error": delegationStopped, "reserved_budget": d.budget.String(), "iteration": r.iteration,
+	}
+	if d.childTaskID != "" {
+		spent := d.budget
+		if workflow.GetVersion(ctx, versionDelegateChargesSpend, workflow.DefaultVersion, 1) == 1 {
+			dctx, cancel := workflow.NewDisconnectedContext(ctx)
+			defer cancel()
+			var err error
+			if spent, err = r.delegatedSpend(dctx, d.childTaskID); err != nil {
+				return err
+			}
+		}
+		r.delegatedCost = r.delegatedCost.Add(spent)
+		r.cost = r.cost.Add(spent)
+		data["child_cost"] = floatOf(spent)
+	}
+	r.emit(ctx, domain.EventDelegationFailed, data)
+	return nil
+}
+
+// delegateFailureText is why a delegated run failed, in the words the run itself gave:
+// the reason under Temporal's child and activity wrappers, which say only where it failed.
+func delegateFailureText(err error) string {
+	if a := appErr(err); a != nil && a.Message() != "" {
+		return a.Message()
+	}
+	return failureText(err)
 }

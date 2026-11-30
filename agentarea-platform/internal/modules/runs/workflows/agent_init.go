@@ -35,7 +35,7 @@ func (r *agentRun) initialize(ctx workflow.Context, req AgentRunRequest) error {
 		params = map[string]any{}
 	}
 	var criteria []string
-	if list, isList := params["success_criteria"].([]any); isList {
+	if list, isList := params[api.ParamSuccessCriteria].([]any); isList {
 		for _, c := range list {
 			if s, isStr := c.(string); isStr {
 				criteria = append(criteria, s)
@@ -252,7 +252,7 @@ func (r *agentRun) buildTools() ([]api.ToolDefinition, error) {
 	if !r.questionsAvailable() {
 		tools = slices.DeleteFunc(tools, func(t api.ToolDefinition) bool { return t.Name == domain.ToolRequestUserInput })
 	}
-	tools = append(tools, domain.RecallHistoryTool(), domain.ReadToolOutputTool())
+	tools = append(tools, domain.RecallHistoryTool(), domain.ReadFileTool())
 	for _, t := range tools {
 		if t.Name == domain.ToolWait {
 			return nil, nonRetryable("tool name 'wait' is reserved for the workflow's built-in wait; rename the agent tool that uses it", ErrReservedToolName)

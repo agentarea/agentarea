@@ -24,7 +24,7 @@ type object struct {
 	info blob.Info
 }
 
-// MemStore is an S3 bucket in memory: conditional puts, checksums, copies.
+// MemStore is an S3 bucket in memory: checksums, copies.
 type MemStore struct {
 	mu   sync.Mutex
 	objs map[string]object
@@ -43,13 +43,6 @@ func (m *MemStore) Put(_ context.Context, key string, body io.Reader, _ int64, o
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	cur, exists := m.objs[key]
-	if o.IfNoneMatch && exists {
-		return blob.ErrPreconditionFailed
-	}
-	if o.IfMatch != "" && (!exists || cur.info.ETag != o.IfMatch) {
-		return blob.ErrPreconditionFailed
-	}
 	sum := sha256.Sum256(data)
 	digest := hex.EncodeToString(sum[:])
 	if o.SHA256 != "" && o.SHA256 != digest {

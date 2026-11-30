@@ -449,17 +449,23 @@ func (s *Service) UpdateInstance(ctx context.Context, c authn.Caller, id uuid.UU
 		return InstanceView{}, ErrInstanceNotFound()
 	}
 	var upd *specUpdate
+	changed := false
 	if p.JSONSpec != nil {
-		u, changed, err := s.planSpecUpdate(ctx, c, inst, p.JSONSpec)
+		u, ch, err := s.planSpecUpdate(ctx, c, inst, p.JSONSpec)
 		if err != nil {
 			return InstanceView{}, err
 		}
-		if changed && domain.IsContainer(inst.Transport) {
-			if err := s.retire(ctx, inst.ID); err != nil {
-				return InstanceView{}, err
-			}
+		upd, changed = &u, ch
+	}
+	if changed || p.ContextSecretSet {
+		if err := s.requireCredentialOwner(ctx, c, inst.ID); err != nil {
+			return InstanceView{}, err
 		}
-		upd = &u
+	}
+	if changed && domain.IsContainer(inst.Transport) {
+		if err := s.retire(ctx, inst.ID); err != nil {
+			return InstanceView{}, err
+		}
 	}
 	if p.ContextSecretSet && p.ContextSecret != nil && *p.ContextSecret != "" && inst.Transport != domain.TransportURL {
 		return InstanceView{}, domain.Refused("context_secret applies to URL instances only")

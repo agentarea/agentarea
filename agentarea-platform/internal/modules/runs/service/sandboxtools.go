@@ -1,11 +1,13 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"unicode/utf8"
 
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
@@ -15,14 +17,18 @@ import (
 
 // The shell and file toolsets run in the task's sandbox (shell_toolset,
 // file_toolset over SandboxFileStore), so code a run saves is what its
-// commands see.
+// commands see; the built-in read_file reads a task input from the task
+// workspace without one.
 const (
 	shellToolset = "agentarea/shell"
-	filesToolset = "agentarea/files"
+	filesToolset = domain.FilesToolset
 )
 
 // sandboxTools is the code binding of the shell and file toolsets.
-type sandboxTools struct{ rt sandboxapi.Runtime }
+type sandboxTools struct {
+	rt sandboxapi.Runtime
+	ws sandboxapi.TaskWorkspace
+}
 
 func (s *Service) sandboxCaller(in ToolCall) ToolCaller {
 	b := in.Binding
@@ -32,7 +38,7 @@ func (s *Service) sandboxCaller(in ToolCall) ToolCaller {
 	if b.Code.Namespace != shellToolset && b.Code.Namespace != filesToolset {
 		return nil
 	}
-	return sandboxTools{rt: s.d.Runtime}
+	return sandboxTools{rt: s.d.Runtime, ws: s.d.Workspace}
 }
 
 // WorkspaceTaskKey names, in a run's metadata, the task whose files the run works on: a
@@ -122,7 +128,8 @@ func (t sandboxTools) saveFile(ctx context.Context, ws, task string, args map[st
 	if refusal := domain.BinaryFileRefusal(name); refusal != "" {
 		return refusal, nil
 	}
-	if refusal := domain.FilePathRefusal(name); refusal != "" {
+	name, refusal := domain.CleanFilePath(name)
+	if refusal != "" {
 		return "Error saving to file: " + refusal, nil
 	}
 	if !overwrite {
@@ -140,22 +147,26 @@ func (t sandboxTools) saveFile(ctx context.Context, ws, task string, args map[st
 	return name, nil
 }
 
-// readFile is read_file: a text file as text (offset and limit by line), an
-// image as the image itself, a PDF's pages as a PDF file.
+// readFile is read_file: a text file as text (offset and limit by line, then
+// grep, head or tail, capped), an image as the image itself, a PDF's pages as
+// a PDF file.
 func (t sandboxTools) readFile(ctx context.Context, ws, task string, args map[string]any) (ToolOutput, error) {
 	text := func(s string) (ToolOutput, error) {
 		return ToolOutput{Success: true, Result: s, Source: "builtin"}, nil
 	}
-	name, err := stringArg(args, "file_name")
+	name, err := stringArg(args, "path")
 	if err != nil {
 		return ToolOutput{}, err
 	}
 	pages, _ := args["pages"].(string)
+	grep, _ := args["grep"].(string)
 	offset, limit := intArg(args, "offset"), intArg(args, "limit")
-	if refusal := domain.FilePathRefusal(name); refusal != "" {
+	head, tail := intArg(args, "head"), intArg(args, "tail")
+	name, refusal := domain.CleanFilePath(name)
+	if refusal != "" {
 		return text("Error reading file: " + refusal)
 	}
-	data, _, err := t.rt.ReadFile(ctx, ws, task, name)
+	data, err := t.read(ctx, ws, task, name)
 	if errors.Is(err, sandboxapi.ErrFileNotFound) {
 		return text("Error: File " + name + " does not exist")
 	}
@@ -181,17 +192,64 @@ func (t sandboxTools) readFile(ctx context.Context, ws, task string, args map[st
 		return ToolOutput{Success: true, Result: imageReadNote(name, info, len(data)), Source: "builtin",
 			Images: []ToolImage{{Data: data, MimeType: info.MimeType}}}, nil
 	}
-	if !utf8.Valid(data) {
-		return text("Error reading file: 'utf-8' codec can't decode the file")
+	content, replaced, isText := decodeText(data)
+	if !isText {
+		return failed("binary file, not text")
 	}
-	if offset == 0 && limit == 0 {
-		return text(string(data))
+	if offset != 0 || limit != 0 {
+		var why string
+		if content, why = readLines(content, offset, limit); why != "" {
+			return failed(why)
+		}
 	}
-	lines, why := readLines(string(data), offset, limit)
-	if why != "" {
-		return failed(why)
+	out := domain.FilterOutput(content, grep, &head, &tail)
+	if replaced > 0 {
+		out = fmt.Sprintf("[%d invalid UTF-8 sequences replaced]\n%s", replaced, out)
 	}
-	return text(lines)
+	return text(out)
+}
+
+// binaryInvalidShare is the share of a file's bytes that, as invalid UTF-8
+// sequences, makes it binary instead of text with a few broken bytes.
+const binaryInvalidShare = 0.1
+
+// decodeText reads data as UTF-8 text, each invalid byte replaced by U+FFFD.
+// It is not text when it holds a NUL byte or its invalid sequences are more
+// than binaryInvalidShare of it.
+func decodeText(data []byte) (text string, replaced int, ok bool) {
+	if bytes.IndexByte(data, 0) >= 0 {
+		return "", 0, false
+	}
+	if utf8.Valid(data) {
+		return string(data), 0, true
+	}
+	var b strings.Builder
+	b.Grow(len(data))
+	for rest := data; len(rest) > 0; {
+		r, size := utf8.DecodeRune(rest)
+		if r == utf8.RuneError && size == 1 {
+			replaced++
+		}
+		b.WriteRune(r)
+		rest = rest[size:]
+	}
+	if float64(replaced) > binaryInvalidShare*float64(len(data)) {
+		return "", 0, false
+	}
+	return b.String(), replaced, true
+}
+
+// read is a task input from the task workspace, any other file from the sandbox.
+func (t sandboxTools) read(ctx context.Context, ws, task, name string) ([]byte, error) {
+	if !strings.HasPrefix(name, domain.TaskInputsPrefix) {
+		data, _, err := t.rt.ReadFile(ctx, ws, task, name)
+		return data, err
+	}
+	if t.ws == nil {
+		return nil, errors.New("task input files cannot be read: this deployment has no task workspace")
+	}
+	data, _, err := t.ws.Get(ctx, ws, task, name)
+	return data, err
 }
 
 func intArg(args map[string]any, name string) int {

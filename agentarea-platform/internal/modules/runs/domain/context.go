@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -22,12 +23,8 @@ const (
 	skillContentTag        = "<skill_content"
 )
 
-// OutputKey, HistoryChunkKey, HistoryPrefix and ImageKey are where a task's
-// offloaded context lives in object storage (context_store.py).
-func OutputKey(workspaceID, taskID, outputID string) string {
-	return fmt.Sprintf("tasks/%s/%s/outputs/%s.json", workspaceID, taskID, outputID)
-}
-
+// HistoryChunkKey, HistoryPrefix and ImageKey are where a task's offloaded
+// context lives in object storage (context_store.py).
 func HistoryChunkKey(workspaceID, taskID string, index int) string {
 	return fmt.Sprintf("tasks/%s/%s/history/chunk_%d.json", workspaceID, taskID, index)
 }
@@ -40,23 +37,28 @@ func ImageKey(workspaceID, taskID, imageID string) string {
 	return fmt.Sprintf("tasks/%s/%s/images/%s", workspaceID, taskID, imageID)
 }
 
-// TaskInputPrefix is where a run's input files sit in its task workspace.
-const TaskInputPrefix = "inputs/attachments/"
+// TaskInputsPrefix is where a task's inputs sit in its task workspace:
+// attachments, skill files and offloaded tool outputs.
+const TaskInputsPrefix = "inputs/"
+
+const toolOutputsDir = TaskInputsPrefix + "tool-outputs/"
 
 func pathSegment(s string) bool {
 	return s != "" && s != "." && s != ".." && !strings.ContainsAny(s, "/\\") &&
 		!strings.ContainsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f })
 }
 
-// IsTaskInputPath accepts exactly inputs/attachments/<one segment>, the path
-// a run is told its input files have.
-func IsTaskInputPath(name string) bool {
-	rest, ok := strings.CutPrefix(name, TaskInputPrefix)
-	return ok && pathSegment(rest)
-}
-
-// IsOutputID accepts an output id that names one object under the task's outputs.
+// IsOutputID accepts an output id that names one file under the task's tool outputs.
 func IsOutputID(id string) bool { return pathSegment(id) }
+
+// ToolOutputPath is the task file a tool output too long for the conversation
+// is kept in: JSON as .json, any other text as .txt.
+func ToolOutputPath(outputID, content string) string {
+	if json.Valid([]byte(content)) {
+		return toolOutputsDir + outputID + ".json"
+	}
+	return toolOutputsDir + outputID + ".txt"
+}
 
 func runeLen(s string) int { return len([]rune(s)) }
 
@@ -76,7 +78,7 @@ func runeTail(s string, n int) string {
 	return string(r[len(r)-n:])
 }
 
-// lineMatcher is the grep of read_tool_output: a case-insensitive regex, or a
+// lineMatcher is the grep of read_file: a case-insensitive regex, or a
 // literal substring when the pattern is not one.
 func lineMatcher(pattern string) func(string) bool {
 	re, err := regexp.Compile("(?i)" + pattern)
@@ -86,7 +88,7 @@ func lineMatcher(pattern string) func(string) bool {
 	return re.MatchString
 }
 
-// FilterOutput is read_output: grep, then head or tail lines, capped at ReadOutputMaxChars.
+// FilterOutput is read_file's grep, then head or tail lines, capped at ReadOutputMaxChars.
 func FilterOutput(content, grep string, head, tail *int) string {
 	lines := strings.Split(content, "\n")
 	if grep != "" {
@@ -111,7 +113,7 @@ func FilterOutput(content, grep string, head, tail *int) string {
 	}
 	result := strings.Join(lines, "\n")
 	if runeLen(result) > ReadOutputMaxChars {
-		result = runeHead(result, ReadOutputMaxChars) + fmt.Sprintf("\n... [truncated at %d chars]", ReadOutputMaxChars)
+		result = runeHead(result, ReadOutputMaxChars) + fmt.Sprintf("\n... [truncated at %d chars; narrow it with grep, head, tail or offset and limit]", ReadOutputMaxChars)
 	}
 	return result
 }
@@ -180,16 +182,16 @@ func thousands(n int) string {
 	return b.String()
 }
 
-// OutputSummary is build_output_summary: what the model reads of an offloaded output.
-func OutputSummary(content, outputID string) string {
+// OutputSummary is what the model reads of an output kept in the task file at path.
+func OutputSummary(content, path string) string {
 	total := runeLen(content)
 	lines := strings.Count(content, "\n") + 1
-	s := fmt.Sprintf("[Output stored as %s — %s chars, %d lines]\n", outputID, thousands(total), lines)
+	s := fmt.Sprintf("[Output stored in %s — %s chars, %d lines]\n", path, thousands(total), lines)
 	s += fmt.Sprintf("Preview:\n%s\n", runeHead(content, OutputSummaryHeadChars))
 	if total > OutputSummaryHeadChars+OutputSummaryTailChars {
 		s += fmt.Sprintf("...\n%s\n", runeTail(content, OutputSummaryTailChars))
 	}
-	return s + fmt.Sprintf("\nUse read_tool_output(\"%s\") for full content, or read_tool_output(\"%s\", grep=\"pattern\") to search.", outputID, outputID)
+	return s + fmt.Sprintf("\nRead it with read_file(\"%s\"), narrowed with grep, head or tail, or process it in the shell, e.g. with jq or python.", path)
 }
 
 // EstimateTokens approximates a text's tokens at four characters each.
@@ -205,13 +207,33 @@ type ChatMessage struct {
 	Attachments []ImageRef
 }
 
-// AsMessage is the entry as the model reads it; a compaction is a user message.
+// AsMessage is the entry as the model reads it; a compaction is a user message
+// that carries the skills active before it word for word after its summary.
 func (e Entry) AsMessage() ChatMessage {
-	role := e.Role
+	role, content := e.Role, e.Content
 	if e.Kind == KindCompaction {
 		role = "user"
+		if skills := carriedSkills(e); len(skills) > 0 {
+			content += "\n\n" + strings.Join(skills, "\n\n")
+		}
 	}
-	return ChatMessage{Role: role, Content: e.Content, ToolCalls: e.ToolCalls, ToolCallID: e.ToolCallID, Name: e.Name, Attachments: e.Attachments}
+	return ChatMessage{Role: role, Content: content, ToolCalls: e.ToolCalls, ToolCallID: e.ToolCallID, Name: e.Name, Attachments: e.Attachments}
+}
+
+// carriedSkills are the skill texts a compaction keeps.
+func carriedSkills(e Entry) []string {
+	var out []string
+	if carried, ok := e.Meta["skills"].([]any); ok {
+		for _, s := range carried {
+			if text, ok := s.(string); ok {
+				out = append(out, text)
+			}
+		}
+	}
+	if carried, ok := e.Meta["skills"].([]string); ok {
+		out = append(out, carried...)
+	}
+	return out
 }
 
 // MessagesTokens estimates the tokens of a message list.
@@ -239,18 +261,14 @@ func CompactionInput(window []Entry) ([]ChatMessage, []string, []Entry) {
 	var skills []string
 	var summarize []ChatMessage
 	if previous != nil {
-		if carried, ok := previous.Meta["skills"].([]any); ok {
-			for _, s := range carried {
-				if text, ok := s.(string); ok {
-					skills = append(skills, text)
-				}
-			}
-		}
+		skills = carriedSkills(*previous)
 		summarize = append(summarize, ChatMessage{Role: "user", Content: previous.Content})
 	}
+	// The first user message stays in the window word for word: it is neither summarized nor replaced.
+	pinned := PinnedFirstMessage(window)
 	var replaced []Entry
 	for _, e := range window {
-		if e.Kind == KindMessage && e.Role != "system" {
+		if e.Kind == KindMessage && e.Role != "system" && (pinned == nil || e.Seq != pinned.Seq) {
 			replaced = append(replaced, e)
 		}
 	}
@@ -345,7 +363,7 @@ func filesNote(directory string, paths []string) string {
 	if len(paths) > len(shown) {
 		lines = append(lines, fmt.Sprintf("- ... and %d more", len(paths)-len(shown)))
 	}
-	return fmt.Sprintf("This skill's files are in %s/ in your sandbox:\n%s\nRun them with the shell tool, e.g. bash(\"python %s/<script>\").", directory, strings.Join(lines, "\n"), directory)
+	return fmt.Sprintf("This skill's files are at %s/:\n%s\nRead them with read_file. With a shell they are on disk there too, so run its scripts in place, e.g. bash(\"python %s/<script>\").", directory, strings.Join(lines, "\n"), directory)
 }
 
 // SkillEntry is skill_entry: the activated skill's log entry within
@@ -353,7 +371,7 @@ func filesNote(directory string, paths []string) string {
 func SkillEntry(name, body string, maxTokens int, directory string, paths []string, pointer string) (string, bool) {
 	notes := []string{""}
 	if directory != "" {
-		notes = []string{filesNote(directory, paths), fmt.Sprintf("This skill's files are in %s/ in your sandbox.", directory), ""}
+		notes = []string{filesNote(directory, paths), fmt.Sprintf("This skill's files are at %s/.", directory), ""}
 	}
 	withNote := func(content, note string) string {
 		if note == "" {

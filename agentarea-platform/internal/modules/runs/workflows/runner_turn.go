@@ -71,7 +71,7 @@ func (r *agentRun) onRunnerUpdate(u RunnerTurnUpdate) {
 
 func senderActor(queued []QueuedMessage, fallback *RunnerActor) *RunnerActor {
 	for i := len(queued) - 1; i >= 0; i-- {
-		if s := queued[i].Sender; len(s) > 0 {
+		if s := queued[i].Sender; len(s) > 0 && s["type"] != api.SenderStream {
 			return &RunnerActor{Type: s["type"], ID: s["id"]}
 		}
 	}

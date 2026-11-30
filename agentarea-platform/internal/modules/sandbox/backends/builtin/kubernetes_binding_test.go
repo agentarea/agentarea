@@ -16,7 +16,6 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxruntime"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxworkspace"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/workspace"
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -57,8 +56,11 @@ func (e staticWorkspaceEnsurer) Ensure(context.Context, string, string) (*sandbo
 	return e.mount, nil
 }
 
-func (staticWorkspaceEnsurer) HydrationAdditions(_ context.Context, _, _, from, to string) ([]workspace.Entry, error) {
-	return nil, fmt.Errorf("static workspace has no additions from %s to %s", from, to)
+func (staticWorkspaceEnsurer) Plan(_ context.Context, _ *sandboxworkspace.Mount, from string) (*sandboxworkspace.Plan, error) {
+	if from != "" {
+		return nil, fmt.Errorf("static workspace has no change from %s", from)
+	}
+	return sandboxworkspace.NewPlan(nil, nil), nil
 }
 
 func TestKubernetesBackendRejectsReplacementPodAfterHydration(t *testing.T) {
@@ -188,7 +190,6 @@ func TestWorkspaceRuntimeReadRejectsKubernetesPodReplacementAfterHydration(t *te
 	runtime, err := sandboxruntime.NewWorkspaceRuntime(backend, staticWorkspaceEnsurer{mount: &sandboxworkspace.Mount{
 		WorkspaceID: workspaceID, TaskID: taskID, Root: sandboxruntime.WorkspaceRoot,
 		RevisionSHA256: revision,
-		Hydration:      workspace.Hydration{RevisionSHA256: revision},
 	}}, http.DefaultTransport)
 	if err != nil {
 		t.Fatal(err)

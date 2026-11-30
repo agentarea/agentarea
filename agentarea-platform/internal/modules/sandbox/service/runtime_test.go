@@ -28,12 +28,8 @@ func TestTaskWorkspacePutGetImport(t *testing.T) {
 	f := newFixture(t, Deps{})
 	ctx := context.Background()
 	tw := f.svc.TaskWorkspace()
-	ref, err := tw.PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: "out/a.txt", Data: []byte("A")}}, api.WriteOptions{})
-	if err != nil {
+	if err := tw.PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: "out/a.txt", Data: []byte("A")}}, api.WriteOptions{}); err != nil {
 		t.Fatal(err)
-	}
-	if ref.Generation != 1 || !strings.HasPrefix(ref.ManifestURI, "s3://artifacts/workspaces/"+wsID+"/tasks/"+taskID+"/") {
-		t.Fatalf("ref = %+v", ref)
 	}
 	data, ct, err := tw.Get(ctx, wsID, taskID, "out/a.txt")
 	if err != nil || string(data) != "A" || ct != "text/plain" {
@@ -50,17 +46,13 @@ func TestTaskWorkspacePutGetImport(t *testing.T) {
 	}
 	f.put(t, "projects/p1/in.csv", "1,2")
 	f.put(t, "projects/p1/sub/x.txt", "x")
-	ref2, err := tw.ImportPrefix(ctx, wsID, taskID, "projects/p1", "inputs/project", api.WriteOptions{})
-	if err != nil {
+	if err := tw.ImportPrefix(ctx, wsID, taskID, "projects/p1", "inputs/project", api.WriteOptions{}); err != nil {
 		t.Fatal(err)
-	}
-	if ref2.Generation != 2 || ref2.BaseGeneration != 1 {
-		t.Fatalf("ref2 = %+v", ref2)
 	}
 	if data, _, err := tw.Get(ctx, wsID, taskID, "inputs/project/sub/x.txt"); err != nil || string(data) != "x" {
 		t.Fatalf("imported = %q %v", data, err)
 	}
-	if _, err := tw.PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: "../x", Data: []byte("x")}}, api.WriteOptions{}); !errors.Is(err, api.ErrWorkspaceInvalid) {
+	if err := tw.PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: "../x", Data: []byte("x")}}, api.WriteOptions{}); !errors.Is(err, api.ErrWorkspaceInvalid) {
 		t.Fatalf("traversal err = %v", err)
 	}
 	if _, _, err := tw.Get(ctx, wsID, "../t", "a"); !errors.Is(err, api.ErrWorkspaceInvalid) {
@@ -155,20 +147,13 @@ func TestBashRunsAndReadsOutputByReference(t *testing.T) {
 	m := &manager{}
 	f, _ := runtimeFixture(t, m)
 	ctx := context.Background()
-	ref, err := f.svc.TaskWorkspace().PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: ".agentarea/executions/e1/stdout.txt", Data: []byte("hi\n")}}, api.WriteOptions{})
-	if err != nil || ref.Generation != 1 {
-		t.Fatal(err)
-	}
-	key := "workspaces/" + wsID + "/tasks/" + taskID + "/objects/" + sha("hi\n")
+	key := f.execOutput(t, taskID, "hi\n")
 	info, err := f.store.Stat(ctx, key)
 	if err != nil {
 		t.Fatal(err)
 	}
 	stdoutRef := map[string]any{"relative_path": ".agentarea/executions/e1/stdout.txt", "object_uri": "s3://artifacts/" + key, "object_version_or_etag": info.ETag, "sha256": sha("hi\n"), "size": 3}
-	empty := "workspaces/" + wsID + "/tasks/" + taskID + "/objects/" + sha("")
-	if _, err := f.svc.TaskWorkspace().PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: ".agentarea/executions/e1/stderr.txt", Data: nil}}, api.WriteOptions{}); err != nil {
-		t.Fatal(err)
-	}
+	empty := f.execOutput(t, taskID, "")
 	einfo, _ := f.store.Stat(ctx, empty)
 	stderrRef := map[string]any{"relative_path": ".agentarea/executions/e1/stderr.txt", "object_uri": "s3://artifacts/" + empty, "object_version_or_etag": einfo.ETag, "sha256": sha(""), "size": 0}
 	m.handler = func(w http.ResponseWriter, r *http.Request) bool {
@@ -272,11 +257,11 @@ func TestValidateArtifacts(t *testing.T) {
 		}
 		switch r.URL.Path {
 		case "/sandbox/files":
-			if r.URL.Query().Get("ensure") != "false" || r.URL.Query().Get("list") != "outputs" {
+			if q := r.URL.Query(); q.Get("ensure") != "false" || !q.Has("list") || q.Get("list") != "" {
 				w.WriteHeader(http.StatusBadRequest)
 				return true
 			}
-			_, _ = io.WriteString(w, `{"paths":["outputs/r.md","notes.txt"]}`)
+			_, _ = io.WriteString(w, `{"paths":[".bash_history","answer.txt","inputs/attachments/a.pdf","outputs/r.md","work/raw.txt"]}`)
 		case "/sandbox/artifacts":
 			if r.Method == http.MethodGet {
 				_, _ = io.WriteString(w, `{"items":[]}`)
@@ -298,17 +283,17 @@ func TestValidateArtifacts(t *testing.T) {
 	}}
 	f, _ := runtimeFixture(t, m)
 	ctx := context.Background()
-	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []string{"/workspace/report.pdf", "./report.pdf", "missing.txt"})
+	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, declare("/workspace/report.pdf", "./report.pdf", "missing.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.State != "failed" || len(v.Evidence) != 2 || v.Evidence[0].Path != "report.pdf" || v.Evidence[1].Path != "outputs/r.md" {
+	if v.State != "failed" || len(v.Evidence) != 3 || v.Evidence[0].Path != "report.pdf" || v.Evidence[1].Path != "answer.txt" || v.Evidence[2].Path != "outputs/r.md" {
 		t.Fatalf("validation = %+v", v)
 	}
 	if len(v.Issues) != 1 || v.Issues[0].Code != "artifact_missing" {
 		t.Fatalf("issues = %+v", v.Issues)
 	}
-	v, _ = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []string{"../etc/passwd"})
+	v, _ = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, declare("../etc/passwd"))
 	if v.State != "failed" || v.Issues[0].Code != "invalid_artifact_path" {
 		t.Fatalf("traversal = %+v", v)
 	}
@@ -317,9 +302,55 @@ func TestValidateArtifacts(t *testing.T) {
 	if v.State != "passed" {
 		t.Fatalf("unconfigured empty = %+v", v)
 	}
-	v, _ = g.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []string{"a"})
+	v, _ = g.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, declare("a"))
 	if v.State != "unavailable" || v.Capability != "published_artifact_store" {
 		t.Fatalf("unconfigured = %+v", v)
+	}
+}
+
+func declare(paths ...string) []api.DeclaredArtifact {
+	out := make([]api.DeclaredArtifact, 0, len(paths))
+	for _, p := range paths {
+		out = append(out, api.DeclaredArtifact{Path: p})
+	}
+	return out
+}
+
+func TestValidateArtifactsPublishesADeclaredMediaType(t *testing.T) {
+	var mu sync.Mutex
+	sent := map[string]string{}
+	m := &manager{handler: func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.URL.Path {
+		case "/sandbox/files":
+			_, _ = io.WriteString(w, `{"paths":["outputs/smeta.json","outputs/notes.md"]}`)
+		case "/sandbox/artifacts":
+			var body map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			mu.Lock()
+			sent[body["path"]] = body["content_type"]
+			mu.Unlock()
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"sha256":"`+sha(body["path"])+`","size":4}`)
+		default:
+			return false
+		}
+		return true
+	}}
+	f, _ := runtimeFixture(t, m)
+	ctx := context.Background()
+	const smeta = "application/vnd.constractio.smeta+json"
+	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []api.DeclaredArtifact{{Path: "/workspace/outputs/smeta.json", MediaType: smeta}})
+	if err != nil || v.State != "passed" || len(v.Evidence) != 2 {
+		t.Fatalf("validation = %+v, %v", v, err)
+	}
+	if sent["outputs/smeta.json"] != smeta || sent["outputs/notes.md"] != "" {
+		t.Fatalf("content types sent = %v", sent)
+	}
+	v, _ = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []api.DeclaredArtifact{
+		{Path: "outputs/smeta.json", MediaType: smeta}, {Path: "./outputs/smeta.json", MediaType: "application/json"},
+	})
+	if v.State != "failed" || len(v.Issues) != 1 || v.Issues[0].Code != "conflicting_media_type" {
+		t.Fatalf("conflicting = %+v", v)
 	}
 }
 
@@ -335,7 +366,7 @@ func TestValidateArtifactsTakesAFilePublishedWithoutASandbox(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return true
 			}
-			_, _ = io.WriteString(w, `{"items":[{"id":"art_1","path":"outputs/x.png","name":"x.png","size":4,"sha256":"`+sha("x")+`"}]}`)
+			_, _ = io.WriteString(w, `{"items":[{"id":"art_1","path":"outputs/x.png","name":"x.png","size":4,"content_type":"image/png","sha256":"`+sha("x")+`"}]}`)
 		default:
 			return false
 		}
@@ -343,16 +374,24 @@ func TestValidateArtifactsTakesAFilePublishedWithoutASandbox(t *testing.T) {
 	}}
 	f, _ := runtimeFixture(t, m)
 	ctx := context.Background()
-	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []string{"outputs/x.png"})
+	v, err := f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, declare("outputs/x.png"))
 	if err != nil || v.State != "passed" || len(v.Evidence) != 1 || v.Evidence[0].Path != "outputs/x.png" || v.Evidence[0].SHA256 != sha("x") || v.Evidence[0].Size != 4 {
 		t.Fatalf("published = %+v, %v", v, err)
 	}
-	v, err = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []string{"outputs/x.png", "outputs/cat.png"})
+	v, err = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, declare("outputs/x.png", "outputs/cat.png"))
 	if err != nil || v.State != "failed" || v.Capability != "" || len(v.Issues) != 1 {
 		t.Fatalf("missing = %+v, %v", v, err)
 	}
 	if i := v.Issues[0]; i.Path != "outputs/cat.png" || i.Code != "artifact_missing" || !strings.HasPrefix(i.Message, "file not found: outputs/cat.png") {
 		t.Fatalf("issue = %+v", i)
+	}
+	v, err = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []api.DeclaredArtifact{{Path: "outputs/x.png", MediaType: "IMAGE/PNG"}})
+	if err != nil || v.State != "passed" {
+		t.Fatalf("the type it already has = %+v, %v", v, err)
+	}
+	v, err = f.svc.Runtime().ValidateArtifacts(ctx, wsID, taskID, []api.DeclaredArtifact{{Path: "outputs/x.png", MediaType: "image/vnd.example"}})
+	if err != nil || v.State != "failed" || len(v.Issues) != 1 || v.Issues[0].Code != "media_type_not_applied" {
+		t.Fatalf("a type it cannot be given = %+v, %v", v, err)
 	}
 }
 

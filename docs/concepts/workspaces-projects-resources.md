@@ -119,6 +119,42 @@ A read is answered only if both hold: the row is in an accessible workspace (SQL
 filter, always applied), and the caller has a relation granting the operation
 (graph check). The first is a wall, the second is a door.
 
+### Removing a member
+
+The owner removes a member, or a member leaves. Whoever does it makes one
+choice for everything that member owns in the workspace; there is no default.
+The dialog, and `GET /v1/workspaces/{workspace}/members/{user_id}/work`, show
+what that is: their active triggers, the stream sources they added, their
+personal connections lent to agents, and their runs that have not finished.
+
+- **Keep** (`work=keep`): nothing stops. Their triggers keep firing and are
+  marked as kept by whoever removed them, their stream sources keep running,
+  agents keep the personal connections they lent them, and their runs go on.
+  Runs those triggers start are still attributed to the removed member.
+- **Stop** (`work=stop`): everything they own stops and nothing is deleted.
+  Their triggers are switched off and marked `needs_owner`, with any batch
+  waiting to fire closed; their stream sources stop polling and refuse
+  webhooks; every loan of their personal connections is withdrawn, so an agent
+  calling through one is refused as not lent; their unfinished runs are
+  cancelled.
+
+The membership ends at once. Stopping the work happens right after, from the
+event the removal records, and is retried until it succeeds. It touches only
+what the member had made by the time they were removed, and nothing at all if
+they are back in the workspace by then or have been removed again since: only
+their latest removal acts. The audit entry `member.remove` records
+the choice in `work`.
+
+What was stopped comes back one piece at a time. Switching a parked trigger on
+again makes whoever does it its creator. A stopped stream source starts again
+with `POST /v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume`
+(or the `streams_resume_source` tool), which needs the same right as changing
+the source; it becomes the caller's, and a webhook source keeps its URL. A
+withdrawn loan is lent again by attaching the connection to the agent.
+
+A trigger whose creator had already left before removals carried this choice
+was marked kept when this arrived (with no `kept_by`), so it fires as before.
+
 ## Why not one tier instead of three?
 
 **Why not workspaces alone?** Workspace-only scoping means every member of a

@@ -36,6 +36,7 @@ import type {
   McpServerResponse,
   McpServerUpdate,
   MemberResponse,
+  MemberWorkResponse,
   ModelInstanceBulkCreateRequest,
   ModelInstanceCreate,
   ModelInstanceResponse,
@@ -57,8 +58,7 @@ import type {
   ProviderConfigUpdate,
   ProviderSpecResponse,
   ProviderSpecWithModelsResponse,
-  RelationshipWriteRequest,
-  ResolveRequest,
+  RemoveMemberV1MembersUserIdDeleteData,
   ScheduleTaskCreate,
   SkillContentResponse,
   SkillCreateRequest,
@@ -1659,12 +1659,28 @@ export const listWorkspaceMembers = async () => {
   return { data, error };
 };
 
-export const removeWorkspaceMember = async (userId: string) => {
+export type MemberRemovalWork =
+  RemoveMemberV1MembersUserIdDeleteData["query"]["work"];
+
+export const removeWorkspaceMember = async (
+  userId: string,
+  work: MemberRemovalWork
+) => {
   const result = await sdk.removeMemberV1MembersUserIdDelete({
     client: serverClient,
     path: { user_id: userId },
+    query: { work },
   });
   return withStatus(result);
+};
+
+/** What removing the member keeps running or stops: counts of what they own here. */
+export const getMemberWork = async (userId: string) => {
+  const { data, error } = await sdk.memberWorkV1MembersUserIdWorkGet({
+    client: serverClient,
+    path: { user_id: userId },
+  });
+  return { data, error };
 };
 
 export const listWorkspaceInvitations = async () => {
@@ -2451,13 +2467,6 @@ export const previewEffectivePolicy = async (body?: {
   return withStatus(result);
 };
 
-export const getAccessControlGraph = async () => {
-  const { data, error } = await sdk.getGraphV1AccessControlGraphGet({
-    client: serverClient,
-  });
-  return { data, error };
-};
-
 export const listAccessControlRelationships = async (
   params?: ListRelationshipsV1AccessControlRelationshipsGetData["query"]
 ) => {
@@ -2465,36 +2474,6 @@ export const listAccessControlRelationships = async (
     await sdk.listRelationshipsV1AccessControlRelationshipsGet({
       client: serverClient,
       query: params,
-    });
-  return { data, error };
-};
-
-export const resolveAccessControl = async (body: ResolveRequest) => {
-  const { data, error } = await sdk.resolveAccessV1AccessControlResolvePost({
-    client: serverClient,
-    body,
-  });
-  return { data, error };
-};
-
-export const createAccessControlRelationship = async (
-  body: RelationshipWriteRequest
-) => {
-  const { data, error } =
-    await sdk.createRelationshipV1AccessControlRelationshipsPost({
-      client: serverClient,
-      body,
-    });
-  return { data, error };
-};
-
-export const deleteAccessControlRelationship = async (
-  body: RelationshipWriteRequest
-) => {
-  const { data, error } =
-    await sdk.deleteRelationshipV1AccessControlRelationshipsDelete({
-      client: serverClient,
-      body,
     });
   return { data, error };
 };
@@ -2665,6 +2644,7 @@ export type { SkillCreateRequest, SkillUpdateRequest };
 export type Project = ProjectResponse;
 
 export type WorkspaceMember = MemberResponse;
+export type MemberWork = MemberWorkResponse;
 export type WorkspaceInvitation = InvitationResponse;
 export type WorkspaceInvitationCreated = InvitationCreatedResponse;
 export type WorkspaceInvitationPreview = InvitationPreviewResponse;

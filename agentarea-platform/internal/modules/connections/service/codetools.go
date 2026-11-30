@@ -51,24 +51,15 @@ func str(desc string) map[string]any { return map[string]any{"type": "string", "
 // (file_toolset.py, shell_toolset.py).
 func sandboxToolsets() []CodeToolset {
 	return []CodeToolset{
-		{Namespace: "agentarea/files", Description: "Read, write and list files in this task's working directory, " +
-			"the same files the shell sees; read_file also shows images and PDFs. Use the shell for other binary files.", Methods: []CodeMethod{
+		{Namespace: "agentarea/files", Description: "Write, list and find files in this task's working directory, " +
+			"the same files the shell sees; read them with read_file. Use the shell for binary files.", Methods: []CodeMethod{
 			{Method: "save_file", Description: "Write text to a file in the working directory. Text only: " +
 				"produce .pdf, .xlsx, images and other binary files with a program in the shell.",
 				Parameters: obj(map[string]any{
 					"contents":  str("The full text to write."),
-					"file_name": str("Path relative to the working directory, e.g. outputs/summary.md."),
+					"file_name": str("Path relative to the working directory, e.g. summary.md."),
 					"overwrite": map[string]any{"type": "boolean", "default": true, "description": "Replace an existing file; false refuses to."},
 				}, "contents", "file_name")},
-			{Method: "read_file", Description: "Read a file from the working directory. Text comes back as text (offset and limit " +
-				"read a range of lines); an image (PNG, JPEG, GIF, WebP) is shown to you; a PDF is attached as the pages themselves, " +
-				"at most 20 at a time, and pages is required for one over 10 pages.",
-				Parameters: obj(map[string]any{
-					"file_name": str("Path relative to the working directory, e.g. inputs/brief.txt."),
-					"pages":     str(`PDF pages to read, one page or a range, e.g. "3" or "1-5"; at most 20.`),
-					"offset":    map[string]any{"type": "integer", "description": "Text: the line to start from, 1-based."},
-					"limit":     map[string]any{"type": "integer", "description": "Text: how many lines to read."},
-				}, "file_name")},
 			{Method: "list_files", Description: "List the files in the working directory.",
 				Parameters: obj(map[string]any{"pattern": map[string]any{"type": "string", "default": "*",
 					"description": "Glob over paths relative to the working directory, e.g. *.csv; * lists all."}})},
@@ -81,7 +72,10 @@ func sandboxToolsets() []CodeToolset {
 			{Method: "bash", Description: "Run a bash command and return stdout, stderr, and the exit code.",
 				Parameters: obj(map[string]any{
 					"command": str("The bash command to run. It starts in the task's working directory; use paths relative to it, " +
-						"such as outputs/report.md. Chain steps with && or put them in a script."),
+						"such as report.md. Files at its top level and under outputs/ go out with your answer; files in other folders " +
+						"stay with the task only, so keep downloads and intermediate files in one. A file written outside it, such as " +
+						"~ or /tmp, does not reach the task. " +
+						"Chain steps with && or put them in a script."),
 					"timeout_seconds": map[string]any{"type": []any{"integer", "null"}, "default": nil,
 						"description": "Seconds the command may run before it is stopped. Omit for the default; asking for more " +
 							"than the sandbox allows returns an error naming the maximum."},
@@ -104,9 +98,8 @@ func runtimeToolsets() []CodeToolset {
 				Parameters: obj(map[string]any{"path": str("Path as list_org_files returns it.")}, "path")},
 		}},
 		{Namespace: "agentarea/web", Description: "Search the web and read web pages into the conversation.", Methods: []CodeMethod{
-			{Method: "fetch_webpage", Description: "Read a web page (HTML, text or JSON) and return its text and links. Opens only " +
-				"links already seen in this task: in the request, search results or pages read before. Binary content " +
-				"(images, PDFs, archives) is refused; download it with the shell.",
+			{Method: "fetch_webpage", Description: "Read a public web page (HTML, text or JSON) and return its text and links. " +
+				"Binary content (images, PDFs, archives) is refused; download it with the shell.",
 				Parameters: obj(map[string]any{
 					"url":             str("Full http(s) URL of the page."),
 					"timeout_seconds": map[string]any{"type": "number", "default": 15.0, "description": "Seconds to wait for the page."},
@@ -135,6 +128,43 @@ func runtimeToolsets() []CodeToolset {
 				}, "prompt")},
 			{Method: "get_video", Description: "Check a video job; once it is done the video is saved to the task workspace.",
 				Parameters: obj(map[string]any{"job_id": str("The job id generate_video returned.")}, "job_id")},
+		}},
+		{Namespace: "agentarea/llm", Description: "Call one of the models this agent may use with a prompt and task files, " +
+			"or ask a decision model; the answer comes back or is saved to the task workspace.", Methods: []CodeMethod{
+			{Method: "call", Description: "One call to a chat model, without tools: a prompt, optionally images and PDFs from the task workspace " +
+				"and a JSON Schema the answer must match. Returns the answer, or with output writes it to that file and returns a short line.",
+				Parameters: obj(map[string]any{
+					"model":  str("The model to call: one this agent may use, by its instance name, its model's name or its id."),
+					"prompt": str("The user message."),
+					"system": map[string]any{"type": []any{"string", "null"}, "default": nil, "description": "A system prompt."},
+					"files": map[string]any{"type": []any{"array", "null"}, "items": map[string]any{"type": "string"}, "default": nil,
+						"description": "Task workspace paths of images (PNG, JPEG, GIF, WebP) and PDFs to attach, as read_file reads them: " +
+							"at most 8 images and 20 PDF pages in all, a PDF at most 10 pages."},
+					"schema": map[string]any{"type": []any{"object", "null"}, "default": nil,
+						"description": "A JSON Schema the answer must match; the answer is then JSON, and one that does not match is an error."},
+					"output": map[string]any{"type": []any{"string", "null"}, "default": nil,
+						"description": "A task workspace path to write the answer to instead of returning it."},
+					"reasoning_effort": map[string]any{"type": []any{"string", "null"}, "default": nil,
+						"description": "A reasoning level the model takes, such as low or high; replaces the model's configured reasoning budget."},
+					"reasoning_max_tokens": map[string]any{"type": []any{"integer", "null"}, "default": nil,
+						"description": "A reasoning token budget, for a provider that takes one; replaces the model's configured reasoning level."},
+					"max_tokens": map[string]any{"type": []any{"integer", "null"}, "default": nil,
+						"description": "The most tokens the answer may take."},
+				}, "model", "prompt")},
+			{Method: "decide", Description: "Ask a decision model questions about a state; returns one answer per question, as JSON. " +
+				"With output writes the answers to that file and returns its path and size.",
+				Parameters: obj(map[string]any{
+					"model": str("The decision model to ask: one this agent may use, by its instance name, its model's name or its id."),
+					"state": map[string]any{"type": []any{"array", "object"}, "description": "What the questions are about: a list of state items " +
+						`({"type": "text", "text": "..."}, ...) or an object.`},
+					"files": map[string]any{"type": []any{"array", "null"}, "items": str("A task workspace path."), "default": nil,
+						"description": "Task workspace files (PDFs whole, images) appended to state as items; state must then be a list. At most 15 MB together."},
+					"questions": map[string]any{"type": "object", "description": "The questions by key. Each is " +
+						`{"type": "choice", "instructions": "...", "criteria": {"<option>": "<when it applies>", ...}} or ` +
+						`{"type": "score", "instructions": "...", "criteria": ["<what raises the score>", ...]}.`},
+					"output": map[string]any{"type": []any{"string", "null"}, "default": nil,
+						"description": "A task workspace path to write the answers to instead of returning them."},
+				}, "model", "state", "questions")},
 		}},
 	}
 }

@@ -42,6 +42,7 @@ const HANDLER_ICON: Record<HandlerResponse["kind"], EntityKind> = {
   trigger: "trigger",
   forward: "stream",
   processor: "tool",
+  monitor: "agent",
   deleted: "trigger",
 };
 

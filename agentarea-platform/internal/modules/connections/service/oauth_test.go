@@ -559,6 +559,39 @@ func TestPreflightUnsupportedIsAnAnswer(t *testing.T) {
 	}
 }
 
+// Signing a personal connection in again replaces the credential it carries:
+// an editor who did not add it may not.
+func TestAuthorizeAPersonalConnectionNeedsItsOwner(t *testing.T) {
+	p := newOAuthProvider(t)
+	f := newOAuthFixture(t, p, Config{})
+	id := f.urlInstance(p)
+	conn := uuid.New()
+	f.conns.rows[conn] = domain.Connection{ID: conn.String()}
+	graph := &writesGraph{personal: map[string]bool{id.String(): true, conn.String(): true}, owners: map[string]bool{},
+		allowed: map[string]bool{}, managers: map[string]bool{}}
+	for _, r := range []string{id.String(), conn.String()} {
+		graph.allowed[f.caller.GraphSubject()+"#"+r] = true
+	}
+	f.svc.d.Graph = graph
+	f.svc.perms = authz.NewPermissions(graph, nil)
+	cid, sec := "cid", "csec"
+	for _, target := range []OAuthTarget{{InstanceID: &id}, {OpenAPIConnectionID: &conn}} {
+		_, _, err := f.svc.OAuthAuthorize(context.Background(), f.caller, AuthorizeRequest{
+			Target: target, Mode: "custom", Custom: CustomOAuthApp{ClientID: &cid, ClientSecret: &sec},
+		})
+		if !errors.Is(err, ErrNotCredentialOwner) {
+			t.Fatalf("%+v: err = %v", target, err)
+		}
+	}
+	if len(f.auth.rows) != 0 {
+		t.Fatalf("a refused authorize minted %+v", f.auth.rows)
+	}
+	graph.managers[f.caller.GraphSubject()+"#"+id.String()] = true
+	if _, _, err := f.svc.OAuthAuthorize(context.Background(), f.caller, AuthorizeRequest{Target: OAuthTarget{InstanceID: &id}, Mode: "auto"}); err != nil {
+		t.Fatalf("the owner: %v", err)
+	}
+}
+
 // The full catalog reconnect: authorize with a custom app, the callback
 // parks the code, the starter finishes and the connection is signed in.
 func TestConnectRoundTrip(t *testing.T) {
@@ -626,7 +659,7 @@ func TestAuthorizeCatalogItemCreatesAPendingConnection(t *testing.T) {
 	p := newOAuthProvider(t)
 	f := newOAuthFixture(t, p, Config{})
 	conns := &writesStore{rows: map[uuid.UUID]domain.Connection{}}
-	graph := &writesGraph{personal: map[string]bool{}, owners: map[string]bool{}, allowed: map[string]bool{}}
+	graph := &writesGraph{personal: map[string]bool{}, owners: map[string]bool{}, allowed: map[string]bool{}, managers: map[string]bool{}}
 	f.svc.d.OpenAPIWrites, f.svc.d.Graph, f.svc.d.Out = conns, graph, newWritesOut(t, true)
 	item := uuid.New()
 	desc := "Acme API"
@@ -791,7 +824,9 @@ func TestInstallURLFollowsThePlatformApp(t *testing.T) {
 	for _, install := range []string{"https://github.com/apps/x/installations/new", ""} {
 		t.Run("install_url="+install, func(t *testing.T) {
 			p := newOAuthProvider(t)
-			p.token = func(url.Values, *http.Request) (int, map[string]any) { return 200, map[string]any{"access_token": "at"} }
+			p.token = func(url.Values, *http.Request) (int, map[string]any) {
+				return 200, map[string]any{"access_token": "at"}
+			}
 			app := OAuthApp{Issuer: "https://gh", ClientID: "pid", ClientSecret: "psec", TokenEndpoint: p.srv.URL + "/token", InstallURL: install}
 			f := newOAuthFixture(t, p, Config{OAuthApps: []OAuthApp{app}})
 			ctx := context.Background()

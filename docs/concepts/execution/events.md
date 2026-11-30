@@ -220,7 +220,10 @@ table, not bare pub/sub.
 - **The immediate publish path can lose the buffer.** See the drop described in
   [Durable execution](/concepts/execution/durable-execution#limits).
 - **Terminal is not the same on both surfaces.** A `blocked` task emits
-  `task.failed`. See [Tasks](/concepts/execution/tasks).
+  `task.failed`. An agent's `outcome: blocked` in a task that takes follow-ups
+  does not block it: the turn emits `task.completed` and
+  `task.awaiting_follow_up` with a `blocked_reason`. See
+  [Tasks](/concepts/execution/tasks).
 - **Ordering is per stream, and only that.** Events are ordered within a task's
   feed. Nothing guarantees ordering across tasks or across the outbox, and
   at-least-once delivery means handlers must be idempotent and order-tolerant.

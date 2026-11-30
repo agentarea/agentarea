@@ -141,8 +141,8 @@ func (r *agentRun) queueMessage(ctx workflow.Context, payload map[string]any) er
 	q := QueuedMessage{ID: id, Content: text}
 	if sender, has := payload["sender"]; has && sender != nil {
 		m, isMap := sender.(map[string]any)
-		if !isMap || (m["type"] != "user" && m["type"] != "agent") {
-			return errors.New("sender must name a user or an agent")
+		if !isMap || (m["type"] != "user" && m["type"] != "agent" && m["type"] != api.SenderStream) {
+			return errors.New("sender must name a user, an agent or a stream monitor")
 		}
 		q.Sender = map[string]string{"type": m["type"].(string), "id": fmt.Sprint(m["id"])}
 	}

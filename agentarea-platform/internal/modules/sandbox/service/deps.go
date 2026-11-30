@@ -88,7 +88,7 @@ func New(d Deps) *Service {
 		s.http = &http.Client{Transport: d.Out.Transport(netguard.Internal)}
 	}
 	s.art = &Artifacts{Blob: d.Blob, Record: s.recordEvent, RecordMove: s.recordMove, Now: d.Now}
-	s.ws = &Workspaces{Blob: d.Blob, Bucket: d.Bucket, Record: s.recordEvent, Now: d.Now, NewHex: d.NewHex, Limits: DefaultLimits()}
+	s.ws = &Workspaces{Blob: d.Blob, Bucket: d.Bucket, Record: s.recordEvent, Limits: DefaultLimits()}
 	return s
 }
 

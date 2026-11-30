@@ -9,7 +9,10 @@ import (
 
 	kblob "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	kevents "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway/storage"
+	sandboxservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/events"
 )
@@ -38,6 +41,10 @@ func commands() []command {
 			run: (*Build).runValidate},
 		{name: "skills", summary: "skill package maintenance: skills <move-bodies-to-packages|move-own-copies-to-packages|delete-moved-own-copies|repin-catalog-installs|refresh-stub-installs> [--dry-run] [--min-age-hours n]",
 			run: (*Build).runSkills},
+		{name: "task-files", summary: "task file maintenance: task-files move-manifests-to-files [--dry-run]",
+			run: (*Build).runTaskFiles},
+		{name: "mcp-storage", summary: "MCP app storage maintenance: mcp-storage import-objects",
+			run: (*Build).runMCPStorage},
 		{name: "kratos-jwks", summary: "create the Secret with the key Kratos signs session JWTs with, once: kratos-jwks --secret name --kid id --namespace ns",
 			run: (*Build).runKratosJWKS},
 	}
@@ -129,4 +136,72 @@ func (b *Build) runDLQReplay(ctx context.Context, args []string) error {
 	}
 	_, _ = fmt.Fprintf(b.stdout, "Replayed %d dead letters from %s; %d left in place\n", res.Moved, dlq, res.Skipped)
 	return nil
+}
+
+// ErrTaskFilesMoveFailed is a move that left some tasks unmoved.
+var ErrTaskFilesMoveFailed = errors.New("some tasks were not moved")
+
+// runTaskFiles gives tasks written in the manifest layout their files where
+// the task file store reads them; safe to run before and after a deploy.
+func (b *Build) runTaskFiles(ctx context.Context, args []string) error {
+	usage := fmt.Errorf("%w: task-files move-manifests-to-files [--dry-run]", ErrUsage)
+	if len(args) == 0 || args[0] != "move-manifests-to-files" {
+		return usage
+	}
+	fs := flag.NewFlagSet("task-files", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	dryRun := fs.Bool("dry-run", false, "count what would be copied; copy nothing")
+	if err := fs.Parse(args[1:]); err != nil || fs.NArg() > 0 {
+		return usage
+	}
+	l := config.New(b.lookup)
+	cfg := kblob.LoadConfig(l)
+	if err := l.Err(); err != nil {
+		return fmt.Errorf("configuration: %w", err)
+	}
+	report, err := sandboxservice.MoveManifestsToFiles(ctx, blob.New(cfg).Artifacts(), *dryRun)
+	if err != nil {
+		return err
+	}
+	verb := "Copied"
+	if *dryRun {
+		verb = "Would copy"
+	}
+	_, _ = fmt.Fprintf(b.stdout, "%d tasks: %s %d files, %d already in place, %d skill copies left out\n",
+		report.Tasks, verb, report.Copied, report.Present, report.SkillFiles)
+	for _, f := range report.Failed {
+		_, _ = fmt.Fprintln(b.stderr, "failed:", f)
+	}
+	if len(report.Failed) > 0 {
+		return ErrTaskFilesMoveFailed
+	}
+	return nil
+}
+
+// runMCPStorage indexes the MCP app storage objects written before
+// mcp_storage_objects existed; a second run adds nothing.
+func (b *Build) runMCPStorage(ctx context.Context, args []string) error {
+	if len(args) != 1 || args[0] != "import-objects" {
+		return fmt.Errorf("%w: mcp-storage import-objects", ErrUsage)
+	}
+	l := config.New(b.lookup)
+	common := config.LoadCommon(l)
+	dbc := db.LoadConfig(l)
+	cfg := kblob.LoadConfig(l)
+	if err := l.Err(); err != nil {
+		return fmt.Errorf("configuration: %w", err)
+	}
+	log := newLogger(b.stderr, common).With("component", "mcp-storage-import")
+	pools, err := db.Open(ctx, dbc, log)
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	defer pools.Close()
+	open := func(context.Context) (storage.ObjectStore, string, error) {
+		objects, err := storage.NewObjectStore(cfg)
+		return objects, cfg.ArtifactsBucket, err
+	}
+	return pools.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+		return storage.ImportObjects(ctx, q, open, log)
+	})
 }

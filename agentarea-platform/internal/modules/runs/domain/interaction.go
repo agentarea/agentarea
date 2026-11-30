@@ -1,6 +1,10 @@
 package domain
 
-import "time"
+import (
+	"time"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+)
 
 // DefaultFollowUpWindow is how long a web chat's completed turn waits for the next message.
 const DefaultFollowUpWindow = 30 * time.Minute
@@ -20,19 +24,19 @@ func DefaultInteraction() InteractionCapabilities {
 
 // ResolveInteraction derives the return route; restrictions only subtract.
 func ResolveInteraction(params, metadata map[string]any, a2uiEnabled bool) InteractionCapabilities {
-	interaction, ok := params["interaction"].(map[string]any)
-	if raw, present := params["interaction"]; present && raw != nil && !ok {
+	interaction, ok := params[api.ParamInteraction].(map[string]any)
+	if raw, present := params[api.ParamInteraction]; present && raw != nil && !ok {
 		interaction = map[string]any{"channel": "none"}
 	}
 	var web bool
 	if ch, has := interaction["channel"]; has {
 		web = ch == "web"
-	} else if truthy(params["delivery_address"]) {
+	} else if truthy(params[api.ParamDeliveryAddress]) {
 		web = false
 	} else {
-		scheduled := truthy(params["trigger_id"]) || truthy(params["trigger_type"]) || truthy(metadata["scheduled_at"])
+		scheduled := truthy(params[api.ParamTriggerID]) || truthy(params[api.ParamTriggerType]) || truthy(metadata["scheduled_at"])
 		web = !scheduled
-		for _, src := range []any{params["source"], metadata["source"], metadata["created_via"]} {
+		for _, src := range []any{params[api.ParamSource], metadata["source"], metadata["created_via"]} {
 			switch src {
 			case nil, "", "web", "api", "rest", "manual":
 			default:
@@ -63,7 +67,7 @@ func ResolveInteraction(params, metadata map[string]any, a2uiEnabled bool) Inter
 // FollowUpWindow is how long a completed turn waits for the next message;
 // ok is false when the run ends instead.
 func FollowUpWindow(params map[string]any, caps InteractionCapabilities) (time.Duration, bool) {
-	if session, isMap := params["session"].(map[string]any); isMap {
+	if session, isMap := params[api.ParamSession].(map[string]any); isMap {
 		if cont, _ := session["continue"].(bool); !cont {
 			return 0, false
 		}

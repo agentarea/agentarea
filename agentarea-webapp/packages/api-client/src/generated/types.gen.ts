@@ -1471,9 +1471,9 @@ export type BundleAgent = {
     /**
      * Toolsets
      *
-     * Built-in toolsets to attach, e.g. ["agentarea/shell", "agentarea/files"].
+     * Built-in toolsets to attach: a name, e.g. "agentarea/files", or a BundleToolset with the toolset's settings.
      */
-    toolsets?: Array<string>;
+    toolsets?: Array<string | BundleToolset>;
 };
 
 /**
@@ -2224,6 +2224,68 @@ export type BundleTask = {
 };
 
 /**
+ * BundleToolset
+ *
+ * A built-in toolset with its settings. agentarea/media needs image_model or video_model; agentarea/llm needs models.
+ */
+export type BundleToolset = {
+    /**
+     * Image Model
+     *
+     * The image model instance the toolset generates with: its id, its name, or its model's name, as the agent's model; a literal or ${setup.x}.
+     */
+    image_model?: string | null;
+    /**
+     * Models
+     *
+     * agentarea/llm: the models the toolset may call, each named as the agent's model (a literal or ${setup.x}), or a BundleToolsetModel with its default reasoning and output budget.
+     */
+    models?: Array<string | BundleToolsetModel>;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Video Model
+     *
+     * The video model instance the toolset generates with, named as image_model.
+     */
+    video_model?: string | null;
+};
+
+/**
+ * BundleToolsetModel
+ *
+ * A model agentarea/llm may call and the reasoning and output budget a call gets unless it sets its own; reasoning_effort and reasoning_max_tokens exclude each other.
+ */
+export type BundleToolsetModel = {
+    /**
+     * Max Tokens
+     *
+     * The most tokens an answer may take.
+     */
+    max_tokens?: number | null;
+    /**
+     * Name
+     *
+     * The model instance: its id, its name, or its model's name, as the agent's model; a literal or ${setup.x}.
+     */
+    name: string;
+    /**
+     * Reasoning Effort
+     *
+     * A reasoning level the model takes; a literal or ${setup.x}.
+     */
+    reasoning_effort?: string | null;
+    /**
+     * Reasoning Max Tokens
+     *
+     * A reasoning token budget, for a provider that takes one.
+     */
+    reasoning_max_tokens?: number | null;
+};
+
+/**
  * BundleTriggerOn
  *
  * The stream an automation runs on and the events it takes.
@@ -2852,12 +2914,47 @@ export type CodeToolConfig = {
 };
 
 /**
+ * CodeToolModel
+ *
+ * A model instance agentarea/llm may call, with the reasoning and output budget a call gets unless it sets its own.
+ *
+ * reasoning_effort and reasoning_max_tokens exclude each other; a decision model takes neither, nor max_tokens.
+ */
+export type CodeToolModel = {
+    /**
+     * Max Tokens
+     *
+     * The most tokens an answer may take.
+     */
+    max_tokens?: number | null;
+    /**
+     * Model Id
+     *
+     * The model instance's id.
+     */
+    model_id: string;
+    /**
+     * Reasoning Effort
+     *
+     * A reasoning level the model takes, such as low or high.
+     */
+    reasoning_effort?: string | null;
+    /**
+     * Reasoning Max Tokens
+     *
+     * A reasoning token budget, for a provider that takes one.
+     */
+    reasoning_max_tokens?: number | null;
+};
+
+/**
  * CodeToolSettings
  *
  * Settings for a built-in code toolset.
  *
  * The model ids are model instances of the workspace, each of the kind its
- * toolset needs: ``agentarea/media`` takes an image and/or a video model.
+ * toolset needs: ``agentarea/media`` takes an image and/or a video model,
+ * ``agentarea/llm`` the chat and decision models it may call (``models``).
  * No other toolset takes one.
  */
 export type CodeToolSettings = {
@@ -2871,6 +2968,12 @@ export type CodeToolSettings = {
      * agentarea/media: model instance generating images.
      */
     image_model_id?: string | null;
+    /**
+     * Models
+     *
+     * agentarea/llm: the model instances the toolset may call, at least one, each a chat or decision model.
+     */
+    models?: Array<CodeToolModel> | null;
     /**
      * Requires User Confirmation
      */
@@ -2972,6 +3075,10 @@ export type ConnectionSharingRequest = {
  */
 export type ContentSafetyPolicy = {
     answer_check?: AnswerCheckPolicy | null;
+    /**
+     * Fetch Seen Links Only
+     */
+    fetch_seen_links_only?: boolean | null;
     /**
      * Prompt Injection Detection Enabled
      */
@@ -8670,9 +8777,9 @@ export type ScheduledRun = {
 /**
  * ScopedSpendCap
  *
- * A cap on part of the spend: one kind, client, connection or tool of a connection.
+ * A cap on part of the spend: one kind, client, connection, tool of a connection or of agentarea/llm, or model.
  *
- * ``category`` counts only model (``llm``) or tool (``tools``) lines. ``period``
+ * ``model`` counts only the lines of the model of that name. ``category`` counts only model (``llm``) or tool (``tools``) lines. ``period``
  * ``run`` sums the run's own lines; absent, the calendar month's. ``own_agent``
  * narrows it further to the calling agent's lines: the rule was bound to that
  * agent. ``currency`` is the cap's currency, the billing currency when absent; it
@@ -8701,6 +8808,10 @@ export type ScopedSpendCapInput = {
      */
     currency?: string | null;
     /**
+     * Model
+     */
+    model?: string | null;
+    /**
      * Own Agent
      */
     own_agent?: boolean;
@@ -8717,9 +8828,9 @@ export type ScopedSpendCapInput = {
 /**
  * ScopedSpendCap
  *
- * A cap on part of the spend: one kind, client, connection or tool of a connection.
+ * A cap on part of the spend: one kind, client, connection, tool of a connection or of agentarea/llm, or model.
  *
- * ``category`` counts only model (``llm``) or tool (``tools``) lines. ``period``
+ * ``model`` counts only the lines of the model of that name. ``category`` counts only model (``llm``) or tool (``tools``) lines. ``period``
  * ``run`` sums the run's own lines; absent, the calendar month's. ``own_agent``
  * narrows it further to the calling agent's lines: the rule was bound to that
  * agent. ``currency`` is the cap's currency, the billing currency when absent; it
@@ -8747,6 +8858,10 @@ export type ScopedSpendCapOutput = {
      * Currency
      */
     currency?: string | null;
+    /**
+     * Model
+     */
+    model?: string | null;
     /**
      * Own Agent
      */
@@ -9164,6 +9279,18 @@ export type SkillRef = {
  */
 export type SkillResponse = {
     /**
+     * Agent Count
+     *
+     * Live agents the skill is attached to.
+     */
+    agent_count?: number;
+    /**
+     * Bundle
+     *
+     * Name of the bundle install that manages the skill; such a skill is edited in the bundle and redeployed, not here.
+     */
+    bundle?: string | null;
+    /**
      * Created At
      */
     created_at: string;
@@ -9183,6 +9310,12 @@ export type SkillResponse = {
      * Is Catalog
      */
     is_catalog?: boolean;
+    /**
+     * Latest Version
+     *
+     * The catalog item's current version; an update waits when it differs from version.
+     */
+    latest_version?: string | null;
     /**
      * Name
      */
@@ -9212,6 +9345,12 @@ export type SkillResponse = {
      */
     removed_upstream?: boolean;
     /**
+     * Revision
+     *
+     * Versions the skill has saved, the current one included.
+     */
+    revision?: number;
+    /**
      * Slug
      */
     slug: string;
@@ -9231,6 +9370,12 @@ export type SkillResponse = {
      * Updated At
      */
     updated_at: string;
+    /**
+     * Version
+     *
+     * Catalog version this install runs; null for a skill that did not come from the catalog.
+     */
+    version?: string | null;
     /**
      * Workspace Id
      */
@@ -9470,6 +9615,12 @@ export type SourceCreated = {
      * The catalog slug of GET /streams/source-types.
      */
     source_type: string | null;
+    /**
+     * Stopped At
+     *
+     * When removing the member who added it stopped it: it polls no more and refuses webhooks.
+     */
+    stopped_at?: string | null;
     /**
      * Webhook Id
      */
@@ -10052,6 +10203,12 @@ export type StreamSourceResponse = {
      */
     source_type: string | null;
     /**
+     * Stopped At
+     *
+     * When removing the member who added it stopped it: it polls no more and refuses webhooks.
+     */
+    stopped_at?: string | null;
+    /**
      * Webhook Id
      */
     webhook_id: string | null;
@@ -10167,6 +10324,12 @@ export type TaskArtifactItem = {
  * TaskCommandPayload
  */
 export type TaskCommandPayload = {
+    /**
+     * Attachments
+     *
+     * queue_message only: staging refs of uploaded files to attach to the running task; they are named under the message.
+     */
+    attachments?: Array<string> | null;
     /**
      * Budget Usd
      */
@@ -12511,6 +12674,42 @@ export type OAuthConsentRedirect = {
      * Redirect To
      */
     redirect_to: string;
+};
+
+/**
+ * MemberWorkResponse
+ *
+ * What a member owns in a workspace that removing them keeps running or stops.
+ */
+export type MemberWorkResponse = {
+    /**
+     * Lent Connections
+     *
+     * Their personal connections lent to at least one agent.
+     */
+    lent_connections: number;
+    /**
+     * Runs
+     *
+     * Runs they started that have not finished.
+     */
+    runs: number;
+    /**
+     * Stream Sources
+     *
+     * Stream sources they added that run.
+     */
+    stream_sources: number;
+    /**
+     * Triggers
+     *
+     * Their active triggers.
+     */
+    triggers: number;
+    /**
+     * User Id
+     */
+    user_id: string;
 };
 
 export type HydraJwksProxyWellKnownJwksJsonGetData = {
@@ -16281,7 +16480,7 @@ export type GetInboxItemsV1InboxGetData = {
          *
          * Filter to a specific inbox status
          */
-        status?: 'waiting_for_approval' | 'waiting_for_input' | 'completed' | 'failed' | null;
+        status?: 'waiting_for_approval' | 'waiting_for_input' | 'blocked' | null;
         /**
          * Agent Id
          *
@@ -17566,7 +17765,14 @@ export type RemoveMemberV1MembersUserIdDeleteData = {
          */
         user_id: string;
     };
-    query?: never;
+    query: {
+        /**
+         * Work
+         *
+         * What becomes of everything the member owns in this workspace. keep: their triggers keep firing, their stream sources keep running, the agents they lent their personal connections to keep using them, and their runs go on. stop: their triggers are switched off and wait for a new owner, their stream sources stop, those loans are withdrawn and their unfinished runs are cancelled. Nothing is deleted.
+         */
+        work: 'keep' | 'stop';
+    };
     url: '/v1/workspaces/{workspace}/members/{user_id}';
 };
 
@@ -17591,6 +17797,36 @@ export type RemoveMemberV1MembersUserIdDeleteResponses = {
 };
 
 export type RemoveMemberV1MembersUserIdDeleteResponse = RemoveMemberV1MembersUserIdDeleteResponses[keyof RemoveMemberV1MembersUserIdDeleteResponses];
+
+export type MemberWorkV1MembersUserIdWorkGetData = {
+    body?: never;
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/members/{user_id}/work';
+};
+
+export type MemberWorkV1MembersUserIdWorkGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MemberWorkV1MembersUserIdWorkGetError = MemberWorkV1MembersUserIdWorkGetErrors[keyof MemberWorkV1MembersUserIdWorkGetErrors];
+
+export type MemberWorkV1MembersUserIdWorkGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemberWorkResponse;
+};
+
+export type MemberWorkV1MembersUserIdWorkGetResponse = MemberWorkV1MembersUserIdWorkGetResponses[keyof MemberWorkV1MembersUserIdWorkGetResponses];
 
 export type ListModelInstancesV1ModelInstancesGetData = {
     body?: never;
@@ -22015,6 +22251,40 @@ export type PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponses = {
 };
 
 export type PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponse = PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponses[keyof PatchSourceV1StreamsStreamIdSourcesSourceIdPatchResponses];
+
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostData = {
+    body?: never;
+    path: {
+        /**
+         * Stream Id
+         */
+        stream_id: string;
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume';
+};
+
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostError = ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors[keyof ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors];
+
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: StreamSourceResponse;
+};
+
+export type ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponse = ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses[keyof ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses];
 
 export type ListSubscriptionsV1StreamsStreamIdSubscriptionsGetData = {
     body?: never;

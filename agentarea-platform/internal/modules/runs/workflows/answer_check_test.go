@@ -3,6 +3,7 @@ package workflows
 import (
 	"testing"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 )
@@ -70,5 +71,26 @@ func TestAnswerCheckFailedRewriteStripsCJK(t *testing.T) {
 	checked := f.eventData(parentTask, domain.EventAnswerChecked)
 	if len(checked) != 1 || checked[0]["rewritten"] != false || checked[0]["changes"] != nil {
 		t.Fatalf("answer.checked = %+v", checked)
+	}
+}
+
+func TestAnswerCheckRewriteThatOverrunsTheBudgetStopsTheRun(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.Agent.AnswerCheck = &api.AnswerCheck{Enabled: true, Language: "ru"}
+	f.llm[parentTask] = turns(calls(complete("c1", "Готово: статус task_not_found")))
+	f.llm[""] = func(LLMCallRequest, int32) (LLMCallResult, error) {
+		return text("<changes>убрал код</changes>\n<answer>\nГотово: задача не найдена\n</answer>"), nil
+	}
+	req := request(nil)
+	req.Policy.Budget.RunBudget = ptr(money.MustParse("0.015"))
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	res := result(t, env)
+	if res.Success || res.FailureReason != "budget_exceeded" {
+		t.Fatalf("a run 0.02 into a 0.015 budget ended %+v", res)
+	}
+	if len(f.eventData(parentTask, domain.EventTaskCompleted)) != 0 {
+		t.Fatal("task.completed recorded over the budget")
 	}
 }

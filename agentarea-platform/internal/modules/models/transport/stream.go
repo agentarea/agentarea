@@ -100,6 +100,9 @@ type Model struct {
 }
 
 // Request is LLMRequest.
+// responseSchemaName names the schema a call answers by.
+const responseSchemaName = "answer"
+
 type Request struct {
 	Messages           []api.Message
 	Tools              []api.ToolDefinition
@@ -107,6 +110,7 @@ type Request struct {
 	MaxTokens          int
 	ReasoningEffort    string
 	ReasoningMaxTokens *int
+	ResponseSchema     map[string]any
 }
 
 // Delta is one LLMResponse of the stream: only what is new, tool calls as a
@@ -465,6 +469,10 @@ func (m Model) streamOpenAI(ctx context.Context, r Request, yield func(Delta) er
 	if r.MaxTokens != 0 {
 		payload["max_tokens"] = r.MaxTokens
 	}
+	if r.ResponseSchema != nil {
+		payload["response_format"] = map[string]any{"type": "json_schema",
+			"json_schema": map[string]any{"name": responseSchemaName, "schema": r.ResponseSchema}}
+	}
 	fields, err := m.Profile.ReasoningFields(r.ReasoningEffort, r.ReasoningMaxTokens)
 	if err != nil {
 		return err
@@ -582,6 +590,9 @@ func (m Model) streamAnthropic(ctx context.Context, r Request, yield func(Delta)
 	if r.ReasoningEffort != "" || (r.ReasoningMaxTokens != nil && *r.ReasoningMaxTokens != 0) {
 		return &domain.ReasoningSettingError{Msg: "the Anthropic transport does not take reasoning settings yet"}
 	}
+	if r.ResponseSchema != nil {
+		return &domain.ReasoningSettingError{Msg: "this provider takes no response schema"}
+	}
 	url, err := m.apiURL("/messages")
 	if err != nil {
 		return err
@@ -611,6 +622,7 @@ func (m Model) streamAnthropic(ctx context.Context, r Request, yield func(Delta)
 	}
 	usageFields := map[string]any{}
 	finish := ""
+	stopped := false
 	var calls []*api.ToolCall
 	atBlock := map[int]*api.ToolCall{}
 	snapshot := func() []api.ToolCall {
@@ -693,6 +705,7 @@ func (m Model) streamAnthropic(ctx context.Context, r Request, yield func(Delta)
 			}
 			return false, &ProviderHTTPError{StatusCode: status, ProviderMessage: message}
 		case "message_stop":
+			stopped = true
 			return true, nil
 		}
 		return false, nil
@@ -700,6 +713,11 @@ func (m Model) streamAnthropic(ctx context.Context, r Request, yield func(Delta)
 	_ = body.Close()
 	if err != nil {
 		return err
+	}
+	if !stopped && finish == "" {
+		// A message ends with a stop reason, then message_stop; a stream with neither was cut
+		// off. Some Anthropic-compatible servers send the stop reason but no message_stop.
+		return &TransportError{Kind: "ReadError", Err: errors.New("the provider's stream ended before the message did")}
 	}
 	if len(usageFields) > 0 || finish != "" {
 		d := Delta{FinishReason: finish, Cost: money.FromInt(0)}

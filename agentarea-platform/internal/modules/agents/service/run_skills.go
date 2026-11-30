@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -274,28 +276,36 @@ func (r RunSkills) ReadSkillMD(ctx context.Context, ws scope.Workspace, skill ru
 	return out, err
 }
 
-// PackageFiles is read_files(skill, at=package).
-func (r RunSkills) PackageFiles(ctx context.Context, ws scope.Workspace, skill runsapi.Skill) ([]api.SkillPackageFile, error) {
-	var out []api.SkillPackageFile
+// Package is the package the run was configured with, as a content-addressed
+// prefix and each file's identity.
+func (r RunSkills) Package(ctx context.Context, ws scope.Workspace, skill runsapi.Skill) (api.SkillPackage, error) {
+	var out api.SkillPackage
 	err := r.K.s.read(ctx, ws, func(sess db.Session) error {
 		sk, err := r.row(ctx, sess, skill)
 		if err != nil {
 			return err
 		}
 		var files domain.SkillFiles
+		prefix := ""
 		if sk.Content != nil {
 			files, err = r.K.unmovedFiles(ctx, &sk)
-		} else {
-			var s3 string
-			if s3, err = r.packageAt(ctx, sess, &sk, skill.Package); err == nil {
-				files, err = r.K.readPackage(ctx, s3)
-			}
+		} else if prefix, err = r.packageAt(ctx, sess, &sk, skill.Package); err == nil {
+			files, err = r.K.readPackage(ctx, prefix)
 		}
 		if err != nil {
 			return readFailure(err)
 		}
+		if !domain.SkillIsImmutablePackage(prefix) {
+			if prefix, err = r.K.storeWorkspacePackage(ctx, files, ws.ID()); err != nil {
+				return readFailure(err)
+			}
+		}
+		out.Prefix = skillPrefix(prefix)
 		for _, f := range files {
-			out = append(out, api.SkillPackageFile{Path: f.Path, Data: f.Data})
+			sum := sha256.Sum256(f.Data)
+			out.Files = append(out.Files, api.SkillPackageFile{
+				Path: f.Path, Size: int64(len(f.Data)), SHA256: hex.EncodeToString(sum[:]), ContentType: domain.SkillContentType(f.Path),
+			})
 		}
 		return nil
 	})

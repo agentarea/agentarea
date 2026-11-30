@@ -67,7 +67,7 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 	}
 	r.toolCallsUsed = attempted
 
-	var completion, delegations, regular, recall, skills, readOutput, sources, loads, inputs []ToolCall
+	var completion, delegations, regular, recall, skills, sources, loads, inputs []ToolCall
 	for _, c := range calls {
 		switch c.Name {
 		case domain.ToolCompletion, domain.ToolTaskComplete:
@@ -76,8 +76,6 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 			inputs = append(inputs, c)
 		case domain.ToolRecallHistory:
 			recall = append(recall, c)
-		case domain.ToolReadToolOutput:
-			readOutput = append(readOutput, c)
 		case domain.ToolActivateToolSource:
 			sources = append(sources, c)
 		case domain.ToolLoadTools:
@@ -102,7 +100,7 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 		if err := r.requestUserInput(ctx, inputs[0]); err != nil {
 			return err
 		}
-		skipped := slices.Concat(inputs[1:], recall, readOutput, sources, loads, skills, delegations, regular, completion)
+		skipped := slices.Concat(inputs[1:], recall, sources, loads, skills, delegations, regular, completion)
 		for _, c := range skipped {
 			r.toolMessage(c, inputSkipped)
 		}
@@ -112,7 +110,7 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 		calls []ToolCall
 		run   func(workflow.Context, ToolCall) error
 	}{
-		{recall, r.recallHistory}, {readOutput, r.readToolOutput}, {sources, r.activateToolSource},
+		{recall, r.recallHistory}, {sources, r.activateToolSource},
 		{loads, r.loadTools}, {skills, r.activateSkill},
 	}
 	for _, s := range steps {
@@ -127,18 +125,29 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 			return err
 		}
 	}
-	for _, c := range regular {
-		var err error
-		if c.Name == domain.ToolWait {
-			err = r.wait(ctx, c)
-		} else {
-			err = r.executeTool(ctx, c)
-		}
-		if err != nil {
+	if workflow.GetVersion(ctx, versionConcurrentTools, workflow.DefaultVersion, 1) == 1 {
+		if err := r.executeRegular(ctx, regular); err != nil {
 			return err
+		}
+	} else {
+		for _, c := range regular {
+			var err error
+			if c.Name == domain.ToolWait {
+				err = r.wait(ctx, c)
+			} else {
+				err = r.executeTool(ctx, c)
+			}
+			if err != nil {
+				return err
+			}
 		}
 	}
 	if len(completion) == 1 {
+		if len(calls) > 1 && workflow.GetVersion(ctx, "completion-alone-in-its-turn", workflow.DefaultVersion, 1) == 1 {
+			r.refuseCompletion(completion[0], "completion_beside_other_calls", "Not completed: the other calls of this turn "+
+				"ran, and their results are above. Read them, then call completion on its own with a result that reflects them.")
+			return nil
+		}
 		return r.handleCompletion(ctx, completion[0], false)
 	}
 	return nil
@@ -184,13 +193,16 @@ func (r *agentRun) gate(ctx workflow.Context, c ToolCall) (bool, bool, error) {
 		return false, false, nil
 	}
 	if b, bound := r.cfg.Bindings[c.Name]; !bound || b.MCP == nil {
-		if url, isFetch := webFetchURL(c.Name, args); isFetch && !r.linkReachedTask(url) {
+		if url, isFetch := webFetchURL(c.Name, args); isFetch && r.fetchSeenLinksOnly(ctx) && !r.linkReachedTask(url) {
 			r.deny(ctx, c, "a page can be fetched only from a link that already appeared in this "+
 				"task: the request, search results or a page fetched earlier", false, false)
 			return false, false, nil
 		}
 	}
-	action, _ := domain.DecideToolPolicy(r.cfg.Policy, c.Name, domain.NamesFor(&r.cfg, c.Name))
+	action := domain.ToolAllow
+	if c.Name != domain.ToolReadFile {
+		action, _ = domain.DecideToolPolicy(r.cfg.Policy, c.Name, domain.NamesFor(&r.cfg, c.Name))
+	}
 	switch action {
 	case domain.ToolDeny:
 		r.deny(ctx, c, "not permitted by policy", false, false)
@@ -224,6 +236,15 @@ func webFetchURL(tool string, args map[string]any) (string, bool) {
 	}
 	s, _ := url.(string)
 	return s, true
+}
+
+// fetchSeenLinksOnly is the policy's opt-in; a history recorded before it was
+// an opt-in replays with the rule always on.
+func (r *agentRun) fetchSeenLinksOnly(ctx workflow.Context) bool {
+	if cs := r.cfg.Policy.ContentSafety; cs != nil && cs.FetchSeenLinksOnly != nil && *cs.FetchSeenLinksOnly {
+		return true
+	}
+	return workflow.GetVersion(ctx, "fetch-seen-links-opt-in", workflow.DefaultVersion, 1) == workflow.DefaultVersion
 }
 
 func (r *agentRun) linkReachedTask(url string) bool {
@@ -347,6 +368,12 @@ func governanceVerdict(err error) (string, string, bool, bool) {
 
 func (r *agentRun) governedTool(ctx workflow.Context, c ToolCall, args map[string]any, req ToolCallRequest) (*ToolCallResult, error) {
 	res, err := r.toolActivity(ctx, c, req)
+	return r.governedOutcome(ctx, c, args, req, res, err)
+}
+
+// governedOutcome is a tool activity's result once governance had its say: a denial
+// is answered, an escalation waits for a person and runs the call again if approved.
+func (r *agentRun) governedOutcome(ctx workflow.Context, c ToolCall, args map[string]any, req ToolCallRequest, res ToolCallResult, err error) (*ToolCallResult, error) {
 	if err == nil {
 		return &res, nil
 	}
@@ -386,6 +413,14 @@ func failureText(err error) string {
 	return err.Error()
 }
 
+// binding is how a tool's call reaches its caller; the built-in read_file has its own.
+func (r *agentRun) binding(name string) api.ToolBinding {
+	if name == domain.ToolReadFile {
+		return domain.ReadFileBinding()
+	}
+	return r.cfg.Bindings[name]
+}
+
 // executeTool runs a capability tool through its activity.
 func (r *agentRun) executeTool(ctx workflow.Context, c ToolCall) error {
 	args := parseArgs(c)
@@ -401,11 +436,16 @@ func (r *agentRun) executeTool(ctx workflow.Context, c ToolCall) error {
 	}
 	req := ToolCallRequest{
 		Principal: r.principal, TaskID: r.taskID, ExecutionID: r.executionID, ToolCallID: c.ID, ToolName: c.Name,
-		Args: args, Binding: r.cfg.Bindings[c.Name], Policy: r.cfg.Policy, Counters: r.counters(),
+		Args: args, Binding: r.binding(c.Name), Policy: r.cfg.Policy, Counters: r.counters(),
 		RunMetadata: r.metadata, PolicyApprovalGranted: granted,
 	}
 	started := workflow.Now(ctx).UTC()
 	res, err := r.governedTool(ctx, c, args, req)
+	return r.finishTool(ctx, c, args, res, err, started)
+}
+
+// finishTool answers a tool call with its result, or with why it failed.
+func (r *agentRun) finishTool(ctx workflow.Context, c ToolCall, args map[string]any, res *ToolCallResult, err error, started time.Time) error {
 	if err != nil {
 		if isCancellation(err) || ctx.Err() != nil {
 			return err
@@ -475,9 +515,12 @@ func (r *agentRun) recordToolResult(ctx workflow.Context, c ToolCall, args map[s
 		r.serviceCostUsed = r.serviceCostUsed.Add(res.ServiceCost)
 		r.enforceAgentSpendCap()
 	}
-	text, err := r.maybeOffload(ctx, res.Result, c.ID)
-	if err != nil {
-		return err
+	text := res.Result
+	if c.Name != domain.ToolReadFile {
+		var err error
+		if text, err = r.maybeOffload(ctx, res.Result, c.ID); err != nil {
+			return err
+		}
 	}
 	r.messages = append(r.messages, Message{Role: "tool", Content: text, ToolCallID: c.ID, Name: c.Name, Attachments: res.Images, Meta: meta})
 	data := map[string]any{
@@ -544,12 +587,12 @@ func mergeInto(dst map[string]any, srcs ...map[string]any) {
 
 func (r *agentRun) offloads() bool { return r.cfg.ContextStrategy == "hybrid" || r.dynamic() }
 
-// maybeOffload stores a large output and hands the model a summary instead.
+// maybeOffload keeps a large output in a task file and hands the model a summary instead.
 func (r *agentRun) maybeOffload(ctx workflow.Context, content, outputID string) (string, error) {
 	if !r.offloads() || len([]rune(content)) <= outputOffloadChars {
 		return content, nil
 	}
-	req := StoreOutputRequest{Principal: r.principal, TaskID: r.taskID, OutputID: outputID, Content: content}
+	req := StoreOutputRequest{Principal: r.principal, TaskID: r.taskID, FilesTaskID: r.sharedFilesTask(), OutputID: outputID, Content: content}
 	var res ContextResult
 	err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityStoreContextOutput, "", 0), api.ActivityStoreContextOutput, req).Get(ctx, &res)
 	if err != nil {
@@ -560,7 +603,7 @@ func (r *agentRun) maybeOffload(ctx workflow.Context, content, outputID string) 
 		return content, nil
 	}
 	if res.Success {
-		return domain.OutputSummary(content, outputID), nil
+		return domain.OutputSummary(content, res.Content), nil
 	}
 	return content, nil
 }
@@ -615,39 +658,6 @@ func (r *agentRun) recallHistory(ctx workflow.Context, c ToolCall) error {
 		parts = append(parts, fmt.Sprintf("[%s] %s: %s", e.Timestamp.Format("2006-01-02T15:04:05.999999-07:00"), e.Type, data))
 	}
 	r.toolMessage(c, strings.Join(parts, "\n"))
-	return nil
-}
-
-func optionalInt(v any) *int {
-	if f, ok := v.(float64); ok {
-		return ptr(int(f))
-	}
-	return nil
-}
-
-func (r *agentRun) readToolOutput(ctx workflow.Context, c ToolCall) error {
-	args := parseArgs(c)
-	id, _ := args["output_id"].(string)
-	if id == "" {
-		r.toolMessage(c, "Error: output_id is required.")
-		return nil
-	}
-	grep, _ := args["grep"].(string)
-	req := ReadOutputRequest{Principal: r.principal, TaskID: r.taskID, FilesTaskID: r.sharedFilesTask(), OutputID: id, Grep: grep, Head: optionalInt(args["head"]), Tail: optionalInt(args["tail"])}
-	var res ContextResult
-	var content string
-	err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityReadContextOutput, "", 0), api.ActivityReadContextOutput, req).Get(ctx, &res)
-	switch {
-	case err != nil && (isCancellation(err) || ctx.Err() != nil):
-		return err
-	case err != nil:
-		content = fmt.Sprintf("Failed to read output '%s': %s", id, failureText(err))
-	case res.Success:
-		content = res.Content
-	default:
-		content = "Error reading output: " + res.Error
-	}
-	r.toolMessage(c, content)
 	return nil
 }
 
@@ -861,8 +871,11 @@ func (r *agentRun) waitInterruption() string {
 	if r.paused {
 		return "pause"
 	}
-	if len(r.messageQueue) > 0 || len(r.a2uiQueue) > 0 {
+	if len(r.a2uiQueue) > 0 || slices.ContainsFunc(r.messageQueue, func(m QueuedMessage) bool { return m.Sender["type"] != api.SenderStream }) {
 		return "user_message"
+	}
+	if len(r.messageQueue) > 0 {
+		return "stream_event"
 	}
 	return ""
 }
@@ -919,6 +932,8 @@ func (r *agentRun) wait(ctx workflow.Context, c ToolCall) error {
 	switch woken {
 	case "user_message":
 		content = fmt.Sprintf("Wait for '%s' ended after %d of %d s: a user message arrived. Read it before waiting again.", reason, waited, seconds)
+	case "stream_event":
+		content = fmt.Sprintf("Wait for '%s' ended after %d of %d s: an event from a stream you monitor arrived. Read it before waiting again.", reason, waited, seconds)
 	case "pause":
 		content = fmt.Sprintf("Wait for '%s' ended after %d of %d s: the task was paused.", reason, waited, seconds)
 	}
@@ -1133,4 +1148,137 @@ func optionStrings(v any) []any {
 		}
 	}
 	return out
+}
+
+// versionConcurrentTools: the connector and web calls of one turn run together; before
+// it every call waited for the one before it.
+const versionConcurrentTools = "concurrent-tool-calls"
+
+// concurrent is whether a call can run beside the others of its turn: it reaches an
+// outside service and touches nothing of the task's own. Shell, files and the other
+// built-in tools share the task's sandbox and files, so they run one after another. A
+// connector that declares a price runs alone too, so the spend cap it may reach still
+// denies the calls after it.
+func (r *agentRun) concurrent(c ToolCall) bool {
+	if c.Name == domain.ToolWait {
+		return false
+	}
+	b := r.binding(c.Name)
+	if b.Cost != nil {
+		return false
+	}
+	switch b.Source {
+	case "mcp", "openapi":
+		return true
+	case "code":
+		return b.Code != nil && b.Code.Namespace == "agentarea/web"
+	}
+	return false
+}
+
+// executeRegular runs a turn's regular calls in the order made, each run of calls
+// that can go together at once.
+func (r *agentRun) executeRegular(ctx workflow.Context, calls []ToolCall) error {
+	var batch []ToolCall
+	flush := func() error {
+		defer func() { batch = nil }()
+		if len(batch) == 1 {
+			return r.executeTool(ctx, batch[0])
+		}
+		return r.executeTogether(ctx, batch)
+	}
+	for _, c := range calls {
+		if r.concurrent(c) {
+			batch = append(batch, c)
+			continue
+		}
+		if len(batch) > 0 {
+			if err := flush(); err != nil {
+				return err
+			}
+		}
+		var err error
+		if c.Name == domain.ToolWait {
+			err = r.wait(ctx, c)
+		} else {
+			err = r.executeTool(ctx, c)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if len(batch) > 0 {
+		return flush()
+	}
+	return nil
+}
+
+// executeTogether gates and announces calls in order, runs their activities at once,
+// and answers them in call order. A call the gate refuses is answered at the gate,
+// before the results of the calls beside it.
+func (r *agentRun) executeTogether(ctx workflow.Context, calls []ToolCall) error {
+	type prepared struct {
+		c       ToolCall
+		args    map[string]any
+		req     ToolCallRequest
+		started time.Time
+		res     ToolCallResult
+		err     error
+	}
+	var ps []*prepared
+	for _, c := range calls {
+		args := parseArgs(c)
+		allowed, granted, err := r.gate(ctx, c)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			continue
+		}
+		r.emit(ctx, domain.EventToolCall, map[string]any{
+			"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": domain.SanitizeToolEventValue(args, ""),
+		})
+		ps = append(ps, &prepared{c: c, args: args, req: ToolCallRequest{
+			Principal: r.principal, TaskID: r.taskID, ExecutionID: r.executionID, ToolCallID: c.ID, ToolName: c.Name,
+			Args: args, Binding: r.binding(c.Name), Policy: r.cfg.Policy, Counters: r.counters(),
+			RunMetadata: r.metadata, PolicyApprovalGranted: granted,
+		}})
+	}
+	if err := r.publish(ctx); err != nil {
+		return err
+	}
+	wg := workflow.NewWaitGroup(ctx)
+	for _, p := range ps {
+		wg.Add(1)
+		workflow.Go(ctx, func(ctx workflow.Context) {
+			defer wg.Done()
+			p.started = workflow.Now(ctx).UTC()
+			p.res, p.err = r.toolActivity(ctx, p.c, p.req)
+		})
+	}
+	wg.Wait(ctx)
+	// Once the run is stopping, every call that finished is still answered and charged:
+	// it ran, and the model must not be told it did not.
+	var stop error
+	for _, p := range ps {
+		if stop == nil && (isCancellation(p.err) || ctx.Err() != nil) {
+			stop = p.err
+			if stop == nil {
+				stop = ctx.Err()
+			}
+		}
+		if stop != nil {
+			if p.err == nil {
+				if err := r.recordToolResult(ctx, p.c, p.args, p.res, p.started); err != nil && !isCancellation(err) && ctx.Err() == nil {
+					return err
+				}
+			}
+			continue
+		}
+		res, err := r.governedOutcome(ctx, p.c, p.args, p.req, p.res, p.err)
+		if err := r.finishTool(ctx, p.c, p.args, res, err, p.started); err != nil {
+			stop = err
+		}
+	}
+	return stop
 }

@@ -195,7 +195,14 @@ func (s *Service) UpdateSpec(ctx context.Context, c authn.Caller, ident string, 
 		}
 	}
 	if redirected {
-		if err := s.assertMayRedirectSecretRefs(ctx, c, id); err != nil {
+		insts, err := s.specInstances(ctx, c, id)
+		if err != nil {
+			return catalogapi.MCPSpec{}, err
+		}
+		if err := s.assertMayRedirectPersonal(ctx, c, insts); err != nil {
+			return catalogapi.MCPSpec{}, err
+		}
+		if err := s.assertMayRedirectSecretRefs(ctx, c, id, insts); err != nil {
 			return catalogapi.MCPSpec{}, err
 		}
 	}
@@ -269,20 +276,7 @@ func (p SpecPatch) apply(sp catalogapi.MCPSpec) catalogapi.MCPSpec {
 // assertMayRedirectSecretRefs is _assert_may_redirect_secret_refs: moving
 // where a spec's instances connect sends their referenced secrets there, so
 // it takes use of every workspace secret they reference.
-func (s *Service) assertMayRedirectSecretRefs(ctx context.Context, c authn.Caller, specID string) error {
-	var insts []domain.Instance
-	err := s.read(ctx, c, func(sess db.Session) error {
-		all, err := s.d.Instances.List(ctx, sess)
-		for _, inst := range all {
-			if inst.ServerSpecID == specID && inst.WorkspaceID == c.Workspace.ID() {
-				insts = append(insts, inst)
-			}
-		}
-		return err
-	})
-	if err != nil {
-		return err
-	}
+func (s *Service) assertMayRedirectSecretRefs(ctx context.Context, c authn.Caller, specID string, insts []domain.Instance) error {
 	names := map[string]bool{}
 	for _, inst := range insts {
 		refs, err := domain.SpecSecretRefs(inst.JSONSpec)
@@ -311,6 +305,40 @@ func (s *Service) assertMayRedirectSecretRefs(ctx context.Context, c authn.Calle
 		}
 	}
 	return nil
+}
+
+// ErrRedirectsPersonalConnection refuses a server transport change that
+// would send a personal instance's credential elsewhere (403).
+var ErrRedirectsPersonalConnection = &domain.Forbidden{Msg: "A personal connection someone else added uses this server: only its owner can change where its credential is sent."}
+
+// assertMayRedirectPersonal takes, for every personal instance of the spec,
+// what changing that instance's credential takes: having added it.
+func (s *Service) assertMayRedirectPersonal(ctx context.Context, c authn.Caller, insts []domain.Instance) error {
+	for _, inst := range insts {
+		err := s.requireCredentialOwner(ctx, c, inst.ID)
+		if errors.Is(err, ErrNotCredentialOwner) {
+			return ErrRedirectsPersonalConnection
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// specInstances are the workspace's instances of the spec.
+func (s *Service) specInstances(ctx context.Context, c authn.Caller, specID string) ([]domain.Instance, error) {
+	var insts []domain.Instance
+	err := s.read(ctx, c, func(sess db.Session) error {
+		all, err := s.d.Instances.List(ctx, sess)
+		for _, inst := range all {
+			if inst.ServerSpecID == specID && inst.WorkspaceID == c.Workspace.ID() {
+				insts = append(insts, inst)
+			}
+		}
+		return err
+	})
+	return insts, err
 }
 
 // editableSpec resolves ident, takes edit on it and reads the workspace's row.

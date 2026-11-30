@@ -105,6 +105,7 @@ type LLMCallRequest struct {
 // ChargeLine is how a paid model call's spend line settles.
 type ChargeLine struct {
 	ModelInstanceID string        `json:"model_instance_id"`
+	Model           string        `json:"model"`
 	Amount          money.Decimal `json:"amount"`
 	Currency        string        `json:"currency"`
 	VendorCost      money.Decimal `json:"vendor_cost"`
@@ -405,6 +406,8 @@ type ArtifactValidationRequest struct {
 	TaskID        string    `json:"task_id"`
 	ExecutionID   string    `json:"execution_id"`
 	DeclaredPaths []string  `json:"declared_paths"`
+	// MediaTypes is the content type a declared path is published with, by the path as declared.
+	MediaTypes map[string]string `json:"media_types,omitempty"`
 }
 
 type ArtifactEvidence struct {
@@ -483,19 +486,10 @@ type RecallHistoryResult struct {
 type StoreOutputRequest struct {
 	Principal Principal `json:"principal"`
 	TaskID    string    `json:"task_id"`
-	OutputID  string    `json:"output_id"`
-	Content   string    `json:"content"`
-}
-
-type ReadOutputRequest struct {
-	Principal Principal `json:"principal"`
-	TaskID    string    `json:"task_id"`
 	// FilesTaskID is the task whose files the run works on, when not its own.
 	FilesTaskID string `json:"files_task_id,omitempty"`
 	OutputID    string `json:"output_id"`
-	Grep        string `json:"grep"`
-	Head        *int   `json:"head"`
-	Tail        *int   `json:"tail"`
+	Content     string `json:"content"`
 }
 
 type SearchHistoryRequest struct {

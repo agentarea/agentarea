@@ -9,7 +9,7 @@ related:
   - /reference/limits
   - /guides/governance/grant-resource-access
   - /guides/governance/model-a-custom-relation
-last_updated: 2026-10-12
+last_updated: 2026-11-29
 ---
 
 The relationship graph that authorizes access to resources. Authority for this
@@ -258,6 +258,31 @@ Invariants the graph cannot express, enforced by the writer instead: one
 workspace and one parent per project, one project per resource, same-workspace
 edges, an acyclic project graph, one object per `role_assignment`, and resource
 kind resolved from the database.
+
+### Personal connections
+
+A personal connection (an MCP server instance or an API connection with
+`personal` set) carries its creator's credential. Who may change or exercise it
+on top of the route's own bit:
+
+| Action | Personal connection | Workspace connection |
+|---|---|---|
+| Change name, description or cost | `can_write` | `can_write` |
+| Change where the credential is sent or what it carries: an API connection's `base_url`, `spec_url`, `spec_content`, `auth_config_id`, `custom_headers`, `custom_query_params`, `url_variables`; an instance's `json_spec` (headers, environment, secret references, egress exit) or `context_secret` | The creator only: a direct `manager` tuple. A workspace admin or writer is refused with 403 "Only this connection's owner can change where its credential is sent." | `can_write` |
+| Sign the connection in again through OAuth, or list or bind the app installations it signed in through | The creator only, as above | `can_write` |
+| Change the transport (`remote_url`, `json_spec`, `cmd`, `docker_image_url`) of the MCP server an instance is built on | The creator of every personal instance on that server; otherwise 403 | `can_write` on the server |
+| Call it from the management API: `discover-tools`, `verify`, `test-auth`, `oauth-link` | `can_write` and `can_use_connection` (the creator, or whoever it was lent to); otherwise 403 | `can_write` |
+| Share it with the workspace or make it personal again | The creator only | The creator only |
+| Delete it | `can_manage` | `can_manage` |
+
+A loan outlives its creator's membership unless whoever removes the creator
+chooses to stop their work: then every loan of the creator's personal
+connections is withdrawn, and an agent calling through one is refused as not
+lent. See [Removing a member](/concepts/workspaces-projects-resources#removing-a-member).
+
+An instance's `tool_timeout_seconds` is not part of its credential: changing
+only it needs `can_write`. A `json_spec` equal to the stored one changes
+nothing and is not refused.
 
 ## Defaults and overrides
 

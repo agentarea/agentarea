@@ -61,9 +61,6 @@ Python paths are relative to `agentarea-platform/libs/execution/agentarea_execut
   counters.
 - `deliver_to_runner_activity` leaves out empty string fields. Python leaves
   out only `None` (`agent/runner.py:30`), and Go cannot tell the two apart.
-- `read_file` of a file that is not UTF-8 answers "Error reading file: 'utf-8'
-  codec can't decode the file". Python names the byte and its position
-  (`file_toolset.py` read_file).
 - Skill files are committed without the `{"source": "skill", ...}` provenance
   (`agent/files.py:86`), because sandbox TaskWorkspace.PutFiles takes none.
 - `capability_unavailable.runtime_version` stays empty, because sandbox

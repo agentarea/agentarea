@@ -24,6 +24,9 @@ type Tasks struct {
 	Err      error
 	// RouteTo answers every request as a follow-up routed into that running task.
 	RouteTo string
+	Notices []runsapi.RunNotice
+	// Ended names the tasks that no longer run: a notice to one is not delivered.
+	Ended map[string]bool
 }
 
 var _ runsapi.Tasks = (*Tasks)(nil)
@@ -40,6 +43,33 @@ func (f *Tasks) Submit(_ context.Context, _ scope.Workspace, req runsapi.TaskReq
 		return runsapi.TaskSubmitted{TaskID: f.RouteTo, Status: "routed", ExecutionID: "exec-" + f.RouteTo, Routed: true}, nil
 	}
 	return runsapi.TaskSubmitted{TaskID: req.TaskID, Status: "running", ExecutionID: "exec-" + req.TaskID}, nil
+}
+
+// Notify records n and delivers it, unless its task has ended; it claims n once.
+func (f *Tasks) Notify(ctx context.Context, _ scope.Workspace, n runsapi.RunNotice) (runsapi.NoticeResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Err != nil {
+		return runsapi.NoticeResult{}, f.Err
+	}
+	if f.Ended[n.TaskID] {
+		return runsapi.NoticeResult{Ended: true}, nil
+	}
+	if n.Claim != nil {
+		claimed, err := n.Claim.Claim(ctx, n.TaskID)
+		if err != nil || !claimed {
+			return runsapi.NoticeResult{Delivered: !claimed}, err
+		}
+	}
+	f.Notices = append(f.Notices, n)
+	return runsapi.NoticeResult{Delivered: true}, nil
+}
+
+// Notified is what was notified so far.
+func (f *Tasks) Notified() []runsapi.RunNotice {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]runsapi.RunNotice(nil), f.Notices...)
 }
 
 // Submitted is what was submitted so far.

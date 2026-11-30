@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"time"
+	"unicode/utf8"
 )
 
 // Trigger types (TriggerType).
@@ -81,6 +82,9 @@ type Trigger struct {
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 	Binding          *Binding
+	// KeptBy and KeptAt name who chose, removing its creator, to keep it running, and when.
+	KeptBy *string
+	KeptAt *time.Time
 }
 
 // ShouldDisable is should_disable_due_to_failures.
@@ -123,6 +127,9 @@ func (n NewTrigger) Validate() error {
 	if n.Name == "" || isBlank(n.Name) {
 		return Invalid("Trigger name is required")
 	}
+	if err := CheckNameAndDescription(&n.Name, &n.Description); err != nil {
+		return err
+	}
 	if err := CheckConditions(n.Conditions); err != nil {
 		return err
 	}
@@ -144,6 +151,23 @@ func (n NewTrigger) Validate() error {
 		return ValidateEventFilter(n.EventFilter)
 	default:
 		return Invalid("trigger_type must be cron or stream")
+	}
+	return nil
+}
+
+// Name and description lengths a trigger holds (TriggerCreate's max_length; name is varchar(255)).
+const (
+	NameMaxLength        = 255
+	DescriptionMaxLength = 1000
+)
+
+// CheckNameAndDescription refuses a name or description longer than a trigger holds; nil is not sent.
+func CheckNameAndDescription(name, description *string) error {
+	if name != nil && utf8.RuneCountInString(*name) > NameMaxLength {
+		return Invalid(fmt.Sprintf("name: String should have at most %d characters", NameMaxLength))
+	}
+	if description != nil && utf8.RuneCountInString(*description) > DescriptionMaxLength {
+		return Invalid(fmt.Sprintf("description: String should have at most %d characters", DescriptionMaxLength))
 	}
 	return nil
 }

@@ -84,6 +84,8 @@ var (
 	ErrRemovalOwner    = &Refusal{Status: 403, Detail: "Only the workspace owner can remove other members."}
 	ErrMemberGone      = &Refusal{Status: 404, Detail: "Member not found"}
 	ErrAgentMembership = &Refusal{Status: 403, Detail: "An agent cannot change who is a member of the workspace."}
+	ErrRemovalWork     = &Refusal{Status: 422, Detail: "work must be keep (everything the member owns keeps running) or stop (all of it stops)"}
+	ErrRemovalNoWork   = &Refusal{Status: 500, Detail: "Member removal needs what streams, connections and runs hold of the member, which is not wired"}
 )
 
 // Refusal is an HTTPException the module raises: status and detail.

@@ -70,7 +70,7 @@ type Router struct {
 // ErrReactionsFailed: some subscriptions could not react; the event is redelivered for them.
 var ErrReactionsFailed = errors.New("reactions failed")
 
-// New builds the router with its four handlers.
+// New builds the router with its five handlers.
 func New(d Deps) *Router {
 	if d.Now == nil {
 		d.Now = time.Now
@@ -87,6 +87,7 @@ func New(d Deps) *Router {
 		domain.SubForward:   &ForwardHandler{d: d},
 		domain.SubExternal:  &ExternalHandler{d: d},
 		domain.SubProcessor: &ProcessorHandler{d: d},
+		domain.SubMonitor:   &MonitorHandler{d: d},
 	}
 	return r
 }

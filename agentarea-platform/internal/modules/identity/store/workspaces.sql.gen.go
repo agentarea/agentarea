@@ -75,6 +75,37 @@ func (q *Queries) InsertWorkspace(ctx context.Context, arg InsertWorkspaceParams
 	return i, err
 }
 
+const joinedWorkspaceOwners = `-- name: JoinedWorkspaceOwners :many
+SELECT w.id, w.owner_user_id FROM workspaces w
+WHERE EXISTS (SELECT 1 FROM workspace_invitations i WHERE i.workspace_id = w.id AND i.accepted_by_user_id IS NOT NULL)
+ORDER BY w.id
+`
+
+type JoinedWorkspaceOwnersRow struct {
+	ID          string
+	OwnerUserID string
+}
+
+func (q *Queries) JoinedWorkspaceOwners(ctx context.Context) ([]JoinedWorkspaceOwnersRow, error) {
+	rows, err := q.db.Query(ctx, joinedWorkspaceOwners)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JoinedWorkspaceOwnersRow
+	for rows.Next() {
+		var i JoinedWorkspaceOwnersRow
+		if err := rows.Scan(&i.ID, &i.OwnerUserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkspacesForUser = `-- name: ListWorkspacesForUser :many
 SELECT id, slug, name, owner_user_id, logo_key FROM workspaces
 WHERE owner_user_id = $1 OR id = ANY($2::text[])

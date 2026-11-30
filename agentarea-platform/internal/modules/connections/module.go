@@ -4,14 +4,15 @@ package connections
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/analytics"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/lifecycle"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
@@ -22,6 +23,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpserver"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/store"
+	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	walletapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/wallet/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
@@ -202,11 +204,58 @@ func (m *Module) Attachable() api.Attachable { return m.lookup }
 // Loans binds agents' MCP tool names and lends connections to agents; nil
 // when Deps.Graph cannot write.
 func (m *Module) Loans() api.Loans {
-	w, ok := m.d.Graph.(authz.Writer)
+	l, ok := m.loans()
 	if !ok {
 		return nil
 	}
-	return service.Loans{DB: m.d.DB, Store: store.Lookup{}, Graph: w}
+	return l
+}
+
+func (m *Module) loans() (service.Loans, bool) {
+	g, ok := m.d.Graph.(service.LoanGraph)
+	if !ok {
+		return service.Loans{}, false
+	}
+	return service.Loans{DB: m.d.DB, Store: store.Lookup{}, Graph: g}, true
+}
+
+// ErrLoansNeedGraph: the graph connections was given cannot write loans.
+var ErrLoansNeedGraph = errors.New("connections: loans need a graph that reads and writes tuples")
+
+// LentConnections is how many personal connections a member added to ws are lent to an agent.
+func (m *Module) LentConnections(ctx context.Context, ws scope.Workspace, userID string) (int, error) {
+	l, ok := m.loans()
+	if !ok {
+		return 0, ErrLoansNeedGraph
+	}
+	return l.LentConnections(ctx, ws, userID)
+}
+
+// MembershipEndedHandler acts on a removal from the outbox (workspace.membership.ended): with
+// stop, every loan of a personal connection the member added before the removal is withdrawn,
+// unless members says the removal no longer stands (they are back, or were removed again since).
+func (m *Module) MembershipEndedHandler(members identityapi.Memberships) events.OutboxHandler {
+	return func(ctx context.Context, sess db.Session, e events.Envelope) error {
+		ended, err := identityapi.MembershipEndedOf(e)
+		if err != nil || ended.Work != identityapi.WorkStop {
+			return err
+		}
+		if stands, err := members.Ended(ctx, sess, ended); err != nil || !stands {
+			return err
+		}
+		if ended.WorkspaceID != sess.Workspace().ID() {
+			return fmt.Errorf("%s %s names workspace %s, queued in %s", e.EventType, e.EventID, ended.WorkspaceID, sess.Workspace().ID())
+		}
+		l, ok := m.loans()
+		if !ok {
+			return ErrLoansNeedGraph
+		}
+		n, err := l.WithdrawAllOf(ctx, sess, ended.UserID, ended.OccurredAt)
+		if n > 0 && m.d.Log != nil {
+			m.d.Log.InfoContext(ctx, "Loans withdrawn: their connection's creator was removed", "user_id", ended.UserID, "loans", n)
+		}
+		return err
+	}
 }
 
 // Serve is the module's HTTP surface.

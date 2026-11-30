@@ -51,7 +51,7 @@ func TestResponsesRequestCarriesTheConversationAndTheChatGPTAccount(t *testing.T
 		}
 	}
 	assertJSON(t, "body", body, `{
-		"model":"gpt-x","store":false,"stream":true,"tool_choice":"auto","parallel_tool_calls":false,
+		"model":"gpt-x","store":false,"stream":true,"tool_choice":"auto","parallel_tool_calls":true,
 		"reasoning":{"effort":"high","summary":"auto"},
 		"tools":[{"type":"function","name":"ls","description":"list","parameters":{"type":"object"},"strict":false}],
 		"input":[
@@ -139,7 +139,7 @@ func TestAResponsesLiteRequestSendsItsToolsAsOneAdditionalToolsItem(t *testing.T
 		t.Errorf("lite header = %q", header.Get("X-Openai-Internal-Codex-Responses-Lite"))
 	}
 	assertJSON(t, "body", body, `{
-		"model":"gpt-6.2-sol","store":false,"stream":true,"tool_choice":"auto","parallel_tool_calls":false,
+		"model":"gpt-6.2-sol","store":false,"stream":true,"tool_choice":"auto","parallel_tool_calls":true,
 		"reasoning":{"effort":"high","summary":"auto","context":"all_turns"},
 		"input":[
 			{"type":"additional_tools","role":"developer","tools":[{"type":"namespace","name":"functions","description":"",

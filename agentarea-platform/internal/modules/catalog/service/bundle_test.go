@@ -320,9 +320,14 @@ type fakeBundleRules struct {
 	log   *deployLog
 	rules map[string]catalogapi.BundleRule
 	n     int
+	// loosening is the ceiling problem of a rule by its target.
+	loosening map[string]string
 }
 
 func (fakeBundleRules) RuleProblem(catalogapi.BundleRule) string { return "" }
+func (f *fakeBundleRules) CeilingProblem(_ context.Context, _ authn.Caller, r catalogapi.BundleRule) (string, error) {
+	return f.loosening[r.Target], nil
+}
 func (f *fakeBundleRules) MatchingRule(context.Context, authn.Caller, catalogapi.BundleRule) (string, bool, error) {
 	return "", false, nil
 }
@@ -355,17 +360,27 @@ func (fakeBundleMCPs) SecretProblem(context.Context, authn.Caller, string) (stri
 	return "", nil
 }
 
-// fakeModelNames names chat instances and bills in RUB.
-type fakeModelNames struct{ instances []modelsapi.InstanceName }
+// fakeModelNames names chat instances, and image, video and decision ones, and bills in RUB.
+type fakeModelNames struct {
+	instances []modelsapi.InstanceName
+	media     map[string][]modelsapi.InstanceName
+}
 
-func (f fakeModelNames) ChatInstances(context.Context, scope.Workspace) ([]modelsapi.InstanceName, error) {
-	return f.instances, nil
+func (f fakeModelNames) InstancesOfKind(_ context.Context, _ scope.Workspace, kind string) ([]modelsapi.InstanceName, error) {
+	if kind == modelsapi.KindChat {
+		return f.instances, nil
+	}
+	return f.media[kind], nil
 }
 func (fakeModelNames) BillingCurrency() string { return "RUB" }
 
 func demoModels() fakeModelNames {
 	return fakeModelNames{instances: []modelsapi.InstanceName{{ID: "model-us", Name: "us-model", ModelName: "us"},
-		{ID: "model-gpt", Name: "GPT", ModelName: "gpt-5"}}}
+		{ID: "model-gpt", Name: "GPT", ModelName: "gpt-5"}},
+		media: map[string][]modelsapi.InstanceName{
+			modelsapi.KindImage:    {{ID: "model-flux", Name: "us-image", ModelName: "flux-pro"}, {ID: "model-sd", Name: "sd", ModelName: "stable-diffusion"}},
+			modelsapi.KindVideo:    {{ID: "model-veo", Name: "veo", ModelName: "veo-3"}},
+			modelsapi.KindDecision: {{ID: "model-s1", Name: "s1", ModelName: "system-one"}}}}
 }
 
 type deployFixture struct {

@@ -117,11 +117,31 @@ func mediaExtension(mediaType string) string {
 	return ".bin"
 }
 
-func (t mediaTools) charge(ctx context.Context, f funding, vendorCost *money.Decimal) (ChargeLine, error) {
-	if vendorCost == nil {
-		return t.s.chargeUnknownCost(ctx, f), nil
+// charge is the line a finished call writes: its reported vendor cost, else the spec's price for
+// it when nothing was held, marked an estimate whose cost stays unknown, else the unknown cost.
+func (t mediaTools) charge(ctx context.Context, f funding, vendorCost, specCost *money.Decimal) (ChargeLine, error) {
+	switch {
+	case vendorCost != nil:
+		return t.s.chargeModelCall(ctx, f, *vendorCost)
+	case specCost != nil && f.holdID == "":
+		line, err := t.s.chargeModelCall(ctx, f, *specCost)
+		if err != nil {
+			return ChargeLine{}, err
+		}
+		t.s.d.Log.ErrorContext(ctx, "model reported no cost; its line is the spec's price", "model", f.modelID)
+		line.Estimate, line.CostUnknown = true, true
+		return line, nil
 	}
-	return t.s.chargeModelCall(ctx, f, *vendorCost)
+	return t.s.chargeUnknownCost(ctx, f), nil
+}
+
+// videoEstimate is a video's cost from the spec's per-second price; nil when either is unknown.
+func videoEstimate(prices modelsapi.ModelPrices, seconds *int) *money.Decimal {
+	if prices.VideoSecond == nil || seconds == nil {
+		return nil
+	}
+	v := prices.VideoSecond.Mul(money.FromInt(int64(*seconds)))
+	return &v
 }
 
 func optionalString(args map[string]any, name string) (string, error) {
@@ -155,7 +175,10 @@ func (t mediaTools) generateImage(ctx context.Context, inv ToolInvocation) (Tool
 	if err != nil {
 		return ToolOutput{}, err
 	}
-	if err := s.refuseAtSpendCap(ctx, p, t.budget); err != nil {
+	if err := s.refuseAtSpendCap(ctx, p, t.budget, modelCall{TaskID: inv.TaskID, Model: model.ModelName, Tool: inv.ToolName}); err != nil {
+		return ToolOutput{}, err
+	}
+	if err := s.refuseUnpricedUnderCap(ctx, p, t.budget, modelCall{TaskID: inv.TaskID, Model: model.ModelName, Tool: inv.ToolName}, model, model.Prices.Image == nil); err != nil {
 		return ToolOutput{}, err
 	}
 	f, err := s.holdModelCall(ctx, p, model, model.Prices.Image, mediaHoldKey(inv.CallRef))
@@ -167,7 +190,7 @@ func (t mediaTools) generateImage(ctx context.Context, inv ToolInvocation) (Tool
 		s.releaseHold(ctx, f, "the image was not generated")
 		return ToolOutput{}, err
 	}
-	charge, err := t.charge(ctx, f, image.CostUSD)
+	charge, err := t.charge(ctx, f, image.CostUSD, nil)
 	if err != nil {
 		return ToolOutput{}, err
 	}
@@ -220,14 +243,13 @@ func (t mediaTools) generateVideo(ctx context.Context, inv ToolInvocation) (Tool
 	if err != nil {
 		return ToolOutput{}, err
 	}
-	if err := s.refuseAtSpendCap(ctx, p, t.budget); err != nil {
+	if err := s.refuseAtSpendCap(ctx, p, t.budget, modelCall{TaskID: inv.TaskID, Model: model.ModelName, Tool: inv.ToolName}); err != nil {
 		return ToolOutput{}, err
 	}
-	var estimate *money.Decimal
-	if model.Prices.VideoSecond != nil && duration != nil {
-		v := model.Prices.VideoSecond.Mul(money.FromInt(int64(*duration)))
-		estimate = &v
+	if err := s.refuseUnpricedUnderCap(ctx, p, t.budget, modelCall{TaskID: inv.TaskID, Model: model.ModelName, Tool: inv.ToolName}, model, model.Prices.VideoSecond == nil); err != nil {
+		return ToolOutput{}, err
 	}
+	estimate := videoEstimate(model.Prices, duration)
 	if estimate == nil && duration == nil && model.ManagedBy == domain.ManagedByPlatform && s.d.Billing != nil {
 		return ToolOutput{}, s.refuseCall("duration_required", "a video on the platform's model is held by its length: pass duration")
 	}
@@ -242,6 +264,7 @@ func (t mediaTools) generateVideo(ctx context.Context, inv ToolInvocation) (Tool
 		s.releaseHold(ctx, f, "the video was not submitted")
 		return ToolOutput{}, err
 	}
+	f.durationSeconds = duration
 	stored, err := json.Marshal(storedFundingOf(f))
 	if err != nil {
 		s.releaseHold(ctx, f, "the video was not submitted")
@@ -341,7 +364,7 @@ func (t mediaTools) getVideo(ctx context.Context, inv ToolInvocation) (ToolOutpu
 	if err != nil {
 		return ToolOutput{}, err
 	}
-	charge, err := t.charge(ctx, f, progress.CostUSD)
+	charge, err := t.charge(ctx, f, progress.CostUSD, videoEstimate(model.Prices, f.durationSeconds))
 	if err != nil {
 		return ToolOutput{}, err
 	}
@@ -378,11 +401,12 @@ type storedFunding struct {
 	HeldAmount         *string `json:"held_amount"`
 	HeldCurrency       *string `json:"held_currency"`
 	VendorCostEstimate *string `json:"vendor_cost_estimate"`
+	DurationSeconds    *int    `json:"duration_seconds,omitempty"`
 }
 
 func storedFundingOf(f funding) storedFunding {
 	platform := f.platformFunded
-	out := storedFunding{ModelInstanceID: f.modelID, PlatformFunded: &platform}
+	out := storedFunding{ModelInstanceID: f.modelID, PlatformFunded: &platform, DurationSeconds: f.durationSeconds}
 	if f.holdID != "" {
 		hold, held, currency, estimate := f.holdID, f.held.String(), f.heldCurrency, f.estimate.String()
 		out.HoldID, out.HeldAmount, out.HeldCurrency, out.VendorCostEstimate = &hold, &held, &currency, &estimate
@@ -399,7 +423,7 @@ func restoreFunding(raw []byte) (funding, error) {
 	if st.ModelInstanceID == "" || st.PlatformFunded == nil {
 		return funding{}, errors.New("its funding names no model instance or payer")
 	}
-	f := funding{modelID: st.ModelInstanceID, platformFunded: *st.PlatformFunded}
+	f := funding{modelID: st.ModelInstanceID, platformFunded: *st.PlatformFunded, durationSeconds: st.DurationSeconds}
 	if st.HoldID == nil || *st.HoldID == "" {
 		return f, nil
 	}
@@ -435,12 +459,13 @@ type storedBilling struct {
 	CostUnknown     bool    `json:"cost_unknown"`
 	Payer           string  `json:"payer"`
 	ModelInstanceID string  `json:"model_instance_id"`
+	Model           string  `json:"model"`
 }
 
 func storedBillingOf(c ChargeLine) storedBilling {
 	out := storedBilling{
 		Amount: c.Amount.String(), Currency: c.Currency, VendorCost: c.VendorCost.String(), VendorCurrency: c.VendorCurrency,
-		Estimate: c.Estimate, CostUnknown: c.CostUnknown, Payer: c.Payer, ModelInstanceID: c.ModelInstanceID,
+		Estimate: c.Estimate, CostUnknown: c.CostUnknown, Payer: c.Payer, ModelInstanceID: c.ModelInstanceID, Model: c.Model,
 	}
 	if c.Settle != "" {
 		settle := c.Settle
@@ -467,7 +492,7 @@ func chargeLineOf(raw []byte) (ChargeLine, error) {
 		return ChargeLine{}, fmt.Errorf("a saved video's vendor cost: %w", err)
 	}
 	line := ChargeLine{
-		ModelInstanceID: st.ModelInstanceID, Amount: amount, Currency: st.Currency, VendorCost: vendor, VendorCurrency: st.VendorCurrency,
+		ModelInstanceID: st.ModelInstanceID, Model: st.Model, Amount: amount, Currency: st.Currency, VendorCost: vendor, VendorCurrency: st.VendorCurrency,
 		Estimate: st.Estimate, CostUnknown: st.CostUnknown, Payer: st.Payer, PlatformFunded: st.Payer == domain.PayerPlatform,
 	}
 	if st.Settle != nil {

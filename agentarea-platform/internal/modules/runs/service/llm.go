@@ -200,7 +200,7 @@ func (s *Service) callLLM(ctx context.Context, p Principal, in LLMCall) (LLMResu
 	if err != nil {
 		return LLMResult{}, err
 	}
-	if err := s.refuseAtSpendCap(ctx, p, in.Policy.Budget); err != nil {
+	if err := s.refuseAtSpendCap(ctx, p, in.Policy.Budget, modelCall{TaskID: in.TaskID, Model: in.Model.ModelName}); err != nil {
 		return LLMResult{}, err
 	}
 	f, err := s.holdModelCall(ctx, p, in.Model, estimateVendorCost(messages, maxTokens, in.Model.Prices), "llm:"+in.TaskID+":"+strings.ReplaceAll(newID(), "-", ""))
@@ -316,7 +316,7 @@ func (s *Service) compact(ctx context.Context, p Principal, in Compaction) (Comp
 		{Role: "system", Content: domain.CompactionSystemPrompt},
 		{Role: "user", Content: domain.CompactionPrompt(toCompact)},
 	}
-	if err := s.refuseAtSpendCap(ctx, p, in.Policy.Budget); err != nil {
+	if err := s.refuseAtSpendCap(ctx, p, in.Policy.Budget, modelCall{TaskID: in.TaskID, Model: in.Model.ModelName}); err != nil {
 		return Compacted{}, err
 	}
 	f, err := s.holdModelCall(ctx, p, in.Model, estimateVendorCost(messages, maxTokens, in.Model.Prices), "llm:"+in.TaskID+":compaction:"+strings.ReplaceAll(newID(), "-", ""))
@@ -337,10 +337,17 @@ func (s *Service) compact(ctx context.Context, p Principal, in Compaction) (Comp
 	}
 	original := domain.MessagesTokens(messagesOf(removed))
 	compaction := domain.Entry{Kind: domain.KindCompaction, Role: "user", Content: domain.CompactionSummaryHeader + "\n" + reply.Content}
+	if len(skills) > 0 {
+		compaction.Meta = map[string]any{"skills": skills}
+	}
+	head := system
+	if pinned := domain.PinnedFirstMessage(entries); pinned != nil {
+		head = append(head, *pinned)
+	}
 	return Compacted{
 		Summary: reply.Content, Skills: skills, OriginalMessageCount: len(removed),
 		EstimatedTokensSaved: max(0, original-len([]rune(reply.Content))/4),
-		ContextTokens:        domain.MessagesTokens(messagesOf(append(system, compaction))),
+		ContextTokens:        domain.MessagesTokens(messagesOf(append(head, compaction))),
 		HistoryChunkStored:   stored, Cost: charge.Amount, Usage: reply.Usage, Billing: &charge,
 	}, nil
 }

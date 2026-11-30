@@ -725,6 +725,9 @@ import type {
   ListWorkspaceRegistriesV1WorkspaceRegistriesGetResponses,
   ListWorkspacesV1WorkspacesGetData,
   ListWorkspacesV1WorkspacesGetResponses,
+  MemberWorkV1MembersUserIdWorkGetData,
+  MemberWorkV1MembersUserIdWorkGetErrors,
+  MemberWorkV1MembersUserIdWorkGetResponses,
   MoveWorkspaceFileV1FilesMovePostData,
   MoveWorkspaceFileV1FilesMovePostErrors,
   MoveWorkspaceFileV1FilesMovePostResponses,
@@ -855,6 +858,9 @@ import type {
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostData,
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostErrors,
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostResponses,
+  ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostData,
+  ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors,
+  ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses,
   RetryAgentTaskV1AgentsAgentIdTasksTaskIdRetryPostData,
   RetryAgentTaskV1AgentsAgentIdTasksTaskIdRetryPostErrors,
   RetryAgentTaskV1AgentsAgentIdTasksTaskIdRetryPostResponses,
@@ -6840,6 +6846,8 @@ export const listMembersV1MembersGet = <ThrowOnError extends boolean = false>(
  *
  * The owner keeps their access until ownership moves, and the last member
  * cannot leave — either would strand the workspace and everything in it.
+ * work says what becomes of everything the member owns: keep leaves it running,
+ * stop switches it off. GET .../members/{user_id}/work shows what that is.
  * 202 means the membership has ended but the member still has access until
  * the revocation, which is retried until it succeeds, reaches the graph.
  */
@@ -6865,6 +6873,36 @@ export const removeMemberV1MembersUserIdDelete = <
       },
     ],
     url: "/v1/workspaces/{workspace}/members/{user_id}",
+    ...options,
+  });
+
+/**
+ * Member Work
+ *
+ * What the member owns in this workspace that removing them keeps running or stops: their active triggers, their stream sources that run, their personal connections lent to an agent, and their runs that have not finished. The owner, or the member themself, may ask.
+ */
+export const memberWorkV1MembersUserIdWorkGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<MemberWorkV1MembersUserIdWorkGetData, ThrowOnError>
+): RequestResult<
+  MemberWorkV1MembersUserIdWorkGetResponses,
+  MemberWorkV1MembersUserIdWorkGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    MemberWorkV1MembersUserIdWorkGetResponses,
+    MemberWorkV1MembersUserIdWorkGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/members/{user_id}/work",
     ...options,
   });
 
@@ -11382,6 +11420,39 @@ export const patchSourceV1StreamsStreamIdSourcesSourceIdPatch = <
   });
 
 /**
+ * Resume Source
+ *
+ * Start a stream source again that removing the member who added it stopped. When that member is no longer in the workspace, the source becomes the caller's. A webhook source keeps its URL. Needs the same right as changing the source; a source that runs is returned as it is.
+ */
+export const resumeSourceV1StreamsStreamIdSourcesSourceIdResumePost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostData,
+    ThrowOnError
+  >
+): RequestResult<
+  ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses,
+  ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostResponses,
+    ResumeSourceV1StreamsStreamIdSourcesSourceIdResumePostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume",
+    ...options,
+  });
+
+/**
  * List Subscriptions
  */
 export const listSubscriptionsV1StreamsStreamIdSubscriptionsGet = <
@@ -12203,7 +12274,7 @@ export const disableTriggerV1TriggersTriggerIdDisablePost = <
  * Success status
  *
  * Raises:
- * HTTPException: If trigger not found
+ * HTTPException: If trigger not found When the trigger's creator is no longer in the workspace, the caller takes it over: they become its creator and its subscription's principal, and its kept mark is cleared.
  */
 export const enableTriggerV1TriggersTriggerIdEnablePost = <
   ThrowOnError extends boolean = false,

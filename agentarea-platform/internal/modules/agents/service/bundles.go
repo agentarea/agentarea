@@ -43,8 +43,36 @@ func bundleTool(t catalogapi.BundleTool) domain.Tool {
 		out.Settings = &domain.Settings{AgentID: t.AgentID}
 	case t.ConnectionID != nil:
 		out.Settings = &domain.Settings{OpenAPIConnectionID: t.ConnectionID}
+	case t.ImageModelID != nil || t.VideoModelID != nil || t.Models != nil:
+		out.Settings = &domain.Settings{ImageModelID: t.ImageModelID, VideoModelID: t.VideoModelID, Models: toolModelsOf(t.Models)}
 	}
 	return out
+}
+
+func toolModelsOf(l []catalogapi.BundleToolModel) *[]domain.ToolModel {
+	if l == nil {
+		return nil
+	}
+	out := make([]domain.ToolModel, len(l))
+	for i, m := range l {
+		out[i] = domain.ToolModel{ModelID: m.ModelID, ReasoningEffort: m.ReasoningEffort, ReasoningMaxTokens: m.ReasoningMaxTokens, MaxTokens: m.MaxTokens}
+	}
+	return &out
+}
+
+// withFolderModels is a code tool with the image, video and called models the
+// folder sets on it; its other settings stay.
+func withFolderModels(t domain.Tool, d catalogapi.BundleTool) domain.Tool {
+	st := domain.Settings{}
+	if t.Settings != nil {
+		st = *t.Settings
+	}
+	st.ImageModelID, st.VideoModelID, st.Models = d.ImageModelID, d.VideoModelID, toolModelsOf(d.Models)
+	t.Settings = nil
+	if st != (domain.Settings{}) {
+		t.Settings = &st
+	}
+	return t
 }
 
 func bundleTools(tools []catalogapi.BundleTool) []domain.Tool {
@@ -74,9 +102,9 @@ func (b BundleAgents) AgentProblem(ctx context.Context, c authn.Caller, cfg cata
 	}
 	known := s.d.CodeTools.Names()
 	var unknown []string
-	for _, n := range cfg.Toolsets {
-		if !slices.Contains(known, n) {
-			unknown = append(unknown, n)
+	for _, t := range cfg.Toolsets {
+		if !slices.Contains(known, t.Name) {
+			unknown = append(unknown, t.Name)
 		}
 	}
 	if len(unknown) > 0 {
@@ -92,8 +120,9 @@ func (b BundleAgents) AgentProblem(ctx context.Context, c authn.Caller, cfg cata
 		*client = u.String()
 	}
 	tools := make([]domain.Tool, len(cfg.Toolsets))
-	for i, n := range cfg.Toolsets {
-		tools[i] = domain.Tool{Type: domain.ToolCode, Name: n}
+	for i, t := range cfg.Toolsets {
+		t.Type = domain.ToolCode
+		tools[i] = bundleTool(t)
 	}
 	problem := func(err error) (string, error) {
 		var invalid *domain.InvalidError
@@ -133,11 +162,12 @@ func (b BundleAgents) CreateAgent(ctx context.Context, c authn.Caller, in catalo
 // managed ones replaced by what the folder declares, the ones added in the
 // workspace kept. A delegate is matched by the agent it reaches, then by name,
 // and keeps the settings set on it; only its name and agent id follow the folder.
+// A code toolset the folder declares takes the folder's image, video and called models.
 func bundleToolsAfter(current []domain.Tool, in catalogapi.BundleAgentUpdate) []domain.Tool {
 	type ref struct{ typ, name string }
 	managed, wanted := map[ref]bool{}, map[ref]bool{}
 	managedAgents := map[string]bool{}
-	byAgent, byName := map[string]catalogapi.BundleTool{}, map[string]catalogapi.BundleTool{}
+	byAgent, byName, byCode := map[string]catalogapi.BundleTool{}, map[string]catalogapi.BundleTool{}, map[string]catalogapi.BundleTool{}
 	for _, t := range append(append([]catalogapi.BundleTool{}, in.ManagedTools...), in.Tools...) {
 		managed[ref{t.Type, t.Name}] = true
 		if t.Type == domain.ToolAgent && t.AgentID != nil {
@@ -146,6 +176,9 @@ func bundleToolsAfter(current []domain.Tool, in catalogapi.BundleAgentUpdate) []
 	}
 	for _, t := range in.Tools {
 		wanted[ref{t.Type, t.Name}] = true
+		if t.Type == domain.ToolCode {
+			byCode[t.Name] = t
+		}
 		if t.Type == domain.ToolAgent {
 			byName[t.Name] = t
 			if t.AgentID != nil {
@@ -158,6 +191,9 @@ func bundleToolsAfter(current []domain.Tool, in catalogapi.BundleAgentUpdate) []
 	for _, t := range current {
 		r := ref{t.Type, t.Name}
 		if t.Type != domain.ToolAgent {
+			if d, ok := byCode[t.Name]; ok && t.Type == domain.ToolCode {
+				t = withFolderModels(t, d)
+			}
 			if wanted[r] || !managed[r] {
 				tools = append(tools, t)
 				present[r] = true
@@ -318,7 +354,11 @@ func (b BundleAgents) ReplaceSkillFiles(ctx context.Context, c authn.Caller, id 
 	for i, f := range files {
 		texts[i] = api.SkillFileText{Path: f.Path, Text: f.Text}
 	}
-	_, err := SkillToolset(b).ReplaceFiles(ctx, c, id, texts)
+	u, err := skillID(id)
+	if err != nil {
+		return bundleRefusal(err)
+	}
+	_, err = SkillToolset(b).replaceFiles(ctx, c, id, u, texts)
 	return bundleRefusal(err)
 }
 

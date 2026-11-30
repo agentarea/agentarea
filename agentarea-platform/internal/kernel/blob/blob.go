@@ -19,17 +19,12 @@ import (
 // ErrNotFound is a key with no object.
 var ErrNotFound = errors.New("object not found")
 
-// ErrPreconditionFailed is a conditional write that lost: If-Match against a
-// changed object, or If-None-Match against one that exists (the
-// compare-and-swap the workspace manifest pointer and app storage rely on).
-var ErrPreconditionFailed = errors.New("object precondition failed")
-
 // Info describes one object.
 type Info struct {
 	Key         string
 	Size        int64
 	ContentType string
-	// ETag has its quotes stripped, as Python keeps it, and is what IfMatch takes.
+	// ETag has its quotes stripped, as Python keeps it.
 	ETag         string
 	LastModified time.Time
 	// Metadata is the user metadata, keys lowercased (x-amz-meta-*).
@@ -49,10 +44,6 @@ type PutOptions struct {
 	// SHA256 is the lowercase-hex digest of the body. When set it is sent as
 	// ChecksumSHA256, so the store rejects a body that does not hash to it.
 	SHA256 string
-	// IfMatch makes the write conditional on the object's current ETag.
-	IfMatch string
-	// IfNoneMatch makes the write conditional on there being no object.
-	IfNoneMatch bool
 }
 
 // CopyOptions are the headers of a server-side copy. By default metadata and
@@ -75,7 +66,6 @@ type Presigned struct {
 // Store is the port the cluster profile implements over S3.
 type Store interface {
 	// Put writes one object. size is the body length, or -1 when unknown.
-	// A lost condition is ErrPreconditionFailed.
 	Put(ctx context.Context, key string, body io.Reader, size int64, opts PutOptions) error
 	// Get returns ErrNotFound for a missing key; the caller closes the body.
 	Get(ctx context.Context, key string) (io.ReadCloser, Info, error)

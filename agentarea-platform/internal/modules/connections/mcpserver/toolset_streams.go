@@ -168,6 +168,16 @@ func streamTools(s streamsapi.PlatformStreams) map[string]toolDef {
 			}
 			return s.UpdateSource(ctx, c, in.StreamID, in.SourceID, in.Senders)
 		}},
+		"resume_source": {title: "Start a stopped stream source", effect: effectWrite, idempotent: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+			in, err := decodeArgs[struct {
+				StreamID string `json:"stream_id"`
+				SourceID string `json:"source_id"`
+			}](args)
+			if err != nil {
+				return nil, err
+			}
+			return s.ResumeSource(ctx, c, in.StreamID, in.SourceID)
+		}},
 		"delete_source": {title: "Remove stream source", effect: effectDestructive, idempotent: true, openWorld: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
 				StreamID string `json:"stream_id"`

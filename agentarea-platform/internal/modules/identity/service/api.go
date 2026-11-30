@@ -67,8 +67,12 @@ func (t Toolsets) RevokeInvitation(ctx context.Context, c authn.Caller, id strin
 	return err
 }
 
-func (t Toolsets) RemoveMember(ctx context.Context, c authn.Caller, userID string) (bool, error) {
-	return t.S.RemoveMember(ctx, c, userID)
+func (t Toolsets) RemoveMember(ctx context.Context, c authn.Caller, userID, work string) (bool, error) {
+	return t.S.RemoveMember(ctx, c, userID, work)
+}
+
+func (t Toolsets) MemberWork(ctx context.Context, c authn.Caller, userID string) (api.MemberWork, error) {
+	return t.S.MemberWork(ctx, c, userID)
 }
 
 func (t Toolsets) ListWorkspaces(ctx context.Context, p authn.Principal) ([]api.Workspace, error) {

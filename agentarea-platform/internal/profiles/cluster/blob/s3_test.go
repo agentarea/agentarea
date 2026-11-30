@@ -123,28 +123,6 @@ func TestNotFoundAndDelete(t *testing.T) {
 	}
 }
 
-func TestConditionalPuts(t *testing.T) {
-	_, srv := newFakeS3(t, "artifacts")
-	st := testClient(srv.URL, "").Artifacts()
-	ctx := context.Background()
-	put := func(body string, o kernel.PutOptions) error {
-		return st.Put(ctx, "current.json", strings.NewReader(body), int64(len(body)), o)
-	}
-	if err := put("v1", kernel.PutOptions{IfNoneMatch: true}); err != nil {
-		t.Fatal(err)
-	}
-	if err := put("v1b", kernel.PutOptions{IfNoneMatch: true}); !errors.Is(err, kernel.ErrPreconditionFailed) {
-		t.Errorf("create over existing: %v", err)
-	}
-	stat, _ := st.Stat(ctx, "current.json")
-	if err := put("v2", kernel.PutOptions{IfMatch: stat.ETag}); err != nil {
-		t.Fatalf("cas with current etag: %v", err)
-	}
-	if err := put("v3", kernel.PutOptions{IfMatch: stat.ETag}); !errors.Is(err, kernel.ErrPreconditionFailed) {
-		t.Errorf("cas with stale etag: %v", err)
-	}
-}
-
 func TestCopyKeepsOrReplacesMetadata(t *testing.T) {
 	fake, srv := newFakeS3(t, "artifacts")
 	st := testClient(srv.URL, "").Artifacts()

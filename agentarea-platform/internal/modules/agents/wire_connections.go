@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
@@ -28,4 +29,8 @@ func (l lateClientBundles) Locate(ctx context.Context, clientID string, workspac
 
 func (l lateClientBundles) Bundle(ctx context.Context, ws scope.Workspace, userID, clientID string) (api.ClientBundle, bool, error) {
 	return service.ClientBundles{Skills: l.m.skills()}.Bundle(ctx, ws, userID, clientID)
+}
+
+func (l lateClientBundles) SkillFiles(ctx context.Context, ws scope.Workspace, skillID string, ttl time.Duration) ([]api.SkillFileURL, error) {
+	return service.ClientBundles{Skills: l.m.skills()}.SkillFiles(ctx, ws, skillID, ttl)
 }

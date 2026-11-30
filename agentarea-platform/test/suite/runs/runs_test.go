@@ -99,7 +99,8 @@ func TestStartingARunValidatesTheRequestAndTheAgent(t *testing.T) {
 		Expect(http.StatusForbidden).Match(httpError(http.StatusForbidden, "metadata, end_user_id and webhook can only be set with an API key"))
 	// The workspace's baseline caps a run at 50 USD; a run's own policy may only tighten it.
 	w.Owner.Post(t, w.Path(tasks+"/sync"), map[string]any{"description": "x", "task_policy": map[string]any{"budget": map[string]any{"run_budget_usd": "100.00"}}}).
-		Expect(http.StatusUnprocessableEntity).Match(httpError(http.StatusUnprocessableEntity, "Task policy rejected"))
+		Expect(http.StatusUnprocessableEntity).Match(httpError(http.StatusUnprocessableEntity,
+		"Task policy rejected: task policy: run_budget_usd 100.00 exceeds the workspace ceiling 50.00"))
 	w.Owner.Post(t, w.Path(tasks+"/sync"), map[string]any{"description": "x"}).
 		Expect(http.StatusUnprocessableEntity).Match(httpError(http.StatusUnprocessableEntity, "Agent model is not configured"))
 	limits := map[string]any{

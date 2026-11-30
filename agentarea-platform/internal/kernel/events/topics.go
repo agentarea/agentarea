@@ -25,6 +25,7 @@ const (
 	DeliveryGroup       = "delivery"
 	PlatformGroup       = "platform"
 	TriggerOutcomeGroup = "trigger-outcomes"
+	MonitorsGroup       = "monitors"
 	IngestGroup         = "ingest"
 )
 

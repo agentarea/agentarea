@@ -11,6 +11,58 @@ import (
 // ErrNotConnectionOwner is set_sharing's refusal (403).
 var ErrNotConnectionOwner = &domain.Forbidden{Msg: "Only whoever added this connection can change who may use it."}
 
+// ErrNotCredentialOwner refuses a change to where a personal connection's
+// credential is sent or what it carries (403).
+var ErrNotCredentialOwner = &domain.Forbidden{Msg: "Only this connection's owner can change where its credential is sent."}
+
+// ErrNotCredentialUser refuses a request sent with a personal connection's
+// credential by someone it was not lent to (403).
+var ErrNotCredentialUser = &domain.Forbidden{Msg: "Only this connection's owner, or someone it was lent to, can send requests with its credential."}
+
+// RequireCredentialUse is the check of a route that sends a connection's
+// credential: on a personal connection the caller must hold use_connection.
+func (s *Service) RequireCredentialUse(ctx context.Context, c authn.Caller, resourceType, id string) error {
+	personal, err := s.isPersonal(ctx, id)
+	if err != nil || !personal {
+		return err
+	}
+	ok, err := s.perms.Check(ctx, c.GraphSubject(), "use_connection", resourceType, id)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrNotCredentialUser
+	}
+	return nil
+}
+
+// requireCredentialOwner lets only whoever added a personal connection change
+// where its credential is sent; a workspace connection's credential is the
+// workspace's, so the route's edit is enough.
+func (s *Service) requireCredentialOwner(ctx context.Context, c authn.Caller, id string) error {
+	personal, err := s.isPersonal(ctx, id)
+	if err != nil || !personal {
+		return err
+	}
+	owner, err := authz.IsConnectionOwner(ctx, s.d.Graph, c.GraphSubject(), id)
+	if err != nil {
+		return err
+	}
+	if !owner {
+		return ErrNotCredentialOwner
+	}
+	return nil
+}
+
+func (s *Service) isPersonal(ctx context.Context, id string) (bool, error) {
+	personal, err := authz.PersonalConnectionIDs(ctx, s.d.Graph, []string{id})
+	if err != nil {
+		return false, err
+	}
+	_, ok := personal[id]
+	return ok, nil
+}
+
 // SharingOf is sharing_of: personal from the graph, owned when the caller added it.
 func (s *Service) SharingOf(ctx context.Context, c authn.Caller, ids []string, createdBy map[string]string) (map[string]domain.Sharing, error) {
 	personal, err := authz.PersonalConnectionIDs(ctx, s.d.Graph, ids)

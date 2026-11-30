@@ -4,7 +4,8 @@ import ContentBlock from "@/components/ContentBlock";
 import { getViewerCapabilities } from "@/lib/workspace-context";
 import { MemberRemoveButton } from "../components/MemberRemoveButton";
 import { getMemberHref } from "../components/membersShared";
-import { getMemberCached, getMemberTriggersCached } from "./memberDetail";
+import { loadRemovableWork } from "../workspaceMembers";
+import { getMemberCached } from "./memberDetail";
 import MemberDetailTabs from "./MemberDetailTabs";
 
 interface Props {
@@ -26,12 +27,12 @@ export default async function MemberLayout({ params, children }: Props) {
     getTranslations("MembersPage"),
   ]);
   const { member, label } = loaded;
-  const triggers = await getMemberTriggersCached(member.user_id);
-  const activeTriggers = (triggers ?? []).filter(
-    (trigger) => trigger.is_active
+  const work = await loadRemovableWork(
+    [member],
+    loaded.ownerUserId,
+    loaded.currentUser.id
   );
   const basePath = getMemberHref(member);
-  const isSelf = member.user_id === loaded.currentUser.id;
 
   return (
     <ContentBlock
@@ -47,16 +48,7 @@ export default async function MemberLayout({ params, children }: Props) {
             ownerUserId={loaded.ownerUserId}
             workspaceName={loaded.workspaceName ?? t("thisWorkspace")}
             placement="header"
-            consequence={
-              activeTriggers.length > 0
-                ? t(
-                    isSelf
-                      ? "detail.leaveKeepsAutomations"
-                      : "detail.removeKeepsAutomations",
-                    { count: activeTriggers.length }
-                  )
-                : undefined
-            }
+            work={work[member.user_id] ?? null}
           />
         ),
       }}

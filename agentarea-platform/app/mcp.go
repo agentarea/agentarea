@@ -225,7 +225,7 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 			return fmt.Errorf("MCP storage: %w", err)
 		}
 		h, err := storage.NewHandler([]byte(mc.Runtime.GatewaySecret), mc.Blob.ArtifactsBucket, store,
-			storageInstances{rt: rt}, mc.Storage.Writes, log.With("component", "mcp-storage"))
+			storage.NewIndex(stores.DB), storageInstances{rt: rt}, log.With("component", "mcp-storage"))
 		if err != nil {
 			return fmt.Errorf("MCP storage: %w", err)
 		}

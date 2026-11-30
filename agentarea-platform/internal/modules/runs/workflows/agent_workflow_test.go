@@ -37,6 +37,7 @@ type fakeRun struct {
 	statuses  map[string][]TaskStatus
 	llm       map[string]llmScript
 	llmCalls  map[string]int
+	compacts  int
 	toolCalls []ToolCallRequest
 	tool      func(ToolCallRequest) (ToolCallResult, error)
 	created   []CreateDelegationTaskRequest
@@ -186,6 +187,9 @@ func (f *fakeRun) spendCap(_ context.Context, _ MonthlySpendCapRequest) (Monthly
 }
 
 func (f *fakeRun) compact(_ context.Context, _ CompactMessagesRequest) (CompactMessagesResult, error) {
+	f.mu.Lock()
+	f.compacts++
+	f.mu.Unlock()
 	return CompactMessagesResult{}, nil
 }
 
@@ -385,6 +389,29 @@ func TestToolCallRunsThroughTheToolActivity(t *testing.T) {
 	}
 }
 
+func TestReadFileIsABuiltInPolicyNeverGates(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(
+		calls(ToolCall{ID: "call-1", Name: domain.ToolReadFile, Arguments: `{"path": "inputs/tool-outputs/call_0.json", "grep": "x"}`}),
+		calls(complete("call-2", "done")),
+	)
+	env := newEnv(t, f)
+	req := request(nil)
+	req.Policy.Tools = &api.ToolsPolicy{Allowed: []string{}, Denied: []string{"*"}}
+	req.Policy.Approval = &api.ApprovalPolicy{EscalationRules: []string{"*"}}
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	if res := result(t, env); !res.Success {
+		t.Fatalf("result = %+v", res)
+	}
+	if len(f.toolCalls) != 1 || !domain.IsReadFile(f.toolCalls[0].ToolName, f.toolCalls[0].Binding) || f.toolCalls[0].Args["grep"] != "x" {
+		t.Fatalf("tool calls = %+v", f.toolCalls)
+	}
+	if tools := f.messages(parentTask, "tool"); len(tools) < 1 || tools[0].Content != "found it" {
+		t.Fatalf("tool rows = %+v", tools)
+	}
+}
+
 func TestApprovalWaitsForAPersonThenRunsTheTool(t *testing.T) {
 	for _, approved := range []bool{true, false} {
 		f := newFakeRun()
@@ -489,6 +516,40 @@ func TestPauseEndsAWaitAndResumeContinuesTheRun(t *testing.T) {
 	}
 }
 
+func TestAMonitoredStreamEventEndsAWaitAndTheModelReadsIt(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(
+		calls(ToolCall{ID: "call-1", Name: domain.ToolWait, Arguments: `{"seconds": 86400, "reason": "the client's reply"}`}),
+		calls(complete("call-2", "done")),
+	)
+	env := newEnv(t, f)
+	env.RegisterDelayedCallback(func() {
+		env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: map[string]any{
+			"message": "## A stream you monitor received an event\n- Monitor: m1", "sender": map[string]any{"type": api.SenderStream, "id": "m1"},
+		}})
+	}, 2*time.Hour)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success || f.llmCalls[parentTask] != 2 {
+		t.Fatalf("result = %+v, llm calls %d", res, f.llmCalls[parentTask])
+	}
+	waited := f.eventData(parentTask, domain.EventToolResult)
+	if len(waited) == 0 || waited[0]["woken_by"] != "stream_event" {
+		t.Fatalf("wait result = %+v", waited)
+	}
+	tools := f.messages(parentTask, "tool")
+	if len(tools) == 0 || !strings.Contains(tools[0].Content, "an event from a stream you monitor arrived") {
+		t.Fatalf("tool rows = %+v", tools)
+	}
+	said := false
+	for _, m := range f.messages(parentTask, "user") {
+		said = said || strings.Contains(m.Content, "Monitor: m1")
+	}
+	if !said {
+		t.Fatal("the model never saw the stream event")
+	}
+}
+
 func TestModelCallRetriesThenAFatalErrorFailsTheTask(t *testing.T) {
 	f := newFakeRun()
 	attempts := 0
@@ -554,6 +615,37 @@ func TestDelegationRunsTheOtherAgentAsAChild(t *testing.T) {
 	}
 	if st := f.lastStatus(childTask); st.Status != StatusCompleted || st.Resume != nil {
 		t.Fatalf("child status = %+v", st)
+	}
+}
+
+func TestAFailedDelegateChargesItsSpendNotItsReserve(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.Tools = append(f.cfg.Tools, api.ToolDefinition{Name: "delegate_to_helper", Parameters: map[string]any{"type": "object"}})
+	f.cfg.Delegates = map[string]api.Delegate{"delegate_to_helper": {AgentID: "agent-2", AgentName: "helper"}}
+	f.llm[parentTask] = turns(
+		calls(ToolCall{ID: "call-1", Name: "delegate_to_helper", Arguments: `{"message": "summarize"}`}),
+		calls(complete("call-2", "the helper failed")),
+	)
+	f.llm[childTask] = func(LLMCallRequest, int32) (LLMCallResult, error) {
+		return LLMCallResult{}, temporal.NewNonRetryableApplicationError("413 request too large", "BadRequest", nil)
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	res := result(t, env)
+	if !res.Success || res.TotalCost.String() != "0.04" {
+		t.Fatalf("result = %+v", res)
+	}
+	started := f.eventData(parentTask, domain.EventDelegationStarted)
+	if len(started) != 1 || started[0]["reserved_budget"] != "9.99" {
+		t.Fatalf("delegation.started = %+v", started)
+	}
+	failed := f.eventData(parentTask, domain.EventDelegationFailed)
+	if len(failed) != 1 || failed[0]["child_task_id"] != childTask || failed[0]["child_cost"] != 0.02 || failed[0]["reserved_budget"] != "9.99" {
+		t.Fatalf("delegation.failed = %+v", failed)
+	}
+	if failed[0]["error"] != "413 request too large" {
+		t.Fatalf("the parent should hear why the subtask failed, got %q", failed[0]["error"])
 	}
 }
 
@@ -775,5 +867,170 @@ func TestAnUnmarkedFollowUpKeepsTheStartingConfig(t *testing.T) {
 	}
 	if len(f.resolves) != 1 || len(offered) != 2 || slices.Contains(offered[1], "shell") {
 		t.Fatalf("resolved %d times, tools offered %v", len(f.resolves), offered)
+	}
+}
+
+func TestACompletionBesideOtherCallsWaitsUntilTheModelHasSeenTheirResults(t *testing.T) {
+	f := newFakeRun()
+	f.tool = func(ToolCallRequest) (ToolCallResult, error) {
+		return ToolCallResult{Success: false, Error: "sandbox execution cancelled"}, nil
+	}
+	f.llm[parentTask] = turns(
+		calls(ToolCall{ID: "call-1", Name: "search", Arguments: `{"q": "x"}`}, complete("call-2", "I wrote the file")),
+		calls(complete("call-3", "The write failed")),
+	)
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	res := result(t, env)
+	if !res.Success || res.FinalResponse != "The write failed" {
+		t.Fatalf("result = %+v", res)
+	}
+	var refusal string
+	for _, m := range f.messages(parentTask, "tool") {
+		if m.ToolCallID == "call-2" {
+			refusal = m.Content
+		}
+	}
+	if !strings.Contains(refusal, "completion_beside_other_calls") {
+		t.Fatalf("completion beside the failed call answered %q", refusal)
+	}
+}
+
+func TestAReplyTheContentFilterStoppedIsNotTheAnswer(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(LLMCallResult{Role: "assistant", Content: "Here is half of", FinishReason: "content_filter"})
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if env.GetWorkflowError() == nil {
+		t.Fatal("want the run to fail")
+	}
+	contains(t, f.events(parentTask), domain.EventTaskFailed)
+	failed := f.eventData(parentTask, domain.EventTaskFailed)
+	if msg, _ := failed[0]["message"].(string); !strings.Contains(msg, "content filter") {
+		t.Fatalf("task.failed = %+v", failed[0])
+	}
+	if f.llmCalls[parentTask] != 1 {
+		t.Fatalf("model called %d times", f.llmCalls[parentTask])
+	}
+}
+
+func TestEmptyRepliesEndTheRunInsteadOfCallingTheModelUntilTheTurnLimit(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = func(LLMCallRequest, int32) (LLMCallResult, error) {
+		return LLMCallResult{Role: "assistant", FinishReason: "stop"}, nil
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if env.GetWorkflowError() == nil {
+		t.Fatal("want the run to fail")
+	}
+	if f.llmCalls[parentTask] != 2 {
+		t.Fatalf("model called %d times, want one retry after the empty reply", f.llmCalls[parentTask])
+	}
+	failed := f.eventData(parentTask, domain.EventTaskFailed)
+	if msg, _ := failed[0]["message"].(string); !strings.Contains(msg, "empty") {
+		t.Fatalf("task.failed = %+v", failed[0])
+	}
+}
+
+func TestToolResultsSinceTheLastModelCallCountTowardTheWindow(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.Model.ContextWindow = 4096
+	first := calls(ToolCall{ID: "c1", Name: "search", Arguments: `{}`})
+	first.Usage = LLMUsage{PromptTokens: 1850, CompletionTokens: 20, TotalTokens: 1870}
+	first.Cost = money.MustParse("0.01")
+	f.llm[parentTask] = turns(first, text("done"))
+	f.tool = func(ToolCallRequest) (ToolCallResult, error) {
+		return ToolCallResult{Success: true, Result: strings.Repeat("found ", 2550), Source: "mcp"}, nil
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success {
+		t.Fatalf("result = %+v", res)
+	}
+	if f.compacts != 1 {
+		t.Fatalf("compactions = %d: a 1850-token prompt plus a ~3800-token tool result is past 75%% of a 4096 window", f.compacts)
+	}
+}
+
+func TestIndependentConnectorCallsOfOneTurnRunTogether(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(
+		calls(
+			ToolCall{ID: "c1", Name: "search", Arguments: `{"q":"a"}`},
+			ToolCall{ID: "c2", Name: "search", Arguments: `{"q":"b"}`},
+			ToolCall{ID: "c3", Name: "search", Arguments: `{"q":"c"}`},
+		),
+		calls(complete("c4", "done")),
+	)
+	var mu sync.Mutex
+	arrived := 0
+	all := make(chan struct{})
+	f.tool = func(req ToolCallRequest) (ToolCallResult, error) {
+		mu.Lock()
+		arrived++
+		if arrived == 3 {
+			close(all)
+		}
+		mu.Unlock()
+		select {
+		case <-all:
+			return ToolCallResult{Success: true, Result: "found " + req.ToolCallID, Source: "mcp"}, nil
+		case <-time.After(2 * time.Second):
+			return ToolCallResult{Success: false, Error: "ran alone", Source: "mcp"}, nil
+		}
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success {
+		t.Fatalf("result = %+v", res)
+	}
+	var got []string
+	for _, m := range f.messages(parentTask, "tool") {
+		got = append(got, m.ToolCallID+"="+m.Content)
+	}
+	if strings.Join(got[:3], " ") != "c1=found c1 c2=found c2 c3=found c3" {
+		t.Fatalf("tool messages = %q, want all three, in the order called", got)
+	}
+}
+
+func TestACallThatFinishedBesideAStoppedOneIsAnsweredAndCharged(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(
+		calls(
+			ToolCall{ID: "c1", Name: "search", Arguments: `{"q":"slow"}`},
+			ToolCall{ID: "c2", Name: "search", Arguments: `{"q":"sent"}`},
+		),
+		calls(complete("c3", "done")),
+	)
+	f.tool = func(req ToolCallRequest) (ToolCallResult, error) {
+		if req.ToolCallID == "c1" {
+			return ToolCallResult{}, temporal.NewCanceledError()
+		}
+		return ToolCallResult{Success: true, Result: "email sent", Source: "mcp", Cost: money.MustParse("0.5")}, nil
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	answers := map[string]string{}
+	for _, m := range f.messages(parentTask, "tool") {
+		answers[m.ToolCallID] = m.Content
+	}
+	if answers["c2"] != "email sent" {
+		t.Fatalf("c2 answered %q, want its result: it ran", answers["c2"])
+	}
+	var charged bool
+	for _, st := range f.statuses[parentTask] {
+		if st.TotalCost != nil && st.TotalCost.Cmp(money.MustParse("0.5")) >= 0 {
+			charged = true
+		}
+	}
+	if !charged {
+		t.Fatalf("c2's 0.5 never reached the run's cost: %+v", f.statuses[parentTask])
 	}
 }

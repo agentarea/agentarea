@@ -275,6 +275,9 @@ func (s *Service) validateUpdate(ctx context.Context, c authn.Caller, cur domain
 	if p.Name != nil && isBlank(*p.Name) {
 		return domain.Invalid("Trigger name cannot be empty")
 	}
+	if err := domain.CheckNameAndDescription(p.Name, p.Description); err != nil {
+		return err
+	}
 	if p.AgentID != nil {
 		if err := s.requireAgent(ctx, c.Workspace, *p.AgentID); err != nil {
 			return err
@@ -425,6 +428,11 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (domain.Trigge
 		if !ok {
 			return domain.ErrNotFound
 		}
+		if p.Enabled != nil && *p.Enabled {
+			if err := s.takeOverIfGone(ctx, sess, c, cur); err != nil {
+				return err
+			}
+		}
 		if next.Binding != nil && (p.EventFilter != nil || p.Enabled != nil) {
 			if err := s.syncSubscription(ctx, sess, c, uid, *next.Binding, next.IsActive); err != nil {
 				return err
@@ -545,6 +553,11 @@ func (s *Service) toggle(ctx context.Context, id string, active bool) (domain.Tr
 		}
 		if !ok {
 			return domain.ErrNotFound
+		}
+		if active {
+			if err := s.takeOverIfGone(ctx, sess, c, cur); err != nil {
+				return err
+			}
 		}
 		if cur.Binding == nil {
 			return nil

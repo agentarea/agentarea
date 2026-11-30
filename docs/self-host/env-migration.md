@@ -74,6 +74,7 @@ configured. Delete them; there is no replacement.
 | `AGENTAREA_METRICS_ENABLED`, `AGENTAREA_METRICS_PORT` | The API no longer serves Prometheus metrics on a port of its own. Every process records OpenTelemetry metrics and pushes them over OTLP with its traces while `AGENTAREA_OTEL_ENABLED` is set; `OTEL_METRICS_EXPORTER=prometheus` serves them for scraping instead. In the chart, `global.monitoring.prometheus` and the backend's `metrics` port are gone: set `telemetry.enabled` and `telemetry.otlpEndpoint`. |
 | `AGENTAREA_K8S_MONITORING`, `AGENTAREA_K8S_PROMETHEUS`, `AGENTAREA_K8S_SERVICE_MONITOR` | They promised Prometheus metrics no MCP workload served; the first only added an unused `metrics` port to each instance Service. The mcp-manager pushes its own metrics over OTLP behind `AGENTAREA_OTEL_ENABLED`. |
 | `AGENTAREA_EGRESS_EXITS` | Enterprise only. Egress exits live in the database (`/v1/egress-exits`); which workspace may bind one is its ownership and the `use` permission, not a JSON map. A pod that requires an exit without naming one gets the platform exit named by `AGENTAREA_EGRESS_DEFAULT_EXIT`. |
+| `AGENTAREA_S3_CONDITIONAL_WRITES` (Helm `global.storage.conditionalWrites`) | MCP app storage checks `If-Match` / `If-None-Match` in Postgres and writes only immutable bodies, so it works on any S3-compatible store, with or without conditional writes, and with any number of mcp-manager replicas. |
 
 ## Changed defaults
 

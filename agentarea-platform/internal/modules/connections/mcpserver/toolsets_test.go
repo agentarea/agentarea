@@ -154,9 +154,13 @@ func (f fakeMembers) RevokeInvitation(_ context.Context, _ authn.Caller, id stri
 	f.saw("revoke %s", id)
 	return nil
 }
-func (f fakeMembers) RemoveMember(_ context.Context, _ authn.Caller, id string) (bool, error) {
-	f.saw("remove %s", id)
+func (f fakeMembers) RemoveMember(_ context.Context, _ authn.Caller, id, work string) (bool, error) {
+	f.saw("remove %s %s", id, work)
 	return false, nil
+}
+func (f fakeMembers) MemberWork(_ context.Context, _ authn.Caller, id string) (identityapi.MemberWork, error) {
+	f.saw("work %s", id)
+	return identityapi.MemberWork{}, nil
 }
 func (f fakeMembers) ListWorkspaces(_ context.Context, p authn.Principal) ([]identityapi.Workspace, error) {
 	f.saw("workspaces %s", p.UserID)
@@ -398,7 +402,7 @@ func TestMembersToolset(t *testing.T) {
 		{"members_invite", `{"email":"a@b.c"}`, "invite a@b.c <nil>", `"email_delivery":"sent"`, false},
 		{"members_list_invitations", `{}`, "invitations", `"id":"i1"`, false},
 		{"members_revoke_invitation", `{"invitation_id":"i1"}`, "revoke i1", `{"revoked":true}`, false},
-		{"members_remove", `{"user_id":"u2"}`, "remove u2", `"status":"revocation_pending"`, false},
+		{"members_remove", `{"user_id":"u2","work":"stop"}`, "remove u2 stop", `"status":"revocation_pending"`, false},
 	})
 }
 

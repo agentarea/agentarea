@@ -208,3 +208,12 @@ func Publish(ctx context.Context, tx db.Session, createdBy string, e Envelope) e
 	}
 	return nil
 }
+
+// PendingFor is whether workspaceID's outbox holds an event of eventType whose data names userID
+// as user_id and that the relay has not handled yet.
+func PendingFor(ctx context.Context, q db.Querier, workspaceID, eventType, userID string) (bool, error) {
+	var pending bool
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM event_outbox WHERE workspace_id = $1 AND event_type = $2
+		AND published_at IS NULL AND payload->'data'->>'user_id' = $3)`, workspaceID, eventType, userID).Scan(&pending)
+	return pending, err
+}

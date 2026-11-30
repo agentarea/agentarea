@@ -19,7 +19,7 @@ var (
 // layers are the policy layers GovernancePolicyResolver.resolve reads, with
 // their rule ids.
 type layers struct {
-	docs []*api.Policy
+	docs []domain.Layer
 	ids  []string
 }
 
@@ -37,7 +37,7 @@ func (sv *Service) layer(ctx context.Context, s db.Session, l *layers, subjectTy
 	if err != nil {
 		return err
 	}
-	l.docs = append(l.docs, &doc)
+	l.docs = append(l.docs, domain.Layer{Scope: subjectType, Policy: &doc})
 	for _, r := range rules {
 		l.ids = append(l.ids, r.ID)
 	}
@@ -77,9 +77,28 @@ func (sv *Service) resolve(ctx context.Context, s db.Session, agentID, userID st
 		if err := domain.ValidateCallerApprovers(ceiling, *taskPolicy); err != nil {
 			return api.Policy{}, err
 		}
-		l.docs = append(l.docs, taskPolicy)
+		l.docs = append(l.docs, domain.Layer{Scope: "task", Policy: taskPolicy})
 	}
 	return domain.Resolve(l.docs, l.ids)
+}
+
+// withinCeilings refuses r when, as its subject's layer, it loosens the
+// layers above that subject: the workspace's, under an agent or user rule. A
+// layer whose every rule is within them is within them, so r alone is checked.
+func (sv *Service) withinCeilings(ctx context.Context, s db.Session, r domain.Rule) error {
+	if r.SubjectType == "workspace" {
+		return nil
+	}
+	l, err := sv.ruleLayers(ctx, s, "", "")
+	if err != nil {
+		return err
+	}
+	doc, err := domain.RulesToDocument([]domain.Rule{r}, sv.d.Log)
+	if err != nil {
+		return err
+	}
+	_, err = domain.Resolve(append(l.docs, domain.Layer{Scope: r.SubjectType, Policy: &doc}), nil)
+	return err
 }
 
 func (sv *Service) read(ctx context.Context, ws scope.Workspace, fn func(s db.Session) error) error {
@@ -153,7 +172,7 @@ func (sv *Service) Delegation(ctx context.Context, p api.RunPrincipal, req api.D
 			upper.Budget = &b
 		}
 		mine := effective.Document()
-		_, err = domain.Resolve([]*api.Policy{&upper, &mine}, nil)
+		_, err = domain.Resolve([]domain.Layer{{Scope: "parent run", Policy: &upper}, {Scope: "delegated task", Policy: &mine}}, nil)
 		return err
 	})
 	if err != nil {

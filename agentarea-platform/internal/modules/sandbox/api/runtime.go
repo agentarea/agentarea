@@ -23,7 +23,7 @@ type Runtime interface {
 	// FileExists is SandboxFileStore.exists: list(prefix=path) then equality.
 	FileExists(ctx context.Context, workspaceID, taskID, path string) (bool, error)
 	// ValidateArtifacts is validate_published_artifacts, the completion barrier.
-	ValidateArtifacts(ctx context.Context, workspaceID, taskID string, declared []string) (ArtifactValidation, error)
+	ValidateArtifacts(ctx context.Context, workspaceID, taskID string, declared []DeclaredArtifact) (ArtifactValidation, error)
 	// Manifest is fetch_runtime_manifest; ErrRuntimeUnavailable wraps why not.
 	Manifest(ctx context.Context) (*RuntimeManifest, error)
 }
@@ -55,6 +55,12 @@ type ToolOutcome struct {
 type StoredFile struct {
 	Path string
 	Size int64
+}
+
+// DeclaredArtifact is a path the completion delivers; MediaType, when set, is
+// the content type it is published with instead of the one its extension gives.
+type DeclaredArtifact struct {
+	Path, MediaType string
 }
 
 // ArtifactValidation is ArtifactValidationResult. State is passed, failed

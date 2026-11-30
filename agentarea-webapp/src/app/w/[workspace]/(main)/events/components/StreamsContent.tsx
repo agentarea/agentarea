@@ -3,6 +3,7 @@ import type { StreamResponse } from "@/api/client/types.gen";
 import EmptyState from "@/components/EmptyState";
 import GridAndTableViews from "@/components/GridAndTableViews/GridAndTableViews";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
+import EventsScene from "@/components/illustrations/EventsScene";
 import { listStreams } from "@/lib/api";
 import { isPlatformStream } from "@/lib/platformStream";
 import { requireApiData } from "@/lib/server-resource";
@@ -44,8 +45,8 @@ export default async function StreamsContent({
     return (
       <EmptyState
         title={t("noStreams")}
+        visual={<EventsScene />}
         description={t("noStreamsDescription")}
-        iconsType="triggers"
         action={{ label: tTriggers("createTrigger"), href: "/triggers/create" }}
       />
     );

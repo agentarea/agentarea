@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowUp } from "lucide-react";
 import type { FeedEventResponse, Processing } from "@/api/client/types.gen";
 import { useViewerZone } from "@/components/EventTime";
+import EventsScene from "@/components/illustrations/EventsScene";
 import { Button } from "@/components/ui/button";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import {

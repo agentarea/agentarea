@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Radio, Webhook, Zap } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
+import EventsScene from "@/components/illustrations/EventsScene";
 import type { FeedState } from "@/lib/eventFeed";
 import { useFeedHref, useFeedPath } from "./FeedPath";
 
@@ -59,7 +60,7 @@ export default function FeedEmptyState({
       <EmptyState
         title={t("emptyTitle")}
         description={t("empty")}
-        icons={ICONS}
+        visual={<EventsScene />}
         action={{ label: t("emptyAction"), href: "/events/streams" }}
       />
     );

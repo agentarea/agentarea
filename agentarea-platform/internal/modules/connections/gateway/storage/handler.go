@@ -3,6 +3,7 @@ package storage
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -18,7 +19,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -50,9 +50,9 @@ type Instances interface {
 	Instance(ctx context.Context, instanceID string) (Instance, error)
 }
 
-// ObjectStore is the S3 surface the API uses. It is the SDK's, not the
-// kernel blob port's: a write must answer with the ETag it produced, which a
-// later read could not give without racing another writer.
+// ObjectStore is the S3 surface the API and the import of objects written
+// before the index use. It holds immutable bodies only: nothing it is sent
+// carries a precondition.
 type ObjectStore interface {
 	GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error)
 	HeadObject(context.Context, *s3.HeadObjectInput, ...func(*s3.Options)) (*s3.HeadObjectOutput, error)
@@ -87,48 +87,28 @@ type Handler struct {
 	maxSize   int64
 	bucket    string
 	store     ObjectStore
+	index     Index
 	instances Instances
 	log       *slog.Logger
 	now       func() time.Time
-	emulate   bool
-	locks     sync.Map
 }
 
-// NewHandler serves bucket (AGENTAREA_S3_ARTIFACTS_BUCKET). Keys are
-// workspaces/{workspace_id}/apps/{instance_id}/{path}, the layout of the
-// platform's workspace files, so app objects show in Context. Tokens are
+// NewHandler serves bucket (AGENTAREA_S3_ARTIFACTS_BUCKET). An object's
+// version and body key are rows of index; every version's body is its own
+// key, workspaces/{workspace_id}/apps/{instance_id}/{path}@{version}, under
+// the platform's workspace files, so app objects show in Context. Tokens are
 // checked against secret, the gateway secret.
-func NewHandler(secret []byte, bucket string, store ObjectStore, instances Instances, writes ConditionalWrites, log *slog.Logger) (*Handler, error) {
-	if len(secret) < 32 || bucket == "" || store == nil || instances == nil || log == nil {
-		return nil, errors.New("MCP storage handler requires a signing secret of at least 32 bytes, bucket, object store, instance lookup and logger")
-	}
-	if writes != NativeConditionalWrites && writes != EmulatedConditionalWrites {
-		return nil, fmt.Errorf("MCP storage conditional writes must be native or emulated, got %q", writes)
+func NewHandler(secret []byte, bucket string, store ObjectStore, index Index, instances Instances, log *slog.Logger) (*Handler, error) {
+	if len(secret) < 32 || bucket == "" || store == nil || index == nil || instances == nil || log == nil {
+		return nil, errors.New("MCP storage handler requires a signing secret of at least 32 bytes, bucket, object store, object index, instance lookup and logger")
 	}
 	return &Handler{
-		secret: secret, maxSize: MaxObjectBytes, bucket: bucket, store: store, instances: instances, log: log, now: time.Now,
-		emulate: writes == EmulatedConditionalWrites,
+		secret: secret, maxSize: MaxObjectBytes, bucket: bucket, store: store, index: index, instances: instances, log: log, now: time.Now,
 	}, nil
 }
 
-func (h *Handler) lock(key string) func() {
-	mu, _ := h.locks.LoadOrStore(key, &sync.Mutex{})
-	m, _ := mu.(*sync.Mutex)
-	m.Lock()
-	return m.Unlock
-}
-
-// precondition checks If-Match (ifMatch set) or If-None-Match: * against the
-// object as it is now, for a store that does not check it itself.
-func (h *Handler) precondition(ctx context.Context, key, ifMatch string) error {
-	head, err := h.store.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(h.bucket), Key: aws.String(key)})
-	switch {
-	case err != nil && !isNotFound(err):
-		return fmt.Errorf("head MCP storage object: %w", err)
-	case ifMatch == "" && err == nil, ifMatch != "" && err != nil, ifMatch != "" && quoteETag(aws.ToString(head.ETag)) != ifMatch:
-		return fail(http.StatusPreconditionFailed, "the object changed; read it again and retry")
-	}
-	return nil
+func errChanged() error {
+	return fail(http.StatusPreconditionFailed, "the object changed; read it again and retry")
 }
 
 type apiError struct {
@@ -174,16 +154,15 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) error {
 	if err := ValidatePath(relative); err != nil {
 		return fail(http.StatusBadRequest, err.Error())
 	}
-	key := objectPrefix(g) + relative
 	switch r.Method {
 	case http.MethodGet:
-		return h.get(w, r, key)
+		return h.get(w, r, g, relative)
 	case http.MethodHead:
-		return h.head(w, r, key)
+		return h.head(w, r, g, relative)
 	case http.MethodPut:
-		return h.put(w, r, key, relative)
+		return h.put(w, r, g, relative)
 	case http.MethodDelete:
-		return h.delete(w, r, key)
+		return h.delete(w, r, g, relative)
 	default:
 		return fail(http.StatusMethodNotAllowed, "method not allowed")
 	}
@@ -265,49 +244,70 @@ func objectPrefix(g grant) string {
 	return "workspaces/" + g.workspaceID + "/apps/" + g.instanceID + "/"
 }
 
-func (h *Handler) get(w http.ResponseWriter, r *http.Request, key string) error {
-	out, err := h.store.GetObject(r.Context(), &s3.GetObjectInput{Bucket: aws.String(h.bucket), Key: aws.String(key)})
+func (h *Handler) object(r *http.Request, g grant, relative string) (Object, error) {
+	o, ok, err := h.index.Get(r.Context(), g.workspaceID, g.instanceID, relative)
 	if err != nil {
-		if isNotFound(err) {
-			return fail(http.StatusNotFound, "object not found")
+		return Object{}, fmt.Errorf("read MCP storage index: %w", err)
+	}
+	if !ok {
+		return Object{}, fail(http.StatusNotFound, "object not found")
+	}
+	return o, nil
+}
+
+// get reads the row, then its body. A write that lands in between deletes
+// the body the row named, so a missing body sends it back to the row: a newer
+// version is read instead, a deleted object is not found.
+func (h *Handler) get(w http.ResponseWriter, r *http.Request, g grant, relative string) error {
+	o, err := h.object(r, g, relative)
+	if err != nil {
+		return err
+	}
+	out, err := h.store.GetObject(r.Context(), &s3.GetObjectInput{Bucket: aws.String(h.bucket), Key: aws.String(o.BodyKey)})
+	for attempt := 0; isNotFound(err) && attempt < 3; attempt++ {
+		current, lookupErr := h.object(r, g, relative)
+		if lookupErr != nil {
+			return lookupErr
 		}
-		return fmt.Errorf("get MCP storage object: %w", err)
+		if current.Version == o.Version {
+			break
+		}
+		o = current
+		out, err = h.store.GetObject(r.Context(), &s3.GetObjectInput{Bucket: aws.String(h.bucket), Key: aws.String(o.BodyKey)})
+	}
+	if err != nil {
+		return fmt.Errorf("get MCP storage object body %s: %w", o.BodyKey, err)
 	}
 	defer func() {
 		if err := out.Body.Close(); err != nil {
-			h.log.Warn("MCP storage object body did not close", "key", key, "error", err)
+			h.log.Warn("MCP storage object body did not close", "key", o.BodyKey, "error", err)
 		}
 	}()
-	writeObjectHeaders(w, out.ETag, out.ContentType, out.ContentLength)
+	writeObjectHeaders(w, o)
 	w.WriteHeader(http.StatusOK)
 	if _, err := io.Copy(w, out.Body); err != nil {
-		h.log.Warn("MCP storage read was interrupted", "key", key, "error", err)
+		h.log.Warn("MCP storage read was interrupted", "key", o.BodyKey, "error", err)
 	}
 	return nil
 }
 
-func (h *Handler) head(w http.ResponseWriter, r *http.Request, key string) error {
-	out, err := h.store.HeadObject(r.Context(), &s3.HeadObjectInput{Bucket: aws.String(h.bucket), Key: aws.String(key)})
+func (h *Handler) head(w http.ResponseWriter, r *http.Request, g grant, relative string) error {
+	o, err := h.object(r, g, relative)
 	if err != nil {
-		if isNotFound(err) {
-			return fail(http.StatusNotFound, "object not found")
-		}
-		return fmt.Errorf("head MCP storage object: %w", err)
+		return err
 	}
-	writeObjectHeaders(w, out.ETag, out.ContentType, out.ContentLength)
+	writeObjectHeaders(w, o)
 	w.WriteHeader(http.StatusOK)
 	return nil
 }
 
-func writeObjectHeaders(w http.ResponseWriter, etag, contentType *string, size *int64) {
-	w.Header().Set("ETag", quoteETag(aws.ToString(etag)))
-	w.Header().Set("Content-Type", aws.ToString(contentType))
-	if size != nil {
-		w.Header().Set("Content-Length", strconv.FormatInt(*size, 10))
-	}
+func writeObjectHeaders(w http.ResponseWriter, o Object) {
+	w.Header().Set("ETag", quoteETag(o.Version))
+	w.Header().Set("Content-Type", o.ContentType)
+	w.Header().Set("Content-Length", strconv.FormatInt(o.Size, 10))
 }
 
-func (h *Handler) put(w http.ResponseWriter, r *http.Request, key, relative string) error {
+func (h *Handler) put(w http.ResponseWriter, r *http.Request, g grant, relative string) error {
 	ifMatch, ifNoneMatch := strings.TrimSpace(r.Header.Get("If-Match")), strings.TrimSpace(r.Header.Get("If-None-Match"))
 	switch {
 	case ifMatch == "" && ifNoneMatch == "":
@@ -332,74 +332,84 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, key, relative stri
 	if contentType == "" {
 		contentType = guessContentType(relative)
 	}
+	version, err := newVersion()
+	if err != nil {
+		return err
+	}
 	digest := sha256.Sum256(data)
-	in := &s3.PutObjectInput{
+	o := Object{
+		InstanceID: g.instanceID, Path: relative, Version: version, Size: int64(len(data)),
+		SHA256: hex.EncodeToString(digest[:]), ContentType: contentType, BodyKey: objectPrefix(g) + relative + "@" + version,
+	}
+	if _, err := h.store.PutObject(r.Context(), &s3.PutObjectInput{
 		Bucket:         aws.String(h.bucket),
-		Key:            aws.String(key),
+		Key:            aws.String(o.BodyKey),
 		Body:           bytes.NewReader(data),
-		ContentLength:  aws.Int64(int64(len(data))),
+		ContentLength:  aws.Int64(o.Size),
 		ContentType:    aws.String(contentType),
 		ChecksumSHA256: aws.String(base64.StdEncoding.EncodeToString(digest[:])),
-		Metadata:       map[string]string{"sha256": hex.EncodeToString(digest[:])},
+		Metadata:       map[string]string{"sha256": o.SHA256},
+	}); err != nil {
+		return fmt.Errorf("put MCP storage object body: %w", err)
 	}
-	switch {
-	case h.emulate:
-		defer h.lock(key)()
-		if err := h.precondition(r.Context(), key, quoteETag(ifMatch)); err != nil {
-			return err
-		}
-	case ifMatch != "":
-		in.IfMatch = aws.String(quoteETag(ifMatch))
-	default:
-		in.IfNoneMatch = aws.String("*")
+	var previous string
+	var written bool
+	if ifMatch == "" {
+		written, err = h.index.Create(r.Context(), g.workspaceID, o)
+	} else {
+		previous, written, err = h.index.Replace(r.Context(), g.workspaceID, o, unquoteETag(ifMatch))
 	}
-	out, err := h.store.PutObject(r.Context(), in)
 	if err != nil {
-		if isPreconditionFailed(err) || isNotFound(err) {
-			return fail(http.StatusPreconditionFailed, "the object changed; read it again and retry")
-		}
-		return fmt.Errorf("put MCP storage object: %w", err)
+		return fmt.Errorf("write MCP storage index for body %s: %w", o.BodyKey, err)
 	}
-	etag := quoteETag(aws.ToString(out.ETag))
+	if !written {
+		h.deleteBody(r.Context(), o.BodyKey, "refused")
+		return errChanged()
+	}
+	if previous != "" {
+		h.deleteBody(r.Context(), previous, "replaced")
+	}
+	etag := quoteETag(version)
 	w.Header().Set("ETag", etag)
 	writeJSON(w, http.StatusOK, map[string]any{"etag": etag, "size": len(data)}, h.log)
 	return nil
 }
 
-func (h *Handler) delete(w http.ResponseWriter, r *http.Request, key string) error {
+func (h *Handler) delete(w http.ResponseWriter, r *http.Request, g grant, relative string) error {
 	ifMatch := strings.TrimSpace(r.Header.Get("If-Match"))
 	if ifMatch == "" {
 		return fail(http.StatusPreconditionRequired, "a delete requires If-Match: <etag>")
 	}
-	ifMatch = quoteETag(ifMatch)
-	if h.emulate {
-		defer h.lock(key)()
-	}
-	head, err := h.store.HeadObject(r.Context(), &s3.HeadObjectInput{Bucket: aws.String(h.bucket), Key: aws.String(key)})
+	bodyKey, deleted, err := h.index.Delete(r.Context(), g.workspaceID, g.instanceID, relative, unquoteETag(ifMatch))
 	if err != nil {
-		if isNotFound(err) {
-			return fail(http.StatusNotFound, "object not found")
+		return fmt.Errorf("write MCP storage index: %w", err)
+	}
+	if !deleted {
+		if _, err := h.object(r, g, relative); err != nil {
+			return err
 		}
-		return fmt.Errorf("head MCP storage object: %w", err)
+		return errChanged()
 	}
-	if quoteETag(aws.ToString(head.ETag)) != ifMatch {
-		return fail(http.StatusPreconditionFailed, "the object changed; read it again and retry")
-	}
-	in := &s3.DeleteObjectInput{Bucket: aws.String(h.bucket), Key: aws.String(key)}
-	if !h.emulate {
-		in.IfMatch = aws.String(ifMatch)
-	}
-	if _, err := h.store.DeleteObject(r.Context(), in); err != nil {
-		if isPreconditionFailed(err) {
-			return fail(http.StatusPreconditionFailed, "the object changed; read it again and retry")
-		}
-		if isNotFound(err) {
-			return fail(http.StatusNotFound, "object not found")
-		}
-		return fmt.Errorf("delete MCP storage object: %w", err)
-	}
+	h.deleteBody(r.Context(), bodyKey, "deleted")
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+// deleteBody removes a body no row points to. The write it follows has
+// already been answered for, so a failure leaves an orphan and is logged.
+func (h *Handler) deleteBody(ctx context.Context, key, why string) {
+	if _, err := h.store.DeleteObject(context.WithoutCancel(ctx), &s3.DeleteObjectInput{Bucket: aws.String(h.bucket), Key: aws.String(key)}); err != nil {
+		h.log.Error("MCP storage left an orphaned object body", "key", key, "body", why, "error", err)
+	}
+}
+
+// newVersion is a fresh version: random, so no two writes share a body key.
+func newVersion() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("generate MCP storage object version: %w", err)
+	}
+	return hex.EncodeToString(b), nil
 }
 
 type listedObject struct {
@@ -416,31 +426,15 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request, g grant) error {
 			return fail(http.StatusBadRequest, "prefix: "+err.Error())
 		}
 	}
-	base := objectPrefix(g)
-	objects := []listedObject{}
-	var token *string
-	for {
-		page, err := h.store.ListObjectsV2(r.Context(), &s3.ListObjectsV2Input{
-			Bucket: aws.String(h.bucket), Prefix: aws.String(base + prefix), ContinuationToken: token,
+	rows, err := h.index.List(r.Context(), g.workspaceID, g.instanceID, prefix)
+	if err != nil {
+		return fmt.Errorf("list MCP storage index: %w", err)
+	}
+	objects := make([]listedObject, 0, len(rows))
+	for _, o := range rows {
+		objects = append(objects, listedObject{
+			Path: o.Path, Size: o.Size, ETag: quoteETag(o.Version), LastModified: o.UpdatedAt.UTC().Format(time.RFC3339),
 		})
-		if err != nil {
-			return fmt.Errorf("list MCP storage objects: %w", err)
-		}
-		for _, o := range page.Contents {
-			item := listedObject{
-				Path: strings.TrimPrefix(aws.ToString(o.Key), base),
-				Size: aws.ToInt64(o.Size),
-				ETag: quoteETag(aws.ToString(o.ETag)),
-			}
-			if o.LastModified != nil {
-				item.LastModified = o.LastModified.UTC().Format(time.RFC3339)
-			}
-			objects = append(objects, item)
-		}
-		if !aws.ToBool(page.IsTruncated) || page.NextContinuationToken == nil {
-			break
-		}
-		token = page.NextContinuationToken
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"objects": objects}, h.log)
 	return nil
@@ -481,37 +475,20 @@ func quoteETag(etag string) string {
 	return `"` + etag + `"`
 }
 
-func errorCode(err error) string {
-	var apiErr smithy.APIError
-	if errors.As(err, &apiErr) {
-		return apiErr.ErrorCode()
+// unquoteETag is the version an If-Match names; a weak or malformed tag names
+// none, so it never matches.
+func unquoteETag(etag string) string {
+	if len(etag) >= 2 && strings.HasPrefix(etag, `"`) && strings.HasSuffix(etag, `"`) {
+		return etag[1 : len(etag)-1]
 	}
-	return ""
-}
-
-func httpStatus(err error) int {
-	var withStatus interface{ HTTPStatusCode() int }
-	if errors.As(err, &withStatus) {
-		return withStatus.HTTPStatusCode()
-	}
-	return 0
+	return etag
 }
 
 func isNotFound(err error) bool {
-	switch errorCode(err) {
-	case "NoSuchKey", "NotFound":
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) && (apiErr.ErrorCode() == "NoSuchKey" || apiErr.ErrorCode() == "NotFound") {
 		return true
 	}
-	return httpStatus(err) == http.StatusNotFound
-}
-
-// isPreconditionFailed also takes 409 ConditionalRequestConflict, the answer
-// S3 may give the loser of a concurrent conditional write.
-func isPreconditionFailed(err error) bool {
-	switch errorCode(err) {
-	case "PreconditionFailed", "ConditionalRequestConflict":
-		return true
-	}
-	status := httpStatus(err)
-	return status == http.StatusPreconditionFailed || status == http.StatusConflict
+	var withStatus interface{ HTTPStatusCode() int }
+	return errors.As(err, &withStatus) && withStatus.HTTPStatusCode() == http.StatusNotFound
 }

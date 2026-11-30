@@ -127,6 +127,9 @@ type Deps struct {
 	Links identityapi.MessengerLinks
 	// Owners reads who owns a workspace (may_run).
 	Owners identityapi.WorkspaceOwners
+	// Members reads who belongs to a workspace: the check on a trigger's creator before it fires
+	// unattended, and a removal's handler.
+	Members identityapi.Memberships
 	// Notices is the once-a-day cache of what a refused sender was told (telegram-sender-notice).
 	Notices events.Dedup
 	// AppURL is the webapp's public base (AGENTAREA_APP_URL): where a sender links their account.

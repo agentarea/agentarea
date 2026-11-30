@@ -15,7 +15,9 @@ import (
 
 // OutboxHandler performs a row instead of publishing it, on the relay's
 // transaction in the row's workspace. Delivery is at least once and it never
-// gives up, so it must be idempotent.
+// gives up, so it must be idempotent. An event type may have several: each
+// runs in order in its own savepoint, so one failing rolls back only its own
+// statements; the row is then retried, every handler again.
 type OutboxHandler func(ctx context.Context, s db.Session, e Envelope) error
 
 // RelayOptions are outbox_relay.py's constructor defaults when zero.
@@ -23,7 +25,7 @@ type RelayOptions struct {
 	Interval    time.Duration // 1s
 	BatchSize   int           // 100
 	MaxAttempts int           // 10
-	Handlers    map[string]OutboxHandler
+	Handlers    map[string][]OutboxHandler
 	RetryBase   time.Duration // 1s
 	RetryCap    time.Duration // 300s
 	AlertAfter  int           // 20
@@ -104,8 +106,8 @@ func (r *Relay) ProcessBatch(ctx context.Context) (int, error) {
 			return err
 		}
 		for _, row := range rows {
-			handler := r.o.Handlers[row.eventType]
-			err := r.deliver(ctx, q, row, handler)
+			handlers := r.o.Handlers[row.eventType]
+			err := r.deliver(ctx, q, row, handlers)
 			switch {
 			case err == nil:
 				if _, err := q.Exec(ctx, `UPDATE event_outbox SET published_at = $2, updated_at = $3 WHERE id = $1`,
@@ -113,7 +115,7 @@ func (r *Relay) ProcessBatch(ctx context.Context) (int, error) {
 					return err
 				}
 				published++
-			case handler != nil:
+			case len(handlers) > 0:
 				if err := r.retryLater(ctx, q, row, err, now); err != nil {
 					return err
 				}
@@ -167,30 +169,56 @@ func (r *Relay) fetch(ctx context.Context, q db.Querier, now time.Time) ([]outbo
 	return out, rs.Err()
 }
 
-func (r *Relay) deliver(ctx context.Context, q db.Querier, row outboxRow, handler OutboxHandler) error {
+func (r *Relay) deliver(ctx context.Context, q db.Querier, row outboxRow, handlers []OutboxHandler) error {
 	env, err := ParseEnvelope(row.payload)
 	if err != nil {
 		return err
 	}
-	if handler == nil {
+	if len(handlers) == 0 {
 		return r.pub.Publish(ctx, DomainEvent(env), DomainEventsTopic(env.EventType))
 	}
 	ws, err := scope.NewWorkspace(row.workspaceID, "")
 	if err != nil {
 		return err
 	}
-	// A savepoint keeps a failed handler's statements from aborting the batch.
-	if _, err := q.Exec(ctx, "SAVEPOINT outbox_handler"); err != nil {
+	var failed []error
+	for _, handler := range handlers {
+		herr, err := runSaved(ctx, q, ws, env, handler)
+		if err != nil {
+			return errors.Join(append(failed, err)...)
+		}
+		if herr != nil {
+			failed = append(failed, herr)
+		}
+	}
+	return errors.Join(failed...)
+}
+
+// runSaved runs one handler in a savepoint: its failure (herr) rolls back its own statements
+// only, keeping the batch and the other handlers' work; err is the savepoint itself failing.
+func runSaved(ctx context.Context, q db.Querier, ws scope.Workspace, env Envelope, handler OutboxHandler) (herr, err error) {
+	exec := func(ctx context.Context, sql string) error {
+		_, err := q.Exec(ctx, sql)
 		return err
 	}
-	if herr := handler(ctx, db.NewTxSession(ws, q), env); herr != nil {
-		if _, err := q.Exec(ctx, "ROLLBACK TO SAVEPOINT outbox_handler"); err != nil {
-			return errors.Join(herr, err)
-		}
-		return herr
+	return saved(ctx, exec, func() error { return handler(ctx, db.NewTxSession(ws, q), env) })
+}
+
+// saved runs run between SAVEPOINT and RELEASE, rolling back to the savepoint when run fails.
+// The savepoint is released either way, so none pile up within a batch.
+func saved(ctx context.Context, exec func(context.Context, string) error, run func() error) (herr, err error) {
+	if err := exec(ctx, "SAVEPOINT outbox_handler"); err != nil {
+		return nil, err
 	}
-	_, err = q.Exec(ctx, "RELEASE SAVEPOINT outbox_handler")
-	return err
+	if herr = run(); herr != nil {
+		if err := exec(ctx, "ROLLBACK TO SAVEPOINT outbox_handler"); err != nil {
+			return herr, errors.Join(herr, err)
+		}
+	}
+	if err := exec(ctx, "RELEASE SAVEPOINT outbox_handler"); err != nil {
+		return herr, errors.Join(herr, err)
+	}
+	return herr, nil
 }
 
 // DomainEvent is the integration event the relay publishes for an outbox
