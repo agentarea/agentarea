@@ -27,8 +27,8 @@ const backlogClaimIdle = time.Minute
 
 // Run consumes until ctx ends.
 func (b Backlog) Run(ctx context.Context) error {
-	if err := b.Broker.EnsureGroup(ctx, events.StreamsIngest, events.IngestGroup, "0"); err != nil {
-		return fmt.Errorf("ingest group: %w", err)
+	if err := events.EnsureGroupRetrying(ctx, b.Broker, events.StreamsIngest, events.IngestGroup, "0", b.Log); err != nil {
+		return err
 	}
 	wait := time.Second
 	for ctx.Err() == nil {

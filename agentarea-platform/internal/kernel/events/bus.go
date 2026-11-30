@@ -102,12 +102,14 @@ func (b *Bus) start(ctx context.Context, loop func(ctx context.Context)) Subscri
 }
 
 // Subscribe joins group on topic from "$": the group gets what is published
-// after it first exists, and keeps its place across restarts.
+// after it first exists, and keeps its place across restarts. With the
+// broker down it subscribes anyway and creates the group once it is back.
 func (b *Bus) Subscribe(ctx context.Context, topic, group string, h Handler) (Subscription, error) {
-	if err := b.broker.EnsureGroup(ctx, topic, group, "$"); err != nil {
-		return nil, err
-	}
+	grouped := b.broker.EnsureGroup(ctx, topic, group, "$") == nil
 	return b.start(ctx, func(ctx context.Context) {
+		if !grouped && EnsureGroupRetrying(ctx, b.broker, topic, group, "$", b.log) != nil {
+			return
+		}
 		for ctx.Err() == nil {
 			err := b.pass(ctx, topic, group, h)
 			if err != nil && ctx.Err() == nil {
@@ -160,13 +162,13 @@ func (b *Bus) SubscribeMany(ctx context.Context, topics []string, group string, 
 	if len(streams) == 0 {
 		return nil, fmt.Errorf("subscribe_many for group %s needs at least one topic", group)
 	}
-	for _, s := range streams {
-		if err := b.broker.EnsureGroup(ctx, s, group, "0"); err != nil {
-			return nil, err
-		}
-	}
 	dl := &deadLetter{topic: deadLetterTopic, callback: onDeadLetter}
 	return b.start(ctx, func(ctx context.Context) {
+		for _, s := range streams {
+			if EnsureGroupRetrying(ctx, b.broker, s, group, "0", b.log) != nil {
+				return
+			}
+		}
 		var nextClaim time.Time
 		for ctx.Err() == nil {
 			err := func() error {

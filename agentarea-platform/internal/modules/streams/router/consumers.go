@@ -21,8 +21,17 @@ const (
 func (r *Router) FollowChanges(ctx context.Context) error {
 	topic := service.SubscriptionsChangedTopic()
 	cursor, err := r.d.Broker.LastID(ctx, topic)
-	if err != nil {
-		return err
+	for err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		r.d.Log.WarnContext(ctx, "Subscription changes cannot be followed yet", "retry_in", changesPause, "error", err)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(changesPause):
+		}
+		cursor, err = r.d.Broker.LastID(ctx, topic)
 	}
 	r.Invalidate("")
 	for {

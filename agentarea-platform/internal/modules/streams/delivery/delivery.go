@@ -132,8 +132,8 @@ func (x *Delivery) Components() []lifecycle.Component {
 }
 
 func (x *Delivery) run(ctx context.Context, topic string, minIdle time.Duration) error {
-	if err := x.d.Broker.EnsureGroup(ctx, topic, events.DeliveryGroup, "0"); err != nil {
-		return fmt.Errorf("delivery group on %s: %w", topic, err)
+	if err := events.EnsureGroupRetrying(ctx, x.d.Broker, topic, events.DeliveryGroup, "0", x.d.Log); err != nil {
+		return err
 	}
 	x.d.Log.InfoContext(ctx, "external delivery started", "topic", topic, "consumer", x.d.Consumer)
 	// A retry topic is in due order, so its consumer takes one at a time.
