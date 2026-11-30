@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
@@ -26,10 +27,52 @@ func (s *Surface) fileErr(ctx context.Context, msg string, err error) error {
 	return s.internal(ctx, msg, err)
 }
 
-func (s *Surface) artifactItems(ctx context.Context, ws scope.Workspace, agentID, taskID string) ([]any, error) {
-	items, err := s.d.TaskFiles.Artifacts(ctx, ws.ID(), taskID)
+// artifactsOf is the task whose artifacts t shows, and which paths of them (nil is all): a subtask
+// publishes into the task it works on, its parent's, and shows the paths it delivered there.
+func artifactsOf(t Task, taskID string) (string, map[string]bool) {
+	shared := sharedFilesTask(t)
+	if shared == "" {
+		return taskID, nil
+	}
+	paths := map[string]bool{}
+	if r, ok := t.Result.(wirejson.Object); ok {
+		v, _ := r.Get("artifacts")
+		list, _ := v.([]any)
+		for _, p := range list {
+			if p, ok := p.(string); ok {
+				paths[p] = true
+			}
+		}
+	}
+	return shared, paths
+}
+
+func delivered(items []sandboxapi.TaskArtifact, paths map[string]bool) []sandboxapi.TaskArtifact {
+	if paths == nil {
+		return items
+	}
+	out := make([]sandboxapi.TaskArtifact, 0, len(items))
+	for _, a := range items {
+		if paths[a.Path] {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func (s *Surface) taskArtifacts(ctx context.Context, ws scope.Workspace, t Task, taskID string) ([]sandboxapi.TaskArtifact, error) {
+	files, paths := artifactsOf(t, taskID)
+	items, err := s.d.TaskFiles.Artifacts(ctx, ws.ID(), files)
 	if err != nil {
 		return nil, s.fileErr(ctx, "Failed to list artifacts", err)
+	}
+	return delivered(items, paths), nil
+}
+
+func (s *Surface) artifactItems(ctx context.Context, ws scope.Workspace, agentID string, t Task, taskID string) ([]any, error) {
+	items, err := s.taskArtifacts(ctx, ws, t, taskID)
+	if err != nil {
+		return nil, err
 	}
 	out := make([]any, 0, len(items))
 	for _, a := range items {
@@ -60,10 +103,11 @@ func (s *Surface) Artifacts(ctx context.Context, agentID, taskID string) ([]any,
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.taskOfAgent(ctx, c.Workspace, agentID, taskID); err != nil {
+	t, err := s.taskOfAgent(ctx, c.Workspace, agentID, taskID)
+	if err != nil {
 		return nil, err
 	}
-	return s.artifactItems(ctx, c.Workspace, agentID, taskID)
+	return s.artifactItems(ctx, c.Workspace, agentID, t, taskID)
 }
 
 // Artifact is download_task_artifact.
@@ -72,13 +116,24 @@ func (s *Surface) Artifact(ctx context.Context, agentID, taskID, id string) (san
 	if err != nil {
 		return sandboxapi.Download{}, err
 	}
-	if _, err := s.taskOfAgent(ctx, c.Workspace, agentID, taskID); err != nil {
+	t, err := s.taskOfAgent(ctx, c.Workspace, agentID, taskID)
+	if err != nil {
 		return sandboxapi.Download{}, err
 	}
 	if !artifactID.MatchString(id) {
 		return sandboxapi.Download{}, notFound("Artifact not found")
 	}
-	d, err := s.d.TaskFiles.Artifact(ctx, c.Workspace.ID(), taskID, id)
+	files, paths := artifactsOf(t, taskID)
+	if paths != nil {
+		items, err := s.taskArtifacts(ctx, c.Workspace, t, taskID)
+		if err != nil {
+			return sandboxapi.Download{}, err
+		}
+		if !slices.ContainsFunc(items, func(a sandboxapi.TaskArtifact) bool { return a.ID == id }) {
+			return sandboxapi.Download{}, notFound("Artifact not found")
+		}
+	}
+	d, err := s.d.TaskFiles.Artifact(ctx, c.Workspace.ID(), files, id)
 	if err != nil {
 		return sandboxapi.Download{}, s.fileErr(ctx, "Failed to download the artifact", err)
 	}
@@ -118,12 +173,16 @@ func harnessTask(t Task) bool {
 // liveFilesOf is the task whose live files t shows, and whether they are a runner's: a subtask
 // shows the files of the task it works on, its parent's.
 func liveFilesOf(t Task, taskID string) (string, bool) {
-	if v, ok := t.Metadata.Get(WorkspaceTaskKey); ok {
-		if shared, _ := v.(string); shared != "" {
-			return shared, false
-		}
+	if shared := sharedFilesTask(t); shared != "" {
+		return shared, false
 	}
 	return taskID, harnessTask(t)
+}
+
+func sharedFilesTask(t Task) string {
+	v, _ := t.Metadata.Get(WorkspaceTaskKey)
+	shared, _ := v.(string)
+	return shared
 }
 
 // SandboxFiles is list_task_sandbox_files.
@@ -187,12 +246,13 @@ func (s *Surface) TaskStatus(ctx context.Context, agentID, taskID string) (wirej
 	if !ok || t.AgentID != agentID {
 		return nil, notFound("Task not found")
 	}
+	stored := t
 	t = s.enrich(ctx, t)
 	execID := t.executionID()
 	st := s.workflowStatus(ctx, execID)
 	artifacts := []any{}
 	if s.d.TaskFiles != nil {
-		if artifacts, err = s.artifactItems(ctx, c.Workspace, agentID, taskID); err != nil {
+		if artifacts, err = s.artifactItems(ctx, c.Workspace, agentID, stored, taskID); err != nil {
 			return nil, err
 		}
 	}

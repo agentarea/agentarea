@@ -12,6 +12,12 @@ const (
 	MaxPDFPagesPerModelCall = 20
 )
 
+// ModelImageEdge is the longer edge, in pixels, a tool's image is kept at for
+// the model: models scale anything larger down themselves (Anthropic's long
+// edge; OpenAI's high detail fits 2048 and then 768 on the short side), so
+// more pixels only grow every later request.
+const ModelImageEdge = 1568
+
 // PDFMimeType marks an attachment sent as a file rather than an image.
 const PDFMimeType = "application/pdf"
 
