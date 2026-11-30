@@ -148,7 +148,10 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 	if t.Batch != nil {
 		return h.joinBatch(ctx, t, sub, e, te.Data, caller, batchKey)
 	}
-	delivery, err := svc.FiringDelivery(ctx, ws, e, t.ID, t.Session, te.Data["body"])
+	if body == nil {
+		body = e.Data["body"]
+	}
+	delivery, err := svc.FiringDelivery(ctx, ws, e, t.ID, t.Session, body)
 	if err != nil {
 		return store.Result{}, err
 	}

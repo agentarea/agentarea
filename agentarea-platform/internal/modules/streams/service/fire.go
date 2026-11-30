@@ -101,6 +101,12 @@ func (s *Service) Fire(ctx context.Context, ws scope.Workspace, r FireRequest) (
 	if err != nil {
 		return Firing{}, err
 	}
+	r.Data = scrubEventData(r.Data)
+	if r.Event != nil {
+		ev := *r.Event
+		ev.Data = scrubEventData(ev.Data)
+		r.Event = &ev
+	}
 	f := firer{s: s, ws: ws, t: t, r: r}
 	return f.fire(ctx)
 }

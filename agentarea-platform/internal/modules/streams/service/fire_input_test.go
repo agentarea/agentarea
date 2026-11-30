@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"strings"
 	"testing"
@@ -111,4 +112,49 @@ func TestTheReservedParametersAreTheOnesTheRunsModuleNames(t *testing.T) {
 	if got := domain.DropReserved(map[string]any{"a": 1, "b": 2}); len(got) != 2 {
 		t.Errorf("streams reserves more than runs names: %v", got)
 	}
+}
+
+func TestAStreamEventReachesTheAgentWithoutItsCredentials(t *testing.T) {
+	body := map[string]any{"event": "invoice.paid", "api_token": "sk_live_1", "author": "ann",
+		"lines": []any{map[string]any{"client_secret": "cs_2"}}}
+	e := domain.Event{Kind: "webhook", EventKey: "evt_1", ReceivedAt: time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC),
+		Data: map[string]any{"body": body}}
+	ev := StreamTriggerEvent(e, "Payments", nil)
+	tr := domain.Trigger{Name: "Invoices", Type: "stream", TaskParameters: map[string]any{"text": "Book it."}}
+	in, _, err := composeTaskInput(tr, ev.Data, &ev, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	params := buildTaskParameters(tr, ev.Data, "", nil, nil, time.Now())
+	carried := scrubCarriedEvent(map[string]any{"body": body})
+	for name, got := range map[string]string{"message": in.message, "trigger_data": jsonText(t, params["trigger_data"]), "carried": jsonText(t, carried)} {
+		if strings.Contains(got, "sk_live_1") || strings.Contains(got, "cs_2") || !strings.Contains(got, "ann") {
+			t.Errorf("%s keeps a credential or lost the author:\n%s", name, got)
+		}
+	}
+	if !strings.Contains(in.message, "- Removed: 2 field(s)") {
+		t.Errorf("the message does not say what was removed:\n%s", in.message)
+	}
+	if body["api_token"] != "sk_live_1" {
+		t.Error("the stored event was changed")
+	}
+
+	big := map[string]any{"password": "p4ss", "blob": strings.Repeat("x", EventInlineLimitBytes)}
+	large := StreamTriggerEvent(domain.Event{Kind: "webhook", Data: map[string]any{"body": big}}, "Payments", nil)
+	in, _, err = composeTaskInput(tr, large.Data, &large, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in.eventFile == "" || strings.Contains(jsonText(t, in.eventData), "p4ss") {
+		t.Errorf("the input file keeps a credential: file %q", in.eventFile)
+	}
+}
+
+func jsonText(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

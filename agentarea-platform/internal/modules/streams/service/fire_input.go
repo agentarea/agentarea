@@ -48,8 +48,8 @@ type TriggerEvent struct {
 	Data         map[string]any
 }
 
-// StreamTriggerEvent is TriggerEvent.from_stream_event; body, when not nil, is a body the event
-// carries by reference only, read back.
+// StreamTriggerEvent is TriggerEvent.from_stream_event, credentials scrubbed; body, when not nil,
+// is a body the event carries by reference only, read back.
 func StreamTriggerEvent(e domain.Event, streamName string, body any) TriggerEvent {
 	data := e.Data
 	if body != nil {
@@ -59,6 +59,7 @@ func StreamTriggerEvent(e domain.Event, streamName string, body any) TriggerEven
 		}
 		data["body"] = body
 	}
+	data = scrubEventData(data)
 	kind, key, at, name := e.Kind, e.EventKey, e.ReceivedAt, streamName
 	return TriggerEvent{Kind: &kind, Key: &key, ReceivedAt: &at, StreamName: &name,
 		Conversation: e.SessionKey != nil, Data: data}
@@ -120,7 +121,7 @@ func scrubCarriedEvent(ev map[string]any) map[string]any {
 		}
 		out[key] = kept
 	}
-	return out
+	return scrubEventData(out)
 }
 
 // eventText is the text the event itself carried, "" when none (trigger_service.event_text).
@@ -277,6 +278,9 @@ func renderEventBlock(triggerName, triggerType string, ev TriggerEvent, limit in
 	}
 	if ev.ReceivedAt != nil {
 		lines = append(lines, "- Received: "+events.PyISO(ev.ReceivedAt.UTC()))
+	}
+	if n := removedFields(ev.Data); n > 0 {
+		lines = append(lines, fmt.Sprintf("- Removed: %d field(s) named like a credential, their values replaced with %q", n, removedMarker))
 	}
 	data, err := eventDataJSON(ev.Data)
 	if err != nil {
