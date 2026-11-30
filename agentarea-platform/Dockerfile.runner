@@ -45,6 +45,11 @@ RUN apt-get update && apt-get upgrade -y \
     zip \
     && rm -rf /var/lib/apt/lists/*
 
+# Video from code: agents draw frames and encode them with ffmpeg (ffprobe
+# reads media back). Task commands run without root, so it has to be here.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
