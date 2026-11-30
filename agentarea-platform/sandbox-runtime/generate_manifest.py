@@ -84,6 +84,7 @@ def main() -> None:
             "curl": command_version("curl", "--version").splitlines()[0],
             "git": command_version("git", "--version"),
             "jq": command_version("jq", "--version"),
+            "ffmpeg": command_version("ffmpeg", "-version").splitlines()[0],
         },
         "packages": installed_packages(),
         "features": {

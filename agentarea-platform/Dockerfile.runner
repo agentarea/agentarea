@@ -45,6 +45,41 @@ RUN apt-get update && apt-get upgrade -y \
     zip \
     && rm -rf /var/lib/apt/lists/*
 
+# Video from code: frames drawn in Python or rendered from HTML, encoded with
+# ffmpeg (ffprobe reads media back). Task commands run without root, so what
+# they need from apt has to be here. A headless Chromium (Playwright's, or the
+# Chrome Headless Shell HyperFrames fetches) downloads into the user's cache at
+# run time but only starts if the shared libraries it links are present: the
+# list Playwright's `install-deps chromium` names for Debian 13, without its X
+# server, plus libatomic1 that Chrome Headless Shell links.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    fonts-liberation \
+    fonts-noto-color-emoji \
+    libasound2t64 \
+    libatk-bridge2.0-0t64 \
+    libatk1.0-0t64 \
+    libatomic1 \
+    libatspi2.0-0t64 \
+    libcairo2 \
+    libcups2t64 \
+    libdbus-1-3 \
+    libdrm2 \
+    libgbm1 \
+    libglib2.0-0t64 \
+    libnspr4 \
+    libnss3 \
+    libpango-1.0-0 \
+    libx11-6 \
+    libxcb1 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxext6 \
+    libxfixes3 \
+    libxkbcommon0 \
+    libxrandr2 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
