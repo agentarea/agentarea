@@ -511,26 +511,28 @@ func (p *E2BProvider) ListFiles(ctx context.Context, session *Session, remotePre
 }
 
 func (p *E2BProvider) AuditWorkspace(ctx context.Context, session *Session) (WorkspaceUsage, error) {
-	return auditWorkspaceFilesystem(ctx, p.Name(), WorkspaceRoot, func(ctx context.Context, directory string) ([]workspaceEntry, error) {
-		entries, err := p.listDirectory(ctx, session, directory)
-		if err != nil {
-			return nil, err
-		}
-		result := make([]workspaceEntry, 0, len(entries))
-		for _, entry := range entries {
-			kind := workspaceEntryKind(0)
-			switch entry.Type {
-			case "FILE_TYPE_FILE", "file":
-				kind = workspaceEntryFile
-			case "FILE_TYPE_DIRECTORY", "directory", "dir":
-				kind = workspaceEntryDirectory
-			case "FILE_TYPE_SYMLINK", "symlink", "link":
-				kind = workspaceEntrySymlink
-			}
-			result = append(result, workspaceEntry{Path: entry.Path, Kind: kind, Size: entry.Size})
-		}
-		return result, nil
-	})
+	entries, err := p.listTree(ctx, session, WorkspaceRoot)
+	if err != nil {
+		return WorkspaceUsage{}, fmt.Errorf("%s list workspace %s: %w", p.Name(), WorkspaceRoot, err)
+	}
+	result := make([]workspaceEntry, 0, len(entries))
+	for _, entry := range entries {
+		result = append(result, workspaceEntry{Path: entry.Path, Kind: e2bEntryKind(entry.Type), Size: entry.Size})
+	}
+	return summarizeWorkspaceTree(p.Name(), WorkspaceRoot, result)
+}
+
+// e2bEntryKind is envd's entry type as a workspace entry kind; zero when unknown.
+func e2bEntryKind(t string) workspaceEntryKind {
+	switch t {
+	case "FILE_TYPE_FILE", "file":
+		return workspaceEntryFile
+	case "FILE_TYPE_DIRECTORY", "directory", "dir":
+		return workspaceEntryDirectory
+	case "FILE_TYPE_SYMLINK", "symlink", "link":
+		return workspaceEntrySymlink
+	}
+	return 0
 }
 
 // attestIsolation reads the attestation the sandbox template publishes and
@@ -874,10 +876,16 @@ func (p *E2BProvider) statFile(ctx context.Context, session *Session, remotePath
 	return response.Entry, nil
 }
 
-func (p *E2BProvider) listDirectory(ctx context.Context, session *Session, directory string) ([]e2bFilesystemEntry, error) {
+// e2bListTreeDepth reaches any workspace path: envd walks the tree in the
+// sandbox and answers once, where a walk from here paid a round trip per
+// directory (a pip cache alone outlasted the files screen's timeout).
+const e2bListTreeDepth = 4096
+
+// listTree is every entry under root in one ListDir; envd does not follow symlinks.
+func (p *E2BProvider) listTree(ctx context.Context, session *Session, root string) ([]e2bFilesystemEntry, error) {
 	var response e2bListDirResponse
 	if err := p.filesystemJSON(ctx, session, "ListDir", map[string]any{
-		"path": directory, "depth": 1,
+		"path": root, "depth": e2bListTreeDepth,
 	}, &response); err != nil {
 		return nil, err
 	}
@@ -886,40 +894,26 @@ func (p *E2BProvider) listDirectory(ctx context.Context, session *Session, direc
 
 func (p *E2BProvider) listFileTree(ctx context.Context, session *Session, root string) ([]string, error) {
 	root = path.Clean(root)
-	directories := []string{root}
-	seen := map[string]struct{}{root: {}}
-	files := make([]string, 0)
-	entriesSeen := 0
-	for len(directories) > 0 {
-		directory := directories[0]
-		directories = directories[1:]
-		entries, err := p.listDirectory(ctx, session, directory)
-		if err != nil {
-			return nil, err
+	entries, err := p.listTree(ctx, session, root)
+	if err != nil {
+		return nil, err
+	}
+	listed := make([]workspaceEntry, 0, len(entries))
+	for _, entry := range entries {
+		kind := e2bEntryKind(entry.Type)
+		if kind == 0 {
+			return nil, fmt.Errorf("%s returned an unknown type for file entry %q", p.Name(), entry.Path)
 		}
-		for _, entry := range entries {
-			entriesSeen++
-			if entriesSeen > maxWorkspaceAuditEntries {
-				return nil, fmt.Errorf("%s file listing exceeded %d entries", p.Name(), maxWorkspaceAuditEntries)
-			}
-			clean := path.Clean(entry.Path)
-			if path.Dir(clean) != directory || !pathWithinRoot(root, clean) {
-				return nil, fmt.Errorf("%s returned out-of-scope file entry %q", p.Name(), entry.Path)
-			}
-			if _, exists := seen[clean]; exists {
-				return nil, fmt.Errorf("%s returned duplicate file entry %q", p.Name(), clean)
-			}
-			seen[clean] = struct{}{}
-			switch entry.Type {
-			case "FILE_TYPE_FILE", "file":
-				files = append(files, clean)
-			case "FILE_TYPE_DIRECTORY", "directory", "dir":
-				directories = append(directories, clean)
-			case "FILE_TYPE_SYMLINK", "symlink", "link":
-				// The file API returns symlinks as metadata, not file content.
-			default:
-				return nil, fmt.Errorf("%s returned an unknown type for file entry %q", p.Name(), clean)
-			}
+		listed = append(listed, workspaceEntry{Path: entry.Path, Kind: kind, Size: entry.Size})
+	}
+	if _, err := summarizeWorkspaceTree(p.Name(), root, listed); err != nil {
+		return nil, err
+	}
+	files := make([]string, 0, len(listed))
+	for _, entry := range listed {
+		// The file API returns symlinks as metadata, not file content.
+		if entry.Kind == workspaceEntryFile {
+			files = append(files, path.Clean(entry.Path))
 		}
 	}
 	return files, nil

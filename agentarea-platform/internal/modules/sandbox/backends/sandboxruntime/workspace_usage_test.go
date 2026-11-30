@@ -297,3 +297,32 @@ func TestWorkspaceAuditRejectsUntrustedProviderMetadata(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkspaceTreeFromOneListingIsHeldToTheWalksRules(t *testing.T) {
+	dir := workspaceEntry{Path: WorkspaceRoot + "/nested", Kind: workspaceEntryDirectory}
+	file := workspaceEntry{Path: WorkspaceRoot + "/nested/result.bin", Kind: workspaceEntryFile, Size: 12}
+	usage, err := summarizeWorkspaceTree("provider", WorkspaceRoot, []workspaceEntry{file, dir})
+	if err != nil {
+		t.Fatalf("summarizeWorkspaceTree() error = %v", err)
+	}
+	if usage != (WorkspaceUsage{Entries: 2, TotalBytes: 12, LargestBytes: 12}) {
+		t.Fatalf("summarizeWorkspaceTree() = %+v", usage)
+	}
+
+	tests := map[string][]workspaceEntry{
+		"outside root":      {{Path: "/etc/passwd", Kind: workspaceEntryFile, Size: 1}},
+		"the root itself":   {{Path: WorkspaceRoot, Kind: workspaceEntryDirectory}},
+		"twice":             {dir, dir},
+		"parent not listed": {file},
+		"parent is a file":  {{Path: WorkspaceRoot + "/nested", Kind: workspaceEntryFile}, file},
+		"negative size":     {{Path: WorkspaceRoot + "/file", Kind: workspaceEntryFile, Size: -1}},
+		"unknown type":      {{Path: WorkspaceRoot + "/file", Size: 1}},
+	}
+	for name, entries := range tests {
+		t.Run(name, func(t *testing.T) {
+			if _, err := summarizeWorkspaceTree("provider", WorkspaceRoot, entries); err == nil {
+				t.Fatal("invalid filesystem metadata unexpectedly accepted")
+			}
+		})
+	}
+}
