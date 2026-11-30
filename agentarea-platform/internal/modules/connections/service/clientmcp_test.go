@@ -124,7 +124,7 @@ func newClientFixture(t *testing.T, denied []string) clientFixture {
 			Toolsets: []agentsapi.ClientToolset{{Toolset: "agentarea/agents"}},
 			Skills: []agentsapi.ClientSkill{
 				{ID: "s1", Name: "triage", Description: "Triage", Content: "Do triage."},
-				{ID: "s2", Name: "smeta", Description: "Smeta", Content: "Run calc."},
+				{ID: "s2", Name: "estimate", Description: "Estimate", Content: "Run calc."},
 			},
 		}},
 	})
@@ -209,7 +209,7 @@ func TestClientEndpointActivatesSkills(t *testing.T) {
 	b := f.backend(t, workspaceMember())
 	for arg, want := range map[string]string{
 		"triage": "<skill_content name=\"triage\">\nDo triage.</skill_content>",
-		"nope":   "Unknown skill 'nope'. Available: triage, smeta",
+		"nope":   "Unknown skill 'nope'. Available: triage, estimate",
 	} {
 		out, err := b.CallTool(context.Background(), ActivateSkillTool, json.RawMessage(`{"skill_name":"`+arg+`"}`))
 		if err != nil {
@@ -222,12 +222,12 @@ func TestClientEndpointActivatesSkills(t *testing.T) {
 	if len(f.audit.rows) != 0 {
 		t.Fatalf("skill activation audited: %+v", f.audit.rows)
 	}
-	out, err := b.CallTool(context.Background(), ActivateSkillTool, json.RawMessage(`{"skill_name":"smeta"}`))
+	out, err := b.CallTool(context.Background(), ActivateSkillTool, json.RawMessage(`{"skill_name":"estimate"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := out.(mcpserve.Result).Content[0].Text
-	for _, want := range []string{"<skill_content name=\"smeta\">\nRun calc.</skill_content>", "comes with 2 files",
+	for _, want := range []string{"<skill_content name=\"estimate\">\nRun calc.</skill_content>", "comes with 2 files",
 		"- scripts/calc.py (8 bytes, sha256 " + strings.Repeat("b", 64) + ")",
 		"mkdir -p scripts && \\\ncurl -fsSL -o 'SKILL.md' 'https://s3.test/s2/SKILL.md' && \\\ncurl -fsSL -o 'scripts/calc.py' 'https://s3.test/s2/scripts/calc.py?ttl=15m0s'"} {
 		if !strings.Contains(text, want) {
