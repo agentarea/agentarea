@@ -41,7 +41,11 @@ export default function SubheaderToolbar({
       )}
       <div className="flex flex-1 items-center justify-end gap-3">
         {search && (
-          <div className={cn("min-w-[7rem] flex-1", searchClassName)}>
+          // `data-subheader-search`: a page may narrow it in a tight toolbar.
+          <div
+            data-subheader-search
+            className={cn("min-w-[7rem] flex-1", searchClassName)}
+          >
             {search}
           </div>
         )}
