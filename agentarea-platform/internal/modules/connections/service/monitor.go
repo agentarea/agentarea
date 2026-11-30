@@ -122,7 +122,7 @@ func (s *Service) sweepVerify(ctx context.Context, p store.Pending) error {
 			return err
 		}
 		if inst.Transport == domain.TransportURL {
-			creds, err := s.instanceSecrets(ctx, inst, inst.EnvVars())
+			creds, err := s.instanceSecrets(ctx, domain.ReadForHealthCheck, inst, inst.EnvVars())
 			if err != nil {
 				return err
 			}

@@ -87,9 +87,11 @@ func (x MCPSpecs) get(ctx context.Context, sess db.Session, id uuid.UUID, o api.
 }
 
 // hydrate is _hydrate_catalog_env_schema: a spec made from a catalog item
-// gets its normalized schema, derived from the item when it stores none.
+// gets its normalized schema, derived from the item when it stores none. A
+// hand-made spec keeps its schema, never with a secret's default.
 func (x MCPSpecs) hydrate(ctx context.Context, sess db.Session, sp api.MCPSpec) (api.MCPSpec, error) {
 	if sp.RegistryItemID == nil {
+		sp.EnvSchema = withoutSecretDefaults(sp.EnvSchema)
 		return sp, nil
 	}
 	env := NormalizeMCPEnvSchema(sp.EnvSchema)
@@ -273,6 +275,27 @@ func truthy(v any) bool {
 		return len(m) > 0
 	}
 	return PyTruthy(v)
+}
+
+// withoutSecretDefaults is env with the default of every isSecret entry
+// dropped, the rest as stored.
+func withoutSecretDefaults(env []any) []any {
+	out := make([]any, len(env))
+	for i, e := range env {
+		entry, ok := e.(map[string]any)
+		if _, has := entry["default"]; !ok || !has || !truthy(entry["isSecret"]) {
+			out[i] = e
+			continue
+		}
+		kept := make(map[string]any, len(entry))
+		for k, v := range entry {
+			if k != "default" {
+				kept[k] = v
+			}
+		}
+		out[i] = kept
+	}
+	return out
 }
 
 // NormalizeMCPEnvSchema is normalize_env_schema over decoded JSON.

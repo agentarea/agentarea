@@ -72,6 +72,18 @@ not detach a reference they made; remove the reference to cut it. The instance
 is registered as the secret's consumer, so the secret cannot be deleted while
 the instance uses it.
 
+A spec's `env_schema` entry marked `isSecret` has no `default`: the value
+belongs to each instance, so a spec that sets one is refused with a field
+error, and a spec read never returns one.
+
+Every read of a secret on a server's behalf is logged at info, never as a row
+and never with the value: `audit=secret_accessed` with `workspace_id`,
+`instance_id` (or `connection_id` for an OpenAPI connection), `secret_names`
+and a `purpose` of `container_start`, `url_instance_call`, `tool_call`,
+`health_check`, `platform_toolset` or `openapi_call`. A tool call reads its
+secrets each time, so this is a log record, not an audit table entry; ship the
+logs to keep it.
+
 ### Three hosting shapes
 
 | `type` | What runs | Endpoint |

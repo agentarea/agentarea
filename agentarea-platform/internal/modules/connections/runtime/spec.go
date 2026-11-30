@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 )
 
@@ -88,11 +89,21 @@ func egressRequired(spec map[string]any) (bool, error) {
 
 // resolveSecrets reads the instance's environment references and env_vars
 // from its own workspace, at the moment of use.
-func (r *Runtime) resolveSecrets(ctx context.Context, workspaceID, instanceID string, refs map[string]any, names []string) (map[string]string, error) {
+func (r *Runtime) resolveSecrets(ctx context.Context, purpose, workspaceID, instanceID string, refs map[string]any, names []string) (map[string]string, error) {
 	ws, err := scope.NewWorkspace(workspaceID, "")
 	if err != nil {
 		return nil, fmt.Errorf("instance %s: %w", instanceID, err)
 	}
+	read := domain.SecretRead{WorkspaceID: workspaceID, InstanceID: instanceID, Purpose: purpose}
+	for _, v := range refs {
+		if ref, isRef, err := ksecrets.ParseReference(v); err == nil && isRef {
+			read.Names = append(read.Names, string(ref))
+		}
+	}
+	for _, name := range names {
+		read.Names = append(read.Names, InstanceSecretName(instanceID, name))
+	}
+	read.Log(ctx, r.d.Log)
 	sess, release, err := r.d.DB.Read(ctx, ws)
 	if err != nil {
 		return nil, err
@@ -143,7 +154,7 @@ func (r *Runtime) buildSpec(ctx context.Context, inst *instance) (workload.Spec,
 			names = append(names, n)
 		}
 	}
-	resolved, err := r.resolveSecrets(ctx, inst.WorkspaceID, inst.ID, env, names)
+	resolved, err := r.resolveSecrets(ctx, domain.ReadForContainerStart, inst.WorkspaceID, inst.ID, env, names)
 	if err != nil {
 		return workload.Spec{}, fmt.Errorf("resolve MCP environment: %w", err)
 	}

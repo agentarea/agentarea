@@ -209,7 +209,7 @@ func (e *secretUnresolved) Error() string { return e.msg }
 
 // instanceSecrets reads names of the instance's secret slots, from the
 // platform workspace for a platform-managed connection. Absent ones are skipped.
-func (s *Service) instanceSecrets(ctx context.Context, inst domain.Instance, names []string) (map[string]string, error) {
+func (s *Service) instanceSecrets(ctx context.Context, purpose string, inst domain.Instance, names []string) (map[string]string, error) {
 	out := map[string]string{}
 	if len(names) == 0 {
 		return out, nil
@@ -229,6 +229,11 @@ func (s *Service) instanceSecrets(ctx context.Context, inst domain.Instance, nam
 		return nil, err
 	}
 	defer release()
+	read := domain.SecretRead{WorkspaceID: ws.ID(), InstanceID: inst.ID, Purpose: purpose}
+	for _, n := range names {
+		read.Names = append(read.Names, domain.InstanceSecretName(inst.ID, n))
+	}
+	read.Log(ctx, s.d.Log)
 	m := s.d.Secrets.Manager(sess, inst.CreatedBy)
 	for _, n := range names {
 		v, err := m.Get(ctx, domain.InstanceSecretName(inst.ID, n))
@@ -262,6 +267,11 @@ func (s *Service) referencedHeaders(ctx context.Context, ws scope.Workspace, ins
 		return nil, err
 	}
 	defer release()
+	read := domain.SecretRead{WorkspaceID: ws.ID(), InstanceID: inst.ID, Purpose: domain.ReadForToolCall}
+	for _, secret := range refs {
+		read.Names = append(read.Names, secret)
+	}
+	read.Log(ctx, s.d.Log)
 	m := s.d.Secrets.Manager(sess, inst.CreatedBy)
 	out := map[string]string{}
 	for name, secret := range refs {
@@ -289,13 +299,13 @@ func (s *Service) secretHeaders(ctx context.Context, ws scope.Workspace, inst do
 		return map[string]string{}, nil
 	}
 	if inst.PlatformManaged() {
-		return s.instanceSecrets(ctx, inst, inst.EnvVars())
+		return s.instanceSecrets(ctx, domain.ReadForToolCall, inst, inst.EnvVars())
 	}
 	headers, err := s.referencedHeaders(ctx, ws, inst)
 	if err != nil {
 		return nil, err
 	}
-	stored, err := s.instanceSecrets(ctx, inst, inst.EnvVars())
+	stored, err := s.instanceSecrets(ctx, domain.ReadForToolCall, inst, inst.EnvVars())
 	if err != nil {
 		return nil, err
 	}
@@ -351,7 +361,7 @@ func (s *Service) contextKey(ctx context.Context, inst domain.Instance, spec map
 		if !domain.Truthy(inst.JSONSpec[domain.ContextSigningFlag]) {
 			return "", nil
 		}
-		got, err := s.instanceSecrets(ctx, inst, []string{domain.ContextSecretName})
+		got, err := s.instanceSecrets(ctx, domain.ReadForToolCall, inst, []string{domain.ContextSecretName})
 		if err != nil {
 			return "", err
 		}

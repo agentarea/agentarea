@@ -31,6 +31,7 @@ func (s *Service) connectionSecretValues(ctx context.Context, ws scope.Workspace
 		return nil, err
 	}
 	defer release()
+	domain.SecretRead{WorkspaceID: ws.ID(), ConnectionID: conn.ID, Purpose: domain.ReadForOpenAPICall, Names: names}.Log(ctx, s.d.Log)
 	m := s.d.Secrets.Manager(sess, userID)
 	for _, n := range names {
 		v, err := m.Get(ctx, n)

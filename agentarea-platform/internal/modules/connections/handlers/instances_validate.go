@@ -140,6 +140,21 @@ func (f fields) dictList(key string) ([]any, bool) {
 	return out, good
 }
 
+// envSchema is dictList for an env_schema: an entry marked isSecret may not
+// carry a default, as its value belongs to each instance's secrets.
+func (f fields) envSchema(key string) ([]any, bool) {
+	l, good := f.dictList(key)
+	for i, e := range l {
+		entry, _ := e.(map[string]any)
+		secret, _ := entry["isSecret"].(bool)
+		if d, has := entry["default"]; secret && has && d != nil {
+			f.add(httpx.ValueError("a secret has no default: set its value on each instance", f.loc(key, i, "default")...))
+			good = false
+		}
+	}
+	return l, good
+}
+
 func (f fields) boolean(key string) (bool, bool) {
 	v, has := f.o.Get(key)
 	if !has {
@@ -347,7 +362,7 @@ func serverCreate(f fields) catalogapi.MCPSpecNew {
 		n.Tags = tags
 	}
 	n.IsPublic, _ = f.boolean("is_public")
-	n.EnvSchema, _ = f.dictList("env_schema")
+	n.EnvSchema, _ = f.envSchema("env_schema")
 	if n.EnvSchema == nil {
 		n.EnvSchema = []any{}
 	}
