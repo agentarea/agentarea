@@ -144,8 +144,8 @@ func (x *Delivery) Components() []lifecycle.Component {
 
 func (x *Delivery) consume(ctx context.Context) error {
 	// From "0": events published before the group first existed still go out.
-	if err := x.d.Broker.EnsureGroup(ctx, events.TaskEvents, events.DeliveryGroup, "0"); err != nil {
-		return fmt.Errorf("delivery group on %s: %w", events.TaskEvents, err)
+	if err := events.EnsureGroupRetrying(ctx, x.d.Broker, events.TaskEvents, events.DeliveryGroup, "0", x.d.Log); err != nil {
+		return err
 	}
 	x.d.Log.InfoContext(ctx, "task reply delivery started", "consumer", x.d.Consumer)
 	backoff := time.Second
@@ -179,8 +179,8 @@ func (x *Delivery) consume(ctx context.Context) error {
 }
 
 func (x *Delivery) autoclaim(ctx context.Context) error {
-	if err := x.d.Broker.EnsureGroup(ctx, events.TaskEvents, events.DeliveryGroup, "0"); err != nil {
-		return fmt.Errorf("delivery group on %s: %w", events.TaskEvents, err)
+	if err := events.EnsureGroupRetrying(ctx, x.d.Broker, events.TaskEvents, events.DeliveryGroup, "0", x.d.Log); err != nil {
+		return err
 	}
 	for {
 		if _, err := x.Reclaim(ctx); err != nil && ctx.Err() == nil {

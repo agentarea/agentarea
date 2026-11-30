@@ -2,6 +2,7 @@ package polling
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"testing"
 	"time"
@@ -44,5 +45,21 @@ func TestTheEventServiceBacklogIsIngested(t *testing.T) {
 	pending, err := broker.Pending(ctx, events.StreamsIngest, events.IngestGroup)
 	if err != nil || pending.Count != 0 {
 		t.Fatalf("pending = %+v, %v", pending, err)
+	}
+}
+
+type downBroker struct{ *fakeBroker }
+
+func (downBroker) EnsureGroup(context.Context, string, string, string) error {
+	return errors.New("dial tcp 10.0.0.1:6379: connect: no route to host")
+}
+
+// With Redis down the backlog waits for it instead of ending the process.
+func TestTheBacklogWaitsForAnUnreachableBroker(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	b := Backlog{Broker: downBroker{newFakeBroker()}, Intake: &fakePublisher{}, Consumer: "c1", Block: time.Millisecond, Batch: 10, Log: slog.Default()}
+	if err := b.Run(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Run = %v, want it to wait until the context ends", err)
 	}
 }
