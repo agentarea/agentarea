@@ -410,7 +410,7 @@ func TestReadFileShowsAnImageToTheModel(t *testing.T) {
 	if !out.Success || len(out.Images) != 1 || out.Images[0].MimeType != "image/png" {
 		t.Fatalf("%+v", out)
 	}
-	if want := fmt.Sprintf("docs/plan.png is an image (image/png, 3000x1500 px, %d KB); it is attached.", (b.Len()+1023)/1024); out.Result != want || !bytes.Equal(out.Images[0].Data, b.Bytes()) {
+	if want := fmt.Sprintf("docs/plan.png is an image (image/png, 3000x1500 px, %d KB); it is attached, scaled to 1568x784 px.", (b.Len()+1023)/1024); out.Result != want || !bytes.Equal(out.Images[0].Data, b.Bytes()) {
 		t.Fatalf("result %q, want %q", out.Result, want)
 	}
 	if out := read("docs/blob.bin"); len(out.Images) != 0 || out.Result != "Error reading file: docs/blob.bin: binary file, not text" {

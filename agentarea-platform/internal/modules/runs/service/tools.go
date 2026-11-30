@@ -525,13 +525,20 @@ func (s *Service) keepOutput(ctx context.Context, p Principal, in ToolCall, out 
 				notes = append(notes, fmt.Sprintf("[image %d not kept: %s]", i+1, reason))
 				continue
 			}
+			data := img.Data
+			if info.MimeType != pdfMimeType {
+				if data, info, err = forModel(img.Data, info); err != nil {
+					notes = append(notes, fmt.Sprintf("[image %d not kept: %s]", i+1, err))
+					continue
+				}
+			}
 			imageID := domain.StoredImageID(id, i+1)
-			if err := s.putText(ctx, domain.ImageKey(p.WorkspaceID, in.TaskID, imageID), string(img.Data), info.MimeType); err != nil {
+			if err := s.putText(ctx, domain.ImageKey(p.WorkspaceID, in.TaskID, imageID), string(data), info.MimeType); err != nil {
 				s.d.Log.WarnContext(ctx, "tool image could not be stored", "image_id", imageID, "error", err)
 				notes = append(notes, fmt.Sprintf("[image %d could not be stored]", i+1))
 				continue
 			}
-			refs = append(refs, domain.ImageRef{ID: imageID, MimeType: info.MimeType, Size: int64(len(img.Data)),
+			refs = append(refs, domain.ImageRef{ID: imageID, MimeType: info.MimeType, Size: int64(len(data)),
 				Width: info.Width, Height: info.Height, Pages: img.Pages})
 		}
 	}
