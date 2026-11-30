@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/artifactstore"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxruntime"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 )
@@ -32,13 +34,6 @@ func (h *Handler) SetSandboxArtifactStore(store sandboxArtifactStore) {
 }
 
 func (h *Handler) sandboxArtifactsCollection(c *reqctx) {
-	if !h.requireSandboxFileAuthorization(c) {
-		return
-	}
-	if h.sandboxArtifacts == nil {
-		c.JSON(http.StatusServiceUnavailable, jsonObject{"error": "artifact_store_unavailable"})
-		return
-	}
 	switch c.Request.Method {
 	case http.MethodPost:
 		h.publishSandboxArtifact(c)
@@ -52,9 +47,21 @@ func (h *Handler) sandboxArtifactsCollection(c *reqctx) {
 }
 
 func (h *Handler) publishSandboxArtifact(c *reqctx) {
-	var req publishSandboxArtifactRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
 		c.JSON(http.StatusBadRequest, jsonObject{"error": "invalid_request", "message": err.Error()})
+		return
+	}
+	var req publishSandboxArtifactRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		c.JSON(http.StatusBadRequest, jsonObject{"error": "invalid_request", "message": err.Error()})
+		return
+	}
+	if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeArtifactsWrite, req.WorkspaceID, req.TaskID, body) {
+		return
+	}
+	if h.sandboxArtifacts == nil {
+		c.JSON(http.StatusServiceUnavailable, jsonObject{"error": "artifact_store_unavailable"})
 		return
 	}
 	if req.WorkspaceID == "" || req.TaskID == "" || req.Path == "" {
@@ -99,6 +106,13 @@ func (h *Handler) publishSandboxArtifact(c *reqctx) {
 // media type.
 func (h *Handler) uploadSandboxArtifact(c *reqctx) {
 	workspaceID, taskID, filePath := c.Query("workspace_id"), c.Query("task_id"), c.Query("path")
+	if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeArtifactsWrite, workspaceID, taskID, nil) {
+		return
+	}
+	if h.sandboxArtifacts == nil {
+		c.JSON(http.StatusServiceUnavailable, jsonObject{"error": "artifact_store_unavailable"})
+		return
+	}
 	if workspaceID == "" || taskID == "" || filePath == "" {
 		c.JSON(http.StatusBadRequest, jsonObject{"error": "invalid_request", "message": "workspace_id, task_id and path are required"})
 		return
@@ -123,6 +137,13 @@ func (h *Handler) uploadSandboxArtifact(c *reqctx) {
 func (h *Handler) listSandboxArtifacts(c *reqctx) {
 	workspaceID := c.Query("workspace_id")
 	taskID := c.Query("task_id")
+	if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeArtifactsRead, workspaceID, taskID, nil) {
+		return
+	}
+	if h.sandboxArtifacts == nil {
+		c.JSON(http.StatusServiceUnavailable, jsonObject{"error": "artifact_store_unavailable"})
+		return
+	}
 	if workspaceID == "" || taskID == "" {
 		c.JSON(http.StatusBadRequest, jsonObject{"error": "workspace_id and task_id are required"})
 		return
@@ -136,15 +157,15 @@ func (h *Handler) listSandboxArtifacts(c *reqctx) {
 }
 
 func (h *Handler) getSandboxArtifact(c *reqctx) {
-	if !h.requireSandboxFileAuthorization(c) {
+	workspaceID := c.Query("workspace_id")
+	taskID := c.Query("task_id")
+	if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeArtifactsRead, workspaceID, taskID, nil) {
 		return
 	}
 	if h.sandboxArtifacts == nil {
 		c.JSON(http.StatusServiceUnavailable, jsonObject{"error": "artifact_store_unavailable"})
 		return
 	}
-	workspaceID := c.Query("workspace_id")
-	taskID := c.Query("task_id")
 	artifact, content, err := h.sandboxArtifacts.Open(c.Request.Context(), workspaceID, taskID, c.Param("id"))
 	if errors.Is(err, artifactstore.ErrArtifactNotFound) {
 		c.JSON(http.StatusNotFound, jsonObject{"error": "artifact_not_found"})

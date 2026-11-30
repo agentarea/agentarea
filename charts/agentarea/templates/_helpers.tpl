@@ -54,7 +54,7 @@ If release name contains chart name it will be used as a full name.
 {{- required "global.runtimeCredentials.existingSecret is required" .Values.global.runtimeCredentials.existingSecret -}}
 {{- end -}}
 
-{{/* Read/write bearer for internal live-workspace and artifact operations. */}}
+{{/* Key that signs task-scoped tokens for live-workspace and artifact operations. */}}
 {{- define "agentarea.sandboxFileSecretName" -}}
 {{- required "global.runtimeCredentials.existingSecret is required" .Values.global.runtimeCredentials.existingSecret -}}
 {{- end -}}

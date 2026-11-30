@@ -221,7 +221,7 @@ func TestExternalSandboxCleanupRunsEvenWhenWarmPoolFeatureIsDisabled(t *testing.
 
 func TestSandboxFileRouteUsesExternalRuntimeWithoutBackend(t *testing.T) {
 	runtime := &retiringSandboxRuntime{}
-	handler := &Handler{secrets: Secrets{File: "file-secret-for-tests"}, logger: slog.Default(), sandboxRuntime: runtime}
+	handler := &Handler{secrets: Secrets{File: testFileSecret}, logger: slog.Default(), sandboxRuntime: runtime}
 	recorder := httptest.NewRecorder()
 	context := &reqctx{Writer: recorder}
 	context.Request = httptest.NewRequest(http.MethodPut, "/sandbox/files", strings.NewReader(`{
@@ -231,7 +231,7 @@ func TestSandboxFileRouteUsesExternalRuntimeWithoutBackend(t *testing.T) {
 		"content_base64": "aGVsbG8="
 	}`))
 	context.Request.Header.Set("Content-Type", "application/json")
-	context.Request.Header.Set("Authorization", "Bearer file-secret-for-tests")
+	signFileRequest(t, context.Request, time.Now())
 
 	handler.sandboxFiles(context)
 
@@ -245,7 +245,7 @@ func TestSandboxFileRouteUsesExternalRuntimeWithoutBackend(t *testing.T) {
 
 func TestSandboxFileReadDelegatesCompleteOnDemandUseCase(t *testing.T) {
 	runtime := &retiringSandboxRuntime{}
-	handler := &Handler{secrets: Secrets{File: "file-secret-for-tests"}, logger: slog.Default(), sandboxRuntime: runtime}
+	handler := &Handler{secrets: Secrets{File: testFileSecret}, logger: slog.Default(), sandboxRuntime: runtime}
 	recorder := httptest.NewRecorder()
 	requestContext := &reqctx{Writer: recorder}
 	requestContext.Request = httptest.NewRequest(
@@ -253,7 +253,7 @@ func TestSandboxFileReadDelegatesCompleteOnDemandUseCase(t *testing.T) {
 		"/sandbox/files?workspace_id=workspace-1&task_id=task-1&path=input.txt",
 		nil,
 	)
-	requestContext.Request.Header.Set("Authorization", "Bearer file-secret-for-tests")
+	signFileRequest(t, requestContext.Request, time.Now())
 
 	handler.sandboxFiles(requestContext)
 
@@ -270,13 +270,13 @@ func TestSandboxFileContentRouteStreamsBeyondInlineLimit(t *testing.T) {
 	content := bytes.Repeat([]byte("q"), 16*1024*1024+1)
 	digest := sha256.Sum256(content)
 	runtime := &retiringSandboxRuntime{}
-	handler := &Handler{secrets: Secrets{File: "file-secret-for-tests"}, logger: slog.Default(), sandboxRuntime: runtime, sandboxPolicy: SandboxPolicy{MaxFileBytes: int64(len(content))}}
+	handler := &Handler{secrets: Secrets{File: testFileSecret}, logger: slog.Default(), sandboxRuntime: runtime, sandboxPolicy: SandboxPolicy{MaxFileBytes: int64(len(content))}}
 	recorder := httptest.NewRecorder()
 	context := &reqctx{Writer: recorder}
 	requestURL := "/sandbox/file-content?workspace_id=workspace-1&task_id=task-1&path=large.bin&mode=600&size=" + strconv.Itoa(len(content)) + "&sha256=" + hex.EncodeToString(digest[:])
 	context.Request = httptest.NewRequest(http.MethodPut, requestURL, bytes.NewReader(content))
 	context.Request.Header.Set("Content-Type", "application/octet-stream")
-	context.Request.Header.Set("Authorization", "Bearer file-secret-for-tests")
+	signFileRequest(t, context.Request, time.Now())
 
 	handler.sandboxFileContent(context)
 	if recorder.Code != http.StatusOK {
@@ -289,7 +289,7 @@ func TestSandboxFileContentRouteStreamsBeyondInlineLimit(t *testing.T) {
 
 func TestSandboxFileRouteRejectsMissingBearerBeforeBackendAccess(t *testing.T) {
 	runtime := &retiringSandboxRuntime{}
-	handler := &Handler{secrets: Secrets{File: "file-secret-for-tests"}, logger: slog.Default(), sandboxRuntime: runtime}
+	handler := &Handler{secrets: Secrets{File: testFileSecret}, logger: slog.Default(), sandboxRuntime: runtime}
 	recorder := httptest.NewRecorder()
 	context := &reqctx{Writer: recorder}
 	context.Request = httptest.NewRequest(http.MethodPut, "/sandbox/files", strings.NewReader(`{
@@ -311,22 +311,27 @@ func TestSandboxFileRouteRejectsMissingBearerBeforeBackendAccess(t *testing.T) {
 }
 
 func TestSandboxArtifactRoutesRequireFileBearer(t *testing.T) {
-	handler := &Handler{secrets: Secrets{File: "file-secret-for-tests"}, logger: slog.Default()}
+	handler := &Handler{secrets: Secrets{File: testFileSecret}, logger: slog.Default()}
 
 	for _, test := range []struct {
 		name          string
 		authorization string
+		signed        bool
 		wantStatus    int
 	}{
 		{name: "missing", wantStatus: http.StatusUnauthorized},
 		{name: "wrong", authorization: "Bearer wrong", wantStatus: http.StatusUnauthorized},
-		{name: "valid", authorization: "Bearer file-secret-for-tests", wantStatus: http.StatusServiceUnavailable},
+		{name: "the static secret", authorization: "Bearer " + testFileSecret, wantStatus: http.StatusUnauthorized},
+		{name: "signed", signed: true, wantStatus: http.StatusServiceUnavailable},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
 			context := &reqctx{Writer: recorder}
 			context.Request = httptest.NewRequest(http.MethodGet, "/sandbox/artifacts?workspace_id=workspace-1&task_id=task-1", nil)
 			context.Request.Header.Set("Authorization", test.authorization)
+			if test.signed {
+				signFileRequest(t, context.Request, time.Now())
+			}
 
 			handler.sandboxArtifactsCollection(context)
 
@@ -340,7 +345,7 @@ func TestSandboxArtifactRoutesRequireFileBearer(t *testing.T) {
 func TestSandboxArtifactPublicationUsesWorkspaceReadUseCase(t *testing.T) {
 	runtime := &retiringSandboxRuntime{streamBody: []byte("published artifact")}
 	store := &recordingArtifactStore{}
-	handler := &Handler{secrets: Secrets{File: "file-secret-for-tests"}, logger: slog.Default(), sandboxRuntime: runtime, sandboxArtifacts: store}
+	handler := &Handler{secrets: Secrets{File: testFileSecret}, logger: slog.Default(), sandboxRuntime: runtime, sandboxArtifacts: store}
 	recorder := httptest.NewRecorder()
 	requestContext := &reqctx{Writer: recorder}
 	requestContext.Request = httptest.NewRequest(
@@ -349,7 +354,7 @@ func TestSandboxArtifactPublicationUsesWorkspaceReadUseCase(t *testing.T) {
 		strings.NewReader(`{"workspace_id":"workspace-1","task_id":"task-1","path":"result.txt","content_type":"text/plain"}`),
 	)
 	requestContext.Request.Header.Set("Content-Type", "application/json")
-	requestContext.Request.Header.Set("Authorization", "Bearer file-secret-for-tests")
+	signFileRequest(t, requestContext.Request, time.Now())
 
 	handler.sandboxArtifactsCollection(requestContext)
 
@@ -368,13 +373,13 @@ func TestSandboxArtifactPublicationUsesWorkspaceReadUseCase(t *testing.T) {
 func TestSandboxArtifactUploadPublishesTheBodyWithoutASandbox(t *testing.T) {
 	runtime := &retiringSandboxRuntime{}
 	store := &recordingArtifactStore{}
-	handler := &Handler{secrets: Secrets{File: "file-secret-for-tests"}, logger: slog.Default(), sandboxRuntime: runtime, sandboxArtifacts: store}
+	handler := &Handler{secrets: Secrets{File: testFileSecret}, logger: slog.Default(), sandboxRuntime: runtime, sandboxArtifacts: store}
 	recorder := httptest.NewRecorder()
 	requestContext := &reqctx{Writer: recorder}
 	requestContext.Request = httptest.NewRequest(http.MethodPut,
 		"/sandbox/artifacts?workspace_id=workspace-1&task_id=task-1&path=outputs%2Flogo.png", strings.NewReader("png bytes"))
 	requestContext.Request.Header.Set("Content-Type", "image/png")
-	requestContext.Request.Header.Set("Authorization", "Bearer file-secret-for-tests")
+	signFileRequest(t, requestContext.Request, time.Now())
 
 	handler.sandboxArtifactsCollection(requestContext)
 
@@ -389,17 +394,17 @@ func TestSandboxArtifactUploadPublishesTheBodyWithoutASandbox(t *testing.T) {
 		t.Fatalf("published %q, its Content-Type taken as a declaration or not: %s", store.published, recorder.Body.String())
 	}
 
-	for _, target := range []string{
-		"/sandbox/artifacts?task_id=task-1&path=a.png",
-		"/sandbox/artifacts?workspace_id=workspace-1&path=a.png",
-		"/sandbox/artifacts?workspace_id=workspace-1&task_id=task-1",
+	for target, want := range map[string]int{
+		"/sandbox/artifacts?task_id=task-1&path=a.png":               http.StatusUnauthorized,
+		"/sandbox/artifacts?workspace_id=workspace-1&path=a.png":     http.StatusUnauthorized,
+		"/sandbox/artifacts?workspace_id=workspace-1&task_id=task-1": http.StatusBadRequest,
 	} {
 		recorder := httptest.NewRecorder()
 		requestContext := &reqctx{Writer: recorder, Request: httptest.NewRequest(http.MethodPut, target, strings.NewReader("x"))}
-		requestContext.Request.Header.Set("Authorization", "Bearer file-secret-for-tests")
+		signFileRequest(t, requestContext.Request, time.Now())
 		handler.sandboxArtifactsCollection(requestContext)
-		if recorder.Code != http.StatusBadRequest {
-			t.Errorf("%s: status = %d, want 400", target, recorder.Code)
+		if recorder.Code != want {
+			t.Errorf("%s: status = %d, want %d", target, recorder.Code, want)
 		}
 	}
 }
@@ -416,7 +421,7 @@ func TestSandboxArtifactDownloadVerifiesBeforeCommittingResponse(t *testing.T) {
 			err:    errors.New("artifact checksum verification failed"),
 		},
 	}
-	handler := &Handler{secrets: Secrets{File: "file-secret-for-tests"}, logger: slog.Default(), sandboxArtifacts: store}
+	handler := &Handler{secrets: Secrets{File: testFileSecret}, logger: slog.Default(), sandboxArtifacts: store}
 	recorder := httptest.NewRecorder()
 	requestContext := &reqctx{Writer: recorder}
 	requestContext.Request = httptest.NewRequest(
@@ -425,7 +430,7 @@ func TestSandboxArtifactDownloadVerifiesBeforeCommittingResponse(t *testing.T) {
 		nil,
 	)
 	requestContext.Request.SetPathValue("id", store.artifact.ID)
-	requestContext.Request.Header.Set("Authorization", "Bearer file-secret-for-tests")
+	signFileRequest(t, requestContext.Request, time.Now())
 
 	handler.getSandboxArtifact(requestContext)
 

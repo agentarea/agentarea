@@ -2,29 +2,37 @@ package httpapi
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxruntime"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 )
 
 // sandboxFiles proxies the sandbox file API to the executor data plane. The file
 // tool writes here so its files land on the same filesystem bash executes in,
-// instead of the S3 task workspace bash cannot see. The control plane signs the
-// ScopeFiles token; the activation secret never reaches the worker.
+// instead of the S3 task workspace bash cannot see.
 func (h *Handler) sandboxFiles(c *reqctx) {
-	if !h.requireSandboxFileAuthorization(c) {
-		return
-	}
 	switch c.Request.Method {
 	case http.MethodPut:
-		var req warmpool.FilePutRequest
-		if err := c.ShouldBindJSON(&req); err != nil {
+		body, err := io.ReadAll(c.Request.Body)
+		if err != nil {
 			c.JSON(http.StatusBadRequest, jsonObject{"error": "invalid_request", "message": err.Error()})
+			return
+		}
+		var req warmpool.FilePutRequest
+		if err := json.Unmarshal(body, &req); err != nil {
+			c.JSON(http.StatusBadRequest, jsonObject{"error": "invalid_request", "message": err.Error()})
+			return
+		}
+		if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeFilesWrite, req.WorkspaceID, req.TaskID, body) {
 			return
 		}
 		if req.WorkspaceID == "" || req.TaskID == "" {
@@ -43,6 +51,9 @@ func (h *Handler) sandboxFiles(c *reqctx) {
 		workspaceID := c.Query("workspace_id")
 		taskID := c.Query("task_id")
 		ensure := c.Query("ensure") != "false"
+		if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeFilesRead, workspaceID, taskID, nil) {
+			return
+		}
 		if workspaceID == "" || taskID == "" {
 			c.JSON(http.StatusBadRequest, jsonObject{"error": "invalid_request", "message": "workspace_id and task_id are required"})
 			return
@@ -101,7 +112,11 @@ func (h *Handler) sandboxFiles(c *reqctx) {
 // used by current clients for file bodies while the JSON endpoint remains only
 // as a bounded compatibility surface.
 func (h *Handler) sandboxFileContent(c *reqctx) {
-	if !h.requireSandboxFileAuthorization(c) {
+	scope := sandboxcontrolauth.ScopeFilesRead
+	if c.Request.Method == http.MethodPut {
+		scope = sandboxcontrolauth.ScopeFilesWrite
+	}
+	if !h.requireSandboxFileAuthorization(c, scope, c.Query("workspace_id"), c.Query("task_id"), nil) {
 		return
 	}
 	maxBytes := h.sandboxPolicy.MaxFileBytes
@@ -175,13 +190,22 @@ func (h *Handler) sandboxFileContent(c *reqctx) {
 	}
 }
 
-func (h *Handler) requireSandboxFileAuthorization(c *reqctx) bool {
-	if sandboxCleanupAuthorized(c.GetHeader("Authorization"), h.secrets.File) {
-		return true
+// requireSandboxFileAuthorization admits a token signed with the file secret
+// for this scope, workspace and task, over this request's method, query and
+// body (nil for a streamed body).
+func (h *Handler) requireSandboxFileAuthorization(c *reqctx, scope, workspaceID, taskID string, body []byte) bool {
+	token, err := sandboxcontrolauth.BearerToken(c.GetHeader("Authorization"))
+	if err == nil {
+		err = sandboxcontrolauth.Verify(token, []byte(h.secrets.File), scope,
+			sandboxcontrolauth.Identity{WorkspaceID: workspaceID, TaskID: taskID},
+			sandboxcontrolauth.RequestSHA256(c.Request.Method, c.Request.URL.Query(), body), time.Now().UTC())
 	}
-	c.JSON(http.StatusUnauthorized, jsonObject{
-		"error":   "unauthorized",
-		"message": "valid internal sandbox file bearer token is required",
-	})
-	return false
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, jsonObject{
+			"error":   "unauthorized",
+			"message": "valid task-scoped sandbox file authorization is required",
+		})
+		return false
+	}
+	return true
 }

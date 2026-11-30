@@ -241,7 +241,7 @@ which asks for sign-in, never a raw storage URL that would open for anyone the
 message is forwarded to. Another refusal is named in a short note. Files of an earlier turn are not sent again,
 and a turn sends at most ten. The event service reads the files through the
 sandbox manager, so it needs `AGENTAREA_SANDBOX_FILE_SECRET` as the worker
-does.
+does: the key that signs each file request for one task.
 
 **Delivery is a consumer group, not an inline call.** A run publishes its
 events once to `tasks.events` and does not know who reads them. The `delivery`

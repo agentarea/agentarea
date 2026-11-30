@@ -19,9 +19,10 @@ import (
 )
 
 type managerCall struct {
-	path  string
-	query url.Values
-	auth  string
+	method string
+	path   string
+	query  url.Values
+	auth   string
 }
 
 type fakeManager struct {
@@ -35,7 +36,7 @@ func newFakeManager(t *testing.T, h http.HandlerFunc) *fakeManager {
 	m := &fakeManager{}
 	m.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		m.mu.Lock()
-		m.calls = append(m.calls, managerCall{path: r.URL.Path, query: r.URL.Query(), auth: r.Header.Get("Authorization")})
+		m.calls = append(m.calls, managerCall{method: r.Method, path: r.URL.Path, query: r.URL.Query(), auth: r.Header.Get("Authorization")})
 		m.mu.Unlock()
 		h(w, r)
 	}))
@@ -109,7 +110,7 @@ func TestTaskArtifactsList(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := m.last(t)
-	if c.path != "/sandbox/artifacts" || c.auth != "Bearer "+fileKey {
+	if c.path != "/sandbox/artifacts" || !callAuthorized(c) {
 		t.Fatalf("call = %+v", c)
 	}
 	wantQuery(t, c.query, map[string]string{"workspace_id": wsID, "task_id": taskID})
@@ -221,7 +222,7 @@ func TestTaskArtifactDownload(t *testing.T) {
 		t.Fatalf("body = %q", body)
 	}
 	c := m.last(t)
-	if c.path != "/sandbox/artifacts/"+artID || c.auth != "Bearer "+fileKey {
+	if c.path != "/sandbox/artifacts/"+artID || !callAuthorized(c) {
 		t.Fatalf("call = %+v", c)
 	}
 	wantQuery(t, c.query, map[string]string{"workspace_id": wsID, "task_id": taskID})
@@ -276,7 +277,7 @@ func TestTaskArtifactPublish(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := m.last(t)
-	if c.path != "/sandbox/artifacts" || c.auth != "Bearer "+fileKey || got.method != http.MethodPut {
+	if c.path != "/sandbox/artifacts" || !callAuthorized(c) || got.method != http.MethodPut {
 		t.Fatalf("call = %+v %s", c, got.method)
 	}
 	wantQuery(t, c.query, map[string]string{"workspace_id": wsID, "task_id": taskID, "path": "outputs/logo.png"})
@@ -366,7 +367,7 @@ func TestTaskSandboxFileList(t *testing.T) {
 		t.Fatalf("paths = %v %v", paths, err)
 	}
 	c := m.last(t)
-	if c.path != "/sandbox/files" || c.auth != "Bearer "+fileKey {
+	if c.path != "/sandbox/files" || !callAuthorized(c) {
 		t.Fatalf("call = %+v", c)
 	}
 	wantQuery(t, c.query, map[string]string{"workspace_id": wsID, "task_id": taskID, "list": "outputs", "ensure": "false"})
