@@ -18995,7 +18995,22 @@
                     "budget.warning",
                     "budget.exceeded"
                   ],
-                  "type": "string"
+                  "type": "string",
+                  "x-enum-varnames": [
+                    "TaskWebhookEventTaskStarted",
+                    "TaskWebhookEventTaskCompleted",
+                    "TaskWebhookEventTaskFailed",
+                    "TaskWebhookEventTaskCancelled",
+                    "TaskWebhookEventDelegationStarted",
+                    "TaskWebhookEventDelegationCompleted",
+                    "TaskWebhookEventDelegationFailed",
+                    "TaskWebhookEventApprovalRequested",
+                    "TaskWebhookEventApprovalDecided",
+                    "TaskWebhookEventInputRequest",
+                    "TaskWebhookEventInputResponse",
+                    "TaskWebhookEventBudgetWarning",
+                    "TaskWebhookEventBudgetExceeded"
+                  ]
                 },
                 "minItems": 1,
                 "type": "array",

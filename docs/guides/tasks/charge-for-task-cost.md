@@ -52,7 +52,7 @@ follow, and `total_cost` can still grow by that call's cost on the task read).
       -H "Authorization: Bearer $AGENTAREA_API_KEY" \
       -H "Content-Type: application/json" \
       -d '{
-        "description": "Посчитай смету по плану",
+        "description": "Summarize the attached report",
         "end_user_id": "user-42",
         "metadata": {"chatId": "c-9"},
         "webhook": {"url": "https://app.example.com/agentarea/webhook", "secret": "'"$WEBHOOK_SECRET"'"}

@@ -79,49 +79,49 @@ func (e TaskProvenanceOriginType) Valid() bool {
 
 // Defines values for TaskWebhookEvents.
 const (
-	ApprovalDecided     TaskWebhookEvents = "approval.decided"
-	ApprovalRequested   TaskWebhookEvents = "approval.requested"
-	BudgetExceeded      TaskWebhookEvents = "budget.exceeded"
-	BudgetWarning       TaskWebhookEvents = "budget.warning"
-	DelegationCompleted TaskWebhookEvents = "delegation.completed"
-	DelegationFailed    TaskWebhookEvents = "delegation.failed"
-	DelegationStarted   TaskWebhookEvents = "delegation.started"
-	InputRequest        TaskWebhookEvents = "input.request"
-	InputResponse       TaskWebhookEvents = "input.response"
-	TaskCancelled       TaskWebhookEvents = "task.cancelled"
-	TaskCompleted       TaskWebhookEvents = "task.completed"
-	TaskFailed          TaskWebhookEvents = "task.failed"
-	TaskStarted         TaskWebhookEvents = "task.started"
+	TaskWebhookEventApprovalDecided     TaskWebhookEvents = "approval.decided"
+	TaskWebhookEventApprovalRequested   TaskWebhookEvents = "approval.requested"
+	TaskWebhookEventBudgetExceeded      TaskWebhookEvents = "budget.exceeded"
+	TaskWebhookEventBudgetWarning       TaskWebhookEvents = "budget.warning"
+	TaskWebhookEventDelegationCompleted TaskWebhookEvents = "delegation.completed"
+	TaskWebhookEventDelegationFailed    TaskWebhookEvents = "delegation.failed"
+	TaskWebhookEventDelegationStarted   TaskWebhookEvents = "delegation.started"
+	TaskWebhookEventInputRequest        TaskWebhookEvents = "input.request"
+	TaskWebhookEventInputResponse       TaskWebhookEvents = "input.response"
+	TaskWebhookEventTaskCancelled       TaskWebhookEvents = "task.cancelled"
+	TaskWebhookEventTaskCompleted       TaskWebhookEvents = "task.completed"
+	TaskWebhookEventTaskFailed          TaskWebhookEvents = "task.failed"
+	TaskWebhookEventTaskStarted         TaskWebhookEvents = "task.started"
 )
 
 // Valid indicates whether the value is a known member of the TaskWebhookEvents enum.
 func (e TaskWebhookEvents) Valid() bool {
 	switch e {
-	case ApprovalDecided:
+	case TaskWebhookEventApprovalDecided:
 		return true
-	case ApprovalRequested:
+	case TaskWebhookEventApprovalRequested:
 		return true
-	case BudgetExceeded:
+	case TaskWebhookEventBudgetExceeded:
 		return true
-	case BudgetWarning:
+	case TaskWebhookEventBudgetWarning:
 		return true
-	case DelegationCompleted:
+	case TaskWebhookEventDelegationCompleted:
 		return true
-	case DelegationFailed:
+	case TaskWebhookEventDelegationFailed:
 		return true
-	case DelegationStarted:
+	case TaskWebhookEventDelegationStarted:
 		return true
-	case InputRequest:
+	case TaskWebhookEventInputRequest:
 		return true
-	case InputResponse:
+	case TaskWebhookEventInputResponse:
 		return true
-	case TaskCancelled:
+	case TaskWebhookEventTaskCancelled:
 		return true
-	case TaskCompleted:
+	case TaskWebhookEventTaskCompleted:
 		return true
-	case TaskFailed:
+	case TaskWebhookEventTaskFailed:
 		return true
-	case TaskStarted:
+	case TaskWebhookEventTaskStarted:
 		return true
 	default:
 		return false
