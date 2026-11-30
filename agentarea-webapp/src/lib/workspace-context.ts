@@ -35,9 +35,19 @@ async function fetchWorkspaces(): Promise<Workspace[]> {
     cache: "no-store",
   });
   if (error || !data) {
-    throw new Error(`GET /v1/workspaces responded ${response?.status}`);
+    if (!response) {
+      throw new Error(`GET /v1/workspaces failed: ${transportFailure(error)}`);
+    }
+    throw new Error(`GET /v1/workspaces responded ${response.status}`);
   }
   return data;
+}
+
+/** Why a request got no response at all: the fetch error and its cause (connection refused, timeout). */
+function transportFailure(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = error.cause instanceof Error ? error.cause.message : "";
+  return cause && cause !== error.message ? `${error.message}: ${cause}` : error.message;
 }
 
 /** The caller's workspaces; throws when the API cannot list them. */

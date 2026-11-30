@@ -538,7 +538,7 @@ func (f filesAPI) PlanUploads(ctx context.Context, ws scope.Workspace, actorUser
 }
 
 func (f filesAPI) List(ctx context.Context, ws scope.Workspace, prefix string) ([]api.FileInfo, error) {
-	objs, err := f.s.art.List(ctx, ws.ID(), prefix, 1000, nil)
+	objs, err := f.s.art.List(ctx, ws.ID(), prefix, MaxListedFiles, nil)
 	if err != nil {
 		return nil, apiErr(err)
 	}

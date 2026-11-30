@@ -16,7 +16,8 @@ type Files interface {
 	// (workspace_writes.py plan_uploads): per entry unchanged, a presigned
 	// upload, or an error; one entry's failure never fails the call.
 	PlanUploads(ctx context.Context, ws scope.Workspace, actorUserID string, entries []UploadEntry) ([]PlannedUpload, error)
-	// List is every object under prefix, directory markers included.
+	// List is the objects under prefix, directory markers included, at most
+	// 10,000 of them (service.MaxListedFiles).
 	List(ctx context.Context, ws scope.Workspace, prefix string) ([]FileInfo, error)
 	// Get reads a whole object: ErrFileNotFound or ErrInvalidPath when it cannot.
 	Get(ctx context.Context, ws scope.Workspace, path string) (File, error)

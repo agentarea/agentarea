@@ -649,7 +649,8 @@ func (r *agentRun) recallHistory(ctx workflow.Context, c ToolCall) error {
 		return nil
 	}
 	if len(res.Events) == 0 {
-		r.toolMessage(c, "No events found for this task.")
+		r.toolMessage(c, "No stored events match. This is not an error: the current conversation "+
+			"is already in your context, so answer from it.")
 		return nil
 	}
 	parts := []string{res.Summary, ""}

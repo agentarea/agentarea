@@ -498,3 +498,23 @@ func TestTaskMergesTheCallersRequests(t *testing.T) {
 		t.Fatalf("True equals 1 but is no int: %v", err)
 	}
 }
+
+// A rule stored before a check existed is not refused for what a PATCH leaves alone: switching it
+// off goes through; a PATCH that brings a problem of its own is still refused.
+func TestUpdateRuleRefusesOnlyWhatThePatchBrings(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	legacy := wsRule(f.ws, "tool:*", "deny", obj())
+	legacy.ID = uuid.NewString()
+	f.rules.rows = append(f.rules.rows, legacy)
+	id := uuid.MustParse(legacy.ID)
+	off := false
+	got, err := f.sv.UpdateRule(ctx, f.caller, id, func(x domain.Rule) domain.Rule { x.Enabled = off; return x }, RulePatch{Enabled: &off})
+	if err != nil || got.Enabled {
+		t.Fatalf("disabling a legacy rule: %+v %v", got, err)
+	}
+	grp := "group"
+	if _, err := f.sv.UpdateRule(ctx, f.caller, id, func(x domain.Rule) domain.Rule { x.SubjectType = grp; return x }, RulePatch{SubjectType: &grp}); !errors.Is(err, domain.ErrNotEnforceable) {
+		t.Fatalf("a patch with a problem of its own accepted: %v", err)
+	}
+}
