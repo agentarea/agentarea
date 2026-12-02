@@ -75,6 +75,8 @@ type RunPolicies interface {
 	// Task is start_run's and create_task_with_policy's policy half for a run
 	// a caller starts: the resolved policy and the governance_snapshot metadata.
 	Task(ctx context.Context, p RunPrincipal, req TaskRequest) (Policy, Snapshot, error)
+	// TaskQuotas is checked where a delegated task starts.
+	TaskQuotas
 }
 
 // TaskRequest is what a caller asked of a run's policy: its task policy, the

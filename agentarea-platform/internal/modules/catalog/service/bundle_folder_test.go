@@ -374,3 +374,28 @@ func TestLoadTeamFolderExistingConnections(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestAnAgentsTaskLimitIsACapOnItsTasks(t *testing.T) {
+	files := with(teamFiles(), "agents/researcher.md", "---\nname: researcher\n"+
+		"limits:\n  tasks: {per: billingUserId, plan: plan, max: {basic: 3, pro: 10}}\n---\nYou research.\n")
+	b, _, err := LoadBundleFolder(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got *BundlePolicy
+	for i, p := range b.Policies {
+		if p.Key == "researcher-tasks-limit" {
+			got = &b.Policies[i]
+		}
+	}
+	if got == nil || got.Subject != "researcher" || got.Target != "tasks" || got.Effect != "cap" || got.BillingCurrency != nil {
+		t.Fatalf("policy %+v", got)
+	}
+	if per, _ := wirejson.Object(got.Params).Get("per"); per != "billingUserId" {
+		t.Fatalf("params %+v", got.Params)
+	}
+	if _, _, err := LoadBundleFolder(with(teamFiles(), "agents/researcher.md", "---\nname: researcher\nlimits: {tasks: 3}\n---\nx\n")); err == nil ||
+		!strings.Contains(err.Error(), "limits.tasks must be a mapping") {
+		t.Fatalf("a bare number: %v", err)
+	}
+}

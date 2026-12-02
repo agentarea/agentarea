@@ -118,6 +118,10 @@ func (f *taskPolicies) Task(_ context.Context, _ governanceapi.RunPrincipal, req
 	return governanceapi.Policy{}, governanceapi.Snapshot{Revision: 1, ResolvedAt: fixedNow()}, nil
 }
 
+func (f *taskPolicies) TaskQuotas(context.Context, scope.Workspace, string) ([]governanceapi.TaskQuota, error) {
+	return nil, nil
+}
+
 type fakeLauncher struct {
 	fail     error
 	launched []store.StoredTask

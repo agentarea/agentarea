@@ -210,3 +210,43 @@ func TestFetchSeenLinksOnlyIsAnOptInSafetyRule(t *testing.T) {
 		t.Fatalf("a lower layer turned the opt-in off: %v", err)
 	}
 }
+
+func TestATaskLimitIsACapOnTheTasksOfOneAgent(t *testing.T) {
+	agentRule := func(params ...wirejson.Member) Rule {
+		r := mkRule("tasks", "cap", params...)
+		r.SubjectType, r.SubjectID = "agent", "a1"
+		return r
+	}
+	byPlan := wirejson.Object{param("basic", json.Number("3")), param("pro", json.Number("10"))}
+	ok := agentRule(param("per", "billingUserId"), param("plan", "plan"), param("max", byPlan), param("message", "Лимит смет исчерпан."))
+	if err := AssertEnforceable(ok); err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	q, err := TaskQuotaOf("r1", ok.Params)
+	if err != nil || q.Per != "billingUserId" || q.Period != "month" || q.ByPlan["pro"] != 10 {
+		t.Fatalf("%+v %v", q, err)
+	}
+	if owner, max, problem := q.Allowance(map[string]any{"billingUserId": "u1", "plan": "pro"}); owner != "u1" || max != 10 || problem != "" {
+		t.Fatalf("allowance %q %d %q", owner, max, problem)
+	}
+	if _, _, problem := q.Allowance(map[string]any{"plan": "pro"}); problem == "" {
+		t.Fatal("a task without the key the limit counts by is allowed")
+	}
+	if _, err := RulesToDocument([]Rule{ok}, slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatalf("a task limit breaks the run's policy: %v", err)
+	}
+	bad := map[string]Rule{
+		"bind it to an agent":  mkRule("tasks", "cap", param("per", "u"), param("max", json.Number("1"))),
+		"per is required":      agentRule(param("max", json.Number("1"))),
+		"max is required":      agentRule(param("per", "u")),
+		"greater than 0":       agentRule(param("per", "u"), param("max", json.Number("0"))),
+		"needs plan":           agentRule(param("per", "u"), param("max", byPlan)),
+		"month or forever":     agentRule(param("per", "u"), param("max", json.Number("1")), param("period", "week")),
+		"unknown field window": agentRule(param("per", "u"), param("max", json.Number("1")), param("window", "x")),
+	}
+	for want, r := range bad {
+		if err := AssertEnforceable(r); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+}

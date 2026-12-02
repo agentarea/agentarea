@@ -131,7 +131,7 @@ change the object; changing its `name` does — see
     | `skills`, `mcp` | Keys of skills and MCP servers of this bundle the agent uses |
     | `openapi` | Keys of OpenAPI connections of this bundle the agent calls |
     | `delegates` | Keys of agents of this bundle this agent may hand work to |
-    | `limits` | `monthly_<cur>` and `run_<cur>`: the agent's monthly spend cap and the budget of one run |
+    | `limits` | `monthly_<cur>` and `run_<cur>`: the agent's monthly spend cap and the budget of one run. `tasks`: how many times other agents may delegate to it, counted per value of a task metadata key (below) |
     | `builtin_tools` | `ask_human_form: false` switches off the built-in form tool |
 
     Skills, MCP servers, OpenAPI connections and delegates are listed on each
@@ -295,7 +295,25 @@ change the object; changing its `name` does — see
     policy's marked `(workspace)`.
 
     An agent's `limits` and `builtin_tools` install policies too, keyed
-    `<agent>-monthly-cap`, `<agent>-run-cap` and `<agent>-no-ask-human-form`.
+    `<agent>-monthly-cap`, `<agent>-run-cap`, `<agent>-tasks-limit` and
+    `<agent>-no-ask-human-form`.
+
+    `limits.tasks` caps the delegations to the agent. A delegation counts
+    when the agent's task starts, against the value the parent task's
+    metadata (the `metadata` an API caller sets on the task) has for `per`.
+    A delegation past the cap does not start, and the delegating agent reads
+    `message`. A task whose metadata lacks `per`, or `plan` when `max` is by
+    plan, does not start either:
+
+    ```yaml
+    limits:
+      tasks:
+        per: billingUserId        # the metadata key a count belongs to
+        period: month             # month (calendar, UTC) or forever
+        plan: plan                # the metadata key naming the plan
+        max: {free: 1, basic: 3, pro: 10}   # or one number, without plan
+        message: The estimates of this plan are used up.
+    ```
   </Step>
 
   <Step title="Add schedules and channels">

@@ -159,7 +159,14 @@ func (f fakeAgents) Definition(_ context.Context, _ scope.Workspace, id string) 
 	return a, nil
 }
 
-type fakePolicies struct{ governanceapi.RunPolicies }
+type fakePolicies struct {
+	governanceapi.RunPolicies
+	quotas []governanceapi.TaskQuota
+}
+
+func (f fakePolicies) TaskQuotas(context.Context, scope.Workspace, string) ([]governanceapi.TaskQuota, error) {
+	return f.quotas, nil
+}
 
 func (fakePolicies) Delegation(_ context.Context, _ governanceapi.RunPrincipal, req governanceapi.DelegationRequest) (governanceapi.Policy, governanceapi.Snapshot, error) {
 	b := req.RunBudget
@@ -255,6 +262,65 @@ func TestASubtaskActsForTheParentsEndUserWithoutItsWebhook(t *testing.T) {
 	}
 	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND task_metadata->'task_webhook' IS NULL`, out.TaskID); n != 1 {
 		t.Fatal("the subtask carries the parent's webhook")
+	}
+}
+
+func TestADelegationPastItsTaskLimitDoesNotStart(t *testing.T) {
+	d := openDB(t)
+	p, parent := seed(t, d)
+	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
+	setMeta := func(meta string) {
+		t.Helper()
+		if err := d.Write(context.Background(), ws, func(ctx context.Context, s db.Session) error {
+			_, err := s.Q().Exec(ctx, `UPDATE tasks SET task_metadata = $2::jsonb WHERE id = $1`, parent, meta)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	child := uuid.NewString()
+	quota := governanceapi.TaskQuota{RuleID: uuid.NewString(), Per: "billingUserId", Period: "month", Plan: "plan",
+		ByPlan: map[string]int64{"basic": 2}, Message: "Лимит смет исчерпан."}
+	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{quotas: []governanceapi.TaskQuota{quota}}, Log: quiet(), Audit: &fakeAudit{},
+		Agents: fakeAgents{child: {Name: "estimator", ModelID: "m1"}}})
+	start := func(exec string) DelegationOutput {
+		t.Helper()
+		out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child,
+			TargetAgentName: "estimator", RunBudget: dec("1"), ExecutionID: exec})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	setMeta(`{"app_metadata": {"chatId": "c1"}}`)
+	if out := start("e0"); out.Status != "failed" || !strings.Contains(out.Error, "billingUserId") {
+		t.Fatalf("a start without the key the limit counts by: %+v", out)
+	}
+	setMeta(`{"app_metadata": {"billingUserId": "u1", "plan": "basic"}}`)
+	if out := start("e1"); out.Status != "created" {
+		t.Fatalf("first start %+v", out)
+	}
+	if out := start("e1"); out.Status != "created" {
+		t.Fatalf("a retried start %+v", out)
+	}
+	if out := start("e2"); out.Status != "created" {
+		t.Fatalf("second start %+v", out)
+	}
+	out := start("e3")
+	if out.Status != "failed" || out.Error != "Лимит смет исчерпан." {
+		t.Fatalf("a start past the limit %+v", out)
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM task_quota_uses WHERE rule_id = $1 AND owner = 'u1'`, quota.RuleID); n != 2 {
+		t.Fatalf("%d starts counted, want 2", n)
+	}
+	setMeta(`{"app_metadata": {"billingUserId": "u2", "plan": "basic"}}`)
+	if out := start("e4"); out.Status != "created" {
+		t.Fatalf("another owner's start %+v", out)
+	}
+	setMeta(`{"app_metadata": {"billingUserId": "u3", "plan": "gold"}}`)
+	if out := start("e5"); out.Status != "failed" || !strings.Contains(out.Error, "gold") {
+		t.Fatalf("a plan the limit does not know %+v", out)
 	}
 }
 
