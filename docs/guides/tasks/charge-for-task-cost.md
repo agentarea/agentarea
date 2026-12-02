@@ -148,10 +148,15 @@ covers this body.
 
 What to rely on:
 
-- **Charge on `delegation.completed`**, where `data.success` and
-  `data.child_cost` (USD the child task spent) are final.
-  `delegation.started` is sent before the child task exists and can be followed
-  by `delegation.failed` instead.
+- **Charge what a delegation cost on `delegation.completed`**, where
+  `data.success` and `data.child_cost` (USD the child task spent) are final.
+- **Charge a delegation as a unit on `delegation.started`** when the person
+  pays for the work being started, whatever its outcome. It is sent before the
+  child task exists and can be followed by `delegation.failed` instead.
+- **A continued subtask is not a new one.** A delegating agent may go on with a
+  subtask it started earlier (its answer to the subtask's question, a
+  correction): that `delegation.started` has `data.continued: true` and the
+  subtask's `data.child_task_id`. Do not charge it as another unit.
 - **At least once.** `event_id` (also `X-AgentArea-Delivery`) is the same on
   every retry and replay of an event: make the charge idempotent on it.
 - **No order.** An event whose delivery failed is retried while later ones go

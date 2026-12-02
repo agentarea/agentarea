@@ -130,7 +130,7 @@ change the object; changing its `name` does — see
     | `toolsets` | Built-in toolsets, such as `agentarea/shell`. An entry is a name, or a mapping of `name` and the toolset's settings |
     | `skills`, `mcp` | Keys of skills and MCP servers of this bundle the agent uses |
     | `openapi` | Keys of OpenAPI connections of this bundle the agent calls |
-    | `delegates` | Keys of agents of this bundle this agent may hand work to |
+    | `delegates` | Keys of agents of this bundle this agent may hand work to. A delegate's result gives its `task_id`; passing it back continues that task instead of starting a new one |
     | `limits` | `monthly_<cur>` and `run_<cur>`: the agent's monthly spend cap and the budget of one run. `tasks`: how many times other agents may delegate to it, counted per value of a task metadata key (below) |
     | `builtin_tools` | `ask_human_form: false` switches off the built-in form tool |
 

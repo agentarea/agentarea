@@ -41,6 +41,7 @@ type fakeRun struct {
 	toolCalls []ToolCallRequest
 	tool      func(ToolCallRequest) (ToolCallResult, error)
 	created   []CreateDelegationTaskRequest
+	continued []ContinueDelegationTaskRequest
 	// files is each task's store when a test keeps one: validation then finds only what is there.
 	files     map[string]map[string]bool
 	validated []ArtifactValidationRequest
@@ -200,6 +201,14 @@ func (f *fakeRun) createDelegation(_ context.Context, req CreateDelegationTaskRe
 	return CreateDelegationTaskResult{Status: "created", TaskID: childTask, Policy: testPolicy(), RunnerClientID: f.client}, nil
 }
 
+func (f *fakeRun) continueDelegation(_ context.Context, req ContinueDelegationTaskRequest) (ContinueDelegationTaskResult, error) {
+	f.mu.Lock()
+	f.continued = append(f.continued, req)
+	f.mu.Unlock()
+	return ContinueDelegationTaskResult{Created: CreateDelegationTaskResult{Status: "created", TaskID: req.ChildTaskID, Policy: testPolicy()},
+		Resume: RunResume{Snapshot: ResumeSnapshot{NextSeq: 4, CurrentIteration: 1}}}, nil
+}
+
 func (f *fakeRun) delegatedSpend(_ context.Context, _ DelegatedSpendRequest) (DelegatedSpendResult, error) {
 	return DelegatedSpendResult{Spent: money.MustParse("0.02")}, nil
 }
@@ -265,6 +274,7 @@ func newEnv(t *testing.T, f *fakeRun) *testsuite.TestWorkflowEnvironment {
 		api.ActivityExecuteTool: f.executeTool, api.ActivityValidateArtifacts: f.validate,
 		api.ActivityCheckMonthlySpendCap: f.spendCap, api.ActivityCompactMessages: f.compact,
 		api.ActivityCreateDelegationTask: f.createDelegation, api.ActivityDelegatedTaskSpend: f.delegatedSpend,
+		api.ActivityContinueDelegationTask:   f.continueDelegation,
 		api.ActivityUpdateGovernanceSnapshot: f.updateSnapshot,
 		api.ActivityGetRemoteTask:            f.getRemoteTask, api.ActivityCancelRemoteTask: f.cancelRemoteTask,
 	} {
@@ -615,6 +625,37 @@ func TestDelegationRunsTheOtherAgentAsAChild(t *testing.T) {
 	}
 	if st := f.lastStatus(childTask); st.Status != StatusCompleted || st.Resume != nil {
 		t.Fatalf("child status = %+v", st)
+	}
+}
+
+func TestADelegationWithATaskIDContinuesThatSubtask(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.Tools = append(f.cfg.Tools, api.ToolDefinition{Name: "delegate_to_helper", Parameters: map[string]any{"type": "object"}})
+	f.cfg.Delegates = map[string]api.Delegate{"delegate_to_helper": {AgentID: "agent-2", AgentName: "helper"}}
+	f.llm[parentTask] = turns(
+		calls(ToolCall{ID: "call-1", Name: "delegate_to_helper", Arguments: `{"message": "Санузел 4 м², плитка до потолка", "task_id": "` + childTask + `"}`}),
+		calls(complete("call-2", "done")),
+	)
+	f.llm[childTask] = turns(text("пересчитал"))
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success {
+		t.Fatalf("result = %+v", res)
+	}
+	if len(f.created) != 0 || len(f.continued) != 1 || f.continued[0].ChildTaskID != childTask || f.continued[0].ParentTaskID != parentTask {
+		t.Fatalf("created %+v, continued %+v", f.created, f.continued)
+	}
+	started := f.eventData(parentTask, domain.EventDelegationStarted)
+	if len(started) != 1 || started[0]["continued"] != true || started[0]["child_task_id"] != childTask {
+		t.Fatalf("delegation.started = %+v", started)
+	}
+	heard := false
+	for _, m := range f.messages(childTask, "user") {
+		heard = heard || strings.Contains(m.Content, "плитка до потолка")
+	}
+	if !heard {
+		t.Fatalf("the continued subtask did not get the message: %+v", f.messages(childTask, "user"))
 	}
 }
 

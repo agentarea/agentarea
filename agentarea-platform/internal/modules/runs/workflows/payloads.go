@@ -401,6 +401,23 @@ type CreateDelegationTaskResult struct {
 	RunnerClientID string     `json:"runner_client_id,omitempty"`
 }
 
+// ContinueDelegationTaskRequest asks to continue ChildTaskID, a closed child of the run.
+type ContinueDelegationTaskRequest struct {
+	Principal       Principal      `json:"principal"`
+	ParentTaskID    string         `json:"parent_task_id"`
+	ChildTaskID     string         `json:"child_task_id"`
+	TargetAgentID   string         `json:"target_agent_id"`
+	TargetAgentName string         `json:"target_agent_name"`
+	ParentPolicy    api.Policy     `json:"parent_policy"`
+	RunBudget       *money.Decimal `json:"run_budget"`
+}
+
+// ContinueDelegationTaskResult is Created as for a new child, and where its conversation resumes.
+type ContinueDelegationTaskResult struct {
+	Created CreateDelegationTaskResult `json:"created"`
+	Resume  RunResume                  `json:"resume"`
+}
+
 type ArtifactValidationRequest struct {
 	Principal     Principal `json:"principal"`
 	TaskID        string    `json:"task_id"`

@@ -52,6 +52,7 @@ func (a *Activities) byName() map[string]any {
 		api.ActivityRecord:                   a.Record,
 		api.ActivityActivateSkill:            a.ActivateSkill,
 		api.ActivityCreateDelegationTask:     a.CreateDelegationTask,
+		api.ActivityContinueDelegationTask:   a.ContinueDelegationTask,
 		api.ActivityRunRunnerTurn:            a.RunRunnerTurn,
 		api.ActivityCallLLM:                  a.CallLLM,
 		api.ActivityCompactMessages:          a.CompactMessages,
@@ -294,6 +295,23 @@ func (a *Activities) CreateDelegationTask(ctx context.Context, req CreateDelegat
 		WorkspaceTaskID: req.WorkspaceTaskID,
 	})
 	return CreateDelegationTaskResult(out), err
+}
+
+// ContinueDelegationTask reopens a closed child task of the run for a new run.
+func (a *Activities) ContinueDelegationTask(ctx context.Context, req ContinueDelegationTaskRequest) (ContinueDelegationTaskResult, error) {
+	out, err := a.svc.ContinueDelegationTask(ctx, principal(req.Principal), service.ContinueInput{
+		ParentTaskID: req.ParentTaskID, ChildTaskID: req.ChildTaskID, TargetAgentID: req.TargetAgentID, TargetAgentName: req.TargetAgentName,
+		ParentPolicy: req.ParentPolicy, RunBudget: req.RunBudget,
+	})
+	if err != nil {
+		return ContinueDelegationTaskResult{}, err
+	}
+	r := out.Resume
+	return ContinueDelegationTaskResult{Created: CreateDelegationTaskResult(out.DelegationOutput), Resume: RunResume{
+		Snapshot: ResumeSnapshot{NextSeq: r.NextSeq, CurrentIteration: r.CurrentIteration, ToolCallsUsed: r.ToolCallsUsed,
+			TokensUsed: r.TokensUsed, LastPromptTokens: r.LastPromptTokens},
+		TotalCost: r.TotalCost, OwnCost: r.OwnCost, LLMCost: r.LLMCost, SystemPromptMissing: r.SystemPromptMissing,
+	}}, nil
 }
 
 // RunRunnerTurn is run_runner_turn_activity: each update the runner sends is signalled to the run.

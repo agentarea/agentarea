@@ -34,6 +34,9 @@ type RunResume struct {
 	LLMCost             money.Decimal  `json:"llm_cost"`
 	SystemPromptMissing bool           `json:"system_prompt_missing"`
 	Retry               bool           `json:"retry"`
+	// Message reopens the conversation: a delegating agent's next message to its child.
+	Message string            `json:"message,omitempty"`
+	Sender  map[string]string `json:"sender,omitempty"`
 }
 
 // AgentRunResult is the workflow's result (AgentExecutionResult).

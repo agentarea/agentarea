@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -209,6 +210,12 @@ func intField(o wirejson.Object, key string) int64 {
 // conversationResume is _conversation_resume: the stored snapshot when the
 // log still ends where it does, else one rebuilt from the log.
 func (s *Surface) conversationResume(ctx context.Context, ws scope.Workspace, t Task) (ResumeSpec, error) {
+	return conversationResume(ctx, s.d.DB, s.d.Log, s.d.Currency(), ws, t)
+}
+
+// conversationResume is where a closed task's conversation continues: its log's
+// end and counters, the log rebuilt first when it lacks the task's opening or answer.
+func conversationResume(ctx context.Context, database db.Database, log *slog.Logger, currency string, ws scope.Workspace, t Task) (ResumeSpec, error) {
 	var spec ResumeSpec
 	result, _ := t.Result.(wirejson.Object)
 	if v, _ := result.Get("total_cost"); truthy(v) {
@@ -219,11 +226,11 @@ func (s *Surface) conversationResume(ctx context.Context, ws scope.Workspace, t 
 			spec.OwnCost = &d
 		}
 	}
-	sess, release, err := s.d.DB.Read(ctx, ws)
+	sess, release, err := database.Read(ctx, ws)
 	if err != nil {
 		return spec, err
 	}
-	raw, err := store.Runs{}.SumSpendSince(ctx, sess, time.Unix(0, 0).UTC(), s.d.Currency(), store.SpendScope{TaskID: t.ID, Category: domain.CostModel})
+	raw, err := store.Runs{}.SumSpendSince(ctx, sess, time.Unix(0, 0).UTC(), currency, store.SpendScope{TaskID: t.ID, Category: domain.CostModel})
 	if err == nil {
 		spec.LLMCost, err = money.Parse(raw)
 	}
@@ -250,7 +257,7 @@ func (s *Surface) conversationResume(ctx context.Context, ws scope.Workspace, t 
 				spec.LastPromptTokens = intField(snap, "last_prompt_tokens")
 				return spec, nil
 			}
-			s.d.Log.WarnContext(ctx, "Task resume snapshot ends where its log does not; rebuilding", "task_id", t.ID, "next_seq", next)
+			log.WarnContext(ctx, "Task resume snapshot ends where its log does not; rebuilding", "task_id", t.ID, "next_seq", next)
 		}
 	}
 	var response string
@@ -259,7 +266,7 @@ func (s *Surface) conversationResume(ctx context.Context, ws scope.Workspace, t 
 	}
 	rebuilt := reconstruct(outline, t.Description, response)
 	if len(rebuilt.appended) > 0 {
-		if err := s.d.DB.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
+		if err := database.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
 			ref, err := store.Runs{}.Task(ctx, tx, t.ID)
 			if err != nil {
 				return err
