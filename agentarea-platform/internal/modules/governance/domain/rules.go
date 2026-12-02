@@ -48,7 +48,7 @@ func (r Rule) Known() bool {
 func targetKinds() []string {
 	return []string{
 		"tool", "mcp", "model", "skill", "collection", "spend", "service", "tokens",
-		"execution", "content", "registry", "registry_trust", "all",
+		"execution", "content", "registry", "registry_trust", TasksTarget, "all",
 	}
 }
 
@@ -103,6 +103,14 @@ func AssertEnforceable(r Rule) error {
 	}
 	target := api.PyRepr(r.Target)
 	switch {
+	case r.Effect == "cap" && kind == TasksTarget:
+		if r.SubjectType != "agent" {
+			return refuse("a cap on %s counts one agent's tasks; bind it to an agent", target)
+		}
+		if _, err := TaskQuotaOf(r.ID, r.Params); err != nil {
+			return refuse("invalid params for cap on %s: %s", target, err)
+		}
+		return nil
 	case r.Effect == "cap":
 		check, ok := capParams(kind)
 		if !ok {
@@ -433,6 +441,8 @@ func LLMTool(name string) bool { return name == "llm_call" || name == "llm_decid
 
 func (a *accumulator) applyCap(r Rule, kind string, params any) error {
 	switch kind {
+	case TasksTarget:
+		// A task limit is checked where a task starts, not in the run's policy.
 	case "spend":
 		amount, _ := api.Field(params, "amount_usd")
 		if amount == nil {

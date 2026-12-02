@@ -790,10 +790,19 @@ func positiveAmount(v any) bool {
 
 // agentLimitPolicies are the cap rules an agent's limits install: monthly_<cur>
 // is the agent's monthly spend cap, run_<cur> the budget of one run, both in
-// the billing currency <cur>.
+// the billing currency <cur>; tasks caps how many tasks the agent starts per
+// value of a task metadata key.
 func agentLimitPolicies(agent string, limits wirejson.Object, src source) ([]BundlePolicy, error) {
 	var out []BundlePolicy
 	for _, m := range limits {
+		if m.Key == "tasks" {
+			params, ok := m.Value.(wirejson.Object)
+			if !ok {
+				return nil, src.fail([]any{"limits"}, "limits.tasks must be a mapping: per (the metadata key a count belongs to), max, and optionally plan, period and message")
+			}
+			out = append(out, BundlePolicy{Key: agent + "-tasks-limit", Subject: agent, Target: "tasks", Effect: "cap", Params: params, Enabled: true})
+			continue
+		}
 		match := limitKeyRe.FindStringSubmatch(m.Key)
 		if match == nil {
 			return nil, src.fail([]any{"limits"}, "limits.%s is not supported yet; the runtime has no per-agent %s", m.Key, m.Key)

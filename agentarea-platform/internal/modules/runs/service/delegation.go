@@ -68,6 +68,10 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 	case def.ClientID == "" && agent.ModelID == "":
 		return failed(fmt.Errorf("agent %s has no model configured", in.TargetAgentID))
 	}
+	quotas, err := s.d.Policies.TaskQuotas(ctx, ws, in.TargetAgentID)
+	if err != nil {
+		return DelegationOutput{}, err
+	}
 	taskID := uuid.NewString()
 	policy, snapshot, err := s.d.Policies.Delegation(ctx, governanceapi.RunPrincipal{Workspace: ws, UserID: p.UserID, AgentID: p.AgentID}, governanceapi.DelegationRequest{
 		TargetAgentID: in.TargetAgentID, UpperBound: fromRunPolicy(in.ParentPolicy), RunBudget: *in.RunBudget,
@@ -78,10 +82,14 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 	if err != nil {
 		return DelegationOutput{}, err
 	}
+	var refusal string
 	err = s.d.DB.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
 		parent, err := s.store.Origin(ctx, tx, in.ParentTaskID)
 		if err != nil {
 			return err
+		}
+		if refusal, err = s.useQuotas(ctx, tx, quotas, parent.Metadata, in, taskID); err != nil || refusal != "" {
+			return errors.Join(err, errQuotaRefused)
 		}
 		meta := map[string]any{
 			"created_via": "agent_delegation", "parent_agent_id": p.AgentID, "parent_task_id": in.ParentTaskID,
@@ -109,9 +117,40 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 		}
 		return s.d.Audit.RecordOnce(ctx, tx, taskCreated(taskID, p.UserID, nil))
 	})
+	if refusal != "" {
+		return failed(errors.New(refusal))
+	}
 	if err != nil {
 		return DelegationOutput{}, taskNotFound(err)
 	}
 	s.d.Log.InfoContext(ctx, "created delegation task", "task_id", taskID, "agent", in.TargetAgentName)
 	return DelegationOutput{Status: "created", TaskID: taskID, Policy: toRunPolicy(policy), RunnerClientID: def.ClientID}, nil
+}
+
+var errQuotaRefused = errors.New("task limit refused the delegation")
+
+// useQuotas counts the child's start against each task limit of its agent,
+// by the parent's app metadata; refusal is what the delegating agent reads
+// when one has no room or the metadata lacks what one counts by.
+func (s *Service) useQuotas(ctx context.Context, tx db.Session, quotas []governanceapi.TaskQuota, parentMeta map[string]any, in DelegationInput, taskID string) (refusal string, err error) {
+	app, _ := parentMeta[appMetadataKey].(map[string]any)
+	key := in.ExecutionID
+	if key == "" {
+		key = taskID
+	}
+	for _, q := range quotas {
+		owner, max, problem := q.Allowance(app)
+		if problem != "" {
+			return "Cannot start " + in.TargetAgentName + ": " + problem + ".", nil
+		}
+		_, ok, err := s.store.UseQuota(ctx, tx, store.QuotaUse{RuleID: q.RuleID, Owner: owner, ExecutionID: key, TaskID: taskID,
+			Since: q.Since(s.now()), Max: max}, s.now())
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			return q.Refusal(in.TargetAgentName, max), nil
+		}
+	}
+	return "", nil
 }
