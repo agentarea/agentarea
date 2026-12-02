@@ -19,6 +19,7 @@ const (
 	ActivityRecord                    = "record_activity"
 	ActivityUpdateGovernanceSnapshot  = "update_task_governance_snapshot_activity"
 	ActivityCreateDelegationTask      = "create_delegation_task_activity"
+	ActivityContinueDelegationTask    = "continue_delegation_task_activity"
 	ActivityDelegatedTaskSpend        = "delegated_task_spend_activity"
 	ActivityCallLLM                   = "call_llm_activity"
 	ActivityCompactMessages           = "compact_messages_activity"

@@ -131,6 +131,19 @@ func (r *agentRun) adoptResume(ctx workflow.Context, resume *RunResume) {
 	if resume.Retry {
 		r.emit(ctx, domain.EventTaskRetried, map[string]any{"iteration": s.CurrentIteration + 1})
 	}
+	if resume.Message != "" {
+		payload := map[string]any{"message": resume.Message}
+		if len(resume.Sender) > 0 {
+			sender := map[string]any{}
+			for k, v := range resume.Sender {
+				sender[k] = v
+			}
+			payload["sender"] = sender
+		}
+		if err := r.queueMessage(ctx, payload); err != nil {
+			workflow.GetLogger(ctx).Warn("the resumed run's message was not queued", "error", err)
+		}
+	}
 }
 
 // configure resolves the run's configuration once and builds the tool list.

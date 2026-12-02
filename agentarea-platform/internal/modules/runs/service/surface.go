@@ -252,11 +252,16 @@ func parseID(id string) (uuid.UUID, bool) {
 
 // loadTask reads a task of the caller's workspace; ok false when there is none.
 func (s *Surface) loadTask(ctx context.Context, ws scope.Workspace, taskID string) (Task, bool, error) {
+	return loadTask(ctx, s.d.DB, ws, taskID)
+}
+
+// loadTask reads a task of the workspace; false when it has none with this id.
+func loadTask(ctx context.Context, database db.Database, ws scope.Workspace, taskID string) (Task, bool, error) {
 	id, ok := parseID(taskID)
 	if !ok {
 		return Task{}, false, nil
 	}
-	sess, release, err := s.d.DB.Read(ctx, ws)
+	sess, release, err := database.Read(ctx, ws)
 	if err != nil {
 		return Task{}, false, err
 	}

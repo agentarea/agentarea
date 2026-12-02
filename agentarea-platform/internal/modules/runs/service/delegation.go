@@ -154,3 +154,85 @@ func (s *Service) useQuotas(ctx context.Context, tx db.Session, quotas []governa
 	}
 	return "", nil
 }
+
+// ContinueInput asks to continue a child task of a run: the parent answers its
+// question or corrects it, and the child goes on with its conversation.
+type ContinueInput struct {
+	ParentTaskID    string
+	ChildTaskID     string
+	TargetAgentID   string
+	TargetAgentName string
+	ParentPolicy    api.Policy
+	RunBudget       *money.Decimal
+}
+
+// ContinueOutput is CreateDelegationTask's answer for a continued child, with
+// where its conversation resumes.
+type ContinueOutput struct {
+	DelegationOutput
+	Resume ResumeSpec
+}
+
+// ContinueDelegationTask reopens a closed child task of the parent run for a
+// new run of the same agent, under the parent's policy and the allotted run
+// budget. It starts no new task, so the agent's task limit counts nothing.
+// A child that is not the parent's, is another agent's or still runs is
+// reported, not raised.
+func (s *Service) ContinueDelegationTask(ctx context.Context, p Principal, in ContinueInput) (ContinueOutput, error) {
+	ws, err := workspace(p)
+	if err != nil {
+		return ContinueOutput{}, err
+	}
+	if in.RunBudget == nil {
+		return ContinueOutput{}, nonRetryable("ValueError", "delegation request is missing its allocated run budget", nil)
+	}
+	if s.d.Policies == nil {
+		return ContinueOutput{}, errors.New("continuing a delegation needs the policy resolver")
+	}
+	failed := func(msg string) (ContinueOutput, error) {
+		return ContinueOutput{DelegationOutput: DelegationOutput{Status: "failed", Error: msg}}, nil
+	}
+	t, ok, err := loadTask(ctx, s.d.DB, ws, in.ChildTaskID)
+	if err != nil {
+		return ContinueOutput{}, err
+	}
+	parent, _ := t.Metadata.Get("parent_task_id")
+	switch {
+	case !ok || parent != in.ParentTaskID:
+		return failed(fmt.Sprintf("task %s is not a task this run delegated; omit task_id to start a new one", in.ChildTaskID))
+	case t.AgentID != in.TargetAgentID:
+		return failed(fmt.Sprintf("task %s is another agent's; continue it with that agent's tool", in.ChildTaskID))
+	case !closedExecutionStatuses(t.Status):
+		return failed(fmt.Sprintf("task %s is still %s; wait for its result", in.ChildTaskID, t.Status))
+	}
+	policy, snapshot, err := s.d.Policies.Delegation(ctx, governanceapi.RunPrincipal{Workspace: ws, UserID: p.UserID, AgentID: p.AgentID}, governanceapi.DelegationRequest{
+		TargetAgentID: in.TargetAgentID, UpperBound: fromRunPolicy(in.ParentPolicy), RunBudget: *in.RunBudget,
+	})
+	if errors.Is(err, governanceapi.ErrPolicyRefused) {
+		return failed(err.Error())
+	}
+	if err != nil {
+		return ContinueOutput{}, err
+	}
+	snapshot.Revision = revisionOf(snapshotOf(t.Metadata)) + 1
+	spec, err := conversationResume(ctx, s.d.DB, s.d.Log, string(s.d.Pricing.Currency()), ws, t)
+	if err != nil {
+		return ContinueOutput{}, err
+	}
+	err = s.d.DB.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
+		ok, err := s.store.MergeMetadata(ctx, tx, t.ID, map[string]any{"governance_snapshot": snapshot.Stored()}, s.now())
+		if err == nil && !ok {
+			err = fmt.Errorf("task %s not found", t.ID)
+		}
+		if err != nil {
+			return err
+		}
+		_, err = store.SetSurfaceTaskStatus(ctx, tx, t.ID, "running", "", s.now())
+		return err
+	})
+	if err != nil {
+		return ContinueOutput{}, err
+	}
+	s.d.Log.InfoContext(ctx, "continued delegation task", "task_id", t.ID, "agent", in.TargetAgentName)
+	return ContinueOutput{DelegationOutput: DelegationOutput{Status: "created", TaskID: t.ID, Policy: toRunPolicy(policy)}, Resume: spec}, nil
+}

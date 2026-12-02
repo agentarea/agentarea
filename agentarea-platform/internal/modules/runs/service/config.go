@@ -217,7 +217,7 @@ func (s *Service) addDelegates(ctx context.Context, p Principal, cfg *api.RunCon
 		}
 		desc := firstOf(t.Settings.DescriptionOverride, d.Description, "Agent: "+t.Name)
 		cfg.Delegates[name] = api.Delegate{AgentID: t.Settings.DelegateAgentID, AgentName: t.Name, Description: desc}
-		tool := delegateTool(name, t.Name, desc)
+		tool := delegateTool(name, t.Name, desc, true)
 		cfg.Tools = append(cfg.Tools, tool)
 		cfg.ToolProviders = append(cfg.ToolProviders, api.ToolProvider{Name: t.Name, ProviderType: "agent", Description: "Agent: " + t.Name, Tools: []api.ToolDefinition{tool}})
 	}
@@ -231,7 +231,7 @@ func addRemoteDelegate(cfg *api.RunConfig, t api.ToolConfig) error {
 	if _, taken := cfg.Bindings[name]; taken {
 		return nonRetryable("ToolResolutionError", fmt.Sprintf("delegate %q and another tool of the agent are both offered to the model as %q; rename one", t.Name, name), nil)
 	}
-	tool := delegateTool(name, t.Name, firstOf(t.Settings.DescriptionOverride, "Remote agent: "+t.Name))
+	tool := delegateTool(name, t.Name, firstOf(t.Settings.DescriptionOverride, "Remote agent: "+t.Name), false)
 	if cfg.Bindings == nil {
 		cfg.Bindings = map[string]api.ToolBinding{}
 	}
@@ -243,19 +243,30 @@ func addRemoteDelegate(cfg *api.RunConfig, t api.ToolConfig) error {
 }
 
 // delegateTool is AgentDelegationTool's function definition.
-func delegateTool(name, agentName, desc string) api.ToolDefinition {
+// delegateTool is the tool a delegate is offered as; a local delegate's task
+// can be continued by the task_id its result gave.
+func delegateTool(name, agentName, desc string, continuable bool) api.ToolDefinition {
+	props := map[string]any{
+		"message": map[string]any{
+			"type":        "string",
+			"description": fmt.Sprintf("The task or question to send to the '%s' agent. Be specific and provide all necessary context.", agentName),
+		},
+	}
+	if continuable {
+		props["task_id"] = map[string]any{
+			"type": "string",
+			"description": fmt.Sprintf("To go on with a task the '%s' agent already worked on — your answer to its question, a correction, "+
+				"a change to its result — give the task_id its earlier result returned; it continues with everything it did. "+
+				"Omit task_id for a new, separate task.", agentName),
+		}
+	}
 	return api.ToolDefinition{
 		Name:        name,
 		Description: fmt.Sprintf("Delegate a task to the '%s' agent. %s", agentName, desc),
 		Parameters: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"message": map[string]any{
-					"type":        "string",
-					"description": fmt.Sprintf("The task or question to send to the '%s' agent. Be specific and provide all necessary context.", agentName),
-				},
-			},
-			"required": []any{"message"},
+			"type":       "object",
+			"properties": props,
+			"required":   []any{"message"},
 		},
 	}
 }

@@ -324,6 +324,60 @@ func TestADelegationPastItsTaskLimitDoesNotStart(t *testing.T) {
 	}
 }
 
+func TestAParentContinuesItsClosedSubtask(t *testing.T) {
+	d := openDB(t)
+	p, parent := seed(t, d)
+	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
+	child, other := uuid.NewString(), uuid.NewString()
+	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{},
+		Agents: fakeAgents{child: {Name: "estimator", ModelID: "m1"}, other: {Name: "writer", ModelID: "m1"}}})
+	created, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child,
+		TargetAgentName: "estimator", Message: "Посчитай санузел", RunBudget: dec("1"), ExecutionID: "e1"})
+	if err != nil || created.Status != "created" {
+		t.Fatalf("create %+v %v", created, err)
+	}
+	cont := func(parentID, agentID string) ContinueOutput {
+		t.Helper()
+		out, err := s.ContinueDelegationTask(context.Background(), p, ContinueInput{ParentTaskID: parentID, ChildTaskID: created.TaskID,
+			TargetAgentID: agentID, TargetAgentName: "estimator", RunBudget: dec("1")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	setStatus := func(status string) {
+		t.Helper()
+		if err := d.Write(context.Background(), ws, func(ctx context.Context, tx db.Session) error {
+			_, err := store.SetSurfaceTaskStatus(ctx, tx, created.TaskID, status, "", time.Now())
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	setStatus("running")
+	if out := cont(parent, child); out.Status != "failed" || !strings.Contains(out.Error, "still running") {
+		t.Fatalf("a running subtask %+v", out)
+	}
+	setStatus("completed")
+	if out := cont(uuid.NewString(), child); out.Status != "failed" || !strings.Contains(out.Error, "not a task this run delegated") {
+		t.Fatalf("another run's subtask %+v", out)
+	}
+	if out := cont(parent, other); out.Status != "failed" || !strings.Contains(out.Error, "another agent's") {
+		t.Fatalf("another agent's subtask %+v", out)
+	}
+	out := cont(parent, child)
+	if out.Status != "created" || out.TaskID != created.TaskID || out.Policy.Budget.RunBudget.String() != "1" || out.Resume.NextSeq == 0 {
+		t.Fatalf("continue %+v", out)
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND status = 'running'`, created.TaskID); n != 1 {
+		t.Fatal("the continued subtask is not running")
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE parent_task_id = $1`, parent); n != 1 {
+		t.Fatalf("%d subtasks, want the one continued", n)
+	}
+}
+
 func TestExecuteToolMetersItsDeclaredCostOnce(t *testing.T) {
 	d := openDB(t)
 	p, taskID := seed(t, d)

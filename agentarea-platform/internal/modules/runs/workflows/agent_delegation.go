@@ -27,7 +27,9 @@ const (
 type delegation struct {
 	call    ToolCall
 	message string
-	local   *api.Delegate
+	// continues is the child task a call to a local delegate continues; "" starts a new one.
+	continues string
+	local     *api.Delegate
 	budget  money.Decimal
 	remote  *api.RemoteAgentBinding
 	req     ToolCallRequest
@@ -118,6 +120,10 @@ func (r *agentRun) startDelegation(ctx workflow.Context, c ToolCall, share money
 		d.local, d.budget = &target, share
 		data["target_agent_id"], data["target_agent_name"] = target.AgentID, target.AgentName
 		data["reserved_budget"] = share.String()
+		if id, _ := args["task_id"].(string); id != "" {
+			d.continues = id
+			data["child_task_id"], data["continued"] = id, true
+		}
 	} else {
 		b := r.cfg.Bindings[c.Name]
 		d.remote = b.RemoteAgent
@@ -145,7 +151,7 @@ func (r *agentRun) childOptions(ctx workflow.Context, id string) workflow.Contex
 func (r *agentRun) runDelegation(ctx workflow.Context, d *delegation) {
 	c := d.call
 	if d.local != nil {
-		d.res, d.err = r.runChild(ctx, c, *d.local, d.message, d.budget, "delegation-"+r.executionID+"-"+c.ID, &d.childTaskID, &d.onRunner)
+		d.res, d.err = r.runChild(ctx, c, *d.local, d.message, d.continues, d.budget, "delegation-"+r.executionID+"-"+c.ID, &d.childTaskID, &d.onRunner)
 		return
 	}
 	req := RemoteDelegationRequest{Call: d.req, Deadline: r.remoteDeadline(ctx)}
@@ -289,23 +295,40 @@ func (r *agentRun) settleRemote(ctx workflow.Context, d *delegation) error {
 	return nil
 }
 
-func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegate, message string, budget money.Decimal, childID string, childTaskID *string, onRunner *bool) (AgentRunResult, error) {
-	req := CreateDelegationTaskRequest{
-		Principal: r.principal, ParentTaskID: r.taskID, TargetAgentID: target.AgentID, TargetAgentName: target.AgentName,
-		Message: message, ParentPolicy: r.cfg.Policy, RunBudget: &budget, ExecutionID: childID,
-		WorkspaceTaskID: r.filesTask(),
-	}
+func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegate, message, continues string, budget money.Decimal, childID string, childTaskID *string, onRunner *bool) (AgentRunResult, error) {
 	var created CreateDelegationTaskResult
-	if err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityCreateDelegationTask, "", 0), api.ActivityCreateDelegationTask, req).Get(ctx, &created); err != nil {
-		return AgentRunResult{}, err
-	}
-	if created.Status != "created" || created.TaskID == "" {
-		return AgentRunResult{}, temporal.NewApplicationError("Failed to create delegation task: "+created.Error, "ApplicationError")
+	var resume *RunResume
+	if continues != "" {
+		req := ContinueDelegationTaskRequest{
+			Principal: r.principal, ParentTaskID: r.taskID, ChildTaskID: continues, TargetAgentID: target.AgentID,
+			TargetAgentName: target.AgentName, ParentPolicy: r.cfg.Policy, RunBudget: &budget,
+		}
+		var out ContinueDelegationTaskResult
+		if err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityContinueDelegationTask, "", 0), api.ActivityContinueDelegationTask, req).Get(ctx, &out); err != nil {
+			return AgentRunResult{}, err
+		}
+		if out.Created.Status != "created" || out.Created.TaskID == "" {
+			return AgentRunResult{}, temporal.NewApplicationError("Failed to continue the delegated task: "+out.Created.Error, "ApplicationError")
+		}
+		created, resume = out.Created, &out.Resume
+		resume.Message, resume.Sender = message, map[string]string{"type": "agent", "id": r.principal.AgentID}
+	} else {
+		req := CreateDelegationTaskRequest{
+			Principal: r.principal, ParentTaskID: r.taskID, TargetAgentID: target.AgentID, TargetAgentName: target.AgentName,
+			Message: message, ParentPolicy: r.cfg.Policy, RunBudget: &budget, ExecutionID: childID,
+			WorkspaceTaskID: r.filesTask(),
+		}
+		if err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityCreateDelegationTask, "", 0), api.ActivityCreateDelegationTask, req).Get(ctx, &created); err != nil {
+			return AgentRunResult{}, err
+		}
+		if created.Status != "created" || created.TaskID == "" {
+			return AgentRunResult{}, temporal.NewApplicationError("Failed to create delegation task: "+created.Error, "ApplicationError")
+		}
 	}
 	*childTaskID = created.TaskID
 	child := AgentRunRequest{
 		TaskID: created.TaskID, AgentID: target.AgentID, UserID: r.principal.UserID, WorkspaceID: r.principal.WorkspaceID,
-		TaskQuery: message, Policy: created.Policy,
+		TaskQuery: message, Policy: created.Policy, Resume: resume,
 		WorkflowMetadata: map[string]any{
 			"source": "agent_delegation", "parent_execution_id": r.executionID,
 			"parent_agent_id": r.principal.AgentID, "parent_task_id": r.taskID, workspaceTaskKey: r.filesTask(),

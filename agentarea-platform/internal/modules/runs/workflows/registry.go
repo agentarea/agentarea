@@ -94,6 +94,8 @@ func ActivitySpecs() []ActivitySpec {
 			Retry: Retry{MaxAttempts: 0, Initial: 2 * time.Second, Max: time.Minute}, OutageWindow: true, Step: 8},
 		{Name: api.ActivityCreateDelegationTask, Kind: durable.KindControl, Queue: QueueAgent,
 			In: CreateDelegationTaskRequest{}, Out: CreateDelegationTaskResult{}, StartToClose: activity, Retry: retry(3), Step: 9},
+		{Name: api.ActivityContinueDelegationTask, Kind: durable.KindControl, Queue: QueueAgent,
+			In: ContinueDelegationTaskRequest{}, Out: ContinueDelegationTaskResult{}, StartToClose: activity, Retry: retry(3), Step: 9},
 		{Name: api.ActivityRunRunnerTurn, Kind: durable.KindData, Queue: QueueRunner,
 			In: RunnerTurnRequest{}, Out: RunnerTurnResult{}, StartToClose: 12 * time.Hour, ScheduleToStart: 10 * time.Minute,
 			Heartbeat: heartbeat, Retry: retry(1), WaitCancellation: true, Step: 10},
