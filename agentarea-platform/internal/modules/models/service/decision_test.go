@@ -35,3 +35,17 @@ func TestADecisionAnswersEveryQuestionAndItsCostFollowsTheReportOrTheSpec(t *tes
 		t.Fatalf("wrong answer type = %v", err)
 	}
 }
+
+func TestAByokDecisionCostsWhatTheUpstreamProviderChargedElseTheSpec(t *testing.T) {
+	questions := map[string]any{"met": map[string]any{"type": "choice", "instructions": "x", "criteria": map[string]any{"true": "y"}}}
+	price := money.MustParse("0.01")
+	model := api.ResolvedModel{Prices: api.ModelPrices{Input: &price, Output: &price}}
+	upstream, err := decisionReply(model, questions, []byte(`{"answers": {"met": {"type": "choice", "choice": "true"}}, "usage": {"input_tokens": 10, "output_tokens": 2, "cost": 0, "is_byok": true, "cost_details": {"upstream_inference_input_cost": 0.03, "upstream_inference_output_cost": 0.02}}}`))
+	if err != nil || upstream.CostUSD == nil || !upstream.CostUSD.Equal(money.MustParse("0.05")) {
+		t.Fatalf("upstream %+v %v", upstream, err)
+	}
+	priced, err := decisionReply(model, questions, []byte(`{"answers": {"met": {"type": "choice", "choice": "true"}}, "usage": {"input_tokens": 10, "output_tokens": 2, "cost": 0, "is_byok": true}}`))
+	if err != nil || priced.CostUSD == nil || !priced.CostUSD.Equal(money.MustParse("0.12")) {
+		t.Fatalf("priced %+v %v", priced, err)
+	}
+}

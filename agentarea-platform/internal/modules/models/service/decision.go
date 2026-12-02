@@ -168,7 +168,12 @@ func decisionReply(m api.ResolvedModel, questions map[string]any, raw []byte) (a
 		return api.DecisionReply{}, &api.ModelCallError{Msg: "decision response has no input_tokens/output_tokens usage"}
 	}
 	out.InputTokens, out.OutputTokens = in, outTokens
-	if c, present := usage["cost"]; present && c != nil {
+	if transport.IsByok(usage) {
+		if c := transport.ProviderReportedCost(usage); c != nil {
+			out.CostUSD = c
+			return out, nil
+		}
+	} else if c, present := usage["cost"]; present && c != nil {
 		d, err := money.Parse(fmt.Sprint(c))
 		if err != nil {
 			return api.DecisionReply{}, &api.ModelCallError{Msg: "decision response reported a cost that is not a number"}
