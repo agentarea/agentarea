@@ -77,6 +77,18 @@ func TestAnImageCostsWhatTheProviderReportedElseItsPriceElseIsUnknown(t *testing
 		t.Fatalf("request body %v", body)
 	}
 
+	image.body = `{"data": [{"b64_json": "` + b64 + `"}], "usage": {"cost": 0, "is_byok": true, "cost_details": {"upstream_inference_cost": 0.05}}}`
+	got, err = e.svc.GenerateImage(context.Background(), p, api.ImageCall{Model: model, Prompt: "a cat"})
+	if err != nil || got.CostUSD == nil || !got.CostUSD.Equal(money.MustParse("0.05")) {
+		t.Fatalf("byok upstream: %+v %v", got, err)
+	}
+
+	image.body = `{"data": [{"b64_json": "` + b64 + `"}], "usage": {"cost": 0, "is_byok": true}}`
+	got, err = e.svc.GenerateImage(context.Background(), p, api.ImageCall{Model: model, Prompt: "a cat"})
+	if err != nil || got.CostUSD == nil || !got.CostUSD.Equal(price) {
+		t.Fatalf("byok priced: %+v %v", got, err)
+	}
+
 	image.body = `{"data": [{"b64_json": "` + b64 + `"}]}`
 	got, err = e.svc.GenerateImage(context.Background(), p, api.ImageCall{Model: model, Prompt: "a cat"})
 	if err != nil || !got.CostUSD.Equal(price) {

@@ -142,6 +142,9 @@ func reportedCost(payload map[string]any) (*money.Decimal, error) {
 	if !ok {
 		return nil, &api.ModelCallError{Msg: "response usage is not an object"}
 	}
+	if transport.IsByok(usage) {
+		return transport.ProviderReportedCost(usage), nil
+	}
 	c, present := usage["cost"]
 	if !present || c == nil {
 		return nil, nil

@@ -198,6 +198,21 @@ func TestOpenAIReportedCostWinsOverConfiguredPrices(t *testing.T) {
 	assertCost(t, "cost", o.cost, "0.00042")
 }
 
+func TestOpenAIByokCallWithoutAnUpstreamCostIsPricedFromTheSpec(t *testing.T) {
+	srv, _ := serveRaw(t, 200, openAISSE(
+		`{"choices":[{"delta":{"content":"hi"}}]}`,
+		`{"choices":[],"usage":{"prompt_tokens":1000,"completion_tokens":100,"cost":0,"is_byok":true}}`,
+	))
+	m := openAIModel(t, srv.URL, domain.Profile{})
+	m.Prices = Prices{Input: dec("1.5e-7"), Output: dec("6e-7")}
+
+	o, err := runStream(context.Background(), m, Request{Messages: userHi()})
+	if err != nil {
+		t.Fatalf("Stream: %v", err)
+	}
+	assertCost(t, "cost", o.cost, "0.00021")
+}
+
 func TestOpenAIConfiguredCostWithCacheReadAndWritePrices(t *testing.T) {
 	srv, _ := serveRaw(t, 200, openAISSE(
 		`{"choices":[],"usage":{"prompt_tokens":1000,"completion_tokens":100,"prompt_tokens_details":{"cached_tokens":700,"cache_write_tokens":200}}}`,

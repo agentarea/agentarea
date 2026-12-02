@@ -76,11 +76,46 @@ func UsageFromProvider(raw map[string]any) Usage {
 	return Usage{Prompt: prompt, Completion: completion, Total: total, CachedPrompt: min(cached, prompt), CacheCreation: creation}
 }
 
-// ProviderReportedCost is provider_reported_cost: usage.cost when it is a
-// finite non-negative number or numeric string; nil otherwise.
+// ProviderReportedCost is usage.cost when it is a finite non-negative number
+// or numeric string; nil otherwise. On an OpenRouter BYOK call usage.cost is
+// only OpenRouter's fee, so the upstream provider's charge is added; without
+// it the cost is nil and the spec prices apply.
 func ProviderReportedCost(raw map[string]any) *money.Decimal {
+	reported := costValue(raw["cost"])
+	if !IsByok(raw) {
+		return reported
+	}
+	upstream := upstreamCost(fields(raw["cost_details"]))
+	if upstream == nil {
+		return nil
+	}
+	if reported == nil {
+		return upstream
+	}
+	total := reported.Add(*upstream)
+	return &total
+}
+
+// IsByok is whether the usage marks a call OpenRouter routed through the account's own provider key.
+func IsByok(raw map[string]any) bool { return raw["is_byok"] == true }
+
+// upstreamCost is the provider's charge on a BYOK call: one total, or the
+// Responses API's input and output halves.
+func upstreamCost(details map[string]any) *money.Decimal {
+	if total := costValue(details["upstream_inference_cost"]); total != nil {
+		return total
+	}
+	in, out := costValue(details["upstream_inference_input_cost"]), costValue(details["upstream_inference_output_cost"])
+	if in == nil || out == nil {
+		return nil
+	}
+	sum := in.Add(*out)
+	return &sum
+}
+
+func costValue(v any) *money.Decimal {
 	var text string
-	switch v := raw["cost"].(type) {
+	switch v := v.(type) {
 	case json.Number:
 		text = PyNumberStr(v)
 	case string:

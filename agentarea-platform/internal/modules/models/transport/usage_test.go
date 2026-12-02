@@ -79,6 +79,29 @@ func TestProviderReportedCost(t *testing.T) {
 	}
 }
 
+func TestProviderReportedCostOfAByokCallAddsTheUpstreamCost(t *testing.T) {
+	for raw, want := range map[string]string{
+		`{"cost":0,"is_byok":true,"cost_details":{"upstream_inference_cost":0.1686}}`:                                           "0.1686",
+		`{"cost":0.01,"is_byok":true,"cost_details":{"upstream_inference_cost":"0.2"}}`:                                         "0.21",
+		`{"cost":0,"is_byok":true,"cost_details":{"upstream_inference_input_cost":0.03,"upstream_inference_output_cost":0.02}}`: "0.05",
+		`{"is_byok":true,"cost_details":{"upstream_inference_cost":0.05}}`:                                                      "0.05",
+		`{"cost":0.003,"is_byok":false,"cost_details":{"upstream_inference_cost":null}}`:                                        "0.003",
+	} {
+		got := ProviderReportedCost(numObj(t, raw))
+		if got == nil {
+			t.Errorf("%s: nil", raw)
+			continue
+		}
+		assertCost(t, raw, *got, want)
+	}
+	for _, raw := range []string{`{"cost":0,"is_byok":true}`, `{"cost":0,"is_byok":true,"cost_details":{"upstream_inference_cost":null}}`,
+		`{"cost":0,"is_byok":true,"cost_details":{"upstream_inference_cost":-1}}`} {
+		if got := ProviderReportedCost(numObj(t, raw)); got != nil {
+			t.Errorf("%s: got %s, want nil so the configured prices apply", raw, got)
+		}
+	}
+}
+
 func TestProviderReportedCostReadsTheValueJSONLoadsGives(t *testing.T) {
 	if got := ProviderReportedCost(map[string]any{"cost": json.Number("-0")}); got == nil || got.String() != "0" {
 		t.Errorf("differs from Python: json.loads(\"-0\") is int 0, so Decimal is \"0\"; Go gives %v", got)
