@@ -16,6 +16,8 @@ import (
 type agentRun struct {
 	ids   *ids
 	queue string
+	// filesMu lets one child at a time deliver its files into the run's.
+	filesMu workflow.Mutex
 
 	executionID string
 	principal   Principal

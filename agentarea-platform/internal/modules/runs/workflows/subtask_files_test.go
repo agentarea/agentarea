@@ -42,20 +42,20 @@ func parentCompletedWithTheChildsFile(t *testing.T, f *fakeRun, res AgentRunResu
 	if !res.Success || res.ValidationState != "passed" {
 		t.Fatalf("result = %+v", res)
 	}
-	if !f.files[parentTask]["outputs/x.png"] || len(f.files[childTask]) != 0 {
+	if !f.files[parentTask]["outputs/x.png"] {
 		t.Fatalf("stores = %v", f.files)
 	}
 	if len(f.created) != 1 || f.created[0].WorkspaceTaskID != parentTask {
 		t.Fatalf("created = %+v", f.created)
 	}
 	for _, v := range f.validated {
-		if v.TaskID != parentTask {
-			t.Fatalf("a validation looked at task %s, not the shared one: %+v", v.TaskID, f.validated)
+		if v.Principal.AgentID == "agent-1" && v.TaskID != parentTask {
+			t.Fatalf("the parent's validation looked at task %s, not its own: %+v", v.TaskID, f.validated)
 		}
 	}
 }
 
-func TestAPlatformSubtaskWritesIntoItsParentsFiles(t *testing.T) {
+func TestAPlatformSubtaskDeliversItsFileIntoItsParentsFiles(t *testing.T) {
 	f := subtaskRun(t)
 	f.llm[childTask] = turns(
 		calls(ToolCall{ID: "c-1", Name: "save_file", Arguments: `{"file_name": "outputs/x.png", "contents": "png"}`}),
@@ -71,8 +71,11 @@ func TestAPlatformSubtaskWritesIntoItsParentsFiles(t *testing.T) {
 			childCall = &f.toolCalls[i]
 		}
 	}
-	if childCall == nil || childCall.RunMetadata[workspaceTaskKey] != parentTask {
-		t.Fatalf("child tool calls = %+v", f.toolCalls)
+	if childCall == nil || childCall.RunMetadata[workspaceTaskKey] != nil || !f.files[childTask]["outputs/x.png"] {
+		t.Fatalf("child tool calls = %+v, stores = %v: the subtask works on files of its own", f.toolCalls, f.files)
+	}
+	if len(f.handedOver) != 1 || len(f.delivered) != 1 {
+		t.Fatalf("handed over %+v, delivered %+v", f.handedOver, f.delivered)
 	}
 }
 
@@ -119,6 +122,9 @@ func TestARunnerSubtaskWritesIntoItsParentsFiles(t *testing.T) {
 	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
 
 	parentCompletedWithTheChildsFile(t, f, result(t, env))
+	if len(f.files[childTask]) != 0 || len(f.handedOver) != 0 {
+		t.Fatalf("stores = %v, handed over %+v: a runner subtask writes into its parent's files", f.files, f.handedOver)
+	}
 	if len(runner.turns) != 1 || runner.turns[0].TaskID != childTask || !strings.Contains(runner.turns[0].Message, "inputs/brief.md") {
 		t.Fatalf("runner turns = %+v", runner.turns)
 	}

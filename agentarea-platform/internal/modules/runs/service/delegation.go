@@ -25,6 +25,9 @@ type DelegationInput struct {
 	ExecutionID     string
 	// WorkspaceTaskID is the task whose files the child works on, the parent's.
 	WorkspaceTaskID string
+	// OwnFiles: the child has files of its own, handed over from WorkspaceTaskID; a child on a
+	// runner still delivers into WorkspaceTaskID.
+	OwnFiles bool
 }
 
 // DelegationOutput: Status created with TaskID and Policy, or failed with Error.
@@ -98,7 +101,7 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 		if def.ClientID != "" {
 			meta[runnerClientKey] = def.ClientID
 		}
-		if in.WorkspaceTaskID != "" {
+		if in.WorkspaceTaskID != "" && (!in.OwnFiles || def.ClientID != "") {
 			meta[WorkspaceTaskKey] = in.WorkspaceTaskID
 		}
 		for _, k := range []string{endUserIDKey, appMetadataKey} {

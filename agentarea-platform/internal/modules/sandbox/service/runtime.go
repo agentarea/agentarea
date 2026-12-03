@@ -98,31 +98,47 @@ func (r runtime) ReadFile(ctx context.Context, workspaceID, taskID, p string) ([
 }
 
 func (r runtime) ListFiles(ctx context.Context, workspaceID, taskID, prefix string) ([]string, error) {
+	paths, _, err := r.list(ctx, workspaceID, taskID, prefix, true)
+	return paths, err
+}
+
+func (r runtime) ListLiveFiles(ctx context.Context, workspaceID, taskID, prefix string) ([]string, bool, error) {
+	return r.list(ctx, workspaceID, taskID, prefix, false)
+}
+
+// list lists the task's sandbox files; without ensure, a task with no sandbox is not live.
+func (r runtime) list(ctx context.Context, workspaceID, taskID, prefix string, ensure bool) ([]string, bool, error) {
 	if err := r.fileStore(workspaceID, taskID); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	q := url.Values{"workspace_id": {workspaceID}, "task_id": {taskID}, "list": {prefix}}
+	if !ensure {
+		q.Set("ensure", "false")
+	}
 	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	resp, err := r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/files", q), h, nil, fileTimeout)
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	if !ensure && resp.Status == http.StatusGone {
+		return nil, false, nil
 	}
 	if resp.Status >= 400 {
-		return nil, fmt.Errorf("sandbox file list failed: HTTP %d: %s", resp.Status, resp.text())
+		return nil, false, fmt.Errorf("sandbox file list failed: HTTP %d: %s", resp.Status, resp.text())
 	}
 	body, err := decodeObject(resp.Body)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	raw, _ := body["paths"].([]any)
 	out := make([]string, 0, len(raw))
 	for _, p := range raw {
 		out = append(out, strOf(p))
 	}
-	return out, nil
+	return out, true, nil
 }
 
 func (r runtime) FileExists(ctx context.Context, workspaceID, taskID, p string) (bool, error) {

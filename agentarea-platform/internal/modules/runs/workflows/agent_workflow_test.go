@@ -30,18 +30,22 @@ const (
 type llmScript func(req LLMCallRequest, attempt int32) (LLMCallResult, error)
 
 type fakeRun struct {
-	mu        sync.Mutex
-	cfg       api.RunConfig
-	rows      map[string][]LogRow
-	live      map[string][]string
-	statuses  map[string][]TaskStatus
-	llm       map[string]llmScript
-	llmCalls  map[string]int
-	compacts  int
-	toolCalls []ToolCallRequest
-	tool      func(ToolCallRequest) (ToolCallResult, error)
-	created   []CreateDelegationTaskRequest
-	continued []ContinueDelegationTaskRequest
+	mu         sync.Mutex
+	cfg        api.RunConfig
+	rows       map[string][]LogRow
+	live       map[string][]string
+	statuses   map[string][]TaskStatus
+	llm        map[string]llmScript
+	llmCalls   map[string]int
+	compacts   int
+	toolCalls  []ToolCallRequest
+	tool       func(ToolCallRequest) (ToolCallResult, error)
+	created    []CreateDelegationTaskRequest
+	continued  []ContinueDelegationTaskRequest
+	handedOver []HandOverFilesRequest
+	delivered  []DeliverFilesRequest
+	// deliver is what a child's outputs/ delivery answers, by child task.
+	deliver map[string][]DeliveredFile
 	// files is each task's store when a test keeps one: validation then finds only what is there.
 	files     map[string]map[string]bool
 	validated []ArtifactValidationRequest
@@ -209,6 +213,32 @@ func (f *fakeRun) continueDelegation(_ context.Context, req ContinueDelegationTa
 		Resume: RunResume{Snapshot: ResumeSnapshot{NextSeq: 4, CurrentIteration: 1}}}, nil
 }
 
+func (f *fakeRun) handOver(_ context.Context, req HandOverFilesRequest) (HandOverFilesResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.handedOver = append(f.handedOver, req)
+	return HandOverFilesResult{Base: map[string]string{"outputs/estimate.json": "v1"}}, nil
+}
+
+// deliverFiles answers f.deliver, or over a fake store copies the child's outputs/ into the parent.
+func (f *fakeRun) deliverFiles(_ context.Context, req DeliverFilesRequest) (DeliverFilesResult, error) {
+	f.mu.Lock()
+	f.delivered = append(f.delivered, req)
+	out := DeliverFilesResult{Files: f.deliver[req.ChildTaskID]}
+	var moved []string
+	for p := range f.files[req.ChildTaskID] {
+		if strings.HasPrefix(p, "outputs/") {
+			moved = append(moved, p)
+		}
+	}
+	f.mu.Unlock()
+	for _, p := range moved {
+		f.write(req.ParentTaskID, p)
+		out.Files = append(out.Files, DeliveredFile{Path: p})
+	}
+	return out, nil
+}
+
 func (f *fakeRun) delegatedSpend(_ context.Context, _ DelegatedSpendRequest) (DelegatedSpendResult, error) {
 	return DelegatedSpendResult{Spent: money.MustParse("0.02")}, nil
 }
@@ -274,7 +304,8 @@ func newEnv(t *testing.T, f *fakeRun) *testsuite.TestWorkflowEnvironment {
 		api.ActivityExecuteTool: f.executeTool, api.ActivityValidateArtifacts: f.validate,
 		api.ActivityCheckMonthlySpendCap: f.spendCap, api.ActivityCompactMessages: f.compact,
 		api.ActivityCreateDelegationTask: f.createDelegation, api.ActivityDelegatedTaskSpend: f.delegatedSpend,
-		api.ActivityContinueDelegationTask:   f.continueDelegation,
+		api.ActivityContinueDelegationTask: f.continueDelegation,
+		api.ActivityHandOverFiles:          f.handOver, api.ActivityDeliverFiles: f.deliverFiles,
 		api.ActivityUpdateGovernanceSnapshot: f.updateSnapshot,
 		api.ActivityGetRemoteTask:            f.getRemoteTask, api.ActivityCancelRemoteTask: f.cancelRemoteTask,
 	} {
@@ -625,6 +656,43 @@ func TestDelegationRunsTheOtherAgentAsAChild(t *testing.T) {
 	}
 	if st := f.lastStatus(childTask); st.Status != StatusCompleted || st.Resume != nil {
 		t.Fatalf("child status = %+v", st)
+	}
+}
+
+func TestASubtaskWorksOnFilesOfItsOwnAndDeliversItsOutputs(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.Tools = append(f.cfg.Tools, api.ToolDefinition{Name: "delegate_to_helper", Parameters: map[string]any{"type": "object"}})
+	f.cfg.Delegates = map[string]api.Delegate{"delegate_to_helper": {AgentID: "agent-2", AgentName: "helper"}}
+	f.deliver = map[string][]DeliveredFile{childTask: {{Path: "outputs/estimate (2).json", Wanted: "outputs/estimate.json"}}}
+	f.llm[parentTask] = turns(
+		calls(ToolCall{ID: "call-1", Name: "delegate_to_helper", Arguments: `{"message": "the bathroom"}`}),
+		calls(complete("call-2", "done")),
+	)
+	f.llm[childTask] = turns(text("bathroom: 46 800"))
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success {
+		t.Fatalf("result = %+v", res)
+	}
+	if len(f.created) != 1 || !f.created[0].OwnFiles || f.created[0].WorkspaceTaskID != parentTask {
+		t.Fatalf("created %+v: the child gets files of its own, handed over from the parent", f.created)
+	}
+	if len(f.handedOver) != 1 || f.handedOver[0].ParentTaskID != parentTask || f.handedOver[0].ChildTaskID != childTask {
+		t.Fatalf("handed over %+v", f.handedOver)
+	}
+	if len(f.delivered) != 1 || f.delivered[0].ChildTaskID != childTask || f.delivered[0].ParentTaskID != parentTask || f.delivered[0].Base["outputs/estimate.json"] != "v1" {
+		t.Fatalf("delivered %+v: the child delivers against what it was handed", f.delivered)
+	}
+	tools := f.messages(parentTask, "tool")
+	var envelope map[string]any
+	if len(tools) == 0 || json.Unmarshal([]byte(tools[0].Content), &envelope) != nil {
+		t.Fatalf("tool rows = %+v", tools)
+	}
+	files, _ := envelope["files"].([]any)
+	note, _ := files[0].(map[string]any)
+	if len(files) != 1 || note["path"] != "outputs/estimate (2).json" || !strings.Contains(note["note"].(string), "outputs/estimate.json") {
+		t.Fatalf("the parent hears %v, want where the file went and why", envelope["files"])
 	}
 }
 

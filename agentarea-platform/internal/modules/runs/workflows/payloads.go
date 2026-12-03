@@ -389,6 +389,40 @@ type CreateDelegationTaskRequest struct {
 	ExecutionID string `json:"execution_id"`
 	// WorkspaceTaskID is the task whose files the child works on, the parent's.
 	WorkspaceTaskID string `json:"workspace_task_id,omitempty"`
+	// OwnFiles: the child works on files of its own, handed over from WorkspaceTaskID, unless
+	// it runs on a runner, which delivers into WorkspaceTaskID.
+	OwnFiles bool `json:"own_files,omitempty"`
+}
+
+// HandOverFilesRequest asks to give ChildTaskID what ParentTaskID works with.
+type HandOverFilesRequest struct {
+	Principal    Principal `json:"principal"`
+	ParentTaskID string    `json:"parent_task_id"`
+	ChildTaskID  string    `json:"child_task_id"`
+}
+
+// HandOverFilesResult is the digest of each outputs/ file handed over, by path.
+type HandOverFilesResult struct {
+	Base map[string]string `json:"base"`
+}
+
+// DeliverFilesRequest asks to copy what ChildTaskID changed under outputs/ into ParentTaskID.
+type DeliverFilesRequest struct {
+	Principal    Principal         `json:"principal"`
+	ChildTaskID  string            `json:"child_task_id"`
+	ParentTaskID string            `json:"parent_task_id"`
+	Base         map[string]string `json:"base"`
+}
+
+// DeliveredFile is a file a subtask delivered; Wanted is the path it wrote, when taken.
+type DeliveredFile struct {
+	Path   string `json:"path"`
+	Wanted string `json:"wanted,omitempty"`
+}
+
+// DeliverFilesResult is every file delivered.
+type DeliverFilesResult struct {
+	Files []DeliveredFile `json:"files"`
 }
 
 // CreateDelegationTaskResult: Status created with TaskID and the child's
