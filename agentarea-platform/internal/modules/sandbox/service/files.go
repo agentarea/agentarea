@@ -497,6 +497,19 @@ func (s *Service) Download(ctx context.Context, ws scope.Workspace, filePath str
 
 // FileURL is download_workspace_file: the API URL that streams the file.
 func (s *Service) FileURL(ctx context.Context, ws scope.Workspace, filePath string) (string, error) {
+	exists, err := s.served(ctx, ws, filePath)
+	if err != nil {
+		return "", err
+	}
+	if !exists {
+		return "", notFound()
+	}
+	return s.downloadURL(ws, filePath), nil
+}
+
+// served reports whether Download serves filePath: a library file or a task
+// workspace file, never anything else under a reserved root.
+func (s *Service) served(ctx context.Context, ws scope.Workspace, filePath string) (bool, error) {
 	taskID, rel, isTask, err := domain.TaskWorkspacePath(filePath)
 	exists := false
 	switch {
@@ -509,15 +522,13 @@ func (s *Service) FileURL(ctx context.Context, ws scope.Workspace, filePath stri
 	}
 	var ip *InvalidPathError
 	if errors.As(err, &ip) || domain.IsValidation(err) || errors.Is(err, api.ErrWorkspaceInvalid) {
-		exists, err = false, nil
+		return false, nil
 	}
-	if err != nil {
-		return "", err
-	}
-	if !exists {
-		return "", notFound()
-	}
-	return strings.TrimRight(s.d.APIURL, "/") + "/v1/workspaces/" + ws.Slug() + "/files/download/" + QuotePath(strings.TrimLeft(filePath, "/")), nil
+	return exists, err
+}
+
+func (s *Service) downloadURL(ws scope.Workspace, filePath string) string {
+	return strings.TrimRight(s.d.APIURL, "/") + "/v1/workspaces/" + ws.Slug() + "/files/download/" + QuotePath(strings.TrimLeft(filePath, "/"))
 }
 
 // Files is api.Files over the artifact store, for the project routes.

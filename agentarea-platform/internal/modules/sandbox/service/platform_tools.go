@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
@@ -19,27 +18,46 @@ func (f platformFiles) ListFiles(ctx context.Context, ws scope.Workspace, prefix
 	if maxItems <= 0 {
 		return []api.PlatformFile{}, nil
 	}
-	objs, err := f.s.art.List(ctx, ws.ID(), prefix, maxItems, nil)
+	if domain.IsReservedPath(prefix) {
+		return []api.PlatformFile{}, nil
+	}
+	var exclude []string
+	if prefix == "" {
+		exclude = reservedRoots()
+	}
+	objs, err := f.s.art.List(ctx, ws.ID(), prefix, maxItems, exclude)
 	if err != nil {
 		return nil, apiErr(err)
 	}
-	out := make([]api.PlatformFile, len(objs))
-	for i, o := range objs {
-		out[i] = api.PlatformFile{Path: o.Path, Size: o.Size, ContentType: o.ContentType, LastModified: o.LastModified}
+	out := make([]api.PlatformFile, 0, len(objs))
+	for _, o := range objs {
+		if domain.IsReservedPath(o.Path) {
+			continue
+		}
+		out = append(out, api.PlatformFile{Path: o.Path, Size: o.Size, ContentType: o.ContentType, LastModified: o.LastModified})
 	}
 	return out, nil
 }
 
+// FileExists is true only for what the download URL serves.
 func (f platformFiles) FileExists(ctx context.Context, ws scope.Workspace, path string) (bool, error) {
-	ok, err := f.s.art.Exists(ctx, ws.ID(), path)
-	var ip *InvalidPathError
-	if errors.As(err, &ip) {
-		return false, nil
-	}
-	return ok, err
+	return f.s.served(ctx, ws, path)
 }
 
 func (f platformFiles) ReadFile(ctx context.Context, ws scope.Workspace, path string) ([]byte, error) {
+	taskID, rel, isTask, err := domain.TaskWorkspacePath(path)
+	switch {
+	case err != nil:
+		return nil, api.ErrFileNotFound
+	case isTask:
+		data, _, err := f.s.ws.Get(ctx, ws.ID(), taskID, rel)
+		if errors.Is(err, api.ErrWorkspaceInvalid) {
+			return nil, api.ErrFileNotFound
+		}
+		return data, apiErr(err)
+	case domain.IsReservedPath(path):
+		return nil, api.ErrFileNotFound
+	}
 	data, _, err := f.s.art.Get(ctx, ws.ID(), path)
 	return data, apiErr(err)
 }
@@ -49,6 +67,9 @@ func (f platformFiles) PlanUploads(ctx context.Context, ws scope.Workspace, acto
 }
 
 func (f platformFiles) DeleteFile(ctx context.Context, ws scope.Workspace, path string) error {
+	if domain.IsReservedPath(path) {
+		return api.ErrFileNotFound
+	}
 	if err := domain.EnsureNotReadOnly(path); err != nil {
 		return &api.ReadOnlyError{Msg: err.Error()}
 	}
@@ -63,5 +84,5 @@ func (f platformFiles) DeleteFile(ctx context.Context, ws scope.Workspace, path 
 }
 
 func (f platformFiles) DownloadURL(ws scope.Workspace, path string) string {
-	return strings.TrimRight(f.s.d.APIURL, "/") + "/v1/workspaces/" + ws.Slug() + "/files/download/" + QuotePath(strings.TrimLeft(path, "/"))
+	return f.s.downloadURL(ws, path)
 }
