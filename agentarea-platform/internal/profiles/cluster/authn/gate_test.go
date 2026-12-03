@@ -306,6 +306,22 @@ func TestAPIKeys(t *testing.T) {
 	})
 }
 
+func TestAMalformedKeyIsRefusedWithoutTheStoreAndALegacyKeyStillWorks(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	token := w.key(t, APIKey{WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true})
+	w.store.dbErr = errors.New("store must not be asked")
+	_, err := w.gate.Verify(ctx, token[:len(token)-1]+"x")
+	wantRefusal(t, err, http.StatusUnauthorized, port.DetailInvalidAPIKey)
+
+	w.store.dbErr = nil
+	legacy := "aat_YxHz7wjfSq-aJp1UUSajhWXq9NN8SnuSh1bSh-dBJOo" // pragma: allowlist secret
+	w.store.keys[port.HashAPIKey(legacy)] = APIKey{ID: "legacy", WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true}
+	if _, err := w.gate.Verify(ctx, legacy); err != nil {
+		t.Fatalf("legacy key refused: %v", err)
+	}
+}
+
 func TestAPIKeyNarrowsReachToItsWorkspaceAndAdministersOnlyThere(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()

@@ -3,7 +3,7 @@
 // resulting principal (auth/dependencies.py).
 //
 // Token order (_verify_token): a turn token (header kid agentarea-turn),
-// then an API key (aat_), then a Kratos session JWT (ES256, static JWKS),
+// then an API key (sk_aa_, or aat_ before it), then a Kratos session JWT (ES256, static JWKS),
 // then a Hydra OAuth JWT (RS256, Hydra's JWKS) when Kratos refuses or cannot
 // be built. Only the Authorization bearer header is read.
 package authn
@@ -193,7 +193,7 @@ func (g *Gate) Verify(ctx context.Context, token string) (port.Principal, error)
 		}
 		return p, nil
 	}
-	if strings.HasPrefix(token, port.APIKeyPrefix) {
+	if port.IsAPIKey(token) {
 		p, ok, err := g.verifyAPIKey(ctx, token)
 		if err != nil {
 			return port.Principal{}, err
@@ -271,6 +271,9 @@ func (g *Gate) hasGraphMembership(ctx context.Context, userID, workspaceID strin
 // verifyAPIKey is _validate_api_key: a key is only as good as its creator's
 // current membership of the key's workspace.
 func (g *Gate) verifyAPIKey(ctx context.Context, token string) (port.Principal, bool, error) {
+	if !port.WellFormedAPIKey(token) {
+		return port.Principal{}, false, nil
+	}
 	key, found, err := g.store.APIKeyByHash(ctx, port.HashAPIKey(token))
 	if err != nil {
 		return port.Principal{}, false, err
@@ -612,7 +615,7 @@ func (g *Gate) Optional(ctx context.Context, token string, on port.Surface, admi
 
 // RunnerKey is authenticate_runner_key.
 func (g *Gate) RunnerKey(ctx context.Context, token string) (*port.Principal, error) {
-	if !strings.HasPrefix(token, port.APIKeyPrefix) {
+	if !port.IsAPIKey(token) {
 		return nil, nil
 	}
 	p, ok, err := g.verifyAPIKey(ctx, token)

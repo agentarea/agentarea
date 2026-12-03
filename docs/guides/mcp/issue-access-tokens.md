@@ -43,8 +43,8 @@ One token type covers the whole API. The same key authenticates
     {
       "id": "e91b7c04-...",
       "name": "codex-laptop",
-      "token_prefix": "aat_9fK2mQx",
-      "token": "aat_9fK2mQxR7tB4vLpN8sZaC3dE6gH1jY5uW0oI2rT9nMk",
+      "token_prefix": "sk_aa_012345",
+      "token": "sk_aa_0123456789abcdef0123456789abcdef0123456789abcdef0",
       "is_active": true,
       "expires_at": "2026-10-27T10:31:02.418907+00:00",
       "access_count": 0,
@@ -61,12 +61,12 @@ One token type covers the whole API. The same key authenticates
   </Step>
 
   <Step title="Use it">
-    Every endpoint takes the same bearer header. The `aat_` prefix is what routes the
+    Every endpoint takes the same bearer header. The `sk_aa_` prefix is what routes the
     token to API-key validation rather than JWT or OAuth verification.
 
     ```bash
     curl -s -X POST "$AGENTAREA_URL/v1/mcp/$INSTANCE_ID/mcp" \
-      -H "Authorization: Bearer aat_9fK2mQx..." \
+      -H "Authorization: Bearer sk_aa_012345..." \
       -H "Content-Type: application/json" \
       -H "Accept: application/json, text/event-stream" \
       -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}'
@@ -148,9 +148,9 @@ curl -s "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/api-keys/$NEW_TOKEN_ID" \
 
 <AccordionGroup>
   <Accordion title="401 on every call with a newly created token">
-    Check the prefix survived the copy. A token without the `aat_` prefix is
+    Check the whole key survived the copy. A token without the `sk_aa_` prefix is
     routed to JWT verification, fails there, and reports the same 401 as a bad
-    key. Shell quoting that drops the underscore is the usual cause.
+    key; a key missing or changing a character fails its checksum the same way.
   </Accordion>
   <Accordion title="401 after weeks of working">
     The key expired. `expires_at` is set at creation from `expires_in_days` and

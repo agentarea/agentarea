@@ -295,7 +295,7 @@ only in listing more skills.
 
 A2A carries no authentication or permission model of its own. The subject is
 resolved by the same dependency every optional-auth REST endpoint uses, handling
-Kratos JWT, `aat_` API keys and Hydra OAuth alike, and the allow/deny decision
+Kratos JWT, `sk_aa_` API keys and Hydra OAuth alike, and the allow/deny decision
 is made by the single edge authorizer. An API key that works over REST works
 here unchanged, and the JSON-RPC route requires the `agent:execute` permission.
 

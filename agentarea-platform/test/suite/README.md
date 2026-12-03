@@ -93,7 +93,7 @@ TTL) is re-issued from the session after 15 minutes.
   workspace of its own. `w.Owner`, `w.Member`, `w.Outsider`, `w.Anonymous` are
   the clients; `w.Path("/projects/")` and `w.OutsiderPath(...)` build routes.
   Tests never share rows, so they need no cleanup and may run in parallel.
-- `w.APIKey(t)`: a workspace API key (`aat_`) created by the owner.
+- `w.APIKey(t)`: a workspace API key (`sk_aa_`) created by the owner.
   `w.AgentKey(t, agentID)`: a key bound to one agent (the A2A credential).
   `harness.Bearer(t, name, token)`: any other token.
 - Cross-workspace cases use the outsider: in its own workspace a foreign id is

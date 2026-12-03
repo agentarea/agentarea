@@ -14,9 +14,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"hash/crc32"
+	"math/big"
 	"net/http"
 	"slices"
 	"strings"
@@ -285,8 +286,18 @@ func trimPythonSpace(s string) string {
 	return s[start:end]
 }
 
-// APIKeyPrefix starts every API key, of every flavour (workspace, agent, runner).
-const APIKeyPrefix = "aat_"
+// APIKeyPrefix starts every API key minted, of every flavour (workspace,
+// agent, runner); LegacyAPIKeyPrefix starts the keys minted before it.
+const (
+	APIKeyPrefix       = "sk_aa_" // pragma: allowlist secret
+	LegacyAPIKeyPrefix = "aat_"
+)
+
+const (
+	apiKeyBodyLength     = 43
+	apiKeyChecksumLength = 6
+	base62               = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+)
 
 // APIKeyPrefixLength is how much of a key is stored in clear as token_prefix.
 const APIKeyPrefixLength = 12
@@ -316,15 +327,54 @@ func latin1ToUTF8(s string) string {
 	return string(runes)
 }
 
-// NewAPIKey mints a key as access_token_service.py does: the prefix and
-// token_urlsafe(32), its stored prefix and its hash.
+// NewAPIKey mints a key: the prefix, 32 random bytes in base62 and a base62
+// CRC32 of them, with its stored prefix and its hash.
 func NewAPIKey() (token, prefix, hash string, err error) {
 	raw := make([]byte, 32)
 	if _, err = rand.Read(raw); err != nil {
 		return "", "", "", err
 	}
-	token = APIKeyPrefix + base64.RawURLEncoding.EncodeToString(raw)
+	body := toBase62(new(big.Int).SetBytes(raw), apiKeyBodyLength)
+	token = APIKeyPrefix + body + apiKeyChecksum(body)
 	return token, token[:APIKeyPrefixLength], HashAPIKey(token), nil
+}
+
+// IsAPIKey is true for a bearer token shaped as an API key, minted now or before.
+func IsAPIKey(token string) bool {
+	return strings.HasPrefix(token, APIKeyPrefix) || strings.HasPrefix(token, LegacyAPIKeyPrefix)
+}
+
+// WellFormedAPIKey refuses a key whose checksum does not match, so a typo or a
+// truncated copy never reaches the store; a legacy key carries no checksum.
+func WellFormedAPIKey(token string) bool {
+	if strings.HasPrefix(token, LegacyAPIKeyPrefix) {
+		return true
+	}
+	rest, ok := strings.CutPrefix(token, APIKeyPrefix)
+	if !ok || len(rest) != apiKeyBodyLength+apiKeyChecksumLength {
+		return false
+	}
+	body := rest[:apiKeyBodyLength]
+	for i := range len(rest) {
+		if !strings.ContainsRune(base62, rune(rest[i])) {
+			return false
+		}
+	}
+	return rest[apiKeyBodyLength:] == apiKeyChecksum(body)
+}
+
+func apiKeyChecksum(body string) string {
+	return toBase62(new(big.Int).SetUint64(uint64(crc32.ChecksumIEEE([]byte(body)))), apiKeyChecksumLength)
+}
+
+func toBase62(n *big.Int, width int) string {
+	out := make([]byte, width)
+	base, digit := big.NewInt(62), new(big.Int)
+	for i := width - 1; i >= 0; i-- {
+		n.DivMod(n, base, digit)
+		out[i] = base62[digit.Int64()]
+	}
+	return string(out)
 }
 
 // Authenticator resolves the principal of an HTTP request from its
