@@ -55,7 +55,7 @@ func openLedger(t *testing.T) (Ledger, *pgxpool.Pool) {
 }
 
 // The steps run against the real ledger table and, when
-// AGENTAREA_TEST_OPENFGA_URL is set too, write through the real graph.
+// AGENTAREA_AUTHZ_TEST_URL is set too, write through the real graph.
 func TestGraphMigrationsLedger(t *testing.T) {
 	ctx := context.Background()
 	ledger, pool := openLedger(t)
@@ -63,7 +63,7 @@ func TestGraphMigrationsLedger(t *testing.T) {
 		return nil, errors.New("no graph configured")
 	}
 	var c *Client
-	if os.Getenv("AGENTAREA_TEST_OPENFGA_URL") != "" {
+	if os.Getenv("AGENTAREA_AUTHZ_TEST_URL") != "" {
 		c, _ = openGraph(t)
 		graph = kauthz.OnceGraph(func(context.Context) (kauthz.Graph, error) { return c, nil })
 	}

@@ -60,7 +60,7 @@ db-test-up: ## Start a throwaway Postgres (tmpfs) and OpenFGA (in memory) for ch
 	done; \
 	curl -fsS http://localhost:$(FGA_TEST_PORT)/healthz >/dev/null || { echo "OpenFGA did not become ready" >&2; exit 1; }
 	@echo "export AGENTAREA_DB_TEST_URL=postgres://postgres:postgres@localhost:$(DB_TEST_PORT)/agentarea_test?sslmode=disable" # pragma: allowlist secret
-	@echo "export AGENTAREA_TEST_OPENFGA_URL=http://localhost:$(FGA_TEST_PORT)"
+	@echo "export AGENTAREA_AUTHZ_TEST_URL=http://localhost:$(FGA_TEST_PORT)"
 
 db-test-down: ## Remove the check-db Postgres and OpenFGA
 	docker rm -f $(DB_TEST_CONTAINER) $(FGA_TEST_CONTAINER)

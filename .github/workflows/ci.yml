@@ -560,7 +560,7 @@ jobs:
           - 5432:5432
     env:
       AGENTAREA_DB_TEST_URL: postgres://postgres:postgres@localhost:5432/agentarea_test?sslmode=disable
-      AGENTAREA_TEST_OPENFGA_URL: http://localhost:8080
+      AGENTAREA_AUTHZ_TEST_URL: http://localhost:18080
     steps:
       - uses: actions/checkout@v7
 
@@ -585,9 +585,9 @@ jobs:
       # suites bootstrap their own store and model.
       - name: Start OpenFGA
         run: |
-          docker run -d --name openfga -p 8080:8080 openfga/openfga:v1.22.0 run
+          docker run -d --name openfga -p 18080:8080 openfga/openfga:v1.22.0 run
           for _ in $(seq 1 30); do
-            curl -fsS http://localhost:8080/healthz >/dev/null 2>&1 && exit 0
+            curl -fsS http://localhost:18080/healthz >/dev/null 2>&1 && exit 0
             sleep 1
           done
           docker logs openfga

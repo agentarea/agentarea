@@ -102,9 +102,9 @@ func TestOwnershipGrantsAndRevokes(t *testing.T) {
 
 // TestGraphGovernsSecretUse runs Guard and Ownership on the packaged model.
 func TestGraphGovernsSecretUse(t *testing.T) {
-	url := os.Getenv("AGENTAREA_TEST_OPENFGA_URL")
+	url := os.Getenv("AGENTAREA_AUTHZ_TEST_URL")
 	if url == "" {
-		t.Skip("AGENTAREA_TEST_OPENFGA_URL is not set")
+		t.Skip("AGENTAREA_AUTHZ_TEST_URL is not set")
 	}
 	ctx := context.Background()
 	c, _, err := clusterauthz.Open(ctx, kauthz.Config{

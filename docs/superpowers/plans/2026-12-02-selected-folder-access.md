@@ -32,7 +32,7 @@ to them until it checks per object and joins the list.
 
 - `.github/workflows/ci.yml`, the job that sets `AGENTAREA_DB_TEST_URL`: add an
   `openfga/openfga` service (in-memory datastore, `run`, health check) and set
-  `AGENTAREA_TEST_OPENFGA_URL`. Root `Makefile` `db-test-up`/`db-test-down`
+  `AGENTAREA_AUTHZ_TEST_URL`. Root `Makefile` `db-test-up`/`db-test-down`
   start and stop the same container.
 - The integration tests in `internal/profiles/cluster/authz/` run instead of
   skipping. Put the store-per-test helper in a small package other tests can
@@ -150,7 +150,7 @@ workspace. Invited back, they start with nothing.
 ### Tests (written first, seen red)
 
 Real Postgres (`AGENTAREA_DB_TEST_URL`) and OpenFGA
-(`AGENTAREA_TEST_OPENFGA_URL`).
+(`AGENTAREA_AUTHZ_TEST_URL`).
 
 - An acceptance test through the built router (`app/selected_access_db_test.go`):
   invite with `whole_workspace: false` and one folder as viewer; accept; the

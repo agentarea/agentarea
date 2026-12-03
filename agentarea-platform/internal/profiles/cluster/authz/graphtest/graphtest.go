@@ -16,13 +16,13 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/authz"
 )
 
-// Open bootstraps a store of its own on AGENTAREA_TEST_OPENFGA_URL and skips
+// Open bootstraps a store of its own on AGENTAREA_AUTHZ_TEST_URL and skips
 // when it is unset.
 func Open(t testing.TB) (*authz.Client, kauthz.Config) {
 	t.Helper()
-	url := os.Getenv("AGENTAREA_TEST_OPENFGA_URL")
+	url := os.Getenv("AGENTAREA_AUTHZ_TEST_URL")
 	if url == "" {
-		t.Skip("AGENTAREA_TEST_OPENFGA_URL is not set")
+		t.Skip("AGENTAREA_AUTHZ_TEST_URL is not set")
 	}
 	cfg := kauthz.Config{
 		Backend:    "openfga",
