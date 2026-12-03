@@ -16,6 +16,9 @@ import type {
   CreateWorkspaceDirectoryRequest,
   EgressExitCreate,
   EgressExitUpdate,
+  FolderPermissionCreate,
+  FolderPermissionResponse,
+  FolderPermissionUpdate,
   FundWalletRequest,
   GetAllTasksV1TasksGetData,
   GetInboxItemsV1InboxGetData,
@@ -1924,6 +1927,53 @@ export const getProject = async (projectId: string) => {
   return withStatus(result);
 };
 
+export const listFolderPermissions = async (projectId: string) => {
+  const result = await sdk.listFolderPermissionsV1ProjectsProjectIdPermissionsGet(
+    { client: serverClient, path: { project_id: projectId } }
+  );
+  return withStatus(result);
+};
+
+export const grantFolderPermission = async (
+  projectId: string,
+  body: FolderPermissionCreate
+) => {
+  const result = await sdk.grantFolderPermissionV1ProjectsProjectIdPermissionsPost(
+    { client: serverClient, path: { project_id: projectId }, body }
+  );
+  return withStatus(result);
+};
+
+export const updateFolderPermission = async (
+  projectId: string,
+  permissionId: string,
+  body: FolderPermissionUpdate
+) => {
+  const result =
+    await sdk.updateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(
+      {
+        client: serverClient,
+        path: { project_id: projectId, permission_id: permissionId },
+        body,
+      }
+    );
+  return withStatus(result);
+};
+
+export const revokeFolderPermission = async (
+  projectId: string,
+  permissionId: string
+) => {
+  const result =
+    await sdk.revokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete(
+      {
+        client: serverClient,
+        path: { project_id: projectId, permission_id: permissionId },
+      }
+    );
+  return withStatus(result);
+};
+
 export const createProject = async (project: ProjectCreate) => {
   const { data, error } = await sdk.createProjectV1ProjectsPost({
     client: serverClient,
@@ -2642,6 +2692,7 @@ export type SkillFile = SkillFileResponse;
 export type { SkillCreateRequest, SkillUpdateRequest };
 
 export type Project = ProjectResponse;
+export type FolderPermission = FolderPermissionResponse;
 
 export type WorkspaceMember = MemberResponse;
 export type MemberWork = MemberWorkResponse;

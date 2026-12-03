@@ -142,8 +142,8 @@ func (f *fakeStore) MembershipExists(_ context.Context, q db.Querier, ws, userID
 	return f.members[ws+"/"+userID], nil
 }
 
-func (f *fakeStore) InsertInvitation(_ context.Context, s db.Session, id uuid.UUID, email *string, h, by string, expires, now time.Time) (domain.Invitation, error) {
-	inv := domain.Invitation{ID: id.String(), CreatedAt: now, WorkspaceID: s.Workspace().ID(), Email: email, InvitedBy: by, Status: domain.StatusPending, ExpiresAt: expires}
+func (f *fakeStore) InsertInvitation(_ context.Context, s db.Session, id uuid.UUID, email *string, h, by string, expires, now time.Time, whole bool, grants []domain.InvitationGrant) (domain.Invitation, error) {
+	inv := domain.Invitation{ID: id.String(), CreatedAt: now, WorkspaceID: s.Workspace().ID(), Email: email, InvitedBy: by, Status: domain.StatusPending, ExpiresAt: expires, WholeWorkspace: whole, Grants: grants}
 	f.invitations[h] = inv
 	return inv, nil
 }
@@ -266,7 +266,7 @@ func (r racing) InsertWorkspace(context.Context, db.Querier, domain.Workspace) (
 }
 
 func invitation(st *fakeStore, token string, email *string, status string, expires time.Time) domain.Invitation {
-	inv := domain.Invitation{ID: uuid.NewString(), WorkspaceID: "ws", Email: email, Status: status, ExpiresAt: expires}
+	inv := domain.Invitation{ID: uuid.NewString(), WorkspaceID: "ws", Email: email, Status: status, ExpiresAt: expires, WholeWorkspace: true}
 	st.invitations[hashToken(token)] = inv
 	return inv
 }
@@ -336,14 +336,14 @@ func TestCreateInvitation(t *testing.T) {
 	svc, _, _ := setup("")
 	ws, _ := scope.NewWorkspace(uuid.NewString(), "acme")
 	c := authn.Caller{Principal: authn.Principal{UserID: "owner"}, Workspace: ws}
-	got, err := svc.CreateInvitation(context.Background(), c, nil, nil)
+	got, err := svc.CreateInvitation(context.Background(), c, nil, nil, WholeWorkspace())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.EmailDelivery != domain.DeliveryNotRequested || len(got.Token) != 43 {
 		t.Fatalf("invitation %+v", got)
 	}
-	got, err = svc.CreateInvitation(context.Background(), c, ptr("a@b.co"), nil)
+	got, err = svc.CreateInvitation(context.Background(), c, ptr("a@b.co"), nil, WholeWorkspace())
 	if err != nil || got.EmailDelivery != domain.DeliveryNotConfigured {
 		t.Fatalf("addressed invitation %+v %v", got, err)
 	}

@@ -196,7 +196,9 @@ func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request) error 
 	}
 	var email *string
 	var days *int
+	access := service.WholeWorkspace()
 	err = body(r, func(o wirejson.Object, errs *[]httpx.FieldError) {
+		access = accessField(o, errs)
 		v, _ := str(o, "email", 0, InvitationEmailMaxLength, true, errs)
 		if v != nil {
 			if validEmail(*v) {
@@ -210,7 +212,7 @@ func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	inv, err := s.svc.CreateInvitation(r.Context(), c, email, days)
+	inv, err := s.svc.CreateInvitation(r.Context(), c, email, days, access)
 	if err != nil {
 		return err
 	}
@@ -225,6 +227,8 @@ func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request) error 
 		{Key: "accepted_at", Value: utcISOPtr(inv.AcceptedAt)},
 		{Key: "accepted_by_user_id", Value: inv.AcceptedByUserID},
 		{Key: "created_at", Value: utcISO(inv.CreatedAt)},
+		{Key: "whole_workspace", Value: inv.WholeWorkspace},
+		{Key: "grants", Value: grantsJSON(inv.Grants)},
 		{Key: "token", Value: inv.Token},
 		{Key: "email_delivery", Value: string(inv.EmailDelivery)},
 	})
@@ -321,4 +325,58 @@ func validEmail(s string) bool {
 		}
 	}
 	return false
+}
+
+// accessField reads whole_workspace (true when absent) and grants: [{project_id, role}].
+func accessField(o wirejson.Object, errs *[]httpx.FieldError) service.InvitationAccess {
+	access := service.WholeWorkspace()
+	if v, ok := o.Get("whole_workspace"); ok {
+		b, isBool := v.(bool)
+		if !isBool {
+			*errs = append(*errs, httpx.BoolType("body", "whole_workspace"))
+		}
+		access.Whole = b
+	}
+	raw, ok := o.Get("grants")
+	if !ok || raw == nil {
+		return access
+	}
+	list, isList := raw.([]any)
+	if !isList {
+		*errs = append(*errs, httpx.ListType("body", "grants"))
+		return access
+	}
+	for i, item := range list {
+		g, isObj := item.(wirejson.Object)
+		if !isObj {
+			*errs = append(*errs, httpx.ModelAttributesType("body", "grants", i))
+			continue
+		}
+		var grant domain.InvitationGrant
+		for _, f := range []struct {
+			key string
+			dst *string
+		}{{"project_id", &grant.ProjectID}, {"role", &grant.Role}} {
+			v, has := g.Get(f.key)
+			text, isStr := v.(string)
+			switch {
+			case !has:
+				*errs = append(*errs, httpx.Missing("body", "grants", i, f.key))
+			case !isStr:
+				*errs = append(*errs, httpx.StringType("body", "grants", i, f.key))
+			default:
+				*f.dst = text
+			}
+		}
+		access.Grants = append(access.Grants, grant)
+	}
+	return access
+}
+
+func grantsJSON(grants []domain.InvitationGrant) []any {
+	out := make([]any, len(grants))
+	for i, g := range grants {
+		out[i] = wirejson.Object{{Key: "project_id", Value: g.ProjectID}, {Key: "role", Value: g.Role}}
+	}
+	return out
 }

@@ -2,10 +2,12 @@ package service
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/domain"
@@ -20,6 +22,9 @@ type Service struct {
 func New(d Deps) *Service {
 	if d.Now == nil {
 		d.Now = time.Now
+	}
+	if d.Log == nil {
+		d.Log = slog.Default()
 	}
 	return &Service{d: d}
 }
@@ -61,11 +66,24 @@ func (s *Service) Create(ctx context.Context, ws scope.Workspace, userID string,
 			return domain.Project{}, err
 		}
 	}
+	var parent *string
+	if n.ParentProjectID != nil {
+		u, err := uuid.Parse(*n.ParentProjectID)
+		if err != nil {
+			return domain.Project{}, &domain.NotFoundError{Label: "Parent project"}
+		}
+		canonical := u.String()
+		parent = &canonical
+	}
 	var p domain.Project
 	err := s.d.DB.Write(ctx, ws, func(ctx context.Context, sess db.Session) error {
+		id := uuid.New()
 		var err error
-		p, err = s.d.Store.Create(ctx, sess, uuid.New(), userID, n, s.d.Now())
-		return err
+		p, err = s.d.Store.Create(ctx, sess, id, userID, n, s.d.Now())
+		if err != nil {
+			return err
+		}
+		return authz.SeedProject(ctx, s.d.Graph, id.String(), ws.ID(), parent, authz.UserSubject(userID))
 	})
 	return p, err
 }
@@ -185,7 +203,10 @@ func (s *Service) Update(ctx context.Context, ws scope.Workspace, id uuid.UUID, 
 	err := s.d.DB.Write(ctx, ws, func(ctx context.Context, sess db.Session) error {
 		var err error
 		found, err = s.d.Store.Update(ctx, sess, id, p, s.d.Now())
-		return err
+		if err != nil || !found || !p.ParentProjectID.Set {
+			return err
+		}
+		return authz.MoveProject(ctx, s.d.Graph, id.String(), ws.ID(), p.ParentProjectID.Value)
 	})
 	if err != nil {
 		return domain.Project{}, err
@@ -236,6 +257,9 @@ func (s *Service) Delete(ctx context.Context, ws scope.Workspace, id uuid.UUID) 
 	}
 	if !found {
 		return domain.ErrProjectNotFound
+	}
+	if err := authz.RevokeProject(ctx, s.d.Graph, ws.ID(), id.String()); err != nil {
+		s.d.Log.ErrorContext(ctx, "Could not revoke the graph tuples of a deleted folder", "workspace_id", ws.ID(), "project_id", id.String(), "error", err)
 	}
 	return nil
 }

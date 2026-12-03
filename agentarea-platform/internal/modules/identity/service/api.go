@@ -39,7 +39,7 @@ func (t Toolsets) Invite(ctx context.Context, c authn.Caller, email *string, day
 	if err := t.S.requireAdmin(ctx, &c); err != nil {
 		return api.CreatedInvitation{}, err
 	}
-	inv, err := t.S.CreateInvitation(ctx, c, email, days)
+	inv, err := t.S.CreateInvitation(ctx, c, email, days, WholeWorkspace())
 	if err != nil {
 		return api.CreatedInvitation{}, err
 	}

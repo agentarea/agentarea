@@ -110,6 +110,9 @@ func (s *Server) PlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPost(ctx co
 	if err != nil {
 		return nil, err
 	}
+	if err := s.svc.Authorize(ctx, c, rq.ProjectId, true); err != nil {
+		return nil, err
+	}
 	planned, err := s.svc.PlanUploads(ctx, c.Workspace, c.UserID, rq.ProjectId, inputFrom(ctx).uploads)
 	if err != nil {
 		return nil, err
@@ -122,11 +125,14 @@ func (s *Server) PlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPost(ctx co
 }
 
 func (s *Server) ListProjectFilesV1ProjectsProjectIdFilesGet(ctx context.Context, rq gen.ListProjectFilesV1ProjectsProjectIdFilesGetRequestObject) (gen.ListProjectFilesV1ProjectsProjectIdFilesGetResponseObject, error) {
-	ws, err := workspace(ctx)
+	c, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	files, err := s.svc.ListFiles(ctx, ws, rq.ProjectId)
+	if err := s.svc.Authorize(ctx, c, rq.ProjectId, false); err != nil {
+		return nil, err
+	}
+	files, err := s.svc.ListFiles(ctx, c.Workspace, rq.ProjectId)
 	if err != nil {
 		return nil, err
 	}
@@ -158,11 +164,14 @@ func (x stream) VisitStreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGe
 }
 
 func (s *Server) StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGet(ctx context.Context, rq gen.StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGetRequestObject) (gen.StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGetResponseObject, error) {
-	ws, err := workspace(ctx)
+	c, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	f, headers, err := s.svc.Download(ctx, ws, rq.ProjectId, rq.FilePath)
+	if err := s.svc.Authorize(ctx, c, rq.ProjectId, false); err != nil {
+		return nil, err
+	}
+	f, headers, err := s.svc.Download(ctx, c.Workspace, rq.ProjectId, rq.FilePath)
 	if err != nil {
 		return nil, err
 	}
@@ -170,11 +179,14 @@ func (s *Server) StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGet(ct
 }
 
 func (s *Server) DownloadProjectFileV1ProjectsProjectIdFilesFilePathGet(ctx context.Context, rq gen.DownloadProjectFileV1ProjectsProjectIdFilesFilePathGetRequestObject) (gen.DownloadProjectFileV1ProjectsProjectIdFilesFilePathGetResponseObject, error) {
-	ws, err := workspace(ctx)
+	c, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	u, err := s.svc.FileURL(ctx, ws, rq.ProjectId, rq.FilePath)
+	if err := s.svc.Authorize(ctx, c, rq.ProjectId, false); err != nil {
+		return nil, err
+	}
+	u, err := s.svc.FileURL(ctx, c.Workspace, rq.ProjectId, rq.FilePath)
 	if err != nil {
 		return nil, err
 	}
@@ -184,6 +196,9 @@ func (s *Server) DownloadProjectFileV1ProjectsProjectIdFilesFilePathGet(ctx cont
 func (s *Server) DeleteProjectFileV1ProjectsProjectIdFilesFilePathDelete(ctx context.Context, rq gen.DeleteProjectFileV1ProjectsProjectIdFilesFilePathDeleteRequestObject) (gen.DeleteProjectFileV1ProjectsProjectIdFilesFilePathDeleteResponseObject, error) {
 	c, err := caller(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.svc.Authorize(ctx, c, rq.ProjectId, true); err != nil {
 		return nil, err
 	}
 	if err := s.svc.DeleteFile(ctx, c.Workspace, c.UserID, rq.ProjectId, rq.FilePath); err != nil {

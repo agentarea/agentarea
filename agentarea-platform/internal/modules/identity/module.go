@@ -19,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/store"
+	projectsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
 )
 
@@ -93,6 +94,9 @@ type Deps struct {
 	Resources service.Resources
 	// Work is what streams, connections and runs hold of a member a removal keeps or stops.
 	Work service.MemberWork
+	// Folders is the workspace's projects, which invitations and permissions
+	// share; nil leaves the permission routes unmounted and refuses selected access.
+	Folders projectsapi.Folders
 	// Mailer is nil when the deployment has no transactional mail; AppURL is the
 	// webapp's base an invitation link points at.
 	Mailer service.Mailer
@@ -131,7 +135,7 @@ func New(d Deps) *Module {
 		DB: d.DB, Store: store.Store{}, Graph: d.Graph, Reader: reader, Agents: d.Agents,
 		OnWorkspaceCreated: d.OnWorkspaceCreated, Directory: d.Directory, Logos: d.Logos,
 		LinkCodes: d.LinkCodes, Audit: d.Audit, Resources: d.Resources, Now: d.Now,
-		Mailer: d.Mailer, AppURL: d.AppURL, Work: d.Work,
+		Mailer: d.Mailer, AppURL: d.AppURL, Work: d.Work, Folders: d.Folders,
 	}, d.Log)}
 }
 
@@ -167,6 +171,9 @@ func (m *Module) Serve() serve.Module {
 			handlers.MountRest(rt.Mux.Chi(), rt.Errors, edge, m.svc, handlers.Features{
 				Logos: m.d.Logos != nil, Explorer: m.d.Resources != nil,
 			})
+			if m.d.Folders != nil {
+				handlers.MountPermissions(rt.Mux.Chi(), rt.Errors, edge, m.svc)
+			}
 			return nil
 		},
 	}

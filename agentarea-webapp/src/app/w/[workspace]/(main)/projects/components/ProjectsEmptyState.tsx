@@ -3,7 +3,7 @@ import EmptyState from "@/components/EmptyState";
 import ProjectsScene from "@/components/illustrations/ProjectsScene";
 
 /** No projects yet: what one is for, and the way to the create page. */
-export function ProjectsEmptyState() {
+export function ProjectsEmptyState({ canCreate }: { canCreate: boolean }) {
   const t = useTranslations("ProjectsPage.empty");
 
   return (
@@ -16,7 +16,9 @@ export function ProjectsEmptyState() {
         { text: t("hintSkills") },
         { text: t("hintFiles") },
       ]}
-      action={{ label: t("action"), href: "/projects/create" }}
+      action={
+        canCreate ? { label: t("action"), href: "/projects/create" } : undefined
+      }
     />
   );
 }

@@ -1414,5 +1414,21 @@
  {
   "operation_id": "oauth_consent_decide_v1_oauth_consent_post",
   "router_file": "mcp_oauth_as"
+ },
+ {
+  "operation_id": "list_folder_permissions_v1_projects__project_id__permissions_get",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "grant_folder_permission_v1_projects__project_id__permissions_post",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "revoke_folder_permission_v1_projects__project_id__permissions__permission_id__delete",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "update_folder_permission_v1_projects__project_id__permissions__permission_id__patch",
+  "router_file": "workspace_invitations"
  }
 ]

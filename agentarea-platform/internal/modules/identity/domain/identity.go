@@ -34,6 +34,23 @@ type Invitation struct {
 	AcceptedAt          *time.Time
 	AcceptedByUserID    *string
 	MembershipGrantedAt *time.Time
+	// WholeWorkspace: the person reads the whole workspace once admitted;
+	// otherwise Grants are all they reach.
+	WholeWorkspace bool
+	Grants         []InvitationGrant
+}
+
+// Roles a folder can be shared with (and a folder permission shows).
+const (
+	RoleViewer  = "viewer"
+	RoleEditor  = "editor"
+	RoleManager = "manager"
+)
+
+// InvitationGrant is one folder an invitation shares and how.
+type InvitationGrant struct {
+	ProjectID string `json:"project_id"`
+	Role      string `json:"role"`
 }
 
 // APIKey is an api_keys row without its hash. ClientID is set on a runner's

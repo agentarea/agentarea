@@ -41,7 +41,7 @@ func (e *edge) Workspace(next http.Handler) http.Handler {
 			return
 		}
 		ref := chi.URLParam(r, httpx.WorkspaceParam)
-		c, err := e.gate.Caller(ctx, p, authn.Route{WorkspaceRef: ref, HasWorkspaceRef: true})
+		c, err := e.gate.Caller(ctx, p, authn.Route{WorkspaceRef: ref, HasWorkspaceRef: true, PerObject: isPerObject(r)})
 		if err != nil {
 			e.errs.Write(w, r, err)
 			return
@@ -107,6 +107,9 @@ func edgeErrors(err error) (*httpx.Error, bool) {
 	switch {
 	case errors.As(err, &refused):
 		out := httpx.HTTPError(refused.Status, refused.Detail).Wrap(err)
+		if refused.Code != "" {
+			out = httpx.NewError(refused.Status, refused.Code, refused.Detail).Wrap(err)
+		}
 		if refused.WWWAuthenticate != "" {
 			out = out.WithHeader("WWW-Authenticate", refused.WWWAuthenticate)
 		}

@@ -165,6 +165,15 @@ export function MembersTable({
       },
     },
     {
+      header: t("scopeColumn"),
+      accessor: "scope",
+      headerClassName: "w-[170px] max-md:hidden",
+      cellClassName:
+        "max-md:hidden whitespace-nowrap text-xs text-muted-foreground",
+      render: (_, member) =>
+        member?.access === "selected" ? t("scopeSelected") : t("scopeWhole"),
+    },
+    {
       header: t("joined"),
       accessor: "joined_at",
       headerClassName: "w-[160px] max-md:hidden",

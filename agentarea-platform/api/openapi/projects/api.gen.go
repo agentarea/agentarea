@@ -113,6 +113,8 @@ type ProjectMcpInstanceRef struct {
 // ProjectResponse defines model for ProjectResponse.
 type ProjectResponse struct {
 	Agents          *[]ProjectAgentRef       `json:"agents,omitempty"`
+	CanManage       *bool                    `json:"can_manage,omitempty"`
+	CanWrite        *bool                    `json:"can_write,omitempty"`
 	CreatedBy       string                   `json:"created_by"`
 	Description     *string                  `json:"description"`
 	Id              openapi_types.UUID       `json:"id"`

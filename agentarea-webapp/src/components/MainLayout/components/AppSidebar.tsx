@@ -19,6 +19,10 @@ import {
 import Link from "@/components/WorkspaceLink";
 import { useWorkspacePathname } from "@/hooks/useWorkspaceNavigation";
 import { cn } from "@/lib/utils";
+import {
+  navSectionsForAccess,
+  type WorkspaceAccess,
+} from "@/lib/workspace-access";
 import type { Workspace } from "@/lib/workspaces";
 import { AppSidebarFooter } from "./AppSidebarFooter";
 import { NavHelp } from "./NavHelp";
@@ -40,10 +44,14 @@ interface AppSidebarData {
 export function AppSidebarContent({
   data,
   workspaces,
+  access,
 }: {
   data: AppSidebarData;
   workspaces: Workspace[];
+  access?: WorkspaceAccess;
 }) {
+  const selected = access === "selected";
+  const navSections = navSectionsForAccess(access, data.navSections);
   const { open } = useSidebar();
   const t = useTranslations("Sidebar");
   const pathname = useWorkspacePathname();
@@ -53,6 +61,8 @@ export function AppSidebarContent({
   // Re-read on every navigation (deciding in the inbox or on a task page
   // changes it) and periodically, so new escalations surface while idle.
   React.useEffect(() => {
+    // The inbox is a route a person with selected-folder access is refused.
+    if (selected) return;
     let cancelled = false;
     const load = () =>
       getInboxCountAction()
@@ -73,7 +83,7 @@ export function AppSidebarContent({
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [pathname]);
+  }, [pathname, selected]);
 
   return (
     <>
@@ -81,45 +91,46 @@ export function AppSidebarContent({
         <TeamSwitcher workspaces={workspaces} />
         <div className={cn("flex items-center gap-1", !open && "flex-col")}>
           <div className="min-w-0 flex-1">
-            <NavSearch sections={data.navSections} />
+            <NavSearch sections={navSections} />
           </div>
-          {/* Icon only, so its name shows on hover whether the sidebar is
-              expanded or collapsed. */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <SidebarMenuButton
-                asChild
-                isActive={newTaskActive}
-                className={cn(
-                  navItemClassName,
-                  headerButtonClassName,
-                  "w-8 shrink-0 justify-center [&>svg]:text-primary dark:[&>svg]:text-primary"
-                )}
-              >
-                <Link
-                  href="/workplace"
-                  aria-label={t("newTask")}
-                  aria-current={newTaskActive ? "page" : undefined}
+          {!selected && (
+            <>
+              {/* Icon only, so its name shows on hover whether the sidebar is
+                  expanded or collapsed. */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={newTaskActive}
+                    className={cn(
+                      navItemClassName,
+                      headerButtonClassName,
+                      "w-8 shrink-0 justify-center [&>svg]:text-primary dark:[&>svg]:text-primary"
+                    )}
+                  >
+                    <Link
+                      href="/workplace"
+                      aria-label={t("newTask")}
+                      aria-current={newTaskActive ? "page" : undefined}
+                    >
+                      <SquarePen />
+                    </Link>
+                  </SidebarMenuButton>
+                </TooltipTrigger>
+                <TooltipContent
+                  side={open ? "bottom" : "right"}
+                  className="flex items-center gap-1.5"
                 >
-                  <SquarePen />
-                </Link>
-              </SidebarMenuButton>
-            </TooltipTrigger>
-            <TooltipContent
-              side={open ? "bottom" : "right"}
-              className="flex items-center gap-1.5"
-            >
-              {t("newTask")}
-              <Kbd keys={["⌘", "J"]} variant="inverse" />
-            </TooltipContent>
-          </Tooltip>
+                  {t("newTask")}
+                  <Kbd keys={["⌘", "J"]} variant="inverse" />
+                </TooltipContent>
+              </Tooltip>
+            </>
+          )}
         </div>
       </SidebarHeader>
       <SidebarNavScroll>
-        <NavMain
-          sections={data.navSections}
-          counts={{ "/inbox": inboxCount }}
-        />
+        <NavMain sections={navSections} counts={{ "/inbox": inboxCount }} />
       </SidebarNavScroll>
       <SidebarGroup className="gap-0 py-1 before:mx-2 before:mb-1 before:block before:border-t before:border-sidebar-border">
         <SidebarBalance />

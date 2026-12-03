@@ -16,7 +16,7 @@ test:
 
 # The schema-backed suites skip without a disposable Postgres; here they must run.
 check-db:
-	@test -n "$$AGENTAREA_DB_TEST_URL" || { echo "check-db needs AGENTAREA_DB_TEST_URL (a disposable Postgres; make db-test-up from the repo root)"; exit 1; }
+	@test -n "$$AGENTAREA_DB_TEST_URL" || { echo "check-db needs AGENTAREA_DB_TEST_URL, and AGENTAREA_TEST_OPENFGA_URL for the graph suites (a disposable Postgres and OpenFGA; make db-test-up from the repo root)"; exit 1; }
 	go test -race -count=1 ./...
 
 lint-version:

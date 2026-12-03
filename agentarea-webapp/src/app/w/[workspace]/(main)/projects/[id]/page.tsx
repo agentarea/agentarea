@@ -9,6 +9,7 @@ import type {
   ProjectResponse,
 } from "@/api/client";
 import EmptyState from "@/components/EmptyState";
+import { useViewerCapabilities } from "@/components/ViewerCapabilities";
 import { useAttachableResources } from "@/hooks/use-attachable-resources";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { mcpRefIdentity } from "@/lib/mcp/resolveMcpRef";
@@ -17,6 +18,7 @@ import {
   listAgentsAction,
   listProjectFilesAction,
 } from "@/lib/server-actions";
+import { useProjectAccess } from "./components/ProjectAccess";
 import ProjectOverviewSkeleton from "./components/ProjectOverviewSkeleton";
 import ProjectOverviewView from "./components/ProjectOverviewView";
 
@@ -34,12 +36,15 @@ export default function ProjectOverviewPage() {
   const [files, setFiles] = useState<ProjectFileInfo[]>([]);
   const [filesError, setFilesError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const { canWrite } = useProjectAccess();
+  const { access } = useViewerCapabilities();
+  const canAttach = canWrite && access !== "selected";
   const {
     skills: allSkills,
     mcpInstances: allMcpInstances,
     mcpServers,
     loading: resourcesLoading,
-  } = useAttachableResources();
+  } = useAttachableResources({ enabled: canAttach });
 
   // Refetch after an attachment change: a failure throws so the card shows it.
   const fetchProject = useCallback(async () => {
@@ -59,7 +64,12 @@ export default function ProjectOverviewPage() {
       try {
         const [projectRes, agentsRes, filesRes] = await Promise.all([
           getProjectAction(projectId),
-          listAgentsAction(),
+          canAttach
+            ? listAgentsAction()
+            : Promise.resolve({
+                data: [] as AgentResponse[],
+                error: undefined,
+              }),
           // Files are one card of the page: their failure stays in that card.
           listProjectFilesAction(projectId).catch((err: unknown) => ({
             data: undefined,
@@ -92,7 +102,7 @@ export default function ProjectOverviewPage() {
       }
     };
     load();
-  }, [projectId, t, attempt]);
+  }, [projectId, t, attempt, canAttach]);
 
   if (loading) {
     return <ProjectOverviewSkeleton />;
@@ -126,6 +136,8 @@ export default function ProjectOverviewPage() {
       filesError={filesError}
       onRetry={() => setAttempt((n) => n + 1)}
       onChanged={fetchProject}
+      canWrite={canWrite}
+      canAttach={canAttach}
     />
   );
 }

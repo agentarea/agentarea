@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { FileText, Gauge, SlidersHorizontal } from "lucide-react";
+import { FileText, Gauge, SlidersHorizontal, Users } from "lucide-react";
 import { CountSegmentedControl } from "@/components/ui/count-segmented-control";
 import {
   useWorkspacePathname,
@@ -12,6 +12,7 @@ const TABS = [
   { key: "", icon: Gauge, labelKey: "overview" },
   { key: "files", icon: FileText, labelKey: "files" },
   { key: "settings", icon: SlidersHorizontal, labelKey: "settings" },
+  { key: "access", icon: Users, labelKey: "access" },
 ] as const;
 
 /**
@@ -20,15 +21,24 @@ const TABS = [
  */
 export default function ProjectHeaderTabs({
   projectId,
+  canWrite,
+  canManage,
 }: {
   projectId: string;
+  canWrite: boolean;
+  canManage: boolean;
 }) {
   const t = useTranslations("ProjectsPage.sections");
   const pathname = useWorkspacePathname();
   const router = useWorkspaceRouter();
   const base = `/projects/${projectId}`;
+  const tabs = TABS.filter(
+    (tab) =>
+      (tab.key !== "settings" || canWrite) &&
+      (tab.key !== "access" || canManage)
+  );
   const activeTab =
-    TABS.find((tab) =>
+    tabs.find((tab) =>
       tab.key
         ? pathname === `${base}/${tab.key}` ||
           pathname.startsWith(`${base}/${tab.key}/`)
@@ -38,7 +48,7 @@ export default function ProjectHeaderTabs({
   return (
     <nav aria-label={t("label")} className="min-w-0 flex-1">
       <CountSegmentedControl
-        items={TABS.map((tab) => {
+        items={tabs.map((tab) => {
           const Icon = tab.icon;
           return {
             value: tab.key,

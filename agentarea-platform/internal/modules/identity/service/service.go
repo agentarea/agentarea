@@ -143,7 +143,10 @@ type CreatedInvitation struct {
 // CreateInvitation is create_invitation; the caller is a workspace admin
 // (requires_workspace_admin ran at the edge). An addressed invitation is then
 // mailed when the deployment has transactional mail.
-func (s *Service) CreateInvitation(ctx context.Context, c authn.Caller, email *string, expiresInDays *int) (CreatedInvitation, error) {
+func (s *Service) CreateInvitation(ctx context.Context, c authn.Caller, email *string, expiresInDays *int, access InvitationAccess) (CreatedInvitation, error) {
+	if err := s.checkAccess(ctx, c, access); err != nil {
+		return CreatedInvitation{}, err
+	}
 	days := DefaultExpiryDays
 	if expiresInDays != nil {
 		days = *expiresInDays
@@ -157,7 +160,7 @@ func (s *Service) CreateInvitation(ctx context.Context, c authn.Caller, email *s
 	err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
 		var err error
 		inv, err = s.d.Store.InsertInvitation(ctx, sess, uuid.New(), email, hashToken(token), c.UserID,
-			s.utc().AddDate(0, 0, days), s.local())
+			s.utc().AddDate(0, 0, days), s.local(), access.Whole, access.Grants)
 		return err
 	})
 	if err != nil {
@@ -238,11 +241,15 @@ func (s *Service) admit(ctx context.Context, inv domain.Invitation, userID strin
 		if err != nil || !granted {
 			return err
 		}
-		if err := authz.GrantWorkspaceMembership(ctx, s.d.Graph, inv.WorkspaceID, userID); err != nil {
+		grant := authz.GrantWorkspaceMembership
+		if !inv.WholeWorkspace {
+			grant = authz.GrantWorkspaceMember
+		}
+		if err := grant(ctx, s.d.Graph, inv.WorkspaceID, userID); err != nil {
 			return s.graphDown(ctx, err)
 		}
 		graphed = true
-		return nil
+		return s.shareFolders(ctx, q, inv, userID)
 	})
 	if err != nil && graphed {
 		if rerr := s.FinishRemoval(ctx, inv.WorkspaceID, userID); rerr != nil {

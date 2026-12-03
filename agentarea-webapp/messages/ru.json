@@ -311,6 +311,24 @@
     "accessMember": "Участник",
     "accessOwnerHint": "Может удалить из рабочего пространства любого и единственный не может из него выйти.",
     "accessMemberHint": "Полный доступ к рабочему пространству. Может выйти сам, но не может удалить других.",
+    "scopeColumn": "Охват",
+    "scopeWhole": "Всё пространство",
+    "scopeSelected": "Выбранные папки",
+    "scopeFolders": "{count, plural, one {# папка} few {# папки} many {# папок} other {# папки}}",
+    "inviteAccessLabel": "Доступ",
+    "inviteAccessWholeHint": "Всё в пространстве, как у любого участника.",
+    "inviteAccessSelectedHint": "Только выбранные папки, в каждой — просмотр или редактирование.",
+    "inviteFoldersLabel": "Папки",
+    "inviteFolderPlaceholder": "Выберите папку",
+    "inviteRoleLabel": "Роль",
+    "inviteAddFolder": "Добавить папку",
+    "inviteRemoveFolder": "Убрать папку",
+    "inviteNoFolders": "В этом пространстве пока нет папок, которыми можно поделиться.",
+    "foldersRequired": "Выберите хотя бы одну папку или откройте доступ ко всему пространству.",
+    "role": {
+      "viewer": "Просмотр",
+      "editor": "Редактирование"
+    },
     "noProfileDetails": "Данные профиля недоступны",
     "rowActions": "Действия для {member}",
     "copyUserId": "Скопировать ID пользователя",
@@ -4106,6 +4124,7 @@
       "label": "Разделы проекта",
       "overview": "Обзор",
       "files": "Файлы",
+      "access": "Доступ",
       "settings": "Настройки"
     },
     "agentsCount": "{count, plural, one {# агент} few {# агента} many {# агентов} other {# агента}}",
@@ -4144,6 +4163,32 @@
     "create": {
       "title": "Новый проект",
       "submit": "Создать проект"
+    }
+  },
+  "ProjectAccess": {
+    "addPeople": "Добавить людей",
+    "addPlaceholder": "Имя или email",
+    "addHint": "Выберите участника пространства или введите email: человека извне пригласят только в эту папку.",
+    "add": "Добавить",
+    "addFailed": "Не удалось добавить доступ.",
+    "invitedNotice": "Приглашение отправлено. Доступ к папке появится, когда человек его примет.",
+    "person": "Человек",
+    "roleColumn": "Роль",
+    "roleLabel": "Роль в этой папке",
+    "source": "Откуда доступ",
+    "direct": "Эта папка",
+    "fromWorkspace": "Всё пространство",
+    "fromFolder": "Папка {name}",
+    "pending": "Приглашён",
+    "remove": "Убрать",
+    "updateFailed": "Не удалось изменить роль.",
+    "removeFailed": "Не удалось убрать доступ.",
+    "emptyTitle": "Пока ни у кого нет доступа",
+    "emptyDescription": "Добавьте людей выше, чтобы поделиться этой папкой.",
+    "role": {
+      "viewer": "Просмотр",
+      "editor": "Редактирование",
+      "manager": "Управление"
     }
   },
   "ProjectSettingsPage": {

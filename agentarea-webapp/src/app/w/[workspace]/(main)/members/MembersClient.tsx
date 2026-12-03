@@ -8,7 +8,11 @@ import ContentBlock from "@/components/ContentBlock";
 import { useViewerCapabilities } from "@/components/ViewerCapabilities";
 import type { MemberWork, WorkspaceInvitation } from "@/lib/api";
 import { InvitationsTable } from "./components/InvitationsTable";
-import { InviteButton, InviteDialog } from "./components/InviteDialog";
+import {
+  InviteButton,
+  InviteDialog,
+  type FolderOption,
+} from "./components/InviteDialog";
 import {
   getMemberAccess,
   getMemberLabel,
@@ -30,6 +34,8 @@ interface MembersClientProps {
   /** What each member the viewer may remove owns here, by user id. */
   memberWork: Record<string, MemberWork | null>;
   invitations: WorkspaceInvitation[];
+  /** The folders an invitation can share, for the invite dialog. */
+  folders: FolderOption[];
   currentUser: CurrentUser;
   ownerUserId: string | null;
   workspaceName: string;
@@ -39,6 +45,7 @@ export default function MembersClient({
   members,
   memberWork,
   invitations,
+  folders,
   currentUser,
   ownerUserId,
   workspaceName,
@@ -159,6 +166,7 @@ export default function MembersClient({
       {canAdminister && (
         <InviteDialog
           key={inviteSession}
+          folders={folders}
           open={inviteOpen}
           onOpenChange={setInviteOpen}
           onCreated={() => setTab("invitations")}

@@ -32,6 +32,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/insights"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/models"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects"
+	projectsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs"
 	runsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox"
@@ -201,7 +202,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		OnWorkspaceCreated: m.governance.ProvisionDefaults, Directory: d.Directory, Audit: m.governance.Audit(),
 		Resources: explorerResources{lookup: m.agents.Lookup(), inventory: m.agents.Inventory(), mcp: lateMCPInventory{m: m}},
 		Workspace: e.Workspace, Principal: e.Principal, Admin: e.Admin, Log: d.Log,
-		Mailer: d.Mailer, AppURL: d.AppURL, Work: lateMemberWork{m: m},
+		Mailer: d.Mailer, AppURL: d.AppURL, Work: lateMemberWork{m: m}, Folders: lateFolders{m: m},
 	}
 	if artifacts != nil {
 		id.Logos = artifacts
@@ -219,7 +220,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		return sd
 	}())
 	m.projects = projects.New(projects.Deps{
-		DB: d.DB, Agents: m.agents.Lookup(), Connections: m.connections.Lookup(),
+		DB: d.DB, Agents: m.agents.Lookup(), Connections: m.connections.Lookup(), Graph: d.Graph, Log: d.Log,
 		Files: m.sandbox.Files(), APIURL: d.APIURL, Workspace: e.Workspace,
 	})
 	m.catalog = catalog.New(catalogDeps(e, d, m))
@@ -439,4 +440,15 @@ type mcpEventSources struct {
 func (a mcpEventSources) MCPEventSource(ctx context.Context, ws kscope.Workspace, id string) (streamsservice.MCPEventInstance, bool, error) {
 	inst, ok, err := a.s.MCPEventSource(ctx, ws, id)
 	return streamsservice.MCPEventInstance{AuthConfigID: inst.AuthConfigID, ManagedBy: inst.ManagedBy, Events: inst.Events}, ok, err
+}
+
+// lateFolders is projects' folders for identity, which is built first.
+type lateFolders struct{ m *moduleSet }
+
+func (f lateFolders) Named(ctx context.Context, ws kscope.Workspace, ids []string) (map[string]projectsapi.Folder, error) {
+	return f.m.projects.Folders().Named(ctx, ws, ids)
+}
+
+func (f lateFolders) Ancestors(ctx context.Context, ws kscope.Workspace, id string) ([]projectsapi.Folder, error) {
+	return f.m.projects.Folders().Ancestors(ctx, ws, id)
 }

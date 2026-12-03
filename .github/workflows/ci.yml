@@ -560,6 +560,7 @@ jobs:
           - 5432:5432
     env:
       AGENTAREA_DB_TEST_URL: postgres://postgres:postgres@localhost:5432/agentarea_test?sslmode=disable
+      AGENTAREA_TEST_OPENFGA_URL: http://localhost:8080
     steps:
       - uses: actions/checkout@v7
 
@@ -579,6 +580,18 @@ jobs:
           restore-keys: |
             go-db-${{ runner.os }}-${{ hashFiles('agentarea-platform/go.sum') }}-
             go-db-${{ runner.os }}-
+
+      # A service container cannot pass `run`, so the graph starts here: in-memory, as the
+      # suites bootstrap their own store and model.
+      - name: Start OpenFGA
+        run: |
+          docker run -d --name openfga -p 8080:8080 openfga/openfga:v1.22.0 run
+          for _ in $(seq 1 30); do
+            curl -fsS http://localhost:8080/healthz >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          docker logs openfga
+          exit 1
 
       - name: Migrations + schema-backed suites
         run: make -C agentarea-platform check-db

@@ -21,11 +21,13 @@ import {
   planProjectUploadsAction,
   workspaceFileHistoryAction,
 } from "@/lib/server-actions";
+import { useProjectAccess } from "../components/ProjectAccess";
 
 export default function ProjectFilesPage() {
   const params = useParams();
   const projectId = params.id as string;
   const t = useTranslations("ProjectFilesPage");
+  const { canWrite } = useProjectAccess();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [files, setFiles] = useState<BrowsedFile[]>([]);
@@ -166,27 +168,31 @@ export default function ProjectFilesPage() {
           </h2>
         }
         actions={
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading || Boolean(loadError)}
-          >
-            {uploading ? (
-              <Loader2 className="mr-1.5 animate-spin" />
-            ) : (
-              <Upload className="mr-1.5" />
-            )}
-            {t("upload")}
-          </Button>
+          canWrite ? (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading || Boolean(loadError)}
+            >
+              {uploading ? (
+                <Loader2 className="mr-1.5 animate-spin" />
+              ) : (
+                <Upload className="mr-1.5" />
+              )}
+              {t("upload")}
+            </Button>
+          ) : undefined
         }
       />
-      <input
-        ref={fileInputRef}
-        type="file"
-        className="hidden"
-        onChange={handleUpload}
-      />
+      {canWrite && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="hidden"
+          onChange={handleUpload}
+        />
+      )}
     </>
   );
 }

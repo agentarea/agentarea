@@ -29,5 +29,14 @@ func MembershipRows(log *slog.Logger) authz.GraphMigration {
 	return service.MembershipRowsMigration(store.Store{}, time.Now, log)
 }
 
+// MemberRootAccess is the graph migration that has every existing member read the workspace's
+// root project before members can be admitted to selected folders only.
+func MemberRootAccess(log *slog.Logger) authz.GraphMigration {
+	if log == nil {
+		log = slog.Default()
+	}
+	return service.MemberRootAccessMigration(store.Store{}, log)
+}
+
 // MessengerLinks is the link handshake messenger bots run for their senders.
 func (m *Module) MessengerLinks() api.MessengerLinks { return m.svc }
