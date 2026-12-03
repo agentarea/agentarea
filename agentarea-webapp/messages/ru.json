@@ -1782,6 +1782,8 @@
     "noDescription": "Нет описания",
     "noDescriptionAvailable": "Описание недоступно",
     "taskNotFound": "Задача не найдена",
+    "taskNotFoundDescription": "Возможно, её удалили или она в другом рабочем пространстве.",
+    "backToTasks": "К задачам",
     "error": {
       "loadFailed": "Не удалось загрузить задачи",
       "loadFailedDescription": "Список задач не загрузился. Повторите попытку или проверьте, доступен ли API."

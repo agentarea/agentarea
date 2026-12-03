@@ -35,6 +35,7 @@ import EmptyState from "@/components/EmptyState";
 import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
 import HeaderTabs from "@/components/HeaderTabs";
+import NotFoundScene from "@/components/illustrations/NotFoundScene";
 import RegistriesScene from "@/components/illustrations/RegistriesScene";
 import LoadMoreSentinel from "@/components/LoadMoreSentinel";
 import { RegistryBadge } from "@/components/RegistryBadge";
@@ -747,7 +748,7 @@ export default function CatalogGallery({
               <EmptyState
                 title={tCatalog("empty.notFoundTitle")}
                 description={tCatalog("empty.notFoundDescription")}
-                iconsType="404"
+                visual={<NotFoundScene />}
                 action={{
                   label: tCatalog("empty.backToCatalog"),
                   onClick: () => void setItemId(null),

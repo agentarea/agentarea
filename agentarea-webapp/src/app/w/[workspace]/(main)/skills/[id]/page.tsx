@@ -19,6 +19,7 @@ import ContentBlock from "@/components/ContentBlock";
 import DeleteButton from "@/components/DeleteButton";
 import FormError from "@/components/FormError";
 import FilePickScene from "@/components/illustrations/FilePickScene";
+import NotFoundScene from "@/components/illustrations/NotFoundScene";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import NoticeBanner from "@/components/NoticeBanner";
 import { DetailSkeleton } from "@/components/Skeleton";
@@ -443,12 +444,12 @@ export default function SkillDetailPage() {
           ],
         }}
       >
-        <div className="flex h-64 items-center justify-center">
+        <div className="flex justify-center py-5">
           {notFound || !loadError ? (
             <EmptyState
               title={t("error.skillNotFound")}
               description=""
-              icons={[FileX]}
+              visual={<NotFoundScene />}
               action={{
                 label: t("backToSkills"),
                 onClick: () => router.push("/skills"),

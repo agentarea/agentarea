@@ -1781,6 +1781,8 @@
     "noDescription": "No description",
     "noDescriptionAvailable": "No description available",
     "taskNotFound": "Task not found",
+    "taskNotFoundDescription": "It may have been deleted, or it is in another workspace.",
+    "backToTasks": "Back to tasks",
     "error": {
       "loadFailed": "Failed to load tasks",
       "loadFailedDescription": "The task list could not be loaded. Retry, or check that the API is reachable."

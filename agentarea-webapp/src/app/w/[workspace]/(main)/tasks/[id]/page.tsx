@@ -8,6 +8,7 @@ import {
 } from "@/components/Chat/TaskConversation";
 import { TaskFilePane } from "@/components/Chat/TaskFilePane";
 import EmptyState from "@/components/EmptyState";
+import NotFoundScene from "@/components/illustrations/NotFoundScene";
 import TaskInfoPanel from "@/components/TaskInfoPanel/TaskInfoPanel";
 import TaskInfoPanelDock from "@/components/TaskInfoPanel/TaskInfoPanelDock";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,6 +30,7 @@ export default function TaskDetailsPage() {
     setLiveStatus,
   } = useTaskContext();
   const t = useTranslations("TaskInfoPanel");
+  const tTasks = useTranslations("TasksPage");
   const [, setRefreshing] = useState(false);
   // A file the conversation linked to, open beside it in place of the info panel.
   const [openFile, setOpenFile] = useState<string | null>(null);
@@ -74,6 +76,19 @@ export default function TaskDetailsPage() {
             />
           </div>
         ))}
+      </div>
+    );
+  }
+
+  if (!error && !task) {
+    return (
+      <div className="px-4 py-5">
+        <EmptyState
+          title={tTasks("taskNotFound")}
+          description={tTasks("taskNotFoundDescription")}
+          visual={<NotFoundScene />}
+          action={{ label: tTasks("backToTasks"), href: "/tasks" }}
+        />
       </div>
     );
   }
