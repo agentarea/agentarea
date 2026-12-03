@@ -3,6 +3,7 @@ import type { TaskDefinitionResponse } from "@/api/client/types.gen";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import EmptyState from "@/components/EmptyState";
 import GridAndTableViews from "@/components/GridAndTableViews/GridAndTableViews";
+import SavedTasksScene from "@/components/illustrations/SavedTasksScene";
 import { listAgents, listTaskDefinitions } from "@/lib/api";
 import { unwrapSoftBreaks } from "@/lib/events/toolText";
 import { RunSavedTaskButton } from "./RunSavedTaskButton";
@@ -65,7 +66,7 @@ export default async function SavedTasksContent() {
         <EmptyState
           title={t("savedEmptyTitle")}
           description={t("savedEmptyDescription")}
-          iconsType="agent"
+          visual={<SavedTasksScene />}
         />
       }
     />

@@ -3,6 +3,7 @@ import { ArrowUpRight, History } from "lucide-react";
 import type { DashboardTask } from "@/api/client";
 import { BoardSectionHeader } from "@/components/board";
 import EmptyState from "@/components/EmptyState";
+import TasksScene from "@/components/illustrations/TasksScene";
 import { TaskStatus } from "@/components/TaskStatus";
 import { Button } from "@/components/ui/button";
 import Link from "@/components/WorkspaceLink";
@@ -63,10 +64,13 @@ export function ActivityPanel({
 
       {active.length === 0 && recent.length === 0 ? (
         <EmptyState
-          iconsType="tasks"
-          accentClassName="text-primary"
+          // A panel, not a page: the scene shrinks to fit beside the calendar.
+          visual={<TasksScene />}
+          visualSize="sm"
           title={t("noTasks")}
           description={t("noTasksHint")}
+          // Tasks start from an agent, same as the empty Tasks page.
+          action={{ label: t("noTasksAction"), href: "/agents" }}
           className="border-0 bg-transparent p-6 shadow-none hover:bg-transparent dark:bg-transparent dark:hover:bg-transparent"
         />
       ) : (

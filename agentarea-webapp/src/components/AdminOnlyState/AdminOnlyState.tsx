@@ -1,8 +1,8 @@
 "use client";
 
-import { Lock, ShieldCheck, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import EmptyState from "@/components/EmptyState";
+import AdminOnlyScene from "@/components/illustrations/AdminOnlyScene";
 
 export type AdminOnlyArea =
   | "policies"
@@ -20,7 +20,9 @@ export default function AdminOnlyState({ what }: { what: AdminOnlyArea }) {
     <EmptyState
       title={t(`areas.${what}.title`)}
       description={t(`areas.${what}.description`)}
-      icons={[Users, Lock, ShieldCheck]}
+      // Also stands in for sections and tabs, so a picture that fits either.
+      visual={<AdminOnlyScene />}
+      visualSize="md"
       hints={[{ text: t("membersLink"), href: "/members" }]}
     />
   );

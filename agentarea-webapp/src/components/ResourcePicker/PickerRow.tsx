@@ -18,7 +18,11 @@ export const PICKER_BARE_EMPTY_STATE =
 export function PickerEmptyState(props: ComponentProps<typeof EmptyState>) {
   return (
     <div className="flex h-full flex-col justify-center">
-      <EmptyState className={PICKER_BARE_EMPTY_STATE} {...props} />
+      <EmptyState
+        className={PICKER_BARE_EMPTY_STATE}
+        visualSize="xs"
+        {...props}
+      />
     </div>
   );
 }

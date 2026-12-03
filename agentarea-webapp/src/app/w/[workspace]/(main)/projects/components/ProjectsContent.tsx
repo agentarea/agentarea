@@ -111,7 +111,7 @@ export default async function ProjectsContent({
         <EmptyState
           title={t("noMatchTitle")}
           description={t("noMatchDescription", { query: searchQuery })}
-          iconsType="agent"
+          variant="noMatches"
           action={{ label: t("clearSearch"), href: "/projects" }}
         />
       }

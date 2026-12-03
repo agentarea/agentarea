@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Globe, KeyRound, Pencil, Trash2, Waypoints } from "lucide-react";
+import { Globe, KeyRound, Pencil, Trash2 } from "lucide-react";
 import type { EgressExitResponse } from "@/api/client/types.gen";
 import BaseModal from "@/components/BaseModal";
 import EmptyState from "@/components/EmptyState";
 import FormError from "@/components/FormError";
+import EgressScene from "@/components/illustrations/EgressScene";
 import Table, { type Column } from "@/components/Table/Table";
 import { TableRowAction } from "@/components/Table/TableRowAction";
 import { deleteEgressExitAction } from "./actions";
@@ -154,7 +155,7 @@ export default function EgressExitsClient({
         <EmptyState
           title={t("empty.title")}
           description={t("empty.description")}
-          icons={[Waypoints, Globe, KeyRound]}
+          visual={<EgressScene />}
           action={{
             label: t("add"),
             onClick: () => openDialog({ mode: "create" }),

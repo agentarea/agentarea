@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import EmptyState from "@/components/EmptyState";
+import ModelsScene from "@/components/illustrations/ModelsScene";
 import { listProviderConfigsWithModelInstances } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { getViewerCapabilities } from "@/lib/workspace-context";
@@ -116,7 +117,7 @@ export default async function ProvidersData({
           { text: t("empty.noModels.hintChoose") },
           { text: t("empty.noModels.hintPick") },
         ]}
-        iconsType="llm"
+        visual={<ModelsScene />}
         action={
           canAdminister
             ? { label: t("empty.addProvider"), href: "/models/create" }
@@ -131,7 +132,7 @@ export default async function ProvidersData({
       <EmptyState
         title={t("empty.noMatches")}
         description={t("empty.noMatchesDescription", { query: searchQuery })}
-        iconsType="llm"
+        variant="noMatches"
         action={{ label: tCommon("clearSearch"), href: "/models" }}
       />
     );

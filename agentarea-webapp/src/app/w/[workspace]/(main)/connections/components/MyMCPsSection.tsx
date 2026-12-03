@@ -344,7 +344,8 @@ export function MyMCPsSection({
       <div className="py-1">
         <EmptyState
           title={hasNoData ? "No connections yet" : "No matching connections"}
-          visual={hasNoData ? <ConnectionsScene /> : undefined}
+          visual={<ConnectionsScene />}
+          variant={hasNoData ? undefined : "noMatches"}
           description={
             hasNoData
               ? "A connection is an outside system — an MCP server or an OpenAPI service — whose tools your agents are allowed to call."
@@ -365,7 +366,6 @@ export function MyMCPsSection({
                 ]
               : undefined
           }
-          iconsType="mcp"
           action={
             hasNoData
               ? { label: "Add connection", href: "/connections/add" }
@@ -425,7 +425,7 @@ export function MyMCPsSection({
       <EmptyState
         title={t(`listFilters.empty.${filter}`)}
         description={t("listFilters.emptyDescription")}
-        iconsType="mcp"
+        variant="noMatches"
         action={{
           label: t("listFilters.all"),
           href: query ? `/connections?${query}` : "/connections",

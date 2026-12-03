@@ -8,6 +8,7 @@ import {
 } from "@/components/Chat/TaskConversation";
 import { TaskFilePane } from "@/components/Chat/TaskFilePane";
 import EmptyState from "@/components/EmptyState";
+import NotFoundScene from "@/components/illustrations/NotFoundScene";
 import TaskInfoPanel from "@/components/TaskInfoPanel/TaskInfoPanel";
 import TaskInfoPanelDock from "@/components/TaskInfoPanel/TaskInfoPanelDock";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,6 +30,8 @@ export default function TaskDetailsPage() {
     setLiveStatus,
   } = useTaskContext();
   const t = useTranslations("TaskInfoPanel");
+  const tTasks = useTranslations("TasksPage");
+  const tCommon = useTranslations("Common");
   const [, setRefreshing] = useState(false);
   // A file the conversation linked to, open beside it in place of the info panel.
   const [openFile, setOpenFile] = useState<string | null>(null);
@@ -78,15 +81,31 @@ export default function TaskDetailsPage() {
     );
   }
 
+  if (!error && !task) {
+    return (
+      <div className="px-4 py-5">
+        <EmptyState
+          title={tTasks("taskNotFound")}
+          description={tTasks("taskNotFoundDescription")}
+          visual={<NotFoundScene />}
+          action={{ label: tTasks("backToTasks"), href: "/tasks" }}
+        />
+      </div>
+    );
+  }
+
+  // Only a failed load reaches here: a missing task returned above.
   if (error || !task) {
     return (
-      <EmptyState
-        title={error ? "Error Loading Task" : "Task Not Found"}
-        description={error || "The requested task could not be found."}
-        iconsType="tasks"
-        action={{ label: "Back to Tasks", href: "/tasks" }}
-        additionAction={{ label: "Try Again", onClick: handleRefresh }}
-      />
+      <div className="px-4 py-5">
+        <EmptyState
+          variant="error"
+          title={tTasks("taskLoadFailed")}
+          description={error || undefined}
+          action={{ label: tCommon("retry"), onClick: handleRefresh }}
+          additionAction={{ label: tTasks("backToTasks"), href: "/tasks" }}
+        />
+      </div>
     );
   }
 

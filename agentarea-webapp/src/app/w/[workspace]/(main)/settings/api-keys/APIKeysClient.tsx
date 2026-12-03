@@ -2,16 +2,17 @@
 
 import { useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { formatDistanceToNow } from "date-fns";
 import { ru } from "date-fns/locale";
 import { Trash2 } from "lucide-react";
 import type { ApiKeyResponse } from "@/api/client/types.gen";
 import BaseModal from "@/components/BaseModal";
 import EmptyState from "@/components/EmptyState";
+import ApiKeysScene from "@/components/illustrations/ApiKeysScene";
 import Table, { type Column } from "@/components/Table/Table";
 import { TableRowAction } from "@/components/Table/TableRowAction";
 import { StatusIndicator } from "@/components/ui/status-indicator";
+import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { getApiKeyStatusPresentation } from "@/lib/status";
 import { formatDate } from "@/utils/dateUtils";
 import { revokeAPIKeyAction } from "./actions";
@@ -162,7 +163,7 @@ export default function APIKeysClient({
             { text: t("noKeysHintUse") },
             { text: t("noKeysHintRevoke") },
           ]}
-          iconsType="apiKey"
+          visual={<ApiKeysScene />}
           action={{
             label: t("createKey"),
             onClick: () => {

@@ -111,6 +111,7 @@ export default function ProjectOverviewPage() {
   if (loadError || !project) {
     return (
       <EmptyState
+        variant="error"
         title={t("loadFailed")}
         description={loadError ?? undefined}
         action={{

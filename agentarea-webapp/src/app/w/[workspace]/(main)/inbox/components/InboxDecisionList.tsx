@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import {
   formatRelative,
@@ -15,24 +14,22 @@ import Link from "@/components/WorkspaceLink";
 interface InboxDecisionListProps {
   decisions: InboxDecision[];
   error: string | null;
-  /** Rendered when no decision has been recorded yet. */
-  empty: ReactNode;
 }
 
 /** Answered approvals, newest first: what was decided, by whom, and when. */
 export function InboxDecisionList({
   decisions,
   error,
-  empty,
 }: InboxDecisionListProps) {
   const t = useTranslations("InboxPage");
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
 
   if (error) {
-    return <RetryEmptyState title={t("decisions.loadFailed")} description={error} />;
+    return (
+      <RetryEmptyState title={t("decisions.loadFailed")} description={error} />
+    );
   }
-  if (decisions.length === 0) return <>{empty}</>;
 
   return (
     <>
@@ -47,7 +44,10 @@ export function InboxDecisionList({
         const decider = decision.decided_by_name || decision.decided_by;
         return (
           <Link
-            key={decision.escalation_id || `${decision.task_id}-${decision.decided_at}`}
+            key={
+              decision.escalation_id ||
+              `${decision.task_id}-${decision.decided_at}`
+            }
             href={`/tasks/${decision.task_id}`}
             className="block"
           >

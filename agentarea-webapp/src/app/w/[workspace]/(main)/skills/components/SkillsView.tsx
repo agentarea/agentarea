@@ -224,7 +224,7 @@ export default function SkillsView({
             <EmptyState
               title={t("emptyHere")}
               description={t("emptyHereDescription")}
-              iconsType="skills"
+              variant="noMatches"
               action={{ label: t("filters.clear"), onClick: clearSearch }}
             />
           </div>

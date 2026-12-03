@@ -30,7 +30,6 @@ export async function PoliciesData() {
         <RetryEmptyState
           title="Couldn't load policies"
           description={apiErrorMessage(policiesRes, "Failed to load policies")}
-          iconsType="audit"
         />
       </div>
     );

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { AgentLink } from "@/components/AgentIdentity";
 import EmptyState from "@/components/EmptyState";
 import GridAndTableViews from "@/components/GridAndTableViews/GridAndTableViews";
+import UpcomingScene from "@/components/illustrations/UpcomingScene";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import Link from "@/components/WorkspaceLink";
 import type { ExpectedRun } from "../upcoming";
@@ -69,7 +70,8 @@ export function UpcomingTasksContent({ rows }: { rows: ExpectedRun[] }) {
         <EmptyState
           title={t("expectedEmptyTitle")}
           description={t("expectedEmptyDescription")}
-          iconsType="agent"
+          visual={<UpcomingScene />}
+          action={{ label: t("expectedEmptyAction"), href: "/triggers" }}
         />
       }
     />

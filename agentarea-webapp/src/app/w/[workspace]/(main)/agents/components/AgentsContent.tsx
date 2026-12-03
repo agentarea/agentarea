@@ -53,7 +53,6 @@ export default async function AgentsContent({
       <RetryEmptyState
         title={t("list.loadFailed")}
         description={apiErrorMessage(agentsResult, t("list.loadFailed"))}
-        iconsType="agent"
       />
     );
   }
@@ -181,7 +180,7 @@ export default async function AgentsContent({
         <EmptyState
           title={t("noMatchingAgents")}
           description={`${t("noMatchingAgentsDescription")}: "${searchQuery}"`}
-          iconsType="agent"
+          variant="noMatches"
           action={{ label: tCommon("clearSearch"), href: "/agents" }}
         />
       </div>

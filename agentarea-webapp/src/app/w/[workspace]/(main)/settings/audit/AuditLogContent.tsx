@@ -26,7 +26,6 @@ export default async function AuditLogContent({
       <RetryEmptyState
         title={t("loadFailed")}
         description={error}
-        iconsType="audit"
       />
     );
   }

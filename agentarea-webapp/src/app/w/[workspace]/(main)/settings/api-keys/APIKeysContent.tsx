@@ -32,7 +32,6 @@ export default async function APIKeysContent() {
       <RetryEmptyState
         title={t("error.loadFailed")}
         description={apiErrorMessage(result, t("error.loadFailed"))}
-        iconsType="apiKey"
       />
     );
   }

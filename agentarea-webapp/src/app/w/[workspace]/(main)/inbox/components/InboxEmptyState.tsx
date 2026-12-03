@@ -2,74 +2,48 @@
 
 import { useTranslations } from "next-intl";
 import {
-  Bot,
-  CircleSlash,
-  History,
-  MessageCircleQuestion,
-  ScrollText,
-  ShieldAlert,
-  ShieldCheck,
-  type LucideIcon,
-} from "lucide-react";
-import {
   type FilterValue,
   type InboxCounts,
 } from "@/app/w/[workspace]/(main)/inbox/components/inboxShared";
 import EmptyState from "@/components/EmptyState";
-
-type EmptyStateButton = {
-  label: string;
-  href: string;
-};
+import InboxScene from "@/components/illustrations/InboxScene";
 
 interface InboxEmptyStateProps {
   filter: FilterValue;
   counts: InboxCounts;
 }
 
-const ICONS: Record<FilterValue, LucideIcon[]> = {
-  all: [Bot, ShieldCheck, ScrollText],
-  pending: [Bot, ShieldAlert, ScrollText],
-  input: [Bot, MessageCircleQuestion, ScrollText],
-  blocked: [Bot, CircleSlash, ScrollText],
-  decided: [ShieldCheck, History, ScrollText],
-};
-
 export function InboxEmptyState({ filter, counts }: InboxEmptyStateProps) {
   const t = useTranslations("InboxPage.emptyList");
 
-  const taskHistory = { label: t("taskHistory"), href: "/tasks" };
-  const triggers = { label: t("triggers"), href: "/triggers" };
-  const buttons: EmptyStateButton[] =
-    filter === "all"
-      ? [taskHistory, triggers]
-      : [
-          ...(counts.all > 0 ? [{ label: t("viewAll"), href: "/inbox" }] : []),
-          taskHistory,
-          triggers,
-        ];
-  const [action, additionAction, tertiaryAction] = buttons;
+  // Approvals come from policies, so setting one up is the way to fill the
+  // inbox; a filter that is empty while others are not offers them first.
+  const setupApprovals = { label: t("setupApprovals"), href: "/policies" };
+  const action =
+    filter !== "all" && counts.all > 0
+      ? { label: t("viewAll"), href: "/inbox" }
+      : setupApprovals;
 
   return (
-    <div className="flex h-full justify-center px-6 py-10">
+    <div className="flex h-full justify-center px-4 py-5">
       <div className="flex w-full flex-col gap-3">
         <EmptyState
           title={t(`${filter}.title`)}
           description={t(`${filter}.description`)}
-          icons={ICONS[filter]}
-          action={toEmptyStateAction(tertiaryAction ?? action)}
-          additionAction={toEmptyStateAction(additionAction)}
+          visual={<InboxScene />}
+          hints={
+            filter === "all"
+              ? [
+                  { text: t("hints.approve"), href: "/policies" },
+                  { text: t("hints.answer") },
+                  { text: t("hints.unblock") },
+                ]
+              : undefined
+          }
+          action={action}
+          additionAction={{ label: t("taskHistory"), href: "/tasks" }}
         />
       </div>
     </div>
   );
-}
-
-function toEmptyStateAction(button?: EmptyStateButton) {
-  return button
-    ? {
-        label: button.label,
-        href: button.href,
-      }
-    : undefined;
 }

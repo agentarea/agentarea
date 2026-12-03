@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import EmptyState from "@/components/EmptyState";
+import ModelsScene from "@/components/illustrations/ModelsScene";
 import Table from "@/components/Table/Table";
 import { useViewerCapabilities } from "@/components/ViewerCapabilities";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
@@ -101,7 +102,8 @@ export default function ProviderConfigsView({
                 ]
               : undefined
           }
-          iconsType="llm"
+          visual={<ModelsScene />}
+          variant={hasNoData ? undefined : "noMatches"}
           action={
             hasNoData
               ? canAdminister

@@ -41,7 +41,6 @@ export default async function TriggerMetricsPage({
     return (
       <RetryEmptyState
         title={t("metricsLoadFailed")}
-        iconsType="triggers"
         additionAction={{
           label: t("overview"),
           href: `/triggers/${id}`,

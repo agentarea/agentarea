@@ -2,19 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import {
-  FolderGit2,
-  Library,
-  Link2,
-  Package,
-  Pencil,
-  RefreshCw,
-  Trash2,
-} from "lucide-react";
+import { FolderGit2, Link2, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import type { RegistryResponse } from "@/api/client/types.gen";
 import BaseModal from "@/components/BaseModal";
 import EmptyState from "@/components/EmptyState";
 import FormError from "@/components/FormError";
+import RegistriesScene from "@/components/illustrations/RegistriesScene";
 import type { SelectableSecret } from "@/components/SecretSelect";
 import Table, { type Column } from "@/components/Table/Table";
 import { TableRowAction } from "@/components/Table/TableRowAction";
@@ -202,7 +195,7 @@ export default function RegistriesClient({
             { text: t("empty.hintIndex") },
             { text: t("empty.hintPolicy"), href: "/policies" },
           ]}
-          icons={[FolderGit2, Library, Package]}
+          visual={<RegistriesScene />}
           action={
             canAdminister
               ? {

@@ -356,7 +356,7 @@ export function FileBrowser({
                   // listing reads as the folder's state rather than a banner.
                   <div role="alert">
                     <EmptyState
-                      icons={[FolderOpen]}
+                      variant="error"
                       title={t("listLoadFailed")}
                       description={error}
                       className="border-0 bg-transparent py-12 shadow-none"

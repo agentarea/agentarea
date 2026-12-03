@@ -7,8 +7,6 @@ import EmptyState from "@/components/EmptyState";
 type RetryEmptyStateProps = {
   title: string;
   description?: string;
-  iconsType?: React.ComponentProps<typeof EmptyState>["iconsType"];
-  icons?: React.ComponentProps<typeof EmptyState>["icons"];
   /** Optional secondary way out when retrying is unlikely to help. */
   additionAction?: { label: string; href?: string };
 };
@@ -23,8 +21,6 @@ type RetryEmptyStateProps = {
 export default function RetryEmptyState({
   title,
   description,
-  iconsType,
-  icons,
   additionAction,
 }: RetryEmptyStateProps) {
   const router = useWorkspaceRouter();
@@ -34,8 +30,7 @@ export default function RetryEmptyState({
     <EmptyState
       title={title}
       description={description}
-      iconsType={iconsType}
-      icons={icons}
+      variant="error"
       action={{ label: t("retry"), onClick: () => router.refresh() }}
       additionAction={additionAction}
     />

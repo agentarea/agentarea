@@ -61,7 +61,7 @@ export default function TriggersList({
       <EmptyState
         title={t("noMatchingTriggers")}
         description={t("noMatchingTriggersDescription", { query: searchQuery })}
-        iconsType="triggers"
+        variant="noMatches"
         action={{ label: tCommon("clearSearch"), href: "/triggers" }}
       />
     );

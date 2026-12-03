@@ -209,6 +209,7 @@ export default function ClientsClient({
           <ClientsListSkeleton viewMode={viewMode} />
         ) : loadError ? (
           <EmptyState
+            variant="error"
             title={t("loadFailed")}
             description={loadError}
             action={{ label: tCommon("retry"), onClick: () => void load() }}

@@ -32,7 +32,6 @@ export async function BudgetsData() {
         <RetryEmptyState
           title={t("couldntLoadTitle")}
           description={apiErrorMessage(dashboardResult, t("couldntLoadTitle"))}
-          iconsType="payments"
         />
       </div>
     );

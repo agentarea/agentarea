@@ -10,6 +10,7 @@ import {
   type FileBrowserState,
 } from "@/components/files/file-browser";
 import { FileBrowserSkeleton } from "@/components/files/file-browser-skeleton";
+import ArtifactsScene from "@/components/illustrations/ArtifactsScene";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
 import ToolbarRefreshButton from "@/components/ToolbarRefreshButton";
 import { StatusIndicator } from "@/components/ui/status-indicator";
@@ -104,7 +105,7 @@ export default function TaskFilesView({
         <EmptyState
           title={t("taskLoadFailed")}
           description={taskError || undefined}
-          iconsType="tasks"
+          variant="error"
         />
       </div>
     );
@@ -124,6 +125,9 @@ export default function TaskFilesView({
               ? "noSandboxDescription"
               : "expiredDescription"
           )}
+          // A tab inside the task, not a page of its own: a smaller picture.
+          visual={<ArtifactsScene />}
+          visualSize="md"
           action={{
             label: t("openArtifacts"),
             href: `/tasks/${taskId}/artifacts`,
@@ -137,6 +141,7 @@ export default function TaskFilesView({
     body = (
       <div className="px-4 py-5">
         <EmptyState
+          variant="error"
           title={t("loadFailed")}
           description={listing.message}
           action={{ label: tCommon("retry"), onClick: onRefresh }}
