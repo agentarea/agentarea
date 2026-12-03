@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useTranslations } from "next-intl";
 import type { SkillResponse } from "@/api/client/types.gen";
+import SkillsScene from "@/components/illustrations/SkillsScene";
 import { BlueprintBadge } from "@/components/ui/blueprint-badge";
 import { MenuSectionLabel } from "@/components/ui/menu-row";
 import type { AttachableResources } from "@/hooks/use-attachable-resources";
@@ -209,7 +210,7 @@ export function SkillPickerPanel({
   if (!needle && !workspaceSkills.length) {
     return (
       <PickerEmptyState
-        iconsType="skills"
+        visual={<SkillsScene />}
         title={t("emptySkillsTitle")}
         description={t("emptySkillsHint")}
         action={{
@@ -235,7 +236,7 @@ export function SkillPickerPanel({
   ) {
     return (
       <PickerEmptyState
-        iconsType="skills"
+        variant="noMatches"
         title={t("nothingFoundTitle")}
         description={t("nothingFound", { query: search.query })}
       />

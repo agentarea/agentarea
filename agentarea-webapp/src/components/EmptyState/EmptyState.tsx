@@ -138,7 +138,7 @@ export default function EmptyState({
         hints={hints}
         icons={resolvedIcons}
         visual={variant === "noMatches" ? <NoMatchesScene /> : visual}
-        visualSize={variant === "noMatches" ? "sm" : visualSize}
+        visualSize={variant === "noMatches" ? (visualSize ?? "sm") : visualSize}
         accentClassName={accentClassName}
         action={
           action

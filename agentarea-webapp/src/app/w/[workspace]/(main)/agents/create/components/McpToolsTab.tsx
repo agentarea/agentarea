@@ -99,6 +99,7 @@ export function McpToolsTab({
           loading={false}
           failed={false}
           onRefresh={() => undefined}
+          emptyVisual={<ConnectionsScene />}
           emptyTitle={t("noMcpServers")}
           inline
         />

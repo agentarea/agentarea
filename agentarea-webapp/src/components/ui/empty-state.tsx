@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import Link from "@/components/WorkspaceLink";
 import { cn } from "@/lib/utils";
 
-export type EmptyStateVisualSize = "sm" | "md" | "lg";
+export type EmptyStateVisualSize = "xs" | "sm" | "md" | "lg";
 
 const VISUAL_WIDTH: Record<EmptyStateVisualSize, string> = {
+  xs: "max-w-[240px]",
   sm: "max-w-[320px]",
   md: "max-w-[420px]",
   // The scene's own cap.
@@ -28,7 +29,8 @@ interface EmptyStateProps {
   visual?: React.ReactNode;
   /**
    * How wide the picture may grow: "lg" for a page of its own, "md" for a
-   * tab inside an entity, "sm" for a panel or a pane beside a list.
+   * tab inside an entity, "sm" for a panel or a pane beside a list, "xs"
+   * for a picker sheet.
    */
   visualSize?: EmptyStateVisualSize;
   action?: {

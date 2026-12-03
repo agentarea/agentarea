@@ -19,6 +19,7 @@ import AccordionControl from "@/components/AccordionControl";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import ConfigSheet from "@/components/ConfigSheet";
 import FormLabel from "@/components/FormLabel/FormLabel";
+import AgentsScene from "@/components/illustrations/AgentsScene";
 import { PickerPanel } from "@/components/ResourcePicker/PickerPanel";
 import { ResourcePickerList } from "@/components/ResourcePicker/ResourcePicker";
 import { Badge } from "@/components/ui/badge";
@@ -479,6 +480,7 @@ export default function DelegationConfig({
                 failed={agents === null}
                 onRefresh={() => router.refresh()}
                 iconsType="agent"
+                emptyVisual={<AgentsScene />}
                 emptyTitle={t("noOtherAgents")}
                 createText={t("createAgent")}
                 createHref="/agents/create"

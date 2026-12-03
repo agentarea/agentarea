@@ -18,6 +18,8 @@ import AccordionControl from "@/components/AccordionControl";
 import ConfigSheet from "@/components/ConfigSheet";
 import FormError from "@/components/FormError";
 import FormLabel from "@/components/FormLabel/FormLabel";
+import ConnectionsScene from "@/components/illustrations/ConnectionsScene";
+import ToolsScene from "@/components/illustrations/ToolsScene";
 import { InfoHint } from "@/components/InfoHint";
 import { MCPInstanceConfigForm } from "@/components/MCPInstanceConfigForm";
 import { PickerPanel } from "@/components/ResourcePicker/PickerPanel";
@@ -789,6 +791,7 @@ const ToolConfig = ({
                   loading={false}
                   failed={false}
                   onRefresh={() => undefined}
+                  emptyVisual={<ToolsScene />}
                   emptyTitle={t("create.noBuiltinTools")}
                   renderExpanded={renderBuiltinMethods}
                 />
@@ -825,6 +828,7 @@ const ToolConfig = ({
                   loading={loadingOpenapiConnections}
                   failed={Boolean(openapiLoadError)}
                   onRefresh={loadOpenapiConnections}
+                  emptyVisual={<ConnectionsScene />}
                   emptyTitle={t("create.noOpenapiConnections")}
                   emptyHint={t("create.noOpenapiConnectionsHint")}
                   createText={t("create.connectOpenapi")}

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowUpRight } from "lucide-react";
 import type { WorkspaceFileInfo } from "@/api/client/types.gen";
 import EmptyState from "@/components/EmptyState";
 import { FileTree } from "@/components/files/file-tree";
+import FolderScene from "@/components/illustrations/FolderScene";
 import SearchInput from "@/components/SearchInput/SearchInput";
 import { MenuSectionLabel } from "@/components/ui/menu-row";
 import {
@@ -68,9 +69,15 @@ export function FilePickerPanel({
     title: string;
     description?: string;
     action?: { label: string; onClick: () => void };
+    visual?: ReactNode;
+    variant?: "noMatches";
   }) => (
     <div className="flex h-full flex-col justify-center">
-      <EmptyState className={PICKER_BARE_EMPTY_STATE} {...props} />
+      <EmptyState
+        className={PICKER_BARE_EMPTY_STATE}
+        visualSize="xs"
+        {...props}
+      />
     </div>
   );
 
@@ -86,6 +93,7 @@ export function FilePickerPanel({
     body = emptyState({
       title: t("emptyFilesTitle"),
       description: t("emptyFilesHint"),
+      visual: <FolderScene />,
       action: {
         label: t("uploadFiles"),
         // A new tab: leaving would drop the form being filled in.
@@ -97,6 +105,7 @@ export function FilePickerPanel({
     body = emptyState({
       title: t("nothingFoundTitle"),
       description: t("nothingFound", { query }),
+      variant: "noMatches",
     });
   } else {
     body = (

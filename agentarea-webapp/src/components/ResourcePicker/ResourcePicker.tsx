@@ -31,6 +31,8 @@ type ResourcePickerListProps<T extends { id: string }> = {
   failed: boolean;
   onRefresh: () => void;
   iconsType?: ComponentProps<typeof EmptyState>["iconsType"];
+  /** The picture for an empty list: the scene of what the list would hold. */
+  emptyVisual?: ReactNode;
   /** Shown when nothing is available — paired with the link that fixes that. */
   emptyTitle: string;
   emptyHint?: string;
@@ -65,6 +67,7 @@ export function ResourcePickerList<T extends { id: string }>({
   failed,
   onRefresh,
   iconsType,
+  emptyVisual,
   emptyTitle,
   emptyHint,
   createText,
@@ -90,11 +93,14 @@ export function ResourcePickerList<T extends { id: string }>({
     title: string;
     description?: string;
     action?: { label: string; onClick: () => void };
+    visual?: ReactNode;
+    variant?: "noMatches";
   }) => (
     <div className={inline ? undefined : "flex h-full flex-col justify-center"}>
       <EmptyState
         iconsType={iconsType}
         className={PICKER_BARE_EMPTY_STATE}
+        visualSize="xs"
         {...props}
       />
     </div>
@@ -112,6 +118,7 @@ export function ResourcePickerList<T extends { id: string }>({
     body = emptyState({
       title: emptyTitle,
       description: emptyHint,
+      visual: emptyVisual,
       action:
         createText && createHref
           ? {
@@ -130,6 +137,7 @@ export function ResourcePickerList<T extends { id: string }>({
     body = emptyState({
       title: t("nothingFoundTitle"),
       description: t("nothingFound", { query }),
+      variant: "noMatches",
     });
   } else {
     body = (

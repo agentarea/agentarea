@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowUpRight } from "lucide-react";
+import ConnectionsScene from "@/components/illustrations/ConnectionsScene";
 import SearchInput from "@/components/SearchInput/SearchInput";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
 import { BlueprintBadge } from "@/components/ui/blueprint-badge";
@@ -155,7 +156,7 @@ export function TaskResourcePanelView({
   } else if (!mcpRows.length) {
     body = (
       <PickerEmptyState
-        iconsType="mcp"
+        visual={<ConnectionsScene />}
         title={t("emptyMcpsTitle")}
         description={t("emptyMcpsHint")}
         action={{
@@ -167,7 +168,7 @@ export function TaskResourcePanelView({
   } else if (!visible.length) {
     body = (
       <PickerEmptyState
-        iconsType="mcp"
+        variant="noMatches"
         title={t("nothingFoundTitle")}
         description={t("nothingFound", { query })}
       />
