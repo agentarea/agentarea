@@ -9,6 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/domain"
@@ -57,6 +59,16 @@ func (f *fakeStore) List(_ context.Context, s db.Session, _, _ int32) ([]domain.
 	var out []domain.Project
 	for _, r := range f.rows {
 		if r.ws == s.Workspace().ID() {
+			out = append(out, r.p)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) ListByIDs(_ context.Context, s db.Session, ids []uuid.UUID, _, _ int32) ([]domain.Project, error) {
+	var out []domain.Project
+	for _, id := range ids {
+		if r, ok := f.rows[id]; ok && r.ws == s.Workspace().ID() {
 			out = append(out, r.p)
 		}
 	}
@@ -209,7 +221,95 @@ func setup(t *testing.T, names map[string]string) (*Service, *fakeStore, scope.W
 	}
 	st := newStore()
 	l := lookups{names: names}
-	return New(Deps{DB: fakeDB{}, Store: st, Agents: l, Connections: l}), st, ws, other
+	return New(Deps{DB: fakeDB{}, Store: st, Graph: newGraph(), Agents: l, Connections: l}), st, ws, other
+}
+
+// graph holds tuples; the answers of a check come from what the test sets.
+type graph struct {
+	tuples                 []authz.Tuple
+	read, write, manage    map[string]bool
+	checks, lists, batches int
+	writeErr               error
+}
+
+func newGraph() *graph {
+	return &graph{read: map[string]bool{}, write: map[string]bool{}, manage: map[string]bool{}}
+}
+
+func (g *graph) Check(_ context.Context, _, relation, _, id string) (bool, error) {
+	g.checks++
+	switch relation {
+	case authz.CanRead:
+		return g.read[id], nil
+	case authz.CanWrite:
+		return g.write[id], nil
+	}
+	return g.manage[id], nil
+}
+
+func (g *graph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	g.batches++
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
+}
+
+func (g *graph) ListObjects(context.Context, string, string, string) ([]string, error) {
+	g.lists++
+	var out []string
+	for id, ok := range g.read {
+		if ok {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+func (g *graph) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
+	var out []authz.Tuple
+	for _, t := range g.tuples {
+		if q.Matches(t) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+func (g *graph) Write(_ context.Context, writes, deletes []authz.Tuple) error {
+	if g.writeErr != nil {
+		return g.writeErr
+	}
+	for _, d := range deletes {
+		g.tuples = slices.DeleteFunc(g.tuples, func(t authz.Tuple) bool { return t == d })
+	}
+	for _, w := range writes {
+		if !slices.Contains(g.tuples, w) {
+			g.tuples = append(g.tuples, w)
+		}
+	}
+	return nil
+}
+
+func (g *graph) on(project string) []authz.Tuple {
+	var out []authz.Tuple
+	for _, t := range g.tuples {
+		if t.Object == "project:"+project {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func graphOf(svc *Service) *graph { return svc.d.Graph.(*graph) }
+
+func callerIn(ws scope.Workspace, user string, folders bool) authn.Caller {
+	p := authn.Principal{UserID: user, AccessibleWorkspaces: []string{ws.ID()}}
+	if folders {
+		p = authn.Principal{UserID: user, FolderWorkspaces: []string{ws.ID()}}
+	}
+	return authn.Caller{Principal: p, Workspace: ws}
 }
 
 func notFound(t *testing.T, err error, label string) {
@@ -287,4 +387,192 @@ func TestDeleteMissingIsNotFound(t *testing.T) {
 	if err := svc.Delete(context.Background(), ws, uuid.New()); !errors.Is(err, domain.ErrProjectNotFound) {
 		t.Fatalf("got %v", err)
 	}
+}
+
+func TestCreateSeedsTheFolderInTheGraph(t *testing.T) {
+	ctx := context.Background()
+	svc, _, ws, _ := setup(t, nil)
+	g := graphOf(svc)
+	top, err := svc.Create(ctx, ws, "ann", domain.New{Name: "Top"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := svc.Create(ctx, ws, "ann", domain.New{Name: "Sub", ParentProjectID: &top.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, parent := range map[string]string{top.ID: authz.RootProject(ws.ID()), sub.ID: "project:" + top.ID} {
+		want := authz.ProjectSeed(id, ws.ID(), nil, "User:ann")
+		got := g.on(id)
+		if len(got) != 5 || !slices.Contains(got, authz.Tuple{User: parent, Relation: authz.RelParent, Object: "project:" + id}) ||
+			!slices.Contains(got, want[0]) || !slices.Contains(got, authz.Tuple{User: "User:ann", Relation: authz.RelManager, Object: "project:" + id}) {
+			t.Errorf("tuples of %s: %v", id, got)
+		}
+	}
+}
+
+func TestCreateFailsWhenTheGraphCannotRecordTheFolder(t *testing.T) {
+	ctx := context.Background()
+	svc, _, ws, _ := setup(t, nil)
+	graphOf(svc).writeErr = errors.New("fga down")
+	_, err := svc.Create(ctx, ws, "ann", domain.New{Name: "Top"})
+	var own *authz.OwnershipError
+	if !errors.As(err, &own) {
+		t.Fatalf("got %v, want an ownership error", err)
+	}
+}
+
+func TestUpdateMovesTheParentTuple(t *testing.T) {
+	ctx := context.Background()
+	svc, _, ws, _ := setup(t, nil)
+	g := graphOf(svc)
+	a, _ := svc.Create(ctx, ws, "ann", domain.New{Name: "A"})
+	b, _ := svc.Create(ctx, ws, "ann", domain.New{Name: "B"})
+	parentOf := func(id string) []string {
+		var out []string
+		for _, t := range g.on(id) {
+			if t.Relation == authz.RelParent {
+				out = append(out, t.User)
+			}
+		}
+		return out
+	}
+	into := b.ID
+	if _, err := svc.Update(ctx, ws, uuid.MustParse(a.ID), domain.Patch{ParentProjectID: domain.Field{Set: true, Value: &into}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := parentOf(a.ID); !slices.Equal(got, []string{"project:" + b.ID}) {
+		t.Fatalf("parent after the move %v", got)
+	}
+	if _, err := svc.Update(ctx, ws, uuid.MustParse(a.ID), domain.Patch{ParentProjectID: domain.Field{Set: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := parentOf(a.ID); !slices.Equal(got, []string{authz.RootProject(ws.ID())}) {
+		t.Fatalf("parent after the move to the top %v", got)
+	}
+	name := "A2"
+	before := len(g.tuples)
+	if _, err := svc.Update(ctx, ws, uuid.MustParse(a.ID), domain.Patch{Name: &name}); err != nil || len(g.tuples) != before {
+		t.Fatalf("a rename touched the graph: %v", err)
+	}
+}
+
+func TestDeleteRevokesTheFolderAndHandsItsChildrenToTheRoot(t *testing.T) {
+	ctx := context.Background()
+	svc, _, ws, _ := setup(t, nil)
+	g := graphOf(svc)
+	top, _ := svc.Create(ctx, ws, "ann", domain.New{Name: "Top"})
+	sub, _ := svc.Create(ctx, ws, "ann", domain.New{Name: "Sub", ParentProjectID: &top.ID})
+	if err := svc.Delete(ctx, ws, uuid.MustParse(top.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.on(top.ID); len(got) != 0 {
+		t.Fatalf("tuples left on the deleted folder: %v", got)
+	}
+	if !slices.Contains(g.on(sub.ID), authz.Tuple{User: authz.RootProject(ws.ID()), Relation: authz.RelParent, Object: "project:" + sub.ID}) {
+		t.Fatalf("the child is not under the root: %v", g.on(sub.ID))
+	}
+}
+
+func TestAReaderOfTheRootIsNotAskedAboutFolders(t *testing.T) {
+	ctx := context.Background()
+	svc, _, ws, _ := setup(t, nil)
+	g := graphOf(svc)
+	p, _ := svc.Create(ctx, ws, "ann", domain.New{Name: "P"})
+	id := uuid.MustParse(p.ID)
+	member := callerIn(ws, "bob", false)
+	for _, write := range []bool{false, true} {
+		if err := svc.Authorize(ctx, member, id, write); err != nil {
+			t.Fatalf("write=%v: %v", write, err)
+		}
+	}
+	got, err := svc.ListFor(ctx, member, 100, 0)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("list %v %v", got, err)
+	}
+	rights, err := svc.Rights(ctx, member, got)
+	if err != nil || len(rights) != 1 || !rights[0].CanWrite || rights[0].CanManage {
+		t.Fatalf("rights %v %v", rights, err)
+	}
+	admin := callerIn(ws, "ann", false)
+	admin.AdminWorkspaces = []string{ws.ID()}
+	if rights, _ = svc.Rights(ctx, admin, got); !rights[0].CanManage {
+		t.Fatal("the folder's creator and the workspace admin manage it")
+	}
+	if g.checks != 0 || g.lists != 0 || g.batches != 0 {
+		t.Fatalf("graph asked: %d checks, %d lists, %d batches", g.checks, g.lists, g.batches)
+	}
+}
+
+func TestAFolderOnlyCallerReachesWhatTheGraphSays(t *testing.T) {
+	ctx := context.Background()
+	svc, _, ws, _ := setup(t, nil)
+	g := graphOf(svc)
+	view, _ := svc.Create(ctx, ws, "ann", domain.New{Name: "View"})
+	edit, _ := svc.Create(ctx, ws, "ann", domain.New{Name: "Edit"})
+	hidden, _ := svc.Create(ctx, ws, "ann", domain.New{Name: "Hidden"})
+	g.read[view.ID], g.read[edit.ID], g.write[edit.ID] = true, true, true
+	guest := callerIn(ws, "gil", true)
+
+	if err := svc.Authorize(ctx, guest, uuid.MustParse(view.ID), false); err != nil {
+		t.Fatalf("read a viewed folder: %v", err)
+	}
+	if err := svc.Authorize(ctx, guest, uuid.MustParse(view.ID), true); !errors.Is(err, domain.ErrNotWritable) {
+		t.Fatalf("write a viewed folder: %v", err)
+	}
+	if err := svc.Authorize(ctx, guest, uuid.MustParse(edit.ID), true); err != nil {
+		t.Fatalf("write an edited folder: %v", err)
+	}
+	for _, write := range []bool{false, true} {
+		if err := svc.Authorize(ctx, guest, uuid.MustParse(hidden.ID), write); !errors.Is(err, domain.ErrProjectNotFound) {
+			t.Fatalf("write=%v on a folder they do not read: %v", write, err)
+		}
+		if err := svc.Authorize(ctx, guest, uuid.New(), write); !errors.Is(err, domain.ErrProjectNotFound) {
+			t.Fatalf("write=%v on a folder that is not there: %v", write, err)
+		}
+	}
+	listed, err := svc.ListFor(ctx, guest, 100, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, p := range listed {
+		names = append(names, p.Name)
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, []string{"Edit", "View"}) {
+		t.Fatalf("listed %v", names)
+	}
+	rights, err := svc.Rights(ctx, guest, listed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, p := range listed {
+		if rights[i].CanWrite != (p.Name == "Edit") || rights[i].CanManage {
+			t.Errorf("%s: %+v", p.Name, rights[i])
+		}
+	}
+}
+
+func TestAGraphFailureFailsTheCheck(t *testing.T) {
+	ctx := context.Background()
+	svc, _, ws, _ := setup(t, nil)
+	p, _ := svc.Create(ctx, ws, "ann", domain.New{Name: "P"})
+	svc.d.Graph = failing{}
+	if err := svc.Authorize(ctx, callerIn(ws, "gil", true), uuid.MustParse(p.ID), false); err == nil || errors.Is(err, domain.ErrProjectNotFound) {
+		t.Fatalf("got %v, want the graph's error", err)
+	}
+	if _, err := svc.ListFor(ctx, callerIn(ws, "gil", true), 100, 0); err == nil {
+		t.Fatal("a list that could not ask the graph answered")
+	}
+}
+
+type failing struct{ *graph }
+
+func (failing) Check(context.Context, string, string, string, string) (bool, error) {
+	return false, errors.New("fga down")
+}
+
+func (failing) ListObjects(context.Context, string, string, string) ([]string, error) {
+	return nil, errors.New("fga down")
 }

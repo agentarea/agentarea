@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
@@ -87,25 +88,89 @@ func (noLookups) MCPInstanceNames(context.Context, scope.Workspace, []string) (m
 	return nil, nil
 }
 
+// readGraph answers by sets; a write is accepted and forgotten.
+type readGraph struct {
+	read, write map[string]bool
+	checks      int
+}
+
+func (g *readGraph) Check(_ context.Context, _, relation, _, id string) (bool, error) {
+	g.checks++
+	if relation == authz.CanRead {
+		return g.read[id], nil
+	}
+	return g.write[id] && relation == authz.CanWrite, nil
+}
+
+func (g *readGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
+}
+
+func (g *readGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
+	var out []string
+	for id := range g.read {
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+func (g *readGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error) { return nil, nil }
+
+func (g *readGraph) Write(context.Context, []authz.Tuple, []authz.Tuple) error { return nil }
+
+func (f *fakeStore) List(_ context.Context, _ db.Session, _, _ int32) ([]domain.Project, error) {
+	var out []domain.Project
+	for _, p := range f.rows {
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+func (f *fakeStore) ListByIDs(_ context.Context, _ db.Session, ids []uuid.UUID, _, _ int32) ([]domain.Project, error) {
+	var out []domain.Project
+	for _, id := range ids {
+		if p, ok := f.rows[id]; ok {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
 func server(t *testing.T) *httptest.Server {
+	s, _ := serverAs(t, false, &readGraph{})
+	return s
+}
+
+// serverAs serves the routes to a caller who reads the workspace's root, or
+// by folders only, over graph; it returns the rows the store holds.
+func serverAs(t *testing.T, folders bool, graph *readGraph) (*httptest.Server, *fakeStore) {
 	t.Helper()
 	ws, err := scope.NewWorkspace(uuid.NewString(), "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
-	caller := authn.Caller{Principal: authn.Principal{UserID: "owner"}, Workspace: ws}
+	p := authn.Principal{UserID: "owner", AccessibleWorkspaces: []string{ws.ID()}}
+	if folders {
+		p = authn.Principal{UserID: "owner", FolderWorkspaces: []string{ws.ID()}}
+	}
+	caller := authn.Caller{Principal: p, Workspace: ws}
 	admit := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			next.ServeHTTP(w, r.WithContext(authn.WithCaller(r.Context(), caller)))
 		})
 	}
-	svc := service.New(service.Deps{DB: fakeDB{}, Store: &fakeStore{rows: map[uuid.UUID]domain.Project{}}, Agents: noLookups{}, Connections: noLookups{}})
+	store := &fakeStore{rows: map[uuid.UUID]domain.Project{}}
+	svc := service.New(service.Deps{DB: fakeDB{}, Store: store, Graph: graph, Agents: noLookups{}, Connections: noLookups{}})
 	errs := httpx.NewErrors("http://api", slog.New(slog.DiscardHandler), MapError)
 	r := chi.NewRouter()
-	Mount(r, errs, admit, New(svc), false)
+	Mount(r, errs, admit, New(svc), true)
 	s := httptest.NewServer(r)
 	t.Cleanup(s.Close)
-	return s
+	return s, store
 }
 
 func call(t *testing.T, s *httptest.Server, method, path, body string) (int, string) {
@@ -137,7 +202,7 @@ func TestCreateStripsAndRendersInPythonOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	prefix := `{"id":"` + p["id"].(string) + `","workspace_id":"` + p["workspace_id"].(string) +
-		`","created_by":"owner","name":"Roadmap","description":"d","instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"agents":[]}`
+		`","created_by":"owner","name":"Roadmap","description":"d","instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"agents":[],"can_write":true,"can_manage":true}`
 	if body != prefix {
 		t.Fatalf("body %s", body)
 	}
@@ -179,5 +244,59 @@ func TestMissingProjectIs404HTTPError(t *testing.T) {
 	status, _ = call(t, s, http.MethodDelete, "/projects/"+uuid.NewString(), "")
 	if status != http.StatusNotFound {
 		t.Fatalf("delete missing: %d", status)
+	}
+}
+
+func TestAFolderOnlyCallerSeesAndChangesOnlyWhatTheGraphGrants(t *testing.T) {
+	viewed, edited, hidden := uuid.New(), uuid.New(), uuid.New()
+	graph := &readGraph{
+		read:  map[string]bool{viewed.String(): true, edited.String(): true},
+		write: map[string]bool{edited.String(): true},
+	}
+	s, store := serverAs(t, true, graph)
+	for id, name := range map[uuid.UUID]string{viewed: "Viewed", edited: "Edited", hidden: "Hidden"} {
+		store.rows[id] = domain.Project{ID: id.String(), WorkspaceID: "w", CreatedBy: "ann", Name: name}
+	}
+	status, body := call(t, s, http.MethodGet, "/projects/", "")
+	if status != http.StatusOK || !strings.Contains(body, `"name":"Viewed"`) || !strings.Contains(body, `"name":"Edited"`) || strings.Contains(body, "Hidden") {
+		t.Fatalf("list: %d %s", status, body)
+	}
+	if !strings.Contains(body, `"name":"Viewed","description":null,"instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"agents":[],"can_write":false,"can_manage":false`) ||
+		!strings.Contains(body, `"name":"Edited","description":null,"instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"agents":[],"can_write":true,"can_manage":false`) {
+		t.Fatalf("rights: %s", body)
+	}
+	for _, c := range []struct {
+		method, path, body string
+		status             int
+	}{
+		{http.MethodGet, "/projects/" + viewed.String(), "", http.StatusOK},
+		{http.MethodGet, "/projects/" + hidden.String(), "", http.StatusNotFound},
+		{http.MethodGet, "/projects/" + uuid.NewString(), "", http.StatusNotFound},
+		{http.MethodPost, "/projects/" + viewed.String() + "/files/upload-urls", `{"files":[{"path":"a.txt","sha256":"x"}]}`, http.StatusForbidden},
+		{http.MethodPost, "/projects/" + hidden.String() + "/files/upload-urls", `{"files":[{"path":"a.txt","sha256":"x"}]}`, http.StatusNotFound},
+		{http.MethodDelete, "/projects/" + viewed.String() + "/files/a.txt", "", http.StatusForbidden},
+		{http.MethodDelete, "/projects/" + hidden.String() + "/files/a.txt", "", http.StatusNotFound},
+		{http.MethodGet, "/projects/" + hidden.String() + "/files", "", http.StatusNotFound},
+		{http.MethodGet, "/projects/" + hidden.String() + "/files/a.txt", "", http.StatusNotFound},
+		{http.MethodGet, "/projects/" + hidden.String() + "/files/download/a.txt", "", http.StatusNotFound},
+	} {
+		if status, body := call(t, s, c.method, c.path, c.body); status != c.status {
+			t.Errorf("%s %s: %d %s, want %d", c.method, c.path, status, body, c.status)
+		}
+	}
+}
+
+func TestARootReaderAsksTheGraphNothing(t *testing.T) {
+	graph := &readGraph{}
+	s, store := serverAs(t, false, graph)
+	id := uuid.New()
+	store.rows[id] = domain.Project{ID: id.String(), WorkspaceID: "w", CreatedBy: "ann", Name: "P"}
+	for _, path := range []string{"/projects/", "/projects/" + id.String()} {
+		if status, body := call(t, s, http.MethodGet, path, ""); status != http.StatusOK {
+			t.Fatalf("%s: %d %s", path, status, body)
+		}
+	}
+	if graph.checks != 0 {
+		t.Fatalf("%d graph checks", graph.checks)
 	}
 }

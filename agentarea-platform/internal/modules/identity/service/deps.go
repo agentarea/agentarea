@@ -17,6 +17,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/store"
+	projectsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
 )
 
 // Store is the identity repository (store.Store).
@@ -24,7 +25,9 @@ type Store interface {
 	SlugTaken(ctx context.Context, q db.Querier, slug string) (bool, error)
 	InsertWorkspace(ctx context.Context, q db.Querier, w domain.Workspace) (domain.Workspace, error)
 	OwnedWorkspaceIDs(ctx context.Context, q db.Querier, userID string) ([]string, error)
-	InsertInvitation(ctx context.Context, s db.Session, id uuid.UUID, email *string, tokenHash, invitedBy string, expiresAt, now time.Time) (domain.Invitation, error)
+	InsertInvitation(ctx context.Context, s db.Session, id uuid.UUID, email *string, tokenHash, invitedBy string, expiresAt, now time.Time, whole bool, grants []domain.InvitationGrant) (domain.Invitation, error)
+	SetInvitationGrants(ctx context.Context, s db.Session, id uuid.UUID, grants []domain.InvitationGrant, now time.Time) error
+	PendingInvitationsSharing(ctx context.Context, s db.Session) ([]domain.Invitation, error)
 	InvitationByTokenHash(ctx context.Context, q db.Querier, tokenHash string) (domain.Invitation, bool, error)
 	MarkAccepted(ctx context.Context, q db.Querier, id uuid.UUID, userID string, acceptedAt, now time.Time) error
 	AddForInvitation(ctx context.Context, q db.Querier, invitationID uuid.UUID, workspaceID, userID string, grantedAt, now time.Time) (bool, error)
@@ -158,6 +161,9 @@ type Deps struct {
 	// Resources is nil until agents and connections expose these reads; the
 	// explorer routes that need them are not mounted.
 	Resources Resources
+	// Folders is the workspace's projects, which an invitation and a
+	// permission share: nil leaves selected access unavailable.
+	Folders projectsapi.Folders
 	// Mailer is nil when the deployment has no transactional mail.
 	Mailer Mailer
 	// AppURL is the webapp's base, where an invitation link points.

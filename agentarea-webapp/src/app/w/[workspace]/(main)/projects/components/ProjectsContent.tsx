@@ -14,6 +14,7 @@ const ProjectIcon = ENTITY_ICONS.project;
 interface ProjectsContentProps {
   searchQuery?: string;
   viewMode?: string;
+  canCreate?: boolean;
 }
 
 const countOf = (item: unknown[] | undefined) => item?.length ?? 0;
@@ -21,6 +22,7 @@ const countOf = (item: unknown[] | undefined) => item?.length ?? 0;
 export default async function ProjectsContent({
   searchQuery = "",
   viewMode = "grid",
+  canCreate = true,
 }: ProjectsContentProps) {
   const t = await getTranslations("ProjectsPage");
   const { data: projects = [] } = await listProjects();
@@ -36,7 +38,7 @@ export default async function ProjectsContent({
   }
 
   if ((projects as ProjectResponse[]).length === 0) {
-    return <ProjectsEmptyState />;
+    return <ProjectsEmptyState canCreate={canCreate} />;
   }
 
   const countCell = (value: unknown[] | undefined) => (

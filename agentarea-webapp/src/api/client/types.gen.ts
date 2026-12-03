@@ -3129,6 +3129,16 @@ export type CreateInvitationBody = {
    * Expires In Days
    */
   expires_in_days?: number | null;
+  /**
+   * Grants
+   */
+  grants?: Array<InvitationGrant>;
+  /**
+   * Whole Workspace
+   *
+   * False shares only the folders in grants.
+   */
+  whole_workspace?: boolean;
 };
 
 /**
@@ -4645,6 +4655,10 @@ export type InvitationCreatedResponse = {
    */
   expires_at: string;
   /**
+   * Grants
+   */
+  grants?: Array<InvitationGrant>;
+  /**
    * Id
    */
   id: string;
@@ -4664,6 +4678,12 @@ export type InvitationCreatedResponse = {
    * Token
    */
   token: string;
+  /**
+   * Whole Workspace
+   *
+   * False shares only the folders in grants.
+   */
+  whole_workspace?: boolean;
   /**
    * Workspace Id
    */
@@ -4742,6 +4762,10 @@ export type InvitationResponse = {
    */
   expires_at: string;
   /**
+   * Grants
+   */
+  grants?: Array<InvitationGrant>;
+  /**
    * Id
    */
   id: string;
@@ -4757,6 +4781,12 @@ export type InvitationResponse = {
    * Status
    */
   status: string;
+  /**
+   * Whole Workspace
+   *
+   * False shares only the folders in grants.
+   */
+  whole_workspace?: boolean;
   /**
    * Workspace Id
    */
@@ -5621,6 +5651,12 @@ export type MemberRemovalPendingResponse = {
  * MemberResponse
  */
 export type MemberResponse = {
+  /**
+   * Access
+   *
+   * all: the person reads every folder of the workspace; selected: only the folders shared with them.
+   */
+  access?: "all" | "selected";
   /**
    * Display Name
    */
@@ -7672,6 +7708,14 @@ export type ProjectResponse = {
    * Agents
    */
   agents?: Array<ProjectAgentRef>;
+  /**
+   * Can Manage
+   */
+  can_manage?: boolean;
+  /**
+   * Can Write
+   */
+  can_write?: boolean;
   /**
    * Created By
    */
@@ -12418,6 +12462,12 @@ export type WorkspaceRegistryUpdate = {
  */
 export type WorkspaceResponse = {
   /**
+   * Access
+   *
+   * all: the person reads every folder of the workspace; selected: only the folders shared with them.
+   */
+  access?: "all" | "selected";
+  /**
    * Can Administer
    */
   can_administer: boolean;
@@ -12808,6 +12858,128 @@ export type MemberWorkResponse = {
    * User Id
    */
   user_id: string;
+};
+
+/**
+ * InvitationGrant
+ */
+export type InvitationGrant = {
+  /**
+   * Project Id
+   */
+  project_id: string;
+  /**
+   * Role
+   */
+  role: "viewer" | "editor";
+};
+
+/**
+ * FolderPermissionSubject
+ */
+export type FolderPermissionSubject = {
+  /**
+   * Email
+   */
+  email: string | null;
+  /**
+   * Id
+   */
+  id: string | null;
+  /**
+   * Name
+   */
+  name: string | null;
+};
+
+/**
+ * FolderPermissionSource
+ */
+export type FolderPermissionSource = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name?: string | null;
+  /**
+   * Type
+   */
+  type: "folder" | "workspace";
+};
+
+/**
+ * FolderPermissionResponse
+ */
+export type FolderPermissionResponse = {
+  /**
+   * Id
+   *
+   * u_<user id> for a person in the workspace, i_<invitation id> for one invited.
+   */
+  id: string;
+  /**
+   * Inherited
+   *
+   * Inherited permissions come from a folder above or from the workspace and are read-only here.
+   */
+  inherited: boolean;
+  /**
+   * Inherited From
+   */
+  inherited_from: FolderPermissionSource | null;
+  /**
+   * Role
+   */
+  role: "viewer" | "editor" | "manager";
+  /**
+   * Status
+   */
+  status: "active" | "pending";
+  subject: FolderPermissionSubject;
+  /**
+   * Type
+   */
+  type: "user";
+};
+
+/**
+ * FolderPermissionSubjectInput
+ *
+ * A member by id, or a person by email (an invitation is made when they are not in the workspace).
+ */
+export type FolderPermissionSubjectInput = {
+  /**
+   * Email
+   */
+  email?: string | null;
+  /**
+   * Id
+   */
+  id?: string | null;
+};
+
+/**
+ * FolderPermissionCreate
+ */
+export type FolderPermissionCreate = {
+  /**
+   * Role
+   */
+  role: "viewer" | "editor" | "manager";
+  subject: FolderPermissionSubjectInput;
+};
+
+/**
+ * FolderPermissionUpdate
+ */
+export type FolderPermissionUpdate = {
+  /**
+   * Role
+   */
+  role: "viewer" | "editor" | "manager";
 };
 
 export type HydraJwksProxyWellKnownJwksJsonGetData = {
@@ -24525,3 +24697,183 @@ export type OauthConsentDecideV1OauthConsentPostResponses = {
 
 export type OauthConsentDecideV1OauthConsentPostResponse =
   OauthConsentDecideV1OauthConsentPostResponses[keyof OauthConsentDecideV1OauthConsentPostResponses];
+
+export type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetData = {
+  body?: never;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions";
+};
+
+export type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors = {
+  /**
+   * The caller reads the folder but does not manage it
+   */
+  403: unknown;
+  /**
+   * Folder not found
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetError =
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors[keyof ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors];
+
+export type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses = {
+  /**
+   * Response List Folder Permissions V1 Projects  Project Id  Permissions Get
+   *
+   * Successful Response
+   */
+  200: Array<FolderPermissionResponse>;
+};
+
+export type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponse =
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses[keyof ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses];
+
+export type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostData = {
+  body: FolderPermissionCreate;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions";
+};
+
+export type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors = {
+  /**
+   * The caller does not manage the folder
+   */
+  403: unknown;
+  /**
+   * Folder, or the person, not found
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostError =
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors[keyof GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors];
+
+export type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses = {
+  /**
+   * Successful Response
+   */
+  201: FolderPermissionResponse;
+  /**
+   * An invitation was made; the permission is pending
+   */
+  202: unknown;
+};
+
+export type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponse =
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses[keyof GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses];
+
+export type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteData =
+  {
+    body?: never;
+    path: {
+      /**
+       * Permission Id
+       */
+      permission_id: string;
+      /**
+       * Project Id
+       */
+      project_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}";
+  };
+
+export type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors =
+  {
+    /**
+     * The caller does not manage the folder
+     */
+    403: unknown;
+    /**
+     * Folder or permission not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteError =
+  RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors[keyof RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors];
+
+export type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses =
+  {
+    /**
+     * Successful Response
+     */
+    204: void;
+  };
+
+export type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponse =
+  RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses[keyof RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses];
+
+export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchData =
+  {
+    body: FolderPermissionUpdate;
+    path: {
+      /**
+       * Permission Id
+       */
+      permission_id: string;
+      /**
+       * Project Id
+       */
+      project_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}";
+  };
+
+export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors =
+  {
+    /**
+     * The caller does not manage the folder
+     */
+    403: unknown;
+    /**
+     * Folder or permission not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchError =
+  UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors[keyof UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors];
+
+export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: FolderPermissionResponse;
+  };
+
+export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse =
+  UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses[keyof UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses];

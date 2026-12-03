@@ -509,6 +509,9 @@ import type {
   GetWorkspaceSettingsV1SettingsGetData,
   GetWorkspaceSettingsV1SettingsGetErrors,
   GetWorkspaceSettingsV1SettingsGetResponses,
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostData,
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors,
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses,
   HandleAgentJsonrpcV1AgentsAgentIdA2aRpcPostData,
   HandleAgentJsonrpcV1AgentsAgentIdA2aRpcPostErrors,
   HandleAgentJsonrpcV1AgentsAgentIdA2aRpcPostResponses,
@@ -591,6 +594,9 @@ import type {
   ListEventsV1StreamsStreamIdEventsGetResponses,
   ListExternalIdentitiesV1MeExternalIdentitiesGetData,
   ListExternalIdentitiesV1MeExternalIdentitiesGetResponses,
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetData,
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors,
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses,
   ListInvitationsV1InvitationsGetData,
   ListInvitationsV1InvitationsGetErrors,
   ListInvitationsV1InvitationsGetResponses,
@@ -867,6 +873,9 @@ import type {
   RevokeApiKeyV1ApiKeysTokenIdDeleteData,
   RevokeApiKeyV1ApiKeysTokenIdDeleteErrors,
   RevokeApiKeyV1ApiKeysTokenIdDeleteResponses,
+  RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteData,
+  RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors,
+  RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses,
   RevokeInvitationV1InvitationsInvitationIdDeleteData,
   RevokeInvitationV1InvitationsInvitationIdDeleteErrors,
   RevokeInvitationV1InvitationsInvitationIdDeleteResponses,
@@ -971,6 +980,9 @@ import type {
   UpdateEgressExitV1EgressExitsExitIdPatchData,
   UpdateEgressExitV1EgressExitsExitIdPatchErrors,
   UpdateEgressExitV1EgressExitsExitIdPatchResponses,
+  UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchData,
+  UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors,
+  UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses,
   UpdateInstalledSkillV1SkillsSkillIdUpdatePostData,
   UpdateInstalledSkillV1SkillsSkillIdUpdatePostErrors,
   UpdateInstalledSkillV1SkillsSkillIdUpdatePostResponses,
@@ -12921,3 +12933,141 @@ export const oauthConsentDecideV1OauthConsentPost = <
       ...options.headers,
     },
   });
+
+/**
+ * List Folder Permissions
+ *
+ * Who reaches the folder: direct, inherited from a folder above or the workspace, and pending invitations. Needs manage on the folder.
+ */
+export const listFolderPermissionsV1ProjectsProjectIdPermissionsGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ListFolderPermissionsV1ProjectsProjectIdPermissionsGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses,
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses,
+    ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions",
+    ...options,
+  });
+
+/**
+ * Grant Folder Permission
+ *
+ * Share the folder with a member (201) or, by email, with someone not yet in the workspace by an invitation that carries the grant (202, pending). Needs manage on the folder.
+ */
+export const grantFolderPermissionV1ProjectsProjectIdPermissionsPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    GrantFolderPermissionV1ProjectsProjectIdPermissionsPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses,
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses,
+    GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Revoke Folder Permission
+ *
+ * Take a permission set on this folder away. Needs manage on the folder.
+ */
+export const revokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses,
+    RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).delete<
+      RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses,
+      RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}",
+      ...options,
+    });
+
+/**
+ * Update Folder Permission
+ *
+ * Change the role of a permission set on this folder. Needs manage on the folder.
+ */
+export const updateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses,
+    UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).patch<
+      UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses,
+      UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });

@@ -21,10 +21,12 @@ export default function ProjectFilesCard({
   projectId,
   files,
   error,
+  canUpload,
 }: {
   projectId: string;
   files: ProjectFileInfo[];
   error: string | null;
+  canUpload: boolean;
 }) {
   const t = useTranslations("ProjectOverviewPage");
   const format = useFormatter();
@@ -68,7 +70,9 @@ export default function ProjectFilesCard({
       ) : (
         <EmptyRow
           text={t("noFiles")}
-          action={{ label: t("uploadFiles"), href: filesHref }}
+          action={
+            canUpload ? { label: t("uploadFiles"), href: filesHref } : undefined
+          }
         />
       )}
     </SectionCard>

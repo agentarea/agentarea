@@ -5399,6 +5399,20 @@
               }
             ],
             "title": "Expires In Days"
+          },
+          "grants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InvitationGrant"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "whole_workspace": {
+            "default": true,
+            "description": "False shares only the folders in grants.",
+            "title": "Whole Workspace",
+            "type": "boolean"
           }
         },
         "title": "CreateInvitationBody",
@@ -8028,6 +8042,14 @@
             "title": "Expires At",
             "type": "string"
           },
+          "grants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InvitationGrant"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -8055,6 +8077,12 @@
           "token": {
             "title": "Token",
             "type": "string"
+          },
+          "whole_workspace": {
+            "default": true,
+            "description": "False shares only the folders in grants.",
+            "title": "Whole Workspace",
+            "type": "boolean"
           },
           "workspace_id": {
             "title": "Workspace Id",
@@ -8191,6 +8219,14 @@
             "title": "Expires At",
             "type": "string"
           },
+          "grants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InvitationGrant"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -8214,6 +8250,12 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "whole_workspace": {
+            "default": true,
+            "description": "False shares only the folders in grants.",
+            "title": "Whole Workspace",
+            "type": "boolean"
           },
           "workspace_id": {
             "title": "Workspace Id",
@@ -9649,6 +9691,16 @@
       },
       "MemberResponse": {
         "properties": {
+          "access": {
+            "default": "all",
+            "description": "all: the person reads every folder of the workspace; selected: only the folders shared with them.",
+            "enum": [
+              "all",
+              "selected"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -13373,6 +13425,16 @@
             },
             "title": "Agents",
             "type": "array"
+          },
+          "can_manage": {
+            "default": false,
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "can_write": {
+            "default": false,
+            "title": "Can Write",
+            "type": "boolean"
           },
           "created_by": {
             "title": "Created By",
@@ -21730,6 +21792,16 @@
       },
       "WorkspaceResponse": {
         "properties": {
+          "access": {
+            "default": "all",
+            "description": "all: the person reads every folder of the workspace; selected: only the folders shared with them.",
+            "enum": [
+              "all",
+              "selected"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
           "can_administer": {
             "title": "Can Administer",
             "type": "boolean"
@@ -22431,6 +22503,240 @@
           "runs"
         ],
         "title": "MemberWorkResponse",
+        "type": "object"
+      },
+      "InvitationGrant": {
+        "properties": {
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "role"
+        ],
+        "title": "InvitationGrant",
+        "type": "object"
+      },
+      "FolderPermissionSubject": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "title": "FolderPermissionSubject",
+        "type": "object"
+      },
+      "FolderPermissionSource": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "enum": [
+              "folder",
+              "workspace"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "FolderPermissionSource",
+        "type": "object"
+      },
+      "FolderPermissionResponse": {
+        "properties": {
+          "id": {
+            "description": "u_<user id> for a person in the workspace, i_<invitation id> for one invited.",
+            "title": "Id",
+            "type": "string"
+          },
+          "inherited": {
+            "description": "Inherited permissions come from a folder above or from the workspace and are read-only here.",
+            "title": "Inherited",
+            "type": "boolean"
+          },
+          "inherited_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FolderPermissionSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inherited From"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "editor",
+              "manager"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/FolderPermissionSubject"
+          },
+          "type": {
+            "const": "user",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "subject",
+          "role",
+          "inherited",
+          "inherited_from",
+          "status"
+        ],
+        "title": "FolderPermissionResponse",
+        "type": "object"
+      },
+      "FolderPermissionSubjectInput": {
+        "description": "A member by id, or a person by email (an invitation is made when they are not in the workspace).",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          }
+        },
+        "title": "FolderPermissionSubjectInput",
+        "type": "object"
+      },
+      "FolderPermissionCreate": {
+        "properties": {
+          "role": {
+            "enum": [
+              "viewer",
+              "editor",
+              "manager"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/FolderPermissionSubjectInput"
+          }
+        },
+        "required": [
+          "subject",
+          "role"
+        ],
+        "title": "FolderPermissionCreate",
+        "type": "object"
+      },
+      "FolderPermissionUpdate": {
+        "properties": {
+          "role": {
+            "enum": [
+              "viewer",
+              "editor",
+              "manager"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "FolderPermissionUpdate",
         "type": "object"
       }
     },
@@ -46724,6 +47030,320 @@
           "v1",
           "protected",
           "oauth-consent"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/projects/{project_id}/permissions": {
+      "get": {
+        "description": "Who reaches the folder: direct, inherited from a folder above or the workspace, and pending invitations. Needs manage on the folder.",
+        "operationId": "list_folder_permissions_v1_projects__project_id__permissions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FolderPermissionResponse"
+                  },
+                  "title": "Response List Folder Permissions V1 Projects  Project Id  Permissions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller reads the folder but does not manage it"
+          },
+          "404": {
+            "description": "Folder not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Folder Permissions",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      },
+      "post": {
+        "description": "Share the folder with a member (201) or, by email, with someone not yet in the workspace by an invitation that carries the grant (202, pending). Needs manage on the folder.",
+        "operationId": "grant_folder_permission_v1_projects__project_id__permissions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderPermissionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderPermissionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "description": "An invitation was made; the permission is pending"
+          },
+          "403": {
+            "description": "The caller does not manage the folder"
+          },
+          "404": {
+            "description": "Folder, or the person, not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Grant Folder Permission",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}": {
+      "delete": {
+        "description": "Take a permission set on this folder away. Needs manage on the folder.",
+        "operationId": "revoke_folder_permission_v1_projects__project_id__permissions__permission_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "permission_id",
+            "required": true,
+            "schema": {
+              "title": "Permission Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller does not manage the folder"
+          },
+          "404": {
+            "description": "Folder or permission not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke Folder Permission",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      },
+      "patch": {
+        "description": "Change the role of a permission set on this folder. Needs manage on the folder.",
+        "operationId": "update_folder_permission_v1_projects__project_id__permissions__permission_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "permission_id",
+            "required": true,
+            "schema": {
+              "title": "Permission Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderPermissionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderPermissionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller does not manage the folder"
+          },
+          "404": {
+            "description": "Folder or permission not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Folder Permission",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
         ]
       }
     }

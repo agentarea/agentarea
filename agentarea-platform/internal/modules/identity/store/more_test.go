@@ -55,7 +55,7 @@ func TestEndMembershipRevokesWhatCouldBringTheUserBack(t *testing.T) {
 	ws := s.Workspace().ID()
 	now := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	add := func(email *string) domain.Invitation {
-		inv, err := st.InsertInvitation(ctx, s, uuid.New(), email, uuid.NewString(), "owner", now.AddDate(0, 0, 7), now)
+		inv, err := st.InsertInvitation(ctx, s, uuid.New(), email, uuid.NewString(), "owner", now.AddDate(0, 0, 7), now, true, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,7 +73,7 @@ func TestEndMembershipRevokesWhatCouldBringTheUserBack(t *testing.T) {
 	toDirectoryAddress := add(str("new@example.com"))
 	toSomeoneElse := add(str("else@example.com"))
 	open := add(nil)
-	elsewhere, err := st.InsertInvitation(ctx, other, uuid.New(), str("new@example.com"), uuid.NewString(), "owner", now.AddDate(0, 0, 7), now)
+	elsewhere, err := st.InsertInvitation(ctx, other, uuid.New(), str("new@example.com"), uuid.NewString(), "owner", now.AddDate(0, 0, 7), now, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestInvitationRevokeIsScopedToTheWorkspace(t *testing.T) {
 	s := newWorkspace(t, pool, "owner")
 	other := newWorkspace(t, pool, "owner")
 	now := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
-	inv, err := st.InsertInvitation(ctx, s, uuid.New(), nil, uuid.NewString(), "owner", now.AddDate(0, 0, 7), now)
+	inv, err := st.InsertInvitation(ctx, s, uuid.New(), nil, uuid.NewString(), "owner", now.AddDate(0, 0, 7), now, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func TestKnownUserIDs(t *testing.T) {
 	if err := st.RecordRemoval(ctx, s, "removed", uuid.NewString(), at); err != nil {
 		t.Fatal(err)
 	}
-	inv, err := st.InsertInvitation(ctx, s, uuid.New(), nil, uuid.NewString(), "inviter", at.Add(time.Hour), at)
+	inv, err := st.InsertInvitation(ctx, s, uuid.New(), nil, uuid.NewString(), "inviter", at.Add(time.Hour), at, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,5 +294,43 @@ func TestKnownUserIDs(t *testing.T) {
 	slices.Sort(got)
 	if want := []string{"inviter", "joined", "member", "removed"}; !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestInvitationsCarryTheirAccess(t *testing.T) {
+	ctx := context.Background()
+	pool := openPool(t)
+	var st Store
+	s := newWorkspace(t, pool, "owner")
+	now := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
+	folder := uuid.NewString()
+	grants := []domain.InvitationGrant{{ProjectID: folder, Role: domain.RoleEditor}}
+	selected, err := st.InsertInvitation(ctx, s, uuid.New(), nil, uuid.NewString(), "owner", now.AddDate(0, 0, 7), now, false, grants)
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole, err := st.InsertInvitation(ctx, s, uuid.New(), nil, uuid.NewString(), "owner", now.AddDate(0, 0, 7), now, true, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selected.WholeWorkspace || len(selected.Grants) != 1 || selected.Grants[0] != grants[0] || !whole.WholeWorkspace || len(whole.Grants) != 0 {
+		t.Fatalf("selected %+v whole %+v", selected, whole)
+	}
+	sharing, err := st.PendingInvitationsSharing(ctx, s)
+	if err != nil || len(sharing) != 1 || sharing[0].ID != selected.ID {
+		t.Fatalf("sharing %+v %v", sharing, err)
+	}
+	if err := st.SetInvitationGrants(ctx, s, uuid.MustParse(selected.ID), []domain.InvitationGrant{{ProjectID: folder, Role: domain.RoleViewer}}, now); err != nil {
+		t.Fatal(err)
+	}
+	read, ok, err := st.InvitationByID(ctx, pool, uuid.MustParse(selected.ID))
+	if err != nil || !ok || read.Grants[0].Role != domain.RoleViewer || read.WholeWorkspace {
+		t.Fatalf("read back %+v %v %v", read, ok, err)
+	}
+	if err := st.SetInvitationGrants(ctx, s, uuid.MustParse(selected.ID), nil, now); err != nil {
+		t.Fatal(err)
+	}
+	if sharing, err = st.PendingInvitationsSharing(ctx, s); err != nil || len(sharing) != 0 {
+		t.Fatalf("sharing after %+v %v", sharing, err)
 	}
 }

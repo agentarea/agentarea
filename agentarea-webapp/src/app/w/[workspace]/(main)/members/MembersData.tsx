@@ -1,6 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import ContentBlock from "@/components/ContentBlock";
-import { listWorkspaceInvitations, type WorkspaceInvitation } from "@/lib/api";
+import {
+  listProjects,
+  listWorkspaceInvitations,
+  type WorkspaceInvitation,
+} from "@/lib/api";
 import { formatApiError } from "@/lib/api-errors";
 import { getViewerCapabilities } from "@/lib/workspace-context";
 import MembersClient from "./MembersClient";
@@ -16,9 +20,10 @@ export default async function MembersData() {
   ]);
 
   // Pending invitations are admin-only, so a member's page never asks for them.
-  const [loaded, invitationsRes] = await Promise.all([
+  const [loaded, invitationsRes, projectsRes] = await Promise.all([
     loadWorkspaceMembers(),
     canAdminister ? listWorkspaceInvitations() : null,
+    canAdminister ? listProjects() : null,
   ]);
 
   const loadError = (message: string) => (
@@ -36,6 +41,10 @@ export default async function MembersData() {
     return loadError(formatApiError(invitationsRes.error));
   }
   const invitations: WorkspaceInvitation[] = invitationsRes?.data ?? [];
+  const folders = (projectsRes?.data ?? []).map(({ id, name }) => ({
+    id,
+    name,
+  }));
   const memberWork = await loadRemovableWork(
     loaded.members,
     loaded.ownerUserId,
@@ -47,6 +56,7 @@ export default async function MembersData() {
       members={loaded.members}
       memberWork={memberWork}
       invitations={invitations}
+      folders={folders}
       currentUser={loaded.currentUser}
       ownerUserId={loaded.ownerUserId}
       workspaceName={loaded.workspaceName ?? t("thisWorkspace")}

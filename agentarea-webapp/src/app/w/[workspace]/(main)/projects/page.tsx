@@ -6,6 +6,7 @@ import { ViewModeTabs } from "@/components/HeaderTabs";
 import SearchInput from "@/components/SearchInput";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
 import { readUiPrefs } from "@/lib/ui-prefs-server";
+import { getViewerCapabilities } from "@/lib/workspace-context";
 import CreateProjectButton from "./components/CreateProjectButton";
 import ProjectsContent from "./components/ProjectsContent";
 import ProjectsSkeleton from "./components/ProjectsSkeleton";
@@ -21,7 +22,10 @@ interface ProjectsPageProps {
 export default async function ProjectsPage({
   searchParams,
 }: ProjectsPageProps) {
-  const t = await getTranslations("ProjectsPage");
+  const [t, { access }] = await Promise.all([
+    getTranslations("ProjectsPage"),
+    getViewerCapabilities(),
+  ]);
   const resolvedSearchParams = await searchParams;
   const searchQuery =
     typeof resolvedSearchParams.search === "string"
@@ -40,7 +44,7 @@ export default async function ProjectsPage({
     <ContentBlock
       header={{
         breadcrumb: [{ label: t("title") }],
-        controls: <CreateProjectButton />,
+        controls: access === "selected" ? undefined : <CreateProjectButton />,
       }}
       subheader={
         <SubheaderToolbar
@@ -59,7 +63,11 @@ export default async function ProjectsPage({
         key={`${searchQuery}-${tab}`}
         fallback={<ProjectsSkeleton viewMode={tab} />}
       >
-        <ProjectsContent searchQuery={searchQuery} viewMode={tab} />
+        <ProjectsContent
+          searchQuery={searchQuery}
+          viewMode={tab}
+          canCreate={access !== "selected"}
+        />
       </Suspense>
     </ContentBlock>
   );

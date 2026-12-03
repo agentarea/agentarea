@@ -57,6 +57,8 @@ export default function ProjectOverviewView({
   filesError,
   onRetry,
   onChanged,
+  canWrite,
+  canAttach,
 }: {
   project: ProjectResponse;
   allAgents: AgentResponse[];
@@ -69,6 +71,9 @@ export default function ProjectOverviewView({
   filesError: string | null;
   onRetry: () => void;
   onChanged: () => Promise<void>;
+  canWrite: boolean;
+  /** Attaching needs the workspace's agents, skills and connections. */
+  canAttach: boolean;
 }) {
   const t = useTranslations("ProjectOverviewPage");
   const tCommon = useTranslations("Common");
@@ -126,6 +131,7 @@ export default function ProjectOverviewView({
             <ProjectInstructionsCard
               projectId={project.id}
               instructions={project.instructions}
+              canEdit={canWrite}
             />
 
             <AttachmentCard
@@ -145,6 +151,7 @@ export default function ProjectOverviewView({
                 removeAgentFromProjectAction(projectId, item.id)
               }
               onChanged={onChanged}
+              readOnly={!canAttach}
               renderTile={(agent) => (
                 <AgentAvatar
                   agent={{ id: agent.id, name: agent.name }}
@@ -175,6 +182,7 @@ export default function ProjectOverviewView({
                 removeSkillFromProjectAction(projectId, item.id)
               }
               onChanged={onChanged}
+              readOnly={!canAttach}
               renderTile={(skill) => (
                 <EntityAvatar
                   size={TILE}
@@ -210,6 +218,7 @@ export default function ProjectOverviewView({
                 removeMcpInstanceFromProjectAction(projectId, item.id)
               }
               onChanged={onChanged}
+              readOnly={!canAttach}
               renderMark={(instance) => (
                 <EntityMark
                   identity={mcpIdentity(instance)}
@@ -229,6 +238,7 @@ export default function ProjectOverviewView({
               projectId={project.id}
               files={files}
               error={filesError}
+              canUpload={canWrite}
             />
           </div>
         </div>

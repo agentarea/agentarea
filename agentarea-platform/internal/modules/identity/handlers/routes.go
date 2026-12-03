@@ -122,7 +122,7 @@ func workspaceObject(v service.WorkspaceView) wirejson.Object {
 	return wirejson.Object{
 		{Key: "id", Value: v.ID}, {Key: "slug", Value: v.Slug}, {Key: "name", Value: v.Name},
 		{Key: "owner_user_id", Value: v.OwnerUserID}, {Key: "can_administer", Value: v.CanAdminister},
-		{Key: "logo_url", Value: strOrNil(v.LogoURL)},
+		{Key: "logo_url", Value: strOrNil(v.LogoURL)}, {Key: "access", Value: v.Access},
 	}
 }
 
@@ -244,6 +244,8 @@ func invitationObject(inv domain.Invitation, inviter *string) wirejson.Object {
 		{Key: "accepted_at", Value: utcISOPtr(inv.AcceptedAt)},
 		{Key: "accepted_by_user_id", Value: strOrNil(inv.AcceptedByUserID)},
 		{Key: "created_at", Value: utcISO(inv.CreatedAt)},
+		{Key: "whole_workspace", Value: inv.WholeWorkspace},
+		{Key: "grants", Value: grantsJSON(inv.Grants)},
 	}
 }
 
@@ -336,6 +338,7 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request) error {
 			{Key: "joined_at", Value: utcISOPtr(m.JoinedAt)},
 			{Key: "invitation_id", Value: strOrNil(m.InvitationID)},
 			{Key: "is_owner", Value: m.IsOwner},
+			{Key: "access", Value: m.Access},
 		})
 	}
 	return writeList(w, out)

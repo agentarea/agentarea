@@ -1089,3 +1089,89 @@ func TestNewRefusesTurnTokensWithoutLiveTurns(t *testing.T) {
 		t.Fatal("short secret")
 	}
 }
+
+func TestMemberWithoutTheRootGrantReachesPerObjectRoutesOnly(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	w.graph.noRoot = map[string]bool{"ws-joined|User:u1": true}
+	p, err := w.gate.Verify(ctx, w.session(t, "u1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := w.gate.Principal(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(resolved.AccessibleWorkspaces, []string{"ws-own"}) || !slices.Equal(resolved.FolderWorkspaces, []string{"ws-joined"}) {
+		t.Fatalf("reach %v folders %v", resolved.AccessibleWorkspaces, resolved.FolderWorkspaces)
+	}
+
+	_, err = w.gate.Caller(ctx, p, port.Route{WorkspaceRef: "joined", HasWorkspaceRef: true})
+	r, ok := asRefusal(err)
+	if !ok || r.Status != 403 || r.Code != port.CodeWorkspaceScope || r.Detail != port.DetailWorkspaceScope {
+		t.Fatalf("a route that does not check per object admitted them: %v", err)
+	}
+	c, err := w.gate.Caller(ctx, p, port.Route{WorkspaceRef: "joined", HasWorkspaceRef: true, PerObject: true})
+	if err != nil || c.Workspace.ID() != "ws-joined" || c.ReadsRoot() {
+		t.Fatalf("per object: %v %v", c, err)
+	}
+	c, err = w.gate.Caller(ctx, p, port.Route{WorkspaceRef: "own", HasWorkspaceRef: true})
+	if err != nil || !c.ReadsRoot() {
+		t.Fatalf("a root reader: %v %v", c, err)
+	}
+	c, err = w.gate.Caller(ctx, p, port.Route{WorkspaceRef: "own", HasWorkspaceRef: true, PerObject: true})
+	if err != nil || !c.ReadsRoot() {
+		t.Fatalf("a root reader on a per object route: %v %v", c, err)
+	}
+	_, err = w.gate.Caller(ctx, p, port.Route{Binding: &port.Binding{WorkspaceID: "ws-joined", WorkspaceSlug: "joined"}})
+	if r, ok := asRefusal(err); !ok || r.Code != port.CodeWorkspaceScope {
+		t.Fatalf("an id-bound route admitted them: %v", err)
+	}
+	_, err = w.gate.Caller(ctx, p, port.Route{WorkspaceRef: "foreign", HasWorkspaceRef: true, PerObject: true})
+	wantRefusal(t, err, 403, port.DetailNotAMember)
+
+	var unreachable *scope.UnreachableError
+	if _, err := w.gate.EnterWorkspace(ctx, p, "joined"); !errors.As(err, &unreachable) {
+		t.Fatalf("the MCP surfaces admitted them: %v", err)
+	}
+	opt, err := w.gate.Optional(ctx, w.session(t, "u1"), port.SurfaceMCP, false)
+	if err != nil || opt == nil || slices.Contains(opt.AccessibleWorkspaces, "ws-joined") {
+		t.Fatalf("optional auth reaches %v %v", opt, err)
+	}
+
+	key := w.key(t, APIKey{WorkspaceID: "ws-joined", CreatedBy: "u1", IsActive: true})
+	kp, err := w.gate.Verify(ctx, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kr, err := w.gate.Principal(ctx, kp)
+	if err != nil || len(kr.AccessibleWorkspaces) != 0 || !slices.Equal(kr.FolderWorkspaces, []string{"ws-joined"}) {
+		t.Fatalf("key reach %v folders %v %v", kr.AccessibleWorkspaces, kr.FolderWorkspaces, err)
+	}
+	if _, err := w.gate.Caller(ctx, kp, port.Route{WorkspaceRef: "joined", HasWorkspaceRef: true}); err == nil {
+		t.Fatal("their key reached a route that does not check per object")
+	}
+	if c, err := w.gate.Caller(ctx, kp, port.Route{WorkspaceRef: "joined", HasWorkspaceRef: true, PerObject: true}); err != nil || c.ReadsRoot() {
+		t.Fatalf("their key on a per object route: %v %v", c, err)
+	}
+}
+
+func TestRootCheckFailureFailsTheRequest(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	w.graph.rootErr = errors.New("fga down")
+	p, err := w.gate.Verify(ctx, w.session(t, "u1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.gate.Principal(ctx, p)
+	if err == nil {
+		t.Fatal("a root check that could not be answered admitted the workspace")
+	}
+	if _, refused := asRefusal(err); refused {
+		t.Fatalf("an outage was answered as a refusal: %v", err)
+	}
+	if _, err := w.gate.Caller(ctx, p, port.Route{WorkspaceRef: "joined", HasWorkspaceRef: true, PerObject: true}); err == nil {
+		t.Fatal("a root check that could not be answered admitted the caller")
+	}
+}

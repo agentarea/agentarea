@@ -63,6 +63,16 @@ type Node struct {
 // ErrProjectNotFound is the route's HTTPException(404, "Project not found").
 var ErrProjectNotFound = errors.New("Project not found")
 
+// ErrNotWritable refuses a change to a folder its caller reads but may not
+// change.
+var ErrNotWritable = errors.New("folder is not writable by the caller")
+
+// Rights are what the caller may do with a project beyond reading it.
+type Rights struct {
+	CanWrite  bool
+	CanManage bool
+}
+
 // NotFoundError is the service's NotFoundError(f"{label} not found").
 type NotFoundError struct{ Label string }
 
@@ -94,4 +104,12 @@ func (k LinkKind) Label() string {
 		return "Agent"
 	}
 	return "Agent"
+}
+
+// GraphProject is what the graph records of a project.
+type GraphProject struct {
+	ID          string
+	WorkspaceID string
+	CreatedBy   string
+	ParentID    *string
 }

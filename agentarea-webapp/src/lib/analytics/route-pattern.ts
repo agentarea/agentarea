@@ -70,6 +70,7 @@ export const PAGE_ROUTES = [
   "/policies/new",
   "/projects",
   "/projects/*",
+  "/projects/*/access",
   "/projects/*/files",
   "/projects/*/settings",
   "/projects/create",

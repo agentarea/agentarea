@@ -1028,18 +1028,6 @@ export const zContinueTaskPayload = z.object({
 });
 
 /**
- * CreateInvitationBody
- */
-export const zCreateInvitationBody = z.object({
-  email: z
-    .string()
-    .max(320)
-    .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)
-    .nullish(),
-  expires_in_days: z.int().gte(1).lte(365).nullish(),
-});
-
-/**
  * CreateWorkspaceBody
  */
 export const zCreateWorkspaceBody = z.object({
@@ -1514,26 +1502,6 @@ export const zInvitationEmailDelivery = z.enum([
 ]);
 
 /**
- * InvitationCreatedResponse
- *
- * Same as InvitationResponse plus the plaintext token, returned ONCE.
- */
-export const zInvitationCreatedResponse = z.object({
-  accepted_at: z.iso.datetime().nullable(),
-  accepted_by_user_id: z.string().nullable(),
-  created_at: z.iso.datetime(),
-  email: z.string().nullable(),
-  email_delivery: zInvitationEmailDelivery,
-  expires_at: z.iso.datetime(),
-  id: z.uuid(),
-  invited_by: z.string(),
-  invited_by_display_name: z.string().nullable(),
-  status: z.string(),
-  token: z.string(),
-  workspace_id: z.string(),
-});
-
-/**
  * InvitationPreviewBody
  */
 export const zInvitationPreviewBody = z.object({
@@ -1554,22 +1522,6 @@ export const zInvitationPreviewResponse = z.object({
   inviter_display_name: z.string().nullable(),
   inviter_email: z.string().nullable(),
   workspace_name: z.string(),
-});
-
-/**
- * InvitationResponse
- */
-export const zInvitationResponse = z.object({
-  accepted_at: z.iso.datetime().nullable(),
-  accepted_by_user_id: z.string().nullable(),
-  created_at: z.iso.datetime(),
-  email: z.string().nullable(),
-  expires_at: z.iso.datetime(),
-  id: z.uuid(),
-  invited_by: z.string(),
-  invited_by_display_name: z.string().nullable(),
-  status: z.string(),
-  workspace_id: z.string(),
 });
 
 /**
@@ -1937,6 +1889,7 @@ export const zMemberRemovalPendingResponse = z.object({
  * MemberResponse
  */
 export const zMemberResponse = z.object({
+  access: z.enum(["all", "selected"]).optional().default("all"),
   display_name: z.string().nullable(),
   email: z.string().nullable(),
   id: z.uuid(),
@@ -2928,6 +2881,8 @@ export const zProjectSkillRef = z.object({
  */
 export const zProjectResponse = z.object({
   agents: z.array(zProjectAgentRef).optional().default([]),
+  can_manage: z.boolean().optional().default(false),
+  can_write: z.boolean().optional().default(false),
   created_by: z.string(),
   description: z.string().nullable(),
   id: z.uuid(),
@@ -5226,6 +5181,7 @@ export const zWorkspaceRegistryUpdate = z.object({
  * WorkspaceResponse
  */
 export const zWorkspaceResponse = z.object({
+  access: z.enum(["all", "selected"]).optional().default("all"),
   can_administer: z.boolean(),
   id: z.string(),
   logo_url: z.string().nullish(),
@@ -5437,6 +5393,124 @@ export const zMemberWorkResponse = z.object({
   stream_sources: z.int(),
   triggers: z.int(),
   user_id: z.string(),
+});
+
+/**
+ * InvitationGrant
+ */
+export const zInvitationGrant = z.object({
+  project_id: z.uuid(),
+  role: z.enum(["viewer", "editor"]),
+});
+
+/**
+ * CreateInvitationBody
+ */
+export const zCreateInvitationBody = z.object({
+  email: z
+    .string()
+    .max(320)
+    .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)
+    .nullish(),
+  expires_in_days: z.int().gte(1).lte(365).nullish(),
+  grants: z.array(zInvitationGrant).optional().default([]),
+  whole_workspace: z.boolean().optional().default(true),
+});
+
+/**
+ * InvitationCreatedResponse
+ *
+ * Same as InvitationResponse plus the plaintext token, returned ONCE.
+ */
+export const zInvitationCreatedResponse = z.object({
+  accepted_at: z.iso.datetime().nullable(),
+  accepted_by_user_id: z.string().nullable(),
+  created_at: z.iso.datetime(),
+  email: z.string().nullable(),
+  email_delivery: zInvitationEmailDelivery,
+  expires_at: z.iso.datetime(),
+  grants: z.array(zInvitationGrant).optional().default([]),
+  id: z.uuid(),
+  invited_by: z.string(),
+  invited_by_display_name: z.string().nullable(),
+  status: z.string(),
+  token: z.string(),
+  whole_workspace: z.boolean().optional().default(true),
+  workspace_id: z.string(),
+});
+
+/**
+ * InvitationResponse
+ */
+export const zInvitationResponse = z.object({
+  accepted_at: z.iso.datetime().nullable(),
+  accepted_by_user_id: z.string().nullable(),
+  created_at: z.iso.datetime(),
+  email: z.string().nullable(),
+  expires_at: z.iso.datetime(),
+  grants: z.array(zInvitationGrant).optional().default([]),
+  id: z.uuid(),
+  invited_by: z.string(),
+  invited_by_display_name: z.string().nullable(),
+  status: z.string(),
+  whole_workspace: z.boolean().optional().default(true),
+  workspace_id: z.string(),
+});
+
+/**
+ * FolderPermissionSubject
+ */
+export const zFolderPermissionSubject = z.object({
+  email: z.string().nullable(),
+  id: z.string().nullable(),
+  name: z.string().nullable(),
+});
+
+/**
+ * FolderPermissionSource
+ */
+export const zFolderPermissionSource = z.object({
+  id: z.string(),
+  name: z.string().nullish(),
+  type: z.enum(["folder", "workspace"]),
+});
+
+/**
+ * FolderPermissionResponse
+ */
+export const zFolderPermissionResponse = z.object({
+  id: z.string(),
+  inherited: z.boolean(),
+  inherited_from: zFolderPermissionSource.nullable(),
+  role: z.enum(["viewer", "editor", "manager"]),
+  status: z.enum(["active", "pending"]),
+  subject: zFolderPermissionSubject,
+  type: z.literal("user"),
+});
+
+/**
+ * FolderPermissionSubjectInput
+ *
+ * A member by id, or a person by email (an invitation is made when they are not in the workspace).
+ */
+export const zFolderPermissionSubjectInput = z.object({
+  email: z.string().min(1).max(320).nullish(),
+  id: z.string().min(1).max(255).nullish(),
+});
+
+/**
+ * FolderPermissionCreate
+ */
+export const zFolderPermissionCreate = z.object({
+  role: z.enum(["viewer", "editor", "manager"]),
+  subject: zFolderPermissionSubjectInput,
+});
+
+/**
+ * FolderPermissionUpdate
+ */
+export const zFolderPermissionUpdate = z.object({
+  role: z.enum(["viewer", "editor", "manager"]),
 });
 
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
@@ -8939,3 +9013,54 @@ export const zOauthConsentDecideV1OauthConsentPostBody = zOAuthConsentDecision;
  */
 export const zOauthConsentDecideV1OauthConsentPostResponse =
   zOAuthConsentRedirect;
+
+export const zListFolderPermissionsV1ProjectsProjectIdPermissionsGetPath =
+  z.object({
+    project_id: z.uuid(),
+  });
+
+/**
+ * Response List Folder Permissions V1 Projects  Project Id  Permissions Get
+ *
+ * Successful Response
+ */
+export const zListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponse =
+  z.array(zFolderPermissionResponse);
+
+export const zGrantFolderPermissionV1ProjectsProjectIdPermissionsPostBody =
+  zFolderPermissionCreate;
+
+export const zGrantFolderPermissionV1ProjectsProjectIdPermissionsPostPath =
+  z.object({
+    project_id: z.uuid(),
+  });
+
+export const zGrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponse =
+  z.union([zFolderPermissionResponse, z.unknown()]);
+
+export const zRevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeletePath =
+  z.object({
+    permission_id: z.string(),
+    project_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zRevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponse =
+  z.void();
+
+export const zUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchBody =
+  zFolderPermissionUpdate;
+
+export const zUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchPath =
+  z.object({
+    permission_id: z.string(),
+    project_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse =
+  zFolderPermissionResponse;

@@ -465,6 +465,7 @@ Read only by the Go test suites that need a real database or broker.
 |---|---|
 | `AGENTAREA_TEST_POSTGRES_URL` | `AGENTAREA_DB_TEST_URL` |
 | `AGENTAREA_TEST_REDIS_URL` | `AGENTAREA_REDIS_TEST_URL` |
+| `AGENTAREA_TEST_OPENFGA_URL` | `AGENTAREA_AUTHZ_TEST_URL` |
 
 ### Listen address
 

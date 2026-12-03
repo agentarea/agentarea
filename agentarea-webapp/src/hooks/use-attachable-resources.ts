@@ -38,6 +38,8 @@ export interface AttachableResourcesOptions {
   /** Opt in so screens that only attach skills and MCP make two calls, not four. */
   withFiles?: boolean;
   withSecrets?: boolean;
+  /** False for a caller the lists would answer 403: nothing is fetched. */
+  enabled?: boolean;
 }
 
 /** The skills and MCP servers any screen can attach to something.
@@ -50,19 +52,24 @@ export interface AttachableResourcesOptions {
 export function useAttachableResources({
   withFiles = false,
   withSecrets = false,
+  enabled = true,
 }: AttachableResourcesOptions = {}): AttachableResources {
   const [skills, setSkills] = useState<SkillResponse[]>([]);
   const [mcpInstances, setMcpInstances] = useState<McpInstance[]>([]);
   const [mcpServers, setMcpServers] = useState<McpServer[]>([]);
   const [files, setFiles] = useState<WorkspaceFileInfo[]>([]);
   const [secrets, setSecrets] = useState<SecretResponse[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [failed, setFailed] = useState<AttachableKind[]>([]);
   const [revision, setRevision] = useState(0);
 
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
 
@@ -124,7 +131,7 @@ export function useAttachableResources({
     return () => {
       cancelled = true;
     };
-  }, [revision, withFiles, withSecrets]);
+  }, [revision, withFiles, withSecrets, enabled]);
 
   return {
     skills,

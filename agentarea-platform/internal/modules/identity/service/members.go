@@ -36,6 +36,8 @@ type MemberView struct {
 	JoinedAt     *time.Time
 	InvitationID *string
 	IsOwner      bool
+	// Access is AccessAll or AccessSelected.
+	Access string
 }
 
 // InvitationView is an invitation with its inviter's display name.
@@ -150,6 +152,10 @@ func (s *Service) ListMembers(ctx context.Context, c authn.Caller) ([]MemberView
 	if err != nil {
 		return nil, err
 	}
+	readers, err := s.memberAccess(ctx, ws)
+	if err != nil {
+		return nil, err
+	}
 	members := domain.Members(ids, rows)
 	userIDs := make([]string, 0, len(members))
 	for _, m := range members {
@@ -169,10 +175,17 @@ func (s *Service) ListMembers(ctx context.Context, c authn.Caller) ([]MemberView
 		out = append(out, MemberView{
 			ID: MemberResponseID(ws, m.UserID), WorkspaceID: ws, UserID: m.UserID,
 			Email: id.Email, DisplayName: id.DisplayName, JoinedAt: m.JoinedAt, InvitationID: m.InvitationID,
-			IsOwner: m.UserID == owner,
+			IsOwner: m.UserID == owner, Access: accessOf(readers, m.UserID, owner),
 		})
 	}
 	return out, nil
+}
+
+func accessOf(readers map[string]bool, userID, owner string) string {
+	if readers[userID] || userID == owner {
+		return AccessAll
+	}
+	return AccessSelected
 }
 
 // ListInvitations is list_pending for an admin, with inviters resolved.
@@ -214,6 +227,12 @@ func (s *Service) RevokeInvitation(ctx context.Context, c authn.Caller, id uuid.
 	if err := s.requireAdmin(ctx, &c); err != nil {
 		return domain.Invitation{}, err
 	}
+	return s.revokeInvitation(ctx, c, id)
+}
+
+// revokeInvitation is RevokeInvitation for a caller already admitted to it: an
+// admin, or someone taking back what they shared.
+func (s *Service) revokeInvitation(ctx context.Context, c authn.Caller, id uuid.UUID) (domain.Invitation, error) {
 	var inv domain.Invitation
 	err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
 		found, ok, err := s.d.Store.InvitationByID(ctx, sess.Q(), id)
@@ -458,7 +477,14 @@ func (s *Service) finishRemoval(ctx context.Context, q db.Querier, workspaceID, 
 	if err != nil || back {
 		return err
 	}
-	return authz.RevokeWorkspaceMembership(ctx, s.d.Graph, workspaceID, userID)
+	if err := authz.RevokeWorkspaceMembership(ctx, s.d.Graph, workspaceID, userID); err != nil {
+		return err
+	}
+	rw, err := s.rw()
+	if err != nil {
+		return err
+	}
+	return authz.RevokeUserFolders(ctx, rw, workspaceID, userID)
 }
 
 // MembershipRemovalHandler is membership_removal_handler: the outbox relay's

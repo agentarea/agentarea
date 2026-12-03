@@ -310,6 +310,24 @@
     "accessMember": "Member",
     "accessOwnerHint": "Can remove anyone from the workspace, and is the one member who cannot leave it.",
     "accessMemberHint": "Full use of the workspace. Can leave it, but cannot remove anyone else.",
+    "scopeColumn": "Scope",
+    "scopeWhole": "Whole workspace",
+    "scopeSelected": "Selected folders",
+    "scopeFolders": "{count, plural, one {# folder} other {# folders}}",
+    "inviteAccessLabel": "Access",
+    "inviteAccessWholeHint": "Everything in the workspace, as every member has it.",
+    "inviteAccessSelectedHint": "Only the folders you choose, each to view or to edit.",
+    "inviteFoldersLabel": "Folders",
+    "inviteFolderPlaceholder": "Choose a folder",
+    "inviteRoleLabel": "Role",
+    "inviteAddFolder": "Add folder",
+    "inviteRemoveFolder": "Remove folder",
+    "inviteNoFolders": "This workspace has no folders to share yet.",
+    "foldersRequired": "Choose at least one folder, or give access to the whole workspace.",
+    "role": {
+      "viewer": "Can view",
+      "editor": "Can edit"
+    },
     "noProfileDetails": "No profile details available",
     "rowActions": "Actions for {member}",
     "copyUserId": "Copy user ID",
@@ -4105,6 +4123,7 @@
       "label": "Project sections",
       "overview": "Overview",
       "files": "Files",
+      "access": "Access",
       "settings": "Settings"
     },
     "agentsCount": "{count, plural, one {# agent} other {# agents}}",
@@ -4143,6 +4162,32 @@
     "create": {
       "title": "New project",
       "submit": "Create project"
+    }
+  },
+  "ProjectAccess": {
+    "addPeople": "Add people",
+    "addPlaceholder": "Name or email",
+    "addHint": "Pick a workspace member, or type an email: someone outside the workspace is invited to this folder only.",
+    "add": "Add",
+    "addFailed": "Could not add access.",
+    "invitedNotice": "Invitation sent. They get access to this folder once they accept.",
+    "person": "Person",
+    "roleColumn": "Role",
+    "roleLabel": "Role in this folder",
+    "source": "Access from",
+    "direct": "This folder",
+    "fromWorkspace": "The whole workspace",
+    "fromFolder": "Folder {name}",
+    "pending": "Invited",
+    "remove": "Remove",
+    "updateFailed": "Could not change the role.",
+    "removeFailed": "Could not remove access.",
+    "emptyTitle": "Nobody has access yet",
+    "emptyDescription": "Add people above to share this folder.",
+    "role": {
+      "viewer": "Can view",
+      "editor": "Can edit",
+      "manager": "Manager"
     }
   },
   "ProjectSettingsPage": {

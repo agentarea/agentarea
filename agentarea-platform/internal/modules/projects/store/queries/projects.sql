@@ -13,6 +13,12 @@ SELECT id, workspace_id, created_by, name, description, instructions, parent_pro
 FROM projects WHERE workspace_id = @workspace_id
 LIMIT @lim OFFSET @off;
 
+-- name: ListProjectsByID :many
+SELECT id, workspace_id, created_by, name, description, instructions, parent_project_id
+FROM projects WHERE workspace_id = @workspace_id AND id = ANY(@ids::uuid[])
+ORDER BY created_at, id
+LIMIT @lim OFFSET @off;
+
 -- name: GetInstructions :one
 SELECT name, instructions, parent_project_id
 FROM projects WHERE workspace_id = @workspace_id AND id = @id;
@@ -34,3 +40,7 @@ RETURNING id;
 
 -- name: DeleteProject :execrows
 DELETE FROM projects WHERE workspace_id = @workspace_id AND id = @id;
+
+-- AllProjectsForGraph is every workspace's projects, for the graph migration that records them.
+-- name: AllProjectsForGraph :many
+SELECT id, workspace_id, created_by, parent_project_id FROM projects ORDER BY created_at, id;

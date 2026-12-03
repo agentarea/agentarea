@@ -8,10 +8,10 @@ import Table, { type Column } from "@/components/Table/Table";
 import { TableRowAction } from "@/components/Table/TableRowAction";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { StatusIndicator } from "@/components/ui/status-indicator";
-import type { StatusKind } from "@/lib/status";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import type { WorkspaceInvitation } from "@/lib/api";
 import { formatApiError } from "@/lib/api-errors";
+import type { StatusKind } from "@/lib/status";
 import { formatDate } from "@/utils/dateUtils";
 import { revokeInvitationAction } from "../actions";
 import { getInvitationStatus, type InvitationStatusKey } from "./membersShared";
@@ -156,6 +156,17 @@ export function InvitationsTable({
       header: t("recipient"),
       accessor: "email",
       render: (_, inv) => (inv ? <RecipientCell invitation={inv} /> : null),
+    },
+    {
+      header: t("scopeColumn"),
+      accessor: "scope",
+      headerClassName: "w-[150px] max-md:hidden",
+      cellClassName:
+        "max-md:hidden whitespace-nowrap text-xs text-muted-foreground",
+      render: (_, inv) =>
+        inv?.whole_workspace === false
+          ? t("scopeFolders", { count: inv.grants?.length ?? 0 })
+          : t("scopeWhole"),
     },
     {
       header: t("status"),

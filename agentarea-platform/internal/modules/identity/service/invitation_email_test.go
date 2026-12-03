@@ -40,7 +40,7 @@ func mailed(t *testing.T, box *mailbox, name string) (*Service, authn.Caller) {
 func TestAddressedInvitationIsMailedWithItsLink(t *testing.T) {
 	box := &mailbox{}
 	svc, c := mailed(t, box, `Acme <R&D>`)
-	got, err := svc.CreateInvitation(context.Background(), c, ptr("a@b.co"), nil)
+	got, err := svc.CreateInvitation(context.Background(), c, ptr("a@b.co"), nil, WholeWorkspace())
 	if err != nil || got.EmailDelivery != domain.DeliverySent || len(box.sent) != 1 {
 		t.Fatalf("%+v %v %d", got, err, len(box.sent))
 	}
@@ -52,7 +52,7 @@ func TestAddressedInvitationIsMailedWithItsLink(t *testing.T) {
 	if !strings.Contains(e.HTMLBody, "<strong>Acme &lt;R&amp;D&gt;</strong>") || !strings.Contains(e.HTMLBody, `href="`+link+`"`) {
 		t.Fatalf("html %s", e.HTMLBody)
 	}
-	if got, _ := svc.CreateInvitation(context.Background(), c, nil, nil); got.EmailDelivery != domain.DeliveryNotRequested || len(box.sent) != 1 {
+	if got, _ := svc.CreateInvitation(context.Background(), c, nil, nil, WholeWorkspace()); got.EmailDelivery != domain.DeliveryNotRequested || len(box.sent) != 1 {
 		t.Fatalf("unaddressed invitation %+v", got)
 	}
 }
@@ -60,7 +60,7 @@ func TestAddressedInvitationIsMailedWithItsLink(t *testing.T) {
 func TestInvitationOfAnUnknownWorkspaceNamesNone(t *testing.T) {
 	box := &mailbox{}
 	svc, c := mailed(t, box, "")
-	if got, err := svc.CreateInvitation(context.Background(), c, ptr("a@b.co"), nil); err != nil || got.EmailDelivery != domain.DeliverySent {
+	if got, err := svc.CreateInvitation(context.Background(), c, ptr("a@b.co"), nil, WholeWorkspace()); err != nil || got.EmailDelivery != domain.DeliverySent {
 		t.Fatalf("%+v %v", got, err)
 	}
 	if !strings.Contains(box.sent[0].Subject, "invited to a workspace on") {
@@ -70,7 +70,7 @@ func TestInvitationOfAnUnknownWorkspaceNamesNone(t *testing.T) {
 
 func TestMailThatFailsStillReturnsTheInvitation(t *testing.T) {
 	svc, c := mailed(t, &mailbox{fail: errors.New("connection refused")}, "Acme")
-	got, err := svc.CreateInvitation(context.Background(), c, ptr("a@b.co"), nil)
+	got, err := svc.CreateInvitation(context.Background(), c, ptr("a@b.co"), nil, WholeWorkspace())
 	if err != nil || got.EmailDelivery != domain.DeliveryFailed || got.Token == "" {
 		t.Fatalf("%+v %v", got, err)
 	}

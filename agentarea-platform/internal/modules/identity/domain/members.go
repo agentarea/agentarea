@@ -106,6 +106,16 @@ func (e *OwnershipUnavailableError) Unwrap() error { return e.Err }
 
 // More refusals of the module's routes.
 var (
+	ErrSelectedNeedsFolder    = &Refusal{Status: 422, Detail: "Selected access needs at least one folder"}
+	ErrFolderRole             = &Refusal{Status: 422, Detail: "A folder is shared as viewer or editor"}
+	ErrFolderRepeated         = &Refusal{Status: 422, Detail: "A folder is named once"}
+	ErrFolderNotFound         = &Refusal{Status: 404, Detail: "Folder not found"}
+	ErrCannotShare            = &Refusal{Status: 403, Detail: "You cannot share this folder"}
+	ErrPermissionNotFound     = &Refusal{Status: 404, Detail: "Permission not found"}
+	ErrNotMemberToShare       = &Refusal{Status: 404, Detail: "That person is not a member of this workspace"}
+	ErrPermissionSubject      = &Refusal{Status: 422, Detail: "A permission names a member by id or a person by email"}
+	ErrPermissionRole         = &Refusal{Status: 422, Detail: "A role is viewer, editor or manager"}
+	ErrInvitedManager         = &Refusal{Status: 422, Detail: "Someone not yet in the workspace is invited as viewer or editor"}
 	ErrInvitationIDNotFound   = &Refusal{Status: 404, Detail: "Invitation not found"}
 	ErrInvitationWorkspace    = &Refusal{Status: 404, Detail: "invitation workspace not found"}
 	ErrAPIKeyNotFound         = &Refusal{Status: 404, Detail: "API key not found"}

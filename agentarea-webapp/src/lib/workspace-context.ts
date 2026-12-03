@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { listWorkspacesV1WorkspacesGet } from "@/api/client/sdk.gen";
+import type { WorkspaceAccess } from "@/lib/workspace-access";
 import { workspacePath } from "@/lib/workspace-routes";
 import {
   personalWorkspace,
@@ -84,6 +85,7 @@ export const getWorkspaceContext = cache(getWorkspaceContextImpl);
 
 export interface ViewerCapabilities {
   canAdminister: boolean;
+  access: WorkspaceAccess;
 }
 
 /**
@@ -101,7 +103,10 @@ async function getViewerCapabilitiesImpl(): Promise<ViewerCapabilities> {
       `No workspace of the caller matches the request workspace "${slug}"`
     );
   }
-  return { canAdminister: active.can_administer };
+  return {
+    canAdminister: active.can_administer,
+    access: active.access ?? "all",
+  };
 }
 
 export const getViewerCapabilities = cache(getViewerCapabilitiesImpl);

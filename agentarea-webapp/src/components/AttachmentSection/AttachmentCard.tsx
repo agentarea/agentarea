@@ -55,6 +55,8 @@ type AttachmentCardProps<T extends AttachmentItem> = {
   /** The item's own mark in the picker; the section icon otherwise. */
   renderMark?: (item: T) => ReactNode;
   renderDetails?: (item: T) => ReactNode;
+  /** Lists what is attached without the add and remove controls. */
+  readOnly?: boolean;
 };
 
 /**
@@ -84,6 +86,7 @@ export function AttachmentCard<T extends AttachmentItem>({
   renderSub,
   renderMark,
   renderDetails,
+  readOnly = false,
 }: AttachmentCardProps<T>) {
   const t = useTranslations("AttachmentSection");
   const router = useWorkspaceRouter();
@@ -97,37 +100,39 @@ export function AttachmentCard<T extends AttachmentItem>({
         title={title}
         count={attached.length}
         action={
-          <AttachmentPickerSheet
-            id={id}
-            icon={Icon}
-            sheetTitle={sheetTitle}
-            sheetDescription={sheetDescription}
-            availableTitle={availableTitle}
-            available={available}
-            attachedIds={attached.map((item) => item.id)}
-            loading={loading}
-            emptyAvailable={emptyAvailable}
-            onAdd={(item) => run(item, onAdd, "add")}
-            onRemove={(item) => run(item, onRemove, "remove")}
-            error={error}
-            open={open}
-            onOpenChange={(next) => {
-              setOpen(next);
-              if (!next) setError(null);
-            }}
-            triggerComponent={
-              <Button
-                variant="ghost"
-                size="xs"
-                className="text-muted-foreground"
-              >
-                <Plus />
-                {addLabel}
-              </Button>
-            }
-            renderMark={renderMark}
-            renderDetails={renderDetails}
-          />
+          readOnly ? undefined : (
+            <AttachmentPickerSheet
+              id={id}
+              icon={Icon}
+              sheetTitle={sheetTitle}
+              sheetDescription={sheetDescription}
+              availableTitle={availableTitle}
+              available={available}
+              attachedIds={attached.map((item) => item.id)}
+              loading={loading}
+              emptyAvailable={emptyAvailable}
+              onAdd={(item) => run(item, onAdd, "add")}
+              onRemove={(item) => run(item, onRemove, "remove")}
+              error={error}
+              open={open}
+              onOpenChange={(next) => {
+                setOpen(next);
+                if (!next) setError(null);
+              }}
+              triggerComponent={
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="text-muted-foreground"
+                >
+                  <Plus />
+                  {addLabel}
+                </Button>
+              }
+              renderMark={renderMark}
+              renderDetails={renderDetails}
+            />
+          )
         }
       />
 
@@ -154,28 +159,30 @@ export function AttachmentCard<T extends AttachmentItem>({
               forceHoverActionsVisible={pending}
               hoverActionsWidth={76}
               hoverActions={
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => run(item, onRemove, "remove")}
-                      disabled={pending}
-                      className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-red-500/15 dark:hover:text-red-200"
-                      aria-label={t("remove", { item: item.name })}
-                    >
-                      {pending ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
-                      )}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">
-                    {t("remove", { item: item.name })}
-                  </TooltipContent>
-                </Tooltip>
+                readOnly ? undefined : (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => run(item, onRemove, "remove")}
+                        disabled={pending}
+                        className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-red-500/15 dark:hover:text-red-200"
+                        aria-label={t("remove", { item: item.name })}
+                      >
+                        {pending ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">
+                      {t("remove", { item: item.name })}
+                    </TooltipContent>
+                  </Tooltip>
+                )
               }
             >
               <div className="min-w-0 flex-1">

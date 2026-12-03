@@ -18,12 +18,12 @@ import (
 )
 
 // openGraph bootstraps a fresh store with the packaged model on
-// AGENTAREA_TEST_OPENFGA_URL and skips when it is unset.
+// AGENTAREA_AUTHZ_TEST_URL and skips when it is unset.
 func openGraph(t *testing.T) (*Client, kauthz.Config) {
 	t.Helper()
-	url := os.Getenv("AGENTAREA_TEST_OPENFGA_URL")
+	url := os.Getenv("AGENTAREA_AUTHZ_TEST_URL")
 	if url == "" {
-		t.Skip("AGENTAREA_TEST_OPENFGA_URL is not set")
+		t.Skip("AGENTAREA_AUTHZ_TEST_URL is not set")
 	}
 	cfg := kauthz.Config{
 		Backend:    "openfga",
@@ -33,7 +33,7 @@ func openGraph(t *testing.T) (*Client, kauthz.Config) {
 		ApplyModel: true,
 		StoreName:  "aa-go-authz-" + strconv.FormatInt(time.Now().UnixNano(), 36),
 	}
-	c, settled, err := Open(context.Background(), cfg, Options{})
+	c, settled, err := Open(context.Background(), cfg, Options{Meter: noop.NewMeterProvider().Meter("test")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func assertChecks(t *testing.T, c *Client, cases []expect) {
 
 func TestBootstrapConverges(t *testing.T) {
 	c, cfg := openGraph(t)
-	again, settled, err := Open(context.Background(), cfg, Options{})
+	again, settled, err := Open(context.Background(), cfg, Options{Meter: noop.NewMeterProvider().Meter("test")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,11 +86,11 @@ func TestBootstrapConverges(t *testing.T) {
 	pinned := cfg
 	pinned.StoreID = c.StoreID()
 	pinned.Bootstrap = false
-	if _, _, err := Open(context.Background(), pinned, Options{}); err != nil {
+	if _, _, err := Open(context.Background(), pinned, Options{Meter: noop.NewMeterProvider().Meter("test")}); err != nil {
 		t.Fatal(err)
 	}
 	pinned.StoreID = ""
-	if _, _, err := Open(context.Background(), pinned, Options{}); err == nil {
+	if _, _, err := Open(context.Background(), pinned, Options{Meter: noop.NewMeterProvider().Meter("test")}); err == nil {
 		t.Fatal("no store id and no bootstrap accepted")
 	}
 }
@@ -411,5 +411,183 @@ func TestRedirectIsNotFollowed(t *testing.T) {
 	}
 	if hits != 0 {
 		t.Fatal("redirect followed")
+	}
+}
+
+func TestProjectsAreGraphObjects(t *testing.T) {
+	ctx := context.Background()
+	c, _ := openGraph(t)
+	if err := kauthz.SeedWorkspace(ctx, c, "w1", "owner"); err != nil {
+		t.Fatal(err)
+	}
+	if err := kauthz.GrantWorkspaceMembership(ctx, c, "w1", "member"); err != nil {
+		t.Fatal(err)
+	}
+	// A member without the root grant: membership only.
+	if _, err := kauthz.WriteIdempotent(ctx, c, kauthz.WorkspaceMembership("w1", "guest")); err != nil {
+		t.Fatal(err)
+	}
+	parent := "p1"
+	for range 2 {
+		if err := kauthz.SeedProject(ctx, c, "p1", "w1", nil, "User:creator"); err != nil {
+			t.Fatal(err)
+		}
+		if err := kauthz.SeedProject(ctx, c, "p2", "w1", &parent, "User:creator"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := kauthz.SeedProject(ctx, c, "p3", "w1", nil, "User:creator"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tu := range []kauthz.Tuple{
+		{User: "User:guest", Relation: kauthz.RelReader, Object: "project:p1"},
+		{User: "User:guest", Relation: kauthz.RelWriter, Object: "project:p2"},
+	} {
+		if _, err := kauthz.WriteIdempotent(ctx, c, tu); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertChecks(t, c, []expect{
+		{"User:creator", kauthz.CanManage, "project:p1", true},
+		{"User:creator", kauthz.CanWrite, "project:p2", true},
+		{"User:creator", kauthz.CanRead, "project:w1-root", false},
+		{"User:member", kauthz.CanRead, "project:p1", true},
+		{"User:member", kauthz.CanRead, "project:p2", true},
+		{"User:member", kauthz.CanWrite, "project:p1", false},
+		{"User:owner", kauthz.CanManage, "project:p2", true},
+		{"User:guest", kauthz.CanRead, "project:w1-root", false},
+		{"User:guest", kauthz.CanRead, "project:p1", true},
+		{"User:guest", kauthz.CanRead, "project:p2", true},
+		{"User:guest", kauthz.CanWrite, "project:p1", false},
+		{"User:guest", kauthz.CanWrite, "project:p2", true},
+		{"User:guest", kauthz.CanRead, "project:p3", false},
+		{"User:stranger", kauthz.CanRead, "project:p1", false},
+	})
+	ids, err := c.ListObjects(ctx, "User:guest", kauthz.CanRead, kauthz.TypeProject)
+	slices.Sort(ids)
+	if err != nil || !slices.Equal(ids, []string{"p1", "p2"}) {
+		t.Fatalf("guest lists %v %v", ids, err)
+	}
+
+	// Moving p2 to the top of the workspace takes it from under p1.
+	if err := kauthz.MoveProject(ctx, c, "p2", "w1", nil); err != nil {
+		t.Fatal(err)
+	}
+	assertChecks(t, c, []expect{
+		{"User:member", kauthz.CanRead, "project:p2", true},
+		{"User:guest", kauthz.CanRead, "project:p2", false},
+		{"User:guest", kauthz.CanWrite, "project:p2", true},
+	})
+	if err := kauthz.MoveProject(ctx, c, "p2", "w1", &parent); err != nil {
+		t.Fatal(err)
+	}
+	parents, err := c.Read(ctx, kauthz.Query{Type: kauthz.TypeProject, ID: "p2", Relation: kauthz.RelParent})
+	if err != nil || len(parents) != 1 || parents[0].User != "project:p1" {
+		t.Fatalf("p2 parents = %v %v", parents, err)
+	}
+
+	// A project's delete takes its tuples and hands its children to the root.
+	for range 2 {
+		if err := kauthz.RevokeProject(ctx, c, "w1", "p1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	left, err := c.Read(ctx, kauthz.Query{Type: kauthz.TypeProject, ID: "p1"})
+	if err != nil || len(left) != 0 {
+		t.Fatalf("p1 left %v %v", left, err)
+	}
+	assertChecks(t, c, []expect{
+		{"User:member", kauthz.CanRead, "project:p2", true},
+		{"User:guest", kauthz.CanRead, "project:p1", false},
+		{"User:creator", kauthz.CanManage, "project:p1", false},
+		{"User:creator", kauthz.CanManage, "project:p2", true},
+	})
+	parents, err = c.Read(ctx, kauthz.Query{Type: kauthz.TypeProject, ID: "p2", Relation: kauthz.RelParent})
+	if err != nil || len(parents) != 1 || parents[0].User != kauthz.RootProject("w1") {
+		t.Fatalf("p2 parents after the delete = %v %v", parents, err)
+	}
+}
+
+func TestFolderRolesAreExactlyTheirTuples(t *testing.T) {
+	ctx := context.Background()
+	c, _ := openGraph(t)
+	if err := kauthz.SeedWorkspace(ctx, c, "w1", "owner"); err != nil {
+		t.Fatal(err)
+	}
+	if err := kauthz.SeedProject(ctx, c, "p1", "w1", nil, "User:creator"); err != nil {
+		t.Fatal(err)
+	}
+	if err := kauthz.SeedProject(ctx, c, "p2", "w1", nil, "User:creator"); err != nil {
+		t.Fatal(err)
+	}
+	relations := func(project, user string) []string {
+		tuples, err := c.Read(ctx, kauthz.Query{Type: kauthz.TypeProject, ID: project, User: user})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, tu := range tuples {
+			out = append(out, tu.Relation)
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, step := range []struct {
+		role string
+		want []string
+	}{
+		{kauthz.FolderViewer, []string{"reader"}},
+		{kauthz.FolderEditor, []string{"reader", "writer"}},
+		{kauthz.FolderManager, []string{"manager", "reader", "writer"}},
+		{kauthz.FolderViewer, []string{"reader"}},
+		{kauthz.FolderViewer, []string{"reader"}},
+	} {
+		if err := kauthz.SetFolderRole(ctx, c, "p1", "User:guest", step.role); err != nil {
+			t.Fatalf("%s: %v", step.role, err)
+		}
+		if got := relations("p1", "User:guest"); !slices.Equal(got, step.want) {
+			t.Fatalf("%s wrote %v, want %v", step.role, got, step.want)
+		}
+	}
+	if err := kauthz.SetFolderRole(ctx, c, "p1", "User:guest", "owner"); err == nil {
+		t.Fatal("a role that is none of the three was written")
+	}
+	roles, err := kauthz.FolderRoles(ctx, c, "p1")
+	if err != nil || roles["User:guest"] != kauthz.FolderViewer || roles["User:creator"] != kauthz.FolderManager || len(roles) != 2 {
+		t.Fatalf("roles %v %v", roles, err)
+	}
+	for range 2 {
+		if err := kauthz.ClearFolderRole(ctx, c, "p1", "User:guest"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := relations("p1", "User:guest"); len(got) != 0 {
+		t.Fatalf("left %v", got)
+	}
+
+	// A member's removal takes their folder tuples of this workspace and no other.
+	if err := kauthz.SeedWorkspace(ctx, c, "w2", "owner2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := kauthz.SeedProject(ctx, c, "q1", "w2", nil, "User:creator"); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"p1", "p2", "q1"} {
+		if err := kauthz.SetFolderRole(ctx, c, p, "User:guest", kauthz.FolderEditor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if err := kauthz.RevokeUserFolders(ctx, c, "w1", "guest"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for p, want := range map[string]int{"p1": 0, "p2": 0, "q1": 2} {
+		if got := relations(p, "User:guest"); len(got) != want {
+			t.Errorf("%s: %v", p, got)
+		}
+	}
+	if got := relations("p1", "User:creator"); len(got) != 3 {
+		t.Errorf("the creator lost tuples: %v", got)
 	}
 }

@@ -12,6 +12,43 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const allProjectsForGraph = `-- name: AllProjectsForGraph :many
+SELECT id, workspace_id, created_by, parent_project_id FROM projects ORDER BY created_at, id
+`
+
+type AllProjectsForGraphRow struct {
+	ID              uuid.UUID
+	WorkspaceID     string
+	CreatedBy       string
+	ParentProjectID uuid.NullUUID
+}
+
+// AllProjectsForGraph is every workspace's projects, for the graph migration that records them.
+func (q *Queries) AllProjectsForGraph(ctx context.Context) ([]AllProjectsForGraphRow, error) {
+	rows, err := q.db.Query(ctx, allProjectsForGraph)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AllProjectsForGraphRow
+	for rows.Next() {
+		var i AllProjectsForGraphRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.CreatedBy,
+			&i.ParentProjectID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createProject = `-- name: CreateProject :one
 INSERT INTO projects (id, created_at, updated_at, workspace_id, created_by, name, description, instructions, parent_project_id)
 VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8)
@@ -170,6 +207,63 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]L
 	var items []ListProjectsRow
 	for rows.Next() {
 		var i ListProjectsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.CreatedBy,
+			&i.Name,
+			&i.Description,
+			&i.Instructions,
+			&i.ParentProjectID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectsByID = `-- name: ListProjectsByID :many
+SELECT id, workspace_id, created_by, name, description, instructions, parent_project_id
+FROM projects WHERE workspace_id = $1 AND id = ANY($2::uuid[])
+ORDER BY created_at, id
+LIMIT $4 OFFSET $3
+`
+
+type ListProjectsByIDParams struct {
+	WorkspaceID string
+	Ids         []uuid.UUID
+	Off         int32
+	Lim         int32
+}
+
+type ListProjectsByIDRow struct {
+	ID              uuid.UUID
+	WorkspaceID     string
+	CreatedBy       string
+	Name            string
+	Description     pgtype.Text
+	Instructions    pgtype.Text
+	ParentProjectID uuid.NullUUID
+}
+
+func (q *Queries) ListProjectsByID(ctx context.Context, arg ListProjectsByIDParams) ([]ListProjectsByIDRow, error) {
+	rows, err := q.db.Query(ctx, listProjectsByID,
+		arg.WorkspaceID,
+		arg.Ids,
+		arg.Off,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProjectsByIDRow
+	for rows.Next() {
+		var i ListProjectsByIDRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkspaceID,

@@ -83,7 +83,7 @@ func TestInvitationAcceptAndAdmit(t *testing.T) {
 	email := "a@b.co"
 	now := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	hash := uuid.NewString()[:32] + uuid.NewString()[:32]
-	inv, err := st.InsertInvitation(ctx, s, uuid.New(), &email, hash, "owner", now.AddDate(0, 0, 7), now)
+	inv, err := st.InsertInvitation(ctx, s, uuid.New(), &email, hash, "owner", now.AddDate(0, 0, 7), now, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

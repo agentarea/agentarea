@@ -18,6 +18,120 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for FolderPermissionCreateRole.
+const (
+	FolderPermissionCreateRoleEditor  FolderPermissionCreateRole = "editor"
+	FolderPermissionCreateRoleManager FolderPermissionCreateRole = "manager"
+	FolderPermissionCreateRoleViewer  FolderPermissionCreateRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the FolderPermissionCreateRole enum.
+func (e FolderPermissionCreateRole) Valid() bool {
+	switch e {
+	case FolderPermissionCreateRoleEditor:
+		return true
+	case FolderPermissionCreateRoleManager:
+		return true
+	case FolderPermissionCreateRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolderPermissionResponseRole.
+const (
+	FolderPermissionResponseRoleEditor  FolderPermissionResponseRole = "editor"
+	FolderPermissionResponseRoleManager FolderPermissionResponseRole = "manager"
+	FolderPermissionResponseRoleViewer  FolderPermissionResponseRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the FolderPermissionResponseRole enum.
+func (e FolderPermissionResponseRole) Valid() bool {
+	switch e {
+	case FolderPermissionResponseRoleEditor:
+		return true
+	case FolderPermissionResponseRoleManager:
+		return true
+	case FolderPermissionResponseRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolderPermissionResponseStatus.
+const (
+	Active  FolderPermissionResponseStatus = "active"
+	Pending FolderPermissionResponseStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the FolderPermissionResponseStatus enum.
+func (e FolderPermissionResponseStatus) Valid() bool {
+	switch e {
+	case Active:
+		return true
+	case Pending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolderPermissionResponseType.
+const (
+	FolderPermissionResponseTypeUser FolderPermissionResponseType = "user"
+)
+
+// Valid indicates whether the value is a known member of the FolderPermissionResponseType enum.
+func (e FolderPermissionResponseType) Valid() bool {
+	switch e {
+	case FolderPermissionResponseTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolderPermissionSourceType.
+const (
+	FolderPermissionSourceTypeFolder    FolderPermissionSourceType = "folder"
+	FolderPermissionSourceTypeWorkspace FolderPermissionSourceType = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the FolderPermissionSourceType enum.
+func (e FolderPermissionSourceType) Valid() bool {
+	switch e {
+	case FolderPermissionSourceTypeFolder:
+		return true
+	case FolderPermissionSourceTypeWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolderPermissionUpdateRole.
+const (
+	FolderPermissionUpdateRoleEditor  FolderPermissionUpdateRole = "editor"
+	FolderPermissionUpdateRoleManager FolderPermissionUpdateRole = "manager"
+	FolderPermissionUpdateRoleViewer  FolderPermissionUpdateRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the FolderPermissionUpdateRole enum.
+func (e FolderPermissionUpdateRole) Valid() bool {
+	switch e {
+	case FolderPermissionUpdateRoleEditor:
+		return true
+	case FolderPermissionUpdateRoleManager:
+		return true
+	case FolderPermissionUpdateRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GraphNodeKind.
 const (
 	GraphNodeKindAgent      GraphNodeKind = "agent"
@@ -63,6 +177,24 @@ func (e InvitationEmailDelivery) Valid() bool {
 	}
 }
 
+// Defines values for InvitationGrantRole.
+const (
+	InvitationGrantRoleEditor InvitationGrantRole = "editor"
+	InvitationGrantRoleViewer InvitationGrantRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the InvitationGrantRole enum.
+func (e InvitationGrantRole) Valid() bool {
+	switch e {
+	case InvitationGrantRoleEditor:
+		return true
+	case InvitationGrantRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MemberRemovalPendingResponseStatus.
 const (
 	RevocationPending MemberRemovalPendingResponseStatus = "revocation_pending"
@@ -72,6 +204,24 @@ const (
 func (e MemberRemovalPendingResponseStatus) Valid() bool {
 	switch e {
 	case RevocationPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MemberResponseAccess.
+const (
+	MemberResponseAccessAll      MemberResponseAccess = "all"
+	MemberResponseAccessSelected MemberResponseAccess = "selected"
+)
+
+// Valid indicates whether the value is a known member of the MemberResponseAccess enum.
+func (e MemberResponseAccess) Valid() bool {
+	switch e {
+	case MemberResponseAccessAll:
+		return true
+	case MemberResponseAccessSelected:
 		return true
 	default:
 		return false
@@ -156,6 +306,24 @@ func (e TelegramLinkOfferResponseLinkedTo) Valid() bool {
 	case AnotherAccount:
 		return true
 	case You:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkspaceResponseAccess.
+const (
+	WorkspaceResponseAccessAll      WorkspaceResponseAccess = "all"
+	WorkspaceResponseAccessSelected WorkspaceResponseAccess = "selected"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceResponseAccess enum.
+func (e WorkspaceResponseAccess) Valid() bool {
+	switch e {
+	case WorkspaceResponseAccessAll:
+		return true
+	case WorkspaceResponseAccessSelected:
 		return true
 	default:
 		return false
@@ -259,8 +427,12 @@ type CheckResponse struct {
 // CreateInvitationBody defines model for CreateInvitationBody.
 type CreateInvitationBody struct {
 	// Email Address the invitation is for; omit for an open link anyone can accept
-	Email         *string `json:"email"`
-	ExpiresInDays *int    `json:"expires_in_days"`
+	Email         *string            `json:"email"`
+	ExpiresInDays *int               `json:"expires_in_days"`
+	Grants        *[]InvitationGrant `json:"grants,omitempty"`
+
+	// WholeWorkspace False shares only the folders in grants.
+	WholeWorkspace *bool `json:"whole_workspace,omitempty"`
 }
 
 // CreateWorkspaceBody defines model for CreateWorkspaceBody.
@@ -278,6 +450,71 @@ type ExternalIdentityResponse struct {
 	Provider    string             `json:"provider"`
 	Username    *string            `json:"username"`
 }
+
+// FolderPermissionCreate defines model for FolderPermissionCreate.
+type FolderPermissionCreate struct {
+	Role FolderPermissionCreateRole `json:"role"`
+
+	// Subject A member by id, or a person by email (an invitation is made when they are not in the workspace).
+	Subject FolderPermissionSubjectInput `json:"subject"`
+}
+
+// FolderPermissionCreateRole defines model for FolderPermissionCreate.Role.
+type FolderPermissionCreateRole string
+
+// FolderPermissionResponse defines model for FolderPermissionResponse.
+type FolderPermissionResponse struct {
+	// Id u_<user id> for a person in the workspace, i_<invitation id> for one invited.
+	Id string `json:"id"`
+
+	// Inherited Inherited permissions come from a folder above or from the workspace and are read-only here.
+	Inherited     bool                           `json:"inherited"`
+	InheritedFrom *FolderPermissionSource        `json:"inherited_from"`
+	Role          FolderPermissionResponseRole   `json:"role"`
+	Status        FolderPermissionResponseStatus `json:"status"`
+	Subject       FolderPermissionSubject        `json:"subject"`
+	Type          FolderPermissionResponseType   `json:"type"`
+}
+
+// FolderPermissionResponseRole defines model for FolderPermissionResponse.Role.
+type FolderPermissionResponseRole string
+
+// FolderPermissionResponseStatus defines model for FolderPermissionResponse.Status.
+type FolderPermissionResponseStatus string
+
+// FolderPermissionResponseType defines model for FolderPermissionResponse.Type.
+type FolderPermissionResponseType string
+
+// FolderPermissionSource defines model for FolderPermissionSource.
+type FolderPermissionSource struct {
+	Id   string                     `json:"id"`
+	Name *string                    `json:"name"`
+	Type FolderPermissionSourceType `json:"type"`
+}
+
+// FolderPermissionSourceType defines model for FolderPermissionSource.Type.
+type FolderPermissionSourceType string
+
+// FolderPermissionSubject defines model for FolderPermissionSubject.
+type FolderPermissionSubject struct {
+	Email *string `json:"email"`
+	Id    *string `json:"id"`
+	Name  *string `json:"name"`
+}
+
+// FolderPermissionSubjectInput A member by id, or a person by email (an invitation is made when they are not in the workspace).
+type FolderPermissionSubjectInput struct {
+	Email *string `json:"email"`
+	Id    *string `json:"id"`
+}
+
+// FolderPermissionUpdate defines model for FolderPermissionUpdate.
+type FolderPermissionUpdate struct {
+	Role FolderPermissionUpdateRole `json:"role"`
+}
+
+// FolderPermissionUpdateRole defines model for FolderPermissionUpdate.Role.
+type FolderPermissionUpdateRole string
 
 // GraphNode defines model for GraphNode.
 type GraphNode struct {
@@ -320,16 +557,29 @@ type InvitationCreatedResponse struct {
 	Email                *string                 `json:"email"`
 	EmailDelivery        InvitationEmailDelivery `json:"email_delivery"`
 	ExpiresAt            time.Time               `json:"expires_at"`
+	Grants               *[]InvitationGrant      `json:"grants,omitempty"`
 	Id                   openapi_types.UUID      `json:"id"`
 	InvitedBy            string                  `json:"invited_by"`
 	InvitedByDisplayName *string                 `json:"invited_by_display_name"`
 	Status               string                  `json:"status"`
 	Token                string                  `json:"token"`
-	WorkspaceId          string                  `json:"workspace_id"`
+
+	// WholeWorkspace False shares only the folders in grants.
+	WholeWorkspace *bool  `json:"whole_workspace,omitempty"`
+	WorkspaceId    string `json:"workspace_id"`
 }
 
 // InvitationEmailDelivery defines model for InvitationEmailDelivery.
 type InvitationEmailDelivery string
+
+// InvitationGrant defines model for InvitationGrant.
+type InvitationGrant struct {
+	ProjectId openapi_types.UUID  `json:"project_id"`
+	Role      InvitationGrantRole `json:"role"`
+}
+
+// InvitationGrantRole defines model for InvitationGrant.Role.
+type InvitationGrantRole string
 
 // InvitationPreviewBody defines model for InvitationPreviewBody.
 type InvitationPreviewBody struct {
@@ -355,11 +605,15 @@ type InvitationResponse struct {
 	CreatedAt            time.Time          `json:"created_at"`
 	Email                *string            `json:"email"`
 	ExpiresAt            time.Time          `json:"expires_at"`
+	Grants               *[]InvitationGrant `json:"grants,omitempty"`
 	Id                   openapi_types.UUID `json:"id"`
 	InvitedBy            string             `json:"invited_by"`
 	InvitedByDisplayName *string            `json:"invited_by_display_name"`
 	Status               string             `json:"status"`
-	WorkspaceId          string             `json:"workspace_id"`
+
+	// WholeWorkspace False shares only the folders in grants.
+	WholeWorkspace *bool  `json:"whole_workspace,omitempty"`
+	WorkspaceId    string `json:"workspace_id"`
 }
 
 // MemberRemovalPendingResponse The membership has ended; its graph access is still being revoked.
@@ -372,15 +626,20 @@ type MemberRemovalPendingResponseStatus string
 
 // MemberResponse defines model for MemberResponse.
 type MemberResponse struct {
-	DisplayName  *string             `json:"display_name"`
-	Email        *string             `json:"email"`
-	Id           openapi_types.UUID  `json:"id"`
-	InvitationId *openapi_types.UUID `json:"invitation_id"`
-	IsOwner      bool                `json:"is_owner"`
-	JoinedAt     *time.Time          `json:"joined_at"`
-	UserId       string              `json:"user_id"`
-	WorkspaceId  string              `json:"workspace_id"`
+	// Access all: the person reads every folder of the workspace; selected: only the folders shared with them.
+	Access       *MemberResponseAccess `json:"access,omitempty"`
+	DisplayName  *string               `json:"display_name"`
+	Email        *string               `json:"email"`
+	Id           openapi_types.UUID    `json:"id"`
+	InvitationId *openapi_types.UUID   `json:"invitation_id"`
+	IsOwner      bool                  `json:"is_owner"`
+	JoinedAt     *time.Time            `json:"joined_at"`
+	UserId       string                `json:"user_id"`
+	WorkspaceId  string                `json:"workspace_id"`
 }
+
+// MemberResponseAccess all: the person reads every folder of the workspace; selected: only the folders shared with them.
+type MemberResponseAccess string
 
 // MemberWorkResponse What a member owns in a workspace that removing them keeps running or stops.
 type MemberWorkResponse struct {
@@ -537,13 +796,18 @@ type ValidationError_Loc_Item struct {
 
 // WorkspaceResponse defines model for WorkspaceResponse.
 type WorkspaceResponse struct {
-	CanAdminister bool    `json:"can_administer"`
-	Id            string  `json:"id"`
-	LogoUrl       *string `json:"logo_url"`
-	Name          string  `json:"name"`
-	OwnerUserId   string  `json:"owner_user_id"`
-	Slug          string  `json:"slug"`
+	// Access all: the person reads every folder of the workspace; selected: only the folders shared with them.
+	Access        *WorkspaceResponseAccess `json:"access,omitempty"`
+	CanAdminister bool                     `json:"can_administer"`
+	Id            string                   `json:"id"`
+	LogoUrl       *string                  `json:"logo_url"`
+	Name          string                   `json:"name"`
+	OwnerUserId   string                   `json:"owner_user_id"`
+	Slug          string                   `json:"slug"`
 }
+
+// WorkspaceResponseAccess all: the person reads every folder of the workspace; selected: only the folders shared with them.
+type WorkspaceResponseAccess string
 
 // AgentareaApiApiV1AccessControlSyncResponse defines model for agentarea_api__api__v1__access_control__SyncResponse.
 type AgentareaApiApiV1AccessControlSyncResponse struct {
@@ -615,6 +879,12 @@ type CreateInvitationV1InvitationsPostJSONRequestBody = CreateInvitationBody
 
 // UploadWorkspaceLogoV1LogoPutMultipartRequestBody defines body for UploadWorkspaceLogoV1LogoPut for multipart/form-data ContentType.
 type UploadWorkspaceLogoV1LogoPutMultipartRequestBody = BodyUploadWorkspaceLogoV1LogoPut
+
+// GrantFolderPermissionV1ProjectsProjectIdPermissionsPostJSONRequestBody defines body for GrantFolderPermissionV1ProjectsProjectIdPermissionsPost for application/json ContentType.
+type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostJSONRequestBody = FolderPermissionCreate
+
+// UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchJSONRequestBody defines body for UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch for application/json ContentType.
+type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchJSONRequestBody = FolderPermissionUpdate
 
 // AsValidationErrorLoc0 returns the union data inside the ValidationError_Loc_Item as a ValidationErrorLoc0
 func (t ValidationError_Loc_Item) AsValidationErrorLoc0() (ValidationErrorLoc0, error) {
@@ -767,6 +1037,18 @@ type ServerInterface interface {
 	// ResolvePrincipalsV1PrincipalsGet Resolve Principals
 	// (GET /v1/workspaces/{workspace}/principals)
 	ResolvePrincipalsV1PrincipalsGet(w http.ResponseWriter, r *http.Request, workspace string, params ResolvePrincipalsV1PrincipalsGetParams)
+	// ListFolderPermissionsV1ProjectsProjectIdPermissionsGet List Folder Permissions
+	// (GET /v1/workspaces/{workspace}/projects/{project_id}/permissions)
+	ListFolderPermissionsV1ProjectsProjectIdPermissionsGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
+	// GrantFolderPermissionV1ProjectsProjectIdPermissionsPost Grant Folder Permission
+	// (POST /v1/workspaces/{workspace}/projects/{project_id}/permissions)
+	GrantFolderPermissionV1ProjectsProjectIdPermissionsPost(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
+	// RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete Revoke Folder Permission
+	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id})
+	RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, permissionId string)
+	// UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch Update Folder Permission
+	// (PATCH /v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id})
+	UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, permissionId string)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -944,6 +1226,30 @@ func (_ Unimplemented) MemberWorkV1MembersUserIdWorkGet(w http.ResponseWriter, r
 // ResolvePrincipalsV1PrincipalsGet Resolve Principals
 // (GET /v1/workspaces/{workspace}/principals)
 func (_ Unimplemented) ResolvePrincipalsV1PrincipalsGet(w http.ResponseWriter, r *http.Request, workspace string, params ResolvePrincipalsV1PrincipalsGetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListFolderPermissionsV1ProjectsProjectIdPermissionsGet List Folder Permissions
+// (GET /v1/workspaces/{workspace}/projects/{project_id}/permissions)
+func (_ Unimplemented) ListFolderPermissionsV1ProjectsProjectIdPermissionsGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GrantFolderPermissionV1ProjectsProjectIdPermissionsPost Grant Folder Permission
+// (POST /v1/workspaces/{workspace}/projects/{project_id}/permissions)
+func (_ Unimplemented) GrantFolderPermissionV1ProjectsProjectIdPermissionsPost(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete Revoke Folder Permission
+// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id})
+func (_ Unimplemented) RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, permissionId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch Update Folder Permission
+// (PATCH /v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id})
+func (_ Unimplemented) UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, permissionId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1723,6 +2029,164 @@ func (siw *ServerInterfaceWrapper) ResolvePrincipalsV1PrincipalsGet(w http.Respo
 	handler.ServeHTTP(w, r)
 }
 
+// ListFolderPermissionsV1ProjectsProjectIdPermissionsGet operation middleware
+func (siw *ServerInterfaceWrapper) ListFolderPermissionsV1ProjectsProjectIdPermissionsGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFolderPermissionsV1ProjectsProjectIdPermissionsGet(w, r, workspace, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GrantFolderPermissionV1ProjectsProjectIdPermissionsPost operation middleware
+func (siw *ServerInterfaceWrapper) GrantFolderPermissionV1ProjectsProjectIdPermissionsPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GrantFolderPermissionV1ProjectsProjectIdPermissionsPost(w, r, workspace, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete operation middleware
+func (siw *ServerInterfaceWrapper) RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "permission_id" -------------
+	var permissionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "permission_id", chi.URLParam(r, "permission_id"), &permissionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "permission_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete(w, r, workspace, projectId, permissionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "permission_id" -------------
+	var permissionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "permission_id", chi.URLParam(r, "permission_id"), &permissionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "permission_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(w, r, workspace, projectId, permissionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1922,6 +2386,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/principals", wrapper.ResolvePrincipalsV1PrincipalsGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/permissions", wrapper.ListFolderPermissionsV1ProjectsProjectIdPermissionsGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/permissions", wrapper.GrantFolderPermissionV1ProjectsProjectIdPermissionsPost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}", wrapper.RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}", wrapper.UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch)
 	})
 
 	return r
@@ -2941,6 +3417,224 @@ func (response ResolvePrincipalsV1PrincipalsGet422JSONResponse) VisitResolvePrin
 	return err
 }
 
+type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetRequestObject struct {
+	Workspace string             `json:"workspace"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+}
+
+type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponseObject interface {
+	VisitListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponse(w http.ResponseWriter) error
+}
+
+type ListFolderPermissionsV1ProjectsProjectIdPermissionsGet200JSONResponse []FolderPermissionResponse
+
+func (response ListFolderPermissionsV1ProjectsProjectIdPermissionsGet200JSONResponse) VisitListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFolderPermissionsV1ProjectsProjectIdPermissionsGet403Response struct {
+}
+
+func (response ListFolderPermissionsV1ProjectsProjectIdPermissionsGet403Response) VisitListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListFolderPermissionsV1ProjectsProjectIdPermissionsGet404Response struct {
+}
+
+func (response ListFolderPermissionsV1ProjectsProjectIdPermissionsGet404Response) VisitListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ListFolderPermissionsV1ProjectsProjectIdPermissionsGet422JSONResponse HTTPValidationError
+
+func (response ListFolderPermissionsV1ProjectsProjectIdPermissionsGet422JSONResponse) VisitListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostRequestObject struct {
+	Workspace string             `json:"workspace"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+	Body      *GrantFolderPermissionV1ProjectsProjectIdPermissionsPostJSONRequestBody
+}
+
+type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponseObject interface {
+	VisitGrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponse(w http.ResponseWriter) error
+}
+
+type GrantFolderPermissionV1ProjectsProjectIdPermissionsPost201JSONResponse FolderPermissionResponse
+
+func (response GrantFolderPermissionV1ProjectsProjectIdPermissionsPost201JSONResponse) VisitGrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantFolderPermissionV1ProjectsProjectIdPermissionsPost202Response struct {
+}
+
+func (response GrantFolderPermissionV1ProjectsProjectIdPermissionsPost202Response) VisitGrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type GrantFolderPermissionV1ProjectsProjectIdPermissionsPost403Response struct {
+}
+
+func (response GrantFolderPermissionV1ProjectsProjectIdPermissionsPost403Response) VisitGrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type GrantFolderPermissionV1ProjectsProjectIdPermissionsPost404Response struct {
+}
+
+func (response GrantFolderPermissionV1ProjectsProjectIdPermissionsPost404Response) VisitGrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type GrantFolderPermissionV1ProjectsProjectIdPermissionsPost422JSONResponse HTTPValidationError
+
+func (response GrantFolderPermissionV1ProjectsProjectIdPermissionsPost422JSONResponse) VisitGrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ProjectId    openapi_types.UUID `json:"project_id"`
+	PermissionId string             `json:"permission_id"`
+}
+
+type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponseObject interface {
+	VisitRevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponse(w http.ResponseWriter) error
+}
+
+type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete204Response struct {
+}
+
+func (response RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete204Response) VisitRevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete403Response struct {
+}
+
+func (response RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete403Response) VisitRevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete404Response struct {
+}
+
+func (response RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete404Response) VisitRevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete422JSONResponse HTTPValidationError
+
+func (response RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete422JSONResponse) VisitRevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ProjectId    openapi_types.UUID `json:"project_id"`
+	PermissionId string             `json:"permission_id"`
+	Body         *UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchJSONRequestBody
+}
+
+type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponseObject interface {
+	VisitUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse(w http.ResponseWriter) error
+}
+
+type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch200JSONResponse FolderPermissionResponse
+
+func (response UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch200JSONResponse) VisitUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch403Response struct {
+}
+
+func (response UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch403Response) VisitUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch404Response struct {
+}
+
+func (response UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch404Response) VisitUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch422JSONResponse HTTPValidationError
+
+func (response UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch422JSONResponse) VisitUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// AcceptInvitationV1InvitationsAcceptPost Accept Invitation
@@ -3030,6 +3724,18 @@ type StrictServerInterface interface {
 	// ResolvePrincipalsV1PrincipalsGet Resolve Principals
 	// (GET /v1/workspaces/{workspace}/principals)
 	ResolvePrincipalsV1PrincipalsGet(ctx context.Context, request ResolvePrincipalsV1PrincipalsGetRequestObject) (ResolvePrincipalsV1PrincipalsGetResponseObject, error)
+	// ListFolderPermissionsV1ProjectsProjectIdPermissionsGet List Folder Permissions
+	// (GET /v1/workspaces/{workspace}/projects/{project_id}/permissions)
+	ListFolderPermissionsV1ProjectsProjectIdPermissionsGet(ctx context.Context, request ListFolderPermissionsV1ProjectsProjectIdPermissionsGetRequestObject) (ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponseObject, error)
+	// GrantFolderPermissionV1ProjectsProjectIdPermissionsPost Grant Folder Permission
+	// (POST /v1/workspaces/{workspace}/projects/{project_id}/permissions)
+	GrantFolderPermissionV1ProjectsProjectIdPermissionsPost(ctx context.Context, request GrantFolderPermissionV1ProjectsProjectIdPermissionsPostRequestObject) (GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponseObject, error)
+	// RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete Revoke Folder Permission
+	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id})
+	RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete(ctx context.Context, request RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteRequestObject) (RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponseObject, error)
+	// UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch Update Folder Permission
+	// (PATCH /v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id})
+	UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(ctx context.Context, request UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchRequestObject) (UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -3902,6 +4608,130 @@ func (sh *strictHandler) ResolvePrincipalsV1PrincipalsGet(w http.ResponseWriter,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResolvePrincipalsV1PrincipalsGetResponseObject); ok {
 		if err := validResponse.VisitResolvePrincipalsV1PrincipalsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListFolderPermissionsV1ProjectsProjectIdPermissionsGet operation middleware
+func (sh *strictHandler) ListFolderPermissionsV1ProjectsProjectIdPermissionsGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	var request ListFolderPermissionsV1ProjectsProjectIdPermissionsGetRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListFolderPermissionsV1ProjectsProjectIdPermissionsGet(ctx, request.(ListFolderPermissionsV1ProjectsProjectIdPermissionsGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFolderPermissionsV1ProjectsProjectIdPermissionsGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponseObject); ok {
+		if err := validResponse.VisitListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GrantFolderPermissionV1ProjectsProjectIdPermissionsPost operation middleware
+func (sh *strictHandler) GrantFolderPermissionV1ProjectsProjectIdPermissionsPost(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	var request GrantFolderPermissionV1ProjectsProjectIdPermissionsPostRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+
+	var body GrantFolderPermissionV1ProjectsProjectIdPermissionsPostJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GrantFolderPermissionV1ProjectsProjectIdPermissionsPost(ctx, request.(GrantFolderPermissionV1ProjectsProjectIdPermissionsPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GrantFolderPermissionV1ProjectsProjectIdPermissionsPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponseObject); ok {
+		if err := validResponse.VisitGrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete operation middleware
+func (sh *strictHandler) RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, permissionId string) {
+	var request RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+	request.PermissionId = permissionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete(ctx, request.(RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponseObject); ok {
+		if err := validResponse.VisitRevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch operation middleware
+func (sh *strictHandler) UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, permissionId string) {
+	var request UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+	request.PermissionId = permissionId
+
+	var body UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(ctx, request.(UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponseObject); ok {
+		if err := validResponse.VisitUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
