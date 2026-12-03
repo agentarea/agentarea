@@ -61,7 +61,6 @@ async function AgentTasksData({ agentId }: { agentId: string }) {
       <RetryEmptyState
         title={t("error.loadFailed")}
         description={error}
-        iconsType="tasks"
       />
     );
   }

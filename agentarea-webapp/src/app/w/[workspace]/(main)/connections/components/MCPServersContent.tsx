@@ -81,7 +81,6 @@ async function MyConnectionsSectionServer({
           instancesResponse,
           t("loadErrors.instances")
         )}
-        iconsType="mcp"
       />
     );
   }
@@ -101,7 +100,6 @@ async function MyConnectionsSectionServer({
       <RetryEmptyState
         title={t("loadErrors.title")}
         description={apiErrorMessage(specsResponse, t("loadErrors.servers"))}
-        iconsType="mcp"
       />
     );
   }

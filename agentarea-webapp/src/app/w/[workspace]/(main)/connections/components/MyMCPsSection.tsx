@@ -366,7 +366,6 @@ export function MyMCPsSection({
                 ]
               : undefined
           }
-          iconsType="mcp"
           action={
             hasNoData
               ? { label: "Add connection", href: "/connections/add" }

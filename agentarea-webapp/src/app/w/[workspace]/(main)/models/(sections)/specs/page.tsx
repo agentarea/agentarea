@@ -115,8 +115,8 @@ async function ProviderSpecsContent({
             ? tProviders("loadFailedDescription")
             : tProviders("emptyDescription")
         }
-        visual={loadFailed ? undefined : <ModelsScene />}
-        iconsType="llm"
+        visual={<ModelsScene />}
+        variant={loadFailed ? "error" : undefined}
         action={
           canAdminister
             ? { label: tProviders("addProvider"), href: "/models/create" }

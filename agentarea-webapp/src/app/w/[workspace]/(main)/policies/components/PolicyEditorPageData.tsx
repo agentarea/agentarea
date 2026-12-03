@@ -131,7 +131,6 @@ export async function PolicyEditorPageData({
           <RetryEmptyState
             title={t("loadFailedTitle")}
             description={apiErrorMessage(policiesRes, t("loadFailed"))}
-            iconsType="audit"
           />
         </ContentBlock>
       );

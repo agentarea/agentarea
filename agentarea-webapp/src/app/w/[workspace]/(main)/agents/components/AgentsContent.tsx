@@ -53,7 +53,6 @@ export default async function AgentsContent({
       <RetryEmptyState
         title={t("list.loadFailed")}
         description={apiErrorMessage(agentsResult, t("list.loadFailed"))}
-        iconsType="agent"
       />
     );
   }

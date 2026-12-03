@@ -25,7 +25,6 @@ export default async function TriggerExecutionsPage({ params }: Props) {
       <div className="p-6">
         <RetryEmptyState
           title={t("executionsLoadFailed")}
-          iconsType="triggers"
           additionAction={{
             label: t("overview"),
             href: `/triggers/${id}`,

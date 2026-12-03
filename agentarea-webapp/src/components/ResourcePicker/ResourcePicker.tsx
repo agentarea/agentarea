@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import EmptyState from "@/components/EmptyState";
 import { MenuSectionLabel } from "@/components/ui/menu-row";
@@ -30,7 +30,6 @@ type ResourcePickerListProps<T extends { id: string }> = {
   loading: boolean;
   failed: boolean;
   onRefresh: () => void;
-  iconsType?: ComponentProps<typeof EmptyState>["iconsType"];
   /** The picture for an empty list: the scene of what the list would hold. */
   emptyVisual?: ReactNode;
   /** Shown when nothing is available — paired with the link that fixes that. */
@@ -66,7 +65,6 @@ export function ResourcePickerList<T extends { id: string }>({
   loading,
   failed,
   onRefresh,
-  iconsType,
   emptyVisual,
   emptyTitle,
   emptyHint,
@@ -98,7 +96,6 @@ export function ResourcePickerList<T extends { id: string }>({
   }) => (
     <div className={inline ? undefined : "flex h-full flex-col justify-center"}>
       <EmptyState
-        iconsType={iconsType}
         className={PICKER_BARE_EMPTY_STATE}
         visualSize="xs"
         {...props}

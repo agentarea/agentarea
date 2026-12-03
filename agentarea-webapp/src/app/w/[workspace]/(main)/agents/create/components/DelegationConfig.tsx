@@ -479,7 +479,6 @@ export default function DelegationConfig({
                 loading={false}
                 failed={agents === null}
                 onRefresh={() => router.refresh()}
-                iconsType="agent"
                 emptyVisual={<AgentsScene />}
                 emptyTitle={t("noOtherAgents")}
                 createText={t("createAgent")}

@@ -44,7 +44,6 @@ export async function TasksData({
       <RetryEmptyState
         title={t("error.loadFailed")}
         description={t("error.loadFailedDescription")}
-        iconsType="tasks"
       />
     );
   }
