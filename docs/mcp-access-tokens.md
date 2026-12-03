@@ -32,17 +32,20 @@ AgentArea's MCP proxy sits in front of every managed MCP server instance in your
 Every PAT follows a predictable, identifiable structure:
 
 ```
-aat_AbCdEfGhIjKlMnOpQrStUvWxYz012345678901234
+sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN
 ```
 
 | Part | Value | Description |
 |------|-------|-------------|
-| **Prefix** | `aat_` | AgentArea Token — identifies token type at a glance |
-| **Body** | 43 characters | 32 random bytes encoded as URL-safe base64 |
-| **Total length** | 47 characters | Fixed-length, suitable for validation |
+| **Prefix** | `sk_aa_` | AgentArea secret key — identifies the token type at a glance and to secret scanners |
+| **Body** | 43 characters | 32 random bytes in base62 |
+| **Checksum** | 6 characters | CRC32 of the body in base62; a mistyped or truncated key is refused before any lookup |
+| **Total length** | 55 characters | Letters, digits and underscores only, so a double-click selects the whole key |
+
+Keys minted before this format start with `aat_` and keep working.
 
 <Note>
-The first 12 characters after `aat_` (e.g. `aat_AbCdEfGh`) are stored as `token_prefix` and displayed in the dashboard so you can identify tokens without storing the raw value.
+The first 12 characters (e.g. `sk_aa_REfeYS`) are stored as `token_prefix` and displayed in the dashboard so you can identify tokens without storing the raw value.
 </Note>
 
 ---
@@ -57,8 +60,8 @@ sequenceDiagram
 
     User->>API: POST /v1/workspaces/{workspace}/api-keys
     API->>API: Generate 32 random bytes
-    API->>API: Encode as URL-safe base64 → body
-    API->>API: Prepend "aat_" → raw_token
+    API->>API: Encode as base62 → body, CRC32(body) in base62 → checksum
+    API->>API: "sk_aa_" + body + checksum → raw_token
     API->>API: SHA-256(raw_token) → token_hash
     API->>DB: Store {name, token_hash, token_prefix, expires_at}
     API-->>User: Return raw_token (ONCE — never shown again)
@@ -104,8 +107,8 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
     {
       "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
       "name": "cursor-dev-machine",
-      "token": "aat_AbCdEfGhIjKlMnOpQrStUvWxYz012345678901234",
-      "token_prefix": "aat_AbCdEfGh",
+      "token": "sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN",
+      "token_prefix": "sk_aa_REfeYS",
       "is_active": true,
       "expires_at": "2026-06-09T00:00:00Z",
       "access_count": 0,
@@ -132,7 +135,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
       {
         "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
         "name": "cursor-dev-machine",
-        "token_prefix": "aat_AbCdEfGh",
+        "token_prefix": "sk_aa_REfeYS",
         "is_active": true,
         "expires_at": "2026-06-09T00:00:00Z",
         "access_count": 142,
@@ -178,7 +181,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
         "my-agentarea-tool": {
           "url": "https://<your-domain>/mcp/<instance-id>/sse",
           "headers": {
-            "Authorization": "Bearer aat_AbCdEfGhIjKlMnOpQrStUvWxYz012345678901234"
+            "Authorization": "Bearer sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN"
           }
         }
       }
@@ -201,7 +204,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
           "args": ["-y", "@modelcontextprotocol/server-fetch"],
           "env": {
             "MCP_SERVER_URL": "https://<your-domain>/mcp/<instance-id>",
-            "MCP_AUTH_TOKEN": "aat_AbCdEfGhIjKlMnOpQrStUvWxYz012345678901234"
+            "MCP_AUTH_TOKEN": "sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN"
           }
         }
       }
@@ -216,7 +219,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
         "my-agentarea-tool": {
           "url": "https://<your-domain>/mcp/<instance-id>/sse",
           "headers": {
-            "Authorization": "Bearer aat_AbCdEfGhIjKlMnOpQrStUvWxYz012345678901234"
+            "Authorization": "Bearer sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN"
           }
         }
       }
@@ -229,7 +232,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
 
     ```bash
     curl -N \
-      -H "Authorization: Bearer aat_AbCdEfGhIjKlMnOpQrStUvWxYz012345678901234" \
+      -H "Authorization: Bearer sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN" \
       -H "Accept: text/event-stream" \
       "https://<your-domain>/mcp/<instance-id>/sse"
     ```
@@ -238,7 +241,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
 
     ```bash
     curl -X POST \
-      -H "Authorization: Bearer aat_AbCdEfGhIjKlMnOpQrStUvWxYz012345678901234" \
+      -H "Authorization: Bearer sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN" \
       -H "Content-Type: application/json" \
       -d '{"jsonrpc":"2.0","method":"tools/list","id":1}' \
       "https://<your-domain>/mcp/<instance-id>"
@@ -289,7 +292,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
 |-------|------|-------------|
 | `id` | UUID | Unique identifier for the token record |
 | `name` | string | Human-readable label you provide at creation |
-| `token_prefix` | string | First 12 characters (e.g. `aat_AbCdEfGh`) for visual identification |
+| `token_prefix` | string | First 12 characters (e.g. `sk_aa_REfeYS`) for visual identification |
 | `token_hash` | string | SHA-256 hex digest of the raw token — never exposed via API |
 | `is_active` | boolean | `false` immediately after revocation |
 | `expires_at` | datetime (nullable) | UTC expiry; `null` means no expiry |
@@ -333,7 +336,7 @@ A token acts as the user who created it, with that user's roles, in the one work
 
 When the MCP proxy receives a request, it validates the Bearer token through the following checks in order:
 
-1. **Format check** — token must start with `aat_`
+1. **Format check** — token must start with `sk_aa_` and carry a matching checksum (`aat_` keys carry none)
 2. **Hash lookup** — SHA-256 of the token is computed and matched against stored hashes
 3. **Active check** — `is_active` must be `true`
 4. **Expiry check** — `expires_at` must be `null` or in the future

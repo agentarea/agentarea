@@ -410,7 +410,7 @@ With RFC 9728 discovery, MCP clients authenticate automatically -- you only need
         "my-agentarea-mcp": {
           "url": "https://your-agentarea.example.com/mcp/<instance-id>/sse",
           "headers": {
-            "Authorization": "Bearer aat_your_token_here"
+            "Authorization": "Bearer sk_aa_your_token_here"
           }
         }
       }

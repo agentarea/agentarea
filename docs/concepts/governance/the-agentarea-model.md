@@ -185,7 +185,7 @@ Resource checks answer "may you change this object". A separate decision answers
 "may you invoke this agent at all", and it does not consult the graph.
 
 Every protocol edge resolves a caller the same way. `resolve_user_context_from_token`
-turns a Kratos JWT, an `aat_` API key or a Hydra token into one user context, so a
+turns a Kratos JWT, an `sk_aa_` API key or a Hydra token into one user context, so a
 credential that works over REST works everywhere. `authorize_agent_action` then
 decides, taking a subject, one of four action verbs — `agent:read`, `agent:write`,
 `agent:execute`, `agent:stream` — and the agent's workspace, in this order:

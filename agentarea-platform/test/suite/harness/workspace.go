@@ -100,8 +100,8 @@ func (w *Workspace) key(t testing.TB, name string, extra map[string]any) *Client
 		Token string `json:"token"`
 	}
 	w.Owner.Post(t, w.Path("/api-keys/"), body).Expect(http.StatusCreated).Decode(&key)
-	if !strings.HasPrefix(key.Token, "aat_") {
-		t.Fatalf("api key token %q lacks the aat_ prefix", key.Token)
+	if !strings.HasPrefix(key.Token, "sk_aa_") {
+		t.Fatalf("api key token %q lacks the sk_aa_ prefix", key.Token)
 	}
 	return Bearer(t, name, key.Token)
 }

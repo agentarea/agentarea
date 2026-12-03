@@ -124,7 +124,7 @@ func TestPythonMintedAPIKeysHashAndShapeAsGoExpects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(token) != 47 || token[:4] != port.APIKeyPrefix || prefix != token[:12] || hash != port.HashAPIKey(token) || len(hash) != 64 {
+	if !port.WellFormedAPIKey(token) || prefix != token[:12] || hash != port.HashAPIKey(token) || len(hash) != 64 {
 		t.Fatalf("Go key %q %q %q", token, prefix, hash)
 	}
 }
