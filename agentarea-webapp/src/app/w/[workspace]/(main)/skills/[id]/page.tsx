@@ -664,7 +664,7 @@ export default function SkillDetailPage() {
                 ) : !selectedFile ? (
                   <div className="absolute inset-0 flex items-center justify-center p-6">
                     <EmptyState
-                      className="max-w-none w-full border border-border/70 p-8 hover:bg-muted/30"
+                      className="max-w-none w-full p-8"
                       title={tDetail("selectFile")}
                       description=""
                       // Nothing picked yet, like the inbox's reading pane: a
@@ -676,7 +676,7 @@ export default function SkillDetailPage() {
                 ) : !fileContent ? (
                   <div className="absolute inset-0 flex items-center justify-center p-6">
                     <EmptyState
-                      className="max-w-none w-full border border-border/70 p-8 hover:bg-muted/30"
+                      className="max-w-none w-full p-8"
                       title={tDetail("emptyFile")}
                       description=""
                       icons={[FileX]}

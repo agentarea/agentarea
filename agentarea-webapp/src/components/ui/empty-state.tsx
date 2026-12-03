@@ -1,7 +1,7 @@
 import * as React from "react";
 import { ArrowRight, LucideIcon } from "lucide-react";
-import Link from "@/components/WorkspaceLink";
 import { Button } from "@/components/ui/button";
+import Link from "@/components/WorkspaceLink";
 import { cn } from "@/lib/utils";
 
 export type EmptyStateVisualSize = "sm" | "md" | "lg";
@@ -80,15 +80,22 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "border-border bg-background text-center hover:border-border/80",
-        "w-full max-w-[620px] rounded-xl border-2 border-dashed p-14",
-        "group transition duration-500 hover:bg-muted/50 hover:duration-200",
+        // No frame and no hover: a dashed box read as a drop zone, and the
+        // block is not clickable. The scene's own soft field is its backdrop.
+        "w-full max-w-[620px] bg-transparent p-14 text-center",
+        // `group` still lets the icon tiles fan out under the pointer.
+        "group",
         className
       )}
     >
       <div className="isolate flex justify-center">
         {visual ? (
-          <div className={cn("flex w-full justify-center", VISUAL_WIDTH[visualSize])}>
+          <div
+            className={cn(
+              "flex w-full justify-center",
+              VISUAL_WIDTH[visualSize]
+            )}
+          >
             {visual}
           </div>
         ) : icons.length === 3 ? (
@@ -117,9 +124,7 @@ export function EmptyState({
           )
         )}
       </div>
-      <h3 className="mt-6 text-base font-semibold text-foreground">
-        {title}
-      </h3>
+      <h3 className="mt-6 text-base font-semibold text-foreground">{title}</h3>
       <p className="mx-auto mt-1.5 max-w-[440px] whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
         {description}
       </p>

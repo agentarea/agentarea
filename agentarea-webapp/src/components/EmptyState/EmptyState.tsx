@@ -1,6 +1,5 @@
 "use client";
 
-import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
 import {
@@ -16,7 +15,6 @@ import {
   DollarSign,
   Key,
   Link,
-  type LucideIcon,
   List,
   Network,
   Receipt,
@@ -28,12 +26,14 @@ import {
   Unplug,
   Wallet,
   Zap,
+  type LucideIcon,
 } from "lucide-react";
 import {
   EmptyState as EmptyStateComponent,
   type EmptyStateHint,
   type EmptyStateVisualSize,
 } from "@/components/ui/empty-state";
+import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { cn } from "@/lib/utils";
 
 type EmptyStateProps = {
@@ -110,10 +110,10 @@ export default function EmptyState({
                       : iconsType === "audit"
                         ? [ScrollText, Shield, Clock]
                         : iconsType === "healthy"
-                        ? [Shield, CheckCircle2, Sparkles]
-                        : iconsType === "skills"
-                          ? [Sparkles, Zap, Blocks]
-                          : [Bot, Blocks, ChevronsLeftRightEllipsis]
+                          ? [Shield, CheckCircle2, Sparkles]
+                          : iconsType === "skills"
+                            ? [Sparkles, Zap, Blocks]
+                            : [Bot, Blocks, ChevronsLeftRightEllipsis]
       : [Bot, Blocks, ChevronsLeftRightEllipsis]);
 
   return (
@@ -124,10 +124,7 @@ export default function EmptyState({
       transition={{ duration: 0.5 }}
     >
       <EmptyStateComponent
-        className={cn(
-          "max-w-auto w-full hover:border-accent/20 hover:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:hover:border-white/30 dark:hover:bg-zinc-800",
-          className
-        )}
+        className={cn("max-w-auto w-full", className)}
         title={title}
         description={description || ""}
         hints={hints}
