@@ -36,6 +36,7 @@ export default function RetryEmptyState({
       description={description}
       iconsType={iconsType}
       icons={icons}
+      variant="error"
       action={{ label: t("retry"), onClick: () => router.refresh() }}
       additionAction={additionAction}
     />

@@ -70,7 +70,7 @@ export function FilePickerPanel({
     description?: string;
     action?: { label: string; onClick: () => void };
     visual?: ReactNode;
-    variant?: "noMatches";
+    variant?: "noMatches" | "error";
   }) => (
     <div className="flex h-full flex-col justify-center">
       <EmptyState
@@ -87,6 +87,7 @@ export function FilePickerPanel({
   } else if (failed) {
     body = emptyState({
       title: t("loadFailed"),
+      variant: "error",
       action: { label: t("refresh"), onClick: onRefresh },
     });
   } else if (!paths.length) {

@@ -377,7 +377,7 @@ export function TaskConversation({
               <EmptyState
                 title={t("errorLoadingConversation")}
                 description={eventsError}
-                iconsType="tasks"
+                variant="error"
                 additionAction={{
                   label: tc("tryAgain"),
                   onClick: refreshEvents,

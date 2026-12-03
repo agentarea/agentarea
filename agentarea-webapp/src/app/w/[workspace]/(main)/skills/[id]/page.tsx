@@ -18,6 +18,7 @@ import { Streamdown, type Components } from "streamdown";
 import ContentBlock from "@/components/ContentBlock";
 import DeleteButton from "@/components/DeleteButton";
 import FormError from "@/components/FormError";
+import ErrorScene from "@/components/illustrations/ErrorScene";
 import FilePickScene from "@/components/illustrations/FilePickScene";
 import NotFoundScene from "@/components/illustrations/NotFoundScene";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -459,7 +460,8 @@ export default function SkillDetailPage() {
             <EmptyState
               title={t("error.loadSkill")}
               description={loadError}
-              icons={[FileX]}
+              visual={<ErrorScene />}
+              visualSize="sm"
               action={{
                 label: tCommon("retry"),
                 onClick: () => setReloadKey((key) => key + 1),

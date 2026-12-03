@@ -200,7 +200,7 @@ export function SkillPickerPanel({
   if (resources.failed.includes("skills")) {
     return (
       <PickerEmptyState
-        iconsType="skills"
+        variant="error"
         title={t("loadFailed")}
         action={{ label: t("refresh"), onClick: resources.refresh }}
       />

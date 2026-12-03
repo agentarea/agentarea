@@ -96,7 +96,7 @@ export function PaymentHistoryTable({ agentId }: PaymentHistoryTableProps) {
     return (
       <EmptyState
         title={error}
-        iconsType="payments"
+        variant="error"
         action={{ label: tCommon("retry"), onClick: () => refetch() }}
       />
     );

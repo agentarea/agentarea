@@ -94,7 +94,7 @@ export function ResourcePickerList<T extends { id: string }>({
     description?: string;
     action?: { label: string; onClick: () => void };
     visual?: ReactNode;
-    variant?: "noMatches";
+    variant?: "noMatches" | "error";
   }) => (
     <div className={inline ? undefined : "flex h-full flex-col justify-center"}>
       <EmptyState
@@ -112,6 +112,7 @@ export function ResourcePickerList<T extends { id: string }>({
   } else if (failed) {
     body = emptyState({
       title: t("loadFailed"),
+      variant: "error",
       action: { label: t("refresh"), onClick: onRefresh },
     });
   } else if (!items.length) {

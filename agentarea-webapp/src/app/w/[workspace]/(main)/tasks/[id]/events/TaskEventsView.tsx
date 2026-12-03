@@ -209,7 +209,7 @@ export default function TaskEventsView({
       <EmptyState
         title={t("loadFailed")}
         description={eventsError}
-        iconsType="tasks"
+        variant="error"
         action={{ label: tCommon("retry"), onClick: refresh }}
       />
     );

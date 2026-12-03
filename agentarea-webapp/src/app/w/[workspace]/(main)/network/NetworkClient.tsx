@@ -164,7 +164,7 @@ export default function NetworkClient() {
       <div className="px-4 py-5">
         <EmptyState
           title={t("loadError")}
-          icons={[Network]}
+          variant="error"
           action={{ label: t("retry"), onClick: fetchTopology }}
         />
       </div>

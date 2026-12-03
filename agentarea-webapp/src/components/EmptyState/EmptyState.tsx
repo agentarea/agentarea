@@ -28,6 +28,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import ErrorScene from "@/components/illustrations/ErrorScene";
 import NoMatchesScene from "@/components/illustrations/NoMatchesScene";
 import {
   EmptyState as EmptyStateComponent,
@@ -48,11 +49,12 @@ type EmptyStateProps = {
   /** How wide `visual` may grow: page ("lg"), tab ("md") or panel ("sm"). */
   visualSize?: EmptyStateVisualSize;
   /**
-   * "noMatches": a search or filter found nothing. Draws the one picture
-   * every such state shares, small; title, description and actions stay
-   * the caller's, since what was searched differs.
+   * A state every screen shares, with its own picture drawn small: "noMatches"
+   * when a search or filter found nothing, "error" when a load failed. Title,
+   * description and actions stay the caller's, since what failed or what was
+   * searched differs.
    */
-  variant?: "noMatches";
+  variant?: "noMatches" | "error";
   iconsType?:
     | "404"
     | "agent"
@@ -137,8 +139,16 @@ export default function EmptyState({
         description={description || ""}
         hints={hints}
         icons={resolvedIcons}
-        visual={variant === "noMatches" ? <NoMatchesScene /> : visual}
-        visualSize={variant === "noMatches" ? (visualSize ?? "sm") : visualSize}
+        visual={
+          variant === "noMatches" ? (
+            <NoMatchesScene />
+          ) : variant === "error" ? (
+            <ErrorScene />
+          ) : (
+            visual
+          )
+        }
+        visualSize={variant ? (visualSize ?? "sm") : visualSize}
         accentClassName={accentClassName}
         action={
           action

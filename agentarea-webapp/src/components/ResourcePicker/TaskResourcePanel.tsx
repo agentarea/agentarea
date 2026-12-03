@@ -148,7 +148,7 @@ export function TaskResourcePanelView({
   } else if (resources.failed.includes("mcps")) {
     body = (
       <PickerEmptyState
-        iconsType="mcp"
+        variant="error"
         title={t("loadFailed")}
         action={{ label: t("refresh"), onClick: resources.refresh }}
       />

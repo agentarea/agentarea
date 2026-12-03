@@ -105,7 +105,7 @@ export default function TaskFilesView({
         <EmptyState
           title={t("taskLoadFailed")}
           description={taskError || undefined}
-          iconsType="tasks"
+          variant="error"
         />
       </div>
     );
@@ -141,6 +141,7 @@ export default function TaskFilesView({
     body = (
       <div className="px-4 py-5">
         <EmptyState
+          variant="error"
           title={t("loadFailed")}
           description={listing.message}
           action={{ label: tCommon("retry"), onClick: onRefresh }}
