@@ -4,20 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import YAML from "js-yaml";
-import {
-  Copy,
-  Eye,
-  FileX,
-  Loader2,
-  Pencil,
-  Plus,
-  Save,
-  Trash2,
-} from "lucide-react";
+import { Copy, Eye, Loader2, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { Streamdown, type Components } from "streamdown";
 import ContentBlock from "@/components/ContentBlock";
 import DeleteButton from "@/components/DeleteButton";
 import FormError from "@/components/FormError";
+import EmptyFileScene from "@/components/illustrations/EmptyFileScene";
 import ErrorScene from "@/components/illustrations/ErrorScene";
 import FilePickScene from "@/components/illustrations/FilePickScene";
 import NotFoundScene from "@/components/illustrations/NotFoundScene";
@@ -681,7 +673,8 @@ export default function SkillDetailPage() {
                       className="max-w-none w-full p-8"
                       title={tDetail("emptyFile")}
                       description=""
-                      icons={[FileX]}
+                      visual={<EmptyFileScene />}
+                      visualSize="sm"
                     />
                   </div>
                 ) : isEditing && canEditFile ? (
