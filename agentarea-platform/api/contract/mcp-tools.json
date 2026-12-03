@@ -587,6 +587,37 @@
     "toolset": "runs"
    },
    {
+    "name": "runs_list_artifacts",
+    "description": "List the files a run published, each with a short-lived download URL that needs no AgentArea token.\n\nFetch ``url`` with a plain GET before ``expires_in`` runs out; call again for fresh URLs.\n``web_url`` opens the run's files in the web app.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "run_id": {
+       "description": "Run id, from `runs_list` or `runs_start`.",
+       "title": "Run Id",
+       "type": "string"
+      },
+      "expires_in": {
+       "default": 3600,
+       "description": "Seconds each download URL stays valid, 60 to 86400.",
+       "title": "Expires In",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "workspace",
+      "run_id"
+     ],
+     "title": "list_artifactsArguments",
+     "type": "object"
+    },
+    "toolset": "runs"
+   },
+   {
     "name": "runs_list",
     "description": "List the workspace's recent runs, newest first, optionally filtered by agent ID.",
     "inputSchema": {
@@ -6606,6 +6637,31 @@
       "run_id"
      ],
      "title": "get_eventsArguments",
+     "type": "object"
+    },
+    "toolset": "runs"
+   },
+   {
+    "name": "runs_list_artifacts",
+    "description": "List the files a run published, each with a short-lived download URL that needs no AgentArea token.\n\nFetch ``url`` with a plain GET before ``expires_in`` runs out; call again for fresh URLs.\n``web_url`` opens the run's files in the web app.",
+    "inputSchema": {
+     "properties": {
+      "run_id": {
+       "description": "Run id, from `runs_list` or `runs_start`.",
+       "title": "Run Id",
+       "type": "string"
+      },
+      "expires_in": {
+       "default": 3600,
+       "description": "Seconds each download URL stays valid, 60 to 86400.",
+       "title": "Expires In",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "run_id"
+     ],
+     "title": "list_artifactsArguments",
      "type": "object"
     },
     "toolset": "runs"

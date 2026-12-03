@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -564,6 +565,34 @@ func (w *Workspaces) DownloadURLs(ctx context.Context, workspaceID, taskID, path
 		out = append(out, api.FileURL{Path: p, URL: signed.URL, SHA256: at.sha, Size: at.size})
 	}
 	return out, nil
+}
+
+var artifactIDPattern = regexp.MustCompile(`^art_[0-9a-f]{32}$`)
+
+// ArtifactURL presigns the one object an artifact id holds.
+func (w *Workspaces) ArtifactURL(ctx context.Context, workspaceID, taskID, artifactID string, ttl time.Duration) (api.FileURL, error) {
+	root, err := w.taskPrefix(workspaceID, taskID)
+	if err != nil {
+		return api.FileURL{}, err
+	}
+	if !artifactIDPattern.MatchString(artifactID) {
+		return api.FileURL{}, ErrFileNotFound
+	}
+	var found []blob.Info
+	for info, err := range w.Blob.List(ctx, root+"/artifacts/"+artifactID+"/") {
+		if err != nil {
+			return api.FileURL{}, err
+		}
+		found = append(found, info)
+	}
+	if len(found) != 1 {
+		return api.FileURL{}, ErrFileNotFound
+	}
+	signed, err := w.Blob.PresignGet(ctx, found[0].Key, ttl)
+	if err != nil {
+		return api.FileURL{}, err
+	}
+	return api.FileURL{Path: path.Base(found[0].Key), URL: signed.URL, SHA256: found[0].SHA256, Size: found[0].Size}, nil
 }
 
 // Get reads a task file whole.

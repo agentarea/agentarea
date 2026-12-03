@@ -20,6 +20,7 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "get", DisplayName: "Get run", Description: "Get status and details of a specific run.", Effect: "read"},
 			{Name: "get_events", DisplayName: "Get run events", Description: "Read a run's persisted execution events, oldest first.", Effect: "read"},
 			{Name: "list", DisplayName: "List runs", Description: "List the workspace's recent runs, newest first, optionally filtered by agent ID.", Effect: "read"},
+			{Name: "list_artifacts", DisplayName: "List run artifacts", Description: "List the files a run published, each with a short-lived download URL.", Effect: "read"},
 			{Name: "list_pending_escalations", DisplayName: "List pending escalations", Description: "List the escalations a run is blocked on that you may resolve.", Effect: "read"},
 			{Name: "pause", DisplayName: "Pause run", Description: "Pause a running agent execution.", Effect: "write"},
 			{Name: "resolve_escalation", DisplayName: "Resolve run escalation", Description: "Approve or deny a tool escalation a run is blocked on.", Effect: "privileged"},
