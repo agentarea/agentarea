@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
@@ -12,6 +13,21 @@ import (
 )
 
 func chiParam(r *http.Request, name string) string { return chi.URLParam(r, name) }
+
+// wildcardPath is the file path the rest of the URL names, decoded. chi hands it over as sent
+// when the request is not encoded as Go would encode it (r.URL.RawPath is set), as with
+// "estimate%20(2).json", whose parentheses a browser leaves as they are.
+func wildcardPath(r *http.Request) (string, error) {
+	p := chi.URLParam(r, "*")
+	if r.URL.RawPath == "" {
+		return p, nil
+	}
+	decoded, err := url.PathUnescape(p)
+	if err != nil {
+		return "", &sandboxapi.TaskFileError{Status: http.StatusBadRequest, Detail: "Invalid file path"}
+	}
+	return decoded, nil
+}
 
 // Mount registers the runs routes on r behind workspace, the edge's
 // middleware that admits the caller into /v1/workspaces/{workspace}.
@@ -49,11 +65,19 @@ func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.H
 	if h.s.FilesMounted() {
 		on(request{pathUUIDs: task, query: artifactsQuery}).Get(at+"/{task_id}/artifacts", w.ListTaskArtifactsV1AgentsAgentIdTasksTaskIdArtifactsGet)
 		on(request{pathUUIDs: task}).Get(at+"/{task_id}/artifacts/files/*", h.files(errs, func(ctx context.Context, r *http.Request) (sandboxapi.Download, error) {
-			return h.s.Artifact(ctx, chiParam(r, "agent_id"), chiParam(r, "task_id"), chiParam(r, "*"))
+			file, err := wildcardPath(r)
+			if err != nil {
+				return sandboxapi.Download{}, err
+			}
+			return h.s.Artifact(ctx, chiParam(r, "agent_id"), chiParam(r, "task_id"), file)
 		}))
 		on(request{pathUUIDs: task, query: sandboxPrefixQuery}).Get(at+"/{task_id}/sandbox/files", w.ListTaskSandboxFilesV1AgentsAgentIdTasksTaskIdSandboxFilesGet)
 		on(request{pathUUIDs: task}).Get(at+"/{task_id}/sandbox/files/*", h.files(errs, func(ctx context.Context, r *http.Request) (sandboxapi.Download, error) {
-			return h.s.SandboxFile(ctx, chiParam(r, "agent_id"), chiParam(r, "task_id"), chiParam(r, "*"))
+			file, err := wildcardPath(r)
+			if err != nil {
+				return sandboxapi.Download{}, err
+			}
+			return h.s.SandboxFile(ctx, chiParam(r, "agent_id"), chiParam(r, "task_id"), file)
 		}))
 	}
 	on(request{pathUUIDs: task, authority: authority}).Delete(at+"/{task_id}", w.CancelAgentTaskV1AgentsAgentIdTasksTaskIdDelete)

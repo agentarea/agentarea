@@ -412,7 +412,7 @@ func deliveredFiles(files []DeliveredFile) []any {
 			out = append(out, f.Path)
 			continue
 		}
-		out = append(out, domain.Ordered{{Key: "path", Value: f.Path}, {Key: "note", Value: "it wrote " + f.Wanted + ", which another subtask had already written; that file was kept"}})
+		out = append(out, domain.Ordered{{Key: "path", Value: f.Path}, {Key: "note", Value: "this subtask's " + f.Wanted + ", saved under this name because " + f.Wanted + " holds another subtask's file; nothing was overwritten"}})
 	}
 	return out
 }
