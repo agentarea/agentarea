@@ -31,6 +31,9 @@ type TaskWorkspace interface {
 	// DownloadURLs presigns a GET of the file at path, or of each under it when path
 	// is a folder, valid for ttl; ErrFileNotFound when the task holds nothing there.
 	DownloadURLs(ctx context.Context, workspaceID, taskID, path string, ttl time.Duration) ([]FileURL, error)
+	// ArtifactURL presigns a GET of the task's published artifact, valid for
+	// ttl; ErrFileNotFound when the task holds no such artifact.
+	ArtifactURL(ctx context.Context, workspaceID, taskID, artifactID string, ttl time.Duration) (FileURL, error)
 }
 
 // SkillPackage is a skill's immutable package: its key prefix in the

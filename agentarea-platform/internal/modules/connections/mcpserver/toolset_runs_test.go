@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -76,6 +77,11 @@ func (f fakeRuns) Events(_ context.Context, _ authn.Caller, id string, limit, of
 	return runsapi.RunEventsPage{Total: 1, Events: []any{map[string]any{"event_type": "workflow.started"}}}, nil
 }
 
+func (f fakeRuns) Artifacts(_ context.Context, _ authn.Caller, id string, ttl time.Duration) (runsapi.RunArtifacts, error) {
+	f.saw("artifacts %s %s", id, ttl)
+	return runsapi.RunArtifacts{RunID: id, Artifacts: []runsapi.RunArtifact{{ID: "art_1", URL: "https://s3.test/a", ExpiresIn: int(ttl.Seconds())}}}, nil
+}
+
 type fakeInbox struct{ *recorder }
 
 func (f fakeInbox) List(_ context.Context, _ authn.Caller, status *string, agentID string, page, size int) (runsapi.InboxPage, error) {
@@ -108,6 +114,9 @@ func TestRunsToolset(t *testing.T) {
 		{"runs_send_command", `{"run_id":"r1","command":"dance"}`, "command r1 dance", "Unknown command: dance", true},
 		{"runs_resolve_escalation", `{"run_id":"r1","escalation_id":"e1","approved":true,"comment":"ok"}`, `resolve r1 e1 true "ok"`, `{"approved":true,"resolved":true}`, false},
 		{"runs_list_pending_escalations", `{"run_id":"r1"}`, "pending r1", `"tool_name":"shell"`, false},
+		{"runs_list_artifacts", `{"run_id":"r1"}`, "artifacts r1 1h0m0s", `"url":"https://s3.test/a"`, false},
+		{"runs_list_artifacts", `{"run_id":"r1","expires_in":5}`, "artifacts r1 1m0s", `"expires_in":60`, false},
+		{"runs_list_artifacts", `{"run_id":"r1","expires_in":999999}`, "artifacts r1 24h0m0s", `"expires_in":86400`, false},
 		{"runs_continue_run", `{"run_id":"r1","additional_iterations":5,"additional_budget_usd":"1.50"}`, "continue r1 5 0 0 true", `"accepted":true`, false},
 		{"runs_get_events", `{"run_id":"r1"}`, "events r1 50 0 false", `"total":1`, false},
 		{"runs_get_events", `{"run_id":"r1","limit":5,"offset":2,"event_type":"tool.call"}`, "events r1 5 2 true", `"workflow.started"`, false},

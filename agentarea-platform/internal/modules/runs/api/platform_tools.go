@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 )
@@ -67,6 +68,27 @@ type RunEventsPage struct {
 	Events []any `json:"events"`
 }
 
+// RunArtifacts is runs_list_artifacts' output: each artifact the run
+// published, signed for download without an AgentArea token, and the page
+// that shows them.
+type RunArtifacts struct {
+	RunID     string        `json:"run_id"`
+	WebURL    string        `json:"web_url"`
+	Artifacts []RunArtifact `json:"artifacts"`
+}
+
+// RunArtifact is one published artifact; URL expires after ExpiresIn seconds.
+type RunArtifact struct {
+	ID          string  `json:"id"`
+	Path        string  `json:"path"`
+	Name        string  `json:"name"`
+	Size        int64   `json:"size"`
+	ContentType *string `json:"content_type"`
+	SHA256      *string `json:"sha256"`
+	URL         string  `json:"url"`
+	ExpiresIn   int     `json:"expires_in"`
+}
+
 // PlatformRuns is what the platform runs toolset calls (tools/runs_toolset.py).
 // Acting on an existing run (cancel through continue_run) needs the run's
 // starter or a workspace admin; an escalation's named approvers may decide it.
@@ -87,6 +109,7 @@ type PlatformRuns interface {
 	// ContinueRun answers a grant the run refused as {"accepted": false, "reason": ...}.
 	ContinueRun(ctx context.Context, c authn.Caller, runID string, g RunGrant) (ContinueExecutionResult, error)
 	Events(ctx context.Context, c authn.Caller, runID string, limit, offset int, eventType *string) (RunEventsPage, error)
+	Artifacts(ctx context.Context, c authn.Caller, runID string, ttl time.Duration) (RunArtifacts, error)
 }
 
 // InboxItem is one run of inbox_list.

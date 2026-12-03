@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -172,6 +173,20 @@ func runsTools(r runsapi.PlatformRuns) map[string]toolDef {
 			return r.ContinueRun(ctx, c, in.RunID, runsapi.RunGrant{
 				Iterations: in.AdditionalIters, Tokens: in.AdditionalTokens, ToolCalls: in.AdditionalToolCalls, BudgetUSD: in.AdditionalBudgetUSD,
 			})
+		}},
+		"list_artifacts": {title: "List run artifacts", effect: effectRead, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+			in, err := decodeArgs[struct {
+				RunID     string `json:"run_id"`
+				ExpiresIn *int   `json:"expires_in"`
+			}](args)
+			if err != nil {
+				return nil, err
+			}
+			expires := defaultURLExpiresIn
+			if in.ExpiresIn != nil {
+				expires = max(minURLExpiresIn, min(*in.ExpiresIn, maxURLExpiresIn))
+			}
+			return r.Artifacts(ctx, c, in.RunID, time.Duration(expires)*time.Second)
 		}},
 		"get_events": {title: "Get run events", effect: effectRead, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
