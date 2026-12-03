@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import EmptyState from "@/components/EmptyState/EmptyState";
+import FolderScene from "@/components/illustrations/FolderScene";
 import { TableSkeleton } from "@/components/Skeleton";
 import Table, { type Column } from "@/components/Table/Table";
 import { Button } from "@/components/ui/button";
@@ -234,6 +235,10 @@ export function FolderTable({
       ) : (
         <EmptyState
           icons={[FolderOpen]}
+          // An empty folder shows it filling; a search that found nothing
+          // keeps the plain icon, like every other "no matches".
+          visual={search ? undefined : <FolderScene />}
+          visualSize="sm"
           title={search ? t("noResults") : t("emptyFolder")}
           description={
             search ? t("trySearch") : (emptyMessage ?? t("emptyDescription"))

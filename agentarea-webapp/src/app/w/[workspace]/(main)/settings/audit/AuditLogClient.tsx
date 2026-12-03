@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
+import AuditScene from "@/components/illustrations/AuditScene";
 import LoadMoreSentinel from "@/components/LoadMoreSentinel";
 import Table from "@/components/Table/Table";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
@@ -235,6 +236,8 @@ export default function AuditLogClient({
       {events.length === 0 ? (
         <EmptyState
           title={filtered ? t("noMatches") : t("noEvents")}
+          description={filtered ? undefined : t("noEventsDescription")}
+          visual={filtered ? undefined : <AuditScene />}
           iconsType="audit"
         />
       ) : (

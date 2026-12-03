@@ -1,8 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CircleAlert, CircleCheck, Inbox } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
+import InboxDetailScene from "@/components/illustrations/InboxDetailScene";
 
 interface InboxDetailEmptyProps {
   pendingCount: number;
@@ -11,8 +11,8 @@ interface InboxDetailEmptyProps {
 
 /**
  * The reading pane with nothing selected. Quiet like Linear's — no card, no
- * border — but built from our EmptyState tiles, echoing the filter icons above
- * the list, and it offers the one useful next step: the next approval.
+ * border — with a scene of a row opening here to be answered, and it offers
+ * the one useful next step: the next approval.
  */
 export function InboxDetailEmpty({
   pendingCount,
@@ -24,8 +24,7 @@ export function InboxDetailEmpty({
   return (
     <div className="flex h-full w-full items-center justify-center px-6">
       <EmptyState
-        icons={[CircleAlert, Inbox, CircleCheck]}
-        accentClassName="text-primary"
+        visual={<InboxDetailScene />}
         title={t("title")}
         description={
           hasPending ? t("pending", { count: pendingCount }) : t("clear")

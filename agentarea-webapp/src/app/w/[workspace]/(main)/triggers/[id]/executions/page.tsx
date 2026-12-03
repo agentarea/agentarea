@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import EmptyState from "@/components/EmptyState";
 import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
+import AutomationScene from "@/components/illustrations/AutomationScene";
 import { getPricingCurrency } from "@/lib/api-dashboard";
 import ExecutionsInfiniteList from "./ExecutionsInfiniteList";
 import { loadExecutionsPage } from "./executionsPage";
@@ -40,7 +41,9 @@ export default async function TriggerExecutionsPage({ params }: Props) {
         <EmptyState
           title={t("noExecutions")}
           description={t("noExecutionsDescription")}
-          iconsType="triggers"
+          // A tab inside the trigger, not a page of its own: a smaller picture.
+          visual={<AutomationScene />}
+          visualSize="md"
         />
       </div>
     );

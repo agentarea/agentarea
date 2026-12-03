@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Search, User, Users } from "lucide-react";
+import { Search, User } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
+import MembersScene from "@/components/illustrations/MembersScene";
 import Table, { type Column } from "@/components/Table/Table";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import { Badge } from "@/components/ui/badge";
@@ -125,7 +126,7 @@ export function MembersTable({
       />
     ) : (
       <EmptyState
-        icons={[Users]}
+        visual={<MembersScene />}
         title={t("noMembersTitle")}
         description={t("noMembersDescription")}
         action={

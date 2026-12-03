@@ -4,6 +4,15 @@ import Link from "@/components/WorkspaceLink";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+export type EmptyStateVisualSize = "sm" | "md" | "lg";
+
+const VISUAL_WIDTH: Record<EmptyStateVisualSize, string> = {
+  sm: "max-w-[320px]",
+  md: "max-w-[420px]",
+  // The scene's own cap.
+  lg: "max-w-[540px]",
+};
+
 /** One concrete route out of an empty page: what you can do, not what is missing. */
 export type EmptyStateHint = {
   text: string;
@@ -17,6 +26,11 @@ interface EmptyStateProps {
   icons?: LucideIcon[];
   /** A picture of what the page holds once filled, in place of the icons. */
   visual?: React.ReactNode;
+  /**
+   * How wide the picture may grow: "lg" for a page of its own, "md" for a
+   * tab inside an entity, "sm" for a panel or a pane beside a list.
+   */
+  visualSize?: EmptyStateVisualSize;
   action?: {
     label: string;
     onClick: () => void;
@@ -57,6 +71,7 @@ export function EmptyState({
   hints,
   icons = [],
   visual,
+  visualSize = "lg",
   action,
   className,
   additionAction,
@@ -73,7 +88,9 @@ export function EmptyState({
     >
       <div className="isolate flex justify-center">
         {visual ? (
-          visual
+          <div className={cn("flex w-full justify-center", VISUAL_WIDTH[visualSize])}>
+            {visual}
+          </div>
         ) : icons.length === 3 ? (
           <>
             <IconTile

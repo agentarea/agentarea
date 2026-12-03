@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import type { ProviderSpecWithModelsResponse } from "@/api/client/types.gen";
 import EmptyState from "@/components/EmptyState/EmptyState";
+import ModelsScene from "@/components/illustrations/ModelsScene";
 import { listProviderSpecsWithModels } from "@/lib/api";
 import { readUiPrefs } from "@/lib/ui-prefs-server";
 import { getViewerCapabilities } from "@/lib/workspace-context";
@@ -114,6 +115,7 @@ async function ProviderSpecsContent({
             ? tProviders("loadFailedDescription")
             : tProviders("emptyDescription")
         }
+        visual={loadFailed ? undefined : <ModelsScene />}
         iconsType="llm"
         action={
           canAdminister

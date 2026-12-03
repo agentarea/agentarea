@@ -4,14 +4,15 @@ import { useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link2, Loader2, Mail, Search, Unlink } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
+import MembersScene from "@/components/illustrations/MembersScene";
 import Table, { type Column } from "@/components/Table/Table";
 import { TableRowAction } from "@/components/Table/TableRowAction";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { StatusIndicator } from "@/components/ui/status-indicator";
-import type { StatusKind } from "@/lib/status";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import type { WorkspaceInvitation } from "@/lib/api";
 import { formatApiError } from "@/lib/api-errors";
+import type { StatusKind } from "@/lib/status";
 import { formatDate } from "@/utils/dateUtils";
 import { revokeInvitationAction } from "../actions";
 import { getInvitationStatus, type InvitationStatusKey } from "./membersShared";
@@ -143,7 +144,7 @@ export function InvitationsTable({
       />
     ) : (
       <EmptyState
-        icons={[Link2]}
+        visual={<MembersScene />}
         title={t("noInvitationsTitle")}
         description={t("noInvitationsDescription")}
         action={{ label: t("invitePeople"), onClick: onInvite }}

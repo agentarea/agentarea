@@ -3,13 +3,10 @@
 import type { MouseEventHandler } from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { Check, X } from "lucide-react";
-import { InboxEmptyState } from "@/app/w/[workspace]/(main)/inbox/components/InboxEmptyState";
 import {
   formatRelative,
   inboxRowPreview,
   isPending,
-  type FilterValue,
-  type InboxCounts,
   type InboxTask,
 } from "@/app/w/[workspace]/(main)/inbox/components/inboxShared";
 import { AgentAvatar } from "@/components/AgentAvatar";
@@ -20,8 +17,6 @@ import { cn } from "@/lib/utils";
 
 interface InboxTaskListProps {
   visible: InboxTask[];
-  filter: FilterValue;
-  counts: InboxCounts;
   selectedId: string | null;
   checked: Set<string>;
   anyChecked: boolean;
@@ -33,8 +28,6 @@ interface InboxTaskListProps {
 
 export function InboxTaskList({
   visible,
-  filter,
-  counts,
   selectedId,
   checked,
   anyChecked,
@@ -46,10 +39,6 @@ export function InboxTaskList({
   const t = useTranslations("InboxPage");
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
-
-  if (visible.length === 0) {
-    return <InboxEmptyState filter={filter} counts={counts} />;
-  }
 
   return (
     <>

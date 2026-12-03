@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import EmptyState from "@/components/EmptyState";
+import SecretsScene from "@/components/illustrations/SecretsScene";
 import { useViewerCapabilities } from "@/components/ViewerCapabilities";
 import { CreateSecretDialog } from "./CreateSecretDialog";
 
@@ -21,7 +22,7 @@ export function SecretsEmptyState() {
       <EmptyState
         title={t("title")}
         description={t("description")}
-        iconsType="mcp"
+        visual={<SecretsScene />}
         action={
           canAdminister
             ? { label: t("action"), onClick: () => setOpen(true) }
@@ -29,7 +30,11 @@ export function SecretsEmptyState() {
         }
         hints={
           canAdminister
-            ? undefined
+            ? [
+                { text: t("hints.provider"), href: "/models" },
+                { text: t("hints.connection"), href: "/connections" },
+                { text: t("hints.readOnce") },
+              ]
             : [
                 { text: tAdmin("hints.createSecret") },
                 { text: tAdmin("membersLink"), href: "/members" },

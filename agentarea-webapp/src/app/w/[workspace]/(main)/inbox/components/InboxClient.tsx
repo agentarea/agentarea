@@ -124,6 +124,12 @@ export function InboxClient({
     );
   }, [items, filter, effectiveStatus]);
 
+  // Nothing to list: no split at all, the empty state takes the whole page.
+  // A failed decisions load is not empty — its retry shows in the list.
+  const listEmpty = showingDecisions
+    ? !decisionsError && decisions.length === 0
+    : visible.length === 0 && !showingToolCalls;
+
   const selected =
     visible.find((task) => String(task.id) === selectedId) ?? null;
   // Keep the reading surface in sync with an optimistic resolve so the action
@@ -325,6 +331,16 @@ export function InboxClient({
     >
       {error ? (
         <RetryEmptyState title={t("loadFailed")} description={error} />
+      ) : listEmpty ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {resolveError && (
+            <FormError className="m-3 mb-0">{resolveError}</FormError>
+          )}
+          {toolCallsError && (
+            <FormError className="m-3 mb-0">{toolCallsError}</FormError>
+          )}
+          <InboxEmptyState filter={filter} counts={counts} />
+        </div>
       ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <Sheet
@@ -372,18 +388,15 @@ export function InboxClient({
                 <InboxDecisionList
                   decisions={decisions}
                   error={decisionsError}
-                  empty={<InboxEmptyState filter="decided" counts={counts} />}
                 />
               ) : (
                 <>
                   {showingToolCalls && (
                     <InboxToolCallList approvals={toolCalls} />
                   )}
-                  {(visible.length > 0 || !showingToolCalls) && (
+                  {visible.length > 0 && (
                     <InboxTaskList
                       visible={visible}
-                      filter={filter}
-                      counts={counts}
                       selectedId={selectedId}
                       checked={checked}
                       anyChecked={anyChecked}

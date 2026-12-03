@@ -50,7 +50,7 @@ export default function FeedEmptyState({
       <EmptyState
         title={t("emptyTitle")}
         description={tFeed("empty")}
-        icons={ICONS}
+        visual={<EventsScene />}
       />
     );
   }
@@ -71,8 +71,10 @@ export default function FeedEmptyState({
       <EmptyState
         title={t("onlyPlatformTitle")}
         description={t("onlyPlatform")}
-        icons={ICONS}
+        visual={<EventsScene />}
         action={showPlatform}
+        // Nothing from outside yet: a stream is where an outside source plugs in.
+        additionAction={{ label: t("emptyAction"), href: "/events/streams" }}
       />
     );
   }

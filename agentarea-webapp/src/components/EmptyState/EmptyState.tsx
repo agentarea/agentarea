@@ -32,6 +32,7 @@ import {
 import {
   EmptyState as EmptyStateComponent,
   type EmptyStateHint,
+  type EmptyStateVisualSize,
 } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,8 @@ type EmptyStateProps = {
   icons?: LucideIcon[];
   /** A picture of what the page holds once filled, in place of the icons. */
   visual?: ReactNode;
+  /** How wide `visual` may grow: page ("lg"), tab ("md") or panel ("sm"). */
+  visualSize?: EmptyStateVisualSize;
   iconsType?:
     | "404"
     | "agent"
@@ -79,6 +82,7 @@ export default function EmptyState({
   additionAction,
   icons,
   visual,
+  visualSize,
   iconsType,
   className,
   accentClassName,
@@ -129,6 +133,7 @@ export default function EmptyState({
         hints={hints}
         icons={resolvedIcons}
         visual={visual}
+        visualSize={visualSize}
         accentClassName={accentClassName}
         action={
           action

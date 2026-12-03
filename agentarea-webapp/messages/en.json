@@ -1750,6 +1750,7 @@
     "expectedWhen": "When",
     "expectedEmptyTitle": "Nothing expected",
     "expectedEmptyDescription": "Enabled schedules and tasks booked for later show up here.",
+    "expectedEmptyAction": "Set up a schedule",
     "expectedLoadFailed": "Could not load what is expected",
     "savedTitle": "Saved tasks",
     "savedName": "Task",
@@ -1812,6 +1813,8 @@
       "metrics": "Metrics"
     },
     "startTaskAction": "Choose an agent",
+    "agentStartTaskAction": "Give it a task",
+    "agentNoTasksHintTrigger": "A trigger can start it on a schedule or an event",
     "controls": {
       "pause": "Pause",
       "resume": "Resume",
@@ -2556,7 +2559,7 @@
       "successRate": "Success Rate",
       "avgExecutionTime": "Avg Execution Time",
       "noExecutions": "No executions yet",
-      "noExecutionsDescription": "This trigger hasn't been executed yet.",
+      "noExecutionsDescription": "Each run lands here: when it fired, what the agent did, and what it cost.",
       "runNow": "Run now",
       "runSkipped": "The trigger's conditions rejected this run.",
       "executionSource": "Source",
@@ -2952,6 +2955,7 @@
       "processors": "Processors",
       "noSources": "No sources yet",
       "noProcessors": "No processors read this stream",
+      "noProcessorsDescription": "A processor is code an agent wrote to turn this stream's events into events on other streams.",
       "deliveries": {
         "webhook": "Webhook",
         "poll": "Polling",
@@ -3071,7 +3075,12 @@
       "retry": "Try again",
       "emptyTitle": "Your network starts with an agent",
       "emptyDescription": "Add an agent, trigger or connection. Configured relationships will appear here.",
-      "emptyAction": "Create an agent"
+      "emptyAction": "Create an agent",
+      "emptyHints": {
+        "connection": "Connect an MCP or API to give an agent tools",
+        "trigger": "Add a trigger to start it on an event or schedule",
+        "policies": "Policies decide which links are allowed"
+      }
     },
     "people": {
       "title": "Members",
@@ -3405,6 +3414,7 @@
     "title": "Audit Log",
     "description": "Track who did what, when, and from where across your workspace",
     "noEvents": "No audit events found.",
+    "noEventsDescription": "Every change lands here with who made it and when — a person, an agent or an API key.",
     "table": {
       "action": "Action",
       "resource": "Resource",
@@ -3570,6 +3580,7 @@
     "untitledTask": "Untitled task",
     "noTasks": "No tasks yet.",
     "noTasksHint": "Start a task or set up a trigger and it shows up here.",
+    "noTasksAction": "Choose an agent",
     "schedule": "Schedule",
     "nothingScheduled": "Nothing scheduled — add a trigger",
     "throughoutTheDay": "All day:",
@@ -3715,7 +3726,12 @@
     "loadFailed": "Failed to load secrets",
     "empty": {
       "title": "No secrets yet",
-      "description": "Nothing here holds a credential. Create a secret to reuse it across LLM providers and API connections, instead of pasting the same key into each one.",
+      "description": "A secret is a key stored encrypted and filled in wherever it's needed. Replace it once and every place picks up the new value.",
+      "hints": {
+        "provider": "Use it for an LLM provider",
+        "connection": "Or for an MCP or API connection",
+        "readOnce": "Its value can't be read back — only replaced"
+      },
       "action": "Create secret"
     },
     "newSecret": "New secret",
@@ -3820,27 +3836,32 @@
     "emptyList": {
       "all": {
         "title": "Nothing waits on you",
-        "description": "When an agent needs an approval, asks a question, or is blocked on something only you can supply, it lands here. Finished and failed runs stay in task history."
+        "description": "Agents come here when they need a person — to approve, answer, or unblock them."
+      },
+      "hints": {
+        "approve": "Approve an action a policy guards",
+        "answer": "Answer a question an agent asked",
+        "unblock": "Give an agent what only you can supply"
       },
       "pending": {
         "title": "Approval queue is clear",
-        "description": "No agent is waiting on a human decision right now. New escalations will land here before they can continue."
+        "description": "No agent is waiting on your decision. Policies decide which tools ask first."
       },
       "input": {
         "title": "No agent is waiting for input",
-        "description": "When an agent stops to ask a question, it will appear here until someone answers it."
+        "description": "When an agent stops to ask a question, it waits here until someone answers."
       },
       "blocked": {
         "title": "No agent is blocked",
-        "description": "When an agent stops on a prerequisite only you can supply, it appears here. Reply in the task to give it what it needs."
+        "description": "When an agent needs something only you can supply, the task waits here. Reply in it to unblock it."
       },
-      "viewAll": "View all",
-      "taskHistory": "Open task history",
-      "triggers": "Check triggers",
       "decided": {
         "title": "No decisions yet",
-        "description": "Approved and rejected calls will be listed here with who decided and when."
-      }
+        "description": "Approved and rejected calls are listed here with who decided and when."
+      },
+      "viewAll": "View all",
+      "taskHistory": "Task history",
+      "setupApprovals": "Set up approvals"
     },
     "detailEmpty": {
       "title": "Select a task",
@@ -3946,7 +3967,12 @@
     "newRule": "New rule",
     "empty": {
       "title": "No policies yet — agents run unrestricted",
-      "description": "A policy governs what agents may do: which tools they call, what they spend, what needs approval."
+      "description": "A policy governs what agents may do: which tools they call, what they spend, what needs approval.",
+      "hints": {
+        "allow": "Allow only the tools agents need",
+        "cap": "Cap what they can spend",
+        "approval": "Make risky calls wait for your approval"
+      }
     },
     "editor": {
       "loadFailedTitle": "Couldn't load policy",

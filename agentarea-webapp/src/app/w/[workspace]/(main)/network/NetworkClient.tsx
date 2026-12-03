@@ -7,6 +7,7 @@ import { Check, Network, Users } from "lucide-react";
 import DisplayMenu from "@/components/DisplayMenu";
 import EmptyState from "@/components/EmptyState";
 import HeaderTabs from "@/components/HeaderTabs";
+import NetworkScene from "@/components/illustrations/NetworkScene";
 import NoticeBanner from "@/components/NoticeBanner";
 import SearchInput from "@/components/SearchInput";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
@@ -17,7 +18,6 @@ import { MenuRow, MenuSectionLabel } from "@/components/ui/menu-row";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { ToolbarButton } from "@/components/ui/toolbar";
-import { ENTITY_ICONS } from "@/lib/entity-icons";
 import {
   getNetworkPeopleAccessAction,
   previewNetworkPolicyAction,
@@ -157,24 +157,35 @@ export default function NetworkClient() {
     return <NetworkGraphSkeleton />;
   }
 
+  // The page drops ContentBlock's padding so the graph runs edge to edge; an
+  // empty or failed page puts it back, so its card sits like every other one.
   if (error && !topology) {
     return (
-      <EmptyState
-        title={t("loadError")}
-        icons={[Network]}
-        action={{ label: t("retry"), onClick: fetchTopology }}
-      />
+      <div className="px-4 py-5">
+        <EmptyState
+          title={t("loadError")}
+          icons={[Network]}
+          action={{ label: t("retry"), onClick: fetchTopology }}
+        />
+      </div>
     );
   }
 
   if (!topology || topology.nodes.length === 0) {
     return (
-      <EmptyState
-        title={t("emptyTitle")}
-        description={t("emptyDescription")}
-        icons={[ENTITY_ICONS.agent, ENTITY_ICONS.mcp, ENTITY_ICONS.trigger]}
-        action={{ label: t("emptyAction"), href: "/agents" }}
-      />
+      <div className="px-4 py-5">
+        <EmptyState
+          title={t("emptyTitle")}
+          description={t("emptyDescription")}
+          visual={<NetworkScene />}
+          hints={[
+            { text: t("emptyHints.connection"), href: "/connections" },
+            { text: t("emptyHints.trigger"), href: "/triggers" },
+            { text: t("emptyHints.policies"), href: "/policies" },
+          ]}
+          action={{ label: t("emptyAction"), href: "/agents" }}
+        />
+      </div>
     );
   }
 

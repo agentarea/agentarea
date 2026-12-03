@@ -35,6 +35,7 @@ import EmptyState from "@/components/EmptyState";
 import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
 import HeaderTabs from "@/components/HeaderTabs";
+import RegistriesScene from "@/components/illustrations/RegistriesScene";
 import LoadMoreSentinel from "@/components/LoadMoreSentinel";
 import { RegistryBadge } from "@/components/RegistryBadge";
 import Table, { type Column } from "@/components/Table/Table";
@@ -816,6 +817,8 @@ export default function CatalogGallery({
                       : "empty.nothingDescription"
                   )}
                   icons={hasFilters ? [Telescope, Compass, Search] : undefined}
+                  // Nothing in the catalog at all: sources are what fill it.
+                  visual={hasFilters ? undefined : <RegistriesScene />}
                   // Failing to find something is the one moment where the way
                   // out of the catalog is worth showing. "Clear filters" on its
                   // own assumed the answer was always in here and you had

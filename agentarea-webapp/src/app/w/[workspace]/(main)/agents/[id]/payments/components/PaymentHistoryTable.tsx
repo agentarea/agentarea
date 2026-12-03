@@ -2,7 +2,6 @@
 
 import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
-import type { PaymentRecordResponse } from "@/api/client/types.gen";
 import {
   Check,
   ChevronLeft,
@@ -10,7 +9,9 @@ import {
   Copy,
   ExternalLink,
 } from "lucide-react";
+import type { PaymentRecordResponse } from "@/api/client/types.gen";
 import EmptyState from "@/components/EmptyState";
+import PaymentsScene from "@/components/illustrations/PaymentsScene";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import Table from "@/components/Table/Table";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
@@ -114,7 +115,9 @@ export function PaymentHistoryTable({ agentId }: PaymentHistoryTableProps) {
       <EmptyState
         title={t("noPayments")}
         description={t("noPaymentsDescription")}
-        iconsType="payments"
+        // A tab inside the agent, not a page of its own: a smaller picture.
+        visual={<PaymentsScene />}
+        visualSize="md"
         action={{ label: t("fundWallet"), href: `/agents/${agentId}/wallet` }}
       />
     );
@@ -174,7 +177,11 @@ export function PaymentHistoryTable({ agentId }: PaymentHistoryTableProps) {
       accessor: "tx_hash",
       render: (value: string, item: PaymentRecordResponse) => {
         const explorerUrl = value
-          ? getExplorerUrl(item.protocol, value, item.protocol_metadata ?? undefined)
+          ? getExplorerUrl(
+              item.protocol,
+              value,
+              item.protocol_metadata ?? undefined
+            )
           : null;
         return explorerUrl ? (
           <div className="flex items-center">
@@ -216,18 +223,7 @@ export function PaymentHistoryTable({ agentId }: PaymentHistoryTableProps) {
   return (
     <div className="space-y-4">
       {/* Table */}
-      {payments.length === 0 && !loading ? (
-        <div className="py-12">
-          <EmptyState
-            title={t("noPayments")}
-            description={t("noPaymentsDescription")}
-            iconsType="payments"
-            action={{ label: t("fundWallet"), href: `/agents/${agentId}/wallet` }}
-          />
-        </div>
-      ) : (
-        <Table data={payments} columns={columns} />
-      )}
+      <Table data={payments} columns={columns} />
 
       {/* Pagination */}
       {totalPages > 1 && (

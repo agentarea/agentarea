@@ -1,10 +1,12 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
+import TasksList from "@/app/w/[workspace]/(main)/tasks/components/TasksList";
+import TasksSkeleton from "@/app/w/[workspace]/(main)/tasks/components/TasksSkeleton";
 import EmptyState from "@/components/EmptyState";
 import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
-import TasksList from "@/app/w/[workspace]/(main)/tasks/components/TasksList";
+import TasksScene from "@/components/illustrations/TasksScene";
 import {
   getAgent,
   listAgentTasks,
@@ -15,7 +17,6 @@ import {
 } from "@/lib/api";
 import type { SourceType } from "@/lib/sourceTypes";
 import { getTaskSource } from "@/lib/taskSource";
-import TasksSkeleton from "@/app/w/[workspace]/(main)/tasks/components/TasksSkeleton";
 
 export const metadata: Metadata = {
   title: "Agent Tasks",
@@ -70,8 +71,17 @@ async function AgentTasksData({ agentId }: { agentId: string }) {
       <EmptyState
         title={t("noTasks")}
         description={t("noTasksDescription")}
-        iconsType="tasks"
-        action={{ label: t("startTaskAction"), href: `/agents/${agentId}/new-task` }}
+        // A tab inside the agent, not a page of its own: a smaller picture.
+        visual={<TasksScene />}
+        visualSize="md"
+        hints={[
+          { text: t("agentNoTasksHintTrigger"), href: "/triggers" },
+          { text: t("noTasksHintElsewhere") },
+        ]}
+        action={{
+          label: t("agentStartTaskAction"),
+          href: `/agents/${agentId}/new-task`,
+        }}
       />
     );
   }
