@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -465,5 +466,38 @@ func TestValidateSecretsRefusesPublished(t *testing.T) {
 	}
 	if err := ValidateSecrets(Manager{ControlSecret: "agentarea-dev-sandbox-control-secret-change-me"}); err == nil {
 		t.Fatal("published control secret accepted")
+	}
+}
+
+func TestListingLiveFilesDoesNotStartASandbox(t *testing.T) {
+	var ensure []string
+	live := true
+	m := &manager{handler: func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/sandbox/files" {
+			return false
+		}
+		ensure = append(ensure, r.URL.Query().Get("ensure"))
+		if !live {
+			w.WriteHeader(http.StatusGone)
+			return true
+		}
+		_, _ = io.WriteString(w, `{"paths":["outputs/a.json"]}`)
+		return true
+	}}
+	f, _ := runtimeFixture(t, m)
+	ctx := context.Background()
+	paths, ok, err := f.svc.Runtime().ListLiveFiles(ctx, wsID, taskID, "outputs/")
+	if err != nil || !ok || len(paths) != 1 || paths[0] != "outputs/a.json" {
+		t.Fatalf("live = %v %v %v", paths, ok, err)
+	}
+	live = false
+	if paths, ok, err = f.svc.Runtime().ListLiveFiles(ctx, wsID, taskID, "outputs/"); err != nil || ok || paths != nil {
+		t.Fatalf("no sandbox = %v %v %v", paths, ok, err)
+	}
+	if _, err = f.svc.Runtime().ListFiles(ctx, wsID, taskID, "outputs/"); err == nil {
+		t.Fatal("ListFiles of a task whose sandbox is gone must fail")
+	}
+	if want := []string{"false", "false", ""}; !slices.Equal(ensure, want) {
+		t.Fatalf("ensure = %q, want %q", ensure, want)
 	}
 }

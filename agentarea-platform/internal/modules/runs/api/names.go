@@ -20,6 +20,8 @@ const (
 	ActivityUpdateGovernanceSnapshot  = "update_task_governance_snapshot_activity"
 	ActivityCreateDelegationTask      = "create_delegation_task_activity"
 	ActivityContinueDelegationTask    = "continue_delegation_task_activity"
+	ActivityHandOverFiles             = "hand_over_files_activity"
+	ActivityDeliverFiles              = "deliver_files_activity"
 	ActivityDelegatedTaskSpend        = "delegated_task_spend_activity"
 	ActivityCallLLM                   = "call_llm_activity"
 	ActivityCompactMessages           = "compact_messages_activity"

@@ -1,0 +1,178 @@
+package service
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+
+	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
+)
+
+// sandboxes is a live sandbox per task: a task with no entry has none.
+type sandboxes struct {
+	sandboxapi.Runtime
+	tasks map[string]map[string]string
+}
+
+func (s *sandboxes) ListLiveFiles(_ context.Context, _, taskID, prefix string) ([]string, bool, error) {
+	files, live := s.tasks[taskID]
+	if !live {
+		return nil, false, nil
+	}
+	var out []string
+	for f := range files {
+		if strings.HasPrefix(f, prefix) {
+			out = append(out, f)
+		}
+	}
+	slices.Sort(out)
+	return out, true, nil
+}
+
+func (s *sandboxes) ListFiles(ctx context.Context, ws, taskID, prefix string) ([]string, error) {
+	if s.tasks[taskID] == nil {
+		s.tasks[taskID] = map[string]string{}
+	}
+	out, _, err := s.ListLiveFiles(ctx, ws, taskID, prefix)
+	return out, err
+}
+
+func (s *sandboxes) ReadFile(_ context.Context, _, taskID, path string) ([]byte, string, error) {
+	data, ok := s.tasks[taskID][path]
+	if !ok {
+		return nil, "", sandboxapi.ErrFileNotFound
+	}
+	return []byte(data), "", nil
+}
+
+func (s *sandboxes) PutFile(_ context.Context, _, taskID, path string, data []byte) (sandboxapi.StoredFile, error) {
+	if s.tasks[taskID] == nil {
+		s.tasks[taskID] = map[string]string{}
+	}
+	s.tasks[taskID][path] = string(data)
+	return sandboxapi.StoredFile{Path: path, Size: int64(len(data))}, nil
+}
+
+type imports struct {
+	sandboxapi.TaskWorkspace
+	done []string
+}
+
+func (w *imports) ImportPrefix(_ context.Context, _, taskID, source, target string, _ sandboxapi.WriteOptions) error {
+	w.done = append(w.done, taskID+": "+source+" -> "+target)
+	return nil
+}
+
+func TestASubtaskIsHandedItsParentsInputsAndOutputsOnly(t *testing.T) {
+	rt := &sandboxes{tasks: map[string]map[string]string{"parent": {
+		"inputs/files/plan.pdf":   "plan",
+		"inputs/skills/smeta/x":   "skill",
+		"inputs/tool-outputs/o1":  "tool output",
+		"inputs/attachments/a.md": "attachment",
+		"outputs/estimate.json":   "v1",
+		"work/catalog.json":       "the parent's own",
+	}}}
+	ws := &imports{}
+	s := New(Deps{Workspace: ws, Runtime: rt, Log: quiet()})
+
+	base, err := s.HandOverFiles(context.Background(), testPrincipal(), "parent", "child")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"inputs/files/plan.pdf": "plan", "outputs/estimate.json": "v1"}
+	if got := rt.tasks["child"]; len(got) != len(want) || got["inputs/files/plan.pdf"] != "plan" || got["outputs/estimate.json"] != "v1" {
+		t.Fatalf("child has %v, want %v", got, want)
+	}
+	if len(base) != 1 || base["outputs/estimate.json"] != digest([]byte("v1")) {
+		t.Fatalf("base %v", base)
+	}
+	if want := []string{"child: tasks/parent/files/inputs/attachments -> inputs/attachments"}; !slices.Equal(ws.done, want) {
+		t.Fatalf("imports %v, want %v", ws.done, want)
+	}
+}
+
+func TestAParentWithNoSandboxHandsOverOnlyItsAttachments(t *testing.T) {
+	rt := &sandboxes{tasks: map[string]map[string]string{}}
+	s := New(Deps{Workspace: &imports{}, Runtime: rt, Log: quiet()})
+	base, err := s.HandOverFiles(context.Background(), testPrincipal(), "parent", "child")
+	if err != nil || len(base) != 0 || rt.tasks["child"] != nil {
+		t.Fatalf("base %v, child %v, err %v: a parent without a sandbox must not start one for its child", base, rt.tasks["child"], err)
+	}
+}
+
+func TestSubtasksThatWriteTheSameFileKeepEachOthers(t *testing.T) {
+	rt := &sandboxes{tasks: map[string]map[string]string{
+		"parent":  {"inputs/a.md": "a"},
+		"kitchen": {"outputs/estimate.json": "kitchen", "work/x": "scratch"},
+		"bath":    {"outputs/estimate.json": "bath"},
+		"bedroom": {"outputs/estimate.json": "bedroom"},
+	}}
+	s := New(Deps{Runtime: rt, Log: quiet()})
+	ctx, p := context.Background(), testPrincipal()
+
+	var got [][]DeliveredFile
+	for _, child := range []string{"kitchen", "bath", "bedroom"} {
+		files, err := s.DeliverFiles(ctx, p, child, "parent", map[string]string{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, files)
+	}
+	want := [][]DeliveredFile{
+		{{Path: "outputs/estimate.json"}},
+		{{Path: "outputs/estimate (2).json", Wanted: "outputs/estimate.json"}},
+		{{Path: "outputs/estimate (3).json", Wanted: "outputs/estimate.json"}},
+	}
+	for i := range want {
+		if !slices.Equal(got[i], want[i]) {
+			t.Fatalf("delivery %d: %v, want %v", i, got[i], want[i])
+		}
+	}
+	for path, want := range map[string]string{"outputs/estimate.json": "kitchen", "outputs/estimate (2).json": "bath", "outputs/estimate (3).json": "bedroom"} {
+		if rt.tasks["parent"][path] != want {
+			t.Fatalf("parent %s = %q, want %q", path, rt.tasks["parent"][path], want)
+		}
+	}
+	if _, leaked := rt.tasks["parent"]["work/x"]; leaked {
+		t.Fatal("a subtask's scratch reached its parent")
+	}
+}
+
+func TestASubtaskEditsItsParentsFileInPlace(t *testing.T) {
+	base := map[string]string{"outputs/estimate.json": digest([]byte("v1")), "outputs/notes.md": digest([]byte("n"))}
+	rt := &sandboxes{tasks: map[string]map[string]string{
+		"parent": {"outputs/estimate.json": "v1", "outputs/notes.md": "n"},
+		"child":  {"outputs/estimate.json": "v2", "outputs/notes.md": "n"},
+	}}
+	s := New(Deps{Runtime: rt, Log: quiet()})
+	files, err := s.DeliverFiles(context.Background(), testPrincipal(), "child", "parent", base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []DeliveredFile{{Path: "outputs/estimate.json"}}; !slices.Equal(files, want) {
+		t.Fatalf("delivered %v, want %v: an untouched file is not delivered", files, want)
+	}
+	if rt.tasks["parent"]["outputs/estimate.json"] != "v2" {
+		t.Fatalf("parent has %q, want the edit", rt.tasks["parent"]["outputs/estimate.json"])
+	}
+}
+
+func TestAnEditOfAFileASiblingChangedGoesNextToIt(t *testing.T) {
+	base := map[string]string{"outputs/estimate.json": digest([]byte("v1"))}
+	rt := &sandboxes{tasks: map[string]map[string]string{
+		"parent": {"outputs/estimate.json": "the sibling's v2"},
+		"child":  {"outputs/estimate.json": "this one's v2"},
+	}}
+	s := New(Deps{Runtime: rt, Log: quiet()})
+	files, err := s.DeliverFiles(context.Background(), testPrincipal(), "child", "parent", base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []DeliveredFile{{Path: "outputs/estimate (2).json", Wanted: "outputs/estimate.json"}}; !slices.Equal(files, want) {
+		t.Fatalf("delivered %v, want %v", files, want)
+	}
+	if rt.tasks["parent"]["outputs/estimate.json"] != "the sibling's v2" {
+		t.Fatal("the sibling's edit was overwritten")
+	}
+}

@@ -20,6 +20,9 @@ const (
 	// versionDelegateChargesSpend: a delegate that fails or is stopped charges what the
 	// ledger says it spent; before it, the whole share it was given.
 	versionDelegateChargesSpend = "delegate-charges-its-spend"
+	// versionSubtaskOwnFiles: a subtask works on files of its own, handed its parent's at the
+	// start and delivering its outputs/ back at the end; before it, on its parent's.
+	versionSubtaskOwnFiles = "subtask-own-files"
 )
 
 // delegation is one call handed to another agent: a local one runs as a child run, a
@@ -30,16 +33,18 @@ type delegation struct {
 	// continues is the child task a call to a local delegate continues; "" starts a new one.
 	continues string
 	local     *api.Delegate
-	budget  money.Decimal
-	remote  *api.RemoteAgentBinding
-	req     ToolCallRequest
+	budget    money.Decimal
+	remote    *api.RemoteAgentBinding
+	req       ToolCallRequest
 
 	childTaskID string
 	// onRunner: the child runs on its client's runner, whose spend only the ledger knows.
 	onRunner bool
-	res      AgentRunResult
-	answer   RemoteDelegationResult
-	err      error
+	// files is what the child delivered into the run's workspace.
+	files  []DeliveredFile
+	res    AgentRunResult
+	answer RemoteDelegationResult
+	err    error
 	// content is the call's tool message once it settled.
 	content string
 	settled bool
@@ -151,7 +156,7 @@ func (r *agentRun) childOptions(ctx workflow.Context, id string) workflow.Contex
 func (r *agentRun) runDelegation(ctx workflow.Context, d *delegation) {
 	c := d.call
 	if d.local != nil {
-		d.res, d.err = r.runChild(ctx, c, *d.local, d.message, d.continues, d.budget, "delegation-"+r.executionID+"-"+c.ID, &d.childTaskID, &d.onRunner)
+		d.res, d.err = r.runChild(ctx, c, *d.local, d.message, d.continues, d.budget, "delegation-"+r.executionID+"-"+c.ID, &d.childTaskID, &d.onRunner, &d.files)
 		return
 	}
 	req := RemoteDelegationRequest{Call: d.req, Deadline: r.remoteDeadline(ctx)}
@@ -195,6 +200,9 @@ func (r *agentRun) settleLocal(ctx workflow.Context, d *delegation) error {
 		} else {
 			envelope[0].Value = "failed"
 			envelope = append(envelope, domain.KV{Key: "error", Value: firstNonEmpty(res.ErrorMessage, "(Agent failed without details)")})
+		}
+		if len(d.files) > 0 {
+			envelope = append(envelope, domain.KV{Key: "files", Value: deliveredFiles(d.files)})
 		}
 		envelope = append(envelope, domain.KV{Key: "iterations", Value: res.ReasoningIterations}, domain.KV{Key: "cost_usd", Value: floatOf(res.TotalCost)})
 		d.settle(envelope)
@@ -295,7 +303,8 @@ func (r *agentRun) settleRemote(ctx workflow.Context, d *delegation) error {
 	return nil
 }
 
-func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegate, message, continues string, budget money.Decimal, childID string, childTaskID *string, onRunner *bool) (AgentRunResult, error) {
+func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegate, message, continues string, budget money.Decimal, childID string, childTaskID *string, onRunner *bool, files *[]DeliveredFile) (AgentRunResult, error) {
+	own := workflow.GetVersion(ctx, versionSubtaskOwnFiles, workflow.DefaultVersion, 1) == 1
 	var created CreateDelegationTaskResult
 	var resume *RunResume
 	if continues != "" {
@@ -316,7 +325,7 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 		req := CreateDelegationTaskRequest{
 			Principal: r.principal, ParentTaskID: r.taskID, TargetAgentID: target.AgentID, TargetAgentName: target.AgentName,
 			Message: message, ParentPolicy: r.cfg.Policy, RunBudget: &budget, ExecutionID: childID,
-			WorkspaceTaskID: r.filesTask(),
+			WorkspaceTaskID: r.filesTask(), OwnFiles: own,
 		}
 		if err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityCreateDelegationTask, "", 0), api.ActivityCreateDelegationTask, req).Get(ctx, &created); err != nil {
 			return AgentRunResult{}, err
@@ -331,8 +340,22 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 		TaskQuery: message, Policy: created.Policy, Resume: resume,
 		WorkflowMetadata: map[string]any{
 			"source": "agent_delegation", "parent_execution_id": r.executionID,
-			"parent_agent_id": r.principal.AgentID, "parent_task_id": r.taskID, workspaceTaskKey: r.filesTask(),
+			"parent_agent_id": r.principal.AgentID, "parent_task_id": r.taskID,
 		},
+	}
+	// A child on a runner delivers its outputs/ into the parent's files itself.
+	handOver := own && created.RunnerClientID == ""
+	if !handOver {
+		child.WorkflowMetadata[workspaceTaskKey] = r.filesTask()
+	}
+	var base map[string]string
+	if handOver {
+		var h HandOverFilesResult
+		req := HandOverFilesRequest{Principal: r.principal, ParentTaskID: r.filesTask(), ChildTaskID: created.TaskID}
+		if err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityHandOverFiles, "", 0), api.ActivityHandOverFiles, req).Get(ctx, &h); err != nil {
+			return AgentRunResult{}, err
+		}
+		base = h.Base
 	}
 	for _, k := range []string{"end_user_id", "app_metadata"} {
 		if v, ok := r.metadata[k]; ok {
@@ -347,6 +370,13 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 	if err := workflow.ExecuteChildWorkflow(r.childOptions(ctx, childID), api.WorkflowAgentExecution, child).Get(ctx, &res); err != nil {
 		return res, err
 	}
+	if handOver && res.Success {
+		delivered, err := r.deliverFiles(ctx, created.TaskID, base)
+		if err != nil {
+			return res, err
+		}
+		*files = delivered
+	}
 	if *onRunner {
 		var s DelegatedSpendResult
 		req := DelegatedSpendRequest{Principal: r.principal, TaskID: created.TaskID}
@@ -356,6 +386,35 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 		res.TotalCost = s.Spent
 	}
 	return res, nil
+}
+
+// deliverFiles brings what a child changed under outputs/ into the run's files. Children that
+// finish together deliver one at a time, so each sees what the one before it wrote.
+func (r *agentRun) deliverFiles(ctx workflow.Context, childTaskID string, base map[string]string) ([]DeliveredFile, error) {
+	if r.filesMu == nil {
+		r.filesMu = workflow.NewMutex(ctx)
+	}
+	if err := r.filesMu.Lock(ctx); err != nil {
+		return nil, err
+	}
+	defer r.filesMu.Unlock()
+	var out DeliverFilesResult
+	req := DeliverFilesRequest{Principal: r.principal, ChildTaskID: childTaskID, ParentTaskID: r.filesTask(), Base: base}
+	err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityDeliverFiles, "", 0), api.ActivityDeliverFiles, req).Get(ctx, &out)
+	return out.Files, err
+}
+
+// deliveredFiles is what a delegate's result says about the files it delivered.
+func deliveredFiles(files []DeliveredFile) []any {
+	out := make([]any, 0, len(files))
+	for _, f := range files {
+		if f.Wanted == "" {
+			out = append(out, f.Path)
+			continue
+		}
+		out = append(out, domain.Ordered{{Key: "path", Value: f.Path}, {Key: "note", Value: "it wrote " + f.Wanted + ", which another subtask had already written; that file was kept"}})
+	}
+	return out
 }
 
 // delegatedSpend is what a delegated task spent, as the ledger has it.

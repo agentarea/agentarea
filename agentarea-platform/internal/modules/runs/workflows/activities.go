@@ -53,6 +53,8 @@ func (a *Activities) byName() map[string]any {
 		api.ActivityActivateSkill:            a.ActivateSkill,
 		api.ActivityCreateDelegationTask:     a.CreateDelegationTask,
 		api.ActivityContinueDelegationTask:   a.ContinueDelegationTask,
+		api.ActivityHandOverFiles:            a.HandOverFiles,
+		api.ActivityDeliverFiles:             a.DeliverFiles,
 		api.ActivityRunRunnerTurn:            a.RunRunnerTurn,
 		api.ActivityCallLLM:                  a.CallLLM,
 		api.ActivityCompactMessages:          a.CompactMessages,
@@ -292,7 +294,7 @@ func (a *Activities) CreateDelegationTask(ctx context.Context, req CreateDelegat
 	out, err := a.svc.CreateDelegationTask(ctx, principal(req.Principal), service.DelegationInput{
 		ParentTaskID: req.ParentTaskID, TargetAgentID: req.TargetAgentID, TargetAgentName: req.TargetAgentName,
 		Message: req.Message, ParentPolicy: req.ParentPolicy, RunBudget: req.RunBudget, ExecutionID: req.ExecutionID,
-		WorkspaceTaskID: req.WorkspaceTaskID,
+		WorkspaceTaskID: req.WorkspaceTaskID, OwnFiles: req.OwnFiles,
 	})
 	return CreateDelegationTaskResult(out), err
 }
@@ -312,6 +314,24 @@ func (a *Activities) ContinueDelegationTask(ctx context.Context, req ContinueDel
 			TokensUsed: r.TokensUsed, LastPromptTokens: r.LastPromptTokens},
 		TotalCost: r.TotalCost, OwnCost: r.OwnCost, LLMCost: r.LLMCost, SystemPromptMissing: r.SystemPromptMissing,
 	}}, nil
+}
+
+// HandOverFiles gives a subtask, in its own workspace, what its parent works with.
+func (a *Activities) HandOverFiles(ctx context.Context, req HandOverFilesRequest) (HandOverFilesResult, error) {
+	defer heartbeating(ctx)()
+	base, err := a.svc.HandOverFiles(ctx, principal(req.Principal), req.ParentTaskID, req.ChildTaskID)
+	return HandOverFilesResult{Base: base}, err
+}
+
+// DeliverFiles copies what a subtask changed under outputs/ into its parent's workspace.
+func (a *Activities) DeliverFiles(ctx context.Context, req DeliverFilesRequest) (DeliverFilesResult, error) {
+	defer heartbeating(ctx)()
+	files, err := a.svc.DeliverFiles(ctx, principal(req.Principal), req.ChildTaskID, req.ParentTaskID, req.Base)
+	out := DeliverFilesResult{}
+	for _, f := range files {
+		out.Files = append(out.Files, DeliveredFile(f))
+	}
+	return out, err
 }
 
 // RunRunnerTurn is run_runner_turn_activity: each update the runner sends is signalled to the run.

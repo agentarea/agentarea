@@ -20,6 +20,8 @@ type Runtime interface {
 	ReadFile(ctx context.Context, workspaceID, taskID, path string) ([]byte, string, error)
 	// ListFiles is SandboxFileStore.list: paths under prefix, .agentarea/ hidden.
 	ListFiles(ctx context.Context, workspaceID, taskID, prefix string) ([]string, error)
+	// ListLiveFiles is ListFiles without starting a sandbox: live is false when the task has none.
+	ListLiveFiles(ctx context.Context, workspaceID, taskID, prefix string) (paths []string, live bool, err error)
 	// FileExists is SandboxFileStore.exists: list(prefix=path) then equality.
 	FileExists(ctx context.Context, workspaceID, taskID, path string) (bool, error)
 	// ValidateArtifacts is validate_published_artifacts, the completion barrier.
