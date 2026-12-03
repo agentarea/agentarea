@@ -89,7 +89,8 @@ func (s *Service) DeliverFiles(ctx context.Context, p Principal, childTaskID, pa
 		return nil, errors.New("subtask files need the sandbox runtime")
 	}
 	ws := p.WorkspaceID
-	paths, live, err := s.d.Runtime.ListLiveFiles(ctx, ws, childTaskID, outputsDir)
+	// The sandbox manager lists a whole workspace ("") or a normalized path, never "outputs/".
+	paths, live, err := s.d.Runtime.ListLiveFiles(ctx, ws, childTaskID, "")
 	if err != nil || !live {
 		return nil, err
 	}
@@ -148,7 +149,7 @@ func (s *Service) DeliverFiles(ctx context.Context, p Principal, childTaskID, pa
 }
 
 func (s *Service) parentOutputs(ctx context.Context, ws, parentTaskID string) (map[string]bool, error) {
-	paths, err := s.d.Runtime.ListFiles(ctx, ws, parentTaskID, outputsDir)
+	paths, err := s.d.Runtime.ListFiles(ctx, ws, parentTaskID, "")
 	if err != nil {
 		return nil, fmt.Errorf("list the parent task's outputs: %w", err)
 	}

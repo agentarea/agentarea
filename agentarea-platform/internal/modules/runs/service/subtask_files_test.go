@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -15,7 +17,11 @@ type sandboxes struct {
 	tasks map[string]map[string]string
 }
 
+// ListLiveFiles takes the prefixes the sandbox manager takes: "" or a normalized relative path.
 func (s *sandboxes) ListLiveFiles(_ context.Context, _, taskID, prefix string) ([]string, bool, error) {
+	if prefix != "" && (path.Clean(prefix) != prefix || strings.HasPrefix(prefix, "/")) {
+		return nil, false, fmt.Errorf("sandbox file list failed: HTTP 502: invalid sandbox path %q", prefix)
+	}
 	files, live := s.tasks[taskID]
 	if !live {
 		return nil, false, nil
