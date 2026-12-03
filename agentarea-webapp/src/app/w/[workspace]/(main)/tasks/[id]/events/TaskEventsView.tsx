@@ -228,7 +228,7 @@ export default function TaskEventsView({
       <EmptyState
         title={t("noMatches")}
         description={t("noMatchesDescription")}
-        iconsType="tasks"
+        variant="noMatches"
         action={{ label: t("clearFilters"), onClick: clearFilters }}
       />
     );

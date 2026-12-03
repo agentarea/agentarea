@@ -102,8 +102,8 @@ export default function ProviderConfigsView({
                 ]
               : undefined
           }
-          visual={hasNoData ? <ModelsScene /> : undefined}
-          iconsType="llm"
+          visual={<ModelsScene />}
+          variant={hasNoData ? undefined : "noMatches"}
           action={
             hasNoData
               ? canAdminister

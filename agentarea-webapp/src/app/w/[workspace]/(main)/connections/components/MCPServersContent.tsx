@@ -152,7 +152,7 @@ async function MyConnectionsSectionServer({
         <EmptyState
           title="No matching connections"
           description={`No connections match your search query: "${searchQuery}"`}
-          iconsType="mcp"
+          variant="noMatches"
           action={{ label: "Clear search", href: "/connections" }}
         />
       </div>

@@ -237,8 +237,8 @@ export default function AuditLogClient({
         <EmptyState
           title={filtered ? t("noMatches") : t("noEvents")}
           description={filtered ? undefined : t("noEventsDescription")}
-          visual={filtered ? undefined : <AuditScene />}
-          iconsType="audit"
+          visual={<AuditScene />}
+          variant={filtered ? "noMatches" : undefined}
         />
       ) : (
         <Table

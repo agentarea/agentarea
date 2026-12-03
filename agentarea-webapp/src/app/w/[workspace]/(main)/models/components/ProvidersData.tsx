@@ -132,7 +132,7 @@ export default async function ProvidersData({
       <EmptyState
         title={t("empty.noMatches")}
         description={t("empty.noMatchesDescription", { query: searchQuery })}
-        iconsType="llm"
+        variant="noMatches"
         action={{ label: tCommon("clearSearch"), href: "/models" }}
       />
     );

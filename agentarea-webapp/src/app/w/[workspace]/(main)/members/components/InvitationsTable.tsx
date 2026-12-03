@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Link2, Loader2, Mail, Search, Unlink } from "lucide-react";
+import { Link2, Loader2, Mail, Unlink } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import MembersScene from "@/components/illustrations/MembersScene";
 import Table, { type Column } from "@/components/Table/Table";
@@ -138,7 +138,7 @@ export function InvitationsTable({
   if (invitations.length === 0) {
     return query ? (
       <EmptyState
-        icons={[Search]}
+        variant="noMatches"
         title={t("noInvitationsMatchTitle", { query })}
         description={t("noMatchDescription")}
       />

@@ -85,7 +85,7 @@ export async function TasksData({
       <EmptyState
         title={t("noMatchingTasks")}
         description={description}
-        iconsType="tasks"
+        variant="noMatches"
         action={{ label: tCommon("clearSearch"), href: "/tasks" }}
       />
     );

@@ -2,15 +2,7 @@
 
 import { useState, type HTMLAttributes } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import {
-  FileText,
-  Folder,
-  FolderOpen,
-  Search,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
+import { FileText, Folder, Search, Trash2, Upload, X } from "lucide-react";
 import EmptyState from "@/components/EmptyState/EmptyState";
 import FolderScene from "@/components/illustrations/FolderScene";
 import { TableSkeleton } from "@/components/Skeleton";
@@ -234,10 +226,10 @@ export function FolderTable({
         </button>
       ) : (
         <EmptyState
-          icons={[FolderOpen]}
           // An empty folder shows it filling; a search that found nothing
-          // keeps the plain icon, like every other "no matches".
-          visual={search ? undefined : <FolderScene />}
+          // shows the picture every "no matches" shares.
+          visual={<FolderScene />}
+          variant={search ? "noMatches" : undefined}
           visualSize="sm"
           title={search ? t("noResults") : t("emptyFolder")}
           description={

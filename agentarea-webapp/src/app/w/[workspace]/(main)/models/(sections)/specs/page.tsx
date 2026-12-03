@@ -102,7 +102,7 @@ async function ProviderSpecsContent({
         description={tProviders("noMatchesDescription", {
           query: searchQuery,
         })}
-        iconsType="llm"
+        variant="noMatches"
         action={{ label: t("clearSearch"), href: "/models/specs" }}
       />
     ) : (

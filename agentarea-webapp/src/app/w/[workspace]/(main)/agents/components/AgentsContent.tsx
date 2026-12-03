@@ -181,7 +181,7 @@ export default async function AgentsContent({
         <EmptyState
           title={t("noMatchingAgents")}
           description={`${t("noMatchingAgentsDescription")}: "${searchQuery}"`}
-          iconsType="agent"
+          variant="noMatches"
           action={{ label: tCommon("clearSearch"), href: "/agents" }}
         />
       </div>
