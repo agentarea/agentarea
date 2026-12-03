@@ -289,7 +289,7 @@ func trimPythonSpace(s string) string {
 // APIKeyPrefix starts every API key minted, of every flavour (workspace,
 // agent, runner); LegacyAPIKeyPrefix starts the keys minted before it.
 const (
-	APIKeyPrefix       = "sk_aa_"
+	APIKeyPrefix       = "sk_aa_" // pragma: allowlist secret
 	LegacyAPIKeyPrefix = "aat_"
 )
 

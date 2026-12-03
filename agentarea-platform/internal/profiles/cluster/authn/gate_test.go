@@ -315,7 +315,7 @@ func TestAMalformedKeyIsRefusedWithoutTheStoreAndALegacyKeyStillWorks(t *testing
 	wantRefusal(t, err, http.StatusUnauthorized, port.DetailInvalidAPIKey)
 
 	w.store.dbErr = nil
-	legacy := "aat_YxHz7wjfSq-aJp1UUSajhWXq9NN8SnuSh1bSh-dBJOo"
+	legacy := "aat_YxHz7wjfSq-aJp1UUSajhWXq9NN8SnuSh1bSh-dBJOo" // pragma: allowlist secret
 	w.store.keys[port.HashAPIKey(legacy)] = APIKey{ID: "legacy", WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true}
 	if _, err := w.gate.Verify(ctx, legacy); err != nil {
 		t.Fatalf("legacy key refused: %v", err)

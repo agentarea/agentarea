@@ -50,7 +50,7 @@ func TestWellFormedAPIKeyRefusesATypoOrATruncation(t *testing.T) {
 }
 
 func TestALegacyKeyIsStillAKey(t *testing.T) {
-	legacy := "aat_YxHz7wjfSq-aJp1UUSajhWXq9NN8SnuSh1bSh-dBJOo"
+	legacy := "aat_YxHz7wjfSq-aJp1UUSajhWXq9NN8SnuSh1bSh-dBJOo" // pragma: allowlist secret
 	if !IsAPIKey(legacy) || !WellFormedAPIKey(legacy) {
 		t.Fatalf("legacy key %q refused", legacy)
 	}

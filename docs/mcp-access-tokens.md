@@ -32,7 +32,7 @@ AgentArea's MCP proxy sits in front of every managed MCP server instance in your
 Every PAT follows a predictable, identifiable structure:
 
 ```
-sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN
+sk_aa_0123456789abcdef0123456789abcdef0123456789abcdef0
 ```
 
 | Part | Value | Description |
@@ -45,7 +45,7 @@ sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN
 Keys minted before this format start with `aat_` and keep working.
 
 <Note>
-The first 12 characters (e.g. `sk_aa_REfeYS`) are stored as `token_prefix` and displayed in the dashboard so you can identify tokens without storing the raw value.
+The first 12 characters (e.g. `sk_aa_012345`) are stored as `token_prefix` and displayed in the dashboard so you can identify tokens without storing the raw value.
 </Note>
 
 ---
@@ -107,8 +107,8 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
     {
       "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
       "name": "cursor-dev-machine",
-      "token": "sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN",
-      "token_prefix": "sk_aa_REfeYS",
+      "token": "sk_aa_0123456789abcdef0123456789abcdef0123456789abcdef0",
+      "token_prefix": "sk_aa_012345",
       "is_active": true,
       "expires_at": "2026-06-09T00:00:00Z",
       "access_count": 0,
@@ -135,7 +135,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
       {
         "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
         "name": "cursor-dev-machine",
-        "token_prefix": "sk_aa_REfeYS",
+        "token_prefix": "sk_aa_012345",
         "is_active": true,
         "expires_at": "2026-06-09T00:00:00Z",
         "access_count": 142,
@@ -181,7 +181,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
         "my-agentarea-tool": {
           "url": "https://<your-domain>/mcp/<instance-id>/sse",
           "headers": {
-            "Authorization": "Bearer sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN"
+            "Authorization": "Bearer sk_aa_0123456789abcdef0123456789abcdef0123456789abcdef0"
           }
         }
       }
@@ -204,7 +204,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
           "args": ["-y", "@modelcontextprotocol/server-fetch"],
           "env": {
             "MCP_SERVER_URL": "https://<your-domain>/mcp/<instance-id>",
-            "MCP_AUTH_TOKEN": "sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN"
+            "MCP_AUTH_TOKEN": "sk_aa_0123456789abcdef0123456789abcdef0123456789abcdef0"
           }
         }
       }
@@ -219,7 +219,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
         "my-agentarea-tool": {
           "url": "https://<your-domain>/mcp/<instance-id>/sse",
           "headers": {
-            "Authorization": "Bearer sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN"
+            "Authorization": "Bearer sk_aa_0123456789abcdef0123456789abcdef0123456789abcdef0"
           }
         }
       }
@@ -232,7 +232,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
 
     ```bash
     curl -N \
-      -H "Authorization: Bearer sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN" \
+      -H "Authorization: Bearer sk_aa_0123456789abcdef0123456789abcdef0123456789abcdef0" \
       -H "Accept: text/event-stream" \
       "https://<your-domain>/mcp/<instance-id>/sse"
     ```
@@ -241,7 +241,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
 
     ```bash
     curl -X POST \
-      -H "Authorization: Bearer sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN" \
+      -H "Authorization: Bearer sk_aa_0123456789abcdef0123456789abcdef0123456789abcdef0" \
       -H "Content-Type: application/json" \
       -d '{"jsonrpc":"2.0","method":"tools/list","id":1}' \
       "https://<your-domain>/mcp/<instance-id>"
@@ -292,7 +292,7 @@ Base path: `/v1/workspaces/{workspace}/api-keys`
 |-------|------|-------------|
 | `id` | UUID | Unique identifier for the token record |
 | `name` | string | Human-readable label you provide at creation |
-| `token_prefix` | string | First 12 characters (e.g. `sk_aa_REfeYS`) for visual identification |
+| `token_prefix` | string | First 12 characters (e.g. `sk_aa_012345`) for visual identification |
 | `token_hash` | string | SHA-256 hex digest of the raw token — never exposed via API |
 | `is_active` | boolean | `false` immediately after revocation |
 | `expires_at` | datetime (nullable) | UTC expiry; `null` means no expiry |

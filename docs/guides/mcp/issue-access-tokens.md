@@ -43,8 +43,8 @@ One token type covers the whole API. The same key authenticates
     {
       "id": "e91b7c04-...",
       "name": "codex-laptop",
-      "token_prefix": "sk_aa_REfeYS",
-      "token": "sk_aa_REfeYSuoJDJEhAIuAYLZsrJzQL1K66U4of6CE39heM73fRIcN",
+      "token_prefix": "sk_aa_012345",
+      "token": "sk_aa_0123456789abcdef0123456789abcdef0123456789abcdef0",
       "is_active": true,
       "expires_at": "2026-10-27T10:31:02.418907+00:00",
       "access_count": 0,
@@ -66,7 +66,7 @@ One token type covers the whole API. The same key authenticates
 
     ```bash
     curl -s -X POST "$AGENTAREA_URL/v1/mcp/$INSTANCE_ID/mcp" \
-      -H "Authorization: Bearer sk_aa_REfeYS..." \
+      -H "Authorization: Bearer sk_aa_012345..." \
       -H "Content-Type: application/json" \
       -H "Accept: application/json, text/event-stream" \
       -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}'
