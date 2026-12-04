@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"io"
 	"time"
 )
 
@@ -12,6 +13,11 @@ import (
 type TaskWorkspace interface {
 	// PutFiles writes the files; a path written again is replaced.
 	PutFiles(ctx context.Context, workspaceID, taskID string, files []WorkspaceFile, opts WriteOptions) error
+	// PutStream writes one file from body, read to its end, and returns its
+	// size. The bytes are spooled to local disk to learn their size and
+	// sha256, so a file of any size passes without being held in memory; one
+	// over the file limit is refused (ErrWorkspaceQuota) and not stored.
+	PutStream(ctx context.Context, workspaceID, taskID, path string, body io.Reader, contentType string, opts WriteOptions) (int64, error)
 	// AttachObject copies a workspace object (a staging upload) into the
 	// task by server-side copy, verified against src's sha256 and size.
 	AttachObject(ctx context.Context, workspaceID, taskID, path string, src AttachSource, opts WriteOptions) error

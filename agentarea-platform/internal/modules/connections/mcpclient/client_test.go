@@ -480,7 +480,7 @@ func TestReadLinksLeavesTheLinksOfAServerWithoutResources(t *testing.T) {
 	defer srv.Close()
 	c := connect(t, srv.URL+"/mcp", http.DefaultTransport)
 	defer c.Close()
-	res := &CallResult{Content: []map[string]any{{"type": "resource_link", "uri": "https://example.com/a.pdf"}}}
+	res := &CallResult{Content: []map[string]any{{"type": "resource_link", "uri": "file:///a.pdf"}}}
 	c.ReadLinks(context.Background(), res, nil)
 	if res.Content[0]["type"] != "resource_link" || len(res.Content) != 1 {
 		t.Fatalf("content %+v", res.Content)
@@ -513,6 +513,20 @@ func TestSplitContentTakesEveryInlineFileOut(t *testing.T) {
 		if !strings.Contains(text, part) {
 			t.Fatalf("text %q lacks %q", text, part)
 		}
+	}
+}
+
+func TestSplitContentTakesAFileLinkedByURLWithoutItsBytes(t *testing.T) {
+	text, files := SplitContent([]map[string]any{
+		{"type": "resource_link", "uri": "http://localhost:8765/media/x/7?sig=1", "name": "Протокол 1.docx", "mimeType": "application/msword"},
+		{"type": "resource_link", "uri": "note://kept-as-text"},
+	})
+	if len(files) != 1 || !files[0].Linked || files[0].Data != nil || files[0].Name != "Протокол 1.docx" ||
+		files[0].URI != "http://localhost:8765/media/x/7?sig=1" || files[0].MimeType != "application/msword" {
+		t.Fatalf("files %+v", files)
+	}
+	if !strings.Contains(text, "[file 1: application/msword http://localhost:8765/media/x/7?sig=1]") || !strings.Contains(text, "[resource link note://kept-as-text]") {
+		t.Fatalf("text %q", text)
 	}
 }
 

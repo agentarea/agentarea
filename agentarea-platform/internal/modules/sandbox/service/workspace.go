@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path"
 	"regexp"
 	"slices"
@@ -199,6 +200,52 @@ func (w *Workspaces) PutFiles(ctx context.Context, workspaceID, taskID string, f
 		w.record(ctx, workspaceID, taskID, p, action(statErr == nil), opts.Actor)
 	}
 	return nil
+}
+
+// PutStream is PutFiles for one file read from body, spooled to local disk.
+func (w *Workspaces) PutStream(ctx context.Context, workspaceID, taskID, filePath string, body io.Reader, contentType string, opts api.WriteOptions) (int64, error) {
+	p, err := writable(filePath)
+	if err != nil {
+		return 0, err
+	}
+	key, err := w.fileKey(workspaceID, taskID, p)
+	if err != nil {
+		return 0, err
+	}
+	spool, err := os.CreateTemp("", "agentarea-task-file-*")
+	if err != nil {
+		return 0, fmt.Errorf("spooling %s: %w", p, err)
+	}
+	defer func() {
+		_ = spool.Close()
+		_ = os.Remove(spool.Name())
+	}()
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(spool, h), io.LimitReader(body, w.Limits.MaxFileBytes+1))
+	if err != nil {
+		return 0, fmt.Errorf("reading %s: %w", p, err)
+	}
+	if err := w.checkQuotas(ctx, workspaceID, taskID, map[string]int64{p: n}); err != nil {
+		return 0, err
+	}
+	if _, err := spool.Seek(0, io.SeekStart); err != nil {
+		return 0, err
+	}
+	_, statErr := w.Blob.Stat(ctx, key)
+	if statErr != nil && !errors.Is(statErr, blob.ErrNotFound) {
+		return 0, statErr
+	}
+	if contentType == "" {
+		contentType = domain.ContentTypeOf(p)
+	}
+	digest := hex.EncodeToString(h.Sum(nil))
+	if err := w.Blob.Put(ctx, key, spool, n, blob.PutOptions{
+		ContentType: contentType, Metadata: map[string]string{"sha256": digest}, SHA256: digest,
+	}); err != nil {
+		return 0, err
+	}
+	w.record(ctx, workspaceID, taskID, p, action(statErr == nil), opts.Actor)
+	return n, nil
 }
 
 // AttachObject is attach_object.

@@ -9,6 +9,7 @@ import (
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 	"image"
 	"image/png"
+	"io"
 	"strings"
 	"testing"
 
@@ -257,6 +258,9 @@ func TestExecuteToolKeepsTheFilesAToolReturnedAmongTheTasksFiles(t *testing.T) {
 		{Name: "report.pdf", Data: []byte("%PDF-1"), MimeType: "application/pdf"},
 		{Name: "report.pdf", Data: []byte("%PDF-2"), MimeType: "application/pdf"},
 		{Name: "$(rm -rf ~); x.zip", Data: []byte("PK"), MimeType: "application/zip"},
+		{Name: "big.mp4", MimeType: "application/octet-stream", Open: func(context.Context) (io.ReadCloser, string, error) {
+			return io.NopCloser(strings.NewReader("streamed")), "video/mp4", nil
+		}},
 	}}}
 	ws := &taskFiles{}
 	s := New(Deps{Blob: newMemBlob(), Workspace: ws, Events: &fakeEvents{}, Pricing: eurPricing{}, Tools: map[string]ToolCaller{"mcp": tool}, Log: quiet()})
@@ -268,10 +272,13 @@ func TestExecuteToolKeepsTheFilesAToolReturnedAmongTheTasksFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := p.WorkspaceID + "/parent/inputs/tool-outputs/mcp_tool_c1/"
-	for name, want := range map[string]string{"file_1.png": string(shot), "report.pdf": "%PDF-1", "3_report.pdf": "%PDF-2", "__rm_-rf_____x.zip": "PK"} {
+	for name, want := range map[string]string{"file_1.png": string(shot), "report.pdf": "%PDF-1", "3_report.pdf": "%PDF-2", "__rm_-rf_____x.zip": "PK", "big.mp4": "streamed"} {
 		if got, ok := ws.files[dir+name]; !ok || string(got) != want {
 			t.Fatalf("%s not kept with its bytes: %v", name, keys(ws.files))
 		}
+	}
+	if ws.types[dir+"big.mp4"] != "video/mp4" || !strings.Contains(out.Out.Result, "[file 5 saved to inputs/tool-outputs/mcp_tool_c1/big.mp4 (video/mp4, 8 bytes)]") {
+		t.Fatalf("the linked file was not streamed in: %q %q", ws.types[dir+"big.mp4"], out.Out.Result)
 	}
 	if ws.types[dir+"report.pdf"] != "application/pdf" {
 		t.Fatalf("content type %q", ws.types[dir+"report.pdf"])
@@ -290,7 +297,7 @@ func TestExecuteToolKeepsTheFilesAToolReturnedAmongTheTasksFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.Out.Result, "[4 file(s) not kept: the call belongs to no task]") {
+	if !strings.Contains(out.Out.Result, "[5 file(s) not kept: the call belongs to no task]") {
 		t.Fatalf("result %q", out.Out.Result)
 	}
 }

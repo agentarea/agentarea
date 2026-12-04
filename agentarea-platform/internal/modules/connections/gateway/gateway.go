@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -72,6 +73,7 @@ func (g *Gateway) Routes(mux interface {
 	Handle(pattern string, h http.Handler)
 }) {
 	mux.Handle("/mcp/{instance_id}/mcp", http.HandlerFunc(g.serveMCP))
+	mux.Handle("GET /mcp/{instance_id}/files/{path...}", http.HandlerFunc(g.serveFile))
 	mux.Handle("DELETE /mcp/{instance_id}", http.HandlerFunc(g.serveRetire))
 }
 
@@ -158,6 +160,17 @@ func (w *statusWriter) Flush() {
 
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
+// serveFile is a file a workload linked to in a result (a resource_link on
+// its own origin): fetched like an MCP call, at the link's path and query.
+func (g *Gateway) serveFile(w http.ResponseWriter, r *http.Request) {
+	p := r.PathValue("path")
+	if p == "" || slices.Contains(strings.Split(p, "/"), "..") {
+		http.Error(w, "file path is invalid", http.StatusNotFound)
+		return
+	}
+	g.serveMCP(w, r)
+}
+
 func (g *Gateway) serveMCP(w http.ResponseWriter, r *http.Request) {
 	id, err := instanceID(r)
 	if err != nil {
@@ -233,7 +246,12 @@ func (g *Gateway) serveMCP(w http.ResponseWriter, r *http.Request) {
 			g.o.Log.Error("MCP request observer failed on completion", "instance_id", id, "request_id", requestID, "error", err)
 		}
 	}()
+	file := r.PathValue("path")
 	if target.URL != nil {
+		if file != "" {
+			http.Error(sw, "files are served for workloads only", http.StatusNotFound)
+			return
+		}
 		g.serveURL(sw, r, target)
 		return
 	}
@@ -286,6 +304,11 @@ func (g *Gateway) serveMCP(w http.ResponseWriter, r *http.Request) {
 			out.SetXForwarded()
 			out.Out.URL.Path = upstream.Path
 			out.Out.URL.RawPath = ""
+			if file != "" {
+				// A workload serves MCP at /mcp of its root, and its files below it.
+				out.Out.URL.Path = strings.TrimSuffix(upstream.Path, "/mcp") + "/" + file
+				out.Out.URL.RawQuery = r.URL.RawQuery
+			}
 			if !adm.Remote {
 				out.Out.Host = workload.LoopbackHost(upstream)
 			}

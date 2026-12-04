@@ -491,3 +491,52 @@ func TestRoutesMountOnACallersMux(t *testing.T) {
 		t.Fatalf("status %d", rec.Code)
 	}
 }
+
+// A file a workload links to in a result is fetched through the gateway
+// like its MCP calls: the same credential, start and lease, the link's own
+// path and query, streamed back as the workload sent it.
+func TestGatewayFetchesAFileTheWorkloadLinksTo(t *testing.T) {
+	var path, query, method string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, query, method = r.URL.Path, r.URL.RawQuery, r.Method
+		w.Header().Set("Content-Type", "application/zip")
+		_, _ = io.WriteString(w, "PK-bytes")
+	}))
+	defer upstream.Close()
+	lease := &fakeLease{}
+	rt := &fakeRuntime{admit: admitTo(upstream.URL+"/mcp", lease)}
+	g := newTestGateway(t, testOptions(rt))
+
+	req := httptest.NewRequest(http.MethodGet, "/mcp/"+testInstance+"/files/media/t/7/a.zip?exp=1&sig=x", nil)
+	req.Header.Set(AuthHeader, "Bearer "+testSecret)
+	rec := httptest.NewRecorder()
+	g.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK || rec.Body.String() != "PK-bytes" || rec.Header().Get("Content-Type") != "application/zip" {
+		t.Fatalf("status %d type %q body %q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+	if method != http.MethodGet || path != "/media/t/7/a.zip" || query != "exp=1&sig=x" {
+		t.Fatalf("workload saw %s %s?%s", method, path, query)
+	}
+	if lease.finishes.Load() != 1 {
+		t.Fatalf("lease finished %d times", lease.finishes.Load())
+	}
+
+	remote := &fakeRuntime{admit: admitTo(upstream.URL+"/dataplane/v1/instances/x/proxy/mcp", &fakeLease{})}
+	req = httptest.NewRequest(http.MethodGet, "/mcp/"+testInstance+"/files/media/t/7/a.zip", nil)
+	req.Header.Set(AuthHeader, "Bearer "+testSecret)
+	newTestGateway(t, testOptions(remote)).ServeHTTP(httptest.NewRecorder(), req)
+	if path != "/dataplane/v1/instances/x/proxy/media/t/7/a.zip" {
+		t.Fatalf("through the data plane the workload path is %s", path)
+	}
+
+	for _, bad := range []string{"/files/", "/files/../mcp"} {
+		req := httptest.NewRequest(http.MethodGet, "/mcp/"+testInstance+bad, nil)
+		req.Header.Set(AuthHeader, "Bearer "+testSecret)
+		rec := httptest.NewRecorder()
+		g.ServeHTTP(rec, req)
+		if rec.Code == http.StatusOK {
+			t.Fatalf("%s was proxied", bad)
+		}
+	}
+}
