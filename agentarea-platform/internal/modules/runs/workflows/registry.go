@@ -19,6 +19,9 @@ const (
 	QueueRunner Queue = "runner"
 )
 
+// subtaskFilesWindow is how long copying a subtask's files waits out its sandbox.
+const subtaskFilesWindow = 10 * time.Minute
+
 // Retry is an activity's retry policy; MaxAttempts 0 retries until ScheduleToClose.
 // Backoff coefficient is 2 everywhere.
 type Retry struct {
@@ -96,10 +99,14 @@ func ActivitySpecs() []ActivitySpec {
 			In: CreateDelegationTaskRequest{}, Out: CreateDelegationTaskResult{}, StartToClose: activity, Retry: retry(3), Step: 9},
 		{Name: api.ActivityContinueDelegationTask, Kind: durable.KindControl, Queue: QueueAgent,
 			In: ContinueDelegationTaskRequest{}, Out: ContinueDelegationTaskResult{}, StartToClose: activity, Retry: retry(3), Step: 9},
+		// A new subtask's sandbox may still be provisioning ("remains fenced until the allocation
+		// visibility window closes", about a minute): copying files waits it out, up to subtaskFilesWindow.
 		{Name: api.ActivityHandOverFiles, Kind: durable.KindData, Queue: QueueAgent,
-			In: HandOverFilesRequest{}, Out: HandOverFilesResult{}, StartToClose: 10 * time.Minute, Heartbeat: heartbeat, Retry: retry(3), Step: 9},
+			In: HandOverFilesRequest{}, Out: HandOverFilesResult{}, StartToClose: 10 * time.Minute, ScheduleToClose: subtaskFilesWindow,
+			Heartbeat: heartbeat, Retry: Retry{MaxAttempts: 0, Initial: 2 * time.Second, Max: 30 * time.Second}, Step: 9},
 		{Name: api.ActivityDeliverFiles, Kind: durable.KindData, Queue: QueueAgent,
-			In: DeliverFilesRequest{}, Out: DeliverFilesResult{}, StartToClose: 10 * time.Minute, Heartbeat: heartbeat, Retry: retry(3), Step: 9},
+			In: DeliverFilesRequest{}, Out: DeliverFilesResult{}, StartToClose: 10 * time.Minute, ScheduleToClose: subtaskFilesWindow,
+			Heartbeat: heartbeat, Retry: Retry{MaxAttempts: 0, Initial: 2 * time.Second, Max: 30 * time.Second}, Step: 9},
 		{Name: api.ActivityRunRunnerTurn, Kind: durable.KindData, Queue: QueueRunner,
 			In: RunnerTurnRequest{}, Out: RunnerTurnResult{}, StartToClose: 12 * time.Hour, ScheduleToStart: 10 * time.Minute,
 			Heartbeat: heartbeat, Retry: retry(1), WaitCancellation: true, Step: 10},
