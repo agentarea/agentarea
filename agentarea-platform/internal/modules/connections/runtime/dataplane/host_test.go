@@ -233,9 +233,9 @@ func proxied(t *testing.T, h http.Handler, path string) (int, string, http.Heade
 }
 
 func TestProxyForwardsPathAndQueryWithoutTheHostCredential(t *testing.T) {
-	var gotPath, gotQuery, gotAuth string
+	var gotPath, gotQuery, gotAuth, gotHost string
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath, gotQuery, gotAuth = r.URL.Path, r.URL.RawQuery, r.Header.Get("Authorization")
+		gotPath, gotQuery, gotAuth, gotHost = r.URL.Path, r.URL.RawQuery, r.Header.Get("Authorization"), r.Host
 		_, _ = w.Write([]byte("warm"))
 	}))
 	defer upstream.Close()
@@ -247,6 +247,9 @@ func TestProxyForwardsPathAndQueryWithoutTheHostCredential(t *testing.T) {
 	}
 	if gotPath != "/mcp" || gotQuery != "x=1" || gotAuth != "" {
 		t.Fatalf("upstream saw path=%q query=%q auth=%q", gotPath, gotQuery, gotAuth)
+	}
+	if want := "localhost:" + strings.TrimPrefix(upstream.URL, "http://127.0.0.1:"); gotHost != want {
+		t.Fatalf("upstream saw Host %q, want %q: a server that guards against DNS rebinding accepts loopback only", gotHost, want)
 	}
 	if time.Since(start) > 2*time.Second {
 		t.Fatal("a warm instance waited")

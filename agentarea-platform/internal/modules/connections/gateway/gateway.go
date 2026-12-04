@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 )
 
 const (
@@ -285,6 +286,9 @@ func (g *Gateway) serveMCP(w http.ResponseWriter, r *http.Request) {
 			out.SetXForwarded()
 			out.Out.URL.Path = upstream.Path
 			out.Out.URL.RawPath = ""
+			if !adm.Remote {
+				out.Out.Host = workload.LoopbackHost(upstream)
+			}
 			if adm.Remote && adm.Authorize != nil {
 				adm.Authorize(out.Out)
 			}

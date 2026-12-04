@@ -227,7 +227,7 @@ func (h *host) proxy(w http.ResponseWriter, r *http.Request) {
 			pr.SetURL(target)
 			pr.Out.URL.Path, pr.Out.URL.RawPath = forward, ""
 			pr.Out.URL.RawQuery = r.URL.RawQuery
-			pr.Out.Host = target.Host
+			pr.Out.Host = workload.LoopbackHost(target)
 			pr.Out.Header.Del("Authorization")
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {

@@ -37,10 +37,11 @@ func TestNewRefusesIncompleteOptions(t *testing.T) {
 
 func TestGatewayAuthenticatesStartsAndProxiesTheWholeRequest(t *testing.T) {
 	var seen struct {
-		path, body, auth, managerAuth, method string
+		path, body, auth, managerAuth, method, host string
 	}
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
+		seen.host = r.Host
 		seen.path, seen.body, seen.method = r.URL.Path, string(b), r.Header.Get("Mcp-Method")
 		seen.auth, seen.managerAuth = r.Header.Get("Authorization"), r.Header.Get(AuthHeader)
 		w.Header().Set("Content-Type", "application/json")
@@ -64,6 +65,9 @@ func TestGatewayAuthenticatesStartsAndProxiesTheWholeRequest(t *testing.T) {
 	}
 	if seen.managerAuth != "" {
 		t.Fatal("the manager credential reached the workload")
+	}
+	if want := "localhost:" + strings.TrimPrefix(upstream.URL, "http://127.0.0.1:"); seen.host != want {
+		t.Fatalf("workload saw Host %q, want %q", seen.host, want)
 	}
 	if lease.finishes.Load() != 1 {
 		t.Fatalf("lease finished %d times", lease.finishes.Load())
