@@ -25,6 +25,7 @@ func allowedRunnerPhases() map[string]struct{} {
 	return map[string]struct{}{
 		"finalize_pending":         {},
 		"finalized_after_recovery": {},
+		"not_started":              {},
 		"recovery_failed":          {},
 		"workspace_commit_pending": {},
 	}

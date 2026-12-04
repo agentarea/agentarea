@@ -1125,3 +1125,15 @@ func TestE2BsSandboxLimitIsARefusal(t *testing.T) {
 		t.Fatalf("502 = %v: a gateway error says nothing about what the provider did", err)
 	}
 }
+
+func TestACommandWhoseSandboxCannotStartSaysItNeverRan(t *testing.T) {
+	manager, provider := newTestManager(t)
+	provider.mu.Lock()
+	provider.createErr = fmt.Errorf("lifecycle request returned 403: forbidden: %w", ErrProviderRefused)
+	provider.createReturnsNil = true
+	provider.mu.Unlock()
+	_, err := manager.ExecuteSandbox(context.Background(), sandboxcontract.ExecuteRequest{WorkspaceID: "workspace-1", TaskID: "task-1", CommandBody: "true"})
+	if !errors.Is(err, sandboxcontract.ErrNotStarted) {
+		t.Fatalf("error = %v, want ErrNotStarted: the command never reached a sandbox", err)
+	}
+}

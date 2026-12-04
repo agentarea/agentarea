@@ -14,6 +14,7 @@ import (
 	redis "github.com/redis/go-redis/v9"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrol"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxplacement"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
@@ -300,12 +301,14 @@ func (r *Runner) handleMessage(ctx context.Context, message redis.XMessage) erro
 			slog.String("execution_id", record.ID),
 			slog.String("workflow_id", record.WorkflowID),
 			slog.String("error", execErr.Error()))
+		metadata := map[string]string{"runner_consumer": r.cfg.Consumer}
+		if errors.Is(execErr, sandboxcontract.ErrNotStarted) || errors.Is(execErr, sandboxplacement.ErrNoEligibleTarget) {
+			metadata["runner_phase"] = runnerPhaseNotStarted
+		}
 		_, markErr := r.service.ApplyExecutionEvent(ctx, record.ID, sandboxcontrol.ExecutionEventRequest{
 			EventType: sandboxcontrol.EventTypeExecutionFailed,
 			Error:     execErr.Error(),
-			Metadata: map[string]string{
-				"runner_consumer": r.cfg.Consumer,
-			},
+			Metadata:  metadata,
 		})
 		if markErr != nil {
 			return fmt.Errorf("execution failed: %v; additionally failed to mark failed: %w", execErr, markErr) //nolint:errorlint // one identity; the cause is detail
@@ -331,6 +334,10 @@ func (r *Runner) handleMessage(ctx context.Context, message redis.XMessage) erro
 		slog.Int64("execution_time_ms", result.ExecutionTimeMs))
 	return r.ack(ctx, message.ID)
 }
+
+// runnerPhaseNotStarted marks a failed execution whose command never began, so its caller may
+// run it again.
+const runnerPhaseNotStarted = "not_started"
 
 func (r *Runner) execute(ctx context.Context, record *sandboxcontrol.ExecutionRecord) (*warmpool.ExecuteResponse, []workspace.Entry, error) {
 	started, err := r.service.ApplyExecutionEvent(ctx, record.ID, sandboxcontrol.ExecutionEventRequest{

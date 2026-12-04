@@ -19,6 +19,13 @@ func (e *sandboxError) Error() string { return e.msg }
 
 func sandboxErrf(format string, a ...any) error { return &sandboxError{fmt.Sprintf(format, a...)} }
 
+// unavailableError is api.ErrSandboxUnavailable; cause is what the manager said, for the log
+// only, since a model would pass its internals on to a person.
+type unavailableError struct{ cause string }
+
+func (e *unavailableError) Error() string { return api.ErrSandboxUnavailable.Error() }
+func (e *unavailableError) Unwrap() error { return api.ErrSandboxUnavailable }
+
 func toolError(msg string) api.ToolOutcome {
 	return api.ToolOutcome{Success: false, Result: "Error: " + msg, Error: msg, Outcome: "error"}
 }
@@ -76,9 +83,14 @@ func (r runtime) Bash(ctx context.Context, call api.BashCall) (api.ToolOutcome, 
 		result, err = s.waitForExecution(ctx, created, sg)
 	}
 	var se *sandboxError
+	var unavailable *unavailableError
 	switch {
 	case ctx.Err() != nil:
 		return api.ToolOutcome{}, ctx.Err()
+	case errors.As(err, &unavailable):
+		// The command never ran: the activity fails and is retried, the model sees none of it.
+		s.d.Log.WarnContext(ctx, "the sandbox did not start the command", "task_id", call.TaskID, "cause", unavailable.cause)
+		return api.ToolOutcome{}, err
 	case errors.As(err, &se):
 		return toolError(se.msg), nil
 	case err != nil:
@@ -134,6 +146,15 @@ func deadlineReached(v any, now time.Time) (bool, error) {
 	return !now.Before(t), nil
 }
 
+// neverStarted is an execution that ended before its command began: the runner could not
+// start its sandbox, or it waited in the queue past its deadline and was cancelled there.
+func neverStarted(record map[string]any, expiredInQueue bool) bool {
+	if md, ok := record["metadata"].(map[string]any); ok && strOf(md["runner_phase"]) == "not_started" && strOf(record["status"]) == "failed" {
+		return true
+	}
+	return expiredInQueue && strOf(record["status"]) == "cancelled" && strOf(record["started_at"]) == ""
+}
+
 func terminalStatus(st string) bool { return st == "completed" || st == "failed" || st == "cancelled" }
 
 // waitForExecution is wait_for_sandbox_execution.
@@ -160,6 +181,7 @@ func (s *Service) waitForExecution(ctx context.Context, created managerResponse,
 		}
 	}()
 	execURL := s.managerURL("/sandbox/executions/"+id, nil)
+	expired := false
 	for {
 		switch st := strOf(record["status"]); st {
 		case "completed":
@@ -174,6 +196,9 @@ func (s *Service) waitForExecution(ctx context.Context, created managerResponse,
 			if msg == "" {
 				msg = st
 			}
+			if neverStarted(record, expired) {
+				return nil, &unavailableError{cause: fmt.Sprintf("sandbox execution %s %s: %s", id, st, msg)}
+			}
 			return nil, sandboxErrf("sandbox execution %s: %s", st, msg)
 		case "queued":
 			due, err := deadlineReached(record["queue_expires_at"], s.d.Now())
@@ -184,6 +209,7 @@ func (s *Service) waitForExecution(ctx context.Context, created managerResponse,
 				if record, err = s.cancelExecution(ctx, sg, id); err != nil {
 					return nil, err
 				}
+				expired = true
 				continue
 			}
 		case "running":

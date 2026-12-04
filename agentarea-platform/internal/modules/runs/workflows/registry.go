@@ -116,9 +116,11 @@ func ActivitySpecs() []ActivitySpec {
 		{Name: api.ActivityCompactMessages, Kind: durable.KindData, Queue: QueueAgent,
 			In: CompactMessagesRequest{}, Out: CompactMessagesResult{}, StartToClose: 10 * time.Minute, Heartbeat: heartbeat,
 			Retry: modelCall(), WaitCancellation: true, Step: 11},
+		// A tool raises only when it did not run (a sandbox that never started): retrying waits
+		// the environment out for about two minutes before the model is told.
 		{Name: api.ActivityExecuteTool, Kind: durable.KindData, Queue: QueueAgent,
 			In: ToolCallRequest{}, Out: ToolCallResult{}, StartToClose: 40 * time.Minute, Heartbeat: heartbeat,
-			Retry: retry(3), WaitCancellation: true, Step: 12},
+			Retry: Retry{MaxAttempts: 6, Initial: 5 * time.Second, Max: time.Minute}, WaitCancellation: true, Step: 12},
 		{Name: api.ActivityGetRemoteTask, Kind: durable.KindData, Queue: QueueAgent,
 			In: RemoteTaskRequest{}, Out: ToolCallResult{}, StartToClose: activity, Retry: retry(3), Step: 12},
 		{Name: api.ActivityCancelRemoteTask, Kind: durable.KindData, Queue: QueueAgent,
