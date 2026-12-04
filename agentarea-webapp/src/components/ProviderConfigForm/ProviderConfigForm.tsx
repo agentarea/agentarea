@@ -15,6 +15,7 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import type {
   ProviderConfigCreate,
+  ProviderConfigResponse,
   ProviderConfigUpdate,
   ProviderSpecWithModelsResponse,
 } from "@/api/client/types.gen";
@@ -108,6 +109,9 @@ export default function ProviderConfigForm({
   const [selectedModels, setSelectedModels] = useState<SelectedModel[]>([]);
   const [providerSpecs, setProviderSpecs] = useState<ProviderSpec[]>([]);
   const [modelSpecs, setModelSpecs] = useState<ModelSpec[]>([]);
+  // A new ChatGPT subscription config is saved when its sign-in starts; the
+  // form edits that config from then on.
+  const [created, setCreated] = useState<ProviderConfigResponse | null>(null);
   const specsRef = useRef<ProviderSpec[]>([]);
   specsRef.current = providerSpecs;
 
@@ -233,6 +237,7 @@ export default function ProviderConfigForm({
     (spec) => spec.id === watchedProviderId
   );
   const signsInWithChatGpt = selectedProvider?.auth === CHATGPT_AUTH;
+  const savedConfigId = (isEdit && initialData?.id) || created?.id;
 
   // Memoize availableModels to prevent infinite re-renders
   const availableModels = useMemo(() => {
@@ -340,62 +345,88 @@ export default function ProviderConfigForm({
     setSelectedModels([]); // Reset selected models when provider changes
   };
 
+  const saveConfig = async (
+    data: ProviderConfigFormData
+  ): Promise<ProviderConfigResponse> => {
+    let providerResult;
+
+    if (savedConfigId) {
+      const updateData: ProviderConfigUpdate = {
+        name: data.name,
+        endpoint_url: data.endpoint_url === "" ? null : data.endpoint_url,
+        is_public: data.is_public,
+      };
+
+      // Only include api_key if it's provided (not empty)
+      if (data.api_key && data.api_key.trim() !== "") {
+        updateData.api_key = data.api_key;
+      }
+      const parsedUpdate = zProviderConfigUpdate.safeParse(updateData);
+      if (!parsedUpdate.success) {
+        throw new Error(
+          apiErrorMessage(
+            { error: { detail: zodIssues(parsedUpdate.error.issues) } },
+            t("error.saveFailed")
+          )
+        );
+      }
+      providerResult = await updateProviderConfig(
+        savedConfigId,
+        parsedUpdate.data
+      );
+    } else {
+      const createData: ProviderConfigCreate = {
+        provider_spec_id: data.provider_spec_id,
+        name: data.name,
+        api_key: data.api_key || "", // API key is required for creation, so this should never be undefined
+        endpoint_url: data.endpoint_url === "" ? null : data.endpoint_url,
+        is_public: data.is_public,
+      };
+      const parsedCreate = zProviderConfigCreate.safeParse(createData);
+      if (!parsedCreate.success) {
+        throw new Error(
+          apiErrorMessage(
+            { error: { detail: zodIssues(parsedCreate.error.issues) } },
+            t("error.saveFailed")
+          )
+        );
+      }
+      providerResult = await createProviderConfig(parsedCreate.data);
+    }
+
+    const providerConfig = providerResult.data;
+    if (providerResult.error || !providerConfig) {
+      throw new Error(apiErrorMessage(providerResult, t("error.saveFailed")));
+    }
+    return providerConfig;
+  };
+
+  const createForSignIn = () =>
+    new Promise<string | undefined>((resolve) => {
+      void handleSubmit(
+        async (data) => {
+          setError(null);
+          try {
+            const config = await saveConfig(data);
+            setCreated(config);
+            resolve(config.id);
+          } catch (err) {
+            setError(
+              err instanceof Error ? err.message : t("error.saveFailed")
+            );
+            resolve(undefined);
+          }
+        },
+        () => resolve(undefined)
+      )();
+    });
+
   const onSubmit = async (data: ProviderConfigFormData) => {
     setIsSubmitting(true);
     setError(null);
 
     try {
-      // Step 1: Create or update the provider configuration
-      let providerResult;
-
-      if (isEdit && initialData) {
-        const updateData: ProviderConfigUpdate = {
-          name: data.name,
-          endpoint_url: data.endpoint_url === "" ? null : data.endpoint_url,
-          is_public: data.is_public,
-        };
-
-        // Only include api_key if it's provided (not empty)
-        if (data.api_key && data.api_key.trim() !== "") {
-          updateData.api_key = data.api_key;
-        }
-        const parsedUpdate = zProviderConfigUpdate.safeParse(updateData);
-        if (!parsedUpdate.success) {
-          throw new Error(
-            apiErrorMessage(
-              { error: { detail: zodIssues(parsedUpdate.error.issues) } },
-              t("error.saveFailed")
-            )
-          );
-        }
-        providerResult = await updateProviderConfig(
-          initialData.id,
-          parsedUpdate.data
-        );
-      } else {
-        const createData: ProviderConfigCreate = {
-          provider_spec_id: data.provider_spec_id,
-          name: data.name,
-          api_key: data.api_key || "", // API key is required for creation, so this should never be undefined
-          endpoint_url: data.endpoint_url === "" ? null : data.endpoint_url,
-          is_public: data.is_public,
-        };
-        const parsedCreate = zProviderConfigCreate.safeParse(createData);
-        if (!parsedCreate.success) {
-          throw new Error(
-            apiErrorMessage(
-              { error: { detail: zodIssues(parsedCreate.error.issues) } },
-              t("error.saveFailed")
-            )
-          );
-        }
-        providerResult = await createProviderConfig(parsedCreate.data);
-      }
-
-      const providerConfig = providerResult.data;
-      if (providerResult.error || !providerConfig) {
-        throw new Error(apiErrorMessage(providerResult, t("error.saveFailed")));
-      }
+      const providerConfig = await saveConfig(data);
 
       // Step 2: Create model instances via the bulk endpoint to avoid N
       // round-trips when the user selects hundreds of models from a discovered
@@ -520,7 +551,7 @@ export default function ProviderConfigForm({
           ? `?${new URLSearchParams({ [INSTANCES_ERROR_PARAM]: instancesError })}`
           : "";
         router.push(
-          instancesError || (signsInWithChatGpt && !isEdit)
+          instancesError || (signsInWithChatGpt && !isEdit && !created)
             ? `/models/edit/${providerConfig.id}${query}`
             : "/models"
         );
@@ -537,6 +568,7 @@ export default function ProviderConfigForm({
           is_public: false,
         });
         setSelectedModels([]);
+        setCreated(null);
       }
     } catch (err) {
       console.error("Failed to save provider configuration", err);
@@ -603,7 +635,11 @@ export default function ProviderConfigForm({
                   value={field.value}
                   onValueChange={handleProviderChange}
                   placeholder={t("selectProvider")}
-                  disabled={isEdit || (!!preselectedProviderId && !initialData)}
+                  disabled={
+                    isEdit ||
+                    !!created ||
+                    (!!preselectedProviderId && !initialData)
+                  }
                   emptyMessage={
                     <div className="flex h-full flex-col items-center justify-center gap-1">
                       <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/20 dark:bg-primary-foreground/20">
@@ -633,28 +669,30 @@ export default function ProviderConfigForm({
             credential={
               signsInWithChatGpt ? (
                 <ChatGptSignIn
-                  configId={isEdit && initialData ? initialData.id : undefined}
+                  resolveConfigId={async () =>
+                    savedConfigId ?? (await createForSignIn())
+                  }
                 />
               ) : undefined
             }
           />
 
-          {selectedProvider && showModelSelection && (
-            <ModelInstances
-              selectedProvider={selectedProvider}
-              availableModels={availableModels}
-              selectedModels={selectedModels}
-              setSelectedModels={setSelectedModels}
-              isEdit={isEdit}
-              providerConfigId={
-                isEdit && initialData ? initialData.id : undefined
-              }
-              apiKey={watchedApiKey ?? undefined}
-              endpointUrl={watchedEndpointUrl ?? undefined}
-              onModelsDiscovered={() => loadData({ silent: true })}
-              onAddPendingChange={setAddingModel}
-            />
-          )}
+          {selectedProvider &&
+            showModelSelection &&
+            (!signsInWithChatGpt || savedConfigId) && (
+              <ModelInstances
+                selectedProvider={selectedProvider}
+                availableModels={availableModels}
+                selectedModels={selectedModels}
+                setSelectedModels={setSelectedModels}
+                isEdit={isEdit}
+                providerConfigId={savedConfigId || undefined}
+                apiKey={watchedApiKey ?? undefined}
+                endpointUrl={watchedEndpointUrl ?? undefined}
+                onModelsDiscovered={() => loadData({ silent: true })}
+                onAddPendingChange={setAddingModel}
+              />
+            )}
         </div>
       </div>
 

@@ -15,31 +15,41 @@ import {
 
 type Step =
   | { kind: "idle" }
-  | { kind: "code"; code: ChatGptDeviceCodeResponse; pending: boolean }
+  | {
+      kind: "code";
+      configId: string;
+      code: ChatGptDeviceCodeResponse;
+      pending: boolean;
+    }
   | { kind: "signedIn" }
   | { kind: "failed"; message: string };
 
 // A configuration of a ChatGPT subscription provider holds a ChatGPT sign-in
-// instead of an API key: the device-code login of the Codex CLI.
-export default function ChatGptSignIn({ configId }: { configId?: string }) {
+// instead of an API key: the device-code login of the Codex CLI. On a new
+// configuration, signing in saves it first.
+export default function ChatGptSignIn({
+  resolveConfigId,
+}: {
+  resolveConfigId: () => Promise<string | undefined>;
+}) {
   const t = useTranslations("ProviderConfigForm.chatgpt");
   const [step, setStep] = useState<Step>({ kind: "idle" });
   const [isPending, startTransition] = useTransition();
 
   const start = () =>
     startTransition(async () => {
+      const configId = await resolveConfigId();
       if (!configId) return;
       const result = await startChatGptSignInAction(configId);
       setStep(
         result.data
-          ? { kind: "code", code: result.data, pending: false }
+          ? { kind: "code", configId, code: result.data, pending: false }
           : { kind: "failed", message: apiErrorMessage(result, t("failed")) }
       );
     });
 
-  const complete = (code: ChatGptDeviceCodeResponse) =>
+  const complete = (configId: string, code: ChatGptDeviceCodeResponse) =>
     startTransition(async () => {
-      if (!configId) return;
       const result = await completeChatGptSignInAction(configId);
       if (!result.data) {
         setStep({
@@ -50,7 +60,7 @@ export default function ChatGptSignIn({ configId }: { configId?: string }) {
         setStep(
           result.data.signed_in
             ? { kind: "signedIn" }
-            : { kind: "code", code, pending: true }
+            : { kind: "code", configId, code, pending: true }
         );
       }
     });
@@ -61,9 +71,7 @@ export default function ChatGptSignIn({ configId }: { configId?: string }) {
         {t("title")}
       </FormLabel>
       <p className="text-xs text-muted-foreground">{t("description")}</p>
-      {!configId ? (
-        <p className="note">{t("afterCreate")}</p>
-      ) : step.kind === "code" ? (
+      {step.kind === "code" ? (
         <div className="space-y-2">
           <p className="text-sm">
             {t("openAndEnter", { url: step.code.verification_uri })}
@@ -87,7 +95,7 @@ export default function ChatGptSignIn({ configId }: { configId?: string }) {
             type="button"
             size="xs"
             isLoading={isPending}
-            onClick={() => complete(step.code)}
+            onClick={() => complete(step.configId, step.code)}
           >
             {t("entered")}
           </Button>
