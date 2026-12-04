@@ -35,6 +35,8 @@ export interface GroupedSelectGroup {
   label: string;
   description?: string;
   icon?: React.ReactNode;
+  /** Shown at the row's end (e.g. a runner's online status). */
+  end?: React.ReactNode;
   items: GroupedSelectItem[];
 }
 
@@ -255,7 +257,7 @@ export function GroupedSelect({
                             {group.icon}
                           </div>
                         )}
-                        <span className="min-w-0 truncate text-xs font-medium">
+                        <span className="min-w-0 flex-1 truncate text-xs font-medium">
                           {group.label}
                           {group.description && (
                             <div className="truncate text-[10px] font-normal leading-none text-muted-foreground">
@@ -263,6 +265,7 @@ export function GroupedSelect({
                             </div>
                           )}
                         </span>
+                        {group.end}
                       </button>
                     ))}
                   </div>

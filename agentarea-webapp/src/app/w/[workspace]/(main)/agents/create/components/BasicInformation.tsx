@@ -15,12 +15,16 @@ import type {
 } from "@/api/client/types.gen";
 import ConfigSheet from "@/components/ConfigSheet";
 import FormLabel from "@/components/FormLabel/FormLabel";
-import { HarnessIcon } from "@/components/harnesses";
+import { HarnessIcon, harnessOf } from "@/components/harnesses";
 import ProviderConfigForm from "@/components/ProviderConfigForm/ProviderConfigForm";
 import { Button } from "@/components/ui/button";
+import {
+  GroupedSelect,
+  type GroupedSelectGroup,
+} from "@/components/ui/grouped-select";
 import { Input } from "@/components/ui/input";
 import { MarkdownTextarea } from "@/components/ui/markdown-textarea";
-import { ProviderModelSelector } from "@/components/ui/provider-model-selector";
+import { useProviderModelGroups } from "@/components/ui/provider-model-selector";
 import {
   Select,
   SelectContent,
@@ -28,9 +32,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StatusIndicator } from "@/components/ui/status-indicator";
 import { Textarea } from "@/components/ui/textarea";
-import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { offeredLevel, runnerModel, runnerModels } from "@/lib/runner-models";
+import { getRunnerStatusPresentation } from "@/lib/status";
 import type { AgentFormValues } from "../../create/types";
 import {
   listRunnerClientsAction,
@@ -38,10 +43,19 @@ import {
 } from "../../shared/runnerClientActions";
 import { getNestedErrorMessage } from "../utils/formUtils";
 
-// The Selects' values for "no client" and "the model's level": Radix refuses an empty item value.
-const PLATFORM = "platform";
+// The Select's value for "the model's level": Radix refuses an empty item value.
 const MODEL_DEFAULT = "default";
-const ClientIcon = ENTITY_ICONS.client;
+
+// A runner's model in the model picker: "runner:<client id>:<model>".
+const RUNNER = "runner:";
+const runnerValue = (clientId: string, model: string | null | undefined) =>
+  `${RUNNER}${clientId}:${model ?? ""}`;
+const parseRunnerValue = (value: string) => {
+  if (!value.startsWith(RUNNER)) return null;
+  const rest = value.slice(RUNNER.length);
+  const colon = rest.indexOf(":");
+  return { clientId: rest.slice(0, colon), model: rest.slice(colon + 1) };
+};
 
 type LLMModelInstance = ModelInstanceResponse;
 
@@ -69,6 +83,9 @@ const BasicInformation = ({
   const [configSheetOpen, setConfigSheetOpen] = useState(false);
   const configSheetTriggerRef = useRef<HTMLButtonElement>(null);
   const t = useTranslations("AgentsPage.create");
+  const tModels = useTranslations("ModelSelector");
+  const tRunner = useTranslations("ClientsPage.runner");
+  const platformGroups = useProviderModelGroups(llmModelInstances);
   const [nameReady, setNameReady] = useState(!suggestedName);
   useEffect(() => {
     if (suggestedName) setNameReady(true);
@@ -97,9 +114,8 @@ const BasicInformation = ({
     }
   };
 
-  const saveRunnerModel = (model: string) => {
-    if (!runnerClient) return;
-    void setRunnerModelAction(runnerClient.id, model).then((result) => {
+  const saveRunnerModel = (client: ClientResponse, model: string) => {
+    void setRunnerModelAction(client.id, model).then((result) => {
       if (result.ok) {
         setRunnerClients((all) =>
           all.map((c) => (c.id === result.client.id ? result.client : c))
@@ -111,6 +127,44 @@ const BasicInformation = ({
       }
     });
   };
+
+  // Each Codex or Claude Code client is one more place to run, its runner's
+  // models its options; picking one gives the agent to that client.
+  const runnerGroups = runnerClients.map((client): GroupedSelectGroup => {
+    const status = getRunnerStatusPresentation(client.online ?? false);
+    const statusLabel = tRunner(status.labelKey as "online" | "offline");
+    const icon = <HarnessIcon kind={client.kind} className="h-4 w-4" />;
+    const models = runnerModels(client);
+    return {
+      id: `${RUNNER}${client.id}`,
+      label: client.name,
+      description: harnessOf(client.kind).label,
+      icon,
+      end: (
+        <StatusIndicator
+          kind={status.kind}
+          size="sm"
+          aria-label={statusLabel}
+          title={statusLabel}
+        />
+      ),
+      items:
+        models.length > 0
+          ? models.map((model) => ({
+              id: runnerValue(client.id, model.name),
+              label: model.name,
+              icon,
+            }))
+          : [
+              {
+                id: runnerValue(client.id, client.default_model),
+                label: client.default_model || client.name,
+                description: t("runnerModelsPending"),
+                icon,
+              },
+            ],
+    };
+  });
 
   const handleConfigSheetOpenChange = (open: boolean) => {
     setConfigSheetOpen(open);
@@ -175,116 +229,82 @@ const BasicInformation = ({
             )}
           </div>
           <div className="space-y-2">
-            <FormLabel htmlFor="client_id" icon={ClientIcon}>
-              {t("runsOn")}
+            <FormLabel htmlFor="model_id" icon={Cpu} required>
+              {t("llmModel")}
             </FormLabel>
             <Controller
-              name="client_id"
+              name="model_id"
               control={control}
+              rules={{
+                validate: (modelId, values) =>
+                  Boolean(values.client_id || modelId) || t("modelRequired"),
+              }}
               render={({ field }) => (
-                <Select
-                  value={field.value || PLATFORM}
+                <GroupedSelect
+                  id="model_id"
+                  groups={[...platformGroups, ...runnerGroups]}
+                  value={
+                    runnerClient
+                      ? runnerValue(runnerClient.id, runnerClient.default_model)
+                      : field.value
+                  }
                   onValueChange={(value) => {
-                    field.onChange(value === PLATFORM ? "" : value);
-                    if (value !== PLATFORM) {
-                      keepOfferedLevel(
-                        runnerClients.find((c) => c.id === value)
-                      );
+                    const runner = parseRunnerValue(value);
+                    if (!runner) {
+                      setValue("client_id", "", { shouldDirty: true });
+                      field.onChange(value);
+                      return;
+                    }
+                    const client = runnerClients.find(
+                      (c) => c.id === runner.clientId
+                    );
+                    setValue("client_id", runner.clientId, {
+                      shouldDirty: true,
+                    });
+                    keepOfferedLevel(client);
+                    if (
+                      client &&
+                      runner.model &&
+                      runner.model !== client.default_model
+                    ) {
+                      saveRunnerModel(client, runner.model);
                     }
                   }}
-                >
-                  <SelectTrigger id="client_id">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={PLATFORM}>
-                      {t("runsOnPlatform")}
-                    </SelectItem>
-                    {runnerClients.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        <span className="inline-flex items-center gap-2">
-                          <HarnessIcon kind={c.kind} className="h-4 w-4" />
-                          {c.name}
-                          {c.online ? "" : ` · ${t("runsOnOffline")}`}
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  placeholder={t("selectModel")}
+                  groupsTitle={t("runsOn")}
+                  itemsTitle={tModels("models")}
+                  searchPlaceholder={tModels("search")}
+                  noResults={tModels("noModels")}
+                  invalid={!!getNestedErrorMessage(errors, "model_id")}
+                  open={searchableSelectOpen}
+                  onOpenChange={setSearchableSelectOpen}
+                  onAddGroup={handleCreateConfigClick}
+                  emptyMessage={
+                    <div className="flex flex-col items-center gap-2 px-6">
+                      <div>{t("noConfigurationsYet")}</div>
+                      <div className="note">
+                        {t("createAndUseProviderConfiguration")}
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={handleCreateConfigClick}
+                        className="mt-2"
+                      >
+                        {t("createConfiguration")}
+                      </Button>
+                    </div>
+                  }
+                />
               )}
             />
-            <p className="note">{t("runsOnHint")}</p>
+            {runnerClient && <p className="note">{t("runnerModelHint")}</p>}
             {runnerError && <p className="form-error">{runnerError}</p>}
+            {getNestedErrorMessage(errors, "model_id") && (
+              <p className="form-error">
+                {getNestedErrorMessage(errors, "model_id")}
+              </p>
+            )}
           </div>
-          {runnerClient ? (
-            <div className="space-y-2">
-              <FormLabel htmlFor="runner_model" icon={Cpu}>
-                {t("runnerModel")}
-              </FormLabel>
-              {runnerModels(runnerClient).length > 0 ? (
-                <Select
-                  value={runnerClient.default_model ?? undefined}
-                  onValueChange={saveRunnerModel}
-                >
-                  <SelectTrigger id="runner_model">
-                    <SelectValue placeholder={t("selectModel")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {runnerModels(runnerClient).map((model) => (
-                      <SelectItem key={model.name} value={model.name}>
-                        {model.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <p className="note">{t("runnerModelsPending")}</p>
-              )}
-              <p className="note">{t("runnerModelHint")}</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <FormLabel htmlFor="model_id" icon={Cpu} required>
-                {t("llmModel")}
-              </FormLabel>
-              <Controller
-                name="model_id"
-                control={control}
-                rules={{ required: t("modelRequired") }}
-                render={({ field }) => (
-                  <ProviderModelSelector
-                    modelInstances={llmModelInstances}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    placeholder={t("selectModel")}
-                    open={searchableSelectOpen}
-                    onOpenChange={setSearchableSelectOpen}
-                    onAddProvider={handleCreateConfigClick}
-                    emptyMessage={
-                      <div className="flex flex-col items-center gap-2 px-6">
-                        <div>{t("noConfigurationsYet")}</div>
-                        <div className="note">
-                          {t("createAndUseProviderConfiguration")}
-                        </div>
-                        <Button
-                          size="sm"
-                          onClick={handleCreateConfigClick}
-                          className="mt-2"
-                        >
-                          {t("createConfiguration")}
-                        </Button>
-                      </div>
-                    }
-                  />
-                )}
-              />
-              {getNestedErrorMessage(errors, "model_id") && (
-                <p className="form-error">
-                  {getNestedErrorMessage(errors, "model_id")}
-                </p>
-              )}
-            </div>
-          )}
           {currentRunnerModel &&
             currentRunnerModel.reasoningLevels.length > 0 && (
               <div className="space-y-2">
