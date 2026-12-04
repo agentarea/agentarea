@@ -2,6 +2,8 @@ package sandboxrunner
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -11,6 +13,7 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	redis "github.com/redis/go-redis/v9"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrol"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxplacement"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
@@ -120,5 +123,46 @@ func TestRunnerFailsExecutionWhenNoRegionTarget(t *testing.T) {
 	}
 	if updated.Status != sandboxcontrol.ExecutionStatusFailed || !strings.Contains(updated.Error, "no sandbox target satisfies") {
 		t.Fatalf("expected fail-hard placement, got status=%q error=%q", updated.Status, updated.Error)
+	}
+	if updated.Metadata["runner_phase"] != "not_started" {
+		t.Fatalf("a placement failure is not marked as a command that never started: %v", updated.Metadata)
+	}
+}
+
+// A sandbox that could not be provisioned fails the execution before the command ran; the
+// record says so, so the caller can run it again without running the command twice.
+func TestRunnerMarksAnExecutionWhoseSandboxNeverStarted(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{
+		"provisioning":    {fmt.Errorf("%w: provider at its limit", sandboxcontract.ErrNotStarted), "not_started"},
+		"command crashed": {errors.New("transport lost mid-command"), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := miniredis.RunT(t)
+			store, err := sandboxcontrol.NewRedisStore(redis.NewClient(&redis.Options{Addr: server.Addr()}), "runner-ns", time.Hour, testRunnerExecutionPolicy(), sandboxcontrol.WithEventStreams("ns.requests", "ns.events", "test"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = store.RedisClient().Close() }()
+			placer, err := sandboxplacement.NewRegistry(sandboxplacement.Target{Executor: &recordingSandboxExecutor{executeErr: tc.err}, Capabilities: sandboxplacement.Capabilities{Name: "eu", Region: "eu-central"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			runner := NewWithPlacer(Config{RequestStream: "ns.requests", EventStream: "ns.events", Group: "ns-group"}, store, placer, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			ctx := context.Background()
+			record := regionExecution(t, runner, "task-1", "eu-central")
+			if err := runner.handleMessage(ctx, firstRequestMessage(t, runner, "ns.requests")); err != nil {
+				t.Fatal(err)
+			}
+			updated, err := runner.service.GetExecution(ctx, record.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if updated.Status != sandboxcontrol.ExecutionStatusFailed || updated.Metadata["runner_phase"] != tc.want {
+				t.Fatalf("status %q, runner_phase %q, want failed and %q", updated.Status, updated.Metadata["runner_phase"], tc.want)
+			}
+		})
 	}
 }
