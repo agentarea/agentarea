@@ -103,6 +103,9 @@ func (m *Module) Runtime() api.Runtime { return m.svc.Runtime() }
 // TaskWorkspace is the task workspace repository.
 func (m *Module) TaskWorkspace() api.TaskWorkspace { return m.svc.TaskWorkspace() }
 
+// OrgWrites saves a run's files into the workspace's files.
+func (m *Module) OrgWrites() api.OrgWrites { return m.svc.OrgWrites() }
+
 // Processors runs stream processors' code in their sandbox sessions.
 func (m *Module) Processors() api.Processors { return m.svc.Processors() }
 

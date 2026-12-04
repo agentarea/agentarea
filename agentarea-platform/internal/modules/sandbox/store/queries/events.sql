@@ -11,3 +11,6 @@ ORDER BY created_at DESC;
 -- name: RenameArtifactEvents :exec
 UPDATE artifact_events SET path = @destination, updated_at = @now
 WHERE workspace_id = @workspace_id AND path = @source;
+
+-- name: LockArtifactPath :exec
+SELECT pg_advisory_xact_lock(hashtext(@workspace_id::text), hashtext(@path::text));

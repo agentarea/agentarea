@@ -68,3 +68,9 @@ func (Events) Rename(ctx context.Context, s db.Session, source, destination stri
 		Destination: destination, Now: Stamp(now), WorkspaceID: s.Workspace().ID(), Source: source,
 	})
 }
+
+// LockPath holds path of the session's workspace until the transaction ends,
+// so two writers of one file apply one after the other.
+func (Events) LockPath(ctx context.Context, s db.Session, path string) error {
+	return New(s.Q()).LockArtifactPath(ctx, LockArtifactPathParams{WorkspaceID: s.Workspace().ID(), Path: path})
+}

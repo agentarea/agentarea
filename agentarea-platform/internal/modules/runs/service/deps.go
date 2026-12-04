@@ -288,9 +288,11 @@ type Deps struct {
 	Policies    governanceapi.RunPolicies
 	Runtime     sandboxapi.Runtime
 	Workspace   sandboxapi.TaskWorkspace
-	Skills      SkillPackages
-	Runner      RunnerSocket
-	Models      modelsapi.Caller
+	// OrgWrites serves save_org_files; nil refuses it.
+	OrgWrites sandboxapi.OrgWrites
+	Skills    SkillPackages
+	Runner    RunnerSocket
+	Models    modelsapi.Caller
 	// CatalogAgents runs a catalog agent the workspace has not installed from its definition.
 	CatalogAgents agentsapi.CatalogRuns
 	// Describer and Decider serve the model calls made outside a run (OneShotModels).

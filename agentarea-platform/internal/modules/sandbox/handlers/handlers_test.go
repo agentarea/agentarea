@@ -55,6 +55,8 @@ func (e *events) Rename(_ context.Context, _ db.Session, source, destination str
 	return nil
 }
 
+func (e *events) LockPath(context.Context, db.Session, string) error { return nil }
+
 func (e *events) History(_ context.Context, _ db.Session, path string) ([]domain.ArtifactEvent, error) {
 	var out []domain.ArtifactEvent
 	for i := len(e.evs) - 1; i >= 0; i-- {
