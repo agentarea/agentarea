@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	gomime "mime"
 	"strings"
 	"sync"
 	"time"
@@ -578,16 +579,23 @@ func (s *Service) keepFiles(ctx context.Context, p Principal, in ToolCall, folde
 	notes := make([]string, len(files))
 	var shown []view
 	for i, f := range files {
-		put := []sandboxapi.WorkspaceFile{{Path: paths[i], Data: f.Data, ContentType: f.MimeType}}
-		if err := s.d.Workspace.PutFiles(ctx, p.WorkspaceID, task, put, opts); err != nil {
+		mime, size, err := s.keepFile(ctx, p.WorkspaceID, task, paths[i], f, opts)
+		if err != nil {
 			s.d.Log.WarnContext(ctx, "a tool file could not be kept", "path", paths[i], "error", err)
-			notes[i] = fmt.Sprintf("[file %d (%s, %d bytes) could not be kept: %v]", i+1, f.MimeType, len(f.Data), err)
+			notes[i] = fmt.Sprintf("[file %d (%s) could not be kept: %v]", i+1, mime, err)
 			continue
 		}
-		notes[i] = fmt.Sprintf("[file %d saved to %s (%s, %d bytes)]", i+1, paths[i], f.MimeType, len(f.Data))
+		notes[i] = fmt.Sprintf("[file %d saved to %s (%s, %d bytes)]", i+1, paths[i], mime, size)
+		if f.Data == nil && strings.HasPrefix(mime, "image/") && size <= domain.MaxToolImageBytes {
+			if f.Data, _, err = s.d.Workspace.Get(ctx, p.WorkspaceID, task, paths[i]); err != nil {
+				notes[i] += fmt.Sprintf("\n[file %d not shown: %v]", i+1, err)
+				continue
+			}
+		}
+		f.MimeType = mime
 		switch {
 		case !strings.HasPrefix(f.MimeType, "image/"):
-		case len(f.Data) > domain.MaxToolImageBytes:
+		case size > domain.MaxToolImageBytes:
 			notes[i] += fmt.Sprintf("\n[file %d not shown: larger than %d bytes]", i+1, domain.MaxToolImageBytes)
 		case len(shown) >= domain.MaxImagesPerModelCall:
 			notes[i] += fmt.Sprintf("\n[file %d not shown: more than %d images in one result]", i+1, domain.MaxImagesPerModelCall)
@@ -596,6 +604,26 @@ func (s *Service) keepFiles(ctx context.Context, p Principal, in ToolCall, folde
 		}
 	}
 	return notes, shown
+}
+
+// keepFile writes one file: its bytes, or the stream Open gives for a file
+// the tool linked to, typed by the answer when the tool did not type it.
+func (s *Service) keepFile(ctx context.Context, ws, task, path string, f ToolFile, opts sandboxapi.WriteOptions) (string, int64, error) {
+	mime := f.MimeType
+	if f.Open == nil {
+		put := []sandboxapi.WorkspaceFile{{Path: path, Data: f.Data, ContentType: mime}}
+		return mime, int64(len(f.Data)), s.d.Workspace.PutFiles(ctx, ws, task, put, opts)
+	}
+	body, answered, err := f.Open(ctx)
+	if err != nil {
+		return mime, 0, err
+	}
+	defer func() { _ = body.Close() }()
+	if t, _, perr := gomime.ParseMediaType(answered); perr == nil && (mime == "" || mime == "application/octet-stream") {
+		mime = t
+	}
+	n, err := s.d.Workspace.PutStream(ctx, ws, task, path, body, mime, opts)
+	return mime, n, err
 }
 
 // keepViews stores each image for the model to see, and notes each it cannot.

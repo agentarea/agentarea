@@ -187,3 +187,29 @@ func TestTaskFileQuotasCountWhatIsAlreadyThere(t *testing.T) {
 		t.Fatalf("over the file size = %v", err)
 	}
 }
+
+// A file written from a stream is spooled, not held: its size and sha256
+// are known before the store sees it, and one past the file limit is
+// refused without being stored.
+func TestATaskFileIsWrittenFromAStream(t *testing.T) {
+	f, _ := timewebLike(t)
+	ctx := context.Background()
+	tw := &Workspaces{Blob: f.store, Bucket: "artifacts", Limits: Limits{MaxFiles: 5, MaxFileBytes: 10, MaxTotalBytes: 100}}
+	n, err := tw.PutStream(ctx, wsID, taskID, "inputs/tool-outputs/c1/a.zip", strings.NewReader("PK-zip"), "application/zip", api.WriteOptions{})
+	if err != nil || n != 6 {
+		t.Fatalf("PutStream = %d, %v", n, err)
+	}
+	data, ct, err := tw.Get(ctx, wsID, taskID, "inputs/tool-outputs/c1/a.zip")
+	if err != nil || string(data) != "PK-zip" || ct != "application/zip" {
+		t.Fatalf("stored %q %q %v", data, ct, err)
+	}
+	if d, err := tw.Digest(ctx, wsID, taskID, "inputs/tool-outputs/c1/a.zip"); err != nil || d != sha("PK-zip") {
+		t.Fatalf("digest %q %v", d, err)
+	}
+	if _, err := tw.PutStream(ctx, wsID, taskID, "inputs/big.bin", strings.NewReader("12345678901"), "", api.WriteOptions{}); !errors.Is(err, api.ErrWorkspaceQuota) {
+		t.Fatalf("over the file size = %v", err)
+	}
+	if ok, _ := tw.Exists(ctx, wsID, taskID, "inputs/big.bin"); ok {
+		t.Fatal("a refused file was stored")
+	}
+}

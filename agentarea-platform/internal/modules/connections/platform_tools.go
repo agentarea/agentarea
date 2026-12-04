@@ -73,6 +73,9 @@ func (t platformTools) Call(ctx context.Context, call api.PlatformCall) (api.Pla
 		named, files := mcpclient.SplitContent(blocks)
 		out.Text += "\n" + named
 		for _, f := range files {
+			if f.Linked {
+				continue
+			}
 			out.Files = append(out.Files, api.MCPFile{Name: f.Name, URI: f.URI, MimeType: f.MimeType, Data: f.Data})
 		}
 	}

@@ -201,7 +201,11 @@ func (s *Service) ExecuteTool(ctx context.Context, ws scope.Workspace, call api.
 	out := api.MCPResult{Success: true, Result: text, ToolName: tool, ServerInstanceID: inst.ID, Meta: res.Meta,
 		StructuredContent: structured, StructuredContentDropped: dropped, Payments: pay.Payments()}
 	for _, f := range files {
-		out.Files = append(out.Files, api.MCPFile{Name: f.Name, URI: f.URI, MimeType: f.MimeType, Data: f.Data})
+		file := api.MCPFile{Name: f.Name, URI: f.URI, MimeType: f.MimeType, Data: f.Data}
+		if f.Linked {
+			file.Open = s.linkedFile(inst, opts, f.URI)
+		}
+		out.Files = append(out.Files, file)
 	}
 	return out, nil
 }

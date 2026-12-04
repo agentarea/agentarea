@@ -61,15 +61,23 @@ func SerializeTool(t map[string]any) map[string]any {
 	return out
 }
 
-// File is a file a tool result carried inline: an image or audio block, or
-// an embedded resource's blob, decoded from the base64 the server sent.
-// Name is the resource's name, else the last segment of its URI; empty
-// when neither names it.
+// File is a file a tool result carried: inline (an image or audio block, an
+// embedded resource's blob), decoded from the base64 the server sent, or
+// Linked: a resource_link to an http(s) URL, which the caller fetches as a
+// stream and Data stays nil. Name is the resource's name, else the last
+// segment of its URI; empty when neither names it.
 type File struct {
 	Name     string
 	URI      string
 	MimeType string
 	Data     []byte
+	Linked   bool
+}
+
+// IsFetchable reports a URI a linked file is fetched from over HTTP.
+func IsFetchable(uri string) bool {
+	u, err := url.Parse(uri)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 // fileName is the last path segment of uri, unescaped; "" when it has none.
@@ -120,7 +128,20 @@ func SplitContent(blocks []map[string]any) (string, []File) {
 			}
 			parts = append(parts, fmt.Sprintf("[resource %s]\n%s", str(r, "uri"), str(r, "text")))
 		case "resource_link":
-			parts = append(parts, fmt.Sprintf("[resource link %s]", str(b, "uri")))
+			uri := str(b, "uri")
+			if !IsFetchable(uri) {
+				parts = append(parts, fmt.Sprintf("[resource link %s]", uri))
+				continue
+			}
+			mime, name := str(b, "mimeType"), str(b, "name")
+			if mime == "" {
+				mime = "application/octet-stream"
+			}
+			if name == "" {
+				name = fileName(uri)
+			}
+			files = append(files, File{Name: name, URI: uri, MimeType: mime, Linked: true})
+			parts = append(parts, fmt.Sprintf("[file %d: %s %s]", len(files), mime, uri))
 		default:
 			raw, _ := json.Marshal(b)
 			parts = append(parts, string(raw))

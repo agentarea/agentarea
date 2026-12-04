@@ -1,6 +1,9 @@
 package api
 
-import "context"
+import (
+	"context"
+	"io"
+)
 
 // MCPCall is one tools/call a run makes on an MCP server instance.
 type MCPCall struct {
@@ -23,14 +26,16 @@ type MCPCall struct {
 	Paid PaidCall
 }
 
-// MCPFile is a file a tool returned inline (an image, audio, or a resource's
-// blob, a linked resource read in), as raw bytes. Name is the server's name
-// for it, empty when it gave none.
+// MCPFile is a file a tool returned: inline (an image, audio, a resource's
+// blob, a linked resource read in) as Data, or linked by URL, which Open
+// fetches as a stream with the content type the answer gave. Name is the
+// server's name for it, empty when it gave none.
 type MCPFile struct {
 	Name     string
 	URI      string
 	MimeType string
 	Data     []byte
+	Open     func(ctx context.Context) (io.ReadCloser, string, error)
 }
 
 // MCPResult is the call's outcome; a failed call is Success false, not an error.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"time"
 
@@ -174,6 +175,8 @@ type ToolFile struct {
 	Name     string
 	MimeType string
 	Data     []byte
+	// Open streams a file the tool linked to instead of returning it; Data is then nil.
+	Open func(ctx context.Context) (io.ReadCloser, string, error)
 }
 
 // ToolInvocation is one tool call for a binding.

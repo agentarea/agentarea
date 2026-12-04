@@ -5,6 +5,7 @@ import (
 	"context"
 	"image"
 	"image/png"
+	"io"
 	"strings"
 	"testing"
 
@@ -39,6 +40,14 @@ func (w *taskFiles) PutFiles(_ context.Context, workspaceID, taskID string, file
 		w.types[workspaceID+"/"+taskID+"/"+f.Path] = f.ContentType
 	}
 	return nil
+}
+
+func (w *taskFiles) PutStream(ctx context.Context, workspaceID, taskID, path string, body io.Reader, contentType string, opts sandboxapi.WriteOptions) (int64, error) {
+	data, err := io.ReadAll(body)
+	if err != nil {
+		return 0, err
+	}
+	return int64(len(data)), w.PutFiles(ctx, workspaceID, taskID, []sandboxapi.WorkspaceFile{{Path: path, Data: data, ContentType: contentType}}, opts)
 }
 
 const triggerEventInput = "inputs/attachments/trigger-event.json"

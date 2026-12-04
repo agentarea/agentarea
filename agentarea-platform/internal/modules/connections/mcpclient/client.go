@@ -705,7 +705,8 @@ const (
 	LinkReadTimeout = 2 * time.Minute
 )
 
-// ReadLinks replaces each resource link of the result with the resource,
+// ReadLinks replaces each resource link of the result that names no http(s)
+// URL (a URL is fetched as a file, see File) with the resource,
 // read from the server that sent it with the call's headers, so a file it
 // returns by reference arrives as one it returns inline; the resource keeps
 // the link's name. A link the server cannot read, or one past the limits,
@@ -721,7 +722,7 @@ func (c *Client) ReadLinks(ctx context.Context, res *CallResult, headers http.He
 	reads, size := 0, 0
 	for _, b := range res.Content {
 		uri, _ := b["uri"].(string)
-		if b["type"] != "resource_link" || uri == "" {
+		if b["type"] != "resource_link" || uri == "" || IsFetchable(uri) {
 			out = append(out, b)
 			continue
 		}
