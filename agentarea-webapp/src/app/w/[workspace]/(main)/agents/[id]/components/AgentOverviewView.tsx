@@ -529,7 +529,10 @@ export async function AgentOverviewView({
               <SectionCardHead
                 icon={<Shield />}
                 title={t("guardrails")}
-                link={{ label: t("policies"), href: "/policies" }}
+                link={{
+                  label: t("policies"),
+                  href: `/agents/${agentRef}/policies`,
+                }}
               />
               <div className="border-b border-border/60 px-[15px] py-3">
                 <div className="mb-2 flex items-baseline justify-between gap-3">
@@ -613,7 +616,7 @@ export async function AgentOverviewView({
               />
 
               <GlanceRow
-                href="/policies"
+                href={`/agents/${agentRef}/policies`}
                 tile={<SoftTile icon={<Shield />} />}
                 title={
                   policies.status === "error"
