@@ -50,22 +50,12 @@ function ProviderIcon({
   );
 }
 
-/** Models grouped by the provider configuration they run through. */
-export function ProviderModelSelector({
-  modelInstances,
-  value,
-  onValueChange,
-  placeholder,
-  disabled = false,
-  className,
-  emptyMessage,
-  open,
-  onOpenChange,
-  onAddProvider,
-}: ProviderModelSelectorProps) {
+/** The workspace's models, one group per provider configuration. */
+export function useProviderModelGroups(
+  modelInstances: LLMModelInstance[]
+): GroupedSelectGroup[] {
   const t = useTranslations("ModelSelector");
-
-  const groups = React.useMemo(() => {
+  return React.useMemo(() => {
     const byConfig = new Map<string, LLMModelInstance[]>();
     for (const instance of modelInstances) {
       const configName = instance.config_name || t("defaultConfiguration");
@@ -97,6 +87,23 @@ export function ProviderModelSelector({
       };
     });
   }, [modelInstances, t]);
+}
+
+/** Models grouped by the provider configuration they run through. */
+export function ProviderModelSelector({
+  modelInstances,
+  value,
+  onValueChange,
+  placeholder,
+  disabled = false,
+  className,
+  emptyMessage,
+  open,
+  onOpenChange,
+  onAddProvider,
+}: ProviderModelSelectorProps) {
+  const t = useTranslations("ModelSelector");
+  const groups = useProviderModelGroups(modelInstances);
 
   return (
     <GroupedSelect
