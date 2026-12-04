@@ -31,6 +31,8 @@ type fakeServer struct {
 	readyAt   time.Time
 	pages     int
 	toolDelay time.Duration
+	// links: the server has resources, and its tool answers with links to them.
+	links bool
 
 	mu      sync.Mutex
 	methods []string
@@ -106,8 +108,19 @@ func (f *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("Mcp-Session-Id", "s1")
+		caps := map[string]any{"tools": map[string]any{}}
+		if f.links {
+			caps["resources"] = map[string]any{}
+		}
 		reply(w, req.ID, map[string]any{"protocolVersion": HandshakeVersion,
-			"capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "fake"}}, nil)
+			"capabilities": caps, "serverInfo": map[string]any{"name": "fake"}}, nil)
+	case "resources/read":
+		if req.Params["uri"] != "file:///media/a.pdf" {
+			reply(w, req.ID, nil, map[string]any{"code": -32002, "message": "Resource not found"})
+			return
+		}
+		reply(w, req.ID, map[string]any{"contents": []any{map[string]any{
+			"uri": "file:///media/a.pdf", "mimeType": "application/pdf", "blob": "JVBERg=="}}}, nil)
 	case "tools/list":
 		page := 0
 		if c, ok := req.Params["cursor"].(string); ok {
@@ -136,8 +149,14 @@ func (f *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if fl != nil {
 			fl.Flush()
 		}
+		content := []any{map[string]any{"type": "text", "text": "ok"}}
+		if f.links {
+			content = append(content,
+				map[string]any{"type": "resource_link", "uri": "file:///media/a.pdf", "name": "a.pdf", "mimeType": "application/pdf"},
+				map[string]any{"type": "resource_link", "uri": "file:///media/gone.pdf", "name": "gone.pdf"})
+		}
 		res, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": map[string]any{
-			"content": []any{map[string]any{"type": "text", "text": "ok"}}, "structuredContent": map[string]any{"n": 1}}})
+			"content": content, "structuredContent": map[string]any{"n": 1}}})
 		_, _ = fmt.Fprintf(w, "event: message\ndata: %s\n\n", res)
 	default:
 		reply(w, req.ID, nil, map[string]any{"code": CodeMethodNotFound, "message": "Method not found"})
@@ -429,27 +448,80 @@ func TestIsTransient(t *testing.T) {
 	}
 }
 
-func TestSplitContentKeepsSupportedImages(t *testing.T) {
-	text, imgs := SplitContent([]map[string]any{
-		{"type": "text", "text": "a"},
-		{"type": "image", "mimeType": "image/png", "data": "aGk="},
-		{"type": "image", "mimeType": "image/tiff", "data": "aGk="},
-		{"type": "text", "text": "b"},
-	})
-	if !strings.Contains(text, "a") || !strings.Contains(text, "b") || len(imgs) != 1 || imgs[0].MimeType != "image/png" {
-		t.Fatalf("text %q images %+v", text, imgs)
+func TestReadLinksBringsALinkedResourceIntoTheResult(t *testing.T) {
+	srv := httptest.NewServer(&fakeServer{links: true})
+	defer srv.Close()
+	c := connect(t, srv.URL+"/mcp", http.DefaultTransport)
+	defer c.Close()
+	ctx := context.Background()
+	res, err := c.CallTool(ctx, Call{Name: "t0"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if string(imgs[0].Data) != "hi" {
-		t.Fatalf("image data %q, want the decoded bytes %q", imgs[0].Data, "hi")
+	c.ReadLinks(ctx, res, nil)
+	if len(res.Content) != 3 {
+		t.Fatalf("content %+v", res.Content)
+	}
+	read, _ := res.Content[1]["resource"].(map[string]any)
+	if res.Content[1]["type"] != "resource" || read["blob"] != "JVBERg==" || read["uri"] != "file:///media/a.pdf" {
+		t.Fatalf("the readable link was not read: %+v", res.Content[1])
+	}
+	if note, _ := res.Content[2]["text"].(string); !strings.HasPrefix(note, "[resource link file:///media/gone.pdf could not be read: ") {
+		t.Fatalf("an unreadable link was not named: %+v", res.Content[2])
+	}
+	text, files := SplitContent(res.Content)
+	if len(files) != 1 || files[0].Name != "a.pdf" || !strings.Contains(text, "could not be read") {
+		t.Fatalf("text %q files %+v", text, files)
 	}
 }
 
-func TestSplitContentOmitsAnImageThatIsNotBase64(t *testing.T) {
-	text, imgs := SplitContent([]map[string]any{
+func TestReadLinksLeavesTheLinksOfAServerWithoutResources(t *testing.T) {
+	srv := httptest.NewServer(&fakeServer{})
+	defer srv.Close()
+	c := connect(t, srv.URL+"/mcp", http.DefaultTransport)
+	defer c.Close()
+	res := &CallResult{Content: []map[string]any{{"type": "resource_link", "uri": "https://example.com/a.pdf"}}}
+	c.ReadLinks(context.Background(), res, nil)
+	if res.Content[0]["type"] != "resource_link" || len(res.Content) != 1 {
+		t.Fatalf("content %+v", res.Content)
+	}
+}
+
+func TestSplitContentTakesEveryInlineFileOut(t *testing.T) {
+	text, files := SplitContent([]map[string]any{
+		{"type": "text", "text": "a"},
+		{"type": "image", "mimeType": "image/png", "data": "aGk="},
+		{"type": "audio", "mimeType": "audio/ogg", "data": "b2dn"},
+		{"type": "resource", "resource": map[string]any{"uri": "file:///tmp/telegram/report%20q3.pdf", "mimeType": "application/pdf", "blob": "JVBERg=="}},
+		{"type": "resource", "resource": map[string]any{"uri": "note://1", "mimeType": "text/plain", "text": "inline text"}},
+		{"type": "text", "text": "b"},
+	})
+	want := []File{
+		{MimeType: "image/png", Data: []byte("hi")},
+		{MimeType: "audio/ogg", Data: []byte("ogg")},
+		{Name: "report q3.pdf", URI: "file:///tmp/telegram/report%20q3.pdf", MimeType: "application/pdf", Data: []byte("%PDF")},
+	}
+	if len(files) != len(want) {
+		t.Fatalf("files %+v", files)
+	}
+	for i := range want {
+		if files[i].Name != want[i].Name || files[i].URI != want[i].URI || files[i].MimeType != want[i].MimeType || string(files[i].Data) != string(want[i].Data) {
+			t.Fatalf("file %d = %+v, want %+v", i+1, files[i], want[i])
+		}
+	}
+	for _, part := range []string{"a", "[file 1: image/png]", "[file 2: audio/ogg]", "[file 3: application/pdf file:///tmp/telegram/report%20q3.pdf]", "inline text", "b"} {
+		if !strings.Contains(text, part) {
+			t.Fatalf("text %q lacks %q", text, part)
+		}
+	}
+}
+
+func TestSplitContentNamesAFileThatIsNotBase64(t *testing.T) {
+	text, files := SplitContent([]map[string]any{
 		{"type": "image", "mimeType": "image/png", "data": "not base64!"},
 	})
-	if len(imgs) != 0 || !strings.Contains(text, "image omitted") {
-		t.Fatalf("text %q images %+v", text, imgs)
+	if len(files) != 0 || !strings.Contains(text, "[file omitted: image/png data is not base64]") {
+		t.Fatalf("text %q files %+v", text, files)
 	}
 }
 

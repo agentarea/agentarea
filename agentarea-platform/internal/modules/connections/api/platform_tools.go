@@ -226,6 +226,8 @@ type PlatformResult struct {
 	Text              string
 	IsError           bool
 	StructuredContent any
+	// Files are the files a connector's tool answered with, through tools_call.
+	Files []MCPFile
 }
 
 // PlatformTools runs platform toolset methods for runs, the same tools

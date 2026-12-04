@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpserve"
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 )
@@ -253,10 +254,7 @@ func connectorTools(t connectionsapi.PlatformConnectorTools) map[string]toolDef 
 			case res.ConfirmationRequired:
 				return map[string]any{"confirmation_required": true, "connector": res.Connector, "tool": res.Tool, "message": confirmMessage}, nil
 			}
-			content := res.Content
-			if content == nil {
-				content = []map[string]any{}
-			}
+			content, files := splitFiles(res.Content)
 			out := map[string]any{"connector_id": res.ConnectorID, "connector": res.Connector, "tool": res.Tool, "content": content}
 			if res.StructuredContent != nil {
 				out["structuredContent"] = res.StructuredContent
@@ -264,9 +262,31 @@ func connectorTools(t connectionsapi.PlatformConnectorTools) map[string]toolDef 
 			if res.IsError {
 				out["is_error"] = true
 			}
+			if len(files) > 0 {
+				return withBlocks{value: out, blocks: files}, nil
+			}
 			return out, nil
 		}},
 	}
+}
+
+// splitFiles is the blocks that carry a file (an image, audio, a resource's
+// blob), passed on as blocks rather than base64 inside the JSON text, and
+// the rest.
+func splitFiles(blocks []map[string]any) ([]map[string]any, []mcpserve.Content) {
+	rest := []map[string]any{}
+	var files []mcpserve.Content
+	for _, b := range blocks {
+		kind, _ := b["type"].(string)
+		r, _ := b["resource"].(map[string]any)
+		_, blob := r["blob"]
+		if kind == "image" || kind == "audio" || (kind == "resource" && blob) {
+			files = append(files, mcpserve.Content{Type: kind, Block: b})
+			continue
+		}
+		rest = append(rest, b)
+	}
+	return rest, files
 }
 
 // closeMatches is difflib.get_close_matches(word, possibilities, n, cutoff):

@@ -8,6 +8,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpclient"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpserver"
 )
 
@@ -59,8 +60,21 @@ func (t platformTools) Call(ctx context.Context, call api.PlatformCall) (api.Pla
 		return api.PlatformResult{}, err
 	}
 	text := ""
+	var blocks []map[string]any
 	for _, part := range res.Content {
+		if part.Block != nil {
+			blocks = append(blocks, part.Block)
+			continue
+		}
 		text += part.Text
 	}
-	return api.PlatformResult{Text: text, IsError: res.IsError, StructuredContent: res.StructuredContent}, nil
+	out := api.PlatformResult{Text: text, IsError: res.IsError, StructuredContent: res.StructuredContent}
+	if len(blocks) > 0 {
+		named, files := mcpclient.SplitContent(blocks)
+		out.Text += "\n" + named
+		for _, f := range files {
+			out.Files = append(out.Files, api.MCPFile{Name: f.Name, URI: f.URI, MimeType: f.MimeType, Data: f.Data})
+		}
+	}
+	return out, nil
 }

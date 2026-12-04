@@ -256,7 +256,19 @@ func (t *contractToolset) Call(ctx context.Context, p authn.Principal, tool stri
 	if err != nil {
 		return mcpserve.Result{}, err
 	}
+	if b, ok := out.(withBlocks); ok {
+		res, err := structured(b.value)
+		res.Content = append(res.Content, b.blocks...)
+		return res, err
+	}
 	return structured(out)
+}
+
+// withBlocks is a tool's output with blocks another MCP server sent, passed
+// on after it as they came.
+type withBlocks struct {
+	value  any
+	blocks []mcpserve.Content
 }
 
 // structured is a tool's output as FastMCP publishes it: the JSON text, and
