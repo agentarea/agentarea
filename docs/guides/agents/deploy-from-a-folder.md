@@ -130,7 +130,7 @@ change the object; changing its `name` does — see
     | `toolsets` | Built-in toolsets, such as `agentarea/shell`. An entry is a name, or a mapping of `name` and the toolset's settings |
     | `skills`, `mcp` | Keys of skills and MCP servers of this bundle the agent uses |
     | `openapi` | Keys of OpenAPI connections of this bundle the agent calls |
-    | `delegates` | Keys of agents of this bundle this agent may hand work to. A delegate's result gives its `task_id`; passing it back continues that task instead of starting a new one. A delegate works in a sandbox of its own, started with this agent's attachments and its `inputs/` and `outputs/`; what it changes under `outputs/` comes back at the same path when it finishes. If another delegate wrote that path in the meantime, the file comes back as `name (2).ext` and the result says so |
+    | `delegates` | Keys of agents of this bundle this agent may hand work to. A delegate's result gives its `task_id`; passing it back continues that task instead of starting a new one. A delegate works in a sandbox of its own, started with a copy of this agent's files and attachments; every file it creates or changes comes back at the same path when it finishes (package caches such as `node_modules` stay with it). If another delegate wrote that path in the meantime, the file comes back as `name (2).ext` and the result says so |
     | `limits` | `monthly_<cur>` and `run_<cur>`: the agent's monthly spend cap and the budget of one run. `tasks`: how many times other agents may delegate to it, counted per value of a task metadata key (below) |
     | `builtin_tools` | `ask_human_form: false` switches off the built-in form tool |
 
