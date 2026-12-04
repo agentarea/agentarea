@@ -44,6 +44,7 @@ import {
   FileTree,
   sortedChildren,
   type BrowsedFile,
+  type FolderLabels,
   type TreeNode,
 } from "./file-tree";
 import {
@@ -107,10 +108,13 @@ export function FileBrowser({
   onBrowseFiles,
   onBrowseFolder,
   rootLabel,
+  folderLabels,
   className,
 }: {
   files: BrowsedFile[];
   directories?: string[];
+  /** Names for folders whose path segment is an id, e.g. a project's. */
+  folderLabels?: FolderLabels;
   state: FileBrowserState;
   onChange: (state: FileBrowserState) => void;
   fetchUrl: FetchUrlFn;
@@ -149,8 +153,8 @@ export function FileBrowser({
   const dnd = useFolderDnd({ folder, onUploadFiles, onMove });
 
   const root = useMemo(
-    () => buildTree(files, directories),
-    [files, directories]
+    () => buildTree(files, directories, folderLabels),
+    [files, directories, folderLabels]
   );
   const current = folder
     .split("/")
@@ -164,7 +168,10 @@ export function FileBrowser({
       node.name.toLocaleLowerCase().includes(search.toLocaleLowerCase())
     )
     .map((node) => ({ ...node, id: node.path }));
-  const folderName = folder.split("/").filter(Boolean).at(-1) || t("allFiles");
+  const folderName =
+    folderLabels?.[folder] ||
+    folder.split("/").filter(Boolean).at(-1) ||
+    t("allFiles");
   // Decided over the whole listing rather than the folder on screen, so the
   // table keeps its columns while moving between folders.
   const hasDates = files.some((file) => Boolean(file.last_modified));
@@ -276,6 +283,7 @@ export function FileBrowser({
               selectedFolder={folder}
               onSelectFolder={navigate}
               nodeProps={dnd.entryProps}
+              folderLabels={folderLabels}
               className="border-0"
             />
           </aside>
