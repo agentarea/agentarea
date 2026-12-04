@@ -62,6 +62,9 @@ func (t taskFiles) ListFiles(ctx context.Context, workspaceID, taskID, prefix st
 	q.Set("list", prefix)
 	q.Set("ensure", "false")
 	raw, err := t.fetch(ctx, "/sandbox/files", q, "Sandbox workspace")
+	if errors.Is(err, api.ErrSandboxExpired) {
+		return t.savedList(ctx, workspaceID, taskID, prefix)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +83,73 @@ func (t taskFiles) ReadFile(ctx context.Context, workspaceID, taskID, p string, 
 	q := taskQuery(workspaceID, taskID)
 	q.Set("path", p)
 	q.Set("ensure", "false")
-	return t.download(ctx, "/sandbox/file-content", q, "Sandbox file", path.Base(p), domain.ContentTypeOf(p))
+	d, err := t.download(ctx, "/sandbox/file-content", q, "Sandbox file", path.Base(p), domain.ContentTypeOf(p))
+	if errors.Is(err, api.ErrSandboxExpired) {
+		return t.savedGet(ctx, workspaceID, taskID, p)
+	}
+	return d, err
+}
+
+// saved is whether the sandbox manager saved the task's sandbox files before the sandbox went;
+// until it did, what the task's files hold is not all its sandbox had.
+func (t taskFiles) saved(ctx context.Context, workspaceID, taskID string) (bool, error) {
+	if t.s.d.Blob == nil {
+		return false, nil
+	}
+	if _, err := t.s.ws.taskPrefix(workspaceID, taskID); err != nil {
+		return false, err
+	}
+	_, err := t.s.d.Blob.Stat(ctx, domain.TaskSavedMarkerKey(workspaceID, taskID))
+	if errors.Is(err, blob.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// savedList lists, for a task whose sandbox was saved and is gone, its files under the
+// directory prefix names, or the file it names, as the live sandbox lists them.
+func (t taskFiles) savedList(ctx context.Context, workspaceID, taskID, prefix string) ([]string, error) {
+	if ok, err := t.saved(ctx, workspaceID, taskID); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, api.ErrSandboxExpired
+	}
+	dir := strings.TrimSuffix(prefix, "/")
+	under := ""
+	if dir != "" {
+		under = dir + "/"
+	}
+	paths, err := t.s.ws.List(ctx, workspaceID, taskID, under)
+	if err != nil {
+		return nil, err
+	}
+	if dir != "" {
+		if exists, err := t.s.ws.Exists(ctx, workspaceID, taskID, dir); err != nil {
+			return nil, err
+		} else if exists {
+			paths = append([]string{dir}, paths...)
+		}
+	}
+	return paths, nil
+}
+
+// savedGet reads, verified, a file of a task whose sandbox was saved and is gone.
+func (t taskFiles) savedGet(ctx context.Context, workspaceID, taskID, p string) (api.Download, error) {
+	if ok, err := t.saved(ctx, workspaceID, taskID); err != nil {
+		return api.Download{}, err
+	} else if !ok {
+		return api.Download{}, api.ErrSandboxExpired
+	}
+	v, err := t.s.ws.Stream(ctx, workspaceID, taskID, p)
+	if errors.Is(err, ErrFileNotFound) {
+		return api.Download{}, &api.TaskFileError{Status: http.StatusNotFound, Detail: "Sandbox file not found"}
+	}
+	if err != nil {
+		return api.Download{}, err
+	}
+	h := downloadHeader(v.ContentType, path.Base(p), "")
+	h.Set("Content-Length", strconv.FormatInt(v.Size, 10))
+	return api.Download{Body: v.Body, Header: h}, nil
 }
 
 func (t taskFiles) PublishArtifact(ctx context.Context, workspaceID, taskID, p string, body []byte) (api.TaskArtifact, error) {

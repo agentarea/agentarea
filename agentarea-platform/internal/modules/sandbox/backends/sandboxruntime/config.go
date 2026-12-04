@@ -44,6 +44,12 @@ type Config struct {
 	Workspace   WorkspaceProvider
 	RedisPrefix string
 	External    ExternalConfig
+	// CapacityWait is how long demand waits for a slot at the provider's concurrent
+	// sandbox limit: the execution queue timeout, the bound on work waiting to start.
+	CapacityWait time.Duration
+	// SaveGrace is how long the provider keeps a sandbox past the manager's lease, for the
+	// reaper to save its files before deleting it (AGENTAREA_SANDBOX_SAVE_GRACE).
+	SaveGrace time.Duration
 }
 
 // ExternalConfig is read only when the provider is opensandbox, e2b or cube.
@@ -207,6 +213,9 @@ func New(builtin ManagedRuntime, redisClient *redis.Client, providerName string,
 	if transport == nil {
 		return nil, "", fmt.Errorf("sandbox provider %s needs an outbound transport", providerName)
 	}
+	if cfg.SaveGrace < 0 || policy.SessionRecordTTL <= max(policy.TaskLeaseTTL+policy.ProviderProvisioningTimeout, policy.TaskIdleTTL)+cfg.SaveGrace {
+		return nil, "", fmt.Errorf("AGENTAREA_SANDBOX_SESSION_TTL must outlive the longest lease plus AGENTAREA_SANDBOX_SAVE_GRACE, or the reaper loses a sandbox before it saves its files")
+	}
 
 	store, err := NewSessionStore(redisClient, cfg.RedisPrefix, policy.SessionRecordTTL)
 	if err != nil {
@@ -228,7 +237,7 @@ func New(builtin ManagedRuntime, redisClient *redis.Client, providerName string,
 		}
 		osb.Connection.HTTPClient = &http.Client{Transport: guarded, Timeout: policy.ProviderProvisioningTimeout}
 		osb.ResourceStorage = strconv.FormatInt(workspaceLimits.MaxBytes, 10)
-		osb.LeaseTTL = policy.TaskLeaseTTL
+		osb.LeaseTTL = policy.TaskLeaseTTL + cfg.SaveGrace
 		osb.AllowInternetAccess = external.AllowInternet
 		provider, err = NewOpenSandboxProvider(osb)
 		if err != nil {
@@ -236,7 +245,7 @@ func New(builtin ManagedRuntime, redisClient *redis.Client, providerName string,
 		}
 	case "e2b", "cube":
 		e2b := external.E2B
-		e2b.LeaseTTL = policy.TaskLeaseTTL
+		e2b.LeaseTTL = policy.TaskLeaseTTL + cfg.SaveGrace
 		e2b.RequestTimeout = policy.ProviderProvisioningTimeout
 		e2b.AllowInternetAccess = external.AllowInternet
 		provider, err = NewE2BProvider(e2b, transport)
@@ -249,6 +258,8 @@ func New(builtin ManagedRuntime, redisClient *redis.Client, providerName string,
 	if err != nil {
 		return nil, "", err
 	}
+	manager.SetCapacityWait(cfg.CapacityWait)
+	manager.SetSaveGrace(cfg.SaveGrace)
 	if lister, ok := provider.(ExternalSandboxLister); ok {
 		return &managerWithInventory{Manager: manager, lister: lister}, providerName, nil
 	}

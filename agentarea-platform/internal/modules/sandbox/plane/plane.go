@@ -17,6 +17,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
 	usage "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/resourceusage"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/artifactstore"
@@ -55,12 +56,14 @@ type Config struct {
 	Workspace          workspace.RepositoryConfig
 	Runner             sandboxrunner.Config
 	Secrets            httpapi.Secrets
+	// FollowUpGrace is how long a task awaiting a follow-up keeps its sandbox warm.
+	FollowUpGrace time.Duration
 }
 
 // LoadConfig reads every sandbox variable; l reports what is missing or malformed.
 func LoadConfig(l *config.Loader) Config {
 	provider := strings.ToLower(strings.TrimSpace(l.StringEnv("AGENTAREA_SANDBOX_PROVIDER", "")))
-	return Config{
+	c := Config{
 		RedisURL:           l.RequiredEnv("AGENTAREA_REDIS_URL"),
 		Provider:           provider,
 		ExecutorURL:        l.StringEnv("AGENTAREA_SANDBOX_EXECUTOR_URL", ""),
@@ -77,6 +80,20 @@ func LoadConfig(l *config.Loader) Config {
 		Runner:             sandboxrunner.LoadConfig(l),
 		Secrets:            httpapi.LoadSecrets(l),
 	}
+	c.Runtime.CapacityWait = c.Control.QueueTimeout
+	c.Runtime.SaveGrace = requiredLease(l, "AGENTAREA_SANDBOX_SAVE_GRACE", false)
+	c.FollowUpGrace = requiredLease(l, "AGENTAREA_SANDBOX_FOLLOWUP_GRACE", true)
+	return c
+}
+
+// requiredLease is a lifecycle duration: required, as every lease is, and positive unless zero
+// is allowed.
+func requiredLease(l *config.Loader, name string, zero bool) time.Duration {
+	d, err := time.ParseDuration(l.StringEnv(name, ""))
+	if err != nil || d < 0 || (d == 0 && !zero) {
+		l.Fail(name, errors.New("must be a positive duration"))
+	}
+	return d
 }
 
 // Builtin is the built-in sandbox the plane runs for builtinKind: builtinKind
@@ -116,7 +133,16 @@ type Plane struct {
 	artifacts *artifactstore.Repository
 	kube      *builtin.Kubernetes
 	managed   sandboxruntime.ManagedRuntime
-	log       *slog.Logger
+	// leases are the sandboxes the manager leases from an external provider: saved and
+	// deleted when their lease ends; nil for a built-in sandbox.
+	leases leaseKeeper
+	log    *slog.Logger
+}
+
+// leaseKeeper ends the leases of sandboxes no longer needed and reaps those that ended.
+type leaseKeeper interface {
+	ShortenLease(ctx context.Context, workspaceID, taskID string, ttl time.Duration) error
+	ReapExpired(ctx context.Context, now time.Time) (int, error)
 }
 
 // Open builds the runtime. builtinKind is the built-in sandbox this process
@@ -163,6 +189,13 @@ func Open(cfg Config, builtinKind string, d Deps) (*Plane, error) {
 	runtime, provider, err := sandboxruntime.New(base, d.Redis, provider, cfg.Runtime, limits, transport)
 	if err != nil {
 		return nil, fmt.Errorf("sandbox runtime: %w", err)
+	}
+	if keeper, ok := runtime.(interface {
+		leaseKeeper
+		SetTaskFileStore(sandboxruntime.TaskFileStore, *slog.Logger)
+	}); ok {
+		keeper.SetTaskFileStore(repo, d.Log.With("component", "sandbox-save"))
+		p.leases = keeper
 	}
 	for _, hook := range d.Hooks {
 		if err := hook(runtime, provider); err != nil {
@@ -237,14 +270,13 @@ func (p *Plane) Run(ctx context.Context) error {
 	return nil
 }
 
-// GC deletes expired warm-pool task pods every interval until ctx ends; it
-// has nothing to do without the Kubernetes built-in sandbox.
+// GC deletes, every interval until ctx ends, the expired warm-pool task pods and the external
+// provider's sandboxes whose lease ended, each saved first; it has nothing to do with neither.
 func (p *Plane) GC(ctx context.Context) error {
-	if p.kube == nil || p.cfg.TaskGCInterval <= 0 {
+	if (p.kube == nil && p.leases == nil) || p.cfg.TaskGCInterval <= 0 {
 		<-ctx.Done()
 		return nil
 	}
-	client := p.kube.GetWarmPoolClient()
 	ticker := time.NewTicker(p.cfg.TaskGCInterval)
 	defer ticker.Stop()
 	for {
@@ -252,14 +284,53 @@ func (p *Plane) GC(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case now := <-ticker.C:
-			deleted, err := client.DeleteExpiredTaskPods(ctx, now.UTC())
-			if err != nil {
-				p.log.Warn("sandbox task GC failed", "error", err)
-				continue
-			}
-			if deleted > 0 {
-				p.log.Info("sandbox task GC deleted expired pods", "deleted", deleted)
-			}
+			p.collect(ctx, now.UTC())
 		}
 	}
+}
+
+func (p *Plane) collect(ctx context.Context, now time.Time) {
+	if p.kube != nil {
+		deleted, err := p.kube.GetWarmPoolClient().DeleteExpiredTaskPods(ctx, now)
+		if err != nil {
+			p.log.Warn("sandbox task GC failed", "error", err)
+		} else if deleted > 0 {
+			p.log.Info("sandbox task GC deleted expired pods", "deleted", deleted)
+		}
+	}
+	if p.leases != nil {
+		reaped, err := p.leases.ReapExpired(ctx, now)
+		if err != nil {
+			p.log.Warn("a sandbox whose lease ended is kept: its files could not be saved yet", "error", err)
+		}
+		if reaped > 0 {
+			p.log.Info("sandboxes whose lease ended were saved and deleted", "deleted", reaped)
+		}
+	}
+}
+
+// TaskEvent shortens the lease of a sandbox its task no longer needs, from the facts the
+// platform states on its task events: a task that ended, one awaiting a follow-up (to the
+// follow-up grace) and a subtask whose files reached its parent. Without them a lease still
+// ends on its own, and the sandbox is saved and deleted all the same.
+func (p *Plane) TaskEvent(ctx context.Context, e events.IntegrationEvent) error {
+	if p.leases == nil {
+		return nil
+	}
+	task, ttl := e.Subject, time.Duration(0)
+	// The event types are the runs module's (domain/events.go).
+	switch e.Type {
+	case "task.completed", "task.failed", "task.cancelled":
+	case "task.awaiting_follow_up":
+		ttl = p.cfg.FollowUpGrace
+	case "delegation.completed":
+		task, _ = e.Data["child_task_id"].(string)
+	default:
+		return nil
+	}
+	workspaceID := e.Extensions["workspace"]
+	if task == "" || workspaceID == "" {
+		return nil
+	}
+	return p.leases.ShortenLease(ctx, workspaceID, task, ttl)
 }

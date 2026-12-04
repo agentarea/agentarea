@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -96,8 +98,43 @@ func (s *SessionStore) Put(ctx context.Context, session *Session) error {
 	if err != nil {
 		return fmt.Errorf("encode sandbox session: %w", err)
 	}
-	if err := s.client.Set(ctx, s.sessionKey(session.Provider, session.WorkspaceID, session.TaskID), data, s.ttl).Err(); err != nil {
+	pipe := s.client.TxPipeline()
+	pipe.Set(ctx, s.sessionKey(session.Provider, session.WorkspaceID, session.TaskID), data, s.ttl)
+	pipe.ZAdd(ctx, s.leasesKey(session.Provider), redis.Z{Score: float64(session.ExpiresAt.UnixMilli()), Member: leaseMember(session.WorkspaceID, session.TaskID)})
+	if _, err := pipe.Exec(ctx); err != nil {
 		return fmt.Errorf("store sandbox session: %w", err)
+	}
+	return nil
+}
+
+// leaseRef names a session whose lease the reaper watches.
+type leaseRef struct{ WorkspaceID, TaskID string }
+
+func leaseMember(workspaceID, taskID string) string { return workspaceID + "/" + taskID }
+
+// dueLeases are the sessions whose recorded lease ended by now.
+func (s *SessionStore) dueLeases(ctx context.Context, provider string, now time.Time) ([]leaseRef, error) {
+	members, err := s.client.ZRangeByScore(ctx, s.leasesKey(provider), &redis.ZRangeBy{
+		Min: "-inf", Max: strconv.FormatInt(now.UnixMilli(), 10),
+	}).Result()
+	if err != nil {
+		return nil, fmt.Errorf("list ended sandbox leases: %w", err)
+	}
+	out := make([]leaseRef, 0, len(members))
+	for _, member := range members {
+		workspaceID, taskID, ok := strings.Cut(member, "/")
+		if !ok || workspaceID == "" || taskID == "" {
+			continue
+		}
+		out = append(out, leaseRef{WorkspaceID: workspaceID, TaskID: taskID})
+	}
+	return out, nil
+}
+
+// forgetLease stops watching a lease whose session is gone.
+func (s *SessionStore) forgetLease(ctx context.Context, provider, workspaceID, taskID string) error {
+	if err := s.client.ZRem(ctx, s.leasesKey(provider), leaseMember(workspaceID, taskID)).Err(); err != nil {
+		return fmt.Errorf("forget sandbox lease: %w", err)
 	}
 	return nil
 }
@@ -330,7 +367,10 @@ func (s *SessionStore) Touch(ctx context.Context, provider, workspaceID, taskID 
 }
 
 func (s *SessionStore) Delete(ctx context.Context, provider, workspaceID, taskID string) error {
-	if err := s.client.Del(ctx, s.sessionKey(provider, workspaceID, taskID), s.hydrationKey(provider, workspaceID, taskID)).Err(); err != nil {
+	pipe := s.client.TxPipeline()
+	pipe.Del(ctx, s.sessionKey(provider, workspaceID, taskID), s.hydrationKey(provider, workspaceID, taskID))
+	pipe.ZRem(ctx, s.leasesKey(provider), leaseMember(workspaceID, taskID))
+	if _, err := pipe.Exec(ctx); err != nil {
 		return fmt.Errorf("delete sandbox session: %w", err)
 	}
 	return nil
@@ -346,8 +386,11 @@ func (s *SessionStore) DeleteIfSession(ctx context.Context, session *Session) er
 	if err != nil {
 		return fmt.Errorf("encode sandbox session for compare-and-delete: %w", err)
 	}
-	const script = `if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1], KEYS[2]) else return 0 end`
-	if err := s.client.Eval(ctx, script, []string{s.sessionKey(session.Provider, session.WorkspaceID, session.TaskID), s.hydrationKey(session.Provider, session.WorkspaceID, session.TaskID)}, data).Err(); err != nil {
+	const script = `if redis.call("GET", KEYS[1]) == ARGV[1] then redis.call("ZREM", KEYS[3], ARGV[2]); return redis.call("DEL", KEYS[1], KEYS[2]) else return 0 end`
+	if err := s.client.Eval(ctx, script, []string{
+		s.sessionKey(session.Provider, session.WorkspaceID, session.TaskID), s.hydrationKey(session.Provider, session.WorkspaceID, session.TaskID),
+		s.leasesKey(session.Provider),
+	}, data, leaseMember(session.WorkspaceID, session.TaskID)).Err(); err != nil {
 		return fmt.Errorf("compare-and-delete sandbox session: %w", err)
 	}
 	return nil
@@ -365,7 +408,7 @@ func (s *SessionStore) QuarantineIfSession(ctx context.Context, session *Session
 	if err != nil {
 		return false, fmt.Errorf("encode sandbox session for quarantine: %w", err)
 	}
-	const script = `local quarantined = redis.call("GET", KEYS[3]); if quarantined == ARGV[1] then return 1 end; if redis.call("GET", KEYS[1]) == ARGV[1] then redis.call("SET", KEYS[3], ARGV[1], "PX", ARGV[2]); redis.call("DEL", KEYS[1], KEYS[2]); return 1 else return 0 end`
+	const script = `local quarantined = redis.call("GET", KEYS[3]); if quarantined == ARGV[1] then return 1 end; if redis.call("GET", KEYS[1]) == ARGV[1] then redis.call("SET", KEYS[3], ARGV[1], "PX", ARGV[2]); redis.call("DEL", KEYS[1], KEYS[2]); redis.call("ZREM", KEYS[4], ARGV[3]); return 1 else return 0 end`
 	quarantined, err := s.client.Eval(
 		ctx,
 		script,
@@ -373,9 +416,11 @@ func (s *SessionStore) QuarantineIfSession(ctx context.Context, session *Session
 			s.sessionKey(session.Provider, session.WorkspaceID, session.TaskID),
 			s.hydrationKey(session.Provider, session.WorkspaceID, session.TaskID),
 			s.quarantineKey(session.Provider, session.WorkspaceID, session.TaskID),
+			s.leasesKey(session.Provider),
 		},
 		data,
 		s.ttl.Milliseconds(),
+		leaseMember(session.WorkspaceID, session.TaskID),
 	).Int64()
 	if err != nil {
 		return false, fmt.Errorf("quarantine sandbox session: %w", err)
@@ -692,6 +737,11 @@ func (s *SessionStore) releaseLock(ctx context.Context, key, token string) {
 
 func (s *SessionStore) sessionKey(provider, workspaceID, taskID string) string {
 	return s.prefix + ":provider-session:" + provider + ":" + workspaceID + ":" + taskID
+}
+
+// leasesKey is a sorted set of the provider's sessions by when their lease ends.
+func (s *SessionStore) leasesKey(provider string) string {
+	return s.prefix + ":provider-leases:" + provider
 }
 
 func (s *SessionStore) hydrationKey(provider, workspaceID, taskID string) string {

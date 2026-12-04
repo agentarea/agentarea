@@ -203,6 +203,9 @@ func (p *E2BProvider) Create(ctx context.Context, req CreateRequest) (*Session, 
 	}
 	var created e2bCreateResponse
 	if err := p.lifecycleJSON(ctx, http.MethodPost, "/sandboxes", body, &created); err != nil {
+		if errors.Is(err, errE2BTooManyRequests) {
+			return nil, fmt.Errorf("%w: %w", ErrProviderAtCapacity, err)
+		}
 		return nil, err
 	}
 	session := &Session{
@@ -839,6 +842,10 @@ func (p *E2BProvider) cleanupE2BStaging(session *Session, tempPath string, opera
 // errE2BAlreadyExists is envd refusing to create a path that exists.
 var errE2BAlreadyExists = errors.New("already exists")
 
+// errE2BTooManyRequests is a 429. Only a create answered with it is the concurrent sandbox
+// limit; any other call answered with it is rate limited.
+var errE2BTooManyRequests = errors.New("too many requests")
+
 func (p *E2BProvider) makeDirectory(ctx context.Context, session *Session, directory string) error {
 	err := p.filesystemJSON(ctx, session, "MakeDir", map[string]string{"path": directory}, nil)
 	if !errors.Is(err, errE2BAlreadyExists) {
@@ -1097,7 +1104,9 @@ func mapE2BResponse(resp *http.Response, operation string) error {
 		return fmt.Errorf("%s returned 409: %s: %w", operation, message, errE2BAlreadyExists)
 	}
 	switch resp.StatusCode {
-	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity, http.StatusTooManyRequests:
+	case http.StatusTooManyRequests:
+		return fmt.Errorf("%s returned 429: %s: %w: %w", operation, message, errE2BTooManyRequests, ErrProviderRefused)
+	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity:
 		return fmt.Errorf("%s returned %d: %s: %w", operation, resp.StatusCode, message, ErrProviderRefused)
 	}
 	return fmt.Errorf("%s returned %d: %s", operation, resp.StatusCode, message)
