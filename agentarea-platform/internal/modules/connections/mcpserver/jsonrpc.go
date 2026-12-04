@@ -101,10 +101,6 @@ func WriteError(w http.ResponseWriter, status int, id json.RawMessage, e *Error)
 	writeJSON(w, status, response{JSONRPC: "2.0", ID: idOrNull(id), Error: e})
 }
 
-func writeResult(w http.ResponseWriter, id json.RawMessage, result any) {
-	writeJSON(w, http.StatusOK, response{JSONRPC: "2.0", ID: idOrNull(id), Result: result})
-}
-
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	body, err := json.Marshal(v)
 	if err != nil {
