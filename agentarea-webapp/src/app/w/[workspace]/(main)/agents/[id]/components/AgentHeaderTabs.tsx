@@ -1,7 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CreditCard, Gauge, List, Play, SlidersHorizontal } from "lucide-react";
+import {
+  CreditCard,
+  Gauge,
+  List,
+  Play,
+  Shield,
+  SlidersHorizontal,
+} from "lucide-react";
 import { CountSegmentedControl } from "@/components/ui/count-segmented-control";
 import { guardNavigation } from "@/components/UnsavedChangesGuard";
 import {
@@ -13,6 +20,7 @@ const TABS = [
   { key: "", icon: Gauge, labelKey: "overview" },
   { key: "new-task", icon: Play, labelKey: "createTask" },
   { key: "tasks", icon: List, labelKey: "currentTasks", counted: true },
+  { key: "policies", icon: Shield, labelKey: "policies" },
   { key: "payments", icon: CreditCard, labelKey: "payments" },
   { key: "settings", icon: SlidersHorizontal, labelKey: "settings" },
 ] as const;
