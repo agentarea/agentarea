@@ -4398,7 +4398,7 @@
    },
    {
     "name": "workspace_files_delete",
-    "description": "Delete a workspace file.",
+    "description": "Delete a workspace file: it moves to the workspace trash (`.trash/`), where it can be restored.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -9887,7 +9887,7 @@
    },
    {
     "name": "workspace_files_delete",
-    "description": "Delete a workspace file.",
+    "description": "Delete a workspace file: it moves to the workspace trash (`.trash/`), where it can be restored.",
     "inputSchema": {
      "properties": {
       "path": {

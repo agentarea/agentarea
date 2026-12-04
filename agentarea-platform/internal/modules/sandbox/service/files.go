@@ -585,6 +585,11 @@ func (f filesAPI) Delete(ctx context.Context, ws scope.Workspace, actorUserID, p
 	return apiErr(f.s.art.Delete(ctx, ws.ID(), path, userActor(actorUserID)))
 }
 
+func (f filesAPI) Archive(ctx context.Context, ws scope.Workspace, actorUserID, path string) (string, error) {
+	archived, err := f.s.art.Archive(ctx, ws.ID(), path, userActor(actorUserID))
+	return archived, apiErr(err)
+}
+
 func (filesAPI) DownloadHeaders(contentType, filename string) http.Header {
 	return DownloadHeaders(contentType, filename, "file.bin")
 }

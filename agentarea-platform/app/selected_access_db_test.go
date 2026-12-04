@@ -120,6 +120,18 @@ func (f *memFiles) Delete(_ context.Context, _ scope.Workspace, _, path string) 
 	return nil
 }
 
+func (f *memFiles) Archive(_ context.Context, _ scope.Workspace, _, path string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	body, ok := f.files[path]
+	if !ok {
+		return "", sandboxapi.ErrFileNotFound
+	}
+	delete(f.files, path)
+	f.files[".trash/t/"+path] = body
+	return ".trash/t/" + path, nil
+}
+
 func (f *memFiles) Head(context.Context, scope.Workspace, string) (sandboxapi.ObjectHead, bool, error) {
 	return sandboxapi.ObjectHead{}, false, nil
 }
