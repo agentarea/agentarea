@@ -1096,6 +1096,10 @@ func mapE2BResponse(resp *http.Response, operation string) error {
 	if resp.StatusCode == http.StatusConflict {
 		return fmt.Errorf("%s returned 409: %s: %w", operation, message, errE2BAlreadyExists)
 	}
+	switch resp.StatusCode {
+	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity, http.StatusTooManyRequests:
+		return fmt.Errorf("%s returned %d: %s: %w", operation, resp.StatusCode, message, ErrProviderRefused)
+	}
 	return fmt.Errorf("%s returned %d: %s", operation, resp.StatusCode, message)
 }
 

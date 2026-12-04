@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -1093,4 +1094,34 @@ func testManifest() *runtimeinfo.Manifest {
 
 func refuseAdvance(_ context.Context, from string) error {
 	return fmt.Errorf("test does not advance from %s", from)
+}
+
+func TestAProviderRefusingACreateLeavesNothingToWaitOut(t *testing.T) {
+	manager, provider := newTestManager(t)
+	provider.mu.Lock()
+	provider.createErr = fmt.Errorf("lifecycle request returned 429: concurrent sandbox limit reached: %w", ErrProviderRefused)
+	provider.createReturnsNil = true
+	provider.mu.Unlock()
+	request := sandboxcontract.ExecuteRequest{WorkspaceID: "workspace-1", TaskID: "task-1", CommandBody: "true"}
+
+	if _, err := manager.ExecuteSandbox(context.Background(), request); !errors.Is(err, ErrProviderRefused) || errors.Is(err, ErrProvisioningUnresolved) {
+		t.Fatalf("refused create error = %v, want the refusal, not an unresolved provisioning", err)
+	}
+	if _, err := manager.store.getProvisioning(context.Background(), provider.Name(), "workspace-1", "task-1"); !errors.Is(err, ErrSessionNotFound) {
+		t.Fatalf("a refused create left a provisioning intent behind: %v", err)
+	}
+	if _, err := manager.ExecuteSandbox(context.Background(), request); err != nil {
+		t.Fatalf("the next attempt after a refusal error = %v, want a sandbox", err)
+	}
+}
+
+func TestE2BsSandboxLimitIsARefusal(t *testing.T) {
+	limit := &http.Response{StatusCode: http.StatusTooManyRequests, Body: io.NopCloser(strings.NewReader(`{"code":429,"message":"you have reached the maximum number of concurrent E2B sandboxes (10)"}`))}
+	if err := mapE2BResponse(limit, "lifecycle request"); !errors.Is(err, ErrProviderRefused) {
+		t.Fatalf("429 = %v, want ErrProviderRefused", err)
+	}
+	down := &http.Response{StatusCode: http.StatusBadGateway, Body: io.NopCloser(strings.NewReader("bad gateway"))}
+	if err := mapE2BResponse(down, "lifecycle request"); errors.Is(err, ErrProviderRefused) {
+		t.Fatalf("502 = %v: a gateway error says nothing about what the provider did", err)
+	}
 }

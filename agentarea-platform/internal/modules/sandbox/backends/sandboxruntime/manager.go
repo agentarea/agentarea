@@ -662,6 +662,13 @@ func (m *Manager) ensure(ctx context.Context, workspaceID, taskID string) (*Sess
 			if err == nil {
 				err = fmt.Errorf("%s returned no sandbox identity", m.provider.Name())
 			}
+			if errors.Is(err, ErrProviderRefused) {
+				// Nothing was allocated, so there is no allocation to wait to see.
+				clearCtx, cancelClear := context.WithTimeout(context.WithoutCancel(ctx), m.cleanupTTL)
+				clearErr := m.store.clearProvisioningIfLockOwned(clearCtx, intent, lock)
+				cancelClear()
+				return errors.Join(err, provisioningObservationErr, clearErr)
+			}
 			return errors.Join(err, provisioningObservationErr, m.reconcilePendingProvisioning(lockCtx, lock, intent))
 		}
 		if err != nil {
