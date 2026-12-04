@@ -15,14 +15,19 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
+	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/domain"
 )
 
-// inputsDir is the part of a task's files a sandbox is given.
+// inputsDir is the part of a task's files a live sandbox is kept in step with.
 const inputsDir = "inputs/"
 
-// Input is one file of a sandbox's inputs/: a task file, or a file of a
-// skill the task activated, read from the skill's package.
+// privateDir is the sandbox's own area; no task file is hydrated into it.
+const privateDir = sandboxapi.PrivateDir + "/"
+
+// Input is one file a sandbox is given: a task file under inputs/, a file a released
+// sandbox saved (Saved), or a file of a skill the task activated, read from the skill's
+// package.
 type Input struct {
 	RelativePath string `json:"relative_path"`
 	Key          string `json:"key"`
@@ -95,6 +100,32 @@ func (r *Repository) CurrentInputs(ctx context.Context, workspaceID, taskID stri
 	sum := sha256.Sum256(view)
 	in.Revision = hex.EncodeToString(sum[:])
 	return in, nil
+}
+
+// Saved is every task file outside inputs/ and .agentarea/: what released sandboxes left. Only
+// a sandbox started for the task is given them; they do not move the inputs revision, so a
+// live sandbox's operations never list them.
+func (r *Repository) Saved(ctx context.Context, workspaceID, taskID string) ([]Input, error) {
+	if err := ValidateIdentifier("workspace_id", workspaceID); err != nil {
+		return nil, err
+	}
+	if err := ValidateIdentifier("task_id", taskID); err != nil {
+		return nil, err
+	}
+	filesRoot := domain.TaskFilesPrefix(workspaceID, taskID)
+	var out []Input
+	err := r.list(ctx, filesRoot, func(o s3Object) error {
+		rel := strings.TrimPrefix(o.key, filesRoot)
+		if strings.HasPrefix(rel, inputsDir) || strings.HasPrefix(rel, privateDir) {
+			return nil
+		}
+		if clean, err := NormalizeRelativePath(rel); err != nil || clean != rel {
+			return fmt.Errorf("task file %q has an invalid path", rel)
+		}
+		out = append(out, Input{RelativePath: rel, Key: o.key, Size: o.size, Version: o.etag})
+		return nil
+	})
+	return out, err
 }
 
 // Expand is every input file, with each activated skill's package files
@@ -172,8 +203,8 @@ func Changed(previous, current []Input) []Input {
 func (r *Repository) Sign(ctx context.Context, inputs []Input) ([]Download, error) {
 	out := make([]Download, 0, len(inputs))
 	for _, in := range inputs {
-		if !strings.HasPrefix(in.RelativePath, inputsDir) {
-			return nil, fmt.Errorf("input %q is outside inputs/", in.RelativePath)
+		if strings.HasPrefix(in.RelativePath, privateDir) {
+			return nil, fmt.Errorf("input %q is in the sandbox's own %s", in.RelativePath, privateDir)
 		}
 		digest, contentType := in.SHA256, in.ContentType
 		if digest == "" {

@@ -1014,6 +1014,14 @@ sandboxRuntime:
   # Once the workflow explicitly retires a completed task, keep the sandbox for
   # this short grace period before the provider releases it.
   idleTTL: "15m"
+  # How long the provider keeps a sandbox after the manager's lease ends. The
+  # manager uses this time to save the sandbox's files into the task's files
+  # before it deletes the sandbox.
+  saveGrace: "5m"
+  # How long a task waiting for a follow-up keeps its sandbox, so a quick
+  # follow-up finds the same one. The manager learns of the wait from the
+  # task's events; without them the idleTTL lease applies.
+  followUpGrace: "2m"
   sessionRecordTTL: "24h"
   # How long finished sandbox execution records stay queryable. Required: the
   # API and the runner both read this one value, so retention cannot drift.

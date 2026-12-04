@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxworkspace"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/workspace"
@@ -320,8 +321,11 @@ func (r *WorkspaceRuntime) EnsureWorkspace(ctx context.Context, workspaceID, tas
 func (r *WorkspaceRuntime) materializeInputs(ctx context.Context, workspaceID, taskID string, downloads []workspace.Download) error {
 	for _, input := range downloads {
 		normalized, normalizeErr := workspace.NormalizeRelativePath(input.RelativePath)
-		if normalizeErr != nil || normalized != input.RelativePath || !strings.HasPrefix(normalized, "inputs/") {
-			return fmt.Errorf("workspace provider attempted to hydrate non-input path %q", input.RelativePath)
+		if normalizeErr != nil || normalized != input.RelativePath {
+			return fmt.Errorf("workspace provider attempted to hydrate non-canonical path %q", input.RelativePath)
+		}
+		if normalized == sandboxapi.PrivateDir || strings.HasPrefix(normalized, sandboxapi.PrivateDir+"/") {
+			return fmt.Errorf("workspace provider attempted to hydrate %q into the sandbox's own %s", input.RelativePath, sandboxapi.PrivateDir)
 		}
 		content, downloadErr := r.openInput(ctx, input)
 		if downloadErr != nil {

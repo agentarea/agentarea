@@ -106,6 +106,10 @@ rendered into values-backed ConfigMaps.
   value: {{ $runtime.idleTTL | quote }}
 - name: AGENTAREA_SANDBOX_LEASE_TTL
   value: {{ $runtime.leaseTTL | quote }}
+- name: AGENTAREA_SANDBOX_SAVE_GRACE
+  value: {{ required "sandboxRuntime.saveGrace is required; a sandbox needs time to save its files before the provider deletes it" $runtime.saveGrace | quote }}
+- name: AGENTAREA_SANDBOX_FOLLOWUP_GRACE
+  value: {{ required "sandboxRuntime.followUpGrace is required" $runtime.followUpGrace | quote }}
 - name: AGENTAREA_SANDBOX_PROVISION_TIMEOUT
   value: {{ required "sandboxRuntime.provisioningTimeout is required; ambiguous creates must have a bounded reconciliation window" $runtime.provisioningTimeout | quote }}
 - name: AGENTAREA_SANDBOX_SESSION_TTL

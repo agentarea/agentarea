@@ -13,10 +13,35 @@ import (
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
-// sandboxes is a live sandbox per task: a task with no entry has none.
+// sandboxes is a live sandbox per task: a task with no entry has none. With saved, a sandbox
+// started for a task is hydrated with the task's files, as the sandbox manager does.
 type sandboxes struct {
 	sandboxapi.Runtime
 	tasks map[string]map[string]string
+	saved *taskStore
+}
+
+// ensure is a demand that starts the task's sandbox when it has none.
+func (s *sandboxes) ensure(taskID string) {
+	if s.tasks[taskID] != nil {
+		return
+	}
+	s.tasks[taskID] = map[string]string{}
+	if s.saved != nil {
+		maps.Copy(s.tasks[taskID], s.saved.files[taskID])
+	}
+}
+
+func (s *sandboxes) ReadLiveFile(_ context.Context, _, taskID, path string) ([]byte, bool, error) {
+	files, live := s.tasks[taskID]
+	if !live {
+		return nil, false, nil
+	}
+	data, ok := files[path]
+	if !ok {
+		return nil, true, sandboxapi.ErrFileNotFound
+	}
+	return []byte(data), true, nil
 }
 
 // ListLiveFiles takes the prefixes the sandbox manager takes: "" or a normalized relative path.
@@ -39,14 +64,15 @@ func (s *sandboxes) ListLiveFiles(_ context.Context, _, taskID, prefix string) (
 }
 
 func (s *sandboxes) ListFiles(ctx context.Context, ws, taskID, prefix string) ([]string, error) {
-	if s.tasks[taskID] == nil {
-		s.tasks[taskID] = map[string]string{}
-	}
+	s.ensure(taskID)
 	out, _, err := s.ListLiveFiles(ctx, ws, taskID, prefix)
 	return out, err
 }
 
 func (s *sandboxes) ReadFile(_ context.Context, _, taskID, path string) ([]byte, string, error) {
+	if s.saved != nil {
+		s.ensure(taskID)
+	}
 	data, ok := s.tasks[taskID][path]
 	if !ok {
 		return nil, "", sandboxapi.ErrFileNotFound
@@ -55,11 +81,55 @@ func (s *sandboxes) ReadFile(_ context.Context, _, taskID, path string) ([]byte,
 }
 
 func (s *sandboxes) PutFile(_ context.Context, _, taskID, path string, data []byte) (sandboxapi.StoredFile, error) {
-	if s.tasks[taskID] == nil {
-		s.tasks[taskID] = map[string]string{}
-	}
+	s.ensure(taskID)
 	s.tasks[taskID][path] = string(data)
 	return sandboxapi.StoredFile{Path: path, Size: int64(len(data))}, nil
+}
+
+// taskStore is each task's files in object storage: what the platform put there and what a
+// sandbox saved when it went.
+type taskStore struct {
+	sandboxapi.TaskWorkspace
+	files  map[string]map[string]string
+	writes []string
+}
+
+func (w *taskStore) List(_ context.Context, _, taskID, prefix string) ([]string, error) {
+	var out []string
+	for f := range w.files[taskID] {
+		if strings.HasPrefix(f, prefix) {
+			out = append(out, f)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+func (w *taskStore) Get(_ context.Context, _, taskID, path string) ([]byte, string, error) {
+	data, ok := w.files[taskID][path]
+	if !ok {
+		return nil, "", sandboxapi.ErrFileNotFound
+	}
+	return []byte(data), "", nil
+}
+
+func (w *taskStore) PutFiles(_ context.Context, _, taskID string, files []sandboxapi.WorkspaceFile, _ sandboxapi.WriteOptions) error {
+	if w.files[taskID] == nil {
+		w.files[taskID] = map[string]string{}
+	}
+	for _, f := range files {
+		w.files[taskID][f.Path] = string(f.Data)
+		w.writes = append(w.writes, taskID+": "+f.Path)
+	}
+	return nil
+}
+
+func (w *taskStore) ImportPrefix(context.Context, string, string, string, string, sandboxapi.WriteOptions) error {
+	return nil
+}
+
+func (w *taskStore) DownloadURLs(context.Context, string, string, string, time.Duration) ([]sandboxapi.FileURL, error) {
+	return nil, sandboxapi.ErrFileNotFound
 }
 
 // imports records the prefixes copied in object storage; attached is what lands in the child's
@@ -82,6 +152,8 @@ func (w *imports) DownloadURLs(_ context.Context, _, _, prefix string, _ time.Du
 	}
 	return out, nil
 }
+
+func (w *imports) List(context.Context, string, string, string) ([]string, error) { return nil, nil }
 
 func (w *imports) ImportPrefix(_ context.Context, _, taskID, source, target string, _ sandboxapi.WriteOptions) error {
 	w.done = append(w.done, taskID+": "+source+" -> "+target)
