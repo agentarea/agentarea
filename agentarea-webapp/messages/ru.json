@@ -1613,6 +1613,7 @@
     "enterApiKeyToDiscover": "Введите API-ключ для обнаружения моделей",
     "noModelsLoaded": "Модели ещё не загружены",
     "noModelsLoadedHint": "Нажмите {action} выше, чтобы проверить ваш API-ключ и получить список моделей напрямую от провайдера.",
+    "noModelsLoadedSignInHint": "Нажмите {action} выше, чтобы получить список моделей вашей подписки ChatGPT.",
     "loading": {
       "updating": "Обновление...",
       "creating": "Создание..."
@@ -1629,7 +1630,6 @@
     "chatgpt": {
       "title": "Вход через ChatGPT",
       "description": "Этот провайдер работает на вашей подписке ChatGPT, без API-ключа. Войдите тем аккаунтом ChatGPT, чей тариф будет платить.",
-      "afterCreate": "Создайте конфигурацию, затем войдите через ChatGPT на её странице.",
       "signIn": "Войти через ChatGPT",
       "signInAgain": "Войти заново",
       "openAndEnter": "Откройте {url} в браузере, войдите в ChatGPT и введите код:",

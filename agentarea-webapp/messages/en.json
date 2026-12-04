@@ -1612,6 +1612,7 @@
     "enterApiKeyToDiscover": "Enter an API key to discover models",
     "noModelsLoaded": "No models loaded yet",
     "noModelsLoadedHint": "Click {action} above to validate your API key and pull the model list directly from the provider.",
+    "noModelsLoadedSignInHint": "Click {action} above to pull the model list of your ChatGPT subscription.",
     "loading": {
       "updating": "Updating...",
       "creating": "Creating..."
@@ -1628,7 +1629,6 @@
     "chatgpt": {
       "title": "ChatGPT sign-in",
       "description": "This provider runs on your ChatGPT plan, no API key. Sign in with the ChatGPT account whose plan should pay.",
-      "afterCreate": "Create the configuration, then sign in with ChatGPT on its page.",
       "signIn": "Sign in with ChatGPT",
       "signInAgain": "Sign in again",
       "openAndEnter": "Open {url} in a browser, sign in to ChatGPT and enter this code:",
