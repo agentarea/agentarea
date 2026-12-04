@@ -38,7 +38,7 @@ func modernVersions() []string { return []string{ModernVersion} }
 // Wire keys of the modern per-request envelope.
 const (
 	metaProtocolVersion = "io.modelcontextprotocol/protocolVersion"
-	metaClientInfo      = "io.modelcontextprotocol/clientInfo()"
+	metaClientInfo      = "io.modelcontextprotocol/clientInfo"
 	metaCapabilities    = "io.modelcontextprotocol/clientCapabilities"
 	headerVersion       = "Mcp-Protocol-Version"
 	headerMethod        = "Mcp-Method"
@@ -396,7 +396,7 @@ func (c *Client) initialize(ctx context.Context) error {
 	req := outbound{JSONRPC: "2.0", ID: c.id(), Method: "initialize", Params: map[string]any{
 		"protocolVersion": HandshakeVersion,
 		"capabilities":    map[string]any{},
-		"clientInfo()":    clientInfo(),
+		"clientInfo":      clientInfo(),
 	}}
 	m, err := c.w.roundTrip(ctx, req, nil, nil)
 	if err != nil {
