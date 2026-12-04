@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
@@ -61,9 +62,25 @@ func (s *sandboxes) PutFile(_ context.Context, _, taskID, path string, data []by
 	return sandboxapi.StoredFile{Path: path, Size: int64(len(data))}, nil
 }
 
+// imports records the prefixes copied in object storage; attached is what lands in the child's
+// inputs/attachments.
 type imports struct {
 	sandboxapi.TaskWorkspace
-	done []string
+	done     []string
+	attached map[string]string
+}
+
+func (w *imports) DownloadURLs(_ context.Context, _, _, prefix string, _ time.Duration) ([]sandboxapi.FileURL, error) {
+	var out []sandboxapi.FileURL
+	for f, data := range w.attached {
+		if strings.HasPrefix(f, prefix+"/") {
+			out = append(out, sandboxapi.FileURL{Path: f, SHA256: digest([]byte(data))})
+		}
+	}
+	if len(out) == 0 {
+		return nil, sandboxapi.ErrFileNotFound
+	}
+	return out, nil
 }
 
 func (w *imports) ImportPrefix(_ context.Context, _, taskID, source, target string, _ sandboxapi.WriteOptions) error {
@@ -88,11 +105,11 @@ func TestASubtaskIsHandedItsParentsFilesButThePlatformsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"inputs/files/plan.pdf": "plan", "outputs/estimate.json": "v1", "estimate.json": "at the root"}
+	want := map[string]string{"inputs/files/plan.pdf": "plan", "inputs/attachments/a.md": "attachment", "outputs/estimate.json": "v1", "estimate.json": "at the root"}
 	if got := rt.tasks["child"]; !maps.Equal(got, want) {
 		t.Fatalf("child has %v, want %v", got, want)
 	}
-	if len(base) != 3 || base["estimate.json"] != digest([]byte("at the root")) {
+	if len(base) != 4 || base["estimate.json"] != digest([]byte("at the root")) {
 		t.Fatalf("base %v", base)
 	}
 	if want := []string{"child: tasks/parent/files/inputs/attachments -> inputs/attachments"}; !slices.Equal(ws.done, want) {
@@ -203,5 +220,29 @@ func TestAFileASubtaskSavedAtItsRootReachesItsParent(t *testing.T) {
 	}
 	if rt.tasks["parent"]["памятка.md"] != "1. Освободить стены" {
 		t.Fatal("the parent did not get the file")
+	}
+}
+
+func TestASubtasksEditOfAnAttachmentReachesItsParent(t *testing.T) {
+	rt := &sandboxes{tasks: map[string]map[string]string{}}
+	ws := &imports{attached: map[string]string{"inputs/attachments/estimate.json": "v1", "inputs/attachments/prices.csv": "p"}}
+	s := New(Deps{Workspace: ws, Runtime: rt, Log: quiet()})
+	ctx, p := context.Background(), testPrincipal()
+
+	base, err := s.HandOverFiles(ctx, p, "parent", "child")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt.tasks["parent"] = map[string]string{"inputs/attachments/estimate.json": "v1", "inputs/attachments/prices.csv": "p"}
+	rt.tasks["child"] = map[string]string{"inputs/attachments/estimate.json": "v2", "inputs/attachments/prices.csv": "p"}
+	files, err := s.DeliverFiles(ctx, p, "child", "parent", base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []DeliveredFile{{Path: "inputs/attachments/estimate.json"}}; !slices.Equal(files, want) {
+		t.Fatalf("delivered %v, want %v: the edited attachment comes back in place, the untouched one stays", files, want)
+	}
+	if rt.tasks["parent"]["inputs/attachments/estimate.json"] != "v2" {
+		t.Fatal("the parent did not get the subtask's edit of its attachment")
 	}
 }

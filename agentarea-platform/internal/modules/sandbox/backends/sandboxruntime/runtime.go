@@ -39,6 +39,8 @@ var (
 	ErrExecutionHeartbeatFailed = errors.New("sandbox execution heartbeat failed")
 	ErrLeaseHeartbeatFailed     = errors.New("sandbox lease heartbeat failed")
 	ErrInventoryUnavailable     = errors.New("sandbox inventory unavailable")
+	// ErrProviderRefused is a request the provider turned down without acting on it.
+	ErrProviderRefused = errors.New("sandbox provider refused the request")
 )
 
 // Runtime is the provider-neutral surface consumed by the HTTP control plane

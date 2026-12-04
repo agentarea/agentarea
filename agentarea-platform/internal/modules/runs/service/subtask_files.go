@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path"
 	"strings"
+	"time"
 
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
@@ -34,6 +35,13 @@ func (s *Service) HandOverFiles(ctx context.Context, p Principal, parentTaskID, 
 		return nil, fmt.Errorf("hand the parent's attachments to subtask %s: %w", childTaskID, err)
 	}
 	base := map[string]string{}
+	attached, err := s.d.Workspace.DownloadURLs(ctx, ws, childTaskID, attachmentsDir, time.Minute)
+	if err != nil && !errors.Is(err, sandboxapi.ErrFileNotFound) {
+		return nil, fmt.Errorf("list the attachments handed to subtask %s: %w", childTaskID, err)
+	}
+	for _, f := range attached {
+		base[f.Path] = f.SHA256
+	}
 	paths, live, err := s.d.Runtime.ListLiveFiles(ctx, ws, parentTaskID, "")
 	if err != nil || !live {
 		return base, err
@@ -58,10 +66,9 @@ func (s *Service) HandOverFiles(ctx context.Context, p Principal, parentTaskID, 
 }
 
 // shared is a file that passes between a task and its subtasks: not what the platform puts in a
-// task for that task alone, nor attachments, which go by a copy in object storage, nor package
-// caches and the like, which a subtask rebuilds.
+// task for that task alone, nor package caches and the like, which a subtask rebuilds.
 func shared(f string) bool {
-	for _, own := range []string{"inputs/skills/", "inputs/tool-outputs/", attachmentsDir + "/"} {
+	for _, own := range []string{"inputs/skills/", "inputs/tool-outputs/"} {
 		if strings.HasPrefix(f, own) {
 			return false
 		}
