@@ -39,9 +39,9 @@ policies:
   - target: execution
     effect: cap
     params:
-      max_model_turns: 100
-      max_tool_calls_per_turn: 10
-      max_tool_calls_total: 1000
+      max_model_turns: 300
+      max_tool_calls_per_turn: 50
+      max_tool_calls_total: 3000
 
   # Prompt-injection detection on by default.
   - target: content
