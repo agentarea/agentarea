@@ -167,6 +167,15 @@ type ToolImage struct {
 	Pages int
 }
 
+// ToolFile is a file a tool returned; it is kept among the task's files, and
+// an image among them is also shown to the model. Name is the tool's name for
+// it, empty when it gave none.
+type ToolFile struct {
+	Name     string
+	MimeType string
+	Data     []byte
+}
+
 // ToolInvocation is one tool call for a binding.
 type ToolInvocation struct {
 	Principal   Principal
@@ -206,6 +215,7 @@ type ToolOutput struct {
 	StructuredContentDropped bool
 	MCPAppTool               string
 	Images                   []ToolImage
+	Files                    []ToolFile
 	Replayed                 bool
 	MeteredBody              any
 	MeteredMeta              map[string]any

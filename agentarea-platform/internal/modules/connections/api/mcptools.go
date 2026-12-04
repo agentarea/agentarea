@@ -23,8 +23,12 @@ type MCPCall struct {
 	Paid PaidCall
 }
 
-// MCPImage is an image a tool returned, as raw bytes.
-type MCPImage struct {
+// MCPFile is a file a tool returned inline (an image, audio, or a resource's
+// blob, a linked resource read in), as raw bytes. Name is the server's name
+// for it, empty when it gave none.
+type MCPFile struct {
+	Name     string
+	URI      string
 	MimeType string
 	Data     []byte
 }
@@ -40,7 +44,7 @@ type MCPResult struct {
 	Meta                     map[string]any
 	StructuredContent        any
 	StructuredContentDropped bool
-	Images                   []MCPImage
+	Files                    []MCPFile
 	Payments                 []Payment
 }
 

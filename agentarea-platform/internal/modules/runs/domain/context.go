@@ -60,6 +60,83 @@ func ToolOutputPath(outputID, content string) string {
 	return toolOutputsDir + outputID + ".txt"
 }
 
+// NamedFile is a file a tool returned, as its name and type.
+type NamedFile struct{ Name, MimeType string }
+
+const maxToolFileName = 200
+
+// fileExtension is the extension a file the tool did not name takes by its type.
+func fileExtension(mimeType string) string {
+	switch strings.ToLower(strings.TrimSpace(strings.SplitN(mimeType, ";", 2)[0])) {
+	case "image/png":
+		return ".png"
+	case "image/jpeg":
+		return ".jpg"
+	case "image/gif":
+		return ".gif"
+	case "image/webp":
+		return ".webp"
+	case "image/svg+xml":
+		return ".svg"
+	case "audio/ogg":
+		return ".ogg"
+	case "audio/mpeg":
+		return ".mp3"
+	case "audio/wav":
+		return ".wav"
+	case "audio/mp4":
+		return ".m4a"
+	case "video/mp4":
+		return ".mp4"
+	case "application/pdf":
+		return ".pdf"
+	case "application/json":
+		return ".json"
+	case "application/zip":
+		return ".zip"
+	case "text/plain":
+		return ".txt"
+	case "text/csv":
+		return ".csv"
+	case "text/markdown":
+		return ".md"
+	case "text/html":
+		return ".html"
+	case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+		return ".docx"
+	case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+		return ".xlsx"
+	case "application/vnd.openxmlformats-officedocument.presentationml.presentation":
+		return ".pptx"
+	}
+	return ""
+}
+
+// ToolFilePaths are the task files the files of one tool call are kept in,
+// in a folder of the call beside its offloaded output: each file under the
+// name the tool gave it, else file_<n> with its type's extension; a name
+// another file of the call took is prefixed with the file's number.
+func ToolFilePaths(outputID string, files []NamedFile) []string {
+	out := make([]string, len(files))
+	taken := map[string]bool{}
+	for i, f := range files {
+		ext := fileExtension(f.MimeType)
+		name := strings.TrimSpace(f.Name)
+		if !pathSegment(name) || strings.HasPrefix(name, ".") || len(name) > maxToolFileName {
+			name = fmt.Sprintf("file_%d", i+1)
+		}
+		if !strings.Contains(name, ".") {
+			name += ext
+		}
+		if taken[name] {
+			name = fmt.Sprintf("%d_%s", i+1, name)
+		}
+		taken[name] = true
+		out[i] = toolOutputsDir + outputID + "/" + name
+	}
+	return out
+}
+
 func runeLen(s string) int { return len([]rune(s)) }
 
 func runeHead(s string, n int) string {

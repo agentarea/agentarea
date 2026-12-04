@@ -51,8 +51,8 @@ func (c mcpCaller) Call(ctx context.Context, inv runsservice.ToolInvocation) (ru
 		StructuredContent: r.StructuredContent, StructuredContentDropped: r.StructuredContentDropped, MeteredMeta: r.Meta,
 	}
 	out.Payments, out.ServiceCost = toolPayments(r.Payments)
-	for _, img := range r.Images {
-		out.Images = append(out.Images, runsservice.ToolImage{Data: img.Data, MimeType: img.MimeType})
+	for _, f := range r.Files {
+		out.Files = append(out.Files, runsservice.ToolFile{Name: f.Name, MimeType: f.MimeType, Data: f.Data})
 	}
 	return out, nil
 }

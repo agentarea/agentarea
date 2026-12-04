@@ -250,6 +250,58 @@ func TestExecuteToolOffloadsLargeOutputStoresImagesAndRelaysProgress(t *testing.
 	}
 }
 
+func TestExecuteToolKeepsTheFilesAToolReturnedAmongTheTasksFiles(t *testing.T) {
+	shot := pngBytes(t, 6, 4)
+	tool := &fakeTool{out: ToolOutput{Success: true, Result: "[file 1: image/png]\n[file 2: application/pdf]\n[file 3: application/pdf]", Files: []ToolFile{
+		{Data: shot, MimeType: "image/png"},
+		{Name: "report.pdf", Data: []byte("%PDF-1"), MimeType: "application/pdf"},
+		{Name: "report.pdf", Data: []byte("%PDF-2"), MimeType: "application/pdf"},
+	}}}
+	ws := &taskFiles{}
+	s := New(Deps{Blob: newMemBlob(), Workspace: ws, Events: &fakeEvents{}, Pricing: eurPricing{}, Tools: map[string]ToolCaller{"mcp": tool}, Log: quiet()})
+	p := testPrincipal()
+	call := ToolCall{TaskID: "t1", ToolCallID: "c1", ToolName: "download", ActivityID: "7", RunMetadata: map[string]any{WorkspaceTaskKey: "parent"},
+		Binding: api.ToolBinding{Source: "mcp", MCP: &api.MCPBinding{InstanceID: "i1", RawName: "download"}}}
+	out, err := s.ExecuteTool(context.Background(), p, call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := p.WorkspaceID + "/parent/inputs/tool-outputs/mcp_tool_7/"
+	for name, want := range map[string]string{"file_1.png": string(shot), "report.pdf": "%PDF-1", "3_report.pdf": "%PDF-2"} {
+		if got, ok := ws.files[dir+name]; !ok || string(got) != want {
+			t.Fatalf("%s not kept with its bytes: %v", name, keys(ws.files))
+		}
+	}
+	if ws.types[dir+"report.pdf"] != "application/pdf" {
+		t.Fatalf("content type %q", ws.types[dir+"report.pdf"])
+	}
+	for _, note := range []string{"[file 1 saved to inputs/tool-outputs/mcp_tool_7/file_1.png", "[file 2 saved to inputs/tool-outputs/mcp_tool_7/report.pdf", "[file 3 saved to inputs/tool-outputs/mcp_tool_7/3_report.pdf"} {
+		if !strings.Contains(out.Out.Result, note) {
+			t.Fatalf("result %q lacks %q", out.Out.Result, note)
+		}
+	}
+	if len(out.Images) != 1 || out.Images[0].MimeType != "image/png" || out.Images[0].Width != 6 {
+		t.Fatalf("the image was not shown to the model: %+v", out.Images)
+	}
+
+	call.TaskID, call.RunMetadata = "", nil
+	out, err = s.ExecuteTool(context.Background(), p, call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.Out.Result, "[3 file(s) not kept: the call belongs to no task]") {
+		t.Fatalf("result %q", out.Out.Result)
+	}
+}
+
+func keys(m map[string][]byte) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
 func TestExecuteToolOnThePlatformsKeyIsRefusedWithoutAHold(t *testing.T) {
 	bill := &fakeBilling{hold: money.HoldDecision{Code: "credit_limit_reached", Reason: "limit"}}
 	tool := &fakeTool{out: ToolOutput{Success: true}}

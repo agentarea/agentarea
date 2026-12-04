@@ -16,6 +16,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
+	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
 const (
@@ -499,8 +500,10 @@ func outputID(prefix, activityID string) string {
 	return prefix + "_" + b.String()
 }
 
-// keepOutput stores the tool's images and offloads a result over the offload
-// size to a task file; read_file's own result is never offloaded.
+// keepOutput keeps the files the tool returned among the task's files, stores
+// its images and the images among its files for the model, and offloads a
+// result over the offload size to a task file; read_file's own result is
+// never offloaded.
 func (s *Service) keepOutput(ctx context.Context, p Principal, in ToolCall, out ToolOutput) ([]domain.ImageRef, string, error) {
 	prefix := "tool"
 	if in.Binding.Source == "mcp" {
@@ -509,38 +512,24 @@ func (s *Service) keepOutput(ctx context.Context, p Principal, in ToolCall, out 
 	id := outputID(prefix, in.ActivityID)
 	var refs []domain.ImageRef
 	var notes []string
-	if len(out.Images) > 0 && in.TaskID == "" {
-		notes = append(notes, fmt.Sprintf("[%d image(s) not kept: the call belongs to no task]", len(out.Images)))
-	} else {
-		for i, img := range out.Images {
-			info, isImage, err := inspectImage(img.Data)
-			if img.MimeType == pdfMimeType {
-				info, isImage, err = imageInfo{MimeType: pdfMimeType}, true, nil
-			}
-			if !isImage || err != nil {
-				reason := fmt.Sprintf("%s is not PNG, JPEG, GIF or WebP", img.MimeType)
-				if err != nil {
-					reason = err.Error()
-				}
-				notes = append(notes, fmt.Sprintf("[image %d not kept: %s]", i+1, reason))
-				continue
-			}
-			data := img.Data
-			if info.MimeType != pdfMimeType {
-				if data, info, err = forModel(img.Data, info); err != nil {
-					notes = append(notes, fmt.Sprintf("[image %d not kept: %s]", i+1, err))
-					continue
-				}
-			}
-			imageID := domain.StoredImageID(id, i+1)
-			if err := s.putText(ctx, domain.ImageKey(p.WorkspaceID, in.TaskID, imageID), string(data), info.MimeType); err != nil {
-				s.d.Log.WarnContext(ctx, "tool image could not be stored", "image_id", imageID, "error", err)
-				notes = append(notes, fmt.Sprintf("[image %d could not be stored]", i+1))
-				continue
-			}
-			refs = append(refs, domain.ImageRef{ID: imageID, MimeType: info.MimeType, Size: int64(len(data)),
-				Width: info.Width, Height: info.Height, Pages: img.Pages})
+	if in.TaskID == "" {
+		if len(out.Images) > 0 {
+			notes = append(notes, fmt.Sprintf("[%d image(s) not kept: the call belongs to no task]", len(out.Images)))
 		}
+		if len(out.Files) > 0 {
+			notes = append(notes, fmt.Sprintf("[%d file(s) not kept: the call belongs to no task]", len(out.Files)))
+		}
+	} else {
+		var views []view
+		for i, img := range out.Images {
+			views = append(views, view{img: img, label: fmt.Sprintf("image %d not kept", i+1)})
+		}
+		fileNotes, shown := s.keepFiles(ctx, p, in, id, out.Files)
+		notes = append(notes, fileNotes...)
+		views = append(views, shown...)
+		var viewNotes []string
+		refs, viewNotes = s.keepViews(ctx, p, in.TaskID, id, views)
+		notes = append(notes, viewNotes...)
 	}
 	content := strings.Join(append([]string{out.Result}, notes...), "\n")
 	if len(notes) == 0 {
@@ -557,6 +546,87 @@ func (s *Service) keepOutput(ctx context.Context, p Principal, in ToolCall, out 
 		return refs, fmt.Sprintf("%s\n... [activity output truncated at %d chars; offload failed: %v]", head, domain.OutputOffloadChars, err), nil
 	}
 	return refs, domain.OutputSummary(content, path), nil
+}
+
+// view is an image to show the model; label names it in a note when it cannot be.
+type view struct {
+	img   ToolImage
+	label string
+}
+
+// keepFiles writes the files into the task's files, each named in a note by
+// its path, and answers the images among them for the model to see.
+func (s *Service) keepFiles(ctx context.Context, p Principal, in ToolCall, id string, files []ToolFile) ([]string, []view) {
+	if len(files) == 0 {
+		return nil, nil
+	}
+	if s.d.Workspace == nil {
+		return []string{fmt.Sprintf("[%d file(s) not kept: this deployment has no task workspace]", len(files))}, nil
+	}
+	named := make([]domain.NamedFile, len(files))
+	for i, f := range files {
+		named[i] = domain.NamedFile{Name: f.Name, MimeType: f.MimeType}
+	}
+	paths := domain.ToolFilePaths(id, named)
+	put := make([]sandboxapi.WorkspaceFile, len(files))
+	for i, f := range files {
+		put[i] = sandboxapi.WorkspaceFile{Path: paths[i], Data: f.Data, ContentType: f.MimeType}
+	}
+	task := filesTask(ToolInvocation{TaskID: in.TaskID, RunMetadata: in.RunMetadata})
+	if err := s.d.Workspace.PutFiles(ctx, p.WorkspaceID, task, put, sandboxapi.WriteOptions{Actor: agentActor(p, in.TaskID)}); err != nil {
+		s.d.Log.WarnContext(ctx, "tool files could not be kept", "output_id", id, "error", err)
+		return []string{fmt.Sprintf("[%d file(s) could not be kept: %v]", len(files), err)}, nil
+	}
+	notes := make([]string, len(files))
+	var shown []view
+	for i, f := range files {
+		notes[i] = fmt.Sprintf("[file %d saved to %s (%s, %d bytes)]", i+1, paths[i], f.MimeType, len(f.Data))
+		switch {
+		case !strings.HasPrefix(f.MimeType, "image/"):
+		case len(shown) >= domain.MaxImagesPerModelCall:
+			notes[i] += fmt.Sprintf("\n[file %d not shown: more than %d images in one result]", i+1, domain.MaxImagesPerModelCall)
+		default:
+			shown = append(shown, view{img: ToolImage{Data: f.Data, MimeType: f.MimeType}, label: fmt.Sprintf("file %d not shown", i+1)})
+		}
+	}
+	return notes, shown
+}
+
+// keepViews stores each image for the model to see, and notes each it cannot.
+func (s *Service) keepViews(ctx context.Context, p Principal, taskID, id string, views []view) ([]domain.ImageRef, []string) {
+	var refs []domain.ImageRef
+	var notes []string
+	for i, v := range views {
+		img := v.img
+		info, isImage, err := inspectImage(img.Data)
+		if img.MimeType == pdfMimeType {
+			info, isImage, err = imageInfo{MimeType: pdfMimeType}, true, nil
+		}
+		if !isImage || err != nil {
+			reason := fmt.Sprintf("%s is not PNG, JPEG, GIF or WebP", img.MimeType)
+			if err != nil {
+				reason = err.Error()
+			}
+			notes = append(notes, fmt.Sprintf("[%s: %s]", v.label, reason))
+			continue
+		}
+		data := img.Data
+		if info.MimeType != pdfMimeType {
+			if data, info, err = forModel(img.Data, info); err != nil {
+				notes = append(notes, fmt.Sprintf("[%s: %s]", v.label, err))
+				continue
+			}
+		}
+		imageID := domain.StoredImageID(id, i+1)
+		if err := s.putText(ctx, domain.ImageKey(p.WorkspaceID, taskID, imageID), string(data), info.MimeType); err != nil {
+			s.d.Log.WarnContext(ctx, "tool image could not be stored", "image_id", imageID, "error", err)
+			notes = append(notes, fmt.Sprintf("[%s: it could not be stored]", v.label))
+			continue
+		}
+		refs = append(refs, domain.ImageRef{ID: imageID, MimeType: info.MimeType, Size: int64(len(data)),
+			Width: info.Width, Height: info.Height, Pages: img.Pages})
+	}
+	return refs, notes
 }
 
 // meter is the call's lines: its connection's cost when it answered, and each settled wallet payment.

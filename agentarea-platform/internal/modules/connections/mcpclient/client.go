@@ -695,3 +695,58 @@ func (c *Client) callTool(ctx context.Context, call Call, retry bool) (*CallResu
 	}
 	return &res, nil
 }
+
+// MaxLinkReads is how many resource links of one result ReadLinks reads.
+const MaxLinkReads = 8
+
+// ReadLinks replaces each resource link of the result with the resource,
+// read from the server that sent it, so a file it returns by reference
+// arrives as one it returns inline; the resource keeps the link's name. A link the server cannot read becomes a
+// note naming it; a server without resources keeps its links as they came.
+func (c *Client) ReadLinks(ctx context.Context, res *CallResult) {
+	if _, ok := c.capabilities["resources"]; !ok {
+		return
+	}
+	var out []map[string]any
+	read := 0
+	for _, b := range res.Content {
+		uri, _ := b["uri"].(string)
+		if b["type"] != "resource_link" || uri == "" || read >= MaxLinkReads {
+			out = append(out, b)
+			continue
+		}
+		read++
+		contents, err := c.readResource(ctx, uri)
+		if err != nil {
+			out = append(out, map[string]any{"type": "text", "text": fmt.Sprintf("[resource link %s could not be read: %v]", uri, err)})
+			continue
+		}
+		for _, r := range contents {
+			if _, has := r["uri"]; !has {
+				r["uri"] = uri
+			}
+			if name, _ := b["name"].(string); name != "" && len(contents) == 1 {
+				r["name"] = name
+			}
+			out = append(out, map[string]any{"type": "resource", "resource": r})
+		}
+	}
+	res.Content = out
+}
+
+func (c *Client) readResource(ctx context.Context, uri string) ([]map[string]any, error) {
+	raw, err := c.Request(ctx, "resources/read", map[string]any{"uri": uri})
+	if err != nil {
+		return nil, err
+	}
+	var got struct {
+		Contents []map[string]any `json:"contents"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		return nil, fmt.Errorf("resources/read answered %w", err)
+	}
+	if len(got.Contents) == 0 {
+		return nil, errors.New("resources/read answered no contents")
+	}
+	return got.Contents, nil
+}
