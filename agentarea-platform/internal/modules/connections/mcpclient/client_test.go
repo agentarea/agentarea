@@ -25,8 +25,10 @@ type rpcReq struct {
 
 // fakeServer is a streamable-HTTP MCP server; modern answers server/discover.
 type fakeServer struct {
-	modern    bool
-	auth      string
+	modern bool
+	auth   string
+	// readyAt holds every request until then, as a workload still starting does.
+	readyAt   time.Time
 	pages     int
 	toolDelay time.Duration
 
@@ -68,6 +70,13 @@ func (f *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
+	}
+	if wait := time.Until(f.readyAt); wait > 0 {
+		select {
+		case <-time.After(wait):
+		case <-r.Context().Done():
+			return
+		}
 	}
 	var req rpcReq
 	_ = json.NewDecoder(r.Body).Decode(&req)
@@ -282,6 +291,22 @@ func legacySSEServer(t *testing.T) *httptest.Server {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+func TestAWorkloadStillStartingIsWaitedForNotSkipped(t *testing.T) {
+	f := &fakeServer{pages: 1, readyAt: time.Now().Add(400 * time.Millisecond)}
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c, err := Connect(ctx, Options{URL: srv.URL + "/mcp", RoundTripper: http.DefaultTransport, DiscoverTimeout: 100 * time.Millisecond})
+	if err != nil {
+		t.Fatalf("a slow first answer gave up on the server: %v", err)
+	}
+	defer c.Close()
+	if tools, err := c.ListTools(ctx); err != nil || len(tools) != 1 {
+		t.Fatalf("tools %v err %v", tools, err)
+	}
 }
 
 func TestFallsBackToLegacySSE(t *testing.T) {

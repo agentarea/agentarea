@@ -48,8 +48,10 @@ const (
 // Timeouts the Python client used.
 const (
 	DefaultReadTimeout = 300 * time.Second
-	discoverTimeout    = 10 * time.Second
-	maxListPages       = 100
+	// DefaultDiscoverTimeout is how long the server/discover probe waits; a
+	// server that leaves it unanswered is taken through initialize instead.
+	DefaultDiscoverTimeout = 10 * time.Second
+	maxListPages           = 100
 )
 
 func clientInfo() map[string]any { return map[string]any{"name": "agentarea", "version": "1.0.0"} }
@@ -66,6 +68,8 @@ type Options struct {
 	Headers      http.Header
 	// ReadTimeout is how long a response may stay silent; 0 is 300 s.
 	ReadTimeout time.Duration
+	// DiscoverTimeout bounds the server/discover probe; 0 is 10 s.
+	DiscoverTimeout time.Duration
 	// Verdicts caches the negotiated era under VerdictKey; nil negotiates every time.
 	Verdicts   *Verdicts
 	VerdictKey string
@@ -175,6 +179,9 @@ func Connect(ctx context.Context, o Options) (*Client, error) {
 	if o.ReadTimeout <= 0 {
 		o.ReadTimeout = DefaultReadTimeout
 	}
+	if o.DiscoverTimeout <= 0 {
+		o.DiscoverTimeout = DefaultDiscoverTimeout
+	}
 	x := newExchange(o.RoundTripper, o.Headers, o.ReadTimeout)
 	streamURLs, sseURL := Candidates(o.URL, o.Transport)
 	var lastErr error
@@ -275,10 +282,11 @@ func (c *Client) negotiate(ctx context.Context) error {
 		raw, err := c.discoverAt(ctx, version)
 		if err != nil {
 			var rpc *RPCError
-			if !errors.As(err, &rpc) {
+			unanswered := errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil
+			if !errors.As(err, &rpc) && !unanswered {
 				return err
 			}
-			if rpc.Code == CodeUnsupportedVersion {
+			if rpc != nil && rpc.Code == CodeUnsupportedVersion {
 				supported, listed := supportedOf(rpc.Data)
 				mutual := intersect(modernVersions(), supported)
 				if len(mutual) > 0 && attempt == 0 {
@@ -361,7 +369,7 @@ func modernMeta(version string) map[string]any {
 }
 
 func (c *Client) discoverAt(ctx context.Context, version string) (json.RawMessage, error) {
-	ctx, cancel := context.WithTimeout(ctx, discoverTimeout)
+	ctx, cancel := context.WithTimeout(ctx, c.o.DiscoverTimeout)
 	defer cancel()
 	req := outbound{JSONRPC: "2.0", ID: c.id(), Method: "server/discover",
 		Params: map[string]any{"_meta": modernMeta(version)}}
