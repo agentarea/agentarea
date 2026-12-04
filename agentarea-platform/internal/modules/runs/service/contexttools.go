@@ -13,20 +13,27 @@ import (
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
-// contextToolset is context_toolset.py: read-only access to the workspace's
-// organization library, the artifacts store under its workspace prefix.
+// contextToolset is the workspace's files as a run sees them: the
+// organization library and the projects' folders, read directly and written
+// by saving a file of the run (ADR-0061).
 const contextToolset = "agentarea/context"
 
 const contextMaxBytes = 5 * 1024 * 1024
 
-type contextTools struct{ store blob.Store }
+// maxSavesPerCall bounds one save_org_files call.
+const maxSavesPerCall = 100
+
+type contextTools struct {
+	store  blob.Store
+	writes sandboxapi.OrgWrites
+}
 
 func (s *Service) contextCaller(in ToolCall) ToolCaller {
 	b := in.Binding
 	if b.Source != "code" || b.Code == nil || b.Code.Namespace != contextToolset {
 		return nil
 	}
-	return contextTools{store: s.d.Blob}
+	return contextTools{store: s.d.Blob, writes: s.d.OrgWrites}
 }
 
 func (t contextTools) Call(ctx context.Context, inv ToolInvocation) (ToolOutput, error) {
@@ -42,6 +49,8 @@ func (t contextTools) Call(ctx context.Context, inv ToolInvocation) (ToolOutput,
 	case "read_org_file":
 		path, _ := inv.Args["path"].(string)
 		text = readOrgFile(ctx, scoped, path)
+	case "save_org_files":
+		text = t.saveOrgFiles(ctx, inv)
 	default:
 		return unknownTool(inv.ToolName), nil
 	}
@@ -104,4 +113,53 @@ func containsSegment(path, seg string) bool {
 		}
 	}
 	return false
+}
+
+// saveOrgFiles is save_org_files: each file of the run saved at its path in
+// the workspace's files, one line per file; any refused line makes the
+// whole answer an error so the model reads it, the others still saved.
+func (t contextTools) saveOrgFiles(ctx context.Context, inv ToolInvocation) string {
+	if t.writes == nil {
+		return "Error: this deployment cannot save files to the workspace"
+	}
+	raw, _ := inv.Args["files"].([]any)
+	if len(raw) == 0 {
+		return "Error: files must list at least one {from, path}"
+	}
+	if len(raw) > maxSavesPerCall {
+		return fmt.Sprintf("Error: at most %d files per call", maxSavesPerCall)
+	}
+	agent, task := inv.Principal.AgentID, inv.TaskID
+	actor := sandboxapi.Actor{UserID: inv.Principal.UserID, ActorType: "agent", AgentID: &agent, TaskID: &task}
+	lines := make([]string, 0, len(raw))
+	refused := 0
+	for i, r := range raw {
+		f, _ := r.(map[string]any)
+		from, _ := f["from"].(string)
+		path, _ := f["path"].(string)
+		base, _ := f["base_version"].(string)
+		if from == "" || path == "" {
+			refused++
+			lines = append(lines, fmt.Sprintf("file %d: refused: from and path are required", i+1))
+			continue
+		}
+		saved, err := t.writes.SaveFromTask(ctx, inv.Principal.WorkspaceID, actor, sandboxapi.SaveFromTask{
+			TaskID: filesTask(inv), From: inWorkspace(from), Path: path, BaseVersion: base,
+		})
+		switch {
+		case errors.Is(err, sandboxapi.ErrFileNotFound):
+			refused++
+			lines = append(lines, fmt.Sprintf("%s: refused: the run has no file %s", path, from))
+		case err != nil:
+			refused++
+			lines = append(lines, fmt.Sprintf("%s: refused: %s", path, err.Error()))
+		default:
+			lines = append(lines, fmt.Sprintf("%s: %s, version %s, %d bytes", saved.Path, saved.Action, saved.Version, saved.Size))
+		}
+	}
+	out := strings.Join(lines, "\n")
+	if refused > 0 {
+		return fmt.Sprintf("Error: %d of %d files not saved\n%s", refused, len(raw), out)
+	}
+	return out
 }

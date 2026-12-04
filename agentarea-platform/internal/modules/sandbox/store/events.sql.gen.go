@@ -92,6 +92,20 @@ func (q *Queries) InsertArtifactEvent(ctx context.Context, arg InsertArtifactEve
 	return err
 }
 
+const lockArtifactPath = `-- name: LockArtifactPath :exec
+SELECT pg_advisory_xact_lock(hashtext($1::text), hashtext($2::text))
+`
+
+type LockArtifactPathParams struct {
+	WorkspaceID string
+	Path        string
+}
+
+func (q *Queries) LockArtifactPath(ctx context.Context, arg LockArtifactPathParams) error {
+	_, err := q.db.Exec(ctx, lockArtifactPath, arg.WorkspaceID, arg.Path)
+	return err
+}
+
 const renameArtifactEvents = `-- name: RenameArtifactEvents :exec
 UPDATE artifact_events SET path = $1, updated_at = $2
 WHERE workspace_id = $3 AND path = $4

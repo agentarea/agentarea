@@ -32,8 +32,9 @@ func (fakeDB) Write(ctx context.Context, ws scope.Workspace, fn func(context.Con
 
 // memEvents is artifact_events in memory, newest last.
 type memEvents struct {
-	mu  sync.Mutex
-	evs map[string][]domain.ArtifactEvent
+	mu    sync.Mutex
+	evs   map[string][]domain.ArtifactEvent
+	locks []string
 }
 
 func (m *memEvents) Insert(_ context.Context, s db.Session, e domain.ArtifactEvent) error {
@@ -67,6 +68,13 @@ func (m *memEvents) Rename(_ context.Context, s db.Session, source, destination 
 		m.evs[to] = append(m.evs[to], e)
 	}
 	delete(m.evs, from)
+	return nil
+}
+
+func (m *memEvents) LockPath(_ context.Context, s db.Session, path string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.locks = append(m.locks, s.Workspace().ID()+"|"+path)
 	return nil
 }
 

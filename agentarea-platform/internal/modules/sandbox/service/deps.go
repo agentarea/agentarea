@@ -20,6 +20,7 @@ type Events interface {
 	Insert(ctx context.Context, s db.Session, e domain.ArtifactEvent) error
 	History(ctx context.Context, s db.Session, path string) ([]domain.ArtifactEvent, error)
 	Rename(ctx context.Context, s db.Session, source, destination string, now time.Time) error
+	LockPath(ctx context.Context, s db.Session, path string) error
 }
 
 // Projects lists the workspace's project ids (projects module).

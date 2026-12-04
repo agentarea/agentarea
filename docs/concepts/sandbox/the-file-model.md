@@ -9,12 +9,12 @@ related:
   - /concepts/execution/artifacts
   - /concepts/sandbox/isolation
   - /concepts/governance/authorization-basics
-last_updated: 2026-11-28
+last_updated: 2026-12-04
 ---
 
 An agent reads and writes files across three surfaces, and they are not
-interchangeable. One holds the organization's durable knowledge and the agent may
-only read it. One is the agent's own deliverable surface, scoped to its task. One
+interchangeable. One holds the organization's durable knowledge and the agent
+changes it only by saving a file on purpose. One is the agent's own deliverable surface, scoped to its task. One
 is the disk inside the sandbox, which disappears when the sandbox does.
 
 Keeping them distinct is what stops an agent from overwriting curated
@@ -52,15 +52,20 @@ Three surfaces, described in the code as tiers.
 
 | Surface | Scope | Agent may | Survives the task |
 |---|---|---|---|
-| Organization context store | Workspace | Read | Yes |
+| Organization context store | Workspace | Read; save a task file into it | Yes |
 | Task workspace | Workspace + task | Read and write | Yes |
 | Sandbox filesystem | The task's pod | Read and write | No |
 
-**The organization context store is read-only by construction.** The toolset that
-exposes it offers `list_context` and `read_context` and nothing else — there is
-no write or delete method to call. This is a property of the tool surface rather
-than a permission check that could be misconfigured. Writing to org context is a
-separate, explicit capability, so the sandbox never mutates it as a side effect.
+**The organization context store changes only by an explicit save.** It holds
+the workspace's files, projects included (`projects/<project_id>/…`). The
+`agentarea/context` toolset lists and reads them, and `save_org_files` copies
+files of the task into them, server-side and of any size. The shell and the file
+tools never write there, so nothing reaches the store as a side effect of work.
+A save creates a new path, and replaces an existing file only when the agent
+passes the version it was given (`base_version`): a file that a person or another
+task changed since is refused, not overwritten. Each save is recorded with the
+agent, the task and the user the run acts for, and the tool's policy can allow
+it, ask for approval or deny it.
 
 **The task workspace holds one object per file, scoped by both workspace and
 task.** Every key starts with the workspace ID and task ID:
@@ -182,9 +187,9 @@ injection that would otherwise only have cost one task. Because the org store is
 what every future task reads, a bad write there is persistent and affects work
 that has nothing to do with the compromised task.
 
-The cost is that there is currently no supported path for an agent to contribute
-to org context; that has to go through whatever process writes the store
-directly.
+So the write is one tool, `save_org_files`, that a policy can gate, that refuses
+to overwrite a file changed since the agent saw it, and that records who saved
+what. The shell and the file tools still cannot reach the store.
 
 ## Limits
 
