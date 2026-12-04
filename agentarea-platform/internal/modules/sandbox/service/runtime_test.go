@@ -501,3 +501,66 @@ func TestListingLiveFilesDoesNotStartASandbox(t *testing.T) {
 		t.Fatalf("ensure = %q, want %q", ensure, want)
 	}
 }
+
+// A sandbox that never started is the platform's failure, not the command's: Bash fails so the
+// activity is retried, and nothing of the manager's internals reaches the model.
+func TestBashRetriesASandboxThatNeverStarted(t *testing.T) {
+	m := &manager{}
+	m.handler = func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.Method {
+		case http.MethodPost:
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = io.WriteString(w, `{"id":"ex3","status":"queued","queue_expires_at":"2999-01-01T00:00:00Z"}`)
+		case http.MethodGet:
+			_, _ = io.WriteString(w, `{"id":"ex3","status":"failed","error":"sandbox provisioning outcome is unresolved: provisioning d97e remains fenced until 2026-12-04T17:46:37Z","metadata":{"runner_phase":"not_started"}}`)
+		}
+		return true
+	}
+	f, _ := runtimeFixture(t, m)
+	out, err := f.svc.Runtime().Bash(context.Background(), api.BashCall{WorkspaceID: wsID, TaskID: taskID, Command: "ls"})
+	if !errors.Is(err, api.ErrSandboxUnavailable) {
+		t.Fatalf("outcome %+v, error %v: want ErrSandboxUnavailable", out, err)
+	}
+	if strings.Contains(err.Error(), "fenced") || strings.Contains(err.Error(), "2026") || strings.Contains(err.Error(), "d97e") {
+		t.Fatalf("the error the model would read carries the manager's internals: %q", err)
+	}
+}
+
+func TestBashReportsAFailedCommandToTheModel(t *testing.T) {
+	m := &manager{}
+	m.handler = func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.Method {
+		case http.MethodPost:
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = io.WriteString(w, `{"id":"ex4","status":"queued","queue_expires_at":"2999-01-01T00:00:00Z"}`)
+		case http.MethodGet:
+			_, _ = io.WriteString(w, `{"id":"ex4","status":"failed","error":"execution was interrupted before a durable result was recorded"}`)
+		}
+		return true
+	}
+	f, _ := runtimeFixture(t, m)
+	out, err := f.svc.Runtime().Bash(context.Background(), api.BashCall{WorkspaceID: wsID, TaskID: taskID, Command: "ls"})
+	if err != nil || out.Success || out.Outcome != "error" {
+		t.Fatalf("outcome %+v, error %v: a command that may have run is reported, not retried", out, err)
+	}
+}
+
+func TestBashRetriesACommandThatNoRunnerPickedUp(t *testing.T) {
+	m := &manager{}
+	m.handler = func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.Method {
+		case http.MethodPost:
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = io.WriteString(w, `{"id":"ex5","status":"queued","queue_expires_at":"2000-01-01T00:00:00Z"}`)
+		case http.MethodDelete:
+			m.cancelled = true
+			_, _ = io.WriteString(w, `{"id":"ex5","status":"cancelled","error":"queue deadline passed"}`)
+		}
+		return true
+	}
+	f, _ := runtimeFixture(t, m)
+	_, err := f.svc.Runtime().Bash(context.Background(), api.BashCall{WorkspaceID: wsID, TaskID: taskID, Command: "ls"})
+	if !errors.Is(err, api.ErrSandboxUnavailable) || !m.cancelled {
+		t.Fatalf("error %v, cancelled %v: a command still queued at its deadline never ran", err, m.cancelled)
+	}
+}

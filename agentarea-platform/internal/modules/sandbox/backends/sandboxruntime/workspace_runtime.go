@@ -132,11 +132,11 @@ func (r *WorkspaceRuntime) BeginOperation(
 func (r *WorkspaceRuntime) ExecuteSandbox(ctx context.Context, req sandboxcontract.ExecuteRequest) (*sandboxcontract.ExecuteResponse, error) {
 	ctx, release, err := r.base.BeginOperation(ctx, req.WorkspaceID, req.TaskID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	defer release()
 	if err := r.EnsureWorkspace(ctx, req.WorkspaceID, req.TaskID); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	return r.base.ExecuteSandbox(ctx, req)
 }

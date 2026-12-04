@@ -185,12 +185,12 @@ func (m *Manager) ExecuteSandbox(ctx context.Context, req sandboxcontract.Execut
 	}
 	ctx, release, err := m.BeginOperation(ctx, req.WorkspaceID, req.TaskID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	defer release()
 	session, err := m.ensure(ctx, req.WorkspaceID, req.TaskID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	result, err := m.executeWithHeartbeat(ctx, session, req)
 	if errors.Is(err, ErrSessionNotFound) && !errors.Is(err, ErrExecutionHeartbeatFailed) {

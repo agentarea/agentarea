@@ -14,6 +14,10 @@ const MaxCommandBodyBytes = 256 * 1024
 
 var ErrFileNotFound = errors.New("sandbox file not found")
 
+// ErrNotStarted is a command that failed before it began: its sandbox could not be placed,
+// provisioned or prepared. Running it again cannot run it twice.
+var ErrNotStarted = errors.New("the sandbox command did not start")
+
 // ErrTaskWorkspaceGone signals that the ephemeral task directory does not exist:
 // reclaimed after the run, or never written yet.
 var ErrTaskWorkspaceGone = errors.New("sandbox task workspace gone")
