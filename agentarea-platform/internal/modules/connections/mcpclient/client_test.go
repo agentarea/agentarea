@@ -81,6 +81,10 @@ func (f *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch req.Method {
 	case "server/discover":
+		if meta, _ := req.Params["_meta"].(map[string]any); meta["io.modelcontextprotocol/clientInfo"] == nil {
+			reply(w, req.ID, nil, map[string]any{"code": -32602, "message": "Invalid request parameters"})
+			return
+		}
 		if !f.modern {
 			reply(w, req.ID, nil, map[string]any{"code": CodeMethodNotFound, "message": "Method not found"})
 			return
@@ -88,6 +92,10 @@ func (f *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(w, req.ID, map[string]any{"supportedVersions": []string{ModernVersion},
 			"capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "fake"}}, nil)
 	case "initialize":
+		if info, _ := req.Params["clientInfo"].(map[string]any); info["name"] == nil {
+			reply(w, req.ID, nil, map[string]any{"code": -32602, "message": "Invalid request parameters"})
+			return
+		}
 		w.Header().Set("Mcp-Session-Id", "s1")
 		reply(w, req.ID, map[string]any{"protocolVersion": HandshakeVersion,
 			"capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "fake"}}, nil)
