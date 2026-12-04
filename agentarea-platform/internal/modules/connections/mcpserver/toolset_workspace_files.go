@@ -157,7 +157,7 @@ func workspaceFileTools(f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceS
 			if err != nil {
 				return nil, err
 			}
-			err = f.DeleteFile(ctx, c.Workspace, in.Path)
+			archived, err := f.ArchiveFile(ctx, c.Workspace, in.Path)
 			var ro *sandboxapi.ReadOnlyError
 			switch {
 			case errors.As(err, &ro):
@@ -167,7 +167,7 @@ func workspaceFileTools(f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceS
 			case err != nil:
 				return nil, err
 			}
-			return map[string]any{"deleted": true, "path": in.Path}, nil
+			return map[string]any{"deleted": true, "path": in.Path, "trash_path": archived}, nil
 		}},
 	}
 }
