@@ -56,9 +56,9 @@ func TestBundleRulesCeilingProblem(t *testing.T) {
 		rule catalogapi.BundleRule
 		want string
 	}{
-		{execution("agent", 20), "agent policy: max_tool_calls_per_turn 20 exceeds the workspace ceiling 10"},
-		{execution("agent", 10), ""},
-		{execution("workspace", 20), ""},
+		{execution("agent", 60), "agent policy: max_tool_calls_per_turn 60 exceeds the workspace ceiling 50"},
+		{execution("agent", 50), ""},
+		{execution("workspace", 60), ""},
 	} {
 		got, err := BundleRules{S: f.sv}.CeilingProblem(ctx, f.caller, c.rule)
 		if err != nil || got != c.want {
