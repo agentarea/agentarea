@@ -5,11 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime"
 	"net/http"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpserve"
 )
@@ -75,7 +78,20 @@ type Endpoint struct {
 	// Events serves the events extension; nil neither advertises nor serves it.
 	Events *EventsHandler
 	Log    *slog.Logger
+	// StreamAfter is how long a request runs before a client that takes an
+	// event stream gets one, and KeepAlive how often the stream then
+	// carries a keepalive; 0 is DefaultStreamAfter and DefaultKeepAlive.
+	StreamAfter time.Duration
+	KeepAlive   time.Duration
 }
+
+// DefaultStreamAfter and DefaultKeepAlive keep a long tool call's connection
+// busy: a proxy or load balancer on the way closes one that stays silent
+// for about a minute.
+const (
+	DefaultStreamAfter = 10 * time.Second
+	DefaultKeepAlive   = 15 * time.Second
+)
 
 func (e *Endpoint) log() *slog.Logger {
 	if e.Log == nil {
@@ -134,19 +150,90 @@ func (e *Endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	result, rpcErr := e.dispatch(r, req, params, modern)
-	if rpcErr != nil {
-		status := http.StatusOK
-		if modern {
-			status = httpStatusFor(rpcErr.Code)
+	e.answer(w, r, req, params, modern)
+}
+
+type answer struct {
+	status int
+	body   response
+}
+
+// answer dispatches the request and writes its answer: as JSON, or, when the
+// client takes an event stream and the request is still running after
+// StreamAfter, as an event stream that carries a keepalive every KeepAlive
+// and ends with the answer.
+func (e *Endpoint) answer(w http.ResponseWriter, r *http.Request, req Request, params map[string]any, modern bool) {
+	done := make(chan answer, 1)
+	go func() {
+		result, rpcErr := e.dispatch(r, req, params, modern)
+		if rpcErr != nil {
+			status := http.StatusOK
+			if modern {
+				status = httpStatusFor(rpcErr.Code)
+			}
+			done <- answer{status, response{JSONRPC: "2.0", ID: idOrNull(req.ID), Error: rpcErr}}
+			return
 		}
-		WriteError(w, status, req.ID, rpcErr)
+		if modern {
+			result = e.stamp(result)
+		}
+		done <- answer{http.StatusOK, response{JSONRPC: "2.0", ID: idOrNull(req.ID), Result: result}}
+	}()
+	flusher, ok := w.(http.Flusher)
+	if !ok || !acceptsEventStream(r) {
+		a := <-done
+		writeJSON(w, a.status, a.body)
 		return
 	}
-	if modern {
-		result = e.stamp(result)
+	wait := time.NewTimer(orDefault(e.StreamAfter, DefaultStreamAfter))
+	defer wait.Stop()
+	select {
+	case a := <-done:
+		writeJSON(w, a.status, a.body)
+		return
+	case <-wait.C:
 	}
-	writeResult(w, req.ID, result)
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.WriteHeader(http.StatusOK)
+	flusher.Flush()
+	beat := time.NewTicker(orDefault(e.KeepAlive, DefaultKeepAlive))
+	defer beat.Stop()
+	for {
+		select {
+		case a := <-done:
+			body, err := json.Marshal(a.body)
+			if err != nil {
+				body = []byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32603,"message":"Internal error"}}`)
+			}
+			_, _ = fmt.Fprintf(w, "event: message\ndata: %s\n\n", body)
+			flusher.Flush()
+			return
+		case <-beat.C:
+			_, _ = io.WriteString(w, ": keepalive\n\n")
+			flusher.Flush()
+		case <-r.Context().Done():
+			return
+		}
+	}
+}
+
+func acceptsEventStream(r *http.Request) bool {
+	for _, v := range r.Header.Values("Accept") {
+		for _, part := range strings.Split(v, ",") {
+			if mt, _, err := mime.ParseMediaType(strings.TrimSpace(part)); err == nil && mt == "text/event-stream" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func orDefault(d, def time.Duration) time.Duration {
+	if d > 0 {
+		return d
+	}
+	return def
 }
 
 func isModern(params map[string]any) bool {
