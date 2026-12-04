@@ -696,27 +696,45 @@ func (c *Client) callTool(ctx context.Context, call Call, retry bool) (*CallResu
 	return &res, nil
 }
 
-// MaxLinkReads is how many resource links of one result ReadLinks reads.
-const MaxLinkReads = 8
+// MaxLinkReads is how many resource links of one result ReadLinks reads,
+// MaxLinkBytes how much of them in all, and LinkReadTimeout how long all
+// the reads of one result may take.
+const (
+	MaxLinkReads    = 8
+	MaxLinkBytes    = maxJSONBody
+	LinkReadTimeout = 2 * time.Minute
+)
 
 // ReadLinks replaces each resource link of the result with the resource,
-// read from the server that sent it, so a file it returns by reference
-// arrives as one it returns inline; the resource keeps the link's name. A link the server cannot read becomes a
-// note naming it; a server without resources keeps its links as they came.
-func (c *Client) ReadLinks(ctx context.Context, res *CallResult) {
+// read from the server that sent it with the call's headers, so a file it
+// returns by reference arrives as one it returns inline; the resource keeps
+// the link's name. A link the server cannot read, or one past the limits,
+// becomes a note naming it; a server without resources keeps its links as
+// they came.
+func (c *Client) ReadLinks(ctx context.Context, res *CallResult, headers http.Header) {
 	if _, ok := c.capabilities["resources"]; !ok {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, LinkReadTimeout)
+	defer cancel()
 	var out []map[string]any
-	read := 0
+	reads, size := 0, 0
 	for _, b := range res.Content {
 		uri, _ := b["uri"].(string)
-		if b["type"] != "resource_link" || uri == "" || read >= MaxLinkReads {
+		if b["type"] != "resource_link" || uri == "" {
 			out = append(out, b)
 			continue
 		}
-		read++
-		contents, err := c.readResource(ctx, uri)
+		var raw json.RawMessage
+		err := fmt.Errorf("a result reads at most %d links, %d bytes in all", MaxLinkReads, MaxLinkBytes)
+		if reads < MaxLinkReads && size < MaxLinkBytes {
+			reads++
+			raw, err = c.invoke(ctx, func() (json.RawMessage, error) {
+				return c.call(ctx, "resources/read", map[string]any{"uri": uri}, headers, nil)
+			})
+			size += len(raw)
+		}
+		contents, err := linkContents(raw, err, size)
 		if err != nil {
 			out = append(out, map[string]any{"type": "text", "text": fmt.Sprintf("[resource link %s could not be read: %v]", uri, err)})
 			continue
@@ -734,10 +752,12 @@ func (c *Client) ReadLinks(ctx context.Context, res *CallResult) {
 	res.Content = out
 }
 
-func (c *Client) readResource(ctx context.Context, uri string) ([]map[string]any, error) {
-	raw, err := c.Request(ctx, "resources/read", map[string]any{"uri": uri})
+func linkContents(raw json.RawMessage, err error, size int) ([]map[string]any, error) {
 	if err != nil {
 		return nil, err
+	}
+	if size > MaxLinkBytes {
+		return nil, fmt.Errorf("the links of one result come to more than %d bytes", MaxLinkBytes)
 	}
 	var got struct {
 		Contents []map[string]any `json:"contents"`

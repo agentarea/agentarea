@@ -458,7 +458,7 @@ func TestReadLinksBringsALinkedResourceIntoTheResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.ReadLinks(ctx, res)
+	c.ReadLinks(ctx, res, nil)
 	if len(res.Content) != 3 {
 		t.Fatalf("content %+v", res.Content)
 	}
@@ -481,7 +481,7 @@ func TestReadLinksLeavesTheLinksOfAServerWithoutResources(t *testing.T) {
 	c := connect(t, srv.URL+"/mcp", http.DefaultTransport)
 	defer c.Close()
 	res := &CallResult{Content: []map[string]any{{"type": "resource_link", "uri": "https://example.com/a.pdf"}}}
-	c.ReadLinks(context.Background(), res)
+	c.ReadLinks(context.Background(), res, nil)
 	if res.Content[0]["type"] != "resource_link" || len(res.Content) != 1 {
 		t.Fatalf("content %+v", res.Content)
 	}

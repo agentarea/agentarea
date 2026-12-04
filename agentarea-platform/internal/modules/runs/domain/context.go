@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Context store limits (workflows/constants.py).
@@ -112,27 +113,46 @@ func fileExtension(mimeType string) string {
 	return ""
 }
 
+// MaxToolImageBytes is the largest image a tool returned that the model is shown.
+const MaxToolImageBytes = 5 * 1024 * 1024
+
+// safeFileName is name with every character but letters, digits, '.', '-'
+// and '_' replaced by '_', so a path a model pastes into a shell stays one
+// word; "" when nothing usable is left.
+func safeFileName(name string) string {
+	clean := strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '.' || r == '-' || r == '_' {
+			return r
+		}
+		return '_'
+	}, strings.TrimSpace(name))
+	if strings.Trim(clean, "._") == "" || strings.HasPrefix(clean, ".") || len(clean) > maxToolFileName {
+		return ""
+	}
+	return clean
+}
+
 // ToolFilePaths are the task files the files of one tool call are kept in,
-// in a folder of the call beside its offloaded output: each file under the
-// name the tool gave it, else file_<n> with its type's extension; a name
-// another file of the call took is prefixed with the file's number.
-func ToolFilePaths(outputID string, files []NamedFile) []string {
+// in the call's folder beside the offloaded outputs: each file under the
+// name the tool gave it, made shell-safe, else file_<n> with its type's
+// extension; a name another file of the call took is prefixed with the
+// file's number.
+func ToolFilePaths(callID string, files []NamedFile) []string {
 	out := make([]string, len(files))
 	taken := map[string]bool{}
 	for i, f := range files {
-		ext := fileExtension(f.MimeType)
-		name := strings.TrimSpace(f.Name)
-		if !pathSegment(name) || strings.HasPrefix(name, ".") || len(name) > maxToolFileName {
+		name := safeFileName(f.Name)
+		if name == "" {
 			name = fmt.Sprintf("file_%d", i+1)
 		}
 		if !strings.Contains(name, ".") {
-			name += ext
+			name += fileExtension(f.MimeType)
 		}
-		if taken[name] {
-			name = fmt.Sprintf("%d_%s", i+1, name)
+		for base, n := name, i+1; taken[name]; n += len(files) {
+			name = fmt.Sprintf("%d_%s", n, base)
 		}
 		taken[name] = true
-		out[i] = toolOutputsDir + outputID + "/" + name
+		out[i] = toolOutputsDir + callID + "/" + name
 	}
 	return out
 }

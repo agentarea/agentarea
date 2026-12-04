@@ -281,7 +281,7 @@ func (s *Service) callOnce(ctx context.Context, o mcpclient.Options, call mcpcli
 	if err != nil {
 		return nil, err
 	}
-	c.ReadLinks(ctx, res)
+	c.ReadLinks(ctx, res, call.Headers)
 	return res, nil
 }
 

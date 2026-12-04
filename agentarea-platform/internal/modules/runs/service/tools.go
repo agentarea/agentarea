@@ -524,7 +524,11 @@ func (s *Service) keepOutput(ctx context.Context, p Principal, in ToolCall, out 
 		for i, img := range out.Images {
 			views = append(views, view{img: img, label: fmt.Sprintf("image %d not kept", i+1)})
 		}
-		fileNotes, shown := s.keepFiles(ctx, p, in, id, out.Files)
+		folder := id
+		if in.ToolCallID != "" {
+			folder = outputID(prefix, in.ToolCallID)
+		}
+		fileNotes, shown := s.keepFiles(ctx, p, in, folder, out.Files)
 		notes = append(notes, fileNotes...)
 		views = append(views, shown...)
 		var viewNotes []string
@@ -554,9 +558,10 @@ type view struct {
 	label string
 }
 
-// keepFiles writes the files into the task's files, each named in a note by
-// its path, and answers the images among them for the model to see.
-func (s *Service) keepFiles(ctx context.Context, p Principal, in ToolCall, id string, files []ToolFile) ([]string, []view) {
+// keepFiles writes each file into the task's files, in the folder of the
+// tool call (named by its call id, which no other run of the task repeats), and names it in a note by its path; it answers the images among
+// them for the model to see.
+func (s *Service) keepFiles(ctx context.Context, p Principal, in ToolCall, folder string, files []ToolFile) ([]string, []view) {
 	if len(files) == 0 {
 		return nil, nil
 	}
@@ -567,22 +572,23 @@ func (s *Service) keepFiles(ctx context.Context, p Principal, in ToolCall, id st
 	for i, f := range files {
 		named[i] = domain.NamedFile{Name: f.Name, MimeType: f.MimeType}
 	}
-	paths := domain.ToolFilePaths(id, named)
-	put := make([]sandboxapi.WorkspaceFile, len(files))
-	for i, f := range files {
-		put[i] = sandboxapi.WorkspaceFile{Path: paths[i], Data: f.Data, ContentType: f.MimeType}
-	}
+	paths := domain.ToolFilePaths(folder, named)
 	task := filesTask(ToolInvocation{TaskID: in.TaskID, RunMetadata: in.RunMetadata})
-	if err := s.d.Workspace.PutFiles(ctx, p.WorkspaceID, task, put, sandboxapi.WriteOptions{Actor: agentActor(p, in.TaskID)}); err != nil {
-		s.d.Log.WarnContext(ctx, "tool files could not be kept", "output_id", id, "error", err)
-		return []string{fmt.Sprintf("[%d file(s) could not be kept: %v]", len(files), err)}, nil
-	}
+	opts := sandboxapi.WriteOptions{Actor: agentActor(p, in.TaskID)}
 	notes := make([]string, len(files))
 	var shown []view
 	for i, f := range files {
+		put := []sandboxapi.WorkspaceFile{{Path: paths[i], Data: f.Data, ContentType: f.MimeType}}
+		if err := s.d.Workspace.PutFiles(ctx, p.WorkspaceID, task, put, opts); err != nil {
+			s.d.Log.WarnContext(ctx, "a tool file could not be kept", "path", paths[i], "error", err)
+			notes[i] = fmt.Sprintf("[file %d (%s, %d bytes) could not be kept: %v]", i+1, f.MimeType, len(f.Data), err)
+			continue
+		}
 		notes[i] = fmt.Sprintf("[file %d saved to %s (%s, %d bytes)]", i+1, paths[i], f.MimeType, len(f.Data))
 		switch {
 		case !strings.HasPrefix(f.MimeType, "image/"):
+		case len(f.Data) > domain.MaxToolImageBytes:
+			notes[i] += fmt.Sprintf("\n[file %d not shown: larger than %d bytes]", i+1, domain.MaxToolImageBytes)
 		case len(shown) >= domain.MaxImagesPerModelCall:
 			notes[i] += fmt.Sprintf("\n[file %d not shown: more than %d images in one result]", i+1, domain.MaxImagesPerModelCall)
 		default:

@@ -256,6 +256,7 @@ func TestExecuteToolKeepsTheFilesAToolReturnedAmongTheTasksFiles(t *testing.T) {
 		{Data: shot, MimeType: "image/png"},
 		{Name: "report.pdf", Data: []byte("%PDF-1"), MimeType: "application/pdf"},
 		{Name: "report.pdf", Data: []byte("%PDF-2"), MimeType: "application/pdf"},
+		{Name: "$(rm -rf ~); x.zip", Data: []byte("PK"), MimeType: "application/zip"},
 	}}}
 	ws := &taskFiles{}
 	s := New(Deps{Blob: newMemBlob(), Workspace: ws, Events: &fakeEvents{}, Pricing: eurPricing{}, Tools: map[string]ToolCaller{"mcp": tool}, Log: quiet()})
@@ -266,8 +267,8 @@ func TestExecuteToolKeepsTheFilesAToolReturnedAmongTheTasksFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := p.WorkspaceID + "/parent/inputs/tool-outputs/mcp_tool_7/"
-	for name, want := range map[string]string{"file_1.png": string(shot), "report.pdf": "%PDF-1", "3_report.pdf": "%PDF-2"} {
+	dir := p.WorkspaceID + "/parent/inputs/tool-outputs/mcp_tool_c1/"
+	for name, want := range map[string]string{"file_1.png": string(shot), "report.pdf": "%PDF-1", "3_report.pdf": "%PDF-2", "__rm_-rf_____x.zip": "PK"} {
 		if got, ok := ws.files[dir+name]; !ok || string(got) != want {
 			t.Fatalf("%s not kept with its bytes: %v", name, keys(ws.files))
 		}
@@ -275,7 +276,7 @@ func TestExecuteToolKeepsTheFilesAToolReturnedAmongTheTasksFiles(t *testing.T) {
 	if ws.types[dir+"report.pdf"] != "application/pdf" {
 		t.Fatalf("content type %q", ws.types[dir+"report.pdf"])
 	}
-	for _, note := range []string{"[file 1 saved to inputs/tool-outputs/mcp_tool_7/file_1.png", "[file 2 saved to inputs/tool-outputs/mcp_tool_7/report.pdf", "[file 3 saved to inputs/tool-outputs/mcp_tool_7/3_report.pdf"} {
+	for _, note := range []string{"[file 1 saved to inputs/tool-outputs/mcp_tool_c1/file_1.png", "[file 2 saved to inputs/tool-outputs/mcp_tool_c1/report.pdf", "[file 3 saved to inputs/tool-outputs/mcp_tool_c1/3_report.pdf"} {
 		if !strings.Contains(out.Out.Result, note) {
 			t.Fatalf("result %q lacks %q", out.Out.Result, note)
 		}
@@ -289,7 +290,7 @@ func TestExecuteToolKeepsTheFilesAToolReturnedAmongTheTasksFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.Out.Result, "[3 file(s) not kept: the call belongs to no task]") {
+	if !strings.Contains(out.Out.Result, "[4 file(s) not kept: the call belongs to no task]") {
 		t.Fatalf("result %q", out.Out.Result)
 	}
 }
