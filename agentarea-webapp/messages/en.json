@@ -2067,7 +2067,6 @@
   "TaskArtifactsPage": {
     "treeLabel": "Artifacts",
     "count": "{count, plural, one {# artifact} other {# artifacts}}",
-    "durable": "Files the agent published from its sandbox; they outlive it",
     "unavailable": "Artifacts unavailable",
     "loadFailed": "Couldn't load artifacts",
     "empty": "No artifacts yet",
