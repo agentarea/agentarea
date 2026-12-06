@@ -343,7 +343,17 @@ func ToSubscription(r StreamSubscription) domain.Subscription {
 		CallbackURL: fromText(r.CallbackUrl), SecretName: fromText(r.SecretName), ExpiresAt: fromTZ(r.ExpiresAt),
 		VerifiedAt: fromTZ(r.VerifiedAt), LastDeliveryAt: fromTZ(r.LastDeliveryAt), LastError: fromText(r.LastError),
 		FailedSince: fromTZ(r.FailedSince), Code: fromText(r.Code), TaskID: fromNullUUID(r.TaskID), CreatedBy: r.CreatedBy, CreatedAt: fromNaive(r.CreatedAt),
+		Condition: conditionOf(r.Condition),
 	}
+}
+
+// conditionOf is a forward's stored condition, nil when it has none.
+func conditionOf(b []byte) map[string]any {
+	var m map[string]any
+	if len(b) == 0 || json.Unmarshal(b, &m) != nil || len(m) == 0 {
+		return nil
+	}
+	return m
 }
 
 // InsertSubscription writes a trigger, forward or processor subscription.
@@ -376,9 +386,15 @@ func (Streams) InsertSubscription(ctx context.Context, s db.Session, sub domain.
 	if err != nil {
 		return domain.Subscription{}, err
 	}
+	var cond []byte
+	if len(sub.Condition) > 0 {
+		if cond, err = json.Marshal(sub.Condition); err != nil {
+			return domain.Subscription{}, err
+		}
+	}
 	r, err := New(s.Q()).InsertSubscription(ctx, InsertSubscriptionParams{ID: id, WorkspaceID: s.Workspace().ID(), CreatedBy: sub.CreatedBy,
 		Now: naive(now), StreamID: stream, Kind: sub.Kind, TriggerID: trig, Filter: f, OutputStreamIds: o, Status: sub.Status,
-		StartedAt: tz(now), Code: text(sub.Code), TaskID: task})
+		StartedAt: tz(now), Code: text(sub.Code), TaskID: task, Condition: cond})
 	if err != nil {
 		return domain.Subscription{}, err
 	}

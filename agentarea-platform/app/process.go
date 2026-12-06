@@ -318,7 +318,7 @@ func addEvents(g *lifecycle.Group, profile *cluster.Profile, pcfg cluster.Config
 		return err
 	}
 	pollers, err := m.streams.Pollers(streams.PollerDeps{
-		Config: pollCfg, Redis: profile.Redis, Instances: m.connections.Lookup(), GatewaySecret: pcfg.Authn.GatewaySecret,
+		Config: pollCfg, Redis: profile.Redis, Instances: m.connections.Lookup(), Tools: pollerTools{t: m.connections.MCPTools()}, GatewaySecret: pcfg.Authn.GatewaySecret,
 		Meter: otel.Meter(kobs.MeterScope), Tracer: otel.Tracer(kobs.MeterScope),
 	})
 	if err != nil {

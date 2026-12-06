@@ -349,11 +349,19 @@ func (c *followUpClaim) Release(ctx context.Context) error {
 // ForwardHandler copies an event into the forward's output streams, in the reaction's transaction.
 type ForwardHandler struct{ d Deps }
 
-func (h *ForwardHandler) Prepare(_ context.Context, sub domain.Subscription, e domain.Event) (Finish, error) {
+func (h *ForwardHandler) Prepare(ctx context.Context, sub domain.Subscription, e domain.Event) (Finish, error) {
 	limit := h.d.Settings.ForwardDepth
 	depth := e.Depth + 1
 	if depth > limit {
 		return settled(errorResult(depthExceeded(depth, limit))), nil
+	}
+	var decided store.Result
+	if len(sub.Condition) > 0 {
+		r, met, err := h.meets(ctx, sub, e)
+		if err != nil || !met {
+			return settled(r), err
+		}
+		decided = r
 	}
 	return func(ctx context.Context, sess db.Session) (store.Result, error) {
 		copyID, err := domain.DerivedEventID(sub.ID, e.ID)
@@ -378,8 +386,35 @@ func (h *ForwardHandler) Prepare(_ context.Context, sub domain.Subscription, e d
 			}
 			published = append(published, id)
 		}
-		return store.Result{Verdict: domain.VerdictReacted, DerivedEventIDs: published}, nil
+		return store.Result{Verdict: domain.VerdictReacted, Reason: decided.Reason, Score: decided.Score, DerivedEventIDs: published}, nil
 	}, nil
+}
+
+// meets decides the forward's condition about e, before any transaction opens: an LLM call may
+// take seconds. An event it cannot decide is an error and is not copied.
+func (h *ForwardHandler) meets(ctx context.Context, sub domain.Subscription, e domain.Event) (store.Result, bool, error) {
+	ws, err := subWorkspace(sub)
+	if err != nil {
+		return store.Result{}, false, err
+	}
+	name, err := h.d.Service.StreamName(ctx, ws, e.StreamID)
+	if err != nil {
+		return store.Result{}, false, err
+	}
+	body, err := h.d.Service.EventBody(ctx, e)
+	if err != nil {
+		return store.Result{}, false, err
+	}
+	v, err := h.d.Service.EvaluateForward(ctx, sub, service.StreamTriggerEvent(e, name, body).Data)
+	if err != nil {
+		h.d.Log.WarnContext(ctx, "Forward could not decide an event", "subscription_id", sub.ID, "event_id", e.ID, "error", err)
+		return errorResult(err.Error()), false, nil
+	}
+	reason := v.Reason
+	if !v.Met {
+		return store.Result{Verdict: domain.VerdictSkipped, Reason: &reason, Score: v.Score}, false, nil
+	}
+	return store.Result{Reason: &reason, Score: v.Score}, true, nil
 }
 
 // derived is an event a forward or processor writes from e: the same envelope, linked to e.

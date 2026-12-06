@@ -125,7 +125,7 @@ func (f fakeStreams) ListSubscriptions(_ context.Context, _ authn.Caller, id str
 	f.saw("subs %s", id)
 	return []map[string]any{{"kind": "trigger"}}, nil
 }
-func (f fakeStreams) CreateForward(_ context.Context, _ authn.Caller, id string, outs []string, filter map[string]any) (any, error) {
+func (f fakeStreams) CreateForward(_ context.Context, _ authn.Caller, id string, outs []string, filter, _ map[string]any) (any, error) {
 	f.saw("forward %s %v %v", id, outs, filter)
 	return map[string]any{"kind": "forward"}, nil
 }

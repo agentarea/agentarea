@@ -463,7 +463,7 @@ func filterOf(f map[string]any) (domain.EventFilter, error) {
 
 const outputsTooShort = "output_stream_ids: List should have at least 1 item after validation, not 0"
 
-func (p PlatformStreams) CreateForward(ctx context.Context, c authn.Caller, streamID string, outputs []string, eventFilter map[string]any) (any, error) {
+func (p PlatformStreams) CreateForward(ctx context.Context, c authn.Caller, streamID string, outputs []string, eventFilter, condition map[string]any) (any, error) {
 	ctx = authn.WithCaller(ctx, c)
 	if err := p.require(ctx, "edit", streamID); err != nil {
 		return nil, err
@@ -475,7 +475,7 @@ func (p PlatformStreams) CreateForward(ctx context.Context, c authn.Caller, stre
 	if err != nil {
 		return nil, err
 	}
-	sub, err := p.s.svc.CreateForward(ctx, streamID, outputs, f)
+	sub, err := p.s.svc.CreateForward(ctx, streamID, outputs, f, condition)
 	if err != nil {
 		return nil, toolText(err)
 	}

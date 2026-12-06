@@ -45,7 +45,7 @@ func (q *Queries) ExternalEndpointVerified(ctx context.Context, arg ExternalEndp
 }
 
 const externalSubscriptionByKey = `-- name: ExternalSubscriptionByKey :one
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id FROM stream_subscriptions
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition FROM stream_subscriptions
 WHERE workspace_id = $1 AND kind = 'external' AND external_id = $2
 `
 
@@ -81,6 +81,7 @@ func (q *Queries) ExternalSubscriptionByKey(ctx context.Context, arg ExternalSub
 		&i.FailedSince,
 		&i.Code,
 		&i.TaskID,
+		&i.Condition,
 	)
 	return i, err
 }
@@ -90,7 +91,7 @@ INSERT INTO stream_subscriptions (id, workspace_id, created_by, created_at, upda
     output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at)
 VALUES ($1, $2, $3, $4, $4, $5, 'external', $6, '[]', 'active', $7,
     $8, $9, $10, $11, $12, $13)
-RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id
+RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition
 `
 
 type InsertExternalSubscriptionParams struct {
@@ -150,6 +151,7 @@ func (q *Queries) InsertExternalSubscription(ctx context.Context, arg InsertExte
 		&i.FailedSince,
 		&i.Code,
 		&i.TaskID,
+		&i.Condition,
 	)
 	return i, err
 }
@@ -158,7 +160,7 @@ const refreshExternalSubscription = `-- name: RefreshExternalSubscription :one
 UPDATE stream_subscriptions SET expires_at = $1, status = 'active',
     verified_at = COALESCE(verified_at, $2), updated_at = $3
 WHERE workspace_id = $4 AND id = $5
-RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id
+RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition
 `
 
 type RefreshExternalSubscriptionParams struct {
@@ -202,6 +204,7 @@ func (q *Queries) RefreshExternalSubscription(ctx context.Context, arg RefreshEx
 		&i.FailedSince,
 		&i.Code,
 		&i.TaskID,
+		&i.Condition,
 	)
 	return i, err
 }

@@ -16,33 +16,13 @@ import (
 // may use, authenticating with its own headers, that offers the event in the source's mode with
 // arguments its input schema takes.
 func (s *Service) mcpEventsConfig(ctx context.Context, c authn.Caller, n NewSource) (map[string]any, error) {
-	config := make(map[string]any, len(n.Config))
-	for k, v := range n.Config {
-		config[k] = v
-	}
-	id, err := domain.CanonicalUUID(n.Config["mcp_instance_id"])
+	id, inst, err := s.mcpSourceInstance(ctx, c, n)
 	if err != nil {
-		return nil, domain.Refused("mcp_instance_id is not an id")
-	}
-	if s.d.MCPEventSources == nil {
-		return nil, domain.Refused(fmt.Sprintf("MCP server %s not found", id))
-	}
-	inst, ok, err := s.d.MCPEventSources.MCPEventSource(ctx, c.Workspace, id)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, domain.Refused(fmt.Sprintf("MCP server %s not found", id))
-	}
-	if err := s.perms.Require(ctx, c, "use_connection", "mcp_instance", id); err != nil {
 		return nil, err
 	}
 	if inst.AuthConfigID != nil {
 		return nil, domain.Refused("This MCP server signs in through an auth config; MCP Events sources take " +
 			"servers that authenticate with their own headers")
-	}
-	if inst.ManagedBy != nil && *inst.ManagedBy == "platform" {
-		return nil, domain.Refused("A platform-managed MCP server cannot be an event source")
 	}
 	args, err := parseArguments(n.Config["arguments"])
 	if err != nil {
@@ -50,6 +30,42 @@ func (s *Service) mcpEventsConfig(ctx context.Context, c authn.Caller, n NewSour
 	}
 	if err := checkEventSource(inst.Events, n.Config["event"], args, n.Kind); err != nil {
 		return nil, err
+	}
+	return mcpSourceConfig(n, id, args)
+}
+
+// mcpSourceInstance is the config's mcp_instance_id: a server of this workspace, not the
+// platform's, that the caller may use.
+func (s *Service) mcpSourceInstance(ctx context.Context, c authn.Caller, n NewSource) (string, MCPEventInstance, error) {
+	id, err := domain.CanonicalUUID(n.Config["mcp_instance_id"])
+	if err != nil {
+		return "", MCPEventInstance{}, domain.Refused("mcp_instance_id is not an id")
+	}
+	if s.d.MCPEventSources == nil {
+		return "", MCPEventInstance{}, domain.Refused(fmt.Sprintf("MCP server %s not found", id))
+	}
+	inst, ok, err := s.d.MCPEventSources.MCPEventSource(ctx, c.Workspace, id)
+	if err != nil {
+		return "", MCPEventInstance{}, err
+	}
+	if !ok {
+		return "", MCPEventInstance{}, domain.Refused(fmt.Sprintf("MCP server %s not found", id))
+	}
+	if err := s.perms.Require(ctx, c, "use_connection", "mcp_instance", id); err != nil {
+		return "", MCPEventInstance{}, err
+	}
+	if inst.ManagedBy != nil && *inst.ManagedBy == "platform" {
+		return "", MCPEventInstance{}, domain.Refused("A platform-managed MCP server cannot be an event source")
+	}
+	return id, inst, nil
+}
+
+// mcpSourceConfig is the source's config with the instance id canonical and the arguments
+// re-encoded.
+func mcpSourceConfig(n NewSource, id string, args map[string]any) (map[string]any, error) {
+	config := make(map[string]any, len(n.Config))
+	for k, v := range n.Config {
+		config[k] = v
 	}
 	config["mcp_instance_id"] = id
 	var buf bytes.Buffer

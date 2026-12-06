@@ -11,6 +11,7 @@ const (
 	Feed      = "feed"
 	IMAP      = "imap"
 	MCPEvents = "mcp_events"
+	MCPTool   = "mcp_tool"
 )
 
 // DefaultPollInterval is the wait when an entry names none.

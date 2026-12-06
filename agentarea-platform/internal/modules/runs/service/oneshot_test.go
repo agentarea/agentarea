@@ -97,3 +97,27 @@ func TestAModelCallOutsideARunIsHeldChargedAndLedgeredForItsAgent(t *testing.T) 
 		t.Fatalf("capped = %v", err)
 	}
 }
+
+func TestAModelCallForNoAgentIsLedgeredForItsUser(t *testing.T) {
+	d := openDB(t)
+	p, _ := seed(t, d)
+	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
+	held := money.MustParse("2")
+	bill := &fakeBilling{hold: money.HoldDecision{Allowed: true, HoldID: "h1", Amount: &held, Currency: "EUR"}}
+	s := New(Deps{DB: d, Pricing: eurPricing{}, Billing: bill, Models: &fakeModels{}, Log: quiet(),
+		Describer: describedModels{"decision": {ModelID: "decision", ModelName: "s1", DisplayName: modelsapi.KindDecision}},
+		Decider:   fakeDecider{reply: modelsapi.DecisionReply{Answers: map[string]map[string]any{"q": {"type": "choice", "choice": "true"}}}},
+		Caps:      fixedBudget{b: &governanceapi.Budget{}}})
+	who := api.ModelCallFor{UserID: p.UserID, Purpose: "forward_condition"}
+	before := count(t, d, p, `SELECT count(*) FROM cost_entries WHERE agent_id IS NULL AND subject_id = 'decision' AND evidence->>'purpose' = 'forward_condition'`)
+
+	if _, err := s.Decide(context.Background(), ws, who, api.DecideOnce{ModelID: "decision", State: map[string]any{}, Questions: map[string]any{"q": map[string]any{}}}); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM cost_entries WHERE agent_id IS NULL AND subject_id = 'decision' AND evidence->>'purpose' = 'forward_condition'`); n != before+1 {
+		t.Fatalf("%d lines", n)
+	}
+	if _, err := s.Decide(context.Background(), ws, api.ModelCallFor{Purpose: "x"}, api.DecideOnce{ModelID: "decision"}); err == nil {
+		t.Fatal("a call for no user ran")
+	}
+}

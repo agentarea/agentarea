@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
@@ -123,7 +124,12 @@ func streamSpecOf(s BundleStream, values wirejson.Object, output func(string) st
 		for i, o := range w.Outputs {
 			outputs[i] = output(o)
 		}
-		spec.Writers = append(spec.Writers, catalogapi.BundleStreamWriter{Code: w.Code, Outputs: outputs, Filter: plainObject(w.Filter)})
+		var condition map[string]any
+		if len(w.Condition) > 0 {
+			condition, _ = resolvedJSON(plainJSON(w.Condition), values).(map[string]any)
+		}
+		spec.Writers = append(spec.Writers, catalogapi.BundleStreamWriter{Code: w.Code, Outputs: outputs, Filter: plainObject(w.Filter),
+			Condition: condition})
 	}
 	return spec
 }
@@ -195,6 +201,15 @@ func (a *bundleAnalyzer) analyzeStreams(ctx context.Context, b *Bundle, setupKey
 		secrets, err := a.streamCredentialIssues(ctx, s, setupKeys, issues)
 		if err != nil {
 			return err
+		}
+		for _, w := range s.Forwards {
+			refs := conditionRefs(plainJSON(w.Condition))
+			slices.Sort(refs)
+			for _, k := range slices.Compact(refs) {
+				if !setupKeys[k] {
+					*issues = append(*issues, blockIssue(s.Key, fmt.Sprintf("stream '%s' forward condition references unknown setup field '%s'", s.Key, k)))
+				}
+			}
 		}
 		for _, o := range s.outputs() {
 			known, err := a.knownStream(ctx, keys, o)
@@ -371,4 +386,43 @@ func (in *bundleInstaller) installStreams(ctx context.Context) error {
 		in.add(InstalledEntity{Kind: KindStream, Key: s.Key, Name: s.Name, Action: ActionCreated, ID: &made, Detail: &detail, Fingerprint: fp})
 	}
 	return nil
+}
+
+// resolvedJSON is v with ${setup.<key>} substituted in every string.
+func resolvedJSON(v any, values wirejson.Object) any {
+	switch x := v.(type) {
+	case string:
+		return resolvePlaceholders(x, values)
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, e := range x {
+			out[k] = resolvedJSON(e, values)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = resolvedJSON(e, values)
+		}
+		return out
+	}
+	return v
+}
+
+// conditionRefs are the setup keys the strings of a forward's condition reference.
+func conditionRefs(v any) []string {
+	var out []string
+	switch x := v.(type) {
+	case string:
+		out = setupRefsOf(x)
+	case map[string]any:
+		for _, e := range x {
+			out = append(out, conditionRefs(e)...)
+		}
+	case []any:
+		for _, e := range x {
+			out = append(out, conditionRefs(e)...)
+		}
+	}
+	return out
 }

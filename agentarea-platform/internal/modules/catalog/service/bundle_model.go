@@ -192,6 +192,8 @@ type BundleStreamWriter struct {
 	Code    *string
 	Outputs []string
 	Filter  wirejson.Object
+	// Condition is a forward's condition; its strings may hold ${setup.<key>} references.
+	Condition wirejson.Object
 }
 
 // BundleStream is a stream the bundle creates, with its sources and writers.
@@ -1039,7 +1041,7 @@ func (c *checker) triggerOn(v any, loc []any) *BundleTriggerOn {
 
 func (c *checker) streamWriter(v any, loc []any, processor bool) BundleStreamWriter {
 	out := BundleStreamWriter{Outputs: []string{}, Filter: wirejson.Object{}}
-	class, known := "BundleStreamForward", []string{"outputs", "filter"}
+	class, known := "BundleStreamForward", []string{"outputs", "filter", "condition"}
 	if processor {
 		class, known = "BundleStreamProcessor", []string{"code", "outputs", "filter"}
 	}
@@ -1059,6 +1061,9 @@ func (c *checker) streamWriter(v any, loc []any, processor bool) BundleStreamWri
 	}
 	if v, ok := f.get("filter"); ok && v != nil {
 		out.Filter, _ = c.anyDict(v, f.at("filter"))
+	}
+	if v, ok := f.get("condition"); ok && v != nil && !processor {
+		out.Condition, _ = c.anyDict(v, f.at("condition"))
 	}
 	c.extra(o, known, loc)
 	return out
@@ -1591,6 +1596,9 @@ func (w BundleStreamWriter) dump() wirejson.Object {
 	out := wirejson.Object{{Key: "outputs", Value: strList(w.Outputs)}, {Key: "filter", Value: nonNilObject(w.Filter)}}
 	if w.Code != nil {
 		out = append(wirejson.Object{{Key: "code", Value: *w.Code}}, out...)
+	}
+	if len(w.Condition) > 0 {
+		out = append(out, wirejson.Member{Key: "condition", Value: w.Condition})
 	}
 	return out
 }

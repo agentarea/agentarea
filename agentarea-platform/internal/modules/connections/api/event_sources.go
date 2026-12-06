@@ -12,6 +12,8 @@ type MCPEventSource struct {
 	ManagedBy    *string
 	// Events is the instance's stored events record (MCPServerInstance.events).
 	Events map[string]any
+	// Tools are the instance's available tools as stored.
+	Tools []any
 }
 
 // MCPEventSources reads the workspace's MCP server instances an MCP Events source may name.

@@ -235,7 +235,7 @@ func (p *Poll) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	*p = Poll(v)
-	return oneOf("transport", p.Transport, "http_json", "feed", "imap", "mcp_events")
+	return oneOf("transport", p.Transport, "http_json", "feed", "imap", "mcp_events", "mcp_tool")
 }
 
 // Attachments is where an event's files are and how they are got.
@@ -459,6 +459,9 @@ func (e SourceTypeEntry) SpeaksMCPEvents() bool {
 	return (e.Poll != nil && e.Poll.Transport == "mcp_events") ||
 		(e.Registration != nil && e.Registration.Transport != nil && *e.Registration.Transport == "mcp_events")
 }
+
+// CallsMCPTool is whether the type polls a tool of an MCP server.
+func (e SourceTypeEntry) CallsMCPTool() bool { return e.Poll != nil && e.Poll.Transport == "mcp_tool" }
 
 // EntriesByName is list_entries: the first valid entry per slug, sorted by lowercased name.
 func EntriesByName(entries []SourceTypeEntry) []SourceTypeEntry {
