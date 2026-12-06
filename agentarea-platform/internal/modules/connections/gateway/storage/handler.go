@@ -89,6 +89,7 @@ type Handler struct {
 	store     ObjectStore
 	index     Index
 	instances Instances
+	imported  func() bool
 	log       *slog.Logger
 	now       func() time.Time
 }
@@ -97,13 +98,15 @@ type Handler struct {
 // version and body key are rows of index; every version's body is its own
 // key, workspaces/{workspace_id}/apps/{instance_id}/{path}@{version}, under
 // the platform's workspace files, so app objects show in Context. Tokens are
-// checked against secret, the gateway secret.
-func NewHandler(secret []byte, bucket string, store ObjectStore, index Index, instances Instances, log *slog.Logger) (*Handler, error) {
-	if len(secret) < 32 || bucket == "" || store == nil || index == nil || instances == nil || log == nil {
-		return nil, errors.New("MCP storage handler requires a signing secret of at least 32 bytes, bucket, object store, object index, instance lookup and logger")
+// checked against secret, the gateway secret. Nothing is served until
+// imported reports the objects written before the index are in it.
+func NewHandler(secret []byte, bucket string, store ObjectStore, index Index, instances Instances, imported func() bool, log *slog.Logger) (*Handler, error) {
+	if len(secret) < 32 || bucket == "" || store == nil || index == nil || instances == nil || imported == nil || log == nil {
+		return nil, errors.New("MCP storage handler requires a signing secret of at least 32 bytes, bucket, object store, object index, instance lookup, import state and logger")
 	}
 	return &Handler{
-		secret: secret, maxSize: MaxObjectBytes, bucket: bucket, store: store, index: index, instances: instances, log: log, now: time.Now,
+		secret: secret, maxSize: MaxObjectBytes, bucket: bucket, store: store, index: index, instances: instances,
+		imported: imported, log: log, now: time.Now,
 	}, nil
 }
 
@@ -129,6 +132,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type grant struct{ workspaceID, instanceID string }
 
 func (h *Handler) serve(w http.ResponseWriter, r *http.Request) error {
+	if !h.imported() {
+		w.Header().Set("Retry-After", "5")
+		return fail(http.StatusServiceUnavailable, "MCP storage is indexing the objects written before its index; retry shortly")
+	}
 	instanceID, rest, ok := splitPath(r.URL.EscapedPath())
 	if !ok {
 		return fail(http.StatusNotFound, "not found")
@@ -283,6 +290,9 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request, g grant, relative 
 			h.log.Warn("MCP storage object body did not close", "key", o.BodyKey, "error", err)
 		}
 	}()
+	if out.ContentLength != nil {
+		o.Size = *out.ContentLength
+	}
 	writeObjectHeaders(w, o)
 	w.WriteHeader(http.StatusOK)
 	if _, err := io.Copy(w, out.Body); err != nil {

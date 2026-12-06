@@ -222,13 +222,16 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	if err := sb.Routes(mux, artifactHooks(exts.WorkloadHooks, &artifacts)...); err != nil {
 		return err
 	}
+	var importer *storage.Importer
 	if mc.Storage.ManagerURL != "" {
 		store, err := storage.NewObjectStore(mc.Blob)
 		if err != nil {
 			return fmt.Errorf("MCP storage: %w", err)
 		}
+		storageLog := log.With("component", "mcp-storage")
+		importer = storage.NewImporter(stores.DB, store, mc.Blob.ArtifactsBucket, storageLog)
 		h, err := storage.NewHandler([]byte(mc.Runtime.GatewaySecret), mc.Blob.ArtifactsBucket, store,
-			storage.NewIndex(stores.DB), storageInstances{rt: rt}, log.With("component", "mcp-storage"))
+			storage.NewIndex(stores.DB), storageInstances{rt: rt}, importer.Imported, storageLog)
 		if err != nil {
 			return fmt.Errorf("MCP storage: %w", err)
 		}
@@ -241,6 +244,10 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
 			return
 		}
+		if importer != nil && !importer.Imported() {
+			http.Error(w, "MCP storage is indexing the objects written before its index", http.StatusServiceUnavailable)
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 	})
 	if err := attachWorkloads(ctx, exts.WorkloadHooks, ext.Workloads{Redis: stores.Redis, Backend: mc.Runtime.Backend,
@@ -249,6 +256,9 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	}
 	g := rb.group()
 	g.Add(newHTTPComponent("mcp", addr, mux, log), &runComponent{name: "mcp-reaper", run: rt.Run, log: log})
+	if importer != nil {
+		g.Add(&runComponent{name: "mcp storage import", run: importer.Run, log: log})
+	}
 	g.Add(&runComponent{name: "sandbox task GC", run: sb.GC, log: log})
 	broker, err := clusterevents.NewBroker(stores.Redis, ec.Namespace, log)
 	if err != nil {
