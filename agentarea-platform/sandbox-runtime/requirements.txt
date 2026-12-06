@@ -15,3 +15,10 @@ requests==2.34.2
 httpx==0.28.1
 markdown==3.8.2
 jinja2==3.1.6
+
+# Floors for transitive dependencies with known advisories below them. pip
+# installs their newest release anyway; the floor keeps an older one out and
+# lets osv-scan read this file.
+anyio>=4.14.2
+certifi>=2026.10.18
+idna>=3.15

@@ -31,3 +31,7 @@ jobs:
         --lockfile=./agentarea-cli/pnpm-lock.yaml
         --lockfile=./agentarea-platform/go.mod
         --lockfile=./agentarea-platform/test/fuzz/uv.lock
+        --lockfile=./docs/package-lock.json
+        --lockfile=./mcp-servers/mcp-base/sdk/package-lock.json
+        --lockfile=./mcp-servers/mcp-base/requirements.txt
+        --lockfile=./agentarea-platform/sandbox-runtime/requirements.txt
