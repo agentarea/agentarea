@@ -612,7 +612,7 @@ jobs:
     needs: [docker-platform]
     if: |
       always() && github.ref == 'refs/heads/main' && !inputs.skip-docker &&
-      contains(needs.*.result, 'success')
+      needs.docker-platform.result == 'success'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -631,18 +631,16 @@ jobs:
       - name: Dispatch oss-images-published
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-          PLATFORM: ${{ needs.docker-platform.result }}
         run: |
           set -euo pipefail
-          components=""
-          [ "$PLATFORM" != "success" ] || components="$components platform"
+          components="platform"
           version="$(tr -d '\n' < VERSION)"
-          echo "dispatching ${version}-${GITHUB_SHA:0:7}:${components}"
+          echo "dispatching ${version}-${GITHUB_SHA:0:7}: ${components}"
           gh api "repos/${{ github.repository_owner }}/agentarea-enterprise/dispatches" \
             -f event_type=oss-images-published \
             -f "client_payload[version]=${version}" \
             -f "client_payload[sha]=${GITHUB_SHA:0:7}" \
-            -f "client_payload[components]=${components# }"
+            -f "client_payload[components]=${components}"
 
   # Single required status check for branch protection. Monorepo path filters
   # skip irrelevant jobs (they report "skipped", not "failure"), so a per-job
