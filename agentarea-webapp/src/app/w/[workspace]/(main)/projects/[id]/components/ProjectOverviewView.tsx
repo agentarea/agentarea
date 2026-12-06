@@ -42,7 +42,7 @@ const TILE = 24;
 
 /**
  * A project's overview, drawn from data the page has loaded: the hero, then
- * instructions + agents on the left, skills, connections and files on the
+ * files, instructions and agents on the left, skills and connections on the
  * right. Every list card adds and removes through the project's own endpoints.
  */
 export default function ProjectOverviewView({
@@ -126,8 +126,14 @@ export default function ProjectOverviewView({
         )}
 
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-          {/* left: how the project works, and who works in it */}
+          {/* left: the project's files, how it works, and who works in it */}
           <div className="flex min-w-0 flex-col gap-4">
+            <ProjectFilesCard
+              projectId={project.id}
+              files={files}
+              error={filesError}
+              canUpload={canWrite}
+            />
             <ProjectInstructionsCard
               projectId={project.id}
               instructions={project.instructions}
@@ -162,7 +168,7 @@ export default function ProjectOverviewView({
             />
           </div>
 
-          {/* right rail: what the agents may use, and the shared files */}
+          {/* right rail: what the agents may use */}
           <div className="flex min-w-0 flex-col gap-4">
             <AttachmentCard
               id="project-skills"
@@ -232,13 +238,6 @@ export default function ProjectOverviewView({
                 />
               )}
               itemHref={(instance) => `/connections/${instance.id}`}
-            />
-
-            <ProjectFilesCard
-              projectId={project.id}
-              files={files}
-              error={filesError}
-              canUpload={canWrite}
             />
           </div>
         </div>
