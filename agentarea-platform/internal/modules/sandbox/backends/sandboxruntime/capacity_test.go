@@ -84,12 +84,18 @@ func TestWaitingForASlotEndsWithItsCaller(t *testing.T) {
 	manager.SetCapacityWait(time.Hour)
 	manager.capacityBackoff = 5 * time.Millisecond
 	refuseCreates(provider, atTheLimit(), true)
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	go func() {
+		for provider.createCount() < 2 {
+			time.Sleep(time.Millisecond)
+		}
+		cancel()
+	}()
 
 	started := time.Now()
 	_, err := manager.ExecuteSandbox(ctx, limitedRequest)
-	if !errors.Is(err, context.DeadlineExceeded) || !errors.Is(err, ErrProviderAtCapacity) {
+	if !errors.Is(err, context.Canceled) || !errors.Is(err, ErrProviderAtCapacity) {
 		t.Fatalf("execute cancelled while waiting = %v, want the caller's end and the limit", err)
 	}
 	if time.Since(started) > 5*time.Second {

@@ -3,6 +3,7 @@ package sandboxruntime
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -38,9 +39,9 @@ const (
 )
 
 // digestScript prints "<sha256> <json path>" for each regular file under the working
-// directory, but the sandbox's own area and the directories argv[1] names.
-const digestScript = `import hashlib, json, os, sys
-skip = set(json.loads(sys.argv[1]))
+// directory, but the sandbox's own area and the directories argv[1] names (base64 JSON).
+const digestScript = `import base64, hashlib, json, os, sys
+skip = set(json.loads(base64.b64decode(sys.argv[1])))
 root = "/workspace"
 for d, dirs, files in os.walk(root):
     dirs[:] = [x for x in dirs if x not in skip and not (d == root and x == ".agentarea")]
@@ -136,7 +137,7 @@ func (m *Manager) sandboxDigests(ctx context.Context, session *Session) map[stri
 	result, err := m.provider.ExecuteQuiescent(ctx, session, QuiescentExecution{
 		Request: sandboxcontract.ExecuteRequest{
 			WorkspaceID: session.WorkspaceID, TaskID: session.TaskID, TimeoutSeconds: digestTimeoutSeconds,
-			CommandBody: "python3 -c '" + digestScript + "' '" + string(skip) + "'", StdoutMaxBytes: maxOutputCaptureBytes,
+			CommandBody: "python3 -c '" + digestScript + "' " + base64.StdEncoding.EncodeToString(skip), StdoutMaxBytes: maxOutputCaptureBytes,
 		},
 		Supervisor: m.manifest.ExecutionSupervisor, MaxFileBytes: m.limits.MaxFileBytes,
 	})
