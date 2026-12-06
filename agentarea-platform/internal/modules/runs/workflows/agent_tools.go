@@ -344,11 +344,19 @@ func orEmpty(s []string) []string {
 // call to be answered as stopped while running.
 func (r *agentRun) toolActivity(ctx workflow.Context, c ToolCall, req ToolCallRequest) (ToolCallResult, error) {
 	var res ToolCallResult
-	err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityExecuteTool, "", 0), api.ActivityExecuteTool, req).Get(ctx, &res)
+	actx := activityCtx(ctx, api.ActivityExecuteTool, "", 0)
+	err := r.throughOutage(ctx, fmt.Sprintf("running tool '%s'", c.Name), sandboxOutage, func(time.Duration, bool) error {
+		return workflow.ExecuteActivity(actx, api.ActivityExecuteTool, req).Get(ctx, &res)
+	})
 	if err != nil && (isCancellation(err) || ctx.Err() != nil) {
 		r.stoppedToolCalls = append(r.stoppedToolCalls, c)
 	}
 	return res, err
+}
+
+// sandboxOutage: the tool did not run because its sandbox never started, and the activity's retries ran out.
+func sandboxOutage(err error) bool {
+	return isOutage(err) && appErrorType(err) == ErrSandboxUnavailable
 }
 
 // governanceVerdict is a governance gate's refusal of a tool activity: type, reason, ran.
@@ -448,6 +456,9 @@ func (r *agentRun) executeTool(ctx workflow.Context, c ToolCall) error {
 func (r *agentRun) finishTool(ctx workflow.Context, c ToolCall, args map[string]any, res *ToolCallResult, err error, started time.Time) error {
 	if err != nil {
 		if isCancellation(err) || ctx.Err() != nil {
+			return err
+		}
+		if _, wrapped := errors.AsType[*temporal.ActivityError](err); !wrapped && appErrorType(err) == ErrDependencyUnavailable {
 			return err
 		}
 		r.toolMessage(c, "Tool execution failed: "+failureText(err))

@@ -34,6 +34,10 @@ type Runtime interface {
 // its message is RuntimeDiscoveryResult.error.
 var ErrRuntimeUnavailable = errors.New("runtime manifest unavailable")
 
+// ErrSandboxUnavailable is a command that did not run because its sandbox could not be
+// started; running it again is safe. Its text is what a model may read.
+var ErrSandboxUnavailable = errors.New("the sandbox is unavailable right now, so the command did not run")
+
 // BashCall is one bash(command, timeout_seconds) call of a run.
 type BashCall struct {
 	WorkspaceID, TaskID, WorkflowID string

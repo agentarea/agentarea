@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/workspace"
 )
@@ -23,10 +24,11 @@ const (
 
 func allowedRunnerPhases() map[string]struct{} {
 	return map[string]struct{}{
-		"finalize_pending":         {},
-		"finalized_after_recovery": {},
-		"recovery_failed":          {},
-		"workspace_commit_pending": {},
+		"finalize_pending":                    {},
+		"finalized_after_recovery":            {},
+		sandboxcontract.RunnerPhaseNotStarted: {},
+		"recovery_failed":                     {},
+		"workspace_commit_pending":            {},
 	}
 }
 

@@ -29,6 +29,7 @@ const (
 	ErrEscalationRequired        = "EscalationRequiredError"
 	ErrSpendCapReached           = "SpendCapReached"
 	ErrDependencyUnavailable     = "DependencyUnavailable"
+	ErrSandboxUnavailable        = "SandboxUnavailable"
 	ErrUnfinishedReply           = "UnfinishedReply"
 )
 
