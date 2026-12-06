@@ -22,6 +22,7 @@ import (
 	kevents "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/lifecycle"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
+	knetguard "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
 	kobs "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/obs"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
@@ -192,6 +193,11 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 		}
 		if err := attachWorkloads(ctx, exts.WorkloadHooks, ext.Workloads{Redis: profile.Redis, Backend: mcpCfg.Runtime.Backend, Runtime: sampler}); err != nil {
 			return err
+		}
+	}
+	if p.events && !callsTools {
+		if d.MCPGateway, err = newManagerGateway(pollCfg.ManagerURL, pcfg.Authn.GatewaySecret, outbound.Transport(knetguard.Internal)); err != nil {
+			return fmt.Errorf("mcp manager gateway: %w", err)
 		}
 	}
 	e := newEdge(profile.Gate, authz.Admins{})
