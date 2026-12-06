@@ -15,6 +15,7 @@ export const PAGE_ROUTES = [
   "/agents/*",
   "/agents/*/new-task",
   "/agents/*/payments",
+  "/agents/*/policies",
   "/agents/*/settings",
   "/agents/*/tasks",
   "/agents/*/wallet",

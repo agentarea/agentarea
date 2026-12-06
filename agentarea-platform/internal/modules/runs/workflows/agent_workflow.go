@@ -121,7 +121,7 @@ func (r *agentRun) onResume(ctx workflow.Context, reason string) {
 		reason = "Resumed by user"
 	}
 	if r.waitingForOutage {
-		r.retryOutageNow = true
+		r.retryOutageAsked++
 		if !r.paused {
 			return
 		}

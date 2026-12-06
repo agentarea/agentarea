@@ -164,6 +164,21 @@ func TestExecuteToolDeniedByPolicyIsAnswered(t *testing.T) {
 	}
 }
 
+func TestACommandWhoseSandboxNeverStartedRaisesInsteadOfAnsweringTheModel(t *testing.T) {
+	tool := &fakeTool{err: fmt.Errorf("execution exec-1: %w", sandboxapi.ErrSandboxUnavailable)}
+	s := New(Deps{Pricing: eurPricing{}, Tools: map[string]ToolCaller{"code": tool}, Log: quiet()})
+	out, err := s.ExecuteTool(context.Background(), testPrincipal(), ToolCall{
+		TaskID: "t1", ToolName: "bash", Binding: api.ToolBinding{Source: "code"},
+	})
+	app, ok := errors.AsType[*durable.ApplicationError](err)
+	if !ok || app.Type != "SandboxUnavailable" || app.NonRetryable || !errors.Is(err, sandboxapi.ErrSandboxUnavailable) {
+		t.Fatalf("err = %#v, want a retryable SandboxUnavailable", err)
+	}
+	if out.Out.Result != "" {
+		t.Fatalf("the model was answered: %+v", out)
+	}
+}
+
 func TestExecuteToolHeldForApprovalUntilGranted(t *testing.T) {
 	tool := &fakeTool{out: ToolOutput{Success: true, Result: "ok"}}
 	s := New(Deps{Pricing: eurPricing{}, Tools: map[string]ToolCaller{"code": tool}, Log: quiet()})

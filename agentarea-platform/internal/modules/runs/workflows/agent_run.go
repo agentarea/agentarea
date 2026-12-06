@@ -113,7 +113,8 @@ type agentRun struct {
 	outageReason      string
 	outageServiceName string
 	outageSince       time.Time
-	retryOutageNow    bool
+	outageWaiters     int
+	retryOutageAsked  int
 	wakeWait          bool
 
 	runner runnerState

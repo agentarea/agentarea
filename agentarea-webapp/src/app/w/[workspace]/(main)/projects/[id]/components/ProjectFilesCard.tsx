@@ -11,7 +11,6 @@ import {
   SectionCardHead,
   SoftTile,
 } from "@/components/Overview/OverviewCard";
-import { formatFileSize } from "@/utils/fileUtils";
 
 /** How many of the newest files the overview lists; the rest are a tab away. */
 const MAX_FILES = 5;
@@ -61,9 +60,6 @@ export default function ProjectFilesCard({
                     dateStyle: "medium",
                   })
                 : undefined
-            }
-            trailing={
-              <span className="tabular-nums">{formatFileSize(file.size)}</span>
             }
           />
         ))

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxruntime"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/workspace"
@@ -175,18 +176,18 @@ func (d *Docker) observeExecutorIncarnation(ctx context.Context) (string, bool, 
 func (d *Docker) ExecuteSandbox(ctx context.Context, req warmpool.ExecuteRequest) (*warmpool.ExecuteResponse, error) {
 	base, err := d.sharedExecutorBase()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	incarnation, changed, err := d.observeExecutorIncarnation(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	} else if changed {
 		return nil, sandboxruntime.ErrWorkspaceRehydration
 	}
 	req.ExecutorIncarnation = incarnation
 	finish, err := d.beginTaskOperation(req.WorkspaceID, req.TaskID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	defer finish()
 	result, err := d.executor.PostExecute(ctx, base+"/execute", req, 30*time.Second)
