@@ -63,8 +63,9 @@ describe("getTaskSource", () => {
       kind: "delegation",
       label: "Delegated",
       principalId: "391de587-1c93-4f5a-9f97-98beabe101f4",
+      parentTaskId: "b2c3d4e5-0000-0000-0000-000000000000",
     },
-    "agent delegation carries the parent agent id for the caller to resolve"
+    "agent delegation carries the parent agent and task for the caller to resolve"
   );
 
   assertEqual(

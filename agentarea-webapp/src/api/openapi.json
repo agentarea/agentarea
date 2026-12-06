@@ -18229,6 +18229,250 @@
         "title": "TaskCommandPayload",
         "type": "object"
       },
+      "TaskCost": {
+        "additionalProperties": false,
+        "description": "What a task cost, from the spend ledger and its tool calls: its own models and tools, and each direct subtask. Totals include the subtasks.",
+        "properties": {
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number",
+            "description": "Everything, whoever paid."
+          },
+          "charged": {
+            "title": "Charged",
+            "type": "number",
+            "description": "Charged to the workspace balance (payer platform)."
+          },
+          "own_keys": {
+            "title": "Own Keys",
+            "type": "number",
+            "description": "Billed to the workspace's own provider keys (payer workspace)."
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCostModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCostTool"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "subtasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCostSubtask"
+            },
+            "title": "Subtasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "task_id",
+          "currency",
+          "total",
+          "charged",
+          "own_keys",
+          "models",
+          "tools",
+          "subtasks"
+        ],
+        "title": "TaskCost",
+        "type": "object"
+      },
+      "TaskCostModel": {
+        "additionalProperties": false,
+        "description": "What one model cost, by who paid.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "model_instance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Instance Id",
+            "description": "The model instance the calls went to."
+          },
+          "payer": {
+            "title": "Payer",
+            "type": "string",
+            "description": "platform: charged to the balance; workspace: the workspace's own key, billed by its provider."
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "number",
+            "description": "In the task cost's currency."
+          }
+        },
+        "required": [
+          "name",
+          "model_instance_id",
+          "payer",
+          "calls",
+          "tokens",
+          "amount"
+        ],
+        "title": "TaskCostModel",
+        "type": "object"
+      },
+      "TaskCostSubtask": {
+        "additionalProperties": false,
+        "description": "A direct subtask with everything under it.",
+        "properties": {
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name",
+            "description": "Null when the agent is gone."
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number",
+            "description": "Everything, whoever paid."
+          },
+          "charged": {
+            "title": "Charged",
+            "type": "number",
+            "description": "Charged to the workspace balance (payer platform)."
+          },
+          "own_keys": {
+            "title": "Own Keys",
+            "type": "number",
+            "description": "Billed to the workspace's own provider keys (payer workspace)."
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCostModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCostTool"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "task_id",
+          "agent_id",
+          "agent_name",
+          "status",
+          "total",
+          "charged",
+          "own_keys",
+          "models",
+          "tools"
+        ],
+        "title": "TaskCostSubtask",
+        "type": "object"
+      },
+      "TaskCostTool": {
+        "additionalProperties": false,
+        "description": "A tool the task called: every call from its events, and what the paid ones cost from the ledger.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server",
+            "description": "The MCP server or connection the tool belongs to."
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id",
+            "description": "The connection the calls went through."
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "number",
+            "description": "0 for a free tool."
+          }
+        },
+        "required": [
+          "name",
+          "server",
+          "connection_id",
+          "calls",
+          "failed",
+          "amount"
+        ],
+        "title": "TaskCostTool",
+        "type": "object"
+      },
       "TaskCreate": {
         "properties": {
           "attachments": {
@@ -27240,6 +27484,80 @@
           }
         ],
         "summary": "Get Task Summary",
+        "tags": [
+          "v1",
+          "protected",
+          "agent-tasks"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/cost": {
+      "get": {
+        "description": "What the task and its subtasks cost, from the spend ledger: by model or tool and by who paid.\n\nWorkspace-scoped: the task must belong to the caller's workspace and the agent must match, or 404.",
+        "operationId": "get_task_cost_v1_agents__agent_id__tasks__task_id__cost_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCost"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Task Cost",
         "tags": [
           "v1",
           "protected",
@@ -44854,6 +45172,18 @@
               ],
               "description": "Case-insensitive match on the description or the agent name",
               "title": "Search"
+            }
+          },
+          {
+            "description": "Only tasks nobody delegated: a subtask shows inside the task that handed it off.",
+            "in": "query",
+            "name": "top_level",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only tasks nobody delegated: a subtask shows inside the task that handed it off.",
+              "title": "Top Level",
+              "type": "boolean"
             }
           },
           {

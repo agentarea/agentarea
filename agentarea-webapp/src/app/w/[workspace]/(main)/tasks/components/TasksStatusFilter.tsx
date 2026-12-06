@@ -64,6 +64,7 @@ export default function TasksStatusFilter() {
                 status={option.value}
                 size="default"
                 caption="never"
+                still
               />
             ),
           }))

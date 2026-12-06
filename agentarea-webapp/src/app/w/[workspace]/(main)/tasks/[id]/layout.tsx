@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type { TaskRequester } from "@/components/TaskInfoPanel/types";
-import { getTask, resolvePrincipals } from "@/lib/api";
+import { getTask, getTaskCost, resolvePrincipals } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { getAuthContext } from "@/lib/getAuthContext";
 import TaskLayoutClient from "./TaskLayoutClient";
@@ -38,7 +38,16 @@ export default async function TaskLayout({ params, children }: Props) {
 
   // Fetch task server-side — no client loading spinner needed
   const result = await getTask(id);
-  const requester = await resolveRequester(result.data?.created_by);
+  // What the task cost is a panel, not the page: unread, the panel shows the
+  // total from the task's result alone.
+  const [requester, cost] = await Promise.all([
+    resolveRequester(result.data?.created_by),
+    result.data
+      ? getTaskCost(result.data.agent_id, id)
+          .then((r) => r.data ?? null)
+          .catch(() => null)
+      : null,
+  ]);
 
   return (
     <TaskLayoutClient
@@ -49,6 +58,7 @@ export default async function TaskLayout({ params, children }: Props) {
         result.error ? apiErrorMessage(result, "Failed to load task") : null
       }
       requester={requester}
+      cost={cost}
     >
       {children}
     </TaskLayoutClient>

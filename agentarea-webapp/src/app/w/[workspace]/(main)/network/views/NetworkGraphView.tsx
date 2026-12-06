@@ -283,11 +283,6 @@ export default function NetworkGraphView({
               <X className="shrink-0 text-muted-foreground" />
             </Button>
           )}
-          {mode === "graph" && visible.nodes.length > 0 && !pathNode && (
-            <p className="pointer-events-none absolute left-4 top-4 m-0 max-w-[min(28rem,calc(100%-10rem))] text-[12px] leading-snug text-muted-foreground">
-              {t(`lenses.${lens}.description`)}
-            </p>
-          )}
           {mode === "graph" && visible.nodes.length > 0 && (
             <Popover>
               <PopoverTrigger asChild>

@@ -1,16 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   TaskConversation,
   type TaskConversationActivity,
 } from "@/components/Chat/TaskConversation";
 import { TaskFilePane } from "@/components/Chat/TaskFilePane";
 import EmptyState from "@/components/EmptyState";
+import { costBreakdown } from "@/components/TaskInfoPanel/costBreakdown";
 import TaskInfoPanel from "@/components/TaskInfoPanel/TaskInfoPanel";
 import TaskInfoPanelDock from "@/components/TaskInfoPanel/TaskInfoPanelDock";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatElapsed, parseSeconds } from "@/lib/elapsed";
 import { ScheduledRunNotice } from "./components/ScheduledRunNotice";
 import { useTaskContext } from "./TaskContext";
 
@@ -20,6 +22,7 @@ export default function TaskDetailsPage() {
     requester,
     taskStatus,
     taskSummary,
+    taskCost,
     policy,
     policyError,
     statusError,
@@ -29,6 +32,7 @@ export default function TaskDetailsPage() {
     setLiveStatus,
   } = useTaskContext();
   const t = useTranslations("TaskInfoPanel");
+  const locale = useLocale();
   const [, setRefreshing] = useState(false);
   // A file the conversation linked to, open beside it in place of the info panel.
   const [openFile, setOpenFile] = useState<string | null>(null);
@@ -94,16 +98,12 @@ export default function TaskDetailsPage() {
   const executionStatus =
     conversationActivity?.executionStatus ?? taskStatus?.execution_status;
   const durationMs = taskSummary?.duration_ms;
-  const summaryExecutionTime =
+  const elapsedMs =
     typeof durationMs === "number" && Number.isFinite(durationMs)
-      ? `${(durationMs / 1000).toFixed(1)}s`
-      : null;
-  const reportedExecutionTime = taskStatus?.execution_time;
+      ? durationMs
+      : parseSeconds(taskStatus?.execution_time);
   let executionTime =
-    summaryExecutionTime ??
-    (reportedExecutionTime && reportedExecutionTime !== "N/A"
-      ? reportedExecutionTime
-      : "N/A");
+    elapsedMs != null ? formatElapsed(elapsedMs, locale) : "N/A";
   if (executionTime === "N/A" && currentStatus === "running") {
     executionTime = t("executionInProgress");
   } else if (
@@ -129,6 +129,13 @@ export default function TaskDetailsPage() {
     rawBudget != null && !Number.isNaN(Number(rawBudget))
       ? Number(rawBudget)
       : null;
+
+  const breakdown = taskCost
+    ? costBreakdown(
+        taskCost,
+        conversationActivity?.activitySummary?.subtasks ?? []
+      )
+    : null;
 
   return (
     <>
@@ -180,6 +187,7 @@ export default function TaskDetailsPage() {
                 activitySummary={conversationActivity?.activitySummary}
                 artifacts={taskStatus?.artifacts}
                 totalCost={totalCost}
+                costBreakdown={breakdown}
                 budgetLimit={budgetLimit}
                 policy={policy}
                 policyError={policyError}

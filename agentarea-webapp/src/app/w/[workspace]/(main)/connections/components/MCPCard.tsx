@@ -23,7 +23,11 @@ import EntityMark from "@/components/EntityMark";
 import LinkedCard from "@/components/LinkedCard/LinkedCard";
 import { Badge } from "@/components/ui/badge";
 import { StatusIndicator } from "@/components/ui/status-indicator";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import {
   getMCPConnectionIconSrc,
@@ -31,7 +35,9 @@ import {
 } from "@/lib/entity-identity";
 import { getOpenApiConnectionDisplayStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
+import { getMcpConnectionState, getOpenApiConnectionState } from "../state";
 import { MCPInstance, MCPServer, OpenAPIConnection } from "../types";
+import type { ConnectionUsage } from "../usage";
 import {
   CONNECTION_TYPE_CONFIG,
   getConnectionTypes,
@@ -39,8 +45,6 @@ import {
   getMCPInstanceToolCount,
   TRANSPORT_LABEL,
 } from "../utils";
-import { getMcpConnectionState, getOpenApiConnectionState } from "../state";
-import type { ConnectionUsage } from "../usage";
 import { PersonalBadge } from "./ConnectionSharing";
 
 interface MCPServerSpecCardProps {
@@ -153,7 +157,9 @@ export function MCPInstanceCard({
       icon: ENTITY_ICONS.agent,
       value: String(usage.agents),
       label:
-        usage.agents === 0 ? t("unused") : t("agentCount", { count: usage.agents }),
+        usage.agents === 0
+          ? t("unused")
+          : t("agentCount", { count: usage.agents }),
     });
   }
 
@@ -177,7 +183,10 @@ export function MCPInstanceCard({
           }
           badge={instance.personal ? <PersonalBadge /> : undefined}
           // The type last: it is the one to drop when the card is narrow.
-          facts={[...facts, { key: "type", value: typeLabel, label: typeLabel }]}
+          facts={[
+            ...facts,
+            { key: "type", value: typeLabel, label: typeLabel },
+          ]}
         />
       }
     />
@@ -275,7 +284,7 @@ export function OpenAPIConnectionCard({
               <Badge
                 size="sm"
                 variant="outline"
-                className="h-5 px-1.5 font-normal text-orange-600 border-orange-300"
+                className="h-5 px-1.5 font-normal text-foreground border-border"
               >
                 OpenAPI
               </Badge>

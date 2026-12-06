@@ -36,7 +36,7 @@ export default function AppsScene() {
         y={110}
         size={48}
         icon={Server}
-        iconClassName="text-emerald-600"
+        iconClassName="text-muted-foreground"
       />
 
       <Lifted>

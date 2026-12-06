@@ -476,6 +476,9 @@ import type {
   GetTaskByIdV1TasksTaskIdGetData,
   GetTaskByIdV1TasksTaskIdGetErrors,
   GetTaskByIdV1TasksTaskIdGetResponses,
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetData,
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors,
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses,
   GetTaskDefinitionV1TaskDefinitionsDefinitionIdGetData,
   GetTaskDefinitionV1TaskDefinitionsDefinitionIdGetErrors,
   GetTaskDefinitionV1TaskDefinitionsDefinitionIdGetResponses,
@@ -3667,6 +3670,41 @@ export const getTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGet = <
       },
     ],
     url: "/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/summary",
+    ...options,
+  });
+
+/**
+ * Get Task Cost
+ *
+ * What the task and its subtasks cost, from the spend ledger: by model or tool and by who paid.
+ *
+ * Workspace-scoped: the task must belong to the caller's workspace and the agent must match, or 404.
+ */
+export const getTaskCostV1AgentsAgentIdTasksTaskIdCostGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses,
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses,
+    GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/cost",
     ...options,
   });
 

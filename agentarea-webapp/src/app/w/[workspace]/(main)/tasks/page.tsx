@@ -6,7 +6,8 @@ import ContentBlock from "@/components/ContentBlock/ContentBlock";
 import { ViewModeTabs } from "@/components/HeaderTabs";
 import SearchInput from "@/components/SearchInput";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
-import { statusesForFilter } from "@/lib/taskStatusFilter";
+import { getAllTasks } from "@/lib/api";
+import { ATTENTION_FILTER, statusesForFilter } from "@/lib/taskStatusFilter";
 import { readUiPrefs } from "@/lib/ui-prefs-server";
 import { TasksData } from "./components/TasksData";
 import TasksSectionTabs from "./components/TasksSectionTabs";
@@ -42,6 +43,13 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
         : null;
   if (statuses === null) notFound();
 
+  // A count, not a page: the tab says how many wait on a person.
+  const attention = await getAllTasks({
+    status: statusesForFilter(ATTENTION_FILTER) ?? [],
+    limit: 100,
+  }).catch(() => null);
+  const attentionCount = attention?.data?.length ?? null;
+
   // Read tab from URL, else the remembered view
   const uiPrefs = await readUiPrefs();
   const cookieTab = uiPrefs.views["tab_tasks"];
@@ -66,7 +74,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
       }}
       subheader={
         <SubheaderToolbar
-          categories={<TasksSectionTabs />}
+          categories={<TasksSectionTabs attentionCount={attentionCount} />}
           search={<SearchInput urlParamName="search" urlPath="/tasks" />}
           controls={
             <>

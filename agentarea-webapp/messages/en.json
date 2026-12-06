@@ -1756,7 +1756,14 @@
       "messageStoredSeparately": "The message is stored separately and is not shown here.",
       "publishedFiles": "{count, plural, one {Published # file} other {Published # files}}"
     },
-    "runnerOffline": "{name} is offline: the task waits up to 10 minutes for it to come back."
+    "runnerOffline": "{name} is offline: the task waits up to 10 minutes for it to come back.",
+    "delegation": {
+      "title": "Subtask for {agent}",
+      "open": "Open",
+      "spentOfReserved": "Spent {spent} of {reserved} set aside",
+      "spent": "Spent {spent}",
+      "reserved": "Up to {reserved} set aside"
+    }
   },
   "TasksPage": {
     "sectionExpected": "Expected",
@@ -1851,7 +1858,12 @@
       "schedule": "Scheduled",
       "event": "Event",
       "trigger": "Trigger"
-    }
+    },
+    "delegatedBy": "Delegated by {agent}",
+    "sectionAttention": "Needs attention",
+    "endUser": "End user",
+    "nothingNeedsAttention": "Nothing waits on you",
+    "nothingNeedsAttentionDescription": "No task is waiting for your input, approval or a go-ahead."
   },
   "SkillsPage": {
     "title": "Skills",
@@ -2213,7 +2225,6 @@
     "taskActive": "Task is currently active",
     "taskNotRunning": "Task is not running",
     "executionTime": "Execution Time",
-    "executionTimeDesc": "Measured from start to completion",
     "started": "Started",
     "ended": "Ended",
     "activitySummary": "Activity summary",
@@ -2291,7 +2302,19 @@
     "builtinTools": "Built-in tools",
     "toolFailed": "{count} failed",
     "ranOn": "Ran on",
-    "runsOn": "Runs on"
+    "runsOn": "Runs on",
+    "roleSubtask": "Subtask",
+    "details": "Details",
+    "costSplit": "The agent itself {own} · subtasks {subtasks}",
+    "subtasksReserved": "Up to {reserved} set aside for running subtasks",
+    "costCalls": "{count, plural, one {# call} other {# calls}}",
+    "costTokens": "{tokens} tokens",
+    "costSpentOn": "Spent on",
+    "costSubtasks": "Subtasks",
+    "costFailed": "{count} failed",
+    "costFree": "free",
+    "costFromBalance": "From balance",
+    "costOnOwnKeys": "Your provider keys"
   },
   "Workplace": {
     "hero": {
@@ -3149,25 +3172,21 @@
         "overview": {
           "tab": "Overview",
           "title": "Agent network",
-          "description": "Every agent, trigger and resource, placed by how they connect.",
           "empty": "Nothing to map yet."
         },
         "delegation": {
           "tab": "Delegation",
           "title": "Delegation",
-          "description": "Who hands work to whom, and what starts it.",
           "empty": "No agents to map."
         },
         "access": {
           "tab": "Access",
           "title": "Access",
-          "description": "From the people and triggers that send requests, through agents, to the resources they reach.",
           "empty": "No agents or resources to map."
         },
         "flow": {
           "tab": "Data flow",
           "title": "Data flow",
-          "description": "What crosses the workspace perimeter: where data comes in from, which agents and stores keep it inside, and where it is sent out.",
           "empty": "No agents to trace.",
           "zones": {
             "inbound": "Outside sources",

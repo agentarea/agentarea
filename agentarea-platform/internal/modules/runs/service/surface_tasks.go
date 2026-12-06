@@ -32,6 +32,8 @@ type TaskQuery struct {
 	Search    *string
 	Limit     int
 	Offset    int
+	// TopLevel leaves subtasks out: they show inside the task that delegated them.
+	TopLevel bool
 }
 
 func (s *Surface) names(ctx context.Context, ws scope.Workspace, ids []string) (map[string]string, error) {
@@ -93,6 +95,7 @@ func (s *Surface) ListTasks(ctx context.Context, q TaskQuery) ([]wirejson.Object
 	rows, err := queries.SurfaceTaskPage(ctx, store.SurfaceTaskPageParams{
 		WorkspaceID: c.Workspace.ID(), Statuses: statuses, CreatedBy: store.Text(q.CreatedBy),
 		Search: search, SearchAgentIds: searchAgents, Skip: int32(q.Offset), MaxRows: int32(q.Limit),
+		TopLevel: q.TopLevel,
 	})
 	if err != nil {
 		return nil, s.internal(ctx, "Failed to get all tasks", err)

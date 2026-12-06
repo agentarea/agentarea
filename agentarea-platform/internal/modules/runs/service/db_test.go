@@ -181,12 +181,16 @@ func TestCreateDelegationTaskStoresTheChildUnderItsParent(t *testing.T) {
 	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: audit, Agents: fakeAgents{
 		child: {Name: "helper", ModelID: "m1"},
 	}})
-	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "helper", RunBudget: dec("1")})
+	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "helper",
+		Message: "Summarise the contract", RunBudget: dec("1")})
 	if err != nil || out.Status != "created" || out.Policy.Budget.RunBudget.String() != "1" {
 		t.Fatalf("out %+v %v", out, err)
 	}
 	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND parent_task_id = $2 AND origin_type = 'agent' AND status = 'submitted'`, out.TaskID, parent); n != 1 {
 		t.Fatal("the child task is not stored under its parent")
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND description = 'Summarise the contract'`, out.TaskID); n != 1 {
+		t.Fatal("the child task is not described by what it was asked to do")
 	}
 	if len(audit.lines) != 1 {
 		t.Fatalf("audit %+v", audit.lines)

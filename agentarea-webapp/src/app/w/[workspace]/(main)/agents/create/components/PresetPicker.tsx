@@ -256,7 +256,7 @@ const PresetPicker = ({ presets, selectedId, onSelect }: PresetPickerProps) => {
         </Button>
       )}
       {!!selected?.unavailable_skills?.length && (
-        <p className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-500">
+        <p className="flex items-start gap-1.5 text-xs text-foreground">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           {t("unavailableSkills", {
             skills: selected.unavailable_skills.join(", "),

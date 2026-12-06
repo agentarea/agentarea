@@ -387,7 +387,7 @@ export function MyMCPsSection({
           variant="outline"
           className={
             value === "OpenAPI"
-              ? "gap-1.5 border-orange-300 text-orange-600"
+              ? "gap-1.5 border-border text-foreground"
               : "gap-1.5"
           }
         >

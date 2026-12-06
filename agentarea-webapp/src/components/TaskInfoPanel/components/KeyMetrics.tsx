@@ -30,18 +30,18 @@ export default function KeyMetrics({
   const execution = scheduled
     ? t("execution.scheduled")
     : !executionStatus
-    ? isActive
-      ? t("taskActive")
-      : t("taskNotRunning")
-    : executionStatus === "running"
-      ? t("execution.running")
-      : executionStatus === "waiting"
-        ? currentStatus === "completed"
-          ? t("execution.waitingFollowUp")
-          : t("execution.waitingInput")
-        : executionStatus === "finished"
-          ? t("execution.finished")
-          : t("execution.other", { status: executionStatus });
+      ? isActive
+        ? t("taskActive")
+        : t("taskNotRunning")
+      : executionStatus === "running"
+        ? t("execution.running")
+        : executionStatus === "waiting"
+          ? currentStatus === "completed"
+            ? t("execution.waitingFollowUp")
+            : t("execution.waitingInput")
+          : executionStatus === "finished"
+            ? t("execution.finished")
+            : t("execution.other", { status: executionStatus });
 
   return (
     <Section
@@ -55,7 +55,9 @@ export default function KeyMetrics({
         <div className="flex items-center gap-2">
           <TaskStatus status={currentStatus} />
         </div>
-        <div className="text-[10px] text-muted-foreground">{execution}</div>
+        {executionStatus !== "finished" && (
+          <div className="text-[10px] text-muted-foreground">{execution}</div>
+        )}
       </div>
 
       <div className="space-y-1">
@@ -64,9 +66,6 @@ export default function KeyMetrics({
         </div>
         <div className="text-[12px] font-normal text-foreground">
           {executionTime || "N/A"}
-        </div>
-        <div className="text-[10px] text-muted-foreground">
-          {t("executionTimeDesc")}
         </div>
       </div>
 

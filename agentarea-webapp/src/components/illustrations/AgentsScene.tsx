@@ -44,13 +44,13 @@ const PARTS: {
     icon: Sparkles,
     tile: [488, 62],
     d: "M464 62 C 410 62, 400 140, 350 140",
-    tint: "text-amber-500",
+    tint: "text-primary",
   },
   {
     icon: Server,
     tile: [488, 158],
     d: "M464 158 C 410 158, 400 158, 350 158",
-    tint: "text-emerald-600",
+    tint: "text-muted-foreground",
   },
 ];
 

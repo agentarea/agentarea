@@ -1,8 +1,8 @@
 "use client";
 
 import type { MouseEventHandler, ReactNode } from "react";
-import Link from "@/components/WorkspaceLink";
 import { AgentAvatar, type AgentAvatarAgent } from "@/components/AgentAvatar";
+import Link from "@/components/WorkspaceLink";
 import { cn } from "@/lib/utils";
 
 export interface AgentIdentityProps {
@@ -77,7 +77,7 @@ export function AgentLink({
       href={href}
       onClick={onClick}
       className={cn(
-        "group/agent inline-flex min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "group/agent inline-flex min-w-0 max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         className
       )}
     >

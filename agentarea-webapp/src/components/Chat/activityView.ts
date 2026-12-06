@@ -209,7 +209,8 @@ export function buildActivitySegments(
         part.kind === "artifact" ||
         part.kind === "a2ui" ||
         part.kind === "notice" ||
-        part.kind === "message"
+        part.kind === "message" ||
+        part.kind === "delegation"
       ) {
         flush();
         segments.push({ kind: "visible", part });

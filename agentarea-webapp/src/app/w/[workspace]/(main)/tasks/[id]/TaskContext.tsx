@@ -8,7 +8,11 @@ import {
   useState,
 } from "react";
 import { useTranslations } from "next-intl";
-import type { TaskProvenance, TaskSummary } from "@/api/client/types.gen";
+import type {
+  TaskCost,
+  TaskProvenance,
+  TaskSummary,
+} from "@/api/client/types.gen";
 import type { TaskRequester } from "@/components/TaskInfoPanel/types";
 import {
   apiErrorMessage,
@@ -69,6 +73,8 @@ interface TaskContextType {
   requester: TaskRequester | null;
   taskStatus: TaskStatus | null;
   taskSummary: TaskSummary | null;
+  /** What the task and its subtasks cost, from the ledger; null when unread. */
+  taskCost: TaskCost | null;
   policy: EffectivePolicy | null;
   policyError: string | null;
   statusError: string | null;
@@ -120,6 +126,7 @@ interface TaskProviderProps {
   initialTask?: unknown;
   initialError?: string | null;
   requester?: TaskRequester | null;
+  cost?: TaskCost | null;
   children: React.ReactNode;
 }
 
@@ -128,6 +135,7 @@ export function TaskProvider({
   initialTask,
   initialError,
   requester = null,
+  cost = null,
   children,
 }: TaskProviderProps) {
   const [task, setTask] = useState<TaskData | null>(() =>
@@ -264,6 +272,7 @@ export function TaskProvider({
         requester,
         taskStatus,
         taskSummary,
+        taskCost: cost,
         policy,
         policyError,
         statusError,

@@ -90,8 +90,16 @@ function optionFor(status: string): TaskStatusFilterOption | null {
   );
 }
 
+/** The URL value for every status that waits on a person at once. */
+export const ATTENTION_FILTER = "attention";
+
 /** Every status the filter for `status` covers, or null for an unknown value. */
 export function statusesForFilter(status: string): TaskStatusValue[] | null {
+  if (status === ATTENTION_FILTER) {
+    return TASK_STATUS_FILTER_OPTIONS.filter(
+      (option) => option.group === "attention"
+    ).flatMap((option) => option.statuses);
+  }
   const option = optionFor(status);
   return option ? [...option.statuses] : null;
 }

@@ -149,7 +149,10 @@ function EventFactItem({ fact }: { fact: EventFact }) {
       );
     case "messages":
       return (
-        <Fact icon={MessagesSquare} title={t("messages", { count: fact.value })}>
+        <Fact
+          icon={MessagesSquare}
+          title={t("messages", { count: fact.value })}
+        >
           {t("messages", { count: fact.value })}
         </Fact>
       );

@@ -81,7 +81,7 @@ export default function AutomationScene() {
         from={0.04}
         to={0.32}
       >
-        <Parcel icon={Zap} className="fill-amber-500" />
+        <Parcel icon={Zap} className="fill-primary" />
       </Route>
       <Route
         d="M318 100 C 350 90, 372 76, 404 76"
@@ -100,13 +100,7 @@ export default function AutomationScene() {
       />
 
       <Clock x={90} y={64} />
-      <Tile
-        x={90}
-        y={156}
-        size={56}
-        icon={Zap}
-        iconClassName="text-amber-500"
-      />
+      <Tile x={90} y={156} size={56} icon={Zap} iconClassName="text-primary" />
       <Hub x={290} y={104} />
 
       <Lifted>

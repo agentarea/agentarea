@@ -192,18 +192,17 @@ export function applyEvent(state: EventState, event: EventInput): EventState {
 
     // A2UI create/update accumulate the surface across events rather than
     // replacing the payload wholesale like other parts.
+    const prev = state.byId[part.partId];
     const stored =
       part.kind === "a2ui"
         ? {
             ...part,
-            data: a2uiPartData(
-              state.byId[part.partId],
-              canonical,
-              part.partId,
-              event.data
-            ),
+            data: a2uiPartData(prev, canonical, part.partId, event.data),
           }
-        : part;
+        : part.kind === "delegation" && prev
+          ? // The end of a subtask keeps what its start said: the message, the reserve.
+            { ...part, data: { ...prev.data, ...event.data } }
+          : part;
 
     const byId = { ...state.byId, [part.partId]: stored };
     if (

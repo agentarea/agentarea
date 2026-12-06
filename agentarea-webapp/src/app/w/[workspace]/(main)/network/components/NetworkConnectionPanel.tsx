@@ -225,7 +225,7 @@ export default function NetworkConnectionPanel({
                     <RuleList
                       title={t("approval")}
                       items={approvalItems}
-                      tone="text-amber-700 dark:text-amber-400"
+                      tone="text-foreground"
                     />
                     {/* Ordering only changes an outcome when two kinds of rule
                         can disagree, so it is said only then. */}

@@ -1,15 +1,15 @@
 "use client";
 
-import Link from "@/components/WorkspaceLink";
 import { useTranslations } from "next-intl";
 import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
-import { deterministicHue } from "@/lib/avatar-hue";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import Link from "@/components/WorkspaceLink";
+import { deterministicHue } from "@/lib/avatar-hue";
 
 interface TaskCreatorProps {
   /** tasks.created_by — the principal that started the task. */
@@ -81,7 +81,7 @@ export function TaskCreator({ userId, name }: TaskCreatorProps) {
         text={initials}
         aria-hidden
       />
-      <span className="truncate text-xs text-muted-foreground transition-colors group-hover/creator:text-primary group-hover/creator:underline group-hover/creator:underline-offset-2">
+      <span className="truncate text-xs text-foreground transition-colors group-hover/creator:text-primary group-hover/creator:underline group-hover/creator:underline-offset-2">
         {name}
       </span>
     </Link>

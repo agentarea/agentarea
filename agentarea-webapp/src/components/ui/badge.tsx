@@ -19,10 +19,8 @@ const badgeVariants = cva(
         success: "border-transparent bg-green-100 text-green-500",
         blue: "border-transparent bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200",
         sky: "border-transparent bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-200",
-        orange:
-          "border-transparent bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-200",
-        yellow:
-          "border-transparent bg-yellow-100/70 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-200",
+        orange: "border-transparent bg-muted text-foreground",
+        yellow: "border-transparent bg-muted text-foreground",
         gray: "border-transparent bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
         teal: "border-transparent bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-200",
         slate:
@@ -33,8 +31,7 @@ const badgeVariants = cva(
         rose: "border-transparent bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-200",
         neutral:
           "border-transparent bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300",
-        amber:
-          "border-transparent bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-200",
+        amber: "border-transparent bg-muted text-foreground",
         dark: "border-transparent bg-zinc-700 text-white dark:bg-zinc-100 dark:text-zinc-900",
       },
       size: {

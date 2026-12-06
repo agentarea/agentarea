@@ -312,6 +312,10 @@
   "router_file": "agents_tasks"
  },
  {
+  "operation_id": "get_task_cost_v1_agents__agent_id__tasks__task_id__cost_get",
+  "router_file": "agents_tasks"
+ },
+ {
   "operation_id": "delete_wallet_v1_agents__agent_id__wallet_delete",
   "router_file": "wallet"
  },

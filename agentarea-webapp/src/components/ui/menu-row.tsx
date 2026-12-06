@@ -51,7 +51,7 @@ export function MenuRow({
       {icon != null && (
         <span
           className={cn(
-            "shrink-0",
+            "flex shrink-0 items-center",
             selected ? "text-primary" : "text-muted-foreground"
           )}
         >

@@ -36,6 +36,9 @@ export const TASK_AWAITING_INFRASTRUCTURE = "task.awaiting_infrastructure";
 export const TASK_INFRASTRUCTURE_RECOVERED = "task.infrastructure_recovered";
 export const MESSAGE_RECEIVED = "message.received";
 export const CONTEXT_COMPACTED = "context.compacted";
+export const DELEGATION_STARTED = "delegation.started";
+export const DELEGATION_COMPLETED = "delegation.completed";
+export const DELEGATION_FAILED = "delegation.failed";
 
 /** Mirrors VOCABULARY_VERSION in contract.py; bumps with every change to EVENT_TYPES. */
 export const VOCABULARY_VERSION = 5;
@@ -145,7 +148,8 @@ export function canonicalType(eventType: string): string {
  * A notice marks a moment in the run (a context compaction), not output; a
  * message is a person's message entering the conversation. An app is the MCP
  * App view a tool result opens: no event has that kind, the transcript adds it
- * after the result's tool row.
+ * after the result's tool row. A delegation is a subtask handed to another
+ * agent, from the hand-off to its end.
  */
 export type PartKind =
   | "llm"
@@ -155,6 +159,7 @@ export type PartKind =
   | "a2ui"
   | "notice"
   | "message"
+  | "delegation"
   | "app";
 
 const KIND_BY_TYPE: Record<string, PartKind> = {
@@ -176,6 +181,9 @@ const KIND_BY_TYPE: Record<string, PartKind> = {
   [A2UI_DELETE]: "a2ui",
   [CONTEXT_COMPACTED]: "notice",
   [MESSAGE_RECEIVED]: "message",
+  [DELEGATION_STARTED]: "delegation",
+  [DELEGATION_COMPLETED]: "delegation",
+  [DELEGATION_FAILED]: "delegation",
 };
 
 export type EventData = Record<string, unknown>;
@@ -226,6 +234,10 @@ function partIdFor(
   }
   if (kind === "a2ui") {
     return asStr(data.surface_id);
+  }
+  if (kind === "delegation") {
+    const callId = asStr(data.tool_call_id);
+    return callId ? `delegation:${callId}` : null;
   }
   if (kind === "notice" || kind === "message") {
     return asStr(data.event_id);

@@ -110,7 +110,7 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 			}
 		}
 		if err := s.store.CreateTask(ctx, tx, store.NewTask{
-			ID: taskID, AgentID: in.TargetAgentID, Description: "Delegated task to " + in.TargetAgentName,
+			ID: taskID, AgentID: in.TargetAgentID, Description: in.Message,
 			Parameters: map[string]any{"source": "agent_delegation", "parent_agent_id": p.AgentID, "parent_task_id": in.ParentTaskID},
 			Status:     "submitted", ExecutionID: in.ExecutionID, Metadata: jsonValue(meta), CreatedBy: p.UserID,
 			OriginType: "agent", OriginID: in.ParentTaskID, CausationID: in.ParentTaskID, ParentTaskID: in.ParentTaskID,

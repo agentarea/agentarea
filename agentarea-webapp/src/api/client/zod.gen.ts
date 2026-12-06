@@ -4154,6 +4154,67 @@ export const zTaskCommandPayload = z.object({
 });
 
 /**
+ * TaskCostModel
+ *
+ * What one model cost, by who paid.
+ */
+export const zTaskCostModel = z.object({
+  name: z.string(),
+  model_instance_id: z.string().nullable(),
+  payer: z.string(),
+  calls: z.int(),
+  tokens: z.int(),
+  amount: z.number(),
+});
+
+/**
+ * TaskCostTool
+ *
+ * A tool the task called: every call from its events, and what the paid ones cost from the ledger.
+ */
+export const zTaskCostTool = z.object({
+  name: z.string(),
+  server: z.string().nullable(),
+  connection_id: z.string().nullable(),
+  calls: z.int(),
+  failed: z.int(),
+  amount: z.number(),
+});
+
+/**
+ * TaskCostSubtask
+ *
+ * A direct subtask with everything under it.
+ */
+export const zTaskCostSubtask = z.object({
+  task_id: z.uuid(),
+  agent_id: z.uuid(),
+  agent_name: z.string().nullable(),
+  status: z.string(),
+  total: z.number(),
+  charged: z.number(),
+  own_keys: z.number(),
+  models: z.array(zTaskCostModel),
+  tools: z.array(zTaskCostTool),
+});
+
+/**
+ * TaskCost
+ *
+ * What a task cost, from the spend ledger and its tool calls: its own models and tools, and each direct subtask. Totals include the subtasks.
+ */
+export const zTaskCost = z.object({
+  task_id: z.uuid(),
+  currency: z.string(),
+  total: z.number(),
+  charged: z.number(),
+  own_keys: z.number(),
+  models: z.array(zTaskCostModel),
+  tools: z.array(zTaskCostTool),
+  subtasks: z.array(zTaskCostSubtask),
+});
+
+/**
  * TaskDefinitionCreate
  *
  * A saved task: the agent, what to ask it, and the parameters to ask with.
@@ -6103,6 +6164,16 @@ export const zGetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetPath = z.object(
  */
 export const zGetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetResponse =
   zTaskSummary;
+
+export const zGetTaskCostV1AgentsAgentIdTasksTaskIdCostGetPath = z.object({
+  agent_id: z.uuid(),
+  task_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zGetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponse = zTaskCost;
 
 export const zDeleteWalletV1AgentsAgentIdWalletDeletePath = z.object({
   agent_id: z.string(),
@@ -8656,6 +8727,7 @@ export const zGetAllTasksV1TasksGetQuery = z.object({
     .nullish(),
   created_by: z.string().nullish(),
   search: z.string().nullish(),
+  top_level: z.boolean().optional().default(false),
   limit: z.int().gte(1).lte(1000).optional().default(100),
   offset: z.int().gte(0).lte(1000000000).optional().default(0),
 });

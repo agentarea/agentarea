@@ -74,6 +74,9 @@ func (x response) VisitGetAgentTaskStatusV1AgentsAgentIdTasksTaskIdStatusGetResp
 func (x response) VisitGetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
+func (x response) VisitGetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
 func (x response) VisitGetInboxItemsV1InboxGetResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }

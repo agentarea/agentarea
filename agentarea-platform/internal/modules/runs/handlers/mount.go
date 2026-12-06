@@ -92,6 +92,7 @@ func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.H
 	on(request{pathUUIDs: task, body: resolutionBody}).Post(at+"/{task_id}/resolve-escalation", w.ResolveTaskEscalationV1AgentsAgentIdTasksTaskIdResolveEscalationPost)
 	on(request{pathUUIDs: task, authority: authority}).Post(at+"/{task_id}/resume", w.ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePost)
 	on(request{pathUUIDs: task}).Get(at+"/{task_id}/summary", w.GetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGet)
+	on(request{pathUUIDs: task}).Get(at+"/{task_id}/cost", w.GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet)
 
 	on(request{query: inboxQuery}).Get(p+"/inbox/", w.GetInboxItemsV1InboxGet)
 	if h.s.DecisionsMounted() {
