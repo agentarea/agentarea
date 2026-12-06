@@ -11,7 +11,7 @@
  * transaction runs again on the newer version.
  */
 import { Database } from "bun:sqlite";
-import { StorageClient, storageUrl } from "./client.ts";
+import { StorageClient, StorageError, storageUrl } from "./client.ts";
 
 /** Brings the schema from version `index` to `index + 1`; runs inside the transaction that writes it. */
 export type Migration = (db: Database) => void;
@@ -104,10 +104,26 @@ export class AppStore {
 
   async #refresh(): Promise<void> {
     const etag = await this.#client.head(this.#file);
-    if (etag === null) return this.#adopt(null, null);
+    if (etag === null) return this.#adoptAbsent();
     if (etag === this.#etag) return;
     const object = await this.#client.get(this.#file);
-    this.#adopt(object?.bytes ?? null, object?.etag ?? null);
+    if (object === null) return this.#adoptAbsent();
+    this.#adopt(object.bytes, object.etag);
+  }
+
+  /**
+   * Storage does not find the database. Only a process that never read it may
+   * create it: one that did would replace the app's state with an empty
+   * database, so it fails instead and leaves storage as it is.
+   */
+  #adoptAbsent() {
+    if (this.#etag !== null) {
+      throw new StorageError(
+        `${this.#file} is gone from storage after this process read it at ${this.#etag}; it is not recreated`,
+        404,
+      );
+    }
+    this.#adopt(null, null);
   }
 
   #adopt(bytes: Uint8Array | null, etag: string | null) {
