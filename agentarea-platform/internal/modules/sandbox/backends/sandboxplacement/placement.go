@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 )
 
@@ -112,7 +113,7 @@ func (r *Registry) Select(_ context.Context, c Constraints) (*Target, error) {
 		}
 		return t, nil
 	}
-	return nil, fmt.Errorf("%w (region=%q): refusing to run elsewhere", ErrNoEligibleTarget, c.Region)
+	return nil, fmt.Errorf("%w: %w (region=%q): refusing to run elsewhere", sandboxcontract.ErrNotStarted, ErrNoEligibleTarget, c.Region)
 }
 
 // Targets returns the registered targets' capabilities in declaration order. It

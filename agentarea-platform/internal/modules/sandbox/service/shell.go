@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 )
 
 // sandboxError is SandboxHTTPError: the message becomes the tool's error.
@@ -149,7 +150,7 @@ func deadlineReached(v any, now time.Time) (bool, error) {
 // neverStarted is an execution that ended before its command began: the runner could not
 // start its sandbox, or it waited in the queue past its deadline and was cancelled there.
 func neverStarted(record map[string]any, expiredInQueue bool) bool {
-	if md, ok := record["metadata"].(map[string]any); ok && strOf(md["runner_phase"]) == "not_started" && strOf(record["status"]) == "failed" {
+	if md, ok := record["metadata"].(map[string]any); ok && strOf(md["runner_phase"]) == sandboxcontract.RunnerPhaseNotStarted && strOf(record["status"]) == "failed" {
 		return true
 	}
 	return expiredInQueue && strOf(record["status"]) == "cancelled" && strOf(record["started_at"]) == ""

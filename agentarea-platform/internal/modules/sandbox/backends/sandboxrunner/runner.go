@@ -302,8 +302,8 @@ func (r *Runner) handleMessage(ctx context.Context, message redis.XMessage) erro
 			slog.String("workflow_id", record.WorkflowID),
 			slog.String("error", execErr.Error()))
 		metadata := map[string]string{"runner_consumer": r.cfg.Consumer}
-		if errors.Is(execErr, sandboxcontract.ErrNotStarted) || errors.Is(execErr, sandboxplacement.ErrNoEligibleTarget) {
-			metadata["runner_phase"] = runnerPhaseNotStarted
+		if errors.Is(execErr, sandboxcontract.ErrNotStarted) {
+			metadata["runner_phase"] = sandboxcontract.RunnerPhaseNotStarted
 		}
 		_, markErr := r.service.ApplyExecutionEvent(ctx, record.ID, sandboxcontrol.ExecutionEventRequest{
 			EventType: sandboxcontrol.EventTypeExecutionFailed,
@@ -334,10 +334,6 @@ func (r *Runner) handleMessage(ctx context.Context, message redis.XMessage) erro
 		slog.Int64("execution_time_ms", result.ExecutionTimeMs))
 	return r.ack(ctx, message.ID)
 }
-
-// runnerPhaseNotStarted marks a failed execution whose command never began, so its caller may
-// run it again.
-const runnerPhaseNotStarted = "not_started"
 
 func (r *Runner) execute(ctx context.Context, record *sandboxcontrol.ExecutionRecord) (*warmpool.ExecuteResponse, []workspace.Entry, error) {
 	started, err := r.service.ApplyExecutionEvent(ctx, record.ID, sandboxcontrol.ExecutionEventRequest{

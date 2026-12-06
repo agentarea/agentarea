@@ -82,12 +82,36 @@ func span(d time.Duration) string {
 }
 
 // executeThroughOutage runs an activity, waiting out an outage of the service
-// it calls (_execute_through_outage). what says what the run is doing. A
-// final failure reaches the caller as the activity's error; a run that waited
-// too long gets a non-retryable DependencyUnavailable that is no ActivityError.
+// it calls (_execute_through_outage). what says what the run is doing.
 func (r *agentRun) executeThroughOutage(ctx workflow.Context, activity string, in, out any, what string, heartbeat time.Duration) error {
-	err := r.retryThroughOutage(ctx, activity, in, out, what, heartbeat)
-	if !r.waitingForOutage {
+	wait := r.outageWait()
+	return r.throughOutage(ctx, what, isOutage, func(window time.Duration, retrying bool) error {
+		policy := &temporal.RetryPolicy{InitialInterval: outageInitialInterval, BackoffCoefficient: 2, MaximumInterval: outageMaxInterval}
+		if retrying {
+			policy = &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumAttempts: outageTryAttempts}
+		}
+		actx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+			StartToCloseTimeout: min(outageActivityTimeout, wait.RetryWindow, window), ScheduleToCloseTimeout: window,
+			HeartbeatTimeout: heartbeat, RetryPolicy: policy,
+		})
+		return workflow.ExecuteActivity(actx, activity, in).Get(ctx, out)
+	})
+}
+
+// throughOutage runs try until it succeeds or fails other than by an outage, as
+// outage tells them apart, and waits the outage out between tries. A try gets
+// the window left before the run gives up. A final failure reaches the caller
+// as try's error; a run that waited too long gets a non-retryable
+// DependencyUnavailable that is no ActivityError. Calls running side by side
+// share one wait: the first to fail enters it, the last to finish leaves it.
+func (r *agentRun) throughOutage(ctx workflow.Context, what string, outage func(error) bool, try func(window time.Duration, retrying bool) error) error {
+	joined := false
+	err := r.retryThroughOutage(ctx, what, outage, try, &joined)
+	if !joined {
+		return err
+	}
+	r.outageWaiters--
+	if r.outageWaiters > 0 {
 		return err
 	}
 	waited := workflow.Now(ctx).Sub(r.outageSince)
@@ -113,16 +137,13 @@ func (r *agentRun) executeThroughOutage(ctx workflow.Context, activity string, i
 	return err
 }
 
-func (r *agentRun) retryThroughOutage(ctx workflow.Context, activity string, in, out any, what string, heartbeat time.Duration) error {
+func (r *agentRun) retryThroughOutage(ctx workflow.Context, what string, outage func(error) bool, try func(time.Duration, bool) error, joined *bool) error {
 	wait := r.outageWait()
-	tryTimeout := min(outageActivityTimeout, wait.RetryWindow)
-	scheduleToClose := wait.RetryWindow
-	policy := &temporal.RetryPolicy{InitialInterval: outageInitialInterval, BackoffCoefficient: 2, MaximumInterval: outageMaxInterval}
+	window := wait.RetryWindow
 	var deadlineAt *time.Time
 	hardCap := r.hardCap(ctx)
 	var paused time.Duration
 	tries := 0
-	reason := ""
 	giveUpAt := func() time.Time {
 		if hardCap != nil && hardCap.Before(*deadlineAt) {
 			return *hardCap
@@ -130,22 +151,18 @@ func (r *agentRun) retryThroughOutage(ctx workflow.Context, activity string, in,
 		return *deadlineAt
 	}
 	for {
-		r.retryOutageNow = false
-		actx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-			StartToCloseTimeout: tryTimeout, ScheduleToCloseTimeout: scheduleToClose,
-			HeartbeatTimeout: heartbeat, RetryPolicy: policy,
-		})
-		err := workflow.ExecuteActivity(actx, activity, in).Get(ctx, out)
+		err := try(window, tries > 0)
 		if err == nil {
 			return nil
 		}
-		if isCancellation(err) || ctx.Err() != nil || !isOutage(err) {
+		if isCancellation(err) || ctx.Err() != nil || !outage(err) {
 			return err
 		}
-		reason = causeText(err)
+		reason := causeText(err)
 		now := workflow.Now(ctx)
 		if deadlineAt == nil {
 			deadlineAt = ptr(now.Add(wait.Deadline))
+			*joined = true
 			if eerr := r.enterOutageWait(ctx, outageService(err), what, reason, wait); eerr != nil {
 				return eerr
 			}
@@ -165,10 +182,7 @@ func (r *agentRun) retryThroughOutage(ctx workflow.Context, activity string, in,
 		if now.After(giveUpAt()) && (held <= 0 || (hardCap != nil && !now.Before(*hardCap))) {
 			return r.gaveUp(what, reason, now, paused)
 		}
-		window := max(giveUpAt().Sub(now), outageLastTry)
-		tryTimeout = min(outageActivityTimeout, wait.RetryWindow, window)
-		scheduleToClose = window
-		policy = &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumAttempts: outageTryAttempts}
+		window = max(giveUpAt().Sub(now), outageLastTry)
 	}
 }
 
@@ -184,7 +198,8 @@ func (r *agentRun) gaveUp(what, reason string, now time.Time, paused time.Durati
 // holdBetweenTries sleeps delay, or less on a resume; never retries while
 // paused. It returns the time paused.
 func (r *agentRun) holdBetweenTries(ctx workflow.Context, delay time.Duration) (time.Duration, error) {
-	if _, err := workflow.AwaitWithTimeout(ctx, delay, func() bool { return r.retryOutageNow && !r.paused }); err != nil {
+	asked := r.retryOutageAsked
+	if _, err := workflow.AwaitWithTimeout(ctx, delay, func() bool { return r.retryOutageAsked != asked && !r.paused }); err != nil {
 		return 0, err
 	}
 	if !r.paused {
@@ -202,10 +217,13 @@ func (r *agentRun) clearOutageWait() {
 	r.outageReason = ""
 	r.outageServiceName = ""
 	r.outageSince = time.Time{}
-	r.retryOutageNow = false
 }
 
 func (r *agentRun) enterOutageWait(ctx workflow.Context, service, what, reason string, wait api.OutageWait) error {
+	r.outageWaiters++
+	if r.outageWaiters > 1 {
+		return nil
+	}
 	r.waitingForOutage = true
 	r.outageServiceName = service
 	r.outageSince = workflow.Now(ctx)
