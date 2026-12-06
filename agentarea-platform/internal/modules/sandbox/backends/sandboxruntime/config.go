@@ -50,6 +50,9 @@ type Config struct {
 	// SaveGrace is how long the provider keeps a sandbox past the manager's lease, for the
 	// reaper to save its files before deleting it (AGENTAREA_SANDBOX_SAVE_GRACE).
 	SaveGrace time.Duration
+	// FollowUpGrace is how long a task awaiting a follow-up keeps its sandbox
+	// (AGENTAREA_SANDBOX_FOLLOWUP_GRACE).
+	FollowUpGrace time.Duration
 }
 
 // ExternalConfig is read only when the provider is opensandbox, e2b or cube.
@@ -70,11 +73,22 @@ func LoadConfig(l *config.Loader, provider string) Config {
 		Workspace:   LoadWorkspaceProvider(l),
 		RedisPrefix: l.StringEnv("AGENTAREA_SANDBOX_REDIS_PREFIX", ""),
 	}
-	switch provider {
-	case "opensandbox", "e2b", "cube":
+	if External(provider) {
 		c.External = loadExternalConfig(l, provider)
+		c.SaveGrace, _ = requiredDuration(l, "AGENTAREA_SANDBOX_SAVE_GRACE", false)
+		c.FollowUpGrace, _ = requiredDuration(l, "AGENTAREA_SANDBOX_FOLLOWUP_GRACE", true)
 	}
 	return c
+}
+
+// External reports whether provider is one whose sandboxes the manager leases, saves and
+// deletes, rather than a built-in one.
+func External(provider string) bool {
+	switch provider {
+	case "opensandbox", "e2b", "cube":
+		return true
+	}
+	return false
 }
 
 // LoadControlPolicy reads the lease and record policy; none has a default.

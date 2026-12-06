@@ -22,6 +22,8 @@ func policyEnv(vars map[string]string) map[string]string {
 		"AGENTAREA_SANDBOX_PROVISION_TIMEOUT": "30s",
 		"AGENTAREA_SANDBOX_SESSION_TTL":       "24h",
 		"AGENTAREA_SANDBOX_STORAGE":           "s3",
+		"AGENTAREA_SANDBOX_SAVE_GRACE":        "5m",
+		"AGENTAREA_SANDBOX_FOLLOWUP_GRACE":    "2m",
 	}
 	for k, v := range vars {
 		out[k] = v
