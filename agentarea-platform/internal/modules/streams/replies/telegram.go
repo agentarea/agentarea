@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
@@ -28,18 +27,13 @@ const TelegramAPI = "https://api.telegram.org"
 func NoLinkPreview() map[string]any { return map[string]any{"is_disabled": true} }
 
 const (
-	telegramLimit    = 4096
-	telegramStateTTL = time.Hour
-	telegramLockTTL  = 30 * time.Second
-	telegramLockWait = 20 * time.Second
-
-	telegramDonePrefix = "tg:live:done:"
-	telegramLockPrefix = "tg:live:lock:"
+	telegramLimit      = 4096
+	telegramLivePrefix = "tg:live:"
+	telegramLockPrefix = telegramLivePrefix + "lock:"
 )
 
-// TelegramLive streams a task's progress into one live message: the first event sends it, every
-// later one edits it, and the end replaces the feed with the answer. The message id and the feed
-// live in Redis under tg:live:<task>, so they survive redeliveries and restarts.
+// TelegramLive streams a task's progress into one live Telegram message (LiveMessage under
+// tg:live:<task>); the end of a turn links the task's page and sends the files it published.
 type TelegramLive struct {
 	Credentials Credentials
 	Redis       *redis.Client
@@ -62,12 +56,12 @@ type TelegramLive struct {
 
 func (t TelegramLive) Format(s Send) (string, error) { return formatInMarkup(s) }
 
-func terminal(eventType string) bool {
-	switch CanonicalType(eventType) {
-	case "task.completed", "task.failed", "task.cancelled":
-		return true
-	}
-	return false
+func (t TelegramLive) live() LiveMessage {
+	return LiveMessage{Redis: t.Redis, Prefix: telegramLivePrefix, LockTTL: t.LockTTL, renewals: t.renewals, renewed: t.renewed}
+}
+
+func (t TelegramLive) lock(ctx context.Context, taskID string) (func(), error) {
+	return t.live().lock(ctx, taskID)
 }
 
 func (t TelegramLive) Send(ctx context.Context, s Send, message string) error {
@@ -88,150 +82,96 @@ func (t TelegramLive) Send(ctx context.Context, s Send, message string) error {
 	if err != nil {
 		return err
 	}
-	release, err := t.lock(ctx, s.Event.TaskID)
+	return t.live().show(ctx, s, message, &telegramChat{t: t, s: s, token: token, chatID: chatID,
+		replyTo: target["message_id"], permanent: reply.PermanentErrors})
+}
+
+// telegramChat is one chat of a Telegram bot: MarkdownV2 text, sent again as plain text when
+// Telegram cannot parse it.
+type telegramChat struct {
+	t               TelegramLive
+	s               Send
+	token           string
+	chatID, replyTo any
+	permanent       []string
+	link, plainLink string
+}
+
+func (c *telegramChat) plain(text string) string {
+	if c.link == "" {
+		return StripMarkup(text)
+	}
+	return strings.Replace(StripMarkup(text), StripMarkup(c.link), c.plainLink, 1)
+}
+
+func (c *telegramChat) fit(text string) string {
+	if r := []rune(text); len(r) > telegramLimit {
+		return "…\n" + string(r[len(r)-(telegramLimit-3):])
+	}
+	return text
+}
+
+func (c *telegramChat) footer(ctx context.Context) (string, error) {
+	var err error
+	c.link, c.plainLink, err = c.t.taskLink(ctx, c.s)
+	return c.link, err
+}
+
+func (c *telegramChat) finished(ctx context.Context) error {
+	return c.t.sendOutputs(ctx, c.s, c.token, c.chatID)
+}
+
+func (c *telegramChat) post(ctx context.Context, text string) (string, error) {
+	payload := map[string]any{"chat_id": c.chatID, "text": text, "parse_mode": "MarkdownV2", "link_preview_options": NoLinkPreview()}
+	if truthy(c.replyTo) {
+		payload["reply_to_message_id"] = c.replyTo
+		payload["allow_sending_without_reply"] = true
+	}
+	status, body, err := c.t.call(ctx, c.token, "sendMessage", payload)
+	if err == nil && status == http.StatusBadRequest && strings.Contains(strings.ToLower(string(body)), "parse") {
+		payload["text"] = c.plain(text)
+		delete(payload, "parse_mode")
+		status, body, err = c.t.call(ctx, c.token, "sendMessage", payload)
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := raiseFor(status, body, c.permanent); err != nil {
+		return "", err
+	}
+	var sent struct {
+		Result struct {
+			MessageID json.Number `json:"message_id"`
+		} `json:"result"`
+	}
+	if json.Unmarshal(body, &sent) != nil {
+		return "", nil
+	}
+	return sent.Result.MessageID.String(), nil
+}
+
+func (c *telegramChat) edit(ctx context.Context, msgID, text string) error {
+	id, err := strconv.ParseInt(msgID, 10, 64)
+	if err != nil {
+		return fatalf("the live message id %q is not a number", msgID)
+	}
+	payload := map[string]any{"chat_id": c.chatID, "message_id": id, "text": text, "parse_mode": "MarkdownV2", "link_preview_options": NoLinkPreview()}
+	status, body, err := c.t.call(ctx, c.token, "editMessageText", payload)
 	if err != nil {
 		return err
 	}
-	defer release()
-	key := "tg:live:" + s.Event.TaskID
-	end := terminal(s.Event.Type)
-	// A finished turn records when it ended. An event from before that is a late retry of the
-	// turn and is dropped; one from after it is the next turn of a session the task continues,
-	// which gets a message of its own.
-	if endedAt, err := t.Redis.Get(ctx, telegramDonePrefix+s.Event.TaskID).Result(); err == nil {
-		if !after(s.Event.Timestamp, endedAt) {
-			return nil
-		}
-		if err := t.Redis.Del(ctx, telegramDonePrefix+s.Event.TaskID, key).Err(); err != nil {
-			return fmt.Errorf("live message state: %w", err)
-		}
-	} else if !errors.Is(err, redis.Nil) {
-		return fmt.Errorf("live message state: %w", err)
-	}
-	state, err := t.Redis.HGetAll(ctx, key).Result()
-	if err != nil {
-		return fmt.Errorf("live message state: %w", err)
-	}
-	var feed []string
-	if raw := state["feed"]; raw != "" {
-		if err := json.Unmarshal([]byte(raw), &feed); err != nil {
-			return fmt.Errorf("live message feed of task %s: %w", s.Event.TaskID, err)
-		}
-	}
-	line := strings.TrimSpace(message)
-	switch {
-	case end && line != "":
-		feed = []string{line}
-	case end:
-		feed = []string{"Done"}
-	case line != "" && (len(feed) == 0 || feed[len(feed)-1] != line):
-		feed = append(feed, line)
-	}
-	text := line
-	if len(feed) > 0 {
-		text = strings.Join(feed, "\n")
-	}
-	if text == "" {
+	lower := strings.ToLower(string(body))
+	if status == http.StatusBadRequest && strings.Contains(lower, "not modified") {
 		return nil
 	}
-	link, plainLink := "", ""
-	if end {
-		if link, plainLink, err = t.taskLink(ctx, s); err != nil {
-			return err
-		}
-		if link != "" {
-			text += "\n\n" + link
-		}
-	}
-	plain := func(text string) string {
-		if link == "" {
-			return StripMarkup(text)
-		}
-		return strings.Replace(StripMarkup(text), StripMarkup(link), plainLink, 1)
-	}
-	if r := []rune(text); len(r) > telegramLimit {
-		text = "…\n" + string(r[len(r)-(telegramLimit-3):])
-	}
-	feedJSON, err := json.Marshal(feed)
-	if err != nil {
-		return err
-	}
-	outer := ctx
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	if msgID := state["message_id"]; msgID == "" {
-		payload := map[string]any{"chat_id": chatID, "text": text, "parse_mode": "MarkdownV2", "link_preview_options": NoLinkPreview()}
-		if replyTo := target["message_id"]; truthy(replyTo) {
-			payload["reply_to_message_id"] = replyTo
-			payload["allow_sending_without_reply"] = true
-		}
-		status, body, err := t.call(ctx, token, "sendMessage", payload)
-		if err == nil && status == http.StatusBadRequest && strings.Contains(strings.ToLower(string(body)), "parse") {
-			payload["text"] = plain(text)
-			delete(payload, "parse_mode")
-			status, body, err = t.call(ctx, token, "sendMessage", payload)
-		}
-		if err != nil {
-			return err
-		}
-		if err := raiseFor(status, body, reply.PermanentErrors); err != nil {
-			return err
-		}
-		var sent struct {
-			Result struct {
-				MessageID json.Number `json:"message_id"`
-			} `json:"result"`
-		}
-		if json.Unmarshal(body, &sent) == nil && sent.Result.MessageID != "" {
-			if err := t.Redis.HSet(ctx, key, "message_id", sent.Result.MessageID.String(), "feed", string(feedJSON)).Err(); err != nil {
-				return err
-			}
-			if err := t.Redis.Expire(ctx, key, telegramStateTTL).Err(); err != nil {
-				return err
-			}
-		}
-	} else {
-		id, err := strconv.ParseInt(msgID, 10, 64)
-		if err != nil {
-			return fatalf("the live message id %q is not a number", msgID)
-		}
-		payload := map[string]any{"chat_id": chatID, "message_id": id, "text": text, "parse_mode": "MarkdownV2", "link_preview_options": NoLinkPreview()}
-		status, body, err := t.call(ctx, token, "editMessageText", payload)
-		if err != nil {
-			return err
-		}
-		lower := strings.ToLower(string(body))
-		notModified := status == http.StatusBadRequest && strings.Contains(lower, "not modified")
-		if !notModified && status == http.StatusBadRequest && strings.Contains(lower, "parse") {
-			payload["text"] = plain(text)
-			delete(payload, "parse_mode")
-			if status, body, err = t.call(ctx, token, "editMessageText", payload); err != nil {
-				return err
-			}
-		}
-		if !notModified {
-			if err := raiseFor(status, body, reply.PermanentErrors); err != nil {
-				return err
-			}
-		}
-		if err := t.Redis.HSet(ctx, key, "feed", string(feedJSON)).Err(); err != nil {
+	if status == http.StatusBadRequest && strings.Contains(lower, "parse") {
+		payload["text"] = c.plain(text)
+		delete(payload, "parse_mode")
+		if status, body, err = c.t.call(ctx, c.token, "editMessageText", payload); err != nil {
 			return err
 		}
 	}
-	if end && CanonicalType(s.Event.Type) == "task.completed" {
-		if err := t.sendOutputs(outer, s, token, chatID); err != nil {
-			return err
-		}
-	}
-	if end {
-		mark, cancel := context.WithTimeout(outer, 10*time.Second)
-		defer cancel()
-		if err := t.Redis.Set(mark, telegramDonePrefix+s.Event.TaskID, endMark(s.Event.Timestamp), telegramStateTTL).Err(); err != nil {
-			return err
-		}
-		return t.Redis.Del(mark, key).Err()
-	}
-	return nil
+	return raiseFor(status, body, c.permanent)
 }
 
 // taskLink is the line that links the task's page in the webapp, as MarkdownV2 and as plain
@@ -319,66 +259,6 @@ func (t TelegramLive) Message(ctx context.Context, token string, chatID any, tex
 	return answer.Result.MessageID, cut != text, nil
 }
 
-const renewScript = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("pexpire", KEYS[1], ARGV[2]) end return 0`
-
-const unlockScript = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0`
-
-// lock serializes the sends of one task across replicas, so a retried progress update cannot
-// interleave with the end. It is renewed while held, however long the files of a turn take to
-// upload; the returned func frees it.
-func (t TelegramLive) lock(ctx context.Context, taskID string) (func(), error) {
-	key, token := telegramLockPrefix+taskID, uuid.NewString()
-	ttl := t.LockTTL
-	if ttl <= 0 {
-		ttl = telegramLockTTL
-	}
-	wait, cancel := context.WithTimeout(ctx, telegramLockWait)
-	defer cancel()
-	for {
-		ok, err := t.Redis.SetNX(wait, key, token, ttl).Result()
-		if err != nil {
-			return nil, fmt.Errorf("live message lock of task %s: %w", taskID, err)
-		}
-		if ok {
-			stop, stopped := make(chan struct{}), make(chan struct{})
-			go func() {
-				defer close(stopped)
-				ticks := t.renewals
-				if ticks == nil {
-					tick := time.NewTicker(ttl / 3)
-					defer tick.Stop()
-					ticks = tick.C
-				}
-				for {
-					select {
-					case <-stop:
-						return
-					case <-ticks:
-						renew, done := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-						_ = redis.NewScript(renewScript).Run(renew, t.Redis, []string{key}, token, ttl.Milliseconds()).Err()
-						done()
-						if t.renewed != nil {
-							t.renewed <- struct{}{}
-						}
-					}
-				}
-			}()
-			return func() {
-				close(stop)
-				<-stopped
-				free, done := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-				defer done()
-				_ = redis.NewScript(unlockScript).Run(free, t.Redis, []string{key}, token).Err()
-			}, nil
-		}
-		select {
-		case <-wait.Done():
-			return nil, fmt.Errorf("live message of task %s is busy: %w", taskID, wait.Err())
-		case <-time.After(20 * time.Millisecond):
-		}
-	}
-}
-
 func (t TelegramLive) call(ctx context.Context, token, method string, payload map[string]any) (int, []byte, error) {
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -416,25 +296,3 @@ func raiseFor(status int, body []byte, permanent []string) error {
 
 var _ Sender = TelegramLive{}
 var _ Sender = HTTPReply{}
-
-// endMark is what the end of a turn records: its time, or "1" when the event has none, which no
-// later event is after.
-func endMark(ts string) string {
-	if _, err := time.Parse(time.RFC3339Nano, ts); err != nil {
-		return "1"
-	}
-	return ts
-}
-
-// after is whether ts is a time strictly later than the recorded end; an unknown time is not.
-func after(ts, endedAt string) bool {
-	at, err := time.Parse(time.RFC3339Nano, ts)
-	if err != nil {
-		return false
-	}
-	end, err := time.Parse(time.RFC3339Nano, endedAt)
-	if err != nil {
-		return false
-	}
-	return at.After(end)
-}

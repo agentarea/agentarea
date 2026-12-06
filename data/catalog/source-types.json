@@ -182,6 +182,7 @@
           "command"
         ],
         "key": [
+          "{body:event.channel}:{body:event.ts}",
           "{body:event_id}",
           "{body:trigger_id}"
         ],
@@ -211,6 +212,75 @@
         "link_shared",
         "command"
       ],
+      "conversation": {
+        "echo": [
+          {
+            "value": "{body:event.app_id|event.bot_profile.app_id}",
+            "equals": "{body:api_app_id}"
+          },
+          {
+            "value": "{body:event.user}",
+            "equals": "{body:authorizations.0.user_id}"
+          }
+        ],
+        "ignore": [
+          {
+            "value": "{body:event.subtype}",
+            "in": [
+              "channel_join",
+              "channel_leave",
+              "channel_topic",
+              "channel_purpose",
+              "channel_name",
+              "channel_archive",
+              "channel_unarchive",
+              "group_join",
+              "group_leave",
+              "group_topic",
+              "group_purpose",
+              "group_name",
+              "group_archive",
+              "group_unarchive",
+              "message_changed",
+              "message_deleted",
+              "message_replied",
+              "pinned_item",
+              "unpinned_item",
+              "bot_add",
+              "bot_remove",
+              "ekm_access_denied",
+              "reminder_add",
+              "channel_convert_to_private",
+              "channel_convert_to_public"
+            ]
+          }
+        ],
+        "opens": [
+          {
+            "value": "{body:event.type}",
+            "equals": "app_mention"
+          },
+          {
+            "value": "{body:event.channel_type}",
+            "equals": "im"
+          },
+          {
+            "value": "{body:event.text}",
+            "contains": "<@{body:authorizations.0.user_id}>"
+          },
+          {
+            "value": "{body:command}",
+            "present": true
+          }
+        ],
+        "bot": [
+          {
+            "value": "{body:event.bot_id}",
+            "present": true
+          }
+        ],
+        "bot_turns": 3
+      },
       "reply": {
         "sender": "http",
         "target": {
@@ -240,7 +310,22 @@
           "not_in_channel",
           "account_inactive",
           "is_archived"
-        ]
+        ],
+        "live": {
+          "id": "{answer:ts}",
+          "edit": {
+            "method": "POST",
+            "url": "https://slack.com/api/chat.update",
+            "headers": {
+              "Authorization": "Bearer {credentials.bot_token}"
+            },
+            "json": {
+              "channel": "{target:channel}",
+              "ts": "{live:id}",
+              "text": "{message}"
+            }
+          }
+        }
       }
     },
     {
@@ -487,7 +572,20 @@
           "Unknown Channel",
           "Missing Access",
           "401: Unauthorized"
-        ]
+        ],
+        "live": {
+          "id": "{answer:id}",
+          "edit": {
+            "method": "PATCH",
+            "url": "https://discord.com/api/v10/channels/{target:channel_id}/messages/{live:id}",
+            "headers": {
+              "Authorization": "Bot {credentials.bot_token}"
+            },
+            "json": {
+              "content": "{message}"
+            }
+          }
+        }
       }
     },
     {

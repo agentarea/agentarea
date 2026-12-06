@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/redis/go-redis/v9"
+
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 )
@@ -76,45 +78,103 @@ func formatInMarkup(s Send) (string, error) {
 }
 
 // HTTPReply is the one generic reply sender: the catalog entry's reply request, one HTTP call.
+// An entry with a live block keeps one message per turn instead (LiveMessage under live:<task>):
+// the first event posts it with the request, every later one edits it.
 type HTTPReply struct {
 	Credentials Credentials
 	// Client calls the provider (netguard.Vendor).
 	Client *http.Client
+	// Redis holds the live messages; nil refuses an entry with a live block.
+	Redis *redis.Client
 }
+
+const liveHTTPPrefix = "live:"
 
 func (h HTTPReply) Format(s Send) (string, error) { return formatInMarkup(s) }
 
 func (h HTTPReply) Send(ctx context.Context, s Send, message string) error {
-	if message == "" {
-		return nil
-	}
 	reply, err := replyOf(s)
 	if err != nil {
 		return err
 	}
+	chat, err := h.chat(ctx, s, reply)
+	if err != nil {
+		return err
+	}
+	if reply.Live != nil {
+		return LiveMessage{Redis: h.Redis, Prefix: liveHTTPPrefix}.show(ctx, s, message, chat)
+	}
+	if message == "" {
+		return nil
+	}
+	_, err = chat.call(ctx, reply.Request, chat.fit(message), nil)
+	return err
+}
+
+func (h HTTPReply) chat(ctx context.Context, s Send, reply *domain.Reply) (*httpChat, error) {
 	kind := s.Target.Config["type"]
-	req := reply.Request
-	if req == nil {
-		return fatalf("the %q reply block has no request", kind)
+	if reply.Request == nil {
+		return nil, fatalf("the %q reply block has no request", kind)
 	}
 	creds, err := s.credentials(ctx, h.Credentials)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	m, err := MarkupNamed(reply.Markup)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	target, _ := s.Target.Config["target"].(map[string]any)
 	if target == nil {
 		target = map[string]any{}
 	}
+	return &httpChat{h: h, reply: reply, kind: kind, markup: m, creds: creds, target: target}, nil
+}
+
+// httpChat is a chat the catalog's requests reach: the reply request posts, the live block's
+// edit request edits.
+type httpChat struct {
+	h      HTTPReply
+	reply  *domain.Reply
+	kind   any
+	markup Markup
+	creds  map[string]string
+	target map[string]any
+}
+
+func (c *httpChat) fit(text string) string { return Limited(c.markup, text, c.reply.Limit) }
+
+func (c *httpChat) footer(context.Context) (string, error) { return "", nil }
+
+func (c *httpChat) finished(context.Context) error { return nil }
+
+func (c *httpChat) post(ctx context.Context, text string) (string, error) {
+	answer, err := c.call(ctx, c.reply.Request, text, nil)
+	if err != nil {
+		return "", err
+	}
+	id, ok := domain.Render(c.reply.Live.ID, domain.TemplateContext{Values: map[string]any{"answer": answer}})
+	if !ok {
+		return "", fatalf("the %q reply answer names no message id", c.kind)
+	}
+	return id, nil
+}
+
+func (c *httpChat) edit(ctx context.Context, id, text string) error {
+	_, err := c.call(ctx, c.reply.Live.Edit, text, map[string]any{"id": id})
+	return err
+}
+
+// call renders one of the catalog's requests for this message and sends it; the answer is its
+// JSON body, nil when it has none.
+func (c *httpChat) call(ctx context.Context, req *domain.Request, message string, live map[string]any) (map[string]any, error) {
+	kind := c.kind
 	tc := domain.TemplateContext{Values: map[string]any{
-		"credentials": creds, "target": target, "message": Limited(m, message, reply.Limit),
+		"credentials": c.creds, "target": c.target, "message": message, "live": live,
 	}}
 	endpoint, ok := domain.Render(req.URL, tc)
 	if !ok {
-		return fatalf("the %q reply URL cannot be filled for this task", kind)
+		return nil, fatalf("the %q reply URL cannot be filled for this task", kind)
 	}
 	headers, _ := domain.RenderValue(req.Headers, tc).(map[string]any)
 	var missing []string
@@ -125,13 +185,13 @@ func (h HTTPReply) Send(ctx context.Context, s Send, message string) error {
 	}
 	if len(missing) > 0 {
 		slices.Sort(missing)
-		return fatalf("the %q reply headers %s cannot be filled", kind, strings.Join(missing, ", "))
+		return nil, fatalf("the %q reply headers %s cannot be filled", kind, strings.Join(missing, ", "))
 	}
 	var body io.Reader
 	if rendered := domain.RenderValue(req.JSON, tc); req.JSON != nil && rendered != nil {
 		raw, err := json.Marshal(rendered)
 		if err != nil {
-			return fatalf("the %q reply body is malformed: %v", kind, err)
+			return nil, fatalf("the %q reply body is malformed: %v", kind, err)
 		}
 		body = bytes.NewReader(raw)
 	}
@@ -139,7 +199,7 @@ func (h HTTPReply) Send(ctx context.Context, s Send, message string) error {
 	defer cancel()
 	r, err := http.NewRequestWithContext(ctx, req.Method, endpoint, body)
 	if err != nil {
-		return fatalf("the %q reply request is malformed: %v", kind, err)
+		return nil, fatalf("the %q reply request is malformed: %v", kind, err)
 	}
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
@@ -148,15 +208,23 @@ func (h HTTPReply) Send(ctx context.Context, s Send, message string) error {
 		text, _ := domain.Scalar(v)
 		r.Header.Set(k, text)
 	}
-	resp, err := h.Client.Do(r)
+	resp, err := c.h.Client.Do(r)
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		return fmt.Errorf("network: %w", err)
+		return nil, fmt.Errorf("network: %w", err)
 	}
-	return RaiseForReply(resp, reply.PermanentErrors)
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
+	_ = resp.Body.Close()
+	resp.Body = io.NopCloser(bytes.NewReader(raw))
+	if err := RaiseForReply(resp, c.reply.PermanentErrors); err != nil {
+		return nil, err
+	}
+	var answer map[string]any
+	_ = json.Unmarshal(raw, &answer)
+	return answer, nil
 }
 
 // RaiseForReply is raise_for_reply: nil for a delivered reply. An answer naming one of the
