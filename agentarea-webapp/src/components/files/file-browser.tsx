@@ -234,31 +234,33 @@ export function FileBrowser({
             aria-label={t("fileTree")}
             className="h-full overflow-auto p-2"
           >
-            <div className="flex items-center justify-between gap-1 pb-1 pl-2 pr-1 pt-1">
-              <span className="text-xs text-muted-foreground">
-                {rootLabel ?? t("workspace")}
-              </span>
-              {canCreate && (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-6 w-6 text-muted-foreground"
-                        aria-label={t("newFolder")}
-                        onClick={onNewFolder}
-                      >
-                        <FolderPlus className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                      {t("newFolder")}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              )}
-            </div>
+            {(rootLabel || canCreate) && (
+              <div className="flex items-center justify-between gap-1 pb-1 pl-2 pr-1 pt-1">
+                <span className="text-xs text-muted-foreground">
+                  {rootLabel}
+                </span>
+                {canCreate && (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6 text-muted-foreground"
+                          aria-label={t("newFolder")}
+                          onClick={onNewFolder}
+                        >
+                          <FolderPlus className="h-4 w-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="right">
+                        {t("newFolder")}
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
+              </div>
+            )}
             <button
               type="button"
               onClick={() => navigate("")}
