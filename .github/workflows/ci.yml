@@ -84,6 +84,7 @@ jobs:
               - 'mcp-servers/mcp-apps-kit/**'
               - 'mcp-servers/mcp-apps-tasks/**'
               - 'mcp-servers/mcp-apps-crm/**'
+              - 'mcp-servers/mcp-apps-projects/**'
               - 'VERSION'
 
   version-check:
@@ -332,7 +333,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [tasks, crm]
+        app: [tasks, crm, projects]
     permissions:
       packages: write
       contents: read
