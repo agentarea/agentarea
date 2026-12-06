@@ -164,6 +164,9 @@ func (c *telegramChat) edit(ctx context.Context, msgID, text string) error {
 	if status == http.StatusBadRequest && strings.Contains(lower, "not modified") {
 		return nil
 	}
+	if status == http.StatusBadRequest && (strings.Contains(lower, "message to edit not found") || strings.Contains(lower, "message can't be edited")) {
+		return errLiveGone
+	}
 	if status == http.StatusBadRequest && strings.Contains(lower, "parse") {
 		payload["text"] = c.plain(text)
 		delete(payload, "parse_mode")

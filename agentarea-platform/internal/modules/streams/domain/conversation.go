@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"fmt"
+	"iter"
 	"strings"
 )
 
@@ -151,8 +152,8 @@ func EventContext(data map[string]any) TemplateContext {
 
 var _ json.Unmarshaler = (*Conversation)(nil)
 
-// History reads the earlier events of the event's session, newest first.
-type History func() ([]TemplateContext, error)
+// History yields the earlier events of the event's session, newest first, read as far as asked.
+type History iter.Seq2[TemplateContext, error]
 
 // turnRule is one link of the conversation gate: a refusal, or "" to pass the event on.
 type turnRule func(g *turnGate) (string, error)
@@ -163,19 +164,32 @@ type turnGate struct {
 	turn       Turn
 	conversing bool
 	read       History
-	history    []TemplateContext
-	loaded     bool
+	seen       []TemplateContext
+	next       func() (TemplateContext, error, bool)
+	stop       func()
+	exhausted  bool
 }
 
-func (g *turnGate) earlier() ([]TemplateContext, error) {
-	if !g.loaded {
-		h, err := g.read()
-		if err != nil {
-			return nil, err
+// earlier is the i-th event before this one, read once however many rules look at it.
+func (g *turnGate) earlier(i int) (TemplateContext, bool, error) {
+	for len(g.seen) <= i && !g.exhausted {
+		if g.next == nil {
+			g.next, g.stop = iter.Pull2(iter.Seq2[TemplateContext, error](g.read))
 		}
-		g.history, g.loaded = h, true
+		e, err, ok := g.next()
+		if !ok {
+			g.exhausted = true
+			break
+		}
+		if err != nil {
+			return TemplateContext{}, false, err
+		}
+		g.seen = append(g.seen, e)
 	}
-	return g.history, nil
+	if i < len(g.seen) {
+		return g.seen[i], true, nil
+	}
+	return TemplateContext{}, false, nil
 }
 
 // Refusal is why the event takes no turn with the agent, "" when it does. The agent's own reply
@@ -184,6 +198,11 @@ func (g *turnGate) earlier() ([]TemplateContext, error) {
 // conversation open, and a bot past the bot turns in a row the agent answers.
 func (c Conversation) Refusal(event TemplateContext, conversing bool, history History) (string, error) {
 	g := &turnGate{c: c, event: event, turn: c.Turn(event), conversing: conversing, read: history}
+	defer func() {
+		if g.stop != nil {
+			g.stop()
+		}
+	}()
 	// The conversation gate in order: the first refusal stops the event.
 	for _, rule := range []turnRule{refuseEcho, refuseNonTurn, refuseUnaddressed, refuseBotRun} {
 		if refusal, err := rule(g); refusal != "" || err != nil {
@@ -211,36 +230,40 @@ func refuseUnaddressed(g *turnGate) (string, error) {
 	if !g.conversing || g.turn != TurnFollows {
 		return "", nil
 	}
-	earlier, err := g.earlier()
-	if err != nil {
-		return "", err
-	}
-	for _, e := range earlier {
+	for i := 0; ; i++ {
+		e, ok, err := g.earlier(i)
+		if err != nil || !ok {
+			if err == nil {
+				return "it does not address the agent and no conversation is open in its session", nil
+			}
+			return "", err
+		}
 		if g.c.Turn(e) == TurnOpens {
 			return "", nil
 		}
 	}
-	return "it does not address the agent and no conversation is open in its session", nil
 }
 
 func refuseBotRun(g *turnGate) (string, error) {
 	if !g.conversing || g.c.BotTurns == 0 || !g.c.ByBot(g.event) {
 		return "", nil
 	}
-	earlier, err := g.earlier()
-	if err != nil {
-		return "", err
-	}
 	run := 1
-	for _, e := range earlier {
-		switch {
-		case g.c.Turn(e) == TurnEcho || g.c.Turn(e) == TurnIgnored:
-			continue
-		case g.c.ByBot(e):
-			run++
+	for i := 0; run <= g.c.BotTurns; i++ {
+		e, ok, err := g.earlier(i)
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			break
+		}
+		if turn := g.c.Turn(e); turn == TurnEcho || turn == TurnIgnored {
 			continue
 		}
-		break
+		if !g.c.ByBot(e) {
+			break
+		}
+		run++
 	}
 	if run > g.c.BotTurns {
 		return fmt.Sprintf("bot turn %d in a row; the agent answers %d before a person writes", run, g.c.BotTurns), nil

@@ -369,10 +369,12 @@ type Reply struct {
 }
 
 // Live is how an http reply keeps one message per turn: ID reads the posted message's id off the
-// request's answer ({answer:...}), and Edit replaces its text ({live:id}).
+// request's answer ({answer:...}), Edit replaces its text ({live:id}), and an edit refused with
+// one of Gone means the message is no more, so the turn posts a new one.
 type Live struct {
 	ID   string   `json:"id"`
 	Edit *Request `json:"edit"`
+	Gone []string `json:"gone"`
 }
 
 // UnmarshalJSON refuses extra keys and a live block without both parts.

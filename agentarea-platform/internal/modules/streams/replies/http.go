@@ -107,7 +107,7 @@ func (h HTTPReply) Send(ctx context.Context, s Send, message string) error {
 	if message == "" {
 		return nil
 	}
-	_, err = chat.call(ctx, reply.Request, chat.fit(message), nil)
+	_, err = chat.call(ctx, reply.Request, chat.fit(message), nil, nil)
 	return err
 }
 
@@ -149,7 +149,7 @@ func (c *httpChat) footer(context.Context) (string, error) { return "", nil }
 func (c *httpChat) finished(context.Context) error { return nil }
 
 func (c *httpChat) post(ctx context.Context, text string) (string, error) {
-	answer, err := c.call(ctx, c.reply.Request, text, nil)
+	answer, err := c.call(ctx, c.reply.Request, text, nil, nil)
 	if err != nil {
 		return "", err
 	}
@@ -161,13 +161,13 @@ func (c *httpChat) post(ctx context.Context, text string) (string, error) {
 }
 
 func (c *httpChat) edit(ctx context.Context, id, text string) error {
-	_, err := c.call(ctx, c.reply.Live.Edit, text, map[string]any{"id": id})
+	_, err := c.call(ctx, c.reply.Live.Edit, text, map[string]any{"id": id}, c.reply.Live.Gone)
 	return err
 }
 
 // call renders one of the catalog's requests for this message and sends it; the answer is its
-// JSON body, nil when it has none.
-func (c *httpChat) call(ctx context.Context, req *domain.Request, message string, live map[string]any) (map[string]any, error) {
+// JSON body, nil when it has none. A refusal naming one of gone is errLiveGone.
+func (c *httpChat) call(ctx context.Context, req *domain.Request, message string, live map[string]any, gone []string) (map[string]any, error) {
 	kind := c.kind
 	tc := domain.TemplateContext{Values: map[string]any{
 		"credentials": c.creds, "target": c.target, "message": message, "live": live,
@@ -219,6 +219,13 @@ func (c *httpChat) call(ctx context.Context, req *domain.Request, message string
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
 	_ = resp.Body.Close()
 	resp.Body = io.NopCloser(bytes.NewReader(raw))
+	if refused(resp, raw) {
+		for _, marker := range gone {
+			if strings.Contains(string(raw), marker) {
+				return nil, errLiveGone
+			}
+		}
+	}
 	if err := RaiseForReply(resp, c.reply.PermanentErrors); err != nil {
 		return nil, err
 	}

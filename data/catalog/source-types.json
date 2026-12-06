@@ -221,6 +221,22 @@
           {
             "value": "{body:event.user}",
             "equals": "{body:authorizations.0.user_id}"
+          },
+          {
+            "value": "{body:event.message.app_id|event.message.bot_profile.app_id}",
+            "equals": "{body:api_app_id}"
+          },
+          {
+            "value": "{body:event.message.user}",
+            "equals": "{body:authorizations.0.user_id}"
+          },
+          {
+            "value": "{body:event.previous_message.app_id|event.previous_message.bot_profile.app_id}",
+            "equals": "{body:api_app_id}"
+          },
+          {
+            "value": "{body:event.previous_message.user}",
+            "equals": "{body:authorizations.0.user_id}"
           }
         ],
         "ignore": [
@@ -324,7 +340,12 @@
               "ts": "{live:id}",
               "text": "{message}"
             }
-          }
+          },
+          "gone": [
+            "message_not_found",
+            "cant_update_message",
+            "edit_window_closed"
+          ]
         }
       }
     },
@@ -584,7 +605,10 @@
             "json": {
               "content": "{message}"
             }
-          }
+          },
+          "gone": [
+            "Unknown Message"
+          ]
         }
       }
     },

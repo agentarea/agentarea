@@ -18,12 +18,16 @@ const (
 	liveLockWait = 20 * time.Second
 )
 
+// errLiveGone is a chat's answer to an edit of a message that is no more: deleted, or past its
+// edit window.
+var errLiveGone = errors.New("the live message is gone")
+
 // liveChat is how one chat shows a live message: post it once, then edit it. The live message
 // decides what the message says; the chat only carries it.
 type liveChat interface {
 	// post sends text as a new message and answers its id.
 	post(ctx context.Context, text string) (string, error)
-	// edit replaces the text of message id.
+	// edit replaces the text of message id; errLiveGone when that message is no more.
 	edit(ctx context.Context, id, text string) error
 	// fit cuts text to what one message of the chat holds.
 	fit(text string) string
@@ -127,7 +131,21 @@ func (l LiveMessage) show(ctx context.Context, s Send, message string, chat live
 	outer := ctx
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	if id := state["message_id"]; id == "" {
+	posted := false
+	if id := state["message_id"]; id != "" {
+		err := chat.edit(ctx, id, text)
+		switch {
+		case errors.Is(err, errLiveGone):
+		case err != nil:
+			return err
+		default:
+			posted = true
+			if err := l.Redis.HSet(ctx, key, "feed", string(feedJSON)).Err(); err != nil {
+				return err
+			}
+		}
+	}
+	if !posted {
 		id, err := chat.post(ctx, text)
 		if err != nil {
 			return err
@@ -139,13 +157,6 @@ func (l LiveMessage) show(ctx context.Context, s Send, message string, chat live
 			if err := l.Redis.Expire(ctx, key, liveStateTTL).Err(); err != nil {
 				return err
 			}
-		}
-	} else {
-		if err := chat.edit(ctx, id, text); err != nil {
-			return err
-		}
-		if err := l.Redis.HSet(ctx, key, "feed", string(feedJSON)).Err(); err != nil {
-			return err
 		}
 	}
 	if !end {

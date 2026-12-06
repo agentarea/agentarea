@@ -44,7 +44,7 @@ func renderBlock(f Flavour, b Block, depth int) string {
 	case Paragraph:
 		return renderInlines(f, v.Inlines)
 	case Heading:
-		return f.Heading(v.Level, renderInlines(f, v.Inlines))
+		return f.Heading(v.Level, renderInlines(f, unbold(v.Inlines)))
 	case CodeBlock:
 		return f.Pre(v.Lang, v.Code)
 	case RuleBlock:
@@ -259,3 +259,23 @@ func (plainFlavour) Item(depth int, ordered bool, n int) string {
 func (plainFlavour) Quote(line string) string { return "> " + line }
 func (plainFlavour) Rule() string             { return "───" }
 func (plainFlavour) Backslashed() bool        { return false }
+
+// unbold drops the bold inside a heading, which every chat already shows bold or as a heading.
+func unbold(in []Inline) []Inline {
+	out := make([]Inline, 0, len(in))
+	for _, x := range in {
+		switch v := x.(type) {
+		case Strong:
+			out = append(out, unbold(v)...)
+		case Emphasis:
+			out = append(out, Emphasis(unbold(v)))
+		case Strike:
+			out = append(out, Strike(unbold(v)))
+		case Link:
+			out = append(out, Link{Inlines: unbold(v.Inlines), URL: v.URL})
+		default:
+			out = append(out, x)
+		}
+	}
+	return out
+}

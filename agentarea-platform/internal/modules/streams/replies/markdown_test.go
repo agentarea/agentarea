@@ -108,3 +108,20 @@ func TestATableBecomesAMonospaceBlockAChatCanShow(t *testing.T) {
 		t.Fatalf("table = %q", got)
 	}
 }
+
+func TestABoldHeadingIsBoldOnce(t *testing.T) {
+	for _, c := range []struct{ flavour, want string }{
+		{"slack", "*Title and more*"},
+		{"telegram", "*Title and more*"},
+		{"discord", "## Title and more"},
+		{"plain", "Title and more"},
+	} {
+		m, err := replies.MarkupNamed(c.flavour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := replies.RenderMarkdown(m, "## **Title** and more"); got != c.want {
+			t.Errorf("%s: %q want %q", c.flavour, got, c.want)
+		}
+	}
+}

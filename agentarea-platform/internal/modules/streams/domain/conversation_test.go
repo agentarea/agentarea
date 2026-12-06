@@ -93,6 +93,16 @@ func TestTheShippedSlackEntryHoldsAConversation(t *testing.T) {
 	if e.Conversation == nil || len(e.Conversation.Echo) == 0 || len(e.Conversation.Opens) == 0 || e.Conversation.BotTurns == 0 {
 		t.Fatalf("slack conversation = %+v", e.Conversation)
 	}
+	// Editing its live message makes Slack send message_changed with the app under event.message.
+	for _, ev := range []map[string]any{
+		{"type": "message", "subtype": "message_changed", "message": map[string]any{"app_id": "A1", "bot_id": "B1", "text": "edited"}},
+		{"type": "message", "subtype": "message_changed", "message": map[string]any{"user": "UBOT", "text": "edited"}},
+		{"type": "message", "subtype": "message_deleted", "previous_message": map[string]any{"app_id": "A1", "text": "gone"}},
+	} {
+		if got := e.Conversation.Turn(slackTurn(ev)); got != TurnEcho {
+			t.Errorf("its own edit %v: turn = %v", ev, got)
+		}
+	}
 }
 
 func slackTurn(event map[string]any) TemplateContext { return TemplateContext{Body: slackBody(event)} }
@@ -130,9 +140,13 @@ func TestTheConversationGateLetsThroughOnlyTurnsTheAgentShouldAnswer(t *testing.
 		{"a join does not reset them", otherBot, true, []TemplateContext{join, otherBot, otherBot, otherBot, mention}, true},
 	} {
 		loaded := false
-		got, err := c.Refusal(tc.event, tc.conversing, func() ([]TemplateContext, error) {
+		got, err := c.Refusal(tc.event, tc.conversing, func(yield func(TemplateContext, error) bool) {
 			loaded = true
-			return tc.history, nil
+			for _, e := range tc.history {
+				if !yield(e, nil) {
+					return
+				}
+			}
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -143,5 +157,33 @@ func TestTheConversationGateLetsThroughOnlyTurnsTheAgentShouldAnswer(t *testing.
 		if tc.history == nil && loaded && !tc.refused {
 			t.Errorf("%s: read the session for nothing", tc.name)
 		}
+	}
+}
+
+func TestTheGateReadsAsFarBackAsTheOpener(t *testing.T) {
+	var c Conversation
+	if err := json.Unmarshal([]byte(slackConversation), &c); err != nil {
+		t.Fatal(err)
+	}
+	person := slackTurn(map[string]any{"type": "message", "user": "U1", "text": "and then?"})
+	mention := slackTurn(map[string]any{"type": "app_mention", "user": "U1", "text": "<@UBOT> hi"})
+	read := 0
+	got, err := c.Refusal(person, true, func(yield func(TemplateContext, error) bool) {
+		for i := range 500 {
+			e := person
+			if i == 499 {
+				e = mention
+			}
+			read++
+			if !yield(e, nil) {
+				return
+			}
+		}
+	})
+	if err != nil || got != "" {
+		t.Fatalf("a follow-up 500 events after its opener: %q %v", got, err)
+	}
+	if read != 500 {
+		t.Fatalf("read %d events", read)
 	}
 }

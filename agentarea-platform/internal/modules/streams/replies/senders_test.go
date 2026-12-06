@@ -812,3 +812,46 @@ func TestAChatWithLiveRepliesEditsOneMessageThroughATurn(t *testing.T) {
 		t.Fatalf("answer edit = %+v", got[2].body)
 	}
 }
+
+func TestALiveMessageSomeoneDeletedIsPostedAgain(t *testing.T) {
+	var mu sync.Mutex
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		paths = append(paths, r.URL.Path)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/chat.update" {
+			_, _ = io.WriteString(w, `{"ok":false,"error":"message_not_found"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"ok":true,"ts":"222.333"}`)
+	}))
+	defer srv.Close()
+	reply := &domain.Reply{Sender: "http", Markup: "slack",
+		Request: &domain.Request{Method: "POST", URL: srv.URL + "/chat.postMessage", JSON: map[string]any{"text": "{message}"}},
+		Live: &domain.Live{ID: "{answer:ts}", Gone: []string{"message_not_found"},
+			Edit: &domain.Request{Method: "POST", URL: srv.URL + "/chat.update", JSON: map[string]any{"ts": "{live:id}", "text": "{message}"}}},
+	}
+	rdb := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
+	h := replies.HTTPReply{Credentials: creds(map[string]string{}), Client: srv.Client(), Redis: rdb}
+	for i, kind := range []string{"task.started", "task.completed"} {
+		s := replies.Send{
+			Event: replies.Event{Type: kind, TaskID: "task-2", Timestamp: "2026-12-07T10:00:0" + string(rune('0'+i)) + "Z",
+				Data: map[string]any{"result": "the answer"}},
+			Target: replies.Target{Key: replies.AddressTarget, Presentation: replies.Concise, Config: map[string]any{
+				"type": "slack", "credential_type": "slack", "credential_key": "k1", "target": map[string]any{}}},
+			Reply: reply,
+		}
+		msg, err := h.Format(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := h.Send(context.Background(), s, msg); err != nil {
+			t.Fatalf("%s: %v", kind, err)
+		}
+	}
+	if strings.Join(paths, " ") != "/chat.postMessage /chat.update /chat.postMessage" {
+		t.Fatalf("calls = %v", paths)
+	}
+}
