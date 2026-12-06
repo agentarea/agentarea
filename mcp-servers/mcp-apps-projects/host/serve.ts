@@ -50,6 +50,7 @@ function cspHeader(csp?: McpUiResourceCsp): string {
   ].join("; ");
 }
 
+const SANDBOX_HTML = await Bun.file(path.join(DIST, "sandbox.html")).text();
 const sandbox = express();
 sandbox.get("/sandbox.html", (req, res) => {
   let csp: McpUiResourceCsp | undefined;
@@ -63,7 +64,7 @@ sandbox.get("/sandbox.html", (req, res) => {
   }
   res.setHeader("Content-Security-Policy", cspHeader(csp));
   res.setHeader("Cache-Control", "no-store");
-  res.sendFile(path.join(DIST, "sandbox.html"));
+  res.type("html").send(SANDBOX_HTML);
 });
 sandbox.use((_req, res) => {
   res.status(404).send("Only sandbox.html is served on this origin");
