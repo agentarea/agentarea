@@ -317,7 +317,7 @@ func (r *agentRun) compact(ctx workflow.Context, force bool) (bool, error) {
 		Model: r.cfg.Model, Policy: r.cfg.Policy, Counters: r.counters(),
 	}
 	var res CompactMessagesResult
-	if err := r.modelActivity(ctx, api.ActivityCompactMessages, req, &res); err != nil {
+	if err := r.modelThroughUsageLimit(ctx, api.ActivityCompactMessages, req, &res); err != nil {
 		return false, err
 	}
 	if res.OriginalMessageCount == 0 {
@@ -405,7 +405,7 @@ func (r *agentRun) callLLM(ctx workflow.Context) (llmReply, error) {
 		ReasoningEffort: effort, ReasoningMaxTokens: maxTokens, StreamText: true, Policy: r.cfg.Policy, Counters: r.counters(),
 	}
 	var res LLMCallResult
-	if err := r.modelActivity(ctx, api.ActivityCallLLM, req, &res); err != nil {
+	if err := r.modelThroughUsageLimit(ctx, api.ActivityCallLLM, req, &res); err != nil {
 		return llmReply{}, r.reportLLMFailure(ctx, err)
 	}
 	if res.Currency != "" {

@@ -260,7 +260,7 @@ func (m Model) send(ctx context.Context, url string, payload any) (*idleBody, in
 	if resp.StatusCode >= 400 {
 		raw, _ := io.ReadAll(io.LimitReader(body, errorBodyLimit))
 		_ = body.Close()
-		return nil, 0, &ProviderHTTPError{StatusCode: resp.StatusCode, ProviderMessage: errorBodyMessage(raw)}
+		return nil, 0, &ProviderHTTPError{StatusCode: resp.StatusCode, ProviderMessage: errorBodyMessage(raw), ResetsAt: bodyUsageLimitResetsAt(raw)}
 	}
 	return body, resp.StatusCode, nil
 }

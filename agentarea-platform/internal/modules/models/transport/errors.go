@@ -20,6 +20,9 @@ const EndpointRefused = "the endpoint URL points to an address this deployment d
 type ProviderHTTPError struct {
 	StatusCode      int
 	ProviderMessage string
+	// ResetsAt is when the account's usage limit lifts, Unix seconds, on a
+	// usage_limit_reached answer (a ChatGPT plan's limit); zero otherwise.
+	ResetsAt int64
 }
 
 // HTTPStatus is the status the provider answered.
@@ -119,6 +122,32 @@ func errorBodyMessage(body []byte) string {
 		}
 	}
 	return truncate(text, 500)
+}
+
+// usageLimitResetsAt is the resets_at of a usage_limit_reached error, zero for any other.
+func usageLimitResetsAt(e map[string]any) int64 {
+	if e["type"] != "usage_limit_reached" {
+		return 0
+	}
+	switch v := e["resets_at"].(type) {
+	case float64:
+		return int64(v)
+	case json.Number:
+		n, _ := v.Int64()
+		return n
+	}
+	return 0
+}
+
+// bodyUsageLimitResetsAt reads usageLimitResetsAt from an error body.
+func bodyUsageLimitResetsAt(body []byte) int64 {
+	var parsed struct {
+		Error map[string]any `json:"error"`
+	}
+	if json.Unmarshal(body, &parsed) != nil {
+		return 0
+	}
+	return usageLimitResetsAt(parsed.Error)
 }
 
 // truncate keeps the first n characters (Python slices code points).
