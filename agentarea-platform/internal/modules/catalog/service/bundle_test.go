@@ -250,11 +250,12 @@ func (f *fakeBundleAgents) DeleteSkill(_ context.Context, _ authn.Caller, id str
 }
 
 type fakeBundleTriggers struct {
-	log      *deployLog
-	triggers map[string]catalogapi.BundleTrigger
-	n        int
-	cronErr  error
-	updates  []catalogapi.BundleTriggerUpdate
+	log       *deployLog
+	triggers  map[string]catalogapi.BundleTrigger
+	n         int
+	cronErr   error
+	updates   []catalogapi.BundleTriggerUpdate
+	schedules []catalogapi.BundleSchedule
 }
 
 func (f *fakeBundleTriggers) Trigger(_ context.Context, id string) (catalogapi.BundleTrigger, bool, error) {
@@ -276,6 +277,7 @@ func (f *fakeBundleTriggers) CreateSchedule(_ context.Context, n catalogapi.Bund
 		return "", f.cronErr
 	}
 	f.n++
+	f.schedules = append(f.schedules, n)
 	id := fmt.Sprintf("trigger-%d", f.n)
 	f.triggers[id] = catalogapi.BundleTrigger{ID: id, Name: n.Name, AgentID: n.AgentID, Active: n.Enabled, StreamID: n.StreamID}
 	if n.TaskDefinitionID != nil {

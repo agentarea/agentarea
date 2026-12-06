@@ -1189,9 +1189,6 @@ type BundleStream struct {
 
 // BundleStreamForward A forward copying a bundle stream's events into other streams.
 type BundleStreamForward struct {
-	// Condition Condition an event must meet to be copied, as a trigger's conditions; an LLM condition's model_id may be a ${setup.<key>} reference.
-	Condition *map[string]interface{} `json:"condition,omitempty"`
-
 	// Filter EventFilter of the events it copies.
 	Filter *map[string]interface{} `json:"filter,omitempty"`
 
@@ -1280,6 +1277,9 @@ type BundleToolsetModel struct {
 
 // BundleTriggerOn The stream an automation runs on and the events it takes.
 type BundleTriggerOn struct {
+	// Conditions The trigger's conditions an event must meet (rule, llm or combined); strings may hold ${setup.<key>}, and an LLM condition's model_id may name a chat or decision model instance by name.
+	Conditions *map[string]interface{} `json:"conditions,omitempty"`
+
 	// Filter EventFilter: kinds and fields; empty takes every event.
 	Filter *map[string]interface{} `json:"filter,omitempty"`
 

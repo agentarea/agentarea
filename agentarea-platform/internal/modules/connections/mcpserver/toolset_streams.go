@@ -197,12 +197,11 @@ func streamTools(s streamsapi.PlatformStreams) map[string]toolDef {
 				StreamID    string         `json:"stream_id"`
 				Outputs     []string       `json:"output_stream_ids"`
 				EventFilter map[string]any `json:"event_filter"`
-				Condition   map[string]any `json:"condition"`
 			}](args)
 			if err != nil {
 				return nil, err
 			}
-			return s.CreateForward(ctx, c, in.StreamID, in.Outputs, in.EventFilter, in.Condition)
+			return s.CreateForward(ctx, c, in.StreamID, in.Outputs, in.EventFilter)
 		}},
 		"replay_event": {title: "Replay a stream event", effect: effectWrite, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {

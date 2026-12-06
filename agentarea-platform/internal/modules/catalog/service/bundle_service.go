@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -444,16 +446,16 @@ func containsString(l []string, s string) bool {
 	return false
 }
 
-// automationSchedule is the trigger a creates: on its cron, or on streamID;
-// running taskID when a runs a saved task.
-func automationSchedule(b *Bundle, a BundleAutomation, agentID, streamID string, taskID *string) catalogapi.BundleSchedule {
+// automationSchedule is the trigger a creates: on its cron, or on streamID
+// meeting conditions; running taskID when a runs a saved task.
+func automationSchedule(b *Bundle, a BundleAutomation, agentID, streamID string, taskID *string, conditions map[string]any) catalogapi.BundleSchedule {
 	out := catalogapi.BundleSchedule{Name: triggerName(b, a.Key), Description: automationDescription(a), AgentID: agentID, Text: a.Prompt,
 		Enabled: a.Enabled}
 	if taskID != nil {
 		out.TaskDefinitionID, out.Parameters, out.Text = taskID, plainObject(a.Parameters), ""
 	}
 	if a.On != nil {
-		out.StreamID, out.Filter = &streamID, plainObject(a.On.Filter)
+		out.StreamID, out.Filter, out.Conditions = &streamID, plainObject(a.On.Filter), conditions
 		return out
 	}
 	out.Cron, out.Timezone = a.Cron, a.Timezone
@@ -467,12 +469,102 @@ func automationDescription(a BundleAutomation) string {
 	return fmt.Sprintf("Runs %s (%s)", a.Cron, a.Timezone)
 }
 
-func (w *workspace) automationProblem(ctx context.Context, b *Bundle, a BundleAutomation) (string, error) {
+func (w *workspace) automationProblem(ctx context.Context, b *Bundle, a BundleAutomation, values wirejson.Object) (string, error) {
 	var task *string
 	if a.Task != nil {
 		task = strp(placeholderSubjectID)
 	}
-	return w.b.d.Triggers.ScheduleProblem(ctx, automationSchedule(b, a, placeholderSubjectID, placeholderSubjectID, task))
+	conditions, problem, err := w.automationConditions(ctx, a, values)
+	if err != nil || problem != "" {
+		return problem, err
+	}
+	if len(setupRefsIn(conditions)) > 0 {
+		conditions = nil
+	}
+	return w.b.d.Triggers.ScheduleProblem(ctx, automationSchedule(b, a, placeholderSubjectID, placeholderSubjectID, task, conditions))
+}
+
+// automationConditions are the conditions of a's trigger: its on.conditions with setup
+// placeholders resolved and each model_id that names a model instance turned into the
+// instance's id; nil when it has none. A model_id whose setup value is missing stays as written.
+func (w *workspace) automationConditions(ctx context.Context, a BundleAutomation, values wirejson.Object) (map[string]any, string, error) {
+	if a.On == nil || len(a.On.Conditions) == 0 {
+		return nil, "", nil
+	}
+	conditions, _ := resolvedJSON(plainJSON(a.On.Conditions), values).(map[string]any)
+	problem, err := w.conditionModels(ctx, conditions)
+	return conditions, problem, err
+}
+
+// conditionModels replaces, in place, each model_id under v that is not an id with the id of
+// the chat or decision model instance it names.
+func (w *workspace) conditionModels(ctx context.Context, v any) (string, error) {
+	switch x := v.(type) {
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(x)) {
+			if ref, ok := x[k].(string); ok && k == "model_id" {
+				if len(setupRefsOf(ref)) > 0 {
+					continue
+				}
+				id, problem, err := w.modelID(ctx, "conditions model_id", []string{modelsapi.KindChat, modelsapi.KindDecision}, ref)
+				if err != nil || problem != "" {
+					return problem, err
+				}
+				x[k] = id
+				continue
+			}
+			if problem, err := w.conditionModels(ctx, x[k]); err != nil || problem != "" {
+				return problem, err
+			}
+		}
+	case []any:
+		for _, e := range x {
+			if problem, err := w.conditionModels(ctx, e); err != nil || problem != "" {
+				return problem, err
+			}
+		}
+	}
+	return "", nil
+}
+
+// resolvedJSON is v with ${setup.<key>} substituted in every string.
+func resolvedJSON(v any, values wirejson.Object) any {
+	switch x := v.(type) {
+	case string:
+		return resolvePlaceholders(x, values)
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, e := range x {
+			out[k] = resolvedJSON(e, values)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = resolvedJSON(e, values)
+		}
+		return out
+	}
+	return v
+}
+
+// setupRefsIn are the setup keys the strings under v reference.
+func setupRefsIn(v any) []string {
+	var out []string
+	switch x := v.(type) {
+	case string:
+		out = setupRefsOf(x)
+	case map[string]any:
+		for _, e := range x {
+			out = append(out, setupRefsIn(e)...)
+		}
+	case []any:
+		for _, e := range x {
+			out = append(out, setupRefsIn(e)...)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 func editResourceType(kind EntityKind) string {

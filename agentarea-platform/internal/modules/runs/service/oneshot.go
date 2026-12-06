@@ -22,8 +22,8 @@ func (s *Service) oneShotPrincipal(ws scope.Workspace, who api.ModelCallFor) (Pr
 	if s.d.Describer == nil {
 		return Principal{}, errors.New("model calls outside a run are not wired")
 	}
-	if who.UserID == "" {
-		return Principal{}, fmt.Errorf("a model call outside a run needs the user it is made for (agent %q)", who.AgentID)
+	if who.AgentID == "" || who.UserID == "" {
+		return Principal{}, fmt.Errorf("a model call outside a run needs its user and agent (user %q, agent %q)", who.UserID, who.AgentID)
 	}
 	return Principal{WorkspaceID: ws.ID(), UserID: who.UserID, AgentID: who.AgentID}, nil
 }

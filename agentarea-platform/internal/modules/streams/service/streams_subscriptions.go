@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/google/uuid"
 
@@ -88,21 +87,11 @@ func canonicalOutputs(ids []string) ([]string, error) {
 	return out, nil
 }
 
-// CreateForward is create_forward: the caller edits every output; every matching event that meets
-// the condition, when there is one, is copied.
-func (s *Service) CreateForward(ctx context.Context, streamID string, outputs []string, filter domain.EventFilter,
-	condition map[string]any) (domain.Subscription, error) {
+// CreateForward is create_forward: the caller edits every output; every matching event is copied.
+func (s *Service) CreateForward(ctx context.Context, streamID string, outputs []string, filter domain.EventFilter) (domain.Subscription, error) {
 	c, err := callerOf(ctx)
 	if err != nil {
 		return domain.Subscription{}, err
-	}
-	if len(condition) > 0 {
-		if errs := domain.ConditionSyntaxErrors(condition); len(errs) > 0 {
-			return domain.Subscription{}, domain.Invalid("condition: " + strings.Join(errs, "; "))
-		}
-		if err := s.checkConditionModels(ctx, c.Workspace, condition); err != nil {
-			return domain.Subscription{}, err
-		}
 	}
 	if outputs, err = canonicalOutputs(outputs); err != nil {
 		return domain.Subscription{}, err
@@ -116,11 +105,11 @@ func (s *Service) CreateForward(ctx context.Context, streamID string, outputs []
 	if slices.Contains(outputs, streamID) {
 		return domain.Subscription{}, domain.Fail(domain.ErrForwardLoop, "A forward may not write into its own input stream")
 	}
-	return s.addWriter(ctx, c, streamID, outputs, filter, domain.SubForward, nil, condition, "forward")
+	return s.addWriter(ctx, c, streamID, outputs, filter, domain.SubForward, nil, "forward")
 }
 
 func (s *Service) addWriter(ctx context.Context, c authn.Caller, streamID string, outputs []string, filter domain.EventFilter,
-	kind string, code *string, condition map[string]any, writer string) (domain.Subscription, error) {
+	kind string, code *string, writer string) (domain.Subscription, error) {
 	var out domain.Subscription
 	err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
 		outs, err := s.writableOutputs(ctx, sess, streamID, outputs, writer)
@@ -129,7 +118,7 @@ func (s *Service) addWriter(ctx context.Context, c authn.Caller, streamID string
 		}
 		out, err = s.ss.InsertSubscription(ctx, sess, domain.Subscription{
 			ID: uuid.NewString(), StreamID: streamID, Kind: kind, Filter: filter.Dump(), OutputStreamIDs: outs,
-			Status: domain.SubActive, Code: code, Condition: condition, CreatedBy: c.UserID,
+			Status: domain.SubActive, Code: code, CreatedBy: c.UserID,
 		}, s.now())
 		if err != nil {
 			return err
@@ -250,7 +239,7 @@ func (s *Service) CreateProcessor(ctx context.Context, streamID string, outputs 
 	if err := domain.CheckProcessorCode(code); err != nil {
 		return domain.Subscription{}, err
 	}
-	return s.addWriter(ctx, c, streamID, outputs, filter, domain.SubProcessor, &code, nil, "write")
+	return s.addWriter(ctx, c, streamID, outputs, filter, domain.SubProcessor, &code, "write")
 }
 
 // ProcessorPatch is a ProcessorUpdate: nil keeps a field.

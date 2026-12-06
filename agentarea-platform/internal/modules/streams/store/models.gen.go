@@ -84,7 +84,6 @@ type StreamSubscription struct {
 	FailedSince     pgtype.Timestamptz
 	Code            pgtype.Text
 	TaskID          uuid.NullUUID
-	Condition       []byte
 }
 
 type Trigger struct {

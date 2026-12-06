@@ -532,7 +532,6 @@ export const zBundleSkill = z.object({
  * A forward copying a bundle stream's events into other streams.
  */
 export const zBundleStreamForward = z.object({
-  condition: z.record(z.string(), z.unknown()).optional(),
   filter: z.record(z.string(), z.unknown()).optional(),
   outputs: z.array(z.string()),
 });
@@ -641,6 +640,7 @@ export const zBundleAgent = z.object({
  * The stream an automation runs on and the events it takes.
  */
 export const zBundleTriggerOn = z.object({
+  conditions: z.record(z.string(), z.unknown()).optional(),
   filter: z.record(z.string(), z.unknown()).optional(),
   stream: z.string().min(1),
 });
@@ -1318,7 +1318,6 @@ export const zFeedFacetsResponse = z.object({
  * ForwardCreate
  */
 export const zForwardCreate = z.object({
-  condition: z.record(z.string(), z.unknown()).optional(),
   event_filter: zEventFilter.optional(),
   output_stream_ids: z.array(z.uuid()).min(1),
 });
@@ -4116,7 +4115,6 @@ export const zRelationshipWriteRequest = z.object({
  */
 export const zSubscriptionResponse = z.object({
   code: z.string().nullish(),
-  condition: z.record(z.string(), z.unknown()).nullish(),
   created_at: z.iso.datetime(),
   filter: z.record(z.string(), z.unknown()),
   id: z.uuid(),

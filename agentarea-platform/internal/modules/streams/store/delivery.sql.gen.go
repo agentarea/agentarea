@@ -13,7 +13,7 @@ import (
 )
 
 const activeExternalSubscription = `-- name: ActiveExternalSubscription :one
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition FROM stream_subscriptions
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id FROM stream_subscriptions
 WHERE workspace_id = $1 AND id = $2 AND kind = 'external' AND status = 'active'
     AND (expires_at IS NULL OR expires_at > now())
 `
@@ -50,7 +50,6 @@ func (q *Queries) ActiveExternalSubscription(ctx context.Context, arg ActiveExte
 		&i.FailedSince,
 		&i.Code,
 		&i.TaskID,
-		&i.Condition,
 	)
 	return i, err
 }
@@ -73,7 +72,7 @@ func (q *Queries) DeleteExternalSubscription(ctx context.Context, arg DeleteExte
 }
 
 const expiredExternalSubscriptions = `-- name: ExpiredExternalSubscriptions :many
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition FROM stream_subscriptions WHERE kind = 'external' AND expires_at <= now()
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id FROM stream_subscriptions WHERE kind = 'external' AND expires_at <= now()
 `
 
 // Expired subscribers are reclaimed in every workspace by one sweeper.
@@ -110,7 +109,6 @@ func (q *Queries) ExpiredExternalSubscriptions(ctx context.Context) ([]StreamSub
 			&i.FailedSince,
 			&i.Code,
 			&i.TaskID,
-			&i.Condition,
 		); err != nil {
 			return nil, err
 		}

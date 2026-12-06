@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strings"
 
 	"github.com/google/uuid"
 
@@ -101,11 +100,6 @@ func (b BundleStreams) StreamProblem(ctx context.Context, spec catalogapi.Bundle
 				return refusalText(err)
 			}
 		}
-		if len(w.Condition) > 0 {
-			if errs := domain.ConditionSyntaxErrors(w.Condition); len(errs) > 0 {
-				return "forward condition: " + strings.Join(errs, "; "), nil
-			}
-		}
 	}
 	return "", nil
 }
@@ -175,7 +169,7 @@ func (b BundleStreams) addWriter(ctx context.Context, streamID string, w catalog
 	if w.Code != nil {
 		_, err = b.S.CreateProcessor(ctx, streamID, w.Outputs, *w.Code, filter)
 	} else {
-		_, err = b.S.CreateForward(ctx, streamID, w.Outputs, filter, w.Condition)
+		_, err = b.S.CreateForward(ctx, streamID, w.Outputs, filter)
 	}
 	return bundleRefusal(err)
 }
@@ -239,8 +233,7 @@ func sameWriter(sub domain.Subscription, w catalogapi.BundleStreamWriter, filter
 	if err != nil {
 		return false
 	}
-	return slices.Equal(slices.Compact(outputs), sub.OutputStreamIDs) && sameJSON(sub.Filter, filter.Dump()) &&
-		sameJSON(sub.Condition, nonEmpty(w.Condition))
+	return slices.Equal(slices.Compact(outputs), sub.OutputStreamIDs) && sameJSON(sub.Filter, filter.Dump())
 }
 
 func (b BundleStreams) UpdateStream(ctx context.Context, id string, spec catalogapi.BundleStreamSpec) error {
@@ -431,11 +424,4 @@ func (b BundleStreams) updateWriters(ctx context.Context, id string, want []cata
 		}
 	}
 	return nil
-}
-
-func nonEmpty(m map[string]any) map[string]any {
-	if len(m) == 0 {
-		return nil
-	}
-	return m
 }

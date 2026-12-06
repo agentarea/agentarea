@@ -64,7 +64,6 @@ type subscriptionJSON struct {
 	OutputStreamIDs []string       `json:"output_stream_ids"`
 	Status          string         `json:"status"`
 	Code            *string        `json:"code"`
-	Condition       map[string]any `json:"condition"`
 	CreatedAt       time.Time      `json:"created_at"`
 }
 
@@ -78,7 +77,7 @@ func subscriptionOut(s domain.Subscription) subscriptionJSON {
 		outs = []string{}
 	}
 	return subscriptionJSON{ID: s.ID, Kind: s.Kind, TriggerID: s.TriggerID, Filter: f, OutputStreamIDs: outs,
-		Status: s.Status, Code: s.Code, Condition: s.Condition, CreatedAt: s.CreatedAt.UTC()}
+		Status: s.Status, Code: s.Code, CreatedAt: s.CreatedAt.UTC()}
 }
 
 type outcomeJSON struct {
@@ -390,11 +389,7 @@ func (s *Server) CreateForwardV1StreamsStreamIdForwardsPost(ctx context.Context,
 	if len(req.Body.OutputStreamIds) == 0 {
 		return nil, httpx.Validation(listTooShort("output_stream_ids"))
 	}
-	var condition map[string]any
-	if req.Body.Condition != nil {
-		condition = *req.Body.Condition
-	}
-	sub, err := s.svc.CreateForward(ctx, id, uuidStrings(req.Body.OutputStreamIds), eventFilter(req.Body.EventFilter), condition)
+	sub, err := s.svc.CreateForward(ctx, id, uuidStrings(req.Body.OutputStreamIds), eventFilter(req.Body.EventFilter))
 	if err != nil {
 		return nil, err
 	}

@@ -49,7 +49,7 @@ func (q *Queries) DeleteSubscription(ctx context.Context, arg DeleteSubscription
 }
 
 const externalSubscriptionsOnStream = `-- name: ExternalSubscriptionsOnStream :many
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition FROM stream_subscriptions
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id FROM stream_subscriptions
 WHERE workspace_id = $1 AND stream_id = $2 AND kind = 'external'
 `
 
@@ -91,7 +91,6 @@ func (q *Queries) ExternalSubscriptionsOnStream(ctx context.Context, arg Externa
 			&i.FailedSince,
 			&i.Code,
 			&i.TaskID,
-			&i.Condition,
 		); err != nil {
 			return nil, err
 		}
@@ -104,7 +103,7 @@ func (q *Queries) ExternalSubscriptionsOnStream(ctx context.Context, arg Externa
 }
 
 const getActiveSubscription = `-- name: GetActiveSubscription :one
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition FROM stream_subscriptions
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id FROM stream_subscriptions
 WHERE workspace_id = $1 AND id = $2 AND status = 'active'
   AND (expires_at IS NULL OR expires_at > now())
 `
@@ -141,13 +140,12 @@ func (q *Queries) GetActiveSubscription(ctx context.Context, arg GetActiveSubscr
 		&i.FailedSince,
 		&i.Code,
 		&i.TaskID,
-		&i.Condition,
 	)
 	return i, err
 }
 
 const getSubscriptionInStream = `-- name: GetSubscriptionInStream :one
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition FROM stream_subscriptions WHERE workspace_id = $1 AND stream_id = $2 AND id = $3
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id FROM stream_subscriptions WHERE workspace_id = $1 AND stream_id = $2 AND id = $3
 `
 
 type GetSubscriptionInStreamParams struct {
@@ -183,17 +181,16 @@ func (q *Queries) GetSubscriptionInStream(ctx context.Context, arg GetSubscripti
 		&i.FailedSince,
 		&i.Code,
 		&i.TaskID,
-		&i.Condition,
 	)
 	return i, err
 }
 
 const insertSubscription = `-- name: InsertSubscription :one
 INSERT INTO stream_subscriptions (id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id,
-    filter, output_stream_ids, status, started_at, code, task_id, condition)
+    filter, output_stream_ids, status, started_at, code, task_id)
 VALUES ($1, $2, $3, $4, $4, $5, $6, $7,
-    $8, $9, $10, $11, $12, $13, $14)
-RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition
+    $8, $9, $10, $11, $12, $13)
+RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id
 `
 
 type InsertSubscriptionParams struct {
@@ -210,7 +207,6 @@ type InsertSubscriptionParams struct {
 	StartedAt       pgtype.Timestamptz
 	Code            pgtype.Text
 	TaskID          uuid.NullUUID
-	Condition       []byte
 }
 
 func (q *Queries) InsertSubscription(ctx context.Context, arg InsertSubscriptionParams) (StreamSubscription, error) {
@@ -228,7 +224,6 @@ func (q *Queries) InsertSubscription(ctx context.Context, arg InsertSubscription
 		arg.StartedAt,
 		arg.Code,
 		arg.TaskID,
-		arg.Condition,
 	)
 	var i StreamSubscription
 	err := row.Scan(
@@ -255,13 +250,12 @@ func (q *Queries) InsertSubscription(ctx context.Context, arg InsertSubscription
 		&i.FailedSince,
 		&i.Code,
 		&i.TaskID,
-		&i.Condition,
 	)
 	return i, err
 }
 
 const listStreamSubscriptionsAnyWorkspace = `-- name: ListStreamSubscriptionsAnyWorkspace :many
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition FROM stream_subscriptions WHERE stream_id = $1 ORDER BY created_at, id
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id FROM stream_subscriptions WHERE stream_id = $1 ORDER BY created_at, id
 `
 
 func (q *Queries) ListStreamSubscriptionsAnyWorkspace(ctx context.Context, streamID uuid.UUID) ([]StreamSubscription, error) {
@@ -297,7 +291,6 @@ func (q *Queries) ListStreamSubscriptionsAnyWorkspace(ctx context.Context, strea
 			&i.FailedSince,
 			&i.Code,
 			&i.TaskID,
-			&i.Condition,
 		); err != nil {
 			return nil, err
 		}
@@ -310,7 +303,7 @@ func (q *Queries) ListStreamSubscriptionsAnyWorkspace(ctx context.Context, strea
 }
 
 const listSubscriptions = `-- name: ListSubscriptions :many
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition FROM stream_subscriptions WHERE workspace_id = $1 AND stream_id = $2
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id FROM stream_subscriptions WHERE workspace_id = $1 AND stream_id = $2
 ORDER BY created_at, id
 `
 
@@ -352,7 +345,6 @@ func (q *Queries) ListSubscriptions(ctx context.Context, arg ListSubscriptionsPa
 			&i.FailedSince,
 			&i.Code,
 			&i.TaskID,
-			&i.Condition,
 		); err != nil {
 			return nil, err
 		}
@@ -365,7 +357,7 @@ func (q *Queries) ListSubscriptions(ctx context.Context, arg ListSubscriptionsPa
 }
 
 const monitorsOfTask = `-- name: MonitorsOfTask :many
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition FROM stream_subscriptions
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id FROM stream_subscriptions
 WHERE workspace_id = $1 AND kind = 'monitor' AND task_id = $2
 ORDER BY created_at, id
 `
@@ -408,7 +400,6 @@ func (q *Queries) MonitorsOfTask(ctx context.Context, arg MonitorsOfTaskParams) 
 			&i.FailedSince,
 			&i.Code,
 			&i.TaskID,
-			&i.Condition,
 		); err != nil {
 			return nil, err
 		}
@@ -454,7 +445,7 @@ func (q *Queries) TriggerIDsOnStream(ctx context.Context, arg TriggerIDsOnStream
 const updateProcessor = `-- name: UpdateProcessor :one
 UPDATE stream_subscriptions SET code = $1, output_stream_ids = $2, filter = $3, updated_at = $4
 WHERE workspace_id = $5 AND id = $6
-RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition
+RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id
 `
 
 type UpdateProcessorParams struct {
@@ -500,13 +491,12 @@ func (q *Queries) UpdateProcessor(ctx context.Context, arg UpdateProcessorParams
 		&i.FailedSince,
 		&i.Code,
 		&i.TaskID,
-		&i.Condition,
 	)
 	return i, err
 }
 
 const writersInto = `-- name: WritersInto :many
-SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id, condition FROM stream_subscriptions
+SELECT id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id FROM stream_subscriptions
 WHERE workspace_id = $1 AND kind IN ('forward', 'processor')
   AND output_stream_ids::jsonb @> jsonb_build_array($2::text)
 ORDER BY created_at, id
@@ -550,7 +540,6 @@ func (q *Queries) WritersInto(ctx context.Context, arg WritersIntoParams) ([]Str
 			&i.FailedSince,
 			&i.Code,
 			&i.TaskID,
-			&i.Condition,
 		); err != nil {
 			return nil, err
 		}
