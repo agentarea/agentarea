@@ -488,6 +488,34 @@ Compose there is no separate runner: the manager runs it in-process
 (`AGENTAREA_SANDBOX_EMBEDDED_RUNNER=true`) and delegates execution to the
 `sandbox-executor` container over `AGENTAREA_SANDBOX_EXECUTOR_URL`.
 
+### Sandbox leases (mcp-manager and sandbox runner)
+
+The sandbox manager leases each task's sandbox from an external provider (E2B,
+OpenSandbox). When a lease ends, the manager saves the sandbox's changed files
+into the task's files and then deletes it, so the next sandbox for the task
+starts with them.
+
+| Variable | Helm value | Default |
+|---|---|---|
+| `AGENTAREA_SANDBOX_SAVE_GRACE` | `sandboxRuntime.saveGrace` | required; `5m` in the chart and compose |
+| `AGENTAREA_SANDBOX_FOLLOWUP_GRACE` | `sandboxRuntime.followUpGrace` | required; `2m` in the chart and compose |
+
+- `AGENTAREA_SANDBOX_SAVE_GRACE`: how long the provider keeps a sandbox after
+  the manager's lease ends. This is the time the manager has to save the files
+  before the provider deletes the sandbox. It must be positive, and
+  `AGENTAREA_SANDBOX_SESSION_TTL` must outlive the longest lease plus this grace.
+- `AGENTAREA_SANDBOX_FOLLOWUP_GRACE`: how long a task waiting for a follow-up
+  keeps its sandbox. A follow-up within this time finds the same sandbox; zero
+  releases the sandbox as soon as the wait starts.
+
+The manager reads the platform's task events (`tasks.events`, group
+`sandboxes`). It ends the lease of a task that ended and of a subtask whose
+files reached its parent, and shortens the lease of a task waiting for a
+follow-up. Without these events a lease still ends after
+`AGENTAREA_SANDBOX_IDLE_TTL`, and the sandbox is still saved before it is
+deleted. `AGENTAREA_SANDBOX_TASK_GC_INTERVAL` sets how often the manager looks
+for leases that have ended.
+
 ### Telemetry (every first-party Deployment)
 
 Rendered into backend, worker, mcp-manager and event-service by the

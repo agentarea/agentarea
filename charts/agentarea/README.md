@@ -398,6 +398,8 @@ The following table lists configurable parameters of the chart and their default
 | sandboxRuntime.leaseTTL | string | `"2h"` |  |
 | sandboxRuntime.provisioningTimeout | string | `"30s"` |  |
 | sandboxRuntime.idleTTL | string | `"15m"` |  |
+| sandboxRuntime.saveGrace | string | `"5m"` |  |
+| sandboxRuntime.followUpGrace | string | `"2m"` |  |
 | sandboxRuntime.sessionRecordTTL | string | `"24h"` |  |
 | sandboxRuntime.executionRecordTTL | string | `"24h"` |  |
 | sandboxRuntime.maxExecutionTimeoutSeconds | int | `1800` |  |

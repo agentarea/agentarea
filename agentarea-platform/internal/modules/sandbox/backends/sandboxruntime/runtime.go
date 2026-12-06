@@ -41,6 +41,9 @@ var (
 	ErrInventoryUnavailable     = errors.New("sandbox inventory unavailable")
 	// ErrProviderRefused is a request the provider turned down without acting on it.
 	ErrProviderRefused = errors.New("sandbox provider refused the request")
+	// ErrProviderAtCapacity is a refusal because the provider's concurrent sandbox limit is
+	// reached; a slot frees once another sandbox is released, so a create waits for it.
+	ErrProviderAtCapacity = errors.New("sandbox provider is at its concurrent sandbox limit")
 )
 
 // Runtime is the provider-neutral surface consumed by the HTTP control plane

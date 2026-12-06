@@ -99,6 +99,39 @@ func TestInputsAreTheTaskInputFilesAndTheActivatedSkillsPackages(t *testing.T) {
 	}
 }
 
+func TestASavedFileIsNotAnInputButANewSandboxIsGivenIt(t *testing.T) {
+	repository, storage := inputsFixture(t)
+	ctx := context.Background()
+	storage.taskFile("inputs/attachments/estimate.pdf", "%PDF")
+	before, err := repository.CurrentInputs(ctx, "ws-1", "task-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage.taskFile("report.md", "saved from a released sandbox")
+	storage.taskFile(".agentarea/executions/x", "the sandbox's own")
+	after, err := repository.CurrentInputs(ctx, "ws-1", "task-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Revision != before.Revision {
+		t.Fatal("a saved file moved the inputs revision: every operation on a live sandbox would rehydrate")
+	}
+	saved, err := repository.Saved(ctx, "ws-1", "task-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(paths(saved), " "); got != "report.md" {
+		t.Fatalf("saved = %s, want what a released sandbox left, not inputs/ nor .agentarea/", got)
+	}
+	downloads, err := repository.Sign(ctx, saved)
+	if err != nil || len(downloads) != 1 || downloads[0].SHA256 != digestOf("saved from a released sandbox") {
+		t.Fatalf("downloads = %+v, %v", downloads, err)
+	}
+	if _, err := repository.Sign(ctx, []Input{{RelativePath: ".agentarea/x", SHA256: digestOf("")}}); err == nil {
+		t.Fatal("a file in the sandbox's own area was signed")
+	}
+}
+
 func TestAMovedRevisionCopiesOnlyWhatChanged(t *testing.T) {
 	repository, storage := inputsFixture(t)
 	ctx := context.Background()

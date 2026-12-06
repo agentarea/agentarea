@@ -8,8 +8,11 @@ import (
 
 func TestRoutesForDLQ(t *testing.T) {
 	routes := ConfiguredRoutes(3)
-	if len(routes) != 5+2*3 {
+	if len(routes) != 6+2*3 {
 		t.Fatalf("%d routes", len(routes))
+	}
+	if sandboxes, err := RoutesForDLQ(routes, "tasks.events.sandboxes.dlq"); err != nil || len(sandboxes) != 1 || sandboxes[0].Group != SandboxesGroup {
+		t.Fatalf("the sandbox manager's group on task events: %v %v", sandboxes, err)
 	}
 	router, err := RoutesForDLQ(routes, "streams.events.router.dlq")
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"regexp"
@@ -107,6 +108,18 @@ func (w *Workspaces) stored(ctx context.Context, workspaceID, taskID, under stri
 		out[strings.TrimPrefix(info.Key, root)] = info
 	}
 	return out, nil
+}
+
+// List is api.TaskWorkspace.List.
+func (w *Workspaces) List(ctx context.Context, workspaceID, taskID, prefix string) ([]string, error) {
+	if _, err := w.taskPrefix(workspaceID, taskID); err != nil {
+		return nil, err
+	}
+	files, err := w.stored(ctx, workspaceID, taskID, prefix)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(files)), nil
 }
 
 // checkQuotas refuses a write that would leave the task over its limits;

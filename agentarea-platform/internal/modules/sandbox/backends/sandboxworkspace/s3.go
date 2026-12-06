@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/workspace"
 )
@@ -13,6 +14,7 @@ type inputsRepository interface {
 	Expand(context.Context, workspace.Inputs) ([]workspace.Input, error)
 	InputsAt(context.Context, string, string, string) ([]workspace.Input, error)
 	Remember(context.Context, workspace.Inputs, []workspace.Input) error
+	Saved(context.Context, string, string) ([]workspace.Input, error)
 	Sign(context.Context, []workspace.Input) ([]workspace.Download, error)
 }
 
@@ -46,7 +48,14 @@ func (p *S3Provider) Plan(ctx context.Context, mount *Mount, fromRevision string
 		return nil, err
 	}
 	todo := current
-	if fromRevision != "" {
+	if fromRevision == "" {
+		// A new sandbox is also given what a released one saved; a live one has it already.
+		saved, err := p.repository.Saved(ctx, mount.WorkspaceID, mount.TaskID)
+		if err != nil {
+			return nil, err
+		}
+		todo = append(slices.Clone(current), saved...)
+	} else {
 		previous, err := p.repository.InputsAt(ctx, mount.WorkspaceID, mount.TaskID, fromRevision)
 		switch {
 		case err == nil:

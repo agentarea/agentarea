@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -33,6 +34,7 @@ type fakeExternalProvider struct {
 	executeIDs               []string
 	files                    map[string][]byte
 	createErr                error
+	createErrSticky          bool
 	createReturnsNil         bool
 	createAllocatedOnError   bool
 	createWaitsForCancel     bool
@@ -53,6 +55,11 @@ type fakeExternalProvider struct {
 	auditErr                 error
 	auditDelay               time.Duration
 	audits                   int
+	// digests: the digest command answers with each file's sha256; without it the command fails.
+	digests bool
+	// openErr is what opening a path answers instead of its bytes.
+	openErr map[string]error
+	opened  []string
 }
 
 func (p *fakeExternalProvider) Name() string { return "fake" }
@@ -88,7 +95,9 @@ func (p *fakeExternalProvider) Create(ctx context.Context, req CreateRequest) (*
 	p.creates++
 	session := &Session{ID: "sandbox-" + string(rune('0'+p.creates))}
 	err := p.createErr
-	p.createErr = nil
+	if !p.createErrSticky {
+		p.createErr = nil
+	}
 	returnsNil := p.createReturnsNil
 	waitsForCancel := p.createWaitsForCancel
 	entered := p.createEntered
@@ -145,7 +154,10 @@ func (p *fakeExternalProvider) Renew(_ context.Context, _ *Session, ttl time.Dur
 	return err
 }
 
-func (p *fakeExternalProvider) ExecuteQuiescent(ctx context.Context, session *Session, _ QuiescentExecution) (*sandboxcontract.ExecuteResponse, error) {
+func (p *fakeExternalProvider) ExecuteQuiescent(ctx context.Context, session *Session, execution QuiescentExecution) (*sandboxcontract.ExecuteResponse, error) {
+	if strings.Contains(execution.Request.CommandBody, "hashlib") {
+		return p.digestCommand()
+	}
 	p.mu.Lock()
 	p.executeIDs = append(p.executeIDs, session.ID)
 	p.events = append(p.events, "execute-start")
@@ -196,9 +208,31 @@ func (p *fakeExternalProvider) PutFile(_ context.Context, _ *Session, transfer F
 	return nil
 }
 
+// digestCommand answers the save's digest command as the script prints it.
+func (p *fakeExternalProvider) digestCommand() (*sandboxcontract.ExecuteResponse, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.events = append(p.events, "digest")
+	if !p.digests {
+		return &sandboxcontract.ExecuteResponse{ExitCode: 127, Stderr: "python3: not found"}, nil
+	}
+	var out strings.Builder
+	for _, absolute := range slices.Sorted(maps.Keys(p.files)) {
+		relative := strings.TrimPrefix(absolute, WorkspaceRoot+"/")
+		sum := sha256.Sum256(p.files[absolute])
+		name, _ := json.Marshal(relative)
+		out.WriteString(hex.EncodeToString(sum[:]) + " " + string(name) + "\n")
+	}
+	return &sandboxcontract.ExecuteResponse{Stdout: out.String()}, nil
+}
+
 func (p *fakeExternalProvider) OpenFile(ctx context.Context, _ *Session, path string) (*FileDownload, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.opened = append(p.opened, path)
+	if err := p.openErr[path]; err != nil {
+		return nil, err
+	}
 	stored, ok := p.files[path]
 	if !ok {
 		return nil, ErrFileNotFound

@@ -38,6 +38,12 @@ func TaskSkillRefKey(workspaceID, taskID, dir string) string {
 	return TaskSkillRefsPrefix(workspaceID, taskID) + dir + ".json"
 }
 
+// TaskSavedMarkerKey records that the sandbox manager saved the task's sandbox files into
+// files/ before the sandbox went.
+func TaskSavedMarkerKey(workspaceID, taskID string) string {
+	return TaskKeyPrefix(workspaceID, taskID) + "/sandbox-saved.json"
+}
+
 // TaskInputViewKey records the inputs a sandbox was given at revision.
 func TaskInputViewKey(workspaceID, taskID, revision string) string {
 	return TaskKeyPrefix(workspaceID, taskID) + "/input-views/" + revision + ".json"

@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -57,6 +58,8 @@ func sandboxEnv(extra map[string]string) map[string]string {
 		"AGENTAREA_SANDBOX_S3_PATH_STYLE":     "true",
 		"AGENTAREA_SANDBOX_MANIFEST_JSON":     testManifest,
 		"AGENTAREA_SANDBOX_ALLOW_INTERNET":    "false",
+		"AGENTAREA_SANDBOX_SAVE_GRACE":        "5m",
+		"AGENTAREA_SANDBOX_FOLLOWUP_GRACE":    "2m",
 	}
 	for k, v := range extra {
 		vars[k] = v
@@ -80,6 +83,40 @@ func openWithClasses(t *testing.T, vars map[string]string) (*Plane, *[]netguard.
 		t.Fatal(err)
 	}
 	return p, sent
+}
+
+func loadTestConfig(t *testing.T, vars map[string]string) Config {
+	t.Helper()
+	l := config.FromMap(sandboxEnv(vars))
+	cfg := LoadConfig(l)
+	if err := l.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
+func TestDemandWaitsForAProviderSlotAsLongAsQueuedWorkWaits(t *testing.T) {
+	cfg := loadTestConfig(t, map[string]string{"AGENTAREA_SANDBOX_QUEUE_TIMEOUT": "7m"})
+	if cfg.Runtime.CapacityWait != 7*time.Minute {
+		t.Fatalf("capacity wait = %s, want AGENTAREA_SANDBOX_QUEUE_TIMEOUT", cfg.Runtime.CapacityWait)
+	}
+}
+
+func TestAnE2BPlaneSavesAndReapsTheSandboxesItLeases(t *testing.T) {
+	p, _ := openWithClasses(t, map[string]string{
+		"AGENTAREA_SANDBOX_PROVIDER":      "e2b",
+		"AGENTAREA_SANDBOX_E2B_URL":       "https://api.e2b.example",
+		"AGENTAREA_SANDBOX_E2B_API_KEY":   "e2b_test",
+		"AGENTAREA_SANDBOX_E2B_TEMPLATE":  "agentarea-runtime",
+		"AGENTAREA_SANDBOX_E2B_ISOLATION": "firecracker",
+	})
+	if p.leases == nil {
+		t.Fatal("the plane does not reap the leases of an external provider's sandboxes")
+	}
+	manager, ok := p.leases.(interface{ SavesFiles() bool })
+	if !ok || !manager.SavesFiles() {
+		t.Fatal("the plane's sandboxes go without their files saved")
+	}
 }
 
 func TestE2BIsReachedAsAVendor(t *testing.T) {
