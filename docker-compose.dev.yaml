@@ -192,7 +192,13 @@ services:
         condition: service_completed_successfully
       openfga:
         condition: service_started
+      hydra:
+        condition: service_started
     command: ["migrate"]
+    # migrate registers the first-party OAuth clients in Hydra.
+    networks:
+      - default
+      - auth-network
 
   # Loads the built-in catalog once the API answers. Idempotent, so it re-runs
   # harmlessly on every `up`; run it alone with `docker compose run --rm
