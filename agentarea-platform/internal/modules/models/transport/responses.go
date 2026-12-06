@@ -91,7 +91,11 @@ func responsesError(e map[string]any, fallback string) error {
 	if s, ok := streamErrorCodeStatus()[code]; ok {
 		status = s
 	}
-	return &ProviderHTTPError{StatusCode: status, ProviderMessage: message}
+	resetsAt := usageLimitResetsAt(e)
+	if resetsAt != 0 {
+		status = 429
+	}
+	return &ProviderHTTPError{StatusCode: status, ProviderMessage: message, ResetsAt: resetsAt}
 }
 
 func (m Model) streamResponses(ctx context.Context, r Request, yield func(Delta) error) error {
