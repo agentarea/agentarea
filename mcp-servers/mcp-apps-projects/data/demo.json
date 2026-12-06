@@ -1,0 +1,74 @@
+{
+  "name": "Warehouse system discovery",
+  "client": "Northwind Freight",
+  "summary": "Six-week discovery for a warehouse and transport management system: interviews, as-is processes, requirements and a first-release scope.",
+  "locale": "en",
+  "timezone": "UTC",
+  "asOf": "2026-10-09",
+  "phases": [
+    { "id": "ph-discovery", "name": "Discovery interviews", "start": "2026-10-05", "end": "2026-10-16", "status": "active" },
+    { "id": "ph-analysis", "name": "As-is and requirements", "start": "2026-10-12", "end": "2026-10-23", "status": "planned" },
+    { "id": "ph-scope", "name": "First-release scope", "start": "2026-10-26", "end": "2026-11-06", "status": "planned" }
+  ],
+  "tasks": [
+    { "id": "t-int", "phaseId": "ph-discovery", "name": "Interview schedule", "start": "2026-10-05", "end": "2026-10-16", "status": "in_progress", "progress": 45, "ownerIds": ["p-ana"] },
+    { "id": "t-mat", "phaseId": "ph-discovery", "name": "Collect client materials", "start": "2026-10-05", "end": "2026-10-14", "status": "at_risk", "progress": 20, "ownerIds": ["p-ana"] },
+    { "id": "t-asis", "phaseId": "ph-analysis", "name": "As-is process maps", "start": "2026-10-12", "end": "2026-10-21", "status": "not_started", "ownerIds": ["p-ana"], "dependsOn": ["t-int"] },
+    { "id": "t-reqs", "phaseId": "ph-analysis", "name": "Requirements catalogue", "start": "2026-10-14", "end": "2026-10-23", "status": "not_started", "ownerIds": ["p-lead"] },
+    { "id": "m-review", "phaseId": "ph-analysis", "name": "Findings review with the sponsor", "start": "2026-10-23", "end": "2026-10-23", "milestone": true, "ownerIds": ["p-lead"] },
+    { "id": "t-scope", "phaseId": "ph-scope", "name": "Release scope and roadmap", "start": "2026-10-26", "end": "2026-11-06", "status": "not_started", "ownerIds": ["p-lead"] },
+    { "id": "m-signoff", "phaseId": "ph-scope", "name": "Scope sign-off", "start": "2026-11-06", "end": "2026-11-06", "milestone": true, "ownerIds": ["p-sponsor"] }
+  ],
+  "areas": [
+    { "id": "a-in", "code": "W1", "name": "Inbound and receiving", "group": "Warehouse" },
+    { "id": "a-stock", "code": "W2", "name": "Stock and locations", "group": "Warehouse" },
+    { "id": "a-route", "code": "T1", "name": "Route planning", "group": "Transport" },
+    { "id": "a-bill", "code": "F1", "name": "Billing and claims", "group": "Finance" }
+  ],
+  "stakeholders": [
+    { "id": "p-sponsor", "name": "Dana Ortiz", "role": "COO, sponsor", "org": "Management", "group": "Sponsor", "influence": "high", "interest": "high", "attitude": "champion" },
+    { "id": "p-wh", "name": "Sam Lee", "role": "Warehouse manager", "org": "Operations", "group": "Key users", "influence": "medium", "interest": "high", "attitude": "supporter" },
+    { "id": "p-disp", "name": "Priya Nair", "role": "Lead dispatcher", "org": "Transport", "group": "Key users", "influence": "medium", "interest": "high", "attitude": "skeptic" },
+    { "id": "p-fin", "name": "Tom Becker", "role": "CFO", "org": "Finance", "group": "Management", "influence": "high", "interest": "low", "attitude": "neutral" },
+    { "id": "p-lead", "name": "Alex Moreau", "role": "Engagement lead", "org": "Delivery team", "ourTeam": true, "influence": "high", "interest": "high" },
+    { "id": "p-ana", "name": "Kim Sato", "role": "Business analyst", "org": "Delivery team", "ourTeam": true, "influence": "medium", "interest": "high" }
+  ],
+  "sources": [
+    { "id": "s-p1", "title": "Protocol 1: warehouse", "kind": "protocol", "date": "2026-10-05", "meetingId": "mt-1" },
+    { "id": "s-p2", "title": "Protocol 2: dispatch", "kind": "protocol", "date": "2026-10-06", "meetingId": "mt-2" },
+    { "id": "s-sla", "title": "Carrier SLA sheet", "kind": "material", "date": "2026-10-07" }
+  ],
+  "meetings": [
+    { "id": "mt-1", "number": 1, "date": "2026-10-05", "time": "10:00–11:00", "title": "Receiving and put-away", "stakeholderIds": ["p-wh", "p-ana"], "areaIds": ["a-in", "a-stock"], "status": "documented", "sourceIds": ["s-p1"] },
+    { "id": "mt-2", "number": 2, "date": "2026-10-06", "time": "14:00–15:00", "title": "Daily route planning", "stakeholderIds": ["p-disp", "p-ana"], "areaIds": ["a-route"], "status": "documented", "sourceIds": ["s-p2"] },
+    { "id": "mt-3", "number": 3, "date": "2026-10-08", "time": "11:00–12:00", "title": "Billing, claims and month close", "stakeholderIds": ["p-fin"], "areaIds": ["a-bill"], "status": "held" },
+    { "id": "mt-4", "number": 4, "date": "2026-10-13", "time": "10:00–11:00", "title": "Cycle counts and stock accuracy", "stakeholderIds": ["p-wh"], "areaIds": ["a-stock"] },
+    { "id": "mt-5", "number": 5, "date": "2026-10-16", "time": "15:00–16:00", "title": "Sponsor check-in", "stakeholderIds": ["p-sponsor", "p-lead"], "areaIds": [] }
+  ],
+  "deliverables": [
+    { "id": "d-asis", "name": "As-is process maps", "phaseId": "ph-analysis", "due": "2026-10-21", "ownerIds": ["p-ana"] },
+    { "id": "d-reqs", "name": "Requirements catalogue v1", "phaseId": "ph-analysis", "due": "2026-10-23", "ownerIds": ["p-lead"] },
+    { "id": "d-scope", "name": "First-release scope", "phaseId": "ph-scope", "due": "2026-11-06", "ownerIds": ["p-lead"] }
+  ],
+  "inputs": [
+    { "id": "i-1", "ref": "1", "name": "Location master export", "fromIds": ["p-wh"], "meetingId": "mt-1", "due": "2026-10-07", "status": "partial", "note": "Two of three sites" },
+    { "id": "i-2", "ref": "2", "name": "Route plans for one week", "fromIds": ["p-disp"], "meetingId": "mt-2", "due": "2026-10-08", "status": "requested" },
+    { "id": "i-3", "ref": "3", "name": "Carrier SLA sheet", "fromIds": ["p-disp"], "meetingId": "mt-2", "due": "2026-10-08", "status": "received", "sourceIds": ["s-sla"] },
+    { "id": "i-4", "ref": "4", "name": "Claims register, last quarter", "fromIds": ["p-fin"], "meetingId": "mt-3", "due": "2026-10-12", "status": "promised" }
+  ],
+  "problems": [
+    { "id": "pr-1", "title": "Stock locations kept in a spreadsheet", "severity": "high", "status": "confirmed", "areaIds": ["a-stock"], "stakeholderIds": ["p-wh"], "sourceIds": ["s-p1"] },
+    { "id": "pr-2", "title": "Routes re-planned by phone every morning", "severity": "critical", "areaIds": ["a-route"], "stakeholderIds": ["p-disp"], "sourceIds": ["s-p2"] },
+    { "id": "pr-3", "title": "Claims found only at month close", "severity": "medium", "areaIds": ["a-bill"], "stakeholderIds": ["p-fin"] }
+  ],
+  "requirements": [
+    { "id": "r-1", "title": "Bin-level stock with scanner put-away", "priority": "must", "status": "agreed", "areaIds": ["a-stock", "a-in"], "problemIds": ["pr-1"], "stakeholderIds": ["p-wh"], "sourceIds": ["s-p1"] },
+    { "id": "r-2", "title": "Route plan generated from confirmed orders", "priority": "must", "areaIds": ["a-route"], "problemIds": ["pr-2"], "stakeholderIds": ["p-disp"], "sourceIds": ["s-p2"] },
+    { "id": "r-3", "title": "Carrier SLA breaches flagged as they happen", "priority": "should", "areaIds": ["a-route", "a-bill"], "stakeholderIds": ["p-disp"], "sourceIds": ["s-sla"] }
+  ],
+  "raid": [
+    { "id": "x-1", "type": "risk", "title": "Dispatch team sees the project as extra work", "severity": "high", "ownerIds": ["p-lead"], "stakeholderIds": ["p-disp"] },
+    { "id": "x-2", "type": "decision", "title": "Is the third site in the first release?", "severity": "medium", "due": "2026-10-23", "ownerIds": ["p-sponsor"], "areaIds": ["a-stock"] },
+    { "id": "x-3", "type": "contradiction", "title": "Who owns carrier claims: finance or dispatch", "severity": "medium", "stakeholderIds": ["p-fin", "p-disp"], "areaIds": ["a-bill"], "sourceIds": ["s-p2"] }
+  ]
+}
