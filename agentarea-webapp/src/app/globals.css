@@ -510,9 +510,7 @@
 
   .avatar-graphite {
     background-color: #f4f4f7;
-    background-image:
-      var(--avatar-hatch, none),
-      linear-gradient(180deg, #ffffff 0%, #f0f0f3 100%);
+    background-image: linear-gradient(180deg, #ffffff 0%, #f0f0f3 100%);
     box-shadow:
       inset 0 1px 0 #ffffff,
       inset 0 0 0 0.5px rgba(9, 9, 11, 0.115),
@@ -523,9 +521,7 @@
 
   .dark .avatar-graphite {
     background-color: #232327;
-    background-image:
-      var(--avatar-hatch, none),
-      linear-gradient(180deg, #2b2b30 0%, #202024 100%);
+    background-image: linear-gradient(180deg, #2b2b30 0%, #202024 100%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.075),
       inset 0 0 0 0.5px rgba(255, 255, 255, 0.1),
@@ -536,13 +532,11 @@
 
   .avatar-pigment {
     background-color: oklch(0.6 0.148 var(--avatar-hue, 252));
-    background-image:
-      var(--avatar-hatch, none),
-      linear-gradient(
-        180deg,
-        oklch(0.645 0.145 var(--avatar-hue, 252)) 0%,
-        oklch(0.555 0.15 var(--avatar-hue, 252)) 100%
-      );
+    background-image: linear-gradient(
+      180deg,
+      oklch(0.645 0.145 var(--avatar-hue, 252)) 0%,
+      oklch(0.555 0.15 var(--avatar-hue, 252)) 100%
+    );
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.3),
       inset 0 0 0 0.5px oklch(0.4 0.12 var(--avatar-hue, 252) / 0.55),
@@ -553,46 +547,16 @@
 
   .dark .avatar-pigment {
     background-color: oklch(0.615 0.143 var(--avatar-hue, 252));
-    background-image:
-      var(--avatar-hatch, none),
-      linear-gradient(
-        180deg,
-        oklch(0.66 0.14 var(--avatar-hue, 252)) 0%,
-        oklch(0.575 0.145 var(--avatar-hue, 252)) 100%
-      );
+    background-image: linear-gradient(
+      180deg,
+      oklch(0.66 0.14 var(--avatar-hue, 252)) 0%,
+      oklch(0.575 0.145 var(--avatar-hue, 252)) 100%
+    );
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
       inset 0 0 0 0.5px oklch(0.38 0.1 var(--avatar-hue, 252) / 0.7),
       0 1px 2px rgba(0, 0, 0, 0.4),
       0 4px 12px -4px oklch(0.55 0.14 var(--avatar-hue, 252) / 0.45);
-  }
-
-  /* The house 135°/9px hatch (see --hatch), laid over the tile as an extra
-     background layer so it follows the corners for free. Applied from ~28px
-     up — below that the 1px stripe is sub-pixel noise. */
-  .avatar-hatch {
-    --avatar-hatch: repeating-linear-gradient(
-      135deg,
-      transparent 0 9px,
-      rgba(9, 9, 11, 0.05) 9px 10px
-    );
-  }
-
-  .dark .avatar-hatch {
-    --avatar-hatch: repeating-linear-gradient(
-      135deg,
-      transparent 0 9px,
-      rgba(255, 255, 255, 0.045) 9px 10px
-    );
-  }
-
-  .avatar-pigment.avatar-hatch,
-  .dark .avatar-pigment.avatar-hatch {
-    --avatar-hatch: repeating-linear-gradient(
-      135deg,
-      transparent 0 9px,
-      rgba(255, 255, 255, 0.2) 9px 10px
-    );
   }
 
   /* Plate for a real brand logo (LLM providers, MCP channels). Deliberately

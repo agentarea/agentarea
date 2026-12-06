@@ -5,9 +5,6 @@ import { cn } from "@/lib/utils";
 /** Default background for the `soft` chip when no `color` is given. */
 const SOFT_DEFAULT_COLOR = "#71717a";
 
-/** Below this the 1px hatch stripe is sub-pixel noise rather than texture. */
-const HATCH_FROM = 28;
-
 /** Below this a squircle and a plain radius differ by less than half a pixel. */
 const SQUIRCLE_FROM = 40;
 
@@ -32,8 +29,6 @@ type BaseProps = {
   alt?: string;
   /** Corner radius in px. Defaults to ~29.5% of `size`. */
   rounded?: number;
-  /** Override the size-driven hatch decision. */
-  hatch?: boolean;
   /** Set when the name is already rendered next to the tile. */
   "aria-hidden"?: boolean;
   className?: string;
@@ -77,17 +72,17 @@ export function EntityAvatar(props: EntityAvatarProps) {
     src,
     alt,
     rounded,
-    hatch,
     className,
     "aria-hidden": ariaHidden,
   } = props;
 
   const soft = props.variant === "soft";
-  const variant = props.variant ?? "graphite";
+  // An image stands on its own: a tile under it shows through a transparent logo.
+  const variant = src ? null : (props.variant ?? "graphite");
   const radius = rounded ?? Math.round(size * 0.295);
-  const hatched = (hatch ?? size >= HATCH_FROM) && !soft;
 
   const surface: React.CSSProperties = (() => {
+    if (src) return {};
     if (props.variant === "soft") {
       const color = props.color ?? SOFT_DEFAULT_COLOR;
       return {
@@ -105,7 +100,6 @@ export function EntityAvatar(props: EntityAvatarProps) {
         "avatar-tile overflow-hidden",
         variant === "graphite" && "avatar-graphite",
         variant === "pigment" && "avatar-pigment",
-        hatched && "avatar-hatch",
         !soft && size >= SQUIRCLE_FROM && "avatar-squircle",
         className
       )}
@@ -143,10 +137,11 @@ export function EntityAvatar(props: EntityAvatarProps) {
 /** First letters of the first and last words of a name, e.g. "Julia Astapenko" → "JA". */
 export function nameInitials(name?: string): string {
   if (!name) return "";
-  const words = name.trim().split(/\s+/).filter(Boolean);
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => /^\p{L}/u.test(word));
   if (words.length === 0) return "";
   if (words.length === 1) return words[0].charAt(0).toUpperCase();
-  return (
-    words[0].charAt(0) + words[words.length - 1].charAt(0)
-  ).toUpperCase();
+  return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
 }
