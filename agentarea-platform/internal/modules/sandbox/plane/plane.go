@@ -56,8 +56,6 @@ type Config struct {
 	Workspace          workspace.RepositoryConfig
 	Runner             sandboxrunner.Config
 	Secrets            httpapi.Secrets
-	// FollowUpGrace is how long a task awaiting a follow-up keeps its sandbox warm.
-	FollowUpGrace time.Duration
 }
 
 // LoadConfig reads every sandbox variable; l reports what is missing or malformed.
@@ -81,19 +79,10 @@ func LoadConfig(l *config.Loader) Config {
 		Secrets:            httpapi.LoadSecrets(l),
 	}
 	c.Runtime.CapacityWait = c.Control.QueueTimeout
-	c.Runtime.SaveGrace = requiredLease(l, "AGENTAREA_SANDBOX_SAVE_GRACE", false)
-	c.FollowUpGrace = requiredLease(l, "AGENTAREA_SANDBOX_FOLLOWUP_GRACE", true)
-	return c
-}
-
-// requiredLease is a lifecycle duration: required, as every lease is, and positive unless zero
-// is allowed.
-func requiredLease(l *config.Loader, name string, zero bool) time.Duration {
-	d, err := time.ParseDuration(l.StringEnv(name, ""))
-	if err != nil || d < 0 || (d == 0 && !zero) {
-		l.Fail(name, errors.New("must be a positive duration"))
+	if sandboxruntime.External(provider) && c.Runtime.SaveGrace > 0 && (c.TaskGCInterval <= 0 || c.TaskGCInterval >= c.Runtime.SaveGrace) {
+		l.Fail("AGENTAREA_SANDBOX_TASK_GC_INTERVAL", errors.New("must be positive and shorter than AGENTAREA_SANDBOX_SAVE_GRACE, or the provider deletes a sandbox before the reaper saves its files"))
 	}
-	return d
+	return c
 }
 
 // Builtin is the built-in sandbox the plane runs for builtinKind: builtinKind
@@ -322,7 +311,7 @@ func (p *Plane) TaskEvent(ctx context.Context, e events.IntegrationEvent) error 
 	switch e.Type {
 	case "task.completed", "task.failed", "task.cancelled":
 	case "task.awaiting_follow_up":
-		ttl = p.cfg.FollowUpGrace
+		ttl = p.cfg.Runtime.FollowUpGrace
 	case "delegation.completed":
 		task, _ = e.Data["child_task_id"].(string)
 	default:

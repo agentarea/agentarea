@@ -497,16 +497,20 @@ starts with them.
 
 | Variable | Helm value | Default |
 |---|---|---|
-| `AGENTAREA_SANDBOX_SAVE_GRACE` | `sandboxRuntime.saveGrace` | required; `5m` in the chart and compose |
-| `AGENTAREA_SANDBOX_FOLLOWUP_GRACE` | `sandboxRuntime.followUpGrace` | required; `2m` in the chart and compose |
+| `AGENTAREA_SANDBOX_SAVE_GRACE` | `sandboxRuntime.saveGrace` | required with an external provider; `5m` in the chart and compose |
+| `AGENTAREA_SANDBOX_FOLLOWUP_GRACE` | `sandboxRuntime.followUpGrace` | required with an external provider; `2m` in the chart and compose |
 
 - `AGENTAREA_SANDBOX_SAVE_GRACE`: how long the provider keeps a sandbox after
   the manager's lease ends. This is the time the manager has to save the files
   before the provider deletes the sandbox. It must be positive, and
-  `AGENTAREA_SANDBOX_SESSION_TTL` must outlive the longest lease plus this grace.
+  `AGENTAREA_SANDBOX_SESSION_TTL` must outlive the longest lease plus this grace,
+  and `AGENTAREA_SANDBOX_TASK_GC_INTERVAL` must be positive and shorter than it.
 - `AGENTAREA_SANDBOX_FOLLOWUP_GRACE`: how long a task waiting for a follow-up
   keeps its sandbox. A follow-up within this time finds the same sandbox; zero
   releases the sandbox as soon as the wait starts.
+
+Both are read only when `AGENTAREA_SANDBOX_PROVIDER` is `opensandbox`, `e2b` or
+`cube`. A built-in sandbox (`kubernetes`, `docker`) is not leased and ignores them.
 
 The manager reads the platform's task events (`tasks.events`, group
 `sandboxes`). It ends the lease of a task that ended and of a subtask whose
