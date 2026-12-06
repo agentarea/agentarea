@@ -338,6 +338,37 @@ func TestOpenSandboxCreateDoesNotRetryNonIdempotentRequest(t *testing.T) {
 	}
 }
 
+func TestOpenSandboxCreateHandsEverySandboxTheConfiguredEnvironment(t *testing.T) {
+	var body struct {
+		Env map[string]string `json:"env"`
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/v1/sandboxes" {
+			_ = json.NewDecoder(r.Body).Decode(&body)
+		}
+		http.Error(w, "stop after create", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	provider, err := NewOpenSandboxProvider(OpenSandboxConfig{
+		Connection: opensandbox.ConnectionConfig{Domain: server.URL, RequestTimeout: time.Second},
+		Image:      "agentarea/runtime@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		LeaseTTL:   time.Hour, AllowInsecure: true, Isolation: "gvisor",
+		RuntimeIdentity: "runsc-release", EgressMode: "host-public", AllowInternetAccess: true, ResourceStorage: "2147483648",
+		Env: map[string]string{"HTTPS_PROXY": "http://proxy.example:3129"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = provider.Create(context.Background(), CreateRequest{
+		WorkspaceID: "workspace-1", TaskID: "task-1", ProvisioningID: "provision-1",
+		Supervisor: testSupervisorAttestation(),
+	})
+	if body.Env["HTTPS_PROXY"] != "http://proxy.example:3129" {
+		t.Fatalf("create env = %v", body.Env)
+	}
+}
+
 func TestOpenSandboxDeleteUsesLifecycleAPIWithoutExecdResolution(t *testing.T) {
 	var endpointCalls atomic.Int32
 	var deletes atomic.Int32

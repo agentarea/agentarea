@@ -159,6 +159,11 @@ E2B/Cube receive it directly. OpenSandbox `egressMode=provider` sends a policy
 whose default action matches that setting; `egressMode=host-public` is reserved
 for the gVisor host profile, requires public access to be explicit, and sends no
 provider network policy because that combination is not supported upstream.
+With `host-public` the host's own network policy decides where a sandbox may
+connect. A host that lets sandboxes out only through a forward proxy hands them
+its address in `AGENTAREA_SANDBOX_OSB_ENV` (chart: `sandboxRuntime.opensandbox.env`),
+a JSON object of variables set in every sandbox the provider creates, such as
+`{"HTTPS_PROXY": "http://proxy:3128", "NO_PROXY": "localhost,127.0.0.1"}`.
 
 OpenSandbox additionally requires an explicit isolation declaration. The
 current production adapter accepts only `gvisor`, with a non-empty runtime

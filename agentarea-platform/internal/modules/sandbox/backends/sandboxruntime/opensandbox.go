@@ -41,15 +41,18 @@ type OpenSandboxConfig struct {
 	// eviction, so it must sit above ResourceStorage (the workspace quota the
 	// manager enforces itself). Empty means ResourceStorage plus
 	// defaultOpenSandboxStorageHeadroom.
-	StorageLimit        string
-	StorageRequest      string
-	LeaseTTL            time.Duration
-	Isolation           string
-	RuntimeIdentity     string
-	AllowWeakDev        bool
-	AllowInsecure       bool
-	SecureAccess        *bool
-	EgressMode          string
+	StorageLimit    string
+	StorageRequest  string
+	LeaseTTL        time.Duration
+	Isolation       string
+	RuntimeIdentity string
+	AllowWeakDev    bool
+	AllowInsecure   bool
+	SecureAccess    *bool
+	EgressMode      string
+	// Env is set in every sandbox the provider creates: deployment settings
+	// such as the proxy the host allows sandboxes to leave through.
+	Env                 map[string]string
 	AllowInternetAccess bool
 }
 
@@ -323,6 +326,7 @@ func (p *OpenSandboxProvider) Create(ctx context.Context, req CreateRequest) (*S
 		},
 		ResourceRequests: p.openSandboxResourceRequests(),
 		Metadata:         metadata,
+		Env:              p.cfg.Env,
 	})
 	if err != nil {
 		return nil, err

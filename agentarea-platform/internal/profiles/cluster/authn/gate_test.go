@@ -311,7 +311,11 @@ func TestAMalformedKeyIsRefusedWithoutTheStoreAndALegacyKeyStillWorks(t *testing
 	ctx := context.Background()
 	token := w.key(t, APIKey{WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true})
 	w.store.dbErr = errors.New("store must not be asked")
-	_, err := w.gate.Verify(ctx, token[:len(token)-1]+"x")
+	last := "x"
+	if strings.HasSuffix(token, last) {
+		last = "y"
+	}
+	_, err := w.gate.Verify(ctx, token[:len(token)-1]+last)
 	wantRefusal(t, err, http.StatusUnauthorized, port.DetailInvalidAPIKey)
 
 	w.store.dbErr = nil
