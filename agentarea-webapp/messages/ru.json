@@ -1757,7 +1757,14 @@
       "messageStoredSeparately": "Сообщение хранится отдельно и здесь не показано.",
       "publishedFiles": "{count, plural, one {Опубликован # файл} few {Опубликовано # файла} many {Опубликовано # файлов} other {Опубликовано # файла}}"
     },
-    "runnerOffline": "{name} не в сети: задача подождёт его до 10 минут."
+    "runnerOffline": "{name} не в сети: задача подождёт его до 10 минут.",
+    "delegation": {
+      "title": "Подзадача для {agent}",
+      "open": "Открыть",
+      "spentOfReserved": "Потрачено {spent} из выделенных {reserved}",
+      "spent": "Потрачено {spent}",
+      "reserved": "Выделено до {reserved}"
+    }
   },
   "TasksPage": {
     "sectionExpected": "Ожидаемые",
@@ -1852,7 +1859,12 @@
       "schedule": "По расписанию",
       "event": "Событие",
       "trigger": "Триггер"
-    }
+    },
+    "delegatedBy": "Делегировал {agent}",
+    "sectionAttention": "Требуют внимания",
+    "endUser": "Для кого",
+    "nothingNeedsAttention": "Ничего не ждёт вас",
+    "nothingNeedsAttentionDescription": "Ни одна задача не ждёт вашего ответа, подтверждения или продолжения."
   },
   "SkillsPage": {
     "title": "Навыки",
@@ -2214,7 +2226,6 @@
     "taskActive": "Задача сейчас активна",
     "taskNotRunning": "Задача не запущена",
     "executionTime": "Время выполнения",
-    "executionTimeDesc": "Измерено от начала до завершения",
     "started": "Начало",
     "ended": "Конец",
     "activitySummary": "Сводка активности",
@@ -2292,7 +2303,19 @@
     "builtinTools": "Встроенные инструменты",
     "toolFailed": "с ошибкой: {count}",
     "ranOn": "Выполнено на",
-    "runsOn": "Работает на"
+    "runsOn": "Работает на",
+    "roleSubtask": "Подзадача",
+    "details": "Подробности",
+    "costSplit": "Сам агент {own} · подзадачи {subtasks}",
+    "subtasksReserved": "Подзадачам, которые ещё идут, выделено до {reserved}",
+    "costCalls": "{count, plural, one {# вызов} few {# вызова} many {# вызовов} other {# вызова}}",
+    "costTokens": "{tokens} токенов",
+    "costSpentOn": "На что ушло",
+    "costSubtasks": "Подзадачи",
+    "costFailed": "{count, plural, one {# с ошибкой} few {# с ошибкой} many {# с ошибкой} other {# с ошибкой}}",
+    "costFree": "бесплатно",
+    "costFromBalance": "С баланса",
+    "costOnOwnKeys": "Ваши ключи провайдеров"
   },
   "Workplace": {
     "hero": {
@@ -3150,25 +3173,21 @@
         "overview": {
           "tab": "Обзор",
           "title": "Сеть агентов",
-          "description": "Все агенты, триггеры и ресурсы — расположены по тому, как связаны.",
           "empty": "Пока нечего показать."
         },
         "delegation": {
           "tab": "Делегирование",
           "title": "Делегирование",
-          "description": "Кто кому передаёт работу и что её запускает.",
           "empty": "Нет агентов."
         },
         "access": {
           "tab": "Доступ",
           "title": "Доступ",
-          "description": "От людей и триггеров, которые отправляют запросы, через агентов — к ресурсам, до которых они достают.",
           "empty": "Нет агентов и ресурсов."
         },
         "flow": {
           "tab": "Потоки данных",
           "title": "Потоки данных",
-          "description": "Что пересекает периметр воркспейса: откуда приходят данные, какие агенты и хранилища держат их внутри и куда они уходят наружу.",
           "empty": "Нет агентов, чтобы проследить путь.",
           "zones": {
             "inbound": "Внешние источники",

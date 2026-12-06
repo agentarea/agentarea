@@ -37,16 +37,10 @@ export default function SkillsScene() {
         width="26"
         height="26"
         rx="8"
-        className="fill-amber-500"
+        className="fill-primary"
         opacity="0.15"
       />
-      <Glyph
-        icon={Sparkles}
-        x={99}
-        y={69}
-        size={14}
-        className="text-amber-500"
-      />
+      <Glyph icon={Sparkles} x={99} y={69} size={14} className="text-primary" />
       <Bar x={120} y={60} w={58} h={6} tone="strong" />
       <Bar x={120} y={72} w={38} />
       {[94, 106, 118, 130, 142, 154, 166].map((y, i) => (
@@ -69,7 +63,7 @@ export default function SkillsScene() {
           from={u.from}
           to={u.to}
         >
-          <Parcel icon={Sparkles} className="fill-amber-500" />
+          <Parcel icon={Sparkles} className="fill-primary" />
         </Route>
       ))}
       {USERS.map((u) => (
@@ -100,7 +94,7 @@ export default function SkillsScene() {
               width="34"
               height="18"
               rx="9"
-              className="fill-amber-500"
+              className="fill-primary"
               opacity="0.15"
             />
             <Glyph
@@ -108,7 +102,7 @@ export default function SkillsScene() {
               x={521}
               y={u.y + 24}
               size={11}
-              className="text-amber-500"
+              className="text-primary"
             />
           </Appear>
         </g>

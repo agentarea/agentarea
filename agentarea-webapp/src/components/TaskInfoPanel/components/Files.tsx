@@ -15,7 +15,10 @@ export default function Files({ files }: FilesProps) {
   }
 
   return (
-    <Section title={t("files")} contentClassName="flex flex-wrap gap-1.5 text-xs">
+    <Section
+      title={t("files")}
+      contentClassName="flex flex-wrap gap-1.5 text-xs"
+    >
       {files.map((file) => (
         <span
           key={file}

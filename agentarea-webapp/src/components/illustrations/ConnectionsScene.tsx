@@ -18,7 +18,7 @@ const D = 5.4;
 const SERVICES = [
   { y: 50, icon: Database, tint: "text-primary" },
   { y: 110, icon: Mail, tint: "text-red-500" },
-  { y: 170, icon: Calendar, tint: "text-emerald-600" },
+  { y: 170, icon: Calendar, tint: "text-muted-foreground" },
 ];
 
 /** An agent's tool calls pass through AgentArea, which lets each reach only the systems it may use. */
@@ -59,7 +59,7 @@ export default function ConnectionsScene() {
         x={314}
         y={80}
         size={12}
-        className="text-emerald-600"
+        className="text-muted-foreground"
       />
 
       {SERVICES.map((s) => (

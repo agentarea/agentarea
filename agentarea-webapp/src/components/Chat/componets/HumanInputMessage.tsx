@@ -100,7 +100,9 @@ const HumanInputMessage: React.FC<Props> = ({ data }) => {
         htmlFor={htmlFor}
         className="flex items-center gap-1.5 text-xs font-medium text-foreground"
       >
-        {field.type === "secret" && <Lock className="h-3 w-3 text-amber-500" />}
+        {field.type === "secret" && (
+          <Lock className="h-3 w-3 text-muted-foreground" />
+        )}
         {field.question}
       </Label>
     );
@@ -271,7 +273,9 @@ const HumanInputMessage: React.FC<Props> = ({ data }) => {
     <MessageWrapper
       type="tool-call"
       icon={
-        hasSecret ? <KeyRound className="h-4 w-4 text-amber-500" /> : undefined
+        hasSecret ? (
+          <KeyRound className="h-4 w-4 text-muted-foreground" />
+        ) : undefined
       }
     >
       <BaseMessage

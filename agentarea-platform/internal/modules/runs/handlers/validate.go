@@ -35,6 +35,7 @@ type input struct {
 	limit, offset int
 	page, size    int
 	includeChunks bool
+	topLevel      bool
 
 	a2ui       service.A2UIAction
 	submission service.InputSubmission
@@ -216,6 +217,14 @@ func allTasksQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values
 		}
 	}
 	in.createdBy, in.search = strParam(q, "created_by"), strParam(q, "search")
+	if v, ok := last(q, "top_level"); ok {
+		b, valid := httpx.ParseBool(v)
+		if !valid {
+			*errs = append(*errs, httpx.BoolParsing("query", "top_level"))
+		}
+		in.topLevel = b
+		out.Set("top_level", strconv.FormatBool(b))
+	}
 	intParam(q, "limit", DefaultListLimit, bounds(1, MaxListLimit), &in.limit, errs)
 	intParam(q, "offset", 0, bounds(0, httpx.MaxOffset), &in.offset, errs)
 	out.Set("limit", strconv.Itoa(in.limit))

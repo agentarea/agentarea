@@ -22,12 +22,11 @@ const KIND_STYLES = {
   draft: { Icon: CircleDashed, color: "text-muted-foreground" },
   queued: { Icon: Circle, color: "text-muted-foreground" },
   scheduled: { Icon: Clock, color: "text-muted-foreground" },
-  running: {
-    Icon: LoaderCircle,
-    color:
-      "text-[color:var(--status-info)] motion-safe:animate-spin [animation-duration:2.4s]",
+  running: { Icon: LoaderCircle, color: "text-[color:var(--status-info)]" },
+  attention: {
+    Icon: CircleAlert,
+    color: "text-[color:var(--status-attention)]",
   },
-  attention: { Icon: CircleAlert, color: "text-[color:var(--status-attention)]" },
   paused: { Icon: CirclePause, color: "text-muted-foreground" },
   active: { Icon: CircleDot, color: "text-[color:var(--status-success)]" },
   off: { Icon: CircleMinus, color: "text-muted-foreground" },
@@ -48,6 +47,8 @@ export interface StatusIndicatorProps
   kind: StatusKind;
   size?: StatusIndicatorSize;
   iconClassName?: string;
+  /** No motion: a status named in a menu or a legend, not one happening now. */
+  still?: boolean;
 }
 
 /**
@@ -59,6 +60,7 @@ export function StatusIndicator({
   size = "default",
   className,
   iconClassName,
+  still = false,
   children,
   ...props
 }: StatusIndicatorProps) {
@@ -77,7 +79,15 @@ export function StatusIndicator({
       <Icon
         aria-hidden="true"
         strokeWidth={2.25}
-        className={cn("shrink-0", sizeStyles.icon, color, iconClassName)}
+        className={cn(
+          "shrink-0",
+          sizeStyles.icon,
+          color,
+          kind === "running" &&
+            !still &&
+            "motion-safe:animate-spin [animation-duration:2.4s]",
+          iconClassName
+        )}
       />
       {children ? <span>{children}</span> : null}
     </span>

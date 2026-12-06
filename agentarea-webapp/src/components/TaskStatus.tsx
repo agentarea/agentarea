@@ -20,6 +20,8 @@ interface TaskStatusProps {
    * themselves.
    */
   caption?: "always" | "never";
+  /** No motion, for a status named in a menu rather than happening now. */
+  still?: boolean;
   className?: string;
 }
 
@@ -36,6 +38,7 @@ export function TaskStatus({
   status,
   size = "sm",
   caption = "always",
+  still,
   className,
 }: TaskStatusProps) {
   const presentation = getTaskStatusPresentation(status);
@@ -46,6 +49,7 @@ export function TaskStatus({
     <StatusIndicator
       size={size}
       kind={presentation.kind}
+      still={still}
       className={className}
       // The marker itself is aria-hidden, so a captionless indicator has to
       // carry the name on the root; the tooltip comes along for free.

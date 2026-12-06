@@ -135,3 +135,176 @@ func (q *Queries) SumSpendSince(ctx context.Context, arg SumSpendSinceParams) (s
 	err := row.Scan(&total)
 	return total, err
 }
+
+const taskChildren = `-- name: TaskChildren :many
+SELECT t.id::text AS id, t.agent_id::text AS agent_id, t.status::text AS status
+FROM tasks t
+WHERE t.parent_task_id = $1 AND t.workspace_id = $2
+ORDER BY t.created_at
+`
+
+type TaskChildrenParams struct {
+	TaskID      uuid.NullUUID
+	WorkspaceID string
+}
+
+type TaskChildrenRow struct {
+	ID      string
+	AgentID string
+	Status  string
+}
+
+func (q *Queries) TaskChildren(ctx context.Context, arg TaskChildrenParams) ([]TaskChildrenRow, error) {
+	rows, err := q.db.Query(ctx, taskChildren, arg.TaskID, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TaskChildrenRow
+	for rows.Next() {
+		var i TaskChildrenRow
+		if err := rows.Scan(&i.ID, &i.AgentID, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const taskCostLines = `-- name: TaskCostLines :many
+WITH RECURSIVE tree AS (
+    SELECT t.id, t.id AS branch, 0 AS depth FROM tasks t
+    WHERE t.id = $3 AND t.workspace_id = $1
+  UNION ALL
+    SELECT k.id, CASE WHEN tree.depth = 0 THEN k.id ELSE tree.branch END, tree.depth + 1
+    FROM tasks k JOIN tree ON k.parent_task_id = tree.id
+    WHERE k.workspace_id = $1 AND tree.depth < 32
+)
+SELECT tree.branch::text AS branch,
+       (CASE e.subject_type WHEN 'model_instance' THEN 'model' WHEN 'tool' THEN 'tool' ELSE e.category END)::text AS kind,
+       COALESCE(NULLIF(e.evidence->>'model', ''), NULLIF(e.subject_name, ''), e.category)::text AS name,
+       e.payer::text AS payer,
+       COALESCE(max(e.subject_id), '')::text AS subject_id,
+       count(*)::bigint AS calls,
+       COALESCE(sum(CASE WHEN jsonb_typeof(e.evidence->'total_tokens') = 'number'
+                         THEN (e.evidence->>'total_tokens')::numeric END), 0)::bigint AS tokens,
+       sum(e.amount)::text AS amount
+FROM tree
+JOIN cost_entries e ON e.task_id = tree.id AND e.workspace_id = $1
+WHERE NOT EXISTS (SELECT 1 FROM cost_entries n WHERE n.supersedes_id = e.id)
+  AND (e.currency = $2 OR e.currency IS NULL)
+GROUP BY 1, 2, 3, 4
+ORDER BY 1, sum(e.amount) DESC
+`
+
+type TaskCostLinesParams struct {
+	WorkspaceID string
+	Currency    pgtype.Text
+	TaskID      uuid.UUID
+}
+
+type TaskCostLinesRow struct {
+	Branch    string
+	Kind      string
+	Name      string
+	Payer     string
+	SubjectID string
+	Calls     int64
+	Tokens    int64
+	Amount    string
+}
+
+func (q *Queries) TaskCostLines(ctx context.Context, arg TaskCostLinesParams) ([]TaskCostLinesRow, error) {
+	rows, err := q.db.Query(ctx, taskCostLines, arg.WorkspaceID, arg.Currency, arg.TaskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TaskCostLinesRow
+	for rows.Next() {
+		var i TaskCostLinesRow
+		if err := rows.Scan(
+			&i.Branch,
+			&i.Kind,
+			&i.Name,
+			&i.Payer,
+			&i.SubjectID,
+			&i.Calls,
+			&i.Tokens,
+			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const taskToolCalls = `-- name: TaskToolCalls :many
+WITH RECURSIVE tree AS (
+    SELECT t.id, t.id AS branch, 0 AS depth FROM tasks t
+    WHERE t.id = $2 AND t.workspace_id = $1
+  UNION ALL
+    SELECT k.id, CASE WHEN tree.depth = 0 THEN k.id ELSE tree.branch END, tree.depth + 1
+    FROM tasks k JOIN tree ON k.parent_task_id = tree.id
+    WHERE k.workspace_id = $1 AND tree.depth < 32
+)
+SELECT tree.branch::text AS branch,
+       COALESCE(ev.data->>'tool_name', '')::text AS tool,
+       COALESCE(ev.data->>'server_name', '')::text AS server,
+       COALESCE(ev.data->>'server_instance_id', '')::text AS connection_id,
+       count(*)::bigint AS calls,
+       count(*) FILTER (WHERE ev.data->>'success' = 'false')::bigint AS failed
+FROM tree
+JOIN task_events ev ON ev.task_id = tree.id AND ev.workspace_id = $1
+WHERE ev.event_type = 'tool.result'
+GROUP BY 1, 2, 3, 4
+ORDER BY 1, count(*) DESC
+`
+
+type TaskToolCallsParams struct {
+	WorkspaceID string
+	TaskID      uuid.UUID
+}
+
+type TaskToolCallsRow struct {
+	Branch       string
+	Tool         string
+	Server       string
+	ConnectionID string
+	Calls        int64
+	Failed       int64
+}
+
+func (q *Queries) TaskToolCalls(ctx context.Context, arg TaskToolCallsParams) ([]TaskToolCallsRow, error) {
+	rows, err := q.db.Query(ctx, taskToolCalls, arg.WorkspaceID, arg.TaskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TaskToolCallsRow
+	for rows.Next() {
+		var i TaskToolCallsRow
+		if err := rows.Scan(
+			&i.Branch,
+			&i.Tool,
+			&i.Server,
+			&i.ConnectionID,
+			&i.Calls,
+			&i.Failed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

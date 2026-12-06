@@ -415,7 +415,7 @@ export function ChatInputArea({
           {runNotice ? (
             <p
               role="status"
-              className="px-1 text-[11px] leading-4 text-amber-700 dark:text-amber-400"
+              className="px-1 text-[11px] leading-4 text-foreground"
             >
               {runNotice}
             </p>

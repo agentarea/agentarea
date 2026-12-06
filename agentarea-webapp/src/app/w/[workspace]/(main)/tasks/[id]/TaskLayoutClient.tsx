@@ -1,10 +1,11 @@
 "use client";
 
-import { TaskProvider, useTaskContext } from "./TaskContext";
+import type { TaskCost } from "@/api/client/types.gen";
 import ContentBlock from "@/components/ContentBlock/ContentBlock";
 import type { TaskRequester } from "@/components/TaskInfoPanel/types";
 import { TaskControls } from "./components/TaskControls";
 import TaskSubheader from "./components/TaskSubheader";
+import { TaskProvider, useTaskContext } from "./TaskContext";
 
 interface TaskLayoutClientProps {
   taskId: string;
@@ -12,6 +13,7 @@ interface TaskLayoutClientProps {
   initialTask?: unknown;
   initialError?: string | null;
   requester: TaskRequester | null;
+  cost: TaskCost | null;
   children: React.ReactNode;
 }
 
@@ -65,6 +67,7 @@ export default function TaskLayoutClient({
   initialTask,
   initialError,
   requester,
+  cost,
   children,
 }: TaskLayoutClientProps) {
   return (
@@ -73,6 +76,7 @@ export default function TaskLayoutClient({
       initialTask={initialTask}
       initialError={initialError}
       requester={requester}
+      cost={cost}
     >
       <TaskLayoutContent taskId={taskId} tasksTitle={tasksTitle}>
         {children}
@@ -80,4 +84,3 @@ export default function TaskLayoutClient({
     </TaskProvider>
   );
 }
-

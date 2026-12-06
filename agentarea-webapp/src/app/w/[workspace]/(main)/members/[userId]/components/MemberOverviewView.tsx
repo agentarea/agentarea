@@ -290,7 +290,10 @@ export async function MemberOverviewView({
                 }
               />
               {!model.tasks ? (
-                <SectionLoadError message={t("tasksUnavailable")} />
+                <SectionLoadError
+                  className="m-3"
+                  message={t("tasksUnavailable")}
+                />
               ) : model.tasks.recent.length === 0 ? (
                 <EmptyRow
                   text={model.isSelf ? t("noTasksSelf") : t("noTasksOther")}
@@ -333,7 +336,10 @@ export async function MemberOverviewView({
                 }
               />
               {model.policies === null ? (
-                <SectionLoadError message={t("policiesUnavailable")} />
+                <SectionLoadError
+                  className="m-3"
+                  message={t("policiesUnavailable")}
+                />
               ) : model.policies.length === 0 ? (
                 <FactRow
                   title={t("noPersonalRules")}
@@ -370,7 +376,10 @@ export async function MemberOverviewView({
                   }}
                 />
                 {model.grants === null ? (
-                  <SectionLoadError message={t("grantsUnavailable")} />
+                  <SectionLoadError
+                    className="m-3"
+                    message={t("grantsUnavailable")}
+                  />
                 ) : model.grants.length === 0 ? (
                   <EmptyRow text={t("noGrants")} />
                 ) : (
@@ -401,7 +410,10 @@ export async function MemberOverviewView({
                 count={model.automations?.length}
               />
               {model.automations === null ? (
-                <SectionLoadError message={t("automationsUnavailable")} />
+                <SectionLoadError
+                  className="m-3"
+                  message={t("automationsUnavailable")}
+                />
               ) : model.automations.length === 0 ? (
                 <EmptyRow text={t("noAutomations")} />
               ) : (

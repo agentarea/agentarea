@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { useTranslations } from "next-intl";
+import Image from "next/image";
 import { TaskCreator } from "@/components/TaskCreator";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -10,8 +10,13 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import Link from "@/components/WorkspaceLink";
+import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
 import { getTaskSource, type TaskSourceKind } from "@/lib/taskSource";
+import { cn } from "@/lib/utils";
+
+const AgentIcon = ENTITY_ICONS.agent;
 
 /** Kinds whose label is a word to translate; the rest are product names. */
 const KIND_LABEL_KEYS: Partial<Record<TaskSourceKind, string>> = {
@@ -55,6 +60,30 @@ export function TaskSourceBadge({
   // it is the useful answer, so they take the chip's place outright.
   if (source.kind === "manual") {
     return <TaskCreator userId={createdBy} name={createdByName} />;
+  }
+
+  // A delegated task's chip names the agent it came from and leads to the
+  // task that agent was running; a person keeps the avatar, a source the chip.
+  const delegator = source.principalId
+    ? principalNames[source.principalId]
+    : undefined;
+  if (source.kind === "delegation" && delegator && source.parentTaskId) {
+    return (
+      <Link
+        href={`/tasks/${source.parentTaskId}`}
+        title={t("delegatedBy", { agent: delegator })}
+        className="inline-flex min-w-0 max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Badge
+          variant="zinc"
+          size={size}
+          className={cn("min-w-0 hover:bg-muted", className)}
+        >
+          <AgentIcon aria-hidden className="h-3 w-3 shrink-0" />
+          <span className="truncate">{delegator}</span>
+        </Badge>
+      </Link>
+    );
   }
 
   // A source may name a principal of its own — the agent that delegated. It

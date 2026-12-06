@@ -393,8 +393,9 @@ WHERE workspace_id = $1
   AND ($5::text IS NULL
        OR lower(description) LIKE '%' || lower($5::text) || '%' ESCAPE '/'
        OR agent_id = ANY($6::uuid[]))
+  AND (NOT $7::boolean OR parent_task_id IS NULL)
 ORDER BY created_at DESC, id DESC
-LIMIT $8 OFFSET $7
+LIMIT $9 OFFSET $8
 `
 
 type SurfaceTaskPageParams struct {
@@ -404,6 +405,7 @@ type SurfaceTaskPageParams struct {
 	AgentID        uuid.NullUUID
 	Search         pgtype.Text
 	SearchAgentIds []uuid.UUID
+	TopLevel       bool
 	Skip           int32
 	MaxRows        int32
 }
@@ -442,6 +444,7 @@ func (q *Queries) SurfaceTaskPage(ctx context.Context, arg SurfaceTaskPageParams
 		arg.AgentID,
 		arg.Search,
 		arg.SearchAgentIds,
+		arg.TopLevel,
 		arg.Skip,
 		arg.MaxRows,
 	)

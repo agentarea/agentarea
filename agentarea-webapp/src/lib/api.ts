@@ -2435,6 +2435,14 @@ export const getTask = async (taskId: string) => {
   return withStatus(result);
 };
 
+export const getTaskCost = async (agentId: string, taskId: string) => {
+  const result = await sdk.getTaskCostV1AgentsAgentIdTasksTaskIdCostGet({
+    client: serverClient,
+    path: { agent_id: agentId, task_id: taskId },
+  });
+  return withStatus(result);
+};
+
 export const listPolicies = async (
   params?: ListPolicyRulesV1PoliciesGetData["query"]
 ) => {

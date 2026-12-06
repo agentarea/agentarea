@@ -10,6 +10,8 @@ const COLLAPSED_LINES = 2;
 type FormErrorProps = {
   children: React.ReactNode;
   className?: string;
+  /** A control that answers the error, e.g. Retry; sits inside the banner. */
+  action?: React.ReactNode;
 };
 
 /**
@@ -24,7 +26,11 @@ type FormErrorProps = {
  * height — so the `line-clamp` on the visible copy never corrupts the
  * measurement (and stays correct on resize / reflow).
  */
-export default function FormError({ children, className }: FormErrorProps) {
+export default function FormError({
+  children,
+  className,
+  action,
+}: FormErrorProps) {
   const measureRef = React.useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = React.useState(false);
   const [overflowing, setOverflowing] = React.useState(false);
@@ -99,6 +105,8 @@ export default function FormError({ children, className }: FormErrorProps) {
           </p>
         </div>
       </div>
+
+      {action && <div className="shrink-0 self-center">{action}</div>}
 
       {overflowing && (
         <button

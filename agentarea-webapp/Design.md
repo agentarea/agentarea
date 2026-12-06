@@ -510,8 +510,8 @@ next to it stays neutral:
 | `draft` | `CircleDashed` | muted | not set up, never attempted, unknown |
 | `queued` | `Circle` | muted | accepted, not started |
 | `scheduled` | `Clock` | muted | waiting for its moment |
-| `running` | `LoaderCircle` (spins, motion-safe) | `--status-info` | in flight |
-| `attention` | `CircleAlert` | `--status-attention` (orange) | waiting on a person — "Needs action" |
+| `running` | `LoaderCircle` (spins, motion-safe; still in menus) | `--status-info` | in flight |
+| `attention` | `CircleAlert` | `--status-attention` (foreground) | waiting on a person — "Needs action" |
 | `paused` | `CirclePause` | muted | paused |
 | `active` | `CircleDot` | `--status-success` | switched on and healthy |
 | `off` | `CircleMinus` | muted | switched off, stopped, expired |
@@ -541,18 +541,18 @@ next to it stays neutral:
 - **Pills / tags** (e.g. A2UI marker): `rounded-full bg-blue-100
   px-2 py-0.5 text-[10px] font-medium text-blue-700` (and dark
   counterpart).
-- **Banners — use sparingly**, one per page max. Pattern:
+- **Banners — use sparingly**, one per page max: `<NoticeBanner>`
+  (`@/components/NoticeBanner`). Neutral surface (`bg-muted/40`, `border`,
+  foreground text); the tone only picks the mark. `info` (`Info`, muted) for a
+  fact about the page — read-only, archived, managed by a bundle;
+  `attention` (`CircleAlert`, `--status-attention`) when something waits on
+  the reader. Never an amber/yellow fill or a warning triangle: a notice is
+  not an alarm, and neither colour is in the palette.
 
 ```tsx
-<div className="flex items-start gap-2 rounded-md border border-amber-300
-                bg-amber-50 p-3 text-sm text-amber-900
-                dark:border-amber-700/60 dark:bg-amber-900/20 dark:text-amber-200">
-  <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-  <div>
-    <div className="font-medium">Approaching monthly cap</div>
-    <div className="text-xs">87% used. Raise the cap or trim spend.</div>
-  </div>
-</div>
+<NoticeBanner title="Managed by bundle acme" action={<Button size="xs">Duplicate</Button>}>
+  Change it in the bundle and redeploy.
+</NoticeBanner>
 ```
 
 Don't add toast notifications for system events (project preference) —

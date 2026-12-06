@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 /** Text colour for a share of a cap: neutral, then amber at 80%, red at 100%. */
 export function capTone(pct: number) {
   if (pct >= 100) return "text-red-600 dark:text-red-400";
-  if (pct >= 80) return "text-amber-600 dark:text-amber-400";
+  if (pct >= 80) return "text-foreground";
   return "text-muted-foreground";
 }
 

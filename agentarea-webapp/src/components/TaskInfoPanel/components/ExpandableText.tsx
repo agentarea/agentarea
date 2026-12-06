@@ -1,7 +1,7 @@
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface ExpandableTextProps {
   content: string;
@@ -34,7 +34,7 @@ export default function ExpandableText({
     // Use a small timeout to ensure layout is done
     const timer = setTimeout(checkOverflow, 0);
     window.addEventListener("resize", checkOverflow);
-    
+
     return () => {
       clearTimeout(timer);
       window.removeEventListener("resize", checkOverflow);

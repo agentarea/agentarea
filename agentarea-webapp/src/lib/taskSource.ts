@@ -25,12 +25,18 @@ export interface TaskSource {
    * every other agent's live name.
    */
   principalId?: string;
+  /** The task a delegated task was handed off from. */
+  parentTaskId?: string;
 }
 
 type Params = Record<string, unknown> | null | undefined;
 
 function getString(obj: unknown, key: string): string | undefined {
-  if (obj && typeof obj === "object" && key in (obj as Record<string, unknown>)) {
+  if (
+    obj &&
+    typeof obj === "object" &&
+    key in (obj as Record<string, unknown>)
+  ) {
     const v = (obj as Record<string, unknown>)[key];
     return typeof v === "string" && v.length > 0 ? v : undefined;
   }
@@ -75,6 +81,7 @@ export function getTaskSource(parameters: Params): TaskSource {
       kind: "delegation",
       label: "Delegated",
       principalId: getString(parameters, "parent_agent_id"),
+      parentTaskId: getString(parameters, "parent_task_id"),
     };
   }
   if (src === "a2a") {

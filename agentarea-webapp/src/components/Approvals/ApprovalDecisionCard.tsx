@@ -72,7 +72,7 @@ export function ApprovalDecisionCard({
   return (
     <section
       aria-label={t("cardLabel")}
-      className="space-y-3 rounded-xl border border-orange-500/25 bg-orange-500/5 p-3.5 text-sm"
+      className="space-y-3 rounded-xl border border-border bg-muted/40 p-3.5 text-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <StatusIndicator kind="attention" size="sm" className="font-medium">

@@ -10457,6 +10457,180 @@ export type TaskCommandPayload = {
 };
 
 /**
+ * TaskCost
+ *
+ * What a task cost, from the spend ledger and its tool calls: its own models and tools, and each direct subtask. Totals include the subtasks.
+ */
+export type TaskCost = {
+  /**
+   * Task Id
+   */
+  task_id: string;
+  /**
+   * Currency
+   */
+  currency: string;
+  /**
+   * Total
+   *
+   * Everything, whoever paid.
+   */
+  total: number;
+  /**
+   * Charged
+   *
+   * Charged to the workspace balance (payer platform).
+   */
+  charged: number;
+  /**
+   * Own Keys
+   *
+   * Billed to the workspace's own provider keys (payer workspace).
+   */
+  own_keys: number;
+  /**
+   * Models
+   */
+  models: Array<TaskCostModel>;
+  /**
+   * Tools
+   */
+  tools: Array<TaskCostTool>;
+  /**
+   * Subtasks
+   */
+  subtasks: Array<TaskCostSubtask>;
+};
+
+/**
+ * TaskCostModel
+ *
+ * What one model cost, by who paid.
+ */
+export type TaskCostModel = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Model Instance Id
+   *
+   * The model instance the calls went to.
+   */
+  model_instance_id: string | null;
+  /**
+   * Payer
+   *
+   * platform: charged to the balance; workspace: the workspace's own key, billed by its provider.
+   */
+  payer: string;
+  /**
+   * Calls
+   */
+  calls: number;
+  /**
+   * Tokens
+   */
+  tokens: number;
+  /**
+   * Amount
+   *
+   * In the task cost's currency.
+   */
+  amount: number;
+};
+
+/**
+ * TaskCostSubtask
+ *
+ * A direct subtask with everything under it.
+ */
+export type TaskCostSubtask = {
+  /**
+   * Task Id
+   */
+  task_id: string;
+  /**
+   * Agent Id
+   */
+  agent_id: string;
+  /**
+   * Agent Name
+   *
+   * Null when the agent is gone.
+   */
+  agent_name: string | null;
+  /**
+   * Status
+   */
+  status: string;
+  /**
+   * Total
+   *
+   * Everything, whoever paid.
+   */
+  total: number;
+  /**
+   * Charged
+   *
+   * Charged to the workspace balance (payer platform).
+   */
+  charged: number;
+  /**
+   * Own Keys
+   *
+   * Billed to the workspace's own provider keys (payer workspace).
+   */
+  own_keys: number;
+  /**
+   * Models
+   */
+  models: Array<TaskCostModel>;
+  /**
+   * Tools
+   */
+  tools: Array<TaskCostTool>;
+};
+
+/**
+ * TaskCostTool
+ *
+ * A tool the task called: every call from its events, and what the paid ones cost from the ledger.
+ */
+export type TaskCostTool = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Server
+   *
+   * The MCP server or connection the tool belongs to.
+   */
+  server: string | null;
+  /**
+   * Connection Id
+   *
+   * The connection the calls went through.
+   */
+  connection_id: string | null;
+  /**
+   * Calls
+   */
+  calls: number;
+  /**
+   * Failed
+   */
+  failed: number;
+  /**
+   * Amount
+   *
+   * 0 for a free tool.
+   */
+  amount: number;
+};
+
+/**
  * TaskCreate
  */
 export type TaskCreate = {
@@ -15289,6 +15463,42 @@ export type GetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetResponses = {
 
 export type GetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetResponse =
   GetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetResponses[keyof GetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetResponses];
+
+export type GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetData = {
+  body?: never;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Task Id
+     */
+    task_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/cost";
+};
+
+export type GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetError =
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors[keyof GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors];
+
+export type GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: TaskCost;
+};
+
+export type GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponse =
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses[keyof GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses];
 
 export type DeleteWalletV1AgentsAgentIdWalletDeleteData = {
   body?: never;
@@ -23615,6 +23825,12 @@ export type GetAllTasksV1TasksGetData = {
      * Case-insensitive match on the description or the agent name
      */
     search?: string | null;
+    /**
+     * Top Level
+     *
+     * Only tasks nobody delegated: a subtask shows inside the task that handed it off.
+     */
+    top_level?: boolean;
     /**
      * Limit
      *
