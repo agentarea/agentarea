@@ -171,9 +171,10 @@ func TestAFileThatCanNeverBeSavedDoesNotKeepTheSandbox(t *testing.T) {
 }
 
 func TestAFileOverTheTasksQuotaIsLeftAndLogged(t *testing.T) {
-	limits := testWorkspaceLimits()
-	stored := &memTaskFiles{files: map[string]string{"old.bin": strings.Repeat("o", int(limits.MaxBytes)-4)}}
-	manager, provider, logged := sandboxWithFiles(t, map[string]string{"old.bin": strings.Repeat("o", int(limits.MaxBytes)-4), "huge.csv": "a,b,c,d,e,f"}, stored)
+	const quota = 64
+	stored := &memTaskFiles{files: map[string]string{"old.bin": strings.Repeat("o", quota-4)}}
+	manager, provider, logged := sandboxWithFiles(t, map[string]string{"old.bin": strings.Repeat("o", quota-4), "huge.csv": "a,b,c,d,e,f"}, stored)
+	manager.limits.MaxBytes = quota
 	provider.digests = true
 
 	if err := manager.RetireSandboxTask(context.Background(), "workspace-1", "task-1", 0); err != nil {
