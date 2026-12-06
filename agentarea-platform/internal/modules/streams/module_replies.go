@@ -56,7 +56,7 @@ func (m *Module) Replies(p ReplyDeps) ([]lifecycle.Component, error) {
 			return e.Reply, ok, err
 		},
 		Senders: map[string]replies.Sender{
-			"http": replies.HTTPReply{Credentials: creds, Client: vendor},
+			"http": replies.HTTPReply{Credentials: creds, Client: vendor, Redis: p.Redis},
 			"telegram_live": replies.TelegramLive{Credentials: creds, Redis: p.Redis, Client: vendor, Files: m.d.TaskFiles,
 				AppURL: m.d.AppURL, Slugs: m.d.Slugs},
 			"smtp":         replies.Email{Credentials: creds, Dialer: m.d.Out.Dialer()},

@@ -100,6 +100,13 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 	if own != "" {
 		return skippedResult(fmt.Sprintf("the event comes from task %s, which this trigger started", own)), nil
 	}
+	refusal, err := svc.ConversationRefusal(ctx, ws, t, e)
+	if err != nil {
+		return store.Result{}, err
+	}
+	if refusal != "" {
+		return skippedResult(refusal), nil
+	}
 	door, err := svc.EventAdmission(ctx, ws, e)
 	if errors.Is(err, service.ErrAdmissionLookup) {
 		h.d.Log.ErrorContext(ctx, "Event cannot be admitted", "event_id", e.ID, "error", err)

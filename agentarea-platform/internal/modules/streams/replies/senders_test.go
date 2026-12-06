@@ -395,20 +395,21 @@ func TestTelegramLiveSendsThenEditsThenForgets(t *testing.T) {
 		t.Fatalf("live message id = %q", id)
 	}
 	if err := send("tool.call", "Working"); err != nil {
-		t.Fatalf("not modified = %v", err)
+		t.Fatal(err)
 	}
 	if err := send("tool.call", "Using shell"); err != nil {
 		t.Fatal(err)
 	}
 	if err := send("task.completed", "Answer"); err != nil {
-		t.Fatal(err)
+		t.Fatalf("not modified = %v", err)
 	}
 	if n, _ := rdb.Exists(ctx, "tg:live:t1").Result(); n != 0 {
 		t.Fatal("the live message state outlived the task")
 	}
-	if len(calls) != 4 || calls[0].method != "sendMessage" || calls[0].payload["reply_to_message_id"] != float64(9) ||
-		calls[2].method != "editMessageText" || calls[2].payload["text"] != "Working\nUsing shell" || calls[2].payload["message_id"] != float64(77) ||
-		calls[3].payload["text"] != "Answer" {
+	// A repeated line edits nothing; the edit Telegram answers "not modified" to is the answer's.
+	if len(calls) != 3 || calls[0].method != "sendMessage" || calls[0].payload["reply_to_message_id"] != float64(9) ||
+		calls[1].method != "editMessageText" || calls[1].payload["text"] != "Working\nUsing shell" || calls[1].payload["message_id"] != float64(77) ||
+		calls[2].payload["text"] != "Answer" {
 		t.Fatalf("calls = %+v", calls)
 	}
 	for _, c := range calls {
@@ -739,5 +740,118 @@ func TestTelegramLiveQuotesTheMessageItAnswers(t *testing.T) {
 	}
 	if len(chat.quoted) != 2 || chat.quoted[0] != float64(9) || chat.quoted[1] != float64(10) {
 		t.Fatalf("quoted %v: a private chat and a group both quote the message answered", chat.quoted)
+	}
+}
+
+func TestAChatWithLiveRepliesEditsOneMessageThroughATurn(t *testing.T) {
+	type call struct {
+		path string
+		body map[string]any
+	}
+	var mu sync.Mutex
+	var got []call
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		got = append(got, call{r.URL.Path, body})
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"ok":true,"channel":"C1","ts":"111.222"}`)
+	}))
+	defer srv.Close()
+	auth := map[string]string{"Authorization": "Bearer {credentials.bot_token}"}
+	reply := &domain.Reply{Sender: "http", Markup: "slack", Limit: intp(3000), PermanentErrors: []string{"channel_not_found"},
+		Request: &domain.Request{Method: "POST", URL: srv.URL + "/chat.postMessage", Headers: auth,
+			JSON: map[string]any{"channel": "{target:channel}", "thread_ts": "{target:thread_ts}", "text": "{message}"}},
+		Live: &domain.Live{ID: "{answer:ts}", Edit: &domain.Request{Method: "POST", URL: srv.URL + "/chat.update", Headers: auth,
+			JSON: map[string]any{"channel": "{target:channel}", "ts": "{live:id}", "text": "{message}"}}},
+	}
+	rdb := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
+	h := replies.HTTPReply{Credentials: creds(map[string]string{"bot_token": "xoxb-1"}), Client: srv.Client(), Redis: rdb}
+	send := func(kind string, at string, data map[string]any) {
+		t.Helper()
+		s := replies.Send{
+			Event: replies.Event{Type: kind, TaskID: "task-1", Timestamp: at, Data: data},
+			Target: replies.Target{Key: replies.AddressTarget, Presentation: replies.Concise, Config: map[string]any{
+				"type": "slack", "credential_type": "slack", "credential_key": "k1",
+				"target": map[string]any{"channel": "C1", "thread_ts": "100.1"}}},
+			Reply: reply,
+		}
+		msg, err := h.Format(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := h.Send(context.Background(), s, msg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("task.started", "2026-12-07T10:00:00Z", nil)
+	send("tool.call", "2026-12-07T10:00:01Z", map[string]any{"tool_name": "shell"})
+	send("tool.call", "2026-12-07T10:00:02Z", map[string]any{"tool_name": "shell"})
+	send("task.completed", "2026-12-07T10:00:03Z", map[string]any{"result": "Done: **3** files"})
+	// The completed turn's late retry is dropped; the session's next turn gets a message of its own.
+	send("task.completed", "2026-12-07T10:00:03Z", map[string]any{"result": "Done: **3** files"})
+	send("task.started", "2026-12-07T10:05:00Z", nil)
+
+	paths := make([]string, len(got))
+	for i, c := range got {
+		paths[i] = c.path
+	}
+	want := []string{"/chat.postMessage", "/chat.update", "/chat.update", "/chat.postMessage"}
+	if strings.Join(paths, " ") != strings.Join(want, " ") {
+		t.Fatalf("calls = %v want %v", paths, want)
+	}
+	if got[0].body["thread_ts"] != "100.1" || got[0].body["text"] != ":hourglass_flowing_sand: Working on it..." {
+		t.Fatalf("post = %+v", got[0].body)
+	}
+	if got[1].body["ts"] != "111.222" || got[1].body["text"] != ":hourglass_flowing_sand: Working on it...\n:wrench: Using _shell_..." {
+		t.Fatalf("progress edit = %+v", got[1].body)
+	}
+	if got[2].body["ts"] != "111.222" || got[2].body["text"] != "Done: *3* files" {
+		t.Fatalf("answer edit = %+v", got[2].body)
+	}
+}
+
+func TestALiveMessageSomeoneDeletedIsPostedAgain(t *testing.T) {
+	var mu sync.Mutex
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		paths = append(paths, r.URL.Path)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/chat.update" {
+			_, _ = io.WriteString(w, `{"ok":false,"error":"message_not_found"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"ok":true,"ts":"222.333"}`)
+	}))
+	defer srv.Close()
+	reply := &domain.Reply{Sender: "http", Markup: "slack",
+		Request: &domain.Request{Method: "POST", URL: srv.URL + "/chat.postMessage", JSON: map[string]any{"text": "{message}"}},
+		Live: &domain.Live{ID: "{answer:ts}", Gone: []string{"message_not_found"},
+			Edit: &domain.Request{Method: "POST", URL: srv.URL + "/chat.update", JSON: map[string]any{"ts": "{live:id}", "text": "{message}"}}},
+	}
+	rdb := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
+	h := replies.HTTPReply{Credentials: creds(map[string]string{}), Client: srv.Client(), Redis: rdb}
+	for i, kind := range []string{"task.started", "task.completed"} {
+		s := replies.Send{
+			Event: replies.Event{Type: kind, TaskID: "task-2", Timestamp: "2026-12-07T10:00:0" + string(rune('0'+i)) + "Z",
+				Data: map[string]any{"result": "the answer"}},
+			Target: replies.Target{Key: replies.AddressTarget, Presentation: replies.Concise, Config: map[string]any{
+				"type": "slack", "credential_type": "slack", "credential_key": "k1", "target": map[string]any{}}},
+			Reply: reply,
+		}
+		msg, err := h.Format(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := h.Send(context.Background(), s, msg); err != nil {
+			t.Fatalf("%s: %v", kind, err)
+		}
+	}
+	if strings.Join(paths, " ") != "/chat.postMessage /chat.update /chat.postMessage" {
+		t.Fatalf("calls = %v", paths)
 	}
 }

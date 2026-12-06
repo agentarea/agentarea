@@ -229,14 +229,7 @@ func taskSession(setting *domain.Session, entry *domain.SourceTypeEntry, session
 	if sessionKey == nil {
 		return nil, nil
 	}
-	var continues *bool
-	if setting != nil {
-		continues = setting.Continue
-	}
-	if continues == nil {
-		c := entry != nil && entry.ContinuesSessions()
-		continues = &c
-	}
+	continues := continuesSessions(setting, entry)
 	idle := defaultIdleTimeout
 	if setting != nil && setting.IdleTimeout != nil && *setting.IdleTimeout != "" {
 		idle = *setting.IdleTimeout
@@ -245,7 +238,16 @@ func taskSession(setting *domain.Session, entry *domain.SourceTypeEntry, session
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"key": *sessionKey, "continue": *continues, "idle_timeout_seconds": int(d.Seconds())}, nil
+	return map[string]any{"key": *sessionKey, "continue": continues, "idle_timeout_seconds": int(d.Seconds())}, nil
+}
+
+// continuesSessions is whether a trigger joins a session's next event: its own setting, else
+// its source type's default.
+func continuesSessions(setting *domain.Session, entry *domain.SourceTypeEntry) bool {
+	if setting != nil && setting.Continue != nil {
+		return *setting.Continue
+	}
+	return entry != nil && entry.ContinuesSessions()
 }
 
 func bytesReader(b []byte) io.Reader { return bytes.NewReader(b) }

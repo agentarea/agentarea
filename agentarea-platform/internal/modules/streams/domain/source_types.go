@@ -365,6 +365,30 @@ type Reply struct {
 	Markup          string            `json:"markup"`
 	Limit           *int              `json:"limit"`
 	PermanentErrors []string          `json:"permanent_errors"`
+	Live            *Live             `json:"live"`
+}
+
+// Live is how an http reply keeps one message per turn: ID reads the posted message's id off the
+// request's answer ({answer:...}), Edit replaces its text ({live:id}), and an edit refused with
+// one of Gone means the message is no more, so the turn posts a new one.
+type Live struct {
+	ID   string   `json:"id"`
+	Edit *Request `json:"edit"`
+	Gone []string `json:"gone"`
+}
+
+// UnmarshalJSON refuses extra keys and a live block without both parts.
+func (l *Live) UnmarshalJSON(b []byte) error {
+	type plain Live
+	var p plain
+	if err := strict(b, &p); err != nil {
+		return err
+	}
+	if p.ID == "" || p.Edit == nil {
+		return &ValidationError{Msg: "reply.live: id and edit are both required"}
+	}
+	*l = Live(p)
+	return nil
 }
 
 // UnmarshalJSON applies Reply's defaults and refuses extra keys.
@@ -375,7 +399,12 @@ func (r *Reply) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	*r = Reply(p)
+	var live error
+	if r.Live != nil && (r.Sender != "http" || r.Request == nil) {
+		live = &ValidationError{Msg: "reply.live: only an http reply with a request keeps a live message"}
+	}
 	return errors.Join(
+		live,
 		oneOf("sender", r.Sender, "http", "telegram_live", "smtp"),
 		oneOf("presentation", r.Presentation, "concise", "summary", "silent"),
 		oneOf("markup", r.Markup, "slack", "discord", "telegram", "plain"),
@@ -399,6 +428,7 @@ type SourceTypeEntry struct {
 	Event        EventTemplates `json:"event"`
 	Events       []string       `json:"events"`
 	Admission    *Admission     `json:"admission"`
+	Conversation *Conversation  `json:"conversation"`
 	Reply        *Reply         `json:"reply"`
 }
 

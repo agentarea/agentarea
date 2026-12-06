@@ -16,13 +16,11 @@ type Event struct {
 	Data map[string]any
 }
 
-// Markup is how a chat renders bold, italic and quotes, which emoji it reads, and how text is
-// escaped (markup.py MarkupFlavor).
+// Markup is how a chat writes formatting (its Flavour) and which emoji it reads (markup.py
+// MarkupFlavor).
 type Markup struct {
-	Bold, Italic [2]string
-	Quote        string
-	Emojis       map[string]string
-	Escape       func(string) string
+	Flavour Flavour
+	Emojis  map[string]string
 }
 
 func colonEmojis() map[string]string {
@@ -39,53 +37,39 @@ func unicodeEmojis() map[string]string {
 	}
 }
 
-func markdownV2Escape(text string) string {
-	const special = "_*[]()~`>#+-=|{}.!\\"
-	var b strings.Builder
-	for _, r := range text {
-		if strings.ContainsRune(special, r) {
-			b.WriteByte('\\')
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
-
 // MarkupNamed is the flavour a reply block's markup names.
 func MarkupNamed(name string) (Markup, error) {
 	switch name {
 	case "slack":
-		return Markup{Bold: [2]string{"*", "*"}, Italic: [2]string{"_", "_"}, Quote: ">", Emojis: colonEmojis()}, nil
+		return Markup{Flavour: slackFlavour{}, Emojis: colonEmojis()}, nil
 	case "discord":
-		return Markup{Bold: [2]string{"**", "**"}, Italic: [2]string{"*", "*"}, Quote: "> ", Emojis: unicodeEmojis()}, nil
+		return Markup{Flavour: discordFlavour{}, Emojis: unicodeEmojis()}, nil
 	case "telegram":
-		return Markup{Bold: [2]string{"*", "*"}, Italic: [2]string{"_", "_"}, Quote: ">", Emojis: unicodeEmojis(), Escape: markdownV2Escape}, nil
+		return Markup{Flavour: telegramFlavour{}, Emojis: unicodeEmojis()}, nil
 	case "plain":
-		return Markup{Bold: [2]string{"", ""}, Italic: [2]string{"", ""}, Quote: "> ", Emojis: unicodeEmojis()}, nil
+		return Markup{Flavour: plainFlavour{}, Emojis: unicodeEmojis()}, nil
 	}
 	return Markup{}, fatalf("unknown reply markup %q", name)
 }
 
-func (m Markup) esc(s string) string {
-	if m.Escape == nil {
-		return s
-	}
-	return m.Escape(s)
-}
+func (m Markup) esc(s string) string    { return m.Flavour.Text(s) }
+func (m Markup) bold(s string) string   { return m.Flavour.Strong(m.esc(s)) }
+func (m Markup) italic(s string) string { return m.Flavour.Emphasis(m.esc(s)) }
+func (m Markup) quoted(s string) string { return m.Flavour.Quote(m.esc(s)) }
 
 // FormatEvent is format_event: one task event as one chat line.
 func FormatEvent(m Markup, e Event, presentation string) string {
-	b0, b1, i0, i1, em := m.Bold[0], m.Bold[1], m.Italic[0], m.Italic[1], m.Emojis
+	em := m.Emojis
 	d := e.Data
 	switch CanonicalType(e.Type) {
 	case "task.completed":
-		return m.esc(pyStr(firstTruthy(d, "final_response", "result"), ""))
+		return RenderMarkdown(m, pyStr(firstTruthy(d, "final_response", "result"), ""))
 	case "task.failed":
-		return fmt.Sprintf("%s %sFailed%s — %s", em["cross"], b0, b1, m.esc(pyStr(get(d, "error"), "Unknown error")))
+		return fmt.Sprintf("%s %s — %s", em["cross"], m.bold("Failed"), m.esc(pyStr(get(d, "error"), "Unknown error")))
 	case "task.cancelled":
 		return em["stop"] + " " + m.esc("Task was cancelled.")
 	case "approval.requested":
-		return fmt.Sprintf("%s %sNeeds your input:%s\n%s%s", em["question"], b0, b1, m.Quote, m.esc(pyStr(get(d, "question"), "Approval needed")))
+		return fmt.Sprintf("%s %s\n%s", em["question"], m.bold("Needs your input:"), m.quoted(pyStr(get(d, "question"), "Approval needed")))
 	case "approval.decided":
 		switch d["approved"] {
 		case true:
@@ -95,7 +79,7 @@ func FormatEvent(m Markup, e Event, presentation string) string {
 			if c := d["comment"]; truthy(c) {
 				reason = " — " + m.esc(pyStr(c, ""))
 			}
-			return fmt.Sprintf("%s %sDenied%s%s", em["stop"], b0, b1, reason)
+			return fmt.Sprintf("%s %s%s", em["stop"], m.bold("Denied"), reason)
 		}
 		return em["info"] + " " + m.esc("Approval resolved.")
 	}
@@ -104,7 +88,7 @@ func FormatEvent(m Markup, e Event, presentation string) string {
 		case "task.started", "command.received":
 			return em["hourglass"] + " " + m.esc("Working on it...")
 		case "tool.call":
-			return fmt.Sprintf("%s %s%s%s%s", em["wrench"], m.esc("Using "), i0, m.esc(pyStr(get(d, "tool_name"), "tool")), i1+m.esc("..."))
+			return fmt.Sprintf("%s %s%s%s", em["wrench"], m.esc("Using "), m.italic(pyStr(get(d, "tool_name"), "tool")), m.esc("..."))
 		case "delegation.started", "delegation.completed":
 			action := "Received from"
 			switch {
@@ -115,7 +99,7 @@ func FormatEvent(m Markup, e Event, presentation string) string {
 				action = "Delegating to"
 			}
 			name := pyStr(firstTruthy(d, "target_agent_name", "agent_name", "tool_name"), "sub-agent")
-			return fmt.Sprintf("%s %s %s%s%s", em["robot"], action, i0, m.esc(name), i1)
+			return fmt.Sprintf("%s %s %s", em["robot"], action, m.italic(name))
 		}
 	}
 	return em["info"] + " " + m.esc(e.Type)
@@ -128,10 +112,10 @@ func Limited(m Markup, message string, limit *int) string {
 	if limit == nil || len(r) <= *limit {
 		return message
 	}
-	suffix := "\n\n" + m.Italic[0] + m.esc("(truncated)") + m.Italic[1]
+	suffix := "\n\n" + m.italic("(truncated)")
 	keep := max(*limit-len([]rune(suffix)), 0)
 	cut := r[:keep]
-	if m.Escape != nil {
+	if m.Flavour.Backslashed() {
 		n := 0
 		for i := len(cut) - 1; i >= 0 && cut[i] == '\\'; i-- {
 			n++
