@@ -83,6 +83,8 @@ type coreDeps struct {
 	// MCPRuntime starts and retires MCP workloads in process; nil in a role
 	// that calls no MCP tool (events).
 	MCPRuntime *runtime.Runtime
+	// MCPGateway is where a role without the runtime (events) sends its tool calls: the MCP manager.
+	MCPGateway *managerGateway
 	// RunSettings, Telemetry and ToolMetrics are the run activities' settings and metrics.
 	RunSettings runsservice.RunSettings
 	Telemetry   runsservice.RunTelemetry
@@ -173,6 +175,8 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		}
 		if d.MCPRuntime != nil {
 			cd.Runtime = d.MCPRuntime
+		} else if d.MCPGateway != nil {
+			cd.Runtime = d.MCPGateway
 		}
 		if d.Redis != nil {
 			cd.RateLimit = clusterhttpx.NewRateLimiter(d.Redis)
