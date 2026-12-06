@@ -189,3 +189,6 @@ config/auth/kratos/jwks.json
 
 # vitest cache
 .vitest/
+
+# Working specs and plans go to the private wiki, not here
+docs/superpowers/
