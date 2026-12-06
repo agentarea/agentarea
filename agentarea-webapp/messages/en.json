@@ -3648,10 +3648,7 @@
       "monthToDate": "This month",
       "now": "Now",
       "cpuUnit": "vCPU·h",
-      "memoryUnit": "GiB·h",
-      "computeSub": "CPU reserved for sandboxes and MCP servers",
-      "memorySub": "Memory reserved for sandboxes and MCP servers",
-      "storageSub": "Files and artifacts the workspace keeps"
+      "memoryUnit": "GiB·h"
     },
     "todayAmount": "Today {amount}",
     "edit": "Edit",

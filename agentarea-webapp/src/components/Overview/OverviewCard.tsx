@@ -317,7 +317,7 @@ export function Stat({
   unit?: ReactNode;
   /** Progress fill percentage (0–100). Omit to leave the slot empty. */
   bar?: { pct: number } | null;
-  sub: ReactNode;
+  sub?: ReactNode;
   subTone?: "muted" | "up" | "down";
   /** The window the figure covers, tagged beside the label (e.g. "7 days"). */
   period?: ReactNode;
@@ -361,18 +361,20 @@ export function Stat({
           </div>
         )}
       </div>
-      <div
-        className={cn(
-          "mt-2 truncate text-[11px]",
-          subTone === "muted"
-            ? "text-muted-foreground"
-            : subTone === "down"
-              ? "font-medium text-[var(--status-danger)]"
-              : "font-medium text-foreground/70"
-        )}
-      >
-        {sub}
-      </div>
+      {sub != null && (
+        <div
+          className={cn(
+            "mt-2 truncate text-[11px]",
+            subTone === "muted"
+              ? "text-muted-foreground"
+              : subTone === "down"
+                ? "font-medium text-[var(--status-danger)]"
+                : "font-medium text-foreground/70"
+          )}
+        >
+          {sub}
+        </div>
+      )}
     </div>
   );
 }
