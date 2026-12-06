@@ -253,6 +253,8 @@ type BundleStreamWriter struct {
 	Code    *string
 	Outputs []string
 	Filter  map[string]any
+	// Condition is a forward's condition, nil for none.
+	Condition map[string]any
 }
 
 // BundleStreamSpec is a stream as a deploy declares it.

@@ -251,7 +251,7 @@ func TestLoopGuardSkipsTheTriggersOwnTask(t *testing.T) {
 func TestForwardCopiesIntoOutputs(t *testing.T) {
 	g := newRig(t, nil)
 	out := g.newStream("out")
-	if _, err := g.svc.CreateForward(g.ctx, g.stream, []string{out}, domain.EventFilter{}); err != nil {
+	if _, err := g.svc.CreateForward(g.ctx, g.stream, []string{out}, domain.EventFilter{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sub := g.only(domain.SubForward)
@@ -278,6 +278,37 @@ func TestForwardCopiesIntoOutputs(t *testing.T) {
 	}
 	if r, _ := g.reaction(sub, deep); r.Verdict != domain.VerdictError || !strings.HasPrefix(*r.Reason, "causation depth 9 exceeds 8") {
 		t.Fatalf("deep = %+v", r)
+	}
+}
+
+func TestForwardCopiesOnlyWhatMeetsItsCondition(t *testing.T) {
+	g := newRig(t, nil)
+	out := g.newStream("out")
+	condition := map[string]any{"type": "rule", "logic": "AND", "rules": []any{
+		map[string]any{"field": "body.topic", "operator": "eq", "value": "agents"},
+	}}
+	if _, err := g.svc.CreateForward(g.ctx, g.stream, []string{out}, domain.EventFilter{}, condition); err != nil {
+		t.Fatal(err)
+	}
+	sub := g.only(domain.SubForward)
+	if sub.Condition == nil {
+		t.Fatalf("stored forward lost its condition: %+v", sub)
+	}
+	off := g.event("post", map[string]any{"body": map[string]any{"topic": "politics"}})
+	on := g.event("post", map[string]any{"body": map[string]any{"topic": "agents"}})
+	for _, e := range []domain.Event{off, on} {
+		if err := g.handle(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r, _ := g.reaction(sub, off); r.Verdict != domain.VerdictSkipped || len(r.Derived) != 0 {
+		t.Fatalf("off-topic = %+v", r)
+	}
+	if r, _ := g.reaction(sub, on); r.Verdict != domain.VerdictReacted || len(r.Derived) != 1 {
+		t.Fatalf("on-topic = %+v", r)
+	}
+	if _, err := g.svc.CreateForward(g.ctx, g.stream, []string{out}, domain.EventFilter{}, map[string]any{"type": "rule"}); err == nil {
+		t.Fatal("a forward took a condition with no rules")
 	}
 }
 

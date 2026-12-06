@@ -118,7 +118,8 @@ type PlatformStreams interface {
 	// ResumeSource starts a source its creator's removal stopped; it is the caller's when that creator is gone.
 	ResumeSource(ctx context.Context, c authn.Caller, streamID, sourceID string) (any, error)
 	ListSubscriptions(ctx context.Context, c authn.Caller, streamID string) (any, error)
-	CreateForward(ctx context.Context, c authn.Caller, streamID string, outputs []string, eventFilter map[string]any) (any, error)
+	// CreateForward copies what passes eventFilter and meets condition (nil: no condition).
+	CreateForward(ctx context.Context, c authn.Caller, streamID string, outputs []string, eventFilter, condition map[string]any) (any, error)
 	DeleteForward(ctx context.Context, c authn.Caller, streamID, subscriptionID string) error
 	CreateProcessor(ctx context.Context, c authn.Caller, streamID string, outputs []string, code string, eventFilter map[string]any) (any, error)
 	UpdateProcessor(ctx context.Context, c authn.Caller, streamID, subscriptionID string, ch ProcessorChange) (any, error)

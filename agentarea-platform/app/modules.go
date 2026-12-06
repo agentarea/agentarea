@@ -37,6 +37,7 @@ import (
 	runsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/polling"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/replies"
 	streamsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/wallet"
@@ -439,7 +440,23 @@ type mcpEventSources struct {
 
 func (a mcpEventSources) MCPEventSource(ctx context.Context, ws kscope.Workspace, id string) (streamsservice.MCPEventInstance, bool, error) {
 	inst, ok, err := a.s.MCPEventSource(ctx, ws, id)
-	return streamsservice.MCPEventInstance{AuthConfigID: inst.AuthConfigID, ManagedBy: inst.ManagedBy, Events: inst.Events}, ok, err
+	return streamsservice.MCPEventInstance{AuthConfigID: inst.AuthConfigID, ManagedBy: inst.ManagedBy, Events: inst.Events, Tools: inst.Tools}, ok, err
+}
+
+// pollerTools runs an mcp_tool source's tool through connections, as the member who added it.
+type pollerTools struct{ t connectionsapi.MCPTools }
+
+func (p pollerTools) CallTool(ctx context.Context, call polling.MCPToolCall) (polling.MCPToolAnswer, error) {
+	r, err := p.t.Call(ctx, connectionsapi.MCPCall{
+		WorkspaceID: call.WorkspaceID, UserID: call.UserID, InstanceID: call.InstanceID, Tool: call.Tool, Args: call.Arguments,
+	})
+	if err != nil {
+		return polling.MCPToolAnswer{}, err
+	}
+	if !r.Success {
+		return polling.MCPToolAnswer{Failed: r.Error}, nil
+	}
+	return polling.MCPToolAnswer{Structured: r.StructuredContent, Text: r.Result}, nil
 }
 
 // lateFolders is projects' folders for identity, which is built first.

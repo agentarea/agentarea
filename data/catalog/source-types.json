@@ -975,6 +975,63 @@
       "events": []
     },
     {
+      "slug": "mcp_tool",
+      "name": "MCP tool",
+      "description": "Calls a read-only tool of a connected MCP server on an interval; each item of its answer not seen before is an event",
+      "icon": "webhook",
+      "delivery": "poll",
+      "config": [
+        {
+          "key": "mcp_instance_id",
+          "label": "MCP Server",
+          "placeholder": "A connected MCP server",
+          "required": true,
+          "issued": false
+        },
+        {
+          "key": "tool",
+          "label": "Tool",
+          "placeholder": "A read-only tool the server lists",
+          "required": true,
+          "issued": false
+        },
+        {
+          "key": "arguments",
+          "label": "Arguments",
+          "placeholder": "JSON object, by the tool's input schema",
+          "required": false,
+          "issued": false
+        },
+        {
+          "key": "items",
+          "label": "Items",
+          "placeholder": "Path of the list in the answer, e.g. results",
+          "required": false,
+          "issued": false
+        },
+        {
+          "key": "id",
+          "label": "Item ID",
+          "placeholder": "Field that identifies an item (id)",
+          "required": false,
+          "issued": false
+        }
+      ],
+      "poll": {
+        "transport": "mcp_tool",
+        "interval": "300s"
+      },
+      "event": {
+        "kind": "item",
+        "key": "{body:key}",
+        "occurred_at": "{body:item.date|item.published|item.created_at}",
+        "summary": "{body:item.text|item.title}"
+      },
+      "events": [
+        "item"
+      ]
+    },
+    {
       "slug": "platform",
       "name": "Platform",
       "description": "What happened to this workspace's tasks: completed, failed, cancelled, or waiting for an approval or an answer. Written by the platform; a trigger on it reacts to another agent's outcome.",

@@ -2106,6 +2106,14 @@ export type BundleStream = {
  */
 export type BundleStreamForward = {
     /**
+     * Condition
+     *
+     * Condition an event must meet to be copied, as a trigger's conditions; an LLM condition's model_id may be a ${setup.<key>} reference.
+     */
+    condition?: {
+        [key: string]: unknown;
+    };
+    /**
      * Filter
      *
      * EventFilter of the events it copies.
@@ -4123,6 +4131,14 @@ export type FeedFacetsResponse = {
  * ForwardCreate
  */
 export type ForwardCreate = {
+    /**
+     * Condition
+     *
+     * Optional condition an event must meet to be copied, as a trigger's conditions: an LLM condition ({"type": "llm", "description": ...}) names the chat or decision model instance that decides it in "model_id".
+     */
+    condition?: {
+        [key: string]: unknown;
+    };
     /**
      * Which events are copied; empty copies all.
      */
@@ -10292,6 +10308,14 @@ export type SubscriptionResponse = {
      * A processor's Python (def process(event)); null otherwise.
      */
     code?: string | null;
+    /**
+     * Condition
+     *
+     * A forward's condition; null when it copies every matching event.
+     */
+    condition?: {
+        [key: string]: unknown;
+    } | null;
     /**
      * Created At
      */

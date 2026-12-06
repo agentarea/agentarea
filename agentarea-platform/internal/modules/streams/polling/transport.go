@@ -12,9 +12,13 @@ type Fetch struct {
 	Poll     Poll
 	// Values fill the poll block's templates; Values.Cursor is the stored position.
 	Values Values
-	// MCPInstanceID is the MCP server an mcp_events source names, when it is one of the
-	// source's own workspace.
+	// MCPInstanceID is the MCP server an mcp_events or mcp_tool source names, when it is one
+	// of the source's own workspace.
 	MCPInstanceID string
+	// WorkspaceID and CreatedBy are the source's workspace and the member who added it, whom
+	// an mcp_tool source calls as.
+	WorkspaceID string
+	CreatedBy   string
 }
 
 // Result is what one poll found, oldest item first.
@@ -37,13 +41,14 @@ type Transport interface {
 // Transports is every transport the pollers run, by name.
 type Transports map[string]Transport
 
-// NewTransports builds the four transports.
-func NewTransports(caller *Caller, dial DialFunc, mcp MCPEventsPoller) Transports {
+// NewTransports builds the five transports.
+func NewTransports(caller *Caller, dial DialFunc, mcp MCPEventsPoller, tools MCPToolCaller) Transports {
 	return Transports{
 		HTTPJSON:  &HTTPJSONTransport{caller: caller},
 		Feed:      &FeedTransport{caller: caller},
 		IMAP:      &IMAPTransport{dial: dial},
 		MCPEvents: &MCPEventsTransport{poller: mcp},
+		MCPTool:   &MCPToolTransport{caller: tools},
 	}
 }
 
@@ -51,7 +56,7 @@ func NewTransports(caller *Caller, dial DialFunc, mcp MCPEventsPoller) Transport
 func (s Transports) Get(name string) (Transport, error) {
 	t, ok := s[name]
 	if !ok {
-		return nil, fmt.Errorf("poll transport %q is not one of http_json, feed, imap, mcp_events", name)
+		return nil, fmt.Errorf("poll transport %q is not one of http_json, feed, imap, mcp_events, mcp_tool", name)
 	}
 	return t, nil
 }

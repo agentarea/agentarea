@@ -632,6 +632,7 @@ func (m *Manager) pollOnce(ctx context.Context, src Source, tr Transport, cursor
 	step = stepFetch
 	result, err := tr.Fetch(ctx, Fetch{
 		SourceID: src.ID, Poll: *src.Entry.Poll, Values: values, MCPInstanceID: src.MCPInstanceID,
+		WorkspaceID: src.WorkspaceID, CreatedBy: src.CreatedBy,
 	})
 	if err != nil {
 		return cursor, 0, err

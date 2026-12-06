@@ -3503,7 +3503,7 @@
    },
    {
     "name": "streams_create_forward",
-    "description": "Copy every matching event of this stream into the output streams.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
+    "description": "Copy every matching event of this stream into the output streams.\n\n``condition``, when set, is decided per event (an LLM condition asks the model it names); only events that meet it are copied.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -3537,6 +3537,20 @@
        "default": null,
        "description": "Which events are copied: {\"kinds\": [<event kind>, ...], \"fields\": {<dotted path in the event data>: <value>}}; null or {} copies all.",
        "title": "Event Filter"
+      },
+      "condition": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Optional condition an event must meet to be copied, as a trigger's conditions: {\"type\": \"llm\", \"model_id\": <chat or decision model instance id>, \"description\": \"<what the event must be>\"} lets a model sort the stream; null copies every matching event.",
+       "title": "Condition"
       }
      },
      "required": [
@@ -9119,7 +9133,7 @@
    },
    {
     "name": "streams_create_forward",
-    "description": "Copy every matching event of this stream into the output streams.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
+    "description": "Copy every matching event of this stream into the output streams.\n\n``condition``, when set, is decided per event (an LLM condition asks the model it names); only events that meet it are copied.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
     "inputSchema": {
      "properties": {
       "stream_id": {
@@ -9148,6 +9162,20 @@
        "default": null,
        "description": "Which events are copied: {\"kinds\": [<event kind>, ...], \"fields\": {<dotted path in the event data>: <value>}}; null or {} copies all.",
        "title": "Event Filter"
+      },
+      "condition": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Optional condition an event must meet to be copied, as a trigger's conditions: {\"type\": \"llm\", \"model_id\": <chat or decision model instance id>, \"description\": \"<what the event must be>\"} lets a model sort the stream; null copies every matching event.",
+       "title": "Condition"
       }
      },
      "required": [

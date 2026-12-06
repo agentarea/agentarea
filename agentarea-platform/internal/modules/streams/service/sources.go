@@ -298,6 +298,11 @@ func (s *Service) AddSource(ctx context.Context, streamID string, n NewSource) (
 			return domain.Source{}, nil, err
 		}
 	}
+	if e.CallsMCPTool() {
+		if config, err = s.mcpToolConfig(ctx, c, n); err != nil {
+			return domain.Source{}, nil, err
+		}
+	}
 	var templates map[string]any
 	if n.EventTemplates != nil {
 		templates = n.EventTemplates.Dump()

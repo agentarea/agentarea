@@ -125,9 +125,11 @@ type Subscription struct {
 	LastError       *string
 	FailedSince     *time.Time
 	Code            *string
-	TaskID          *string
-	CreatedBy       string
-	CreatedAt       time.Time
+	// Condition is a forward's condition: an event that does not meet it is not copied.
+	Condition map[string]any
+	TaskID    *string
+	CreatedBy string
+	CreatedAt time.Time
 }
 
 // Attachment is a file of an event: Ref is a workspace file path, or the provider's reference.

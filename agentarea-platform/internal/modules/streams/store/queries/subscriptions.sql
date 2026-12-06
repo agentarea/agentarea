@@ -1,8 +1,8 @@
 -- name: InsertSubscription :one
 INSERT INTO stream_subscriptions (id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id,
-    filter, output_stream_ids, status, started_at, code, task_id)
+    filter, output_stream_ids, status, started_at, code, task_id, condition)
 VALUES (@id, @workspace_id, @created_by, @now, @now, @stream_id, @kind, sqlc.narg(trigger_id),
-    @filter, @output_stream_ids, @status, @started_at, sqlc.narg(code), sqlc.narg(task_id))
+    @filter, @output_stream_ids, @status, @started_at, sqlc.narg(code), sqlc.narg(task_id), sqlc.narg(condition))
 RETURNING *;
 
 -- name: ListSubscriptions :many

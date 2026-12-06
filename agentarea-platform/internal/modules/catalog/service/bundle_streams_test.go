@@ -362,3 +362,41 @@ func TestAStreamAnotherBundleMadeIsNotTaken(t *testing.T) {
 		t.Fatalf("blocks = %q", got)
 	}
 }
+
+const gatedBundle = `
+name: digest
+setup:
+  - {key: region, label: Decision model}
+streams:
+  - {key: interesting, name: interesting}
+  - key: watch
+    name: watch
+    forwards:
+      - outputs: [interesting]
+        condition: {type: llm, model_id: "${setup.region}", description: "A post about AI agents"}
+`
+
+func TestAForwardConditionReachesTheStreamWithItsSetupResolved(t *testing.T) {
+	f := newDeployFixture(t)
+	b := mustParse(t, gatedBundle)
+	if _, _, err := f.install(t, &b, nil); err != nil {
+		t.Fatal(err)
+	}
+	w := f.streams.created[1].Writers[0]
+	want := map[string]any{"type": "llm", "model_id": "us", "description": "A post about AI agents"}
+	if w.Code != nil || !reflect.DeepEqual(w.Condition, want) {
+		t.Fatalf("writer = %+v", w)
+	}
+	if got := mustParse(t, strings.Replace(gatedBundle, "{type: llm,", "{type: rule,", 1)).Streams[1].Forwards[0].Condition; len(got) == 0 {
+		t.Fatal("parse dropped the condition")
+	}
+}
+
+func TestAForwardConditionOnAnUnknownSetupFieldBlocks(t *testing.T) {
+	f := newDeployFixture(t)
+	p := analyzeWith(t, f, strings.Replace(gatedBundle, "${setup.region}", "${setup.model}", 1), nil)
+	want := []string{"stream 'watch' forward condition references unknown setup field 'model'"}
+	if got := blockMessages(p); !reflect.DeepEqual(got, want) {
+		t.Fatalf("blocks = %q", got)
+	}
+}

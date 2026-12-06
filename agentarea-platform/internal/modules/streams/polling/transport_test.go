@@ -20,7 +20,7 @@ func (openClients) Transport(netguard.Destination) http.RoundTripper { return ht
 func (openClients) Dialer() netguard.Dialer                          { return &net.Dialer{} }
 
 func openTransports() Transports {
-	return NewTransports(NewCaller(openClients{}), openClients{}.Dialer().DialContext, nil)
+	return NewTransports(NewCaller(openClients{}), openClients{}.Dialer().DialContext, nil, nil)
 }
 
 func TestMemberHostIsAHostWithAPlaceholder(t *testing.T) {
