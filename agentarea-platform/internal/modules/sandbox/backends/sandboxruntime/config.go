@@ -172,6 +172,7 @@ func loadExternalConfig(l *config.Loader, provider string) ExternalConfig {
 			AllowInsecure:         allowInsecure,
 			SecureAccess:          &secureAccess,
 			EgressMode:            l.StringEnv("AGENTAREA_SANDBOX_OSB_EGRESS", ""),
+			Env:                   stringMapJSON(l, "AGENTAREA_SANDBOX_OSB_ENV"),
 		}
 	case "e2b", "cube":
 		prefix := "AGENTAREA_SANDBOX_" + strings.ToUpper(provider) + "_"
@@ -349,6 +350,18 @@ func requiredBool(l *config.Loader, name string) bool {
 		return false
 	}
 	return strictBool(l, name, false)
+}
+
+func stringMapJSON(l *config.Loader, name string) map[string]string {
+	value, ok := l.OptionalEnv(name)
+	if !ok {
+		return nil
+	}
+	var result map[string]string
+	if err := json.Unmarshal([]byte(value), &result); err != nil {
+		l.Fail(name, fmt.Errorf("must be a JSON object of strings: %w", err))
+	}
+	return result
 }
 
 func stringSliceJSON(l *config.Loader, name string) []string {

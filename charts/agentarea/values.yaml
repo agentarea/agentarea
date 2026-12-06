@@ -1098,6 +1098,9 @@ sandboxRuntime:
       key: ""
     image: ""
     entrypoint: []
+    # -- Environment set in every sandbox, such as the proxy the sandbox host
+    # lets sandboxes leave through (HTTPS_PROXY, NO_PROXY).
+    env: {}
 
   # E2B Cloud, BYOC, and self-hosted E2B all use this one adapter; apiUrl and
   # sandboxUrl select the deployment.

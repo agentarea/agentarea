@@ -431,6 +431,7 @@ The following table lists configurable parameters of the chart and their default
 | sandboxRuntime.opensandbox.apiKeySecretRef.key | string | `""` |  |
 | sandboxRuntime.opensandbox.image | string | `""` |  |
 | sandboxRuntime.opensandbox.entrypoint | list | `[]` |  |
+| sandboxRuntime.opensandbox.env | object | `{}` | Environment set in every sandbox, such as the proxy the sandbox host lets sandboxes leave through (HTTPS_PROXY, NO_PROXY). |
 | sandboxRuntime.e2b.apiUrl | string | `""` |  |
 | sandboxRuntime.e2b.sandboxUrl | string | `""` |  |
 | sandboxRuntime.e2b.allowInsecure | bool | `false` |  |

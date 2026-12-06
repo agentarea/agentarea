@@ -210,6 +210,10 @@ rendered into values-backed ConfigMaps.
 - name: AGENTAREA_SANDBOX_OSB_ENTRYPOINT
   value: {{ $runtime.opensandbox.entrypoint | toJson | quote }}
 {{- end }}
+{{- with $runtime.opensandbox.env }}
+- name: AGENTAREA_SANDBOX_OSB_ENV
+  value: {{ . | toJson | quote }}
+{{- end }}
 {{- with $runtime.opensandbox.apiKeySecretRef }}
 {{- if and .name .key }}
 - name: AGENTAREA_SANDBOX_OSB_API_KEY

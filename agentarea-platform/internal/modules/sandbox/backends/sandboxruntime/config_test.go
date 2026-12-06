@@ -272,3 +272,25 @@ func TestWorkspaceRuntimeFactoryRefusesAnUnresolvedProvider(t *testing.T) {
 		t.Fatal("unresolved workspace provider unexpectedly built a runtime")
 	}
 }
+
+func TestLoadConfigReadsTheEnvironmentEverySandboxGets(t *testing.T) {
+	osb := map[string]string{
+		"AGENTAREA_SANDBOX_OSB_URL":        "http://127.0.0.1:8080",
+		"AGENTAREA_SANDBOX_OSB_INSECURE":   "true",
+		"AGENTAREA_SANDBOX_MANIFEST_PATH":  writeManifest(t, testManifest()),
+		"AGENTAREA_SANDBOX_ALLOW_INTERNET": "true",
+		"AGENTAREA_SANDBOX_OSB_ENV":        `{"HTTPS_PROXY":"http://proxy.example:3129","NO_PROXY":"localhost"}`,
+	}
+	cfg, err := loadRuntimeConfig(t, "opensandbox", osb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.External.OpenSandbox.Env; got["HTTPS_PROXY"] != "http://proxy.example:3129" || got["NO_PROXY"] != "localhost" || len(got) != 2 {
+		t.Fatalf("Env = %v", got)
+	}
+
+	osb["AGENTAREA_SANDBOX_OSB_ENV"] = `["HTTPS_PROXY=http://proxy.example:3129"]`
+	if _, err := loadRuntimeConfig(t, "opensandbox", osb); err == nil || !strings.Contains(err.Error(), "AGENTAREA_SANDBOX_OSB_ENV") {
+		t.Fatalf("a non-object environment was accepted: %v", err)
+	}
+}
