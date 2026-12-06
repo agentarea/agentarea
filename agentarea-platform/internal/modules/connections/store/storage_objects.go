@@ -135,9 +135,10 @@ func (StorageObjects) Instances(ctx context.Context, q db.Querier) ([]StorageIns
 	return out, rows.Err()
 }
 
-// Import inserts o, an object found in the bucket, into workspaceID. A row
-// already at its path, or already holding its body, is left as it is.
-func (StorageObjects) Import(ctx context.Context, q db.Querier, workspaceID string, o StorageObject) error {
+// Import indexes an object written before the index, unless its path is
+// already indexed or its body already has a row; when the path holds another
+// body, that body key is returned.
+func (StorageObjects) Import(ctx context.Context, q db.Querier, workspaceID string, o StorageObject) (string, error) {
 	_, err := q.Exec(ctx, `INSERT INTO mcp_storage_objects
 		(workspace_id, instance_id, path, version, size, sha256, content_type, body_key, updated_at)
 		SELECT $1::text, $2::text, $3::text, $4::text, $5::bigint, $6::text, $7::text, $8::text, $9::timestamptz
@@ -145,5 +146,28 @@ func (StorageObjects) Import(ctx context.Context, q db.Querier, workspaceID stri
 			WHERE workspace_id = $1::text AND instance_id = $2::text AND body_key = $8::text)
 		ON CONFLICT (workspace_id, instance_id, path) DO NOTHING`,
 		workspaceID, o.InstanceID, o.Path, o.Version, o.Size, o.SHA256, o.ContentType, o.BodyKey, o.UpdatedAt)
+	if err != nil {
+		return "", err
+	}
+	var held string
+	err = q.QueryRow(ctx, `SELECT body_key FROM mcp_storage_objects
+		WHERE workspace_id = $1 AND instance_id = $2 AND path = $3`, workspaceID, o.InstanceID, o.Path).Scan(&held)
+	if IsNoRows(err) || held == o.BodyKey {
+		return "", nil
+	}
+	return held, err
+}
+
+// Imported reports whether the import of objects written before the index
+// is recorded.
+func (StorageObjects) Imported(ctx context.Context, q db.Querier) (bool, error) {
+	var done bool
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM mcp_storage_import)`).Scan(&done)
+	return done, err
+}
+
+// RecordImport records the import of objects written before the index.
+func (StorageObjects) RecordImport(ctx context.Context, q db.Querier) error {
+	_, err := q.Exec(ctx, `INSERT INTO mcp_storage_import DEFAULT VALUES ON CONFLICT DO NOTHING`)
 	return err
 }

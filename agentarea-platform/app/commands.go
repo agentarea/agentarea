@@ -9,9 +9,7 @@ import (
 
 	kblob "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	kevents "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway/storage"
 	sandboxservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/events"
@@ -43,8 +41,6 @@ func commands() []command {
 			run: (*Build).runSkills},
 		{name: "task-files", summary: "task file maintenance: task-files move-manifests-to-files [--dry-run]",
 			run: (*Build).runTaskFiles},
-		{name: "mcp-storage", summary: "MCP app storage maintenance: mcp-storage import-objects",
-			run: (*Build).runMCPStorage},
 		{name: "kratos-jwks", summary: "create the Secret with the key Kratos signs session JWTs with, once: kratos-jwks --secret name --kid id --namespace ns",
 			run: (*Build).runKratosJWKS},
 	}
@@ -176,32 +172,4 @@ func (b *Build) runTaskFiles(ctx context.Context, args []string) error {
 		return ErrTaskFilesMoveFailed
 	}
 	return nil
-}
-
-// runMCPStorage indexes the MCP app storage objects written before
-// mcp_storage_objects existed; a second run adds nothing.
-func (b *Build) runMCPStorage(ctx context.Context, args []string) error {
-	if len(args) != 1 || args[0] != "import-objects" {
-		return fmt.Errorf("%w: mcp-storage import-objects", ErrUsage)
-	}
-	l := config.New(b.lookup)
-	common := config.LoadCommon(l)
-	dbc := db.LoadConfig(l)
-	cfg := kblob.LoadConfig(l)
-	if err := l.Err(); err != nil {
-		return fmt.Errorf("configuration: %w", err)
-	}
-	log := newLogger(b.stderr, common).With("component", "mcp-storage-import")
-	pools, err := db.Open(ctx, dbc, log)
-	if err != nil {
-		return fmt.Errorf("database: %w", err)
-	}
-	defer pools.Close()
-	open := func(context.Context) (storage.ObjectStore, string, error) {
-		objects, err := storage.NewObjectStore(cfg)
-		return objects, cfg.ArtifactsBucket, err
-	}
-	return pools.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
-		return storage.ImportObjects(ctx, q, open, log)
-	})
 }

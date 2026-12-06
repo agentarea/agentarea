@@ -17,6 +17,7 @@ mcp-dispatch-stamps = worker:DispatchStampWriter, api:DispatchStampWriter
 pollers = - the Go agentarea-event-service, folded into the events role
 mcp = - the MCP gateway listener of the Go agentarea-mcp-manager (mcp role)
 mcp-reaper = - the workload reaper of the Go agentarea-mcp-manager
+mcp storage import = - indexes, once and before the MCP storage API serves, the app objects written before mcp_storage_objects existed
 workload hooks * = - extension workload hooks
 task reply delivery = worker:TaskEventDelivery
 task reply autoclaimer = worker:StreamAutoclaimer:tasks.events/delivery

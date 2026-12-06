@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -267,6 +268,11 @@ func newHarness(t *testing.T) *harness {
 
 func newHarnessOver(t *testing.T, index Index) *harness {
 	t.Helper()
+	return newGatedHarness(t, index, func() bool { return true })
+}
+
+func newGatedHarness(t *testing.T, index Index, imported func() bool) *harness {
+	t.Helper()
 	ws := randomID(t, "ws-")
 	instances := fakeInstances{
 		"inst-1": {WorkspaceID: ws, Spec: map[string]any{"storage": map[string]any{"enabled": true}}},
@@ -274,7 +280,7 @@ func newHarnessOver(t *testing.T, index Index) *harness {
 		"inst-3": {WorkspaceID: ws, Spec: map[string]any{"storage": map[string]any{"enabled": true}}},
 	}
 	store := newFakeStore()
-	handler, err := NewHandler(testSecret(), "artifacts", store, index, instances, slog.New(slog.DiscardHandler))
+	handler, err := NewHandler(testSecret(), "artifacts", store, index, instances, imported, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("NewHandler() error = %v", err)
 	}
@@ -639,4 +645,64 @@ func TestAReadRacingAWriteFollowsTheRow(t *testing.T) {
 	index.stale, _, _ = index.Index.Get(context.Background(), h.ws, "inst-1", "a")
 	expectStatus(t, h.do(http.MethodDelete, "/objects/a", nil, map[string]string{"If-Match": updated.Header.Get("ETag")}), http.StatusNoContent)
 	expectStatus(t, h.do(http.MethodGet, "/objects/a", nil, nil), http.StatusNotFound)
+}
+
+// The incident of 2026-11-28: an app's object written before the index, not
+// imported yet. A 404 told the app its database did not exist, so it created
+// an empty one, and the import then left the real one out. Until the import
+// is recorded the API answers nothing, so no app ever takes that 404.
+func TestNothingIsServedUntilObjectsWrittenBeforeTheIndexAreImported(t *testing.T) {
+	var imported atomic.Bool
+	h := newGatedHarness(t, newMemoryIndex(), imported.Load)
+	if _, err := h.store.PutObject(context.Background(), putInput(h.prefix+"app.sqlite", []byte("the tracker"))); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, r := range []struct {
+		method  string
+		path    string
+		body    []byte
+		headers map[string]string
+	}{
+		{http.MethodHead, "/objects/app.sqlite", nil, nil},
+		{http.MethodGet, "/objects/app.sqlite", nil, nil},
+		{http.MethodPut, "/objects/app.sqlite", []byte("empty"), map[string]string{"If-None-Match": "*"}},
+		{http.MethodGet, "/objects", nil, nil},
+	} {
+		response := h.do(r.method, r.path, r.body, r.headers)
+		expectStatus(t, response, http.StatusServiceUnavailable)
+		if response.Header.Get("Retry-After") == "" {
+			t.Fatalf("%s %s: 503 without Retry-After", r.method, r.path)
+		}
+	}
+	if keys := h.store.keys(h.prefix); len(keys) != 1 || keys[0] != h.prefix+"app.sqlite" {
+		t.Fatalf("objects under the instance = %v, want only the one written before the index", keys)
+	}
+
+	imported.Store(true)
+	expectStatus(t, h.do(http.MethodGet, "/objects/app.sqlite", nil, nil), http.StatusNotFound)
+}
+
+// A body an older API rewrote in place after the import indexed it: the read
+// sends the body as it is, at its own length.
+func TestAReadSendsTheBodyAtItsOwnLength(t *testing.T) {
+	h := newHarness(t)
+	key := h.prefix + "app.sqlite"
+	if _, err := h.store.PutObject(context.Background(), putInput(key, []byte("v1"))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.index.Create(context.Background(), h.ws, Object{
+		InstanceID: "inst-1", Path: "app.sqlite", Version: "v1", Size: 2,
+		SHA256: strings.Repeat("0", 64), ContentType: "application/octet-stream", BodyKey: key,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.store.PutObject(context.Background(), putInput(key, []byte("v2, longer"))); err != nil {
+		t.Fatal(err)
+	}
+	read := h.do(http.MethodGet, "/objects/app.sqlite", nil, nil)
+	expectStatus(t, read, http.StatusOK)
+	if body, err := io.ReadAll(read.Body); err != nil || string(body) != "v2, longer" {
+		t.Fatalf("GET = %q, %v; want the body as stored", body, err)
+	}
 }
