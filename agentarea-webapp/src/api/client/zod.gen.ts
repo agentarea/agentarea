@@ -2929,6 +2929,7 @@ export const zProviderConfigResponse = z.object({
   created_at: z.iso.datetime(),
   created_by: z.string(),
   endpoint_url: z.string().nullable(),
+  has_credential: z.boolean(),
   id: z.string(),
   is_active: z.boolean(),
   is_public: z.boolean(),

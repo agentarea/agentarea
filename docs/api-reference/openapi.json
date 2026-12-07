@@ -13635,6 +13635,11 @@
             ],
             "title": "Endpoint Url"
           },
+          "has_credential": {
+            "description": "The configuration holds a stored key or sign-in. Never the credential itself.",
+            "title": "Has Credential",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -13721,7 +13726,8 @@
           "is_active",
           "is_public",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "has_credential"
         ],
         "title": "ProviderConfigResponse",
         "type": "object"

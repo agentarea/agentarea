@@ -202,12 +202,24 @@ func TestCreateConfigRendersPythonShapeWithoutTheKey(t *testing.T) {
 	id := got["id"].(string)
 	want := `{"id":"` + id + `","provider_spec_id":"` + f.spec.ID.String() + `","name":"Mine","endpoint_url":null,"workspace_id":"` +
 		got["workspace_id"].(string) + `","created_by":"owner","is_active":true,"is_public":false,"created_at":"2026-01-02T03:04:05Z",` +
-		`"updated_at":"2026-01-02T03:04:05Z","managed_by":null,"requires_api_key":true,"provider_spec_name":"OpenAI","provider_spec_key":"openai","model_instance_ids":[]}`
+		`"updated_at":"2026-01-02T03:04:05Z","managed_by":null,"requires_api_key":true,"provider_spec_name":"OpenAI","provider_spec_key":"openai","model_instance_ids":[],"has_credential":true}`
 	if body != want {
 		t.Fatalf("body\n%s\nwant\n%s", body, want)
 	}
 	if f.sec.values["provider_config_"+id] != "sk-live" || strings.Contains(body, "sk-live") {
 		t.Fatalf("secret %v", f.sec.values)
+	}
+}
+
+func TestConfigWithoutAKeyHasNoCredential(t *testing.T) {
+	f := server(t)
+	resp, body := f.call(t, http.MethodPost, "/provider-configs/",
+		`{"provider_spec_id":"`+f.spec.ID.String()+`","name":"Unsigned"}`)
+	if resp.StatusCode != 200 {
+		t.Fatalf("%d %s", resp.StatusCode, body)
+	}
+	if !strings.Contains(body, `"has_credential":false`) {
+		t.Fatalf("body %s", body)
 	}
 }
 
