@@ -53,6 +53,7 @@ configured. Delete them; there is no replacement.
 | `RELOAD` | Was never wired to the `--reload` option. Reload stays a local flag. |
 | `LLM_DOCKER_HOST` | Set for the worker in compose; only integration tests read it. |
 | `TASK__*` (all nine) | The whole task-execution settings class was unread. |
+| `AGENTAREA_SANDBOX_BATCH_SIZE` | The runner handled one command at a time whatever it read. It now reads as many requests as it has free slots; how many commands it runs at once is `AGENTAREA_SANDBOX_RUNNER_CONCURRENCY`. |
 | `TRIGGER_TRIGGER_*`, `TRIGGER_ENABLE_WEBHOOK_VALIDATION`, `TRIGGER_ENABLE_TRIGGER_*` and the rest (16 of 21) | Unreachable through the double prefix, and unread besides. |
 | `TRIGGER_TEMPORAL_SCHEDULE_NAMESPACE` | Trigger schedules live in the same namespace as everything else, `TEMPORAL_NAMESPACE`. |
 | `WORKFLOW__TEMPORAL_MAX_WORKFLOW_DURATION_DAYS`, `WORKFLOW__AGENT_VALIDATION_TIMEOUT_MINUTES`, `WORKFLOW__AGENT_EXECUTION_TIMEOUT_HOURS`, `WORKFLOW__DYNAMIC_ACTIVITY_TIMEOUT_MINUTES` | Declared but never consumed. |
@@ -269,7 +270,7 @@ keep the old behaviour.
 | `STORAGE_BUCKETS` | `AGENTAREA_S3_BUCKETS` |
 | `MCP_PYPI_URL` | `AGENTAREA_MCP_PYPI_URL` |
 | `MCP_NPM_REGISTRY_URL` | `AGENTAREA_MCP_NPM_REGISTRY` |
-| `SANDBOX_RUNNER_BATCH_SIZE` | `AGENTAREA_SANDBOX_BATCH_SIZE` |
+| `SANDBOX_RUNNER_BATCH_SIZE` | removed: see `AGENTAREA_SANDBOX_BATCH_SIZE` under Removed |
 | `SANDBOX_RUNNER_CONSUMER_GROUP` | `AGENTAREA_SANDBOX_CONSUMER_GROUP` |
 | `SANDBOX_RUNTIME_MANIFEST_JSON` | `AGENTAREA_SANDBOX_MANIFEST_JSON` |
 | `SANDBOX_RUNTIME_MANIFEST_PATH` | `AGENTAREA_SANDBOX_MANIFEST_PATH` |

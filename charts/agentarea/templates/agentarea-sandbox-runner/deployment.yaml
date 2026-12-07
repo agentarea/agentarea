@@ -19,6 +19,7 @@ spec:
         app.kubernetes.io/component: sandbox-runner
     spec:
       serviceAccountName: {{ include "agentarea.sandboxRunnerServiceAccountName" . }}
+      terminationGracePeriodSeconds: {{ .Values.mcpSandboxRunner.terminationGracePeriodSeconds }}
       {{- with .Values.global.security.podSecurityContext }}
       securityContext:
         {{- toYaml . | nindent 8 }}
@@ -53,8 +54,8 @@ spec:
               value: {{ default "agentarea.sandbox.execution.events" .Values.mcpSandboxRunner.eventStream | quote }}
             - name: AGENTAREA_SANDBOX_CONSUMER_GROUP
               value: {{ .Values.mcpSandboxRunner.consumerGroup | quote }}
-            - name: AGENTAREA_SANDBOX_BATCH_SIZE
-              value: {{ .Values.mcpSandboxRunner.batchSize | quote }}
+            - name: AGENTAREA_SANDBOX_RUNNER_CONCURRENCY
+              value: {{ .Values.mcpSandboxRunner.concurrency | quote }}
             {{- if .Values.mcpSandboxRunner.extraEnv }}
             {{- toYaml .Values.mcpSandboxRunner.extraEnv | nindent 12 }}
             {{- end }}

@@ -479,11 +479,16 @@ It also reads, from the groups above:
 | Setting | Helm value | Default |
 |---|---|---|
 | Consumer group | `mcpSandboxRunner.consumerGroup` | `agentarea-sandbox-runners` |
-| Batch size | `mcpSandboxRunner.batchSize` | `1` |
+| Commands at once per runner (`AGENTAREA_SANDBOX_RUNNER_CONCURRENCY`) | `mcpSandboxRunner.concurrency` | `16` |
+| Pod termination grace | `mcpSandboxRunner.terminationGracePeriodSeconds` | `45` |
 | Image | `global.image` (the platform image, `agentarea sandbox`) | `agentarea/agentarea-platform` |
 | Max command duration | `mcpManager.warmPool.maxExecutionTimeoutSeconds` | `1800` |
 
-The runner consumes sandbox execution requests from Redis Streams. In Docker
+The runner consumes sandbox execution requests from Redis Streams and runs up
+to `concurrency` of them at once, reading no more requests than it can start,
+so a busy runner leaves the rest to its replicas. A stopping runner stops
+reading and gives its running commands two thirds of `AGENTAREA_SHUTDOWN_TIMEOUT`
+to finish; the ones still running are cancelled and recorded failed. In Docker
 Compose there is no separate runner: the manager runs it in-process
 (`AGENTAREA_SANDBOX_EMBEDDED_RUNNER=true`) and delegates execution to the
 `sandbox-executor` container over `AGENTAREA_SANDBOX_EXECUTOR_URL`.
