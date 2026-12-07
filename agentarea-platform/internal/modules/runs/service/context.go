@@ -25,8 +25,12 @@ func (s *Service) StoreOutput(ctx context.Context, p Principal, taskID, filesTas
 	return s.keepToolOutput(ctx, p, taskID, firstOf(filesTaskID, taskID), workflowID, outputID, content)
 }
 
-func (s *Service) keepToolOutput(ctx context.Context, p Principal, taskID, filesTask, workflowID, outputID, content string) (string, error) {
-	if s.d.Workspace == nil {
+func (s *Service) keepToolOutput(ctx context.Context, p Principal, taskID, filesTask, _, outputID, content string) (string, error) {
+	return putToolOutput(ctx, s.d.Workspace, p, taskID, filesTask, outputID, content)
+}
+
+func putToolOutput(ctx context.Context, ws sandboxapi.TaskWorkspace, p Principal, taskID, filesTask, outputID, content string) (string, error) {
+	if ws == nil {
 		return "", errors.New("a tool output cannot be kept: this deployment has no task workspace")
 	}
 	if !domain.IsOutputID(outputID) {
@@ -39,7 +43,7 @@ func (s *Service) keepToolOutput(ctx context.Context, p Principal, taskID, files
 	}
 	file := sandboxapi.WorkspaceFile{Path: path, Data: []byte(content), ContentType: contentType}
 	opts := sandboxapi.WriteOptions{Actor: agentActor(p, taskID)}
-	if err := s.d.Workspace.PutFiles(ctx, p.WorkspaceID, filesTask, []sandboxapi.WorkspaceFile{file}, opts); err != nil {
+	if err := ws.PutFiles(ctx, p.WorkspaceID, filesTask, []sandboxapi.WorkspaceFile{file}, opts); err != nil {
 		return "", err
 	}
 	return path, nil

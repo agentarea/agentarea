@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	gomime "mime"
 	"strings"
 	"sync"
@@ -545,17 +546,30 @@ func (s *Service) keepOutput(ctx context.Context, p Principal, in ToolCall, out 
 	if len(notes) == 0 {
 		content = out.Result
 	}
-	if content == "" || len([]rune(content)) <= domain.OutputOffloadChars || in.TaskID == "" || domain.IsReadFile(in.ToolName, in.Binding) {
+	if domain.IsReadFile(in.ToolName, in.Binding) {
 		return refs, content, nil
 	}
 	files := filesTask(ToolInvocation{TaskID: in.TaskID, RunMetadata: in.RunMetadata})
-	path, err := s.keepToolOutput(ctx, p, in.TaskID, files, in.WorkflowID, id, content)
-	if err != nil {
-		s.d.Log.WarnContext(ctx, "activity output offload failed", "output_id", id, "error", err)
-		head := string([]rune(content)[:domain.OutputOffloadChars])
-		return refs, fmt.Sprintf("%s\n... [activity output truncated at %d chars; offload failed: %v]", head, domain.OutputOffloadChars, err), nil
+	return refs, OffloadOutput(ctx, s.d.Workspace, s.d.Log, p, in.TaskID, files, id, content), nil
+}
+
+// ToolOutputID names the file a tool activity's long result is kept in.
+func ToolOutputID(activityID string) string { return outputID("tool", activityID) }
+
+// OffloadOutput is what the model reads for a tool's content: the content itself when it
+// is short or the call belongs to no task, else a summary naming the file of filesTask
+// (written as the agent of taskID) that keeps it whole as id.
+func OffloadOutput(ctx context.Context, ws sandboxapi.TaskWorkspace, log *slog.Logger, p Principal, taskID, filesTask, id, content string) string {
+	if content == "" || len([]rune(content)) <= domain.OutputOffloadChars || taskID == "" {
+		return content
 	}
-	return refs, domain.OutputSummary(content, path), nil
+	path, err := putToolOutput(ctx, ws, p, taskID, filesTask, id, content)
+	if err != nil {
+		log.WarnContext(ctx, "activity output offload failed", "output_id", id, "error", err)
+		head := string([]rune(content)[:domain.OutputOffloadChars])
+		return fmt.Sprintf("%s\n... [activity output truncated at %d chars; offload failed: %v]", head, domain.OutputOffloadChars, err)
+	}
+	return domain.OutputSummary(content, path)
 }
 
 // view is an image to show the model; label names it in a note when it cannot be.

@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
+	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
 var (
@@ -120,7 +121,7 @@ func TestActivitySpecs(t *testing.T) {
 	names := []string{
 		api.ActivityResolveRunConfig, api.ActivityCheckMonthlySpendCap, api.ActivityRecord,
 		api.ActivityUpdateGovernanceSnapshot, api.ActivityCreateDelegationTask, api.ActivityContinueDelegationTask, api.ActivityHandOverFiles, api.ActivityDeliverFiles, api.ActivityDelegatedTaskSpend,
-		api.ActivityCallLLM, api.ActivityCompactMessages, api.ActivityExecuteTool, api.ActivityGetRemoteTask,
+		api.ActivityCallLLM, api.ActivityCompactMessages, api.ActivityExecuteTool, sandboxapi.ActivitySandboxExec, api.ActivityGetRemoteTask,
 		api.ActivityCancelRemoteTask, api.ActivityValidateArtifacts,
 		api.ActivityActivateSkill, api.ActivityRecallHistory, api.ActivityStoreContextOutput,
 		api.ActivitySearchHistory, api.ActivityRunRunnerTurn,
