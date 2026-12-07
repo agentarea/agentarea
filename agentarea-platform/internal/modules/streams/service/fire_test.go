@@ -146,6 +146,24 @@ func TestSpendCapIsSkippedNotFailed(t *testing.T) {
 	}
 }
 
+func TestARefusedStartIsAFailureThatLeavesTheTriggerOn(t *testing.T) {
+	g := newFireRig(t)
+	tr := g.cron(t, true, 1)
+	const detail = "Одновременно может выполняться не больше 2 задач"
+	g.tasks.Err = &runsapi.TaskRefusal{Code: "parallel_tasks_limit", Detail: detail}
+	for _, retryable := range []bool{false, true} {
+		f, err := g.svc.Fire(g.ctx, g.ws, service.FireRequest{TriggerID: tr.ID, RaiseRetryable: retryable})
+		if err != nil || f.Outcome != service.OutcomeError || f.Reason != detail || f.Execution == nil ||
+			f.Execution.Status != service.ExecFailed || f.Execution.ErrorMessage == nil || *f.Execution.ErrorMessage != detail {
+			t.Fatalf("retryable %v: %+v %v", retryable, f, err)
+		}
+	}
+	got, err := g.svc.Trigger(g.ctx, g.ws, tr.ID)
+	if err != nil || !got.IsActive || got.Consecutive != 0 {
+		t.Fatalf("a refused start counted as the trigger's failure: %+v %v", got, err)
+	}
+}
+
 func TestPermanentFailuresSwitchTheTriggerOff(t *testing.T) {
 	g := newFireRig(t)
 	tr := g.cron(t, true, 2)

@@ -373,8 +373,14 @@ func (f firer) submit(ctx context.Context, def *TaskDefinitionText) (Firing, err
 	return Firing{Outcome: OutcomeReacted, TaskID: sub.TaskID, Execution: ex}, nil
 }
 
-// failed is fire's except branch: a spend cap is skipped, a retryable failure is returned, the rest recorded.
+// failed is fire's except branch: a spend cap is skipped, a start the admission refused is recorded
+// failed without counting against the trigger, a retryable failure is returned, the rest recorded.
 func (f firer) failed(ctx context.Context, firing Firing, err error, took time.Duration) (Firing, error) {
+	if errors.Is(err, runsapi.ErrTaskRefused) {
+		f.s.log.InfoContext(ctx, "Trigger's task refused by the admission", "trigger_id", f.t.ID, "error", err)
+		ex, rerr := f.write(ctx, ExecFailed, err.Error(), "", took, false)
+		return Firing{Outcome: OutcomeError, Reason: err.Error(), Verdict: firing.Verdict, Score: firing.Score, Execution: ex}, rerr
+	}
 	if errors.Is(err, runsapi.ErrSpendCapReached) {
 		f.s.log.InfoContext(ctx, "Trigger refused by a spend cap", "trigger_id", f.t.ID, "error", err)
 		ex, rerr := f.record(ctx, ExecSkipped, err.Error(), "", 0)
@@ -414,6 +420,11 @@ func firstOf(vals ...string) string {
 // record is record_execution: the row (the cause's reaction when there is one), then the
 // trigger's last run, failure count and, at its threshold, the trigger switched off.
 func (f firer) record(ctx context.Context, status, reason, taskID string, took time.Duration) (*ExecutionRef, error) {
+	return f.write(ctx, status, reason, taskID, took, status != ExecSkipped)
+}
+
+// write is record; tracked false leaves the trigger's last run and failure count as they are.
+func (f firer) write(ctx context.Context, status, reason, taskID string, took time.Duration, tracked bool) (*ExecutionRef, error) {
 	t, r := f.t, f.r
 	now := f.s.now()
 	row := store.Firing{TriggerID: t.ID, Status: status, ExecutionTime: took, TriggerData: r.Data,
@@ -440,7 +451,7 @@ func (f firer) record(ctx context.Context, status, reason, taskID string, took t
 			return err
 		}
 		ref.Status, ref.TaskID, ref.ErrorMessage = status, row.TaskID, row.ErrorMessage
-		if status == ExecSkipped {
+		if !tracked {
 			return nil
 		}
 		disabled, err = f.s.track(ctx, sess, t, status, firstOf(r.Actor, t.CreatedBy), now)

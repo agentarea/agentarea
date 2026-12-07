@@ -372,6 +372,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		if d.Extensions.EntitlementGuard != nil {
 			svc.Entitlement = entitlementGate{g: d.Extensions.EntitlementGuard}
 		}
+		svc.Admission = d.Extensions.admission()
 	}
 	scheduling := m.streams.Scheduling()
 	rd := runs.Deps{Service: svc, Scheduling: runsservice.SchedulingDeps{

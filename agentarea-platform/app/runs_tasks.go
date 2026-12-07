@@ -39,7 +39,7 @@ func newRunsSurface(e *edge, d coreDeps, p runsProviders) *runs.Surface {
 			return d.Durable.Config.Queues.Agent
 		},
 		Service: runsservice.SurfaceDeps{DB: d.DB, Broker: d.Broker, Agents: p.Agents.Lookup(), Definitions: p.Agents.Definitions(), Secrets: d.Secrets.Manager, Currency: func() string { return string(d.Extensions.CustomerPricing.Currency()) }, AppURL: d.AppURL, Log: d.Log,
-			Counter: d.Counter, AuditReader: p.Governance.AuditReader(), Policies: p.Governance.RunPolicies(),
+			Counter: d.Counter, Admission: d.Extensions.admission(), AuditReader: p.Governance.AuditReader(), Policies: p.Governance.RunPolicies(),
 			Permissions: func(ctx context.Context, c authn.Caller, permission, resourceType, resourceID string) error {
 				return authz.NewPermissions(d.Graph, d.Log).Require(ctx, c, permission, resourceType, resourceID)
 			},

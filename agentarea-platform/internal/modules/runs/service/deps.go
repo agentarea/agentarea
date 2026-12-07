@@ -18,6 +18,7 @@ import (
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 	modelsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
@@ -270,8 +271,31 @@ type EntitlementGate interface {
 	CheckLLMCall(ctx context.Context, c LLMGateCall) (GateResult, error)
 }
 
+// TaskAdmission lets a task start or refuses it with an *api.TaskRefusal
+// (ext.TaskAdmission); running counts the tasks that run now in the given
+// workspaces.
+type TaskAdmission interface {
+	Admit(ctx context.Context, workspaceID string, running func(ctx context.Context, workspaceIDs []string) (int, error)) error
+}
+
+// admit asks a, when there is one, whether a task of ws may start now.
+func admit(ctx context.Context, a TaskAdmission, d db.Database, ws scope.Workspace) error {
+	if a == nil {
+		return nil
+	}
+	return a.Admit(ctx, ws.ID(), func(ctx context.Context, workspaceIDs []string) (int, error) {
+		q, release, err := d.Global().Read(ctx)
+		if err != nil {
+			return 0, err
+		}
+		defer release()
+		return store.CountRunning(ctx, q, workspaceIDs)
+	})
+}
+
 // Deps are what the run's activities need. Billing nil holds and charges
-// nothing; Entitlement nil gates no model call; Telemetry nil records nothing.
+// nothing; Entitlement nil gates no model call; Admission nil admits every
+// delegation; Telemetry nil records nothing.
 type Deps struct {
 	DB      db.Database
 	Blob    blob.Store
@@ -310,6 +334,7 @@ type Deps struct {
 	Web         WebClients
 	Settings    RunSettings
 	Entitlement EntitlementGate
+	Admission   TaskAdmission
 	Telemetry   RunTelemetry
 	// ToolMetrics records the run's tool calls; nil records none.
 	ToolMetrics *ToolTelemetry

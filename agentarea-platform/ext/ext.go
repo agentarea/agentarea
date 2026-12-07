@@ -56,6 +56,7 @@ type Set struct {
 	EgressExits      Factory[EgressExits]
 	AuditSink        Factory[AuditSink]
 	WorkloadHooks    []Factory[WorkloadHooks]
+	TaskAdmission    Factory[TaskAdmission]
 	Migrations       []MigrationSet
 	Commands         []Command
 	Roles            []Role
@@ -146,6 +147,12 @@ func WithEgressExits(f Factory[EgressExits]) Option {
 // recorded audit event is also forwarded to the sink.
 func WithAuditSink(f Factory[AuditSink]) Option {
 	return func(s *Set) { single(s, "audit_sink", &s.AuditSink, f) }
+}
+
+// WithTaskAdmission lets the deployment refuse a task before it starts
+// running. Without it every task starts.
+func WithTaskAdmission(f Factory[TaskAdmission]) Option {
+	return func(s *Set) { single(s, "task_admission", &s.TaskAdmission, f) }
 }
 
 // WithWorkloadHooks replaces mcp-manager's managerapp Options (ControlPlane
