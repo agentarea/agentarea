@@ -4,7 +4,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"math/big"
 	"strings"
 )
@@ -188,8 +187,9 @@ func tip20Calldata(to string, amount *big.Int, memo string) (string, error) {
 }
 
 // attributionMemo is _attribution.encode: TAG, version, server and client
-// fingerprints, 7 random bytes.
-func attributionMemo(rand io.Reader, serverID, clientID string) (string, error) {
+// fingerprints, and the challenge's nonce, so a server binds the transfer to
+// the challenge it paid.
+func attributionMemo(challengeID, serverID, clientID string) string {
 	buf := make([]byte, 32)
 	copy(buf[0:4], keccak256([]byte("mpp"))[:4])
 	buf[4] = attributionVersion
@@ -197,8 +197,6 @@ func attributionMemo(rand io.Reader, serverID, clientID string) (string, error) 
 	if clientID != "" {
 		copy(buf[15:25], keccak256([]byte(clientID))[:10])
 	}
-	if _, err := io.ReadFull(rand, buf[25:32]); err != nil {
-		return "", fmt.Errorf("attribution nonce: %w", err)
-	}
-	return "0x" + hex.EncodeToString(buf), nil
+	copy(buf[25:32], keccak256([]byte(challengeID))[:7])
+	return "0x" + hex.EncodeToString(buf)
 }

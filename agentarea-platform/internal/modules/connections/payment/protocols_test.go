@@ -379,7 +379,7 @@ func TestMPPFeePayerAndAttribution(t *testing.T) {
 		t.Fatalf("fee payer credential is not a 0x78 envelope: %x", tx[:4])
 	}
 	memo := hex.EncodeToString(keccak256([]byte("mpp"))[:4]) + "01" + hex.EncodeToString(keccak256([]byte("api.example.com"))[:10]) +
-		strings.Repeat("00", 10) + strings.Repeat("ab", 7)
+		strings.Repeat("00", 10) + hex.EncodeToString(keccak256([]byte("ch_1"))[:7])
 	if !strings.Contains(hex.EncodeToString(tx), "95777d59") || !strings.Contains(hex.EncodeToString(tx), memo) {
 		t.Errorf("no attribution memo in %x", tx)
 	}
@@ -470,6 +470,7 @@ func TestReceipt(t *testing.T) {
 		"mpp reference":         {"mpp", map[string]string{"X-MPP-Receipt": url64(`{"status":"success","timestamp":"2025-01-01T00:00:00Z","reference":"0xref","method":"tempo"}`)}, "0xref"},
 		"mpp failed status":     {"mpp", map[string]string{"X-MPP-Receipt": url64(`{"status":"failed","timestamp":"2025-01-01T00:00:00Z","reference":"0xref","method":"tempo"}`)}, ""},
 		"mpp raw json":          {"mpp", map[string]string{"X-MPP-Receipt": `{"transactionHash":"0x9"}`}, "0x9"},
+		"mpp Payment-Receipt":   {"mpp", map[string]string{"Payment-Receipt": url64(`{"status":"success","timestamp":"2025-01-01T00:00:00Z","reference":"0xpaid","method":"tempo"}`)}, "0xpaid"},
 		"mpp none":              {"mpp", nil, ""},
 	} {
 		h := http.Header{}
@@ -500,6 +501,18 @@ func TestX402PaysOnlyTheNetworksUSDC(t *testing.T) {
 	q, err := fixedProtocols(nil).Quote(context.Background(), "x402", x402Wallet("x402"), x402Challenged(both), testIdemKey)
 	if err != nil || q.Recipient != "0x2222222222222222222222222222222222222222" || q.Amount.String() != "0.01" {
 		t.Fatalf("the USDC requirement was not the one paid: %+v %v", q, err)
+	}
+}
+
+// pympp offers one challenge per accepted currency, OUSD first; the one paid
+// is the first in a USD stablecoin the wallet pays.
+func TestMPPPaysTheFirstOfferInAPayableCurrency(t *testing.T) {
+	ousd := strings.Replace(mppRequest, tempoPathUSD, "0x20c0000000000000000000006a37DA5C996874BE", 1)
+	usdc := strings.Replace(strings.Replace(mppRequest, tempoPathUSD, tempoUSDC, 1), "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222", 1)
+	ch := mppChallenged(mppHeader(ousd, ""), mppHeader(usdc, ""), mppHeader(mppRequest, ""))
+	q, err := fixedProtocols(nil).Quote(context.Background(), "mpp", mppWallet(map[string]any{"session_budget_usd": 1.0}), ch, testIdemKey)
+	if err != nil || q.Recipient != "0x2222222222222222222222222222222222222222" || q.Amount.String() != "0.01" {
+		t.Fatalf("the USDC offer was not the one paid: %+v %v", q, err)
 	}
 }
 

@@ -133,12 +133,9 @@ func TestTempoTransactionValidates(t *testing.T) {
 }
 
 func TestAttributionMemoLayout(t *testing.T) {
-	memo, err := attributionMemo(bytes.NewReader([]byte{1, 2, 3, 4, 5, 6, 7}), "api.example.com", "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	memo := attributionMemo("ch_1", "api.example.com", "")
 	want := "0x" + hex.EncodeToString(keccak256([]byte("mpp"))[:4]) + "01" +
-		hex.EncodeToString(keccak256([]byte("api.example.com"))[:10]) + strings.Repeat("00", 10) + "01020304050607"
+		hex.EncodeToString(keccak256([]byte("api.example.com"))[:10]) + strings.Repeat("00", 10) + hex.EncodeToString(keccak256([]byte("ch_1"))[:7])
 	if memo != want || len(memo) != 66 {
 		t.Errorf("memo %s, want %s", memo, want)
 	}
