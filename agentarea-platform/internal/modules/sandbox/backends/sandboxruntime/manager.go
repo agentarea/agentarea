@@ -213,6 +213,9 @@ func (m *Manager) ExecuteSandbox(ctx context.Context, req sandboxcontract.Execut
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
+	if err := sandboxcontract.Start(ctx); err != nil {
+		return nil, err
+	}
 	result, err := m.executeWithHeartbeat(ctx, session, req)
 	if errors.Is(err, ErrSessionNotFound) && !errors.Is(err, ErrExecutionHeartbeatFailed) {
 		return nil, m.invalidateMissingSession(ctx, session, err)

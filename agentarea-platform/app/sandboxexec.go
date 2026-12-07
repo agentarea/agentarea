@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"go.opentelemetry.io/otel"
 
@@ -28,7 +29,9 @@ type sandboxExecDeps struct {
 	// Slots is how many commands the worker runs at once (AGENTAREA_SANDBOX_RUNNER_CONCURRENCY).
 	Slots   int
 	Pollers int
-	Log     *slog.Logger
+	// HeartbeatThrottle is the worker's (durable.Config.HeartbeatThrottle).
+	HeartbeatThrottle time.Duration
+	Log               *slog.Logger
 }
 
 // sandboxExecWorker registers SandboxExec on a worker of the sandbox queue (ADR-0067):
@@ -49,9 +52,10 @@ func sandboxExecWorker(newWorker func(queue string, limits kdurable.Limits) kdur
 			p := runsservice.Principal{WorkspaceID: req.WorkspaceID, UserID: req.UserID, AgentID: req.AgentID}
 			return runsservice.OffloadOutput(ctx, ws, d.Log, p, req.TaskID, req.FilesTaskID, runsservice.ToolOutputID(activityID), content)
 		},
-		ToolCall: tools.SandboxCall,
-		Meter:    otel.Meter(kobs.MeterScope),
-		Log:      d.Log,
+		ToolCall:          tools.SandboxCall,
+		HeartbeatThrottle: d.HeartbeatThrottle,
+		Meter:             otel.Meter(kobs.MeterScope),
+		Log:               d.Log,
 	})
 	if err != nil {
 		return nil, err

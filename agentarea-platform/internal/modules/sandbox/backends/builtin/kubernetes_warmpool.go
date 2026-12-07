@@ -64,6 +64,9 @@ func (k *Kubernetes) ExecuteSandbox(ctx context.Context, req warmpool.ExecuteReq
 		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	req.ExecutorIncarnation = incarnation
+	if err := sandboxcontract.Start(operationCtx); err != nil {
+		return nil, err
+	}
 	result, executeErr := wp.ExecuteInPod(operationCtx, pod, req)
 	return result, k.invalidateUnsafePod(ctx, wp, pod, executeErr)
 }

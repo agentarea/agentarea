@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"time"
 
 	kblob "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	kdurable "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
@@ -36,7 +37,7 @@ func TestTheMCPRoleServesSandboxExecOnTheSandboxQueue(t *testing.T) {
 		return w
 	}, sandboxExecDeps{
 		Plane: noPlane{}, Blob: kblob.Config{Region: "ru-1", ArtifactsBucket: "artifacts"}, Out: testOutbound(t),
-		Slots: 16, Pollers: 5, Log: slog.New(slog.DiscardHandler),
+		Slots: 16, Pollers: 5, HeartbeatThrottle: 2 * time.Second, Log: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
 		t.Fatal(err)

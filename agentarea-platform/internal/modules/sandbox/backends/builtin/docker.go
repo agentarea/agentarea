@@ -190,6 +190,9 @@ func (d *Docker) ExecuteSandbox(ctx context.Context, req warmpool.ExecuteRequest
 		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	defer finish()
+	if err := sandboxcontract.Start(ctx); err != nil {
+		return nil, err
+	}
 	result, err := d.executor.PostExecute(ctx, base+"/execute", req, 30*time.Second)
 	return result, mapDockerExecutorError(err)
 }

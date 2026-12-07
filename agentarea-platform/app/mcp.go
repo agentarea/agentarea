@@ -232,7 +232,8 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	defer dur.Close()
 	sandboxW, err := sandboxExecWorker(dur.NewWorker, sandboxExecDeps{
 		Plane: sb, DB: stores.DB, Blob: mc.Blob, Out: rb.outbound, Slots: sc.Runner.Concurrency,
-		Pollers: durCfg.Limits.ActivityPollers, Log: log.With("component", "sandbox-exec"),
+		Pollers: durCfg.Limits.ActivityPollers, HeartbeatThrottle: durCfg.HeartbeatThrottle,
+		Log: log.With("component", "sandbox-exec"),
 	})
 	if err != nil {
 		return err
