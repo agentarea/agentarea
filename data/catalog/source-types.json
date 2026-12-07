@@ -327,6 +327,33 @@
             }
           },
           "name": "{answer:user}"
+        },
+        "proof": {
+          "request": {
+            "method": "GET",
+            "url": "https://slack.com/api/conversations.replies?channel={body:event.channel}&ts={body:event.ts}&oldest={body:event.ts}&latest={body:event.ts}&inclusive=true&limit=1",
+            "headers": {
+              "Authorization": "Bearer {credentials:bot_token}"
+            }
+          },
+          "holds": [
+            {
+              "value": "{body:event.channel}",
+              "starts_with": "D"
+            },
+            {
+              "value": "{answer:messages.0.ts}",
+              "equals": "{body:event.ts}"
+            },
+            {
+              "value": "{answer:messages.0.user}",
+              "equals": "{body:event.user}"
+            },
+            {
+              "value": "{answer:messages.0.text}",
+              "equals": "{body:event.text}"
+            }
+          ]
         }
       },
       "reply": {

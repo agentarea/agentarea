@@ -348,6 +348,7 @@ type Admission struct {
 	Chats        string   `json:"chats"`
 	Notice       *Request `json:"notice"`
 	Bot          *BotName `json:"bot"`
+	Proof        *Proof   `json:"proof"`
 }
 
 // Where an admission lets senders reach the agent.
@@ -360,6 +361,16 @@ const (
 type BotName struct {
 	Request *Request `json:"request"`
 	Name    Template `json:"name"`
+}
+
+// Proof is how a private chat's event is confirmed with the messenger before it is trusted. A
+// webhook's signature proves only that its sender holds the source's secret, and whoever added the
+// source may hold it too; a type whose secret people see names a proof, so only the messenger
+// vouches that this person wrote this in private. Request runs with the source's credentials, and
+// every condition of Holds must hold against the event and the request's answer.
+type Proof struct {
+	Request *Request    `json:"request"`
+	Holds   []Condition `json:"holds"`
 }
 
 // UnmarshalJSON applies Admission's defaults. Keys it does not know are ignored, so a catalog

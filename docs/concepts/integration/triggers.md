@@ -144,6 +144,13 @@ none, and other bots are ignored unless anyone may write. Every refusal is a
 `skipped` reaction. How the bot answers a sender and learns its own handle are
 requests in the admission block, so a new messenger is a catalog entry.
 
+A signed webhook proves only that its sender holds the source's secret, and
+whoever added a Slack source copied that secret from the app's settings. So a
+private chat is not trusted on the signature alone: Slack's admission names a
+`proof`, a request asking Slack whether this person wrote exactly this message
+in that direct message, and the event is refused unless Slack confirms it. A
+type whose webhook secret nobody sees, such as Telegram's, names none.
+
 **An agent can write first.** With the `agentarea/messages` toolset a run sends
 a member a message through the bot, to the Telegram account that member linked;
 their answer arrives as a chat message and continues the session like any

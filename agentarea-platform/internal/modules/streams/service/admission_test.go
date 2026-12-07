@@ -24,6 +24,18 @@ import (
 type botAPI struct {
 	mu   sync.Mutex
 	sent []string
+	// written are the Slack messages people really wrote, by channel and ts.
+	written map[string]map[string]any
+}
+
+// wrote records that user really wrote text in channel at ts, as Slack would answer for it.
+func (b *botAPI) wrote(channel, ts, user, text string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.written == nil {
+		b.written = map[string]map[string]any{}
+	}
+	b.written[channel+"/"+ts] = map[string]any{"ts": ts, "user": user, "text": text}
 }
 
 func (b *botAPI) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -31,6 +43,17 @@ func (b *botAPI) RoundTrip(r *http.Request) (*http.Response, error) {
 	switch {
 	case strings.HasSuffix(r.URL.Path, "/getMe"):
 		answer = `{"ok":true,"result":{"username":"door_bot"}}`
+	case r.URL.Path == "/api/conversations.replies":
+		q := r.URL.Query()
+		b.mu.Lock()
+		m, ok := b.written[q.Get("channel")+"/"+q.Get("ts")]
+		b.mu.Unlock()
+		messages := []any{}
+		if ok && r.Header.Get("Authorization") == "Bearer xoxb-TOKEN" {
+			messages = append(messages, m)
+		}
+		raw, _ := json.Marshal(map[string]any{"ok": true, "messages": messages})
+		answer = string(raw)
 	case r.URL.Path == "/api/auth.test":
 		answer = `{"ok":true,"user":"agentarea"}`
 	case r.URL.Path == "/api/chat.postEphemeral":
@@ -298,8 +321,18 @@ func TestAPrivateTelegramBotSaysNothingToStrangers(t *testing.T) {
 	}
 }
 
-// slackSays is a Slack event from user (a bot when bot is set) in channel, a DM when im.
+// slackSays is a Slack event from user (a bot when bot is set) in channel, a DM when im, that
+// user really wrote.
 func (d door) slackSays(t *testing.T, user, channel string, im, bot bool) (service.Admitted, string) {
+	t.Helper()
+	if !bot {
+		d.bot.wrote(channel, "1.1", user, "hi")
+	}
+	return d.slackForged(t, user, channel, im, bot)
+}
+
+// slackForged is a Slack event signed with the source's secret that nobody wrote in Slack.
+func (d door) slackForged(t *testing.T, user, channel string, im, bot bool) (service.Admitted, string) {
 	t.Helper()
 	event := map[string]any{"type": "message", "user": user, "channel": channel, "text": "hi", "ts": "1.1"}
 	if im {
@@ -419,5 +452,27 @@ func TestASlackCommandAndAReactionNameTheirSender(t *testing.T) {
 	d2 := newDoorOf(t, "slack", "xoxb-TOKEN", domain.SendersMembers)
 	if _, refused := d2.admitBody(t, "slack", edited); refused != "the sender is a bot" {
 		t.Fatalf("a bot's edit: %q", refused)
+	}
+}
+
+func TestAForgedSlackDMRunsAsNobody(t *testing.T) {
+	d := newDoorOf(t, "slack", "xoxb-TOKEN", domain.SendersMembers)
+	d.links.holders["T1:U1"] = "member"
+	if _, refused := d.slackForged(t, "U1", "D1", true, false); refused != "Slack does not confirm the sender wrote this in private" {
+		t.Fatalf("a DM nobody wrote: %q", refused)
+	}
+	d.bot.wrote("C1", "1.1", "U1", "hi")
+	if _, refused := d.slackForged(t, "U1", "C1", true, false); refused != "Slack does not confirm the sender wrote this in private" {
+		t.Fatalf("a channel message passed off as a DM: %q", refused)
+	}
+	d.bot.wrote("D1", "1.1", "U1", "something else")
+	if _, refused := d.slackForged(t, "U1", "D1", true, false); refused != "Slack does not confirm the sender wrote this in private" {
+		t.Fatalf("a real DM's ts with other words: %q", refused)
+	}
+	if a, refused := d.slackSays(t, "U1", "D1", true, false); refused != "" || a.UserID != "member" {
+		t.Fatalf("a real DM: %+v %q", a, refused)
+	}
+	if sent := d.bot.take(); len(sent) != 0 {
+		t.Fatalf("answered a forged sender: %q", sent)
 	}
 }

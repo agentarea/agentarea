@@ -128,6 +128,15 @@ func (s *Service) Admit(ctx context.Context, ws scope.Workspace, t domain.Trigge
 		return Admitted{}, "only private chats reach the agent", nil
 	}
 	bot := botOf{s: s, ws: ws, door: door, body: e.Data}
+	if from.private && door.Admission.Proof != nil {
+		proven, err := bot.proves(ctx, *door.Admission.Proof)
+		if err != nil {
+			return Admitted{}, "", err
+		}
+		if !proven {
+			return Admitted{}, fmt.Sprintf("%s does not confirm the sender wrote this in private", door.Name), nil
+		}
+	}
 	if from.private {
 		if code, ok := strings.CutPrefix(from.text, LinkCommand); ok {
 			return Admitted{}, "account link requested", s.redeem(ctx, bot, from, strings.TrimSpace(code))
@@ -308,6 +317,30 @@ func (b botOf) call(ctx context.Context, req *domain.Request, values map[string]
 	tc.Values = values
 	client := &http.Client{Transport: b.s.d.Out.Transport(netguard.Vendor)}
 	return replies.Call(ctx, client, req, tc, fmt.Sprintf("%q admission", b.door.Slug), nil, nil)
+}
+
+// proves asks the messenger whether the event happened as it says: every condition of the proof
+// holds against the event and the messenger's answer.
+func (b botOf) proves(ctx context.Context, p domain.Proof) (bool, error) {
+	if p.Request == nil || len(p.Holds) == 0 {
+		return false, nil
+	}
+	creds := b.credentials(ctx)
+	if creds == nil {
+		return false, fmt.Errorf("the %s source's credentials cannot be read to confirm its sender", b.door.Slug)
+	}
+	answer, err := b.call(ctx, p.Request, map[string]any{"credentials": creds})
+	if err != nil {
+		return false, err
+	}
+	tc := templateContext(b.body)
+	tc.Values = map[string]any{"answer": answer}
+	for _, c := range p.Holds {
+		if !c.Holds(tc) {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // username is the bot's handle as its type's admission reads it; "" when the type names no way.
