@@ -214,6 +214,7 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	}
 	mux := http.NewServeMux()
 	gw.Routes(mux)
+	sc.Runner.Drain = runnerDrain(rb.common.ShutdownTimeout)
 	sb, err := openSandbox(ctx, sc, stores.Redis, sandboxBuiltin(mc.Runtime.Backend), rb.outbound, sandboxHooks(exts.WorkloadHooks, false), log.With("component", "sandbox"))
 	if err != nil {
 		return err

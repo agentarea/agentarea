@@ -209,9 +209,7 @@ func TestRunnerReclaimsPendingMessageAndExecutesClaimedWork(t *testing.T) {
 	server.FastForward(time.Second)
 	time.Sleep(5 * time.Millisecond)
 
-	if err := runner.reclaimPending(ctx); err != nil {
-		t.Fatal(err)
-	}
+	reclaimAndHandle(t, runner)
 	updated, err := runner.service.GetExecution(ctx, record.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -264,9 +262,7 @@ func TestRunnerRefusesToRerunUncertainRunningExecution(t *testing.T) {
 	server.FastForward(time.Second)
 	time.Sleep(5 * time.Millisecond)
 
-	if err := runner.reclaimPending(ctx); err != nil {
-		t.Fatal(err)
-	}
+	reclaimAndHandle(t, runner)
 	updated, err := runner.service.GetExecution(ctx, record.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -326,4 +322,19 @@ func (e *recordingSandboxExecutor) ExecuteSandbox(context.Context, warmpool.Exec
 		return &copied, nil
 	}
 	return &warmpool.ExecuteResponse{ExitCode: 0}, nil
+}
+
+// reclaimAndHandle is one reclaim pass of Run, handled in line.
+func reclaimAndHandle(t *testing.T, runner *Runner) {
+	t.Helper()
+	ctx := context.Background()
+	messages, err := runner.claimPending(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, message := range messages {
+		if err := runner.handleMessage(ctx, message); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

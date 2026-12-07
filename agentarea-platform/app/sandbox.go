@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	goruntime "runtime"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
@@ -39,7 +41,8 @@ func (b *Build) runSandbox(ctx context.Context) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, exts.Close()) }()
-	rdb, err := events.NewClient(sc.RedisURL)
+	sc.Runner.Drain = runnerDrain(rb.common.ShutdownTimeout)
+	rdb, err := events.NewClient(sc.RedisURL, runnerPool(sc.Runner.Concurrency))
 	if err != nil {
 		return fmt.Errorf("sandbox redis: %w", err)
 	}
@@ -54,6 +57,21 @@ func (b *Build) runSandbox(ctx context.Context) (err error) {
 	g := rb.group()
 	g.Add(&runComponent{name: "sandbox runner", run: sb.Run, log: rb.log})
 	return g.Run(ctx)
+}
+
+// runnerDrain is how long a stopping runner lets its executions finish: two
+// thirds of the role's shutdown, the rest is for recording the ones it cancels.
+func runnerDrain(shutdown time.Duration) time.Duration { return shutdown * 2 / 3 }
+
+// runnerPool sizes the Redis pool for the runner's executions, each of which
+// holds several connections at once (heartbeats, cancel polls, lease renewals).
+// A pool_size in AGENTAREA_REDIS_URL wins.
+func runnerPool(concurrency int) func(*redis.Options) {
+	return func(o *redis.Options) {
+		if o.PoolSize == 0 {
+			o.PoolSize = max(10*goruntime.GOMAXPROCS(0), 3*concurrency+4)
+		}
+	}
 }
 
 // openSandbox builds the plane's infrastructure over the process's Redis (the

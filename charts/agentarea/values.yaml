@@ -1165,14 +1165,19 @@ mcpSandboxRunner:
     sizeLimit: 1536Mi
 
   consumerGroup: agentarea-sandbox-runners
-  batchSize: 1
+  # How many sandbox commands one runner runs at once
+  # (AGENTAREA_SANDBOX_RUNNER_CONCURRENCY); replicas multiply it.
+  concurrency: 16
+  # A stopping runner gives its running commands two thirds of
+  # AGENTAREA_SHUTDOWN_TIMEOUT (30s) to finish; the pod must outlive that.
+  terminationGracePeriodSeconds: 45
   resources:
     requests:
       cpu: 50m
       memory: 96Mi
     limits:
-      cpu: 500m
-      memory: 512Mi
+      cpu: "1"
+      memory: 768Mi
   extraEnv: []
 
 # Temporal Workflow Engine

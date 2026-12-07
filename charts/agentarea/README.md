@@ -458,11 +458,12 @@ The following table lists configurable parameters of the chart and their default
 | mcpSandboxRunner.serviceAccount.annotations | object | `{}` |  |
 | mcpSandboxRunner.tmpVolume.sizeLimit | string | `"1536Mi"` |  |
 | mcpSandboxRunner.consumerGroup | string | `"agentarea-sandbox-runners"` |  |
-| mcpSandboxRunner.batchSize | int | `1` |  |
+| mcpSandboxRunner.concurrency | int | `16` |  |
+| mcpSandboxRunner.terminationGracePeriodSeconds | int | `45` |  |
 | mcpSandboxRunner.resources.requests.cpu | string | `"50m"` |  |
 | mcpSandboxRunner.resources.requests.memory | string | `"96Mi"` |  |
-| mcpSandboxRunner.resources.limits.cpu | string | `"500m"` |  |
-| mcpSandboxRunner.resources.limits.memory | string | `"512Mi"` |  |
+| mcpSandboxRunner.resources.limits.cpu | string | `"1"` |  |
+| mcpSandboxRunner.resources.limits.memory | string | `"768Mi"` |  |
 | mcpSandboxRunner.extraEnv | list | `[]` |  |
 | temporal.enabled | bool | `true` |  |
 | temporal.replicaCount | int | `1` |  |

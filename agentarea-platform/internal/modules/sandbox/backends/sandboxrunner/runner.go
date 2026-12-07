@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -36,12 +36,16 @@ type workspaceRepository interface {
 }
 
 type Config struct {
-	RequestStream  string
-	EventStream    string
-	Group          string
-	Consumer       string
-	Block          time.Duration
-	BatchSize      int64
+	RequestStream string
+	EventStream   string
+	Group         string
+	Consumer      string
+	Block         time.Duration
+	// Most executions one runner holds at once; it reads no more than it can start.
+	Concurrency int
+	// How long a stopping runner lets its executions finish before it cancels
+	// them and records them failed.
+	Drain          time.Duration
 	PendingIdle    time.Duration
 	ReclaimEvery   time.Duration
 	HeartbeatEvery time.Duration
@@ -52,6 +56,13 @@ type Config struct {
 // errExecutionCancelled is a command stopped because its caller cancelled it.
 var errExecutionCancelled = errors.New("execution cancelled by its caller")
 
+// errRunnerStopped is a command cut off because its runner stopped and the
+// command outlived the drain.
+var errRunnerStopped = errors.New("the sandbox runner stopped while the command ran")
+
+// settleTimeout bounds writing an execution's outcome after its runner stopped.
+const settleTimeout = 10 * time.Second
+
 type Runner struct {
 	cfg                 Config
 	store               *sandboxcontrol.RedisStore
@@ -59,6 +70,9 @@ type Runner struct {
 	placer              sandboxplacement.Placer
 	logger              *slog.Logger
 	workspaceRepository workspaceRepository
+	// Stream messages this runner is handling, so a reclaim pass never takes
+	// one of its own live executions for an abandoned one.
+	handling sync.Map
 }
 
 // New builds a Runner that places every execution on a single "default" data
@@ -96,8 +110,11 @@ func NewWithPlacer(cfg Config, store *sandboxcontrol.RedisStore, placer sandboxp
 	if cfg.Block <= 0 {
 		cfg.Block = 5 * time.Second
 	}
-	if cfg.BatchSize <= 0 {
-		cfg.BatchSize = 1
+	if cfg.Concurrency <= 0 {
+		cfg.Concurrency = 1
+	}
+	if cfg.Drain <= 0 {
+		cfg.Drain = 20 * time.Second
 	}
 	if cfg.PendingIdle <= 0 {
 		cfg.PendingIdle = 2 * time.Minute
@@ -152,22 +169,58 @@ func (r *Runner) Run(ctx context.Context) error {
 		slog.String("group", r.cfg.Group),
 		slog.String("consumer", r.cfg.Consumer))
 
+	// Executions outlive ctx: a stopping runner stops reading and gives them
+	// the drain to finish, then cancels the rest, which are recorded failed
+	// instead of left running for another runner to give up on.
+	work, stopWork := context.WithCancelCause(context.WithoutCancel(ctx))
+	defer stopWork(nil)
+	// Only this loop takes a slot and a finished execution only frees one, so
+	// the free count read here can only grow before the messages are started.
+	slots := make(chan struct{}, r.cfg.Concurrency)
+	var inflight sync.WaitGroup
+	defer r.drain(&inflight, stopWork)
+	start := func(message redis.XMessage) {
+		slots <- struct{}{}
+		inflight.Add(1)
+		r.handling.Store(message.ID, struct{}{})
+		go func() {
+			defer func() { r.handling.Delete(message.ID); <-slots; inflight.Done() }()
+			if err := r.handleMessage(work, message); err != nil {
+				r.logger.Error("sandbox execution message failed",
+					slog.String("message_id", message.ID),
+					slog.String("error", err.Error()))
+			}
+		}()
+	}
+
 	nextReclaim := time.Now()
 	for {
 		select {
+		case slots <- struct{}{}:
+			<-slots
 		case <-ctx.Done():
 			return ctx.Err()
-		default:
 		}
+		free := int64(cap(slots) - len(slots))
 
 		if !time.Now().Before(nextReclaim) {
-			if err := r.reclaimPending(ctx); err != nil {
+			messages, err := r.claimPending(ctx, free)
+			if err != nil {
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
 				r.logger.Error("sandbox runner pending recovery failed", slog.String("error", err.Error()))
 			}
+			for _, message := range messages {
+				r.logger.Info("sandbox execution pending message reclaimed",
+					slog.String("message_id", message.ID),
+					slog.String("consumer", r.cfg.Consumer))
+				start(message)
+			}
 			nextReclaim = time.Now().Add(r.cfg.ReclaimEvery)
+			if free = int64(cap(slots) - len(slots)); free == 0 {
+				continue
+			}
 		}
 
 		block := r.cfg.Block
@@ -178,7 +231,7 @@ func (r *Runner) Run(ctx context.Context) error {
 			Group:    r.cfg.Group,
 			Consumer: r.cfg.Consumer,
 			Streams:  []string{r.cfg.RequestStream, ">"},
-			Count:    r.cfg.BatchSize,
+			Count:    free,
 			Block:    block,
 		}).Result()
 		if errors.Is(err, redis.Nil) {
@@ -207,14 +260,28 @@ func (r *Runner) Run(ctx context.Context) error {
 
 		for _, stream := range streams {
 			for _, message := range stream.Messages {
-				if err := r.handleMessage(ctx, message); err != nil {
-					r.logger.Error("sandbox execution message failed",
-						slog.String("message_id", message.ID),
-						slog.String("error", err.Error()))
-				}
+				start(message)
 			}
 		}
 	}
+}
+
+// drain waits for the running executions, cancelling those still running
+// after the drain.
+func (r *Runner) drain(inflight *sync.WaitGroup, stop context.CancelCauseFunc) {
+	done := make(chan struct{})
+	go func() { inflight.Wait(); close(done) }()
+	timer := time.NewTimer(r.cfg.Drain)
+	defer timer.Stop()
+	select {
+	case <-done:
+		return
+	case <-timer.C:
+	}
+	r.logger.Warn("sandbox runner stopping; cancelling the executions still running",
+		slog.Duration("drain", r.cfg.Drain))
+	stop(errRunnerStopped)
+	<-done
 }
 
 // pause waits d or until ctx ends, whichever comes first.
@@ -281,6 +348,12 @@ func (r *Runner) handleMessage(ctx context.Context, message redis.XMessage) erro
 	}
 
 	result, outputRefs, execErr := r.execute(ctx, record)
+	if errors.Is(context.Cause(ctx), errRunnerStopped) && execErr != nil {
+		execErr = errors.Join(errRunnerStopped, execErr)
+	}
+	// The outcome is written even when the runner is stopping.
+	ctx, cancelSettle := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+	defer cancelSettle()
 	if errors.Is(execErr, errExecutionCancelled) {
 		r.logger.Info("sandbox execution cancelled by its caller",
 			slog.String("execution_id", record.ID),
@@ -455,30 +528,38 @@ func (r *Runner) ack(ctx context.Context, messageID string) error {
 	return nil
 }
 
-func (r *Runner) reclaimPending(ctx context.Context) error {
+// claimPending takes over at most n executions whose runner stopped
+// heartbeating them.
+func (r *Runner) claimPending(ctx context.Context, n int64) ([]redis.XMessage, error) {
 	pending, err := r.store.RedisClient().XPendingExt(ctx, &redis.XPendingExtArgs{
 		Stream: r.cfg.RequestStream,
 		Group:  r.cfg.Group,
 		Idle:   r.cfg.PendingIdle,
 		Start:  "-",
 		End:    "+",
-		Count:  r.cfg.BatchSize,
+		Count:  n,
 	}).Result()
 	if errors.Is(err, redis.Nil) {
-		return nil
+		return nil, nil
 	}
 	if err != nil {
 		if isNoGroupError(err) {
-			return r.ensureConsumerGroup(ctx)
+			return nil, r.ensureConsumerGroup(ctx)
 		}
-		return fmt.Errorf("reclaim pending sandbox executions: %w", err)
+		return nil, fmt.Errorf("reclaim pending sandbox executions: %w", err)
 	}
 	if len(pending) == 0 {
-		return nil
+		return nil, nil
 	}
 	messageIDs := make([]string, 0, len(pending))
 	for _, entry := range pending {
+		if _, mine := r.handling.Load(entry.ID); mine {
+			continue
+		}
 		messageIDs = append(messageIDs, entry.ID)
+	}
+	if len(messageIDs) == 0 {
+		return nil, nil
 	}
 	messages, err := r.store.RedisClient().XClaim(ctx, &redis.XClaimArgs{
 		Stream:   r.cfg.RequestStream,
@@ -488,17 +569,9 @@ func (r *Runner) reclaimPending(ctx context.Context) error {
 		Messages: messageIDs,
 	}).Result()
 	if err != nil {
-		return fmt.Errorf("claim pending sandbox executions: %w", err)
+		return nil, fmt.Errorf("claim pending sandbox executions: %w", err)
 	}
-	for _, message := range messages {
-		r.logger.Info("sandbox execution pending message reclaimed",
-			slog.String("message_id", message.ID),
-			slog.String("consumer", r.cfg.Consumer))
-		if err := r.handleMessage(ctx, message); err != nil {
-			return err
-		}
-	}
-	return nil
+	return messages, nil
 }
 
 func (r *Runner) startPendingHeartbeat(parent context.Context, messageID string) func() {
@@ -584,11 +657,21 @@ func LoadConfig(l *config.Loader) Config {
 		Group:          l.StringEnv("AGENTAREA_SANDBOX_CONSUMER_GROUP", "agentarea-sandbox-runners"),
 		Consumer:       l.StringEnv("AGENTAREA_SANDBOX_CONSUMER_NAME", defaultConsumerName()),
 		Block:          lenientDuration(l, "AGENTAREA_SANDBOX_BLOCK_TIMEOUT", 5*time.Second),
-		BatchSize:      int64(lenientCount(l, "AGENTAREA_SANDBOX_BATCH_SIZE", 1)),
+		Concurrency:    concurrency(l),
 		PendingIdle:    lenientDuration(l, "AGENTAREA_SANDBOX_PENDING_IDLE", 2*time.Minute),
 		ReclaimEvery:   lenientDuration(l, "AGENTAREA_SANDBOX_RECLAIM_INTERVAL", 15*time.Second),
 		HeartbeatEvery: lenientDuration(l, "AGENTAREA_SANDBOX_PENDING_HEARTBEAT", 30*time.Second),
 	}
+}
+
+// concurrency is AGENTAREA_SANDBOX_RUNNER_CONCURRENCY: how many commands one
+// runner runs at once.
+func concurrency(l *config.Loader) int {
+	n := l.IntEnv("AGENTAREA_SANDBOX_RUNNER_CONCURRENCY", 16)
+	if n < 1 {
+		l.Fail("AGENTAREA_SANDBOX_RUNNER_CONCURRENCY", errors.New("must be at least 1"))
+	}
+	return n
 }
 
 func defaultConsumerName() string {
@@ -609,16 +692,4 @@ func lenientDuration(l *config.Loader, name string, fallback time.Duration) time
 		return fallback
 	}
 	return duration
-}
-
-func lenientCount(l *config.Loader, name string, fallback int) int {
-	value, ok := l.OptionalEnv(name)
-	if !ok {
-		return fallback
-	}
-	parsed, err := strconv.Atoi(value)
-	if err != nil || parsed <= 0 {
-		return fallback
-	}
-	return parsed
 }
