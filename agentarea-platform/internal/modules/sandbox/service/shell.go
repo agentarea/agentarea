@@ -55,7 +55,7 @@ func (r runtime) Bash(ctx context.Context, call api.BashCall) (api.ToolOutcome, 
 			return api.ToolOutcome{}, ctx.Err()
 		}
 		s.d.Log.ErrorContext(ctx, "failed to stage task workspace inputs", "error", err)
-		return toolError("failed to prepare workspace: " + pyExcText(err)), nil
+		return StageError(err), nil
 	}
 	command["command_body"] = call.Command
 	payload := map[string]any{"command": command}
@@ -120,17 +120,27 @@ func pyExcText(err error) string {
 // stageInputs is _stage_inputs: a run in a project gets the project's files
 // under inputs/project.
 func (r runtime) stageInputs(ctx context.Context, call api.BashCall) error {
-	pid := call.ProjectID
-	if pid == "" {
+	return r.s.ws.StageProject(ctx, call.WorkspaceID, call.TaskID, call.ProjectID)
+}
+
+// StageProject copies project projectID's files into the task's inputs/project; no
+// project stages nothing.
+func (w *Workspaces) StageProject(ctx context.Context, workspaceID, taskID, projectID string) error {
+	if projectID == "" {
 		return nil
 	}
-	if call.WorkspaceID == "" || call.TaskID == "" {
+	if workspaceID == "" || taskID == "" {
 		return errors.New("workspace_id and task_id are required")
 	}
-	if strings.Contains(pid, "/") || pid == "." || pid == ".." {
+	if strings.Contains(projectID, "/") || projectID == "." || projectID == ".." {
 		return errors.New("project_id is not a safe object prefix segment")
 	}
-	return r.s.ws.ImportPrefix(ctx, call.WorkspaceID, call.TaskID, "projects/"+pid, "inputs/project", api.WriteOptions{})
+	return w.ImportPrefix(ctx, workspaceID, taskID, "projects/"+projectID, "inputs/project", api.WriteOptions{})
+}
+
+// StageError is the bash tool's result when the task's inputs could not be staged.
+func StageError(err error) api.ToolOutcome {
+	return toolError("failed to prepare workspace: " + pyExcText(err))
 }
 
 func deadlineReached(v any, now time.Time) (bool, error) {
@@ -376,6 +386,16 @@ func shellOutcome(data map[string]any, stdout, stderr string) api.ToolOutcome {
 	code := int(intOf(data["exit_code"]))
 	return api.ToolOutcome{Success: code == 0, Result: formatResult(data["exit_code"], code, stdout, stderr), ExitCode: &code, Outcome: "exit"}
 }
+
+// ShellOutcome is the bash tool's result for a command that exited with code.
+func ShellOutcome(code int, stdout, stderr string) api.ToolOutcome {
+	stdout = strings.ToValidUTF8(stdout, string(utf8.RuneError))
+	stderr = strings.ToValidUTF8(stderr, string(utf8.RuneError))
+	return api.ToolOutcome{Success: code == 0, Result: formatResult(code, code, stdout, stderr), ExitCode: &code, Outcome: "exit"}
+}
+
+// ToolError is the bash tool's result for a command the sandbox failed: msg is what the model reads.
+func ToolError(msg string) api.ToolOutcome { return toolError(msg) }
 
 func formatResult(raw any, code int, stdout, stderr string) string {
 	stdout = strings.TrimRight(stdout, "\n")

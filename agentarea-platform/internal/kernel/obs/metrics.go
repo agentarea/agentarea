@@ -42,6 +42,8 @@ const (
 	EventPollDuration   = "agentarea.event.poll.duration"
 	EventItemsPublished = "agentarea.event.items_published"
 	EventPollers        = "agentarea.event.pollers"
+
+	SandboxExecInterrupted = "agentarea.sandbox.exec.interrupted"
 )
 
 // Attribute keys the instruments keep; every value is a closed set
@@ -134,6 +136,8 @@ func Instruments() []InstrumentPolicy {
 		{EventPollDuration, []string{AttrTransport}, httpBuckets()},
 		{EventItemsPublished, []string{AttrTransport}, nil},
 		{EventPollers, []string{AttrState}, nil},
+
+		{SandboxExecInterrupted, nil, nil},
 	}
 }
 
