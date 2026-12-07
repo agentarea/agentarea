@@ -24,7 +24,18 @@ func (s *Service) mcpToolConfig(ctx context.Context, c authn.Caller, n NewSource
 	if err := checkToolSource(inst.Tools, n.Config["tool"], args); err != nil {
 		return nil, err
 	}
+	if err := checkIDOrder(n.Config["id_order"]); err != nil {
+		return nil, err
+	}
 	return mcpSourceConfig(n, id, args)
+}
+
+func checkIDOrder(order string) error {
+	if order != "" && order != domain.MCPToolIDsIncrease {
+		return domain.Refused(fmt.Sprintf("id_order is %s; it is %s, or empty to compare with the last answer",
+			domain.PyRepr(order), domain.PyRepr(domain.MCPToolIDsIncrease)))
+	}
+	return nil
 }
 
 func checkToolSource(tools []any, name string, args map[string]any) error {

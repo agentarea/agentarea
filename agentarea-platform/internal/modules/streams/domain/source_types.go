@@ -460,6 +460,9 @@ func (e SourceTypeEntry) SpeaksMCPEvents() bool {
 		(e.Registration != nil && e.Registration.Transport != nil && *e.Registration.Transport == "mcp_events")
 }
 
+// MCPToolIDsIncrease is the id_order of an mcp_tool source whose newer items have larger integer ids.
+const MCPToolIDsIncrease = "increasing"
+
 // CallsMCPTool is whether the type polls a tool of an MCP server.
 func (e SourceTypeEntry) CallsMCPTool() bool { return e.Poll != nil && e.Poll.Transport == "mcp_tool" }
 

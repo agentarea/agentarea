@@ -1015,6 +1015,13 @@
           "placeholder": "Field that identifies an item (id)",
           "required": false,
           "issued": false
+        },
+        {
+          "key": "id_order",
+          "label": "Item ID order",
+          "placeholder": "increasing when a newer item always has a larger integer id (message ids); empty compares with the last answer",
+          "required": false,
+          "issued": false
         }
       ],
       "poll": {
