@@ -297,6 +297,38 @@
         ],
         "bot_turns": 3
       },
+      "admission": {
+        "identity": "slack",
+        "external_id": "{body:team_id}:{body:event.user|event.message.user|event.bot_id}",
+        "chat": "{body:event.channel}",
+        "text": "{body:event.text}",
+        "private": "{body:event.channel_type}",
+        "private_value": "im",
+        "is_bot": "{body:event.bot_id}",
+        "chats": "any",
+        "notice": {
+          "method": "POST",
+          "url": "https://slack.com/api/chat.postEphemeral",
+          "headers": {
+            "Authorization": "Bearer {credentials:bot_token}"
+          },
+          "json": {
+            "channel": "{chat}",
+            "user": "{body:event.user}",
+            "text": "{message}"
+          }
+        },
+        "bot": {
+          "request": {
+            "method": "POST",
+            "url": "https://slack.com/api/auth.test",
+            "headers": {
+              "Authorization": "Bearer {credentials:bot_token}"
+            }
+          },
+          "name": "{answer:user}"
+        }
+      },
       "reply": {
         "sender": "http",
         "target": {
@@ -439,7 +471,25 @@
         "chat": "{body:message.chat.id|edited_message.chat.id|channel_post.chat.id|edited_channel_post.chat.id|callback_query.message.chat.id|my_chat_member.chat.id|chat_member.chat.id|chat_join_request.chat.id}",
         "text": "{body:message.text|edited_message.text|message.caption}",
         "private": "{body:message.chat.type|edited_message.chat.type|callback_query.message.chat.type}",
-        "is_bot": "{body:message.from.is_bot|edited_message.from.is_bot|callback_query.from.is_bot}"
+        "is_bot": "{body:message.from.is_bot|edited_message.from.is_bot|callback_query.from.is_bot}",
+        "notice": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot{credentials:bot_token}/sendMessage",
+          "json": {
+            "chat_id": "{chat}",
+            "text": "{message}",
+            "link_preview_options": {
+              "is_disabled": true
+            }
+          }
+        },
+        "bot": {
+          "request": {
+            "method": "GET",
+            "url": "https://api.telegram.org/bot{credentials:bot_token}/getMe"
+          },
+          "name": "{answer:result.username}"
+        }
       },
       "reply": {
         "sender": "telegram_live",

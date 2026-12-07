@@ -1,9 +1,9 @@
 import { getFormatter, getTranslations } from "next-intl/server";
-import { TelegramTile } from "@/components/TelegramTile";
+import { MessengerTile } from "@/components/MessengerTile";
 import { Button } from "@/components/ui/button";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { listExternalIdentities } from "@/lib/api";
-import { telegramAccountLabel } from "@/lib/telegram-account";
+import { isMessenger, messengerAccountLabel } from "@/lib/messenger-account";
 import {
   linkTelegramAction,
   unlinkMessengerAction,
@@ -11,7 +11,7 @@ import {
 import SettingsRow from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 
-const telegramTile = <TelegramTile />;
+const telegramTile = <MessengerTile provider="telegram" />;
 
 /**
  * Messenger accounts the platform recognises as the caller. A bot answers only
@@ -27,8 +27,8 @@ export default async function MessengersSection({
   const t = await getTranslations("SettingsPage.messengers");
   const format = await getFormatter();
   const result = await listExternalIdentities();
-  const links = (result.data ?? []).filter(
-    (link) => link.provider === "telegram"
+  const links = (result.data ?? []).flatMap((link) =>
+    isMessenger(link.provider) ? [{ ...link, provider: link.provider }] : []
   );
 
   return (
@@ -49,8 +49,8 @@ export default async function MessengersSection({
           return (
             <SettingsRow
               key={link.id}
-              tile={telegramTile}
-              title={telegramAccountLabel(link)}
+              tile={<MessengerTile provider={link.provider} />}
+              title={messengerAccountLabel(link)}
               description={
                 <StatusIndicator kind="active" size="sm" className="mt-0.5">
                   {named

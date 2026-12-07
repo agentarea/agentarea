@@ -1,12 +1,9 @@
 package service
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -20,51 +17,56 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/replies"
 )
 
-// Telegram is the one identity a source admission links today.
+// Telegram is the identity Telegram's bots link senders under.
 const Telegram = "telegram"
 
 // The link handshake an unlinked sender may run, and how often a refused sender hears why.
 const (
-	LinkCommand      = "/start link_"
-	ConfirmCommand   = "/confirm"
-	NoticeInterval   = 24 * time.Hour
-	NoticePrefix     = "telegram-sender-notice"
-	telegramBotAPI   = "https://api.telegram.org"
-	telegramCallTime = 10 * time.Second
+	LinkCommand    = "/start link_"
+	ConfirmCommand = "/confirm"
+	NoticeInterval = 24 * time.Hour
+	NoticePrefix   = "telegram-sender-notice"
 )
 
 // ErrAdmissionUnwired: the process has no sender admission, so nobody gets through.
 var ErrAdmissionUnwired = errors.New("no sender admission is wired for this source")
 
 // Door is event_admission's EventAdmission: the admission the event's source type asks for, the
-// source whose bot answers, and the source's own choice of who gets through. OwnerID is whoever
-// made that choice, "" for a source that never chose.
+// source whose bot answers, and the source's own choice of who gets through. Name is how the
+// type is called ("Telegram", "Slack"). OwnerID is whoever made that choice, "" for a source that
+// never chose.
 type Door struct {
 	Admission domain.Admission
 	Source    domain.Source
 	Slug      string
+	Name      string
 	Senders   domain.Senders
 	OwnerID   string
 }
 
-// Admitted is who the run of an admitted event is for; Sender names a listed sender the user
-// answers for.
+// Admitted is who the run of an admitted event is for: UserID, or "" when the run is the agent's,
+// as the trigger's owner set it up. Sender names the sender a run answers for when it is not
+// their own.
 type Admitted struct {
 	UserID string
 	Sender string
 }
 
-type telegramSender struct {
-	externalID, chatID, text string
-	username, name           string
-	private, isBot           bool
+// sender is the one who wrote an event, as the type's admission reads it.
+type sender struct {
+	identity, externalID, chatID, text string
+	username, name                     string
+	private, isBot                     bool
 }
 
-func (t telegramSender) account() identityapi.Account {
-	return identityapi.Account{Provider: Telegram, ExternalID: t.externalID, Username: t.username, Name: t.name}
+func (t sender) account() identityapi.Account {
+	return identityapi.Account{Provider: t.identity, ExternalID: t.externalID, Username: t.username, Name: t.name}
 }
 
-func senderOf(a domain.Admission, data map[string]any) (telegramSender, bool) {
+// key is how a sender a run answers for is named in batches.
+func (t sender) key() string { return t.identity + ":" + t.externalID }
+
+func templateContext(data map[string]any) domain.TemplateContext {
 	headers := map[string]string{}
 	if raw, ok := data["headers"].(map[string]any); ok {
 		for k, v := range raw {
@@ -73,14 +75,18 @@ func senderOf(a domain.Admission, data map[string]any) (telegramSender, bool) {
 			}
 		}
 	}
-	c := domain.TemplateContext{Body: data["body"], Headers: headers}
+	return domain.TemplateContext{Body: data["body"], Headers: headers}
+}
+
+func senderOf(a domain.Admission, data map[string]any) (sender, bool) {
+	c := templateContext(data)
 	externalID, ok := domain.RenderFirst(a.ExternalID, c)
 	if !ok {
-		return telegramSender{}, false
+		return sender{}, false
 	}
 	chatID, ok := domain.RenderFirst(a.Chat, c)
 	if !ok {
-		return telegramSender{}, false
+		return sender{}, false
 	}
 	private, _ := domain.RenderFirst(a.Private, c)
 	isBot, _ := domain.RenderFirst(a.IsBot, c)
@@ -88,76 +94,107 @@ func senderOf(a domain.Admission, data map[string]any) (telegramSender, bool) {
 	username, _ := domain.RenderFirst(a.Username, c)
 	first, _ := domain.RenderFirst(a.FirstName, c)
 	last, _ := domain.RenderFirst(a.LastName, c)
-	return telegramSender{
-		externalID: externalID, chatID: chatID, text: strings.TrimSpace(text),
+	return sender{
+		identity: a.Identity, externalID: externalID, chatID: chatID, text: strings.TrimSpace(text),
 		username: username, name: strings.TrimSpace(first + " " + last),
-		private: private == a.PrivateValue, isBot: isBot == "true",
+		private: private == a.PrivateValue, isBot: isBot != "" && isBot != "false",
 	}, true
 }
 
-// Admit is TelegramSenderAdmission.admit: the user the event's run is for, or the reason the
-// sender is refused. A bot answers "who is this?" and nothing more: an unlinked sender is told
-// once a day how to link, a linked one without access that they have none, and group chats and
-// other bots are ignored. The link handshake runs first, the one thing an unlinked sender may do.
+// Admit is the sender admission of every type that has one: whether the sender may reach the
+// agent, and whose run it is.
+//
+// Who may write is the source's choice: anyone, listed accounts, linked members who may run the
+// agent, or the source's owner alone. Whose run it is follows from where they wrote: in a private
+// chat a linked sender who may run the agent runs it as themselves, and the source's owner answers
+// for listed accounts; anywhere else the run is the agent's, so a chat many people read never
+// shows what only its sender may see. A type whose admission keeps to private chats ignores the
+// others. A bot answers "who is this?" and nothing more: an unlinked sender is told once a day how
+// to link, a linked one without access that they have none, and other bots are ignored unless
+// anyone may write. The link handshake runs first, the one thing an unlinked sender may do.
 func (s *Service) Admit(ctx context.Context, ws scope.Workspace, t domain.Trigger, e domain.Event, door Door) (Admitted, string, error) {
-	if door.Admission.Identity != Telegram {
-		return Admitted{}, fmt.Sprintf("no sender admission links %s accounts", door.Admission.Identity), nil
-	}
 	if s.d.Links == nil || s.d.Owners == nil || s.d.Notices == nil {
 		return Admitted{}, "", ErrAdmissionUnwired
 	}
-	sender, ok := senderOf(door.Admission, e.Data)
+	from, ok := senderOf(door.Admission, e.Data)
 	if !ok {
 		return Admitted{}, "the update names no sender", nil
 	}
-	if sender.isBot {
+	anyone := door.Senders.Allow == domain.SendersAnyone
+	if from.isBot && !anyone {
 		return Admitted{}, "the sender is a bot", nil
 	}
-	if !sender.private {
+	if !from.private && door.Admission.Chats != domain.ChatsAny {
 		return Admitted{}, "only private chats reach the agent", nil
 	}
-	bot := botOf{s: s, ws: ws, door: door}
-	if code, ok := strings.CutPrefix(sender.text, LinkCommand); ok {
-		return Admitted{}, "account link requested", s.redeem(ctx, bot, sender, strings.TrimSpace(code))
+	bot := botOf{s: s, ws: ws, door: door, body: e.Data}
+	if from.private {
+		if code, ok := strings.CutPrefix(from.text, LinkCommand); ok {
+			return Admitted{}, "account link requested", s.redeem(ctx, bot, from, strings.TrimSpace(code))
+		}
+		if from.text == ConfirmCommand {
+			return Admitted{}, "account link confirmation", s.confirm(ctx, bot, from)
+		}
 	}
-	if sender.text == ConfirmCommand {
-		return Admitted{}, "account link confirmation", s.confirm(ctx, bot, sender)
-	}
-	var userID, senderKey string
 	switch door.Senders.Allow {
+	case domain.SendersAnyone:
+		return s.ownRunOrAgents(ctx, t, from)
 	case domain.SendersIDs:
-		if !contains(door.Senders.IDs, sender.externalID) {
+		if !contains(door.Senders.IDs, from.externalID) {
 			return Admitted{}, "the sender is not on the source's list", nil
+		}
+		if !from.private {
+			return Admitted{Sender: from.key()}, "", nil
 		}
 		if door.OwnerID == "" {
 			return Admitted{}, "the source has no owner to answer for its senders", nil
 		}
-		userID, senderKey = door.OwnerID, Telegram+":"+sender.externalID
-	default:
-		holder, linked, err := s.d.Links.Holder(ctx, Telegram, sender.externalID)
-		if err != nil {
-			return Admitted{}, "", err
-		}
-		if !linked {
-			if door.Senders.Allow == domain.SendersOwner {
-				return Admitted{}, "the sender has not linked their Telegram account", nil
-			}
-			return Admitted{}, "the sender has not linked their Telegram account", s.offerLink(ctx, bot, sender)
-		}
-		if door.Senders.Allow == domain.SendersOwner && holder != door.OwnerID {
-			return Admitted{}, fmt.Sprintf("only the source's owner may write; %s is not", holder), nil
-		}
-		userID = holder
+		return Admitted{UserID: door.OwnerID, Sender: from.key()}, "", nil
 	}
-	may, err := s.mayRun(ctx, userID, t.WorkspaceID, t.AgentID)
+	holder, linked, err := s.d.Links.Holder(ctx, from.identity, from.externalID)
+	if err != nil {
+		return Admitted{}, "", err
+	}
+	unlinked := fmt.Sprintf("the sender has not linked their %s account", door.Name)
+	if !linked {
+		if door.Senders.Allow == domain.SendersOwner {
+			return Admitted{}, unlinked, nil
+		}
+		return Admitted{}, unlinked, s.offerLink(ctx, bot, from)
+	}
+	if door.Senders.Allow == domain.SendersOwner && holder != door.OwnerID {
+		return Admitted{}, fmt.Sprintf("only the source's owner may write; %s is not", holder), nil
+	}
+	may, err := s.mayRun(ctx, holder, t.WorkspaceID, t.AgentID)
 	if err != nil {
 		return Admitted{}, "", err
 	}
 	if !may {
-		return Admitted{}, fmt.Sprintf("user %s may not run agent %s", userID, t.AgentID),
-			s.notifyOnce(ctx, t, bot, sender, "denied", "Your account doesn't have access to this agent. Ask its owner to grant it.")
+		return Admitted{}, fmt.Sprintf("user %s may not run agent %s", holder, t.AgentID),
+			s.notifyOnce(ctx, t, bot, from, "denied", "Your account doesn't have access to this agent. Ask its owner to grant it.")
 	}
-	return Admitted{UserID: userID, Sender: senderKey}, "", nil
+	if !from.private {
+		return Admitted{Sender: from.key()}, "", nil
+	}
+	return Admitted{UserID: holder}, "", nil
+}
+
+// ownRunOrAgents is a sender anyone may be: their own run when they wrote in private, linked, and
+// may run the agent; the agent's run otherwise.
+func (s *Service) ownRunOrAgents(ctx context.Context, t domain.Trigger, from sender) (Admitted, string, error) {
+	agents := Admitted{Sender: from.key()}
+	if !from.private || from.isBot {
+		return agents, "", nil
+	}
+	holder, linked, err := s.d.Links.Holder(ctx, from.identity, from.externalID)
+	if err != nil || !linked {
+		return agents, "", err
+	}
+	may, err := s.mayRun(ctx, holder, t.WorkspaceID, t.AgentID)
+	if err != nil || !may {
+		return agents, "", err
+	}
+	return Admitted{UserID: holder}, "", nil
 }
 
 // mayRun is InvokerAuthority.may_run: the workspace's owner or a member, who holds execute on the agent.
@@ -175,34 +212,34 @@ func (s *Service) mayRun(ctx context.Context, userID, workspaceID, agentID strin
 	return s.perms.Check(ctx, authz.UserSubject(userID), "execute", "agent", agentID)
 }
 
-func (s *Service) redeem(ctx context.Context, bot botOf, sender telegramSender, code string) error {
-	userID, ok, err := s.d.Links.Redeem(ctx, code, Telegram, sender.externalID)
+func (s *Service) redeem(ctx context.Context, bot botOf, from sender, code string) error {
+	userID, ok, err := s.d.Links.Redeem(ctx, code, from.identity, from.externalID)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		bot.reply(ctx, sender, "This link has expired or was already used. Open the link page again for a new one.")
+		bot.reply(ctx, from, "This link has expired or was already used. Open the link page again for a new one.")
 		return nil
 	}
-	bot.reply(ctx, sender, fmt.Sprintf("Link this Telegram account to %s? Send %s within 10 minutes. "+
-		"If you did not ask for this, ignore this message.", s.d.Links.Describe(ctx, userID), ConfirmCommand))
+	bot.reply(ctx, from, fmt.Sprintf("Link this %s account to %s? Send %s within 10 minutes. "+
+		"If you did not ask for this, ignore this message.", bot.door.Name, s.d.Links.Describe(ctx, userID), ConfirmCommand))
 	return nil
 }
 
-func (s *Service) confirm(ctx context.Context, bot botOf, sender telegramSender) error {
-	userID, ok, err := s.d.Links.Confirm(ctx, sender.account())
+func (s *Service) confirm(ctx context.Context, bot botOf, from sender) error {
+	userID, ok, err := s.d.Links.Confirm(ctx, from.account())
 	if errors.Is(err, identityapi.ErrAccountTaken) {
-		bot.reply(ctx, sender, "This Telegram account is already linked to another AgentArea account. Unlink it there first.")
+		bot.reply(ctx, from, fmt.Sprintf("This %s account is already linked to another AgentArea account. Unlink it there first.", bot.door.Name))
 		return nil
 	}
 	if err != nil {
 		return err
 	}
 	if !ok {
-		bot.reply(ctx, sender, "There is nothing to confirm.")
+		bot.reply(ctx, from, "There is nothing to confirm.")
 		return nil
 	}
-	bot.reply(ctx, sender, fmt.Sprintf("Done: this Telegram account is linked to %s.", s.d.Links.Describe(ctx, userID)))
+	bot.reply(ctx, from, fmt.Sprintf("Done: this %s account is linked to %s.", bot.door.Name, s.d.Links.Describe(ctx, userID)))
 	return nil
 }
 
@@ -210,123 +247,93 @@ func (s *Service) confirm(ctx context.Context, bot botOf, sender telegramSender)
 // a signed-in member of the bot's workspace, it links the account after one confirmation. A
 // sender hears it while no earlier link of this bot's is unspent: writing after the link expired
 // or was used brings a fresh one.
-func (s *Service) offerLink(ctx context.Context, bot botOf, sender telegramSender) error {
-	code, issued, err := s.d.Links.Offer(ctx, sender.account(), identityapi.OfferingBot{
+func (s *Service) offerLink(ctx context.Context, bot botOf, from sender) error {
+	code, issued, err := s.d.Links.Offer(ctx, from.account(), identityapi.OfferingBot{
 		WorkspaceID: bot.ws.ID(), SourceID: bot.door.Source.ID, Username: bot.username(ctx)})
 	if err != nil || !issued {
 		return err
 	}
-	link := strings.TrimRight(s.d.AppURL, "/") + "/link/telegram?" + url.Values{"code": {code}}.Encode()
-	bot.reply(ctx, sender, fmt.Sprintf("This bot answers only people who linked their Telegram account to AgentArea "+
-		"and were given access. Link this Telegram account here (the link works for %d minutes): %s",
-		int(identityapi.OfferTTL/time.Minute), link))
+	link := strings.TrimRight(s.d.AppURL, "/") + "/link/" + url.PathEscape(from.identity) + "?" + url.Values{"code": {code}}.Encode()
+	bot.reply(ctx, from, fmt.Sprintf("This bot answers only people who linked their %s account to AgentArea "+
+		"and were given access. Link this %s account here (the link works for %d minutes): %s",
+		bot.door.Name, bot.door.Name, int(identityapi.OfferTTL/time.Minute), link))
 	return nil
 }
 
-func (s *Service) notifyOnce(ctx context.Context, t domain.Trigger, bot botOf, sender telegramSender, kind, text string) error {
-	first, err := s.d.Notices.Claim(ctx, t.ID+":"+sender.externalID+":"+kind, NoticeInterval)
+func (s *Service) notifyOnce(ctx context.Context, t domain.Trigger, bot botOf, from sender, kind, text string) error {
+	first, err := s.d.Notices.Claim(ctx, t.ID+":"+from.externalID+":"+kind, NoticeInterval)
 	if err != nil {
 		return err
 	}
 	if first {
-		bot.reply(ctx, sender, text)
+		bot.reply(ctx, from, text)
 	}
 	return nil
 }
 
-// botOf is the bot that answers a sender: the one whose token the source stores. A reply that
-// cannot be sent is logged; the sender stays refused either way.
+// botOf is the bot that answers a sender: the one whose credentials the source stores, through
+// the requests its type's admission names. A reply that cannot be sent is logged; the sender
+// stays refused either way.
 type botOf struct {
 	s    *Service
 	ws   scope.Workspace
 	door Door
+	body map[string]any
 }
 
-func (b botOf) token(ctx context.Context) string {
+func (b botOf) credentials(ctx context.Context) map[string]string {
 	key := ""
 	if b.door.Source.CredentialKey != nil {
 		key = *b.door.Source.CredentialKey
 	}
 	creds, err := b.s.SourceCredentials(ctx, b.ws, b.door.Source.CreatedBy, b.door.Slug, key)
 	if err != nil {
-		b.s.log.ErrorContext(ctx, "The source's Telegram credentials cannot be read", "source_id", b.door.Source.ID, "error", err.Error())
-		return ""
+		b.s.log.ErrorContext(ctx, "The source's credentials cannot be read", "source_id", b.door.Source.ID, "error", err.Error())
+		return nil
 	}
-	if creds["bot_token"] == "" {
-		b.s.log.ErrorContext(ctx, "The source has no Telegram bot token", "source_id", b.door.Source.ID)
-	}
-	return creds["bot_token"]
+	return creds
 }
 
-func (b botOf) call(ctx context.Context, token, method string, payload any) (*http.Response, error) {
+func (b botOf) call(ctx context.Context, req *domain.Request, values map[string]any) (map[string]any, error) {
 	if b.s.d.Out == nil {
 		return nil, errors.New("outbound HTTP is not wired")
 	}
-	ctx, cancel := context.WithTimeout(ctx, telegramCallTime)
-	defer cancel()
-	verb, body := http.MethodGet, io.Reader(nil)
-	if payload != nil {
-		raw, err := json.Marshal(payload)
-		if err != nil {
-			return nil, err
-		}
-		verb, body = http.MethodPost, bytes.NewReader(raw)
-	}
-	req, err := http.NewRequestWithContext(ctx, verb, telegramBotAPI+"/bot"+token+"/"+method, body)
-	if err != nil {
-		return nil, err
-	}
-	if payload != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := (&http.Client{Transport: b.s.d.Out.Transport(netguard.Vendor)}).Do(req)
-	if err != nil {
-		return nil, err
-	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	_ = resp.Body.Close()
-	resp.Body = io.NopCloser(bytes.NewReader(raw))
-	return resp, err
+	tc := templateContext(b.body)
+	tc.Values = values
+	client := &http.Client{Transport: b.s.d.Out.Transport(netguard.Vendor)}
+	return replies.Call(ctx, client, req, tc, fmt.Sprintf("%q admission", b.door.Slug), nil, nil)
 }
 
+// username is the bot's handle as its type's admission reads it; "" when the type names no way.
 func (b botOf) username(ctx context.Context) string {
-	token := b.token(ctx)
-	if token == "" {
+	if b.door.Admission.Bot == nil || b.door.Admission.Bot.Request == nil {
 		return ""
 	}
-	resp, err := b.call(ctx, token, "getMe", nil)
+	creds := b.credentials(ctx)
+	if creds == nil {
+		return ""
+	}
+	answer, err := b.call(ctx, b.door.Admission.Bot.Request, map[string]any{"credentials": creds})
 	if err != nil {
-		b.s.log.WarnContext(ctx, "Telegram getMe failed", "error", err.Error())
+		b.s.log.WarnContext(ctx, "The bot's handle cannot be read", "source_type", b.door.Slug, "error", err.Error())
 		return ""
 	}
-	if resp.StatusCode/100 != 2 {
-		b.s.log.WarnContext(ctx, "Telegram getMe failed", "status", resp.StatusCode)
-		return ""
-	}
-	var me struct {
-		Result struct {
-			Username string `json:"username"`
-		} `json:"result"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&me); err != nil {
-		b.s.log.WarnContext(ctx, "Telegram getMe answered no JSON", "error", err.Error())
-		return ""
-	}
-	return me.Result.Username
+	name, _ := domain.RenderFirst(b.door.Admission.Bot.Name, domain.TemplateContext{Values: map[string]any{"answer": answer}})
+	return name
 }
 
-func (b botOf) reply(ctx context.Context, sender telegramSender, text string) {
-	token := b.token(ctx)
-	if token == "" {
+func (b botOf) reply(ctx context.Context, to sender, text string) {
+	if b.door.Admission.Notice == nil {
+		b.s.log.ErrorContext(ctx, "The source type names no way to answer a sender", "source_type", b.door.Slug)
 		return
 	}
-	resp, err := b.call(ctx, token, "sendMessage", map[string]any{"chat_id": sender.chatID, "text": text, "link_preview_options": replies.NoLinkPreview()})
-	if err != nil {
-		b.s.log.WarnContext(ctx, "Could not reply to a Telegram sender", "error", err.Error())
+	creds := b.credentials(ctx)
+	if creds == nil {
 		return
 	}
-	if resp.StatusCode/100 != 2 {
-		b.s.log.WarnContext(ctx, "Telegram sendMessage failed", "status", resp.StatusCode)
+	values := map[string]any{"credentials": creds, "chat": to.chatID, "message": text}
+	if _, err := b.call(ctx, b.door.Admission.Notice, values); err != nil {
+		b.s.log.WarnContext(ctx, "Could not answer a sender", "source_type", b.door.Slug, "error", err.Error())
 	}
 }
 

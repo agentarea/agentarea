@@ -246,6 +246,7 @@ export function CreateChannelForm({
             render={({ field }) => (
               <SendersField
                 id="channel"
+                messenger={type.name}
                 value={field.value}
                 onChange={field.onChange}
               />

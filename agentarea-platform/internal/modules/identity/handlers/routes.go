@@ -40,8 +40,8 @@ func MountRest(r chi.Router, errs *httpx.Errors, edge Edge, svc *service.Service
 	p.Post("/v1/invitations/preview", h(s.previewInvitation))
 	p.Get("/v1/me/external-identities", h(s.listLinks))
 	p.Post("/v1/me/external-identities/telegram/link", h(s.startTelegramLink))
-	p.Post("/v1/me/external-identities/telegram/offer/preview", h(s.previewTelegramOffer))
-	p.Post("/v1/me/external-identities/telegram/offer/accept", h(s.acceptTelegramOffer))
+	p.Post("/v1/me/external-identities/{provider}/offer/preview", h(s.previewOffer))
+	p.Post("/v1/me/external-identities/{provider}/offer/accept", h(s.acceptOffer))
 	p.Delete("/v1/me/external-identities/{identity_id}", h(s.unlink))
 
 	w := r.With(edge.Workspace)
@@ -577,12 +577,12 @@ func offerCode(r *http.Request) (authn.Principal, string, error) {
 	return p, code, err
 }
 
-func (s *Server) previewTelegramOffer(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) previewOffer(w http.ResponseWriter, r *http.Request) error {
 	p, code, err := offerCode(r)
 	if err != nil {
 		return err
 	}
-	v, err := s.svc.TelegramOffer(r.Context(), p, code)
+	v, err := s.svc.LinkOffer(r.Context(), p, chi.URLParam(r, "provider"), code)
 	if err != nil {
 		return err
 	}
@@ -595,12 +595,12 @@ func (s *Server) previewTelegramOffer(w http.ResponseWriter, r *http.Request) er
 	})
 }
 
-func (s *Server) acceptTelegramOffer(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) acceptOffer(w http.ResponseWriter, r *http.Request) error {
 	p, code, err := offerCode(r)
 	if err != nil {
 		return err
 	}
-	l, err := s.svc.AcceptTelegramOffer(r.Context(), p, code)
+	l, err := s.svc.AcceptLinkOffer(r.Context(), p, chi.URLParam(r, "provider"), code)
 	if err != nil {
 		return err
 	}

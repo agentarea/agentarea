@@ -16,12 +16,14 @@ export function parseSenderIds(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
 }
 
-/** Ids that are not numeric account ids. */
+/** Ids that are not account ids as a messenger names them: Telegram's numbers, Slack's TEAM:USER. */
 export function invalidSenderIds(text: string): string[] {
-  return parseSenderIds(text).filter((id) => !/^\d+$/.test(id));
+  return parseSenderIds(text).filter(
+    (id) => !/^[A-Za-z0-9][A-Za-z0-9:_-]*$/.test(id)
+  );
 }
 
-/** Whether `value` can be saved: a list needs at least one id, every one numeric. */
+/** Whether `value` can be saved: a list needs at least one id, every one an account id. */
 export function sendersReady(value: SendersFormValue): boolean {
   if (value.allow !== "ids") return true;
   return (

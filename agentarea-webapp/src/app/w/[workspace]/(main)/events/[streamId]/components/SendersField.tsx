@@ -12,25 +12,28 @@ import {
 } from "../senders";
 
 /**
- * Who may write to a bot: only whoever chooses it, or a list of account ids
- * that person answers for. "Members" is offered only to a source that already
- * admits them. `chosenByOther` words the saved choice for a viewer who did not
- * make it.
+ * Who may write to a bot: only whoever chooses it, linked members who may run
+ * the agent, a list of account ids that person answers for, or anyone.
+ * `messenger` names the bot's messenger in the copy; `chosenByOther` words the
+ * saved choice for a viewer who did not make it.
  */
 export default function SendersField({
   id,
+  messenger,
   value,
   onChange,
   chosenByOther = false,
 }: {
   id: string;
+  messenger: string;
   value: SendersFormValue;
   onChange: (next: SendersFormValue) => void;
   chosenByOther?: boolean;
 }) {
   const t = useTranslations("EventsPage.sources.senders");
-  const choices: SendersChoice[] =
-    value.allow === "members" ? ["owner", "ids", "members"] : ["owner", "ids"];
+  const choices: SendersChoice[] = ["owner", "members", "ids", "anyone"];
+  const chosenOther =
+    chosenByOther && (value.allow === "owner" || value.allow === "ids");
   const invalid = value.allow === "ids" ? invalidSenderIds(value.ids) : [];
 
   return (
@@ -45,13 +48,13 @@ export default function SendersField({
           label:
             choice === "owner" && chosenByOther
               ? t("choices.ownerOther")
-              : t(`choices.${choice}`),
+              : t(`choices.${choice}`, { messenger }),
         }))}
       />
       {value.allow === "ids" && (
         <Textarea
           id={`${id}-ids`}
-          aria-label={t("idsLabel")}
+          aria-label={t("idsLabel", { messenger })}
           value={value.ids}
           placeholder={t("idsPlaceholder")}
           rows={2}
@@ -61,13 +64,13 @@ export default function SendersField({
       )}
       {invalid.length > 0 ? (
         <p role="alert" className="text-xs text-destructive">
-          {t("invalidIds", { ids: invalid.join(", ") })}
+          {t("invalidIds", { ids: invalid.join(", "), messenger })}
         </p>
       ) : (
         <p className="note">
-          {chosenByOther && value.allow !== "members"
-            ? t(`hints.${value.allow}Other`)
-            : t(`hints.${value.allow}`)}
+          {chosenOther
+            ? t(`hints.${value.allow}Other`, { messenger })
+            : t(`hints.${value.allow}`, { messenger })}
         </p>
       )}
     </div>

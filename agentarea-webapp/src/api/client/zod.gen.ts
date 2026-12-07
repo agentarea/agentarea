@@ -3496,9 +3496,12 @@ export const zSecretValueUpdate = z.object({
  * ``members``: anyone linked whom the graph lets run the agent.
  * ``ids``: exactly these accounts at the provider, linked or not; the owner
  * answers for them, so their runs are the owner's.
+ * ``anyone``: anyone who can write to the bot, linked or not.
+ *
+ * Outside a private chat a run is always the agent's, never the sender's own.
  */
 export const zSenders = z.object({
-  allow: z.enum(["owner", "members", "ids"]),
+  allow: z.enum(["owner", "members", "ids", "anyone"]),
   ids: z.array(z.string()).max(100).optional().default([]),
 });
 
@@ -4448,20 +4451,20 @@ export const zTelegramLinkRequest = z.object({
 });
 
 /**
- * TelegramLinkOfferRequest
+ * LinkOfferRequest
  */
-export const zTelegramLinkOfferRequest = z.object({
+export const zLinkOfferRequest = z.object({
   code: z.string().min(1),
 });
 
 /**
- * TelegramLinkOfferResponse
+ * LinkOfferResponse
  *
- * The Telegram account a bot offered a link for, as Telegram named it when the bot
+ * The messenger account a bot offered a link for, as the messenger named it when the bot
  * answered, and the workspace whose bot offered it; only a member of that workspace
  * sees or accepts it. linked_to is who already holds it: "you", "another_account", or null.
  */
-export const zTelegramLinkOfferResponse = z.object({
+export const zLinkOfferResponse = z.object({
   bot: z.string().nullable(),
   display_name: z.string().nullable(),
   external_id: z.string(),
@@ -5718,23 +5721,33 @@ export const zStartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostBody =
 export const zStartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostResponse =
   zTelegramLinkResponse;
 
-export const zAcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostBody =
-  zTelegramLinkOfferRequest;
+export const zAcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostBody =
+  zLinkOfferRequest;
+
+export const zAcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostPath =
+  z.object({
+    provider: z.string().regex(/^[a-z][a-z0-9_]*$/),
+  });
 
 /**
  * Successful Response
  */
-export const zAcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponse =
+export const zAcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponse =
   zExternalIdentityResponse;
 
-export const zPreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostBody =
-  zTelegramLinkOfferRequest;
+export const zPreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostBody =
+  zLinkOfferRequest;
+
+export const zPreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostPath =
+  z.object({
+    provider: z.string().regex(/^[a-z][a-z0-9_]*$/),
+  });
 
 /**
  * Successful Response
  */
-export const zPreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponse =
-  zTelegramLinkOfferResponse;
+export const zPreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponse =
+  zLinkOfferResponse;
 
 export const zUnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeletePath =
   z.object({

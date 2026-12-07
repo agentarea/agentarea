@@ -113,21 +113,36 @@ the deterministic path. The point is filtering noise without writing a parser
 per provider. The cost is a model call per candidate event, which the
 [Limits](#limits) section revisits.
 
-**A messenger admits senders, not anyone who writes.** A catalog entry with an
-`admission` block, today Telegram's, lets an event through only from a sender
-linked to a platform user. A bot open to the workspace's members (`senders:
-members`) answers an unlinked sender with a link, good for 30 minutes and once,
-that names their Telegram account; opened by a signed-in member of the bot's
-workspace, it links the account after one confirmation. A private bot
-(`senders: owner` or a list of ids) says nothing to anyone else: strangers are
-ignored without a reply, and its owner links from the app. A person can also link
-from inside Telegram with a code they asked for while signed in, then
-`/confirm`. A linked sender is admitted only when the authorization graph lets
-them run the agent, and the task runs as that person, not as whoever
-configured the trigger. Everyone else is refused and the reaction is
-`skipped`: on a members bot an unlinked sender gets one link at a time (writing
-after it expired or was used brings a fresh one), a linked sender without access
-is told they have none, and group chats and other bots are ignored.
+**A messenger decides who may write, and whose run it is.** A catalog entry
+with an `admission` block (Telegram's, Slack's) reads the sender of every event
+and lets the source choose who gets through:
+
+| `senders` | Who may write | Linking |
+| --- | --- | --- |
+| `owner` | whoever added the source | needed |
+| `members` | linked people the authorization graph lets run the agent | needed |
+| `ids` | these accounts at the messenger; the source's owner answers for them | not needed |
+| `anyone` | anyone who can write to the bot, other bots included | not needed |
+
+Whose run it is follows from where they wrote, not from the choice. In a
+private chat a linked sender who may run the agent runs it as themselves, and
+listed accounts run as the source's owner. Anywhere else, such as a Slack
+channel, the run is the agent's, as whoever configured the trigger set it up,
+even when a linked member wrote: a chat many people read never shows what only
+its sender may see. Telegram's admission keeps to private chats and ignores
+groups; Slack's answers in channels too.
+
+On a `members` bot an unlinked sender gets a link, good for 30 minutes and
+once, that names their messenger account; in Slack only they see it. Opened by
+a signed-in member of the bot's workspace at `<app>/link/<messenger>`, it links
+the account after one confirmation. Writing after it expired or was used brings
+a fresh one. A private bot (`owner` or a list of ids) says nothing to anyone
+else: strangers are ignored without a reply, and its owner links from the app.
+A person can also link from inside Telegram with a code they asked for while
+signed in, then `/confirm`. A linked sender without access is told they have
+none, and other bots are ignored unless anyone may write. Every refusal is a
+`skipped` reaction. How the bot answers a sender and learns its own handle are
+requests in the admission block, so a new messenger is a catalog entry.
 
 **An agent can write first.** With the `agentarea/messages` toolset a run sends
 a member a message through the bot, to the Telegram account that member linked;

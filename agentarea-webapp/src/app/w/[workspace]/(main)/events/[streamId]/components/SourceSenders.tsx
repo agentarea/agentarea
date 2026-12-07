@@ -23,11 +23,14 @@ interface SourceSendersForm {
 export default function SourceSenders({
   streamId,
   sourceId,
+  messenger,
   senders,
   chosenByOther,
 }: {
   streamId: string;
   sourceId: string;
+  /** The bot's messenger, as the copy names it. */
+  messenger: string;
   senders: Senders | null | undefined;
   chosenByOther: boolean;
 }) {
@@ -68,6 +71,7 @@ export default function SourceSenders({
         render={({ field }) => (
           <SendersField
             id={`source-${sourceId}`}
+            messenger={messenger}
             value={field.value}
             chosenByOther={chosenByOther && !isDirty}
             onChange={(next) => {

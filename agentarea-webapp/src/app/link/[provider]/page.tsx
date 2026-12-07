@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AuthLayout } from "@/components/auth/auth-layout";
 import {
   FocusCard,
@@ -8,35 +8,48 @@ import {
   FocusHeader,
   FocusStep,
 } from "@/components/FocusCard";
-import { TelegramTile } from "@/components/TelegramTile";
-import { previewTelegramLinkOffer } from "@/lib/api";
+import { MessengerTile } from "@/components/MessengerTile";
+import { previewLinkOffer } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { displayName, type NameTraits } from "@/lib/display-name";
 import { getServerSession } from "@/lib/ory";
-import { telegramAccountLabel } from "@/lib/telegram-account";
+import {
+  isMessenger,
+  MESSENGERS,
+  messengerAccountLabel,
+  type Messenger,
+} from "@/lib/messenger-account";
 import { getPersonalWorkspacePath } from "@/lib/workspace-context";
-import LinkTelegramConfirm from "./LinkTelegramConfirm";
+import LinkConfirm from "./LinkConfirm";
 
 /**
  * Where a bot sends someone it does not recognise. Its link carries a code
- * that names their Telegram account, so the signed-in person confirms once
- * here and the account is theirs. A link without a code (an older bot reply)
- * lands in the personal workspace's settings, which link through the bot.
+ * that names their messenger account, so the signed-in person confirms once
+ * here and the account is theirs. A Telegram link without a code (an older bot
+ * reply) lands in the personal workspace's settings, which link through the bot.
  */
-export default async function LinkTelegramPage({
+export default async function LinkPage({
+  params,
   searchParams,
 }: {
+  params: Promise<{ provider: string }>;
   searchParams: Promise<{ bot?: string; code?: string }>;
 }) {
+  const { provider } = await params;
+  if (!isMessenger(provider)) notFound();
+  const messenger = MESSENGERS[provider];
   const { bot, code } = await searchParams;
   if (!code) {
-    const query = bot ? `?link_telegram=${encodeURIComponent(bot)}` : "";
+    const query =
+      provider === "telegram" && bot
+        ? `?link_telegram=${encodeURIComponent(bot)}`
+        : "";
     redirect(await getPersonalWorkspacePath(`/settings${query}#messengers`));
   }
 
-  const t = await getTranslations("LinkTelegram");
+  const t = await getTranslations("LinkMessenger");
   const [offer, session, settingsHref] = await Promise.all([
-    previewTelegramLinkOffer(code),
+    previewLinkOffer(provider, code),
     getServerSession(),
     getPersonalWorkspacePath("/settings#messengers"),
   ]);
@@ -44,18 +57,22 @@ export default async function LinkTelegramPage({
 
   if (!offer.data) {
     return (
-      <LinkCard title={t("titleUnknown")} subtitle={t("subtitleUnknown")}>
+      <LinkCard
+        provider={provider}
+        title={t("titleUnknown", { messenger })}
+        subtitle={t("subtitleUnknown")}
+      >
         {offer.status === 404 ? (
           <FocusStep
             kind="off"
             title={t("goneTitle")}
-            detail={t("goneDetail", { bot: botLabel })}
+            detail={t("goneDetail", { bot: botLabel, messenger })}
           />
         ) : offer.status === 403 ? (
           <FocusStep
             kind="attention"
             title={t("foreignTitle")}
-            detail={t("foreignDetail")}
+            detail={t("foreignDetail", { messenger })}
           />
         ) : (
           <FocusStep
@@ -68,26 +85,27 @@ export default async function LinkTelegramPage({
     );
   }
 
-  const account = telegramAccountLabel(offer.data);
+  const account = messengerAccountLabel(offer.data);
   const traits = session?.identity?.traits as NameTraits | undefined;
   const you = traits?.email || displayName(traits);
 
   return (
     <LinkCard
-      title={t("title", { account })}
+      provider={provider}
+      title={t("title", { account, messenger })}
       subtitle={you ? t("subtitle", { you }) : t("subtitleUnknown")}
     >
       {offer.data.linked_to === "you" ? (
         <FocusStep
           kind="done"
           title={t("alreadyYoursTitle")}
-          detail={t("linkedDetail", { bot: botLabel })}
+          detail={t("linkedDetail", { bot: botLabel, messenger })}
         />
       ) : offer.data.linked_to === "another_account" ? (
         <FocusStep
           kind="attention"
           title={t("takenTitle")}
-          detail={t("takenDetail")}
+          detail={t("takenDetail", { messenger })}
         />
       ) : (
         <>
@@ -99,10 +117,12 @@ export default async function LinkTelegramPage({
           </dl>
           <FocusStep
             kind="attention"
-            title={t("warningTitle")}
-            detail={t("warningDetail", { account })}
+            title={t("warningTitle", { messenger })}
+            detail={t("warningDetail", { account, messenger })}
           />
-          <LinkTelegramConfirm
+          <LinkConfirm
+            provider={provider}
+            messenger={messenger}
             code={code}
             bot={offer.data.bot ? botLabel : ""}
             settingsHref={settingsHref}
@@ -114,10 +134,12 @@ export default async function LinkTelegramPage({
 }
 
 function LinkCard({
+  provider,
   title,
   subtitle,
   children,
 }: {
+  provider: Messenger;
   title: string;
   subtitle: string;
   children: ReactNode;
@@ -126,7 +148,7 @@ function LinkCard({
     <AuthLayout>
       <FocusCard>
         <FocusHeader
-          mark={<TelegramTile size={48} />}
+          mark={<MessengerTile provider={provider} size={48} />}
           title={title}
           subtitle={subtitle}
         />

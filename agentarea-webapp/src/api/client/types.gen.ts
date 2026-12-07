@@ -9152,12 +9152,15 @@ export type SecretValueUpdate = {
  * ``members``: anyone linked whom the graph lets run the agent.
  * ``ids``: exactly these accounts at the provider, linked or not; the owner
  * answers for them, so their runs are the owner's.
+ * ``anyone``: anyone who can write to the bot, linked or not.
+ *
+ * Outside a private chat a run is always the agent's, never the sender's own.
  */
 export type Senders = {
   /**
    * Allow
    */
-  allow: "owner" | "members" | "ids";
+  allow: "owner" | "members" | "ids" | "anyone";
   /**
    * Ids
    */
@@ -11251,9 +11254,9 @@ export type TelegramLinkRequest = {
 };
 
 /**
- * TelegramLinkOfferRequest
+ * LinkOfferRequest
  */
-export type TelegramLinkOfferRequest = {
+export type LinkOfferRequest = {
   /**
    * Code
    */
@@ -11261,13 +11264,13 @@ export type TelegramLinkOfferRequest = {
 };
 
 /**
- * TelegramLinkOfferResponse
+ * LinkOfferResponse
  *
- * The Telegram account a bot offered a link for, as Telegram named it when the bot
+ * The messenger account a bot offered a link for, as the messenger named it when the bot
  * answered, and the workspace whose bot offered it; only a member of that workspace
  * sees or accepts it. linked_to is who already holds it: "you", "another_account", or null.
  */
-export type TelegramLinkOfferResponse = {
+export type LinkOfferResponse = {
   /**
    * Bot
    */
@@ -13872,15 +13875,21 @@ export type StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostResponses = {
 export type StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostResponse =
   StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostResponses[keyof StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostResponses];
 
-export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostData =
-  {
-    body: TelegramLinkOfferRequest;
-    path?: never;
-    query?: never;
-    url: "/v1/me/external-identities/telegram/offer/accept";
+export type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostData = {
+  body: LinkOfferRequest;
+  path: {
+    /**
+     * Provider
+     *
+     * The messenger the account is at (telegram, slack)
+     */
+    provider: string;
   };
+  query?: never;
+  url: "/v1/me/external-identities/{provider}/offer/accept";
+};
 
-export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostErrors =
+export type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostErrors =
   {
     /**
      * Validation Error
@@ -13888,10 +13897,10 @@ export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost
     422: HttpValidationError;
   };
 
-export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostError =
-  AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostErrors[keyof AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostErrors];
+export type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostError =
+  AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostErrors[keyof AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostErrors];
 
-export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponses =
+export type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponses =
   {
     /**
      * Successful Response
@@ -13899,18 +13908,25 @@ export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost
     200: ExternalIdentityResponse;
   };
 
-export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponse =
-  AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponses[keyof AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponses];
+export type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponse =
+  AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponses[keyof AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponses];
 
-export type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostData =
+export type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostData =
   {
-    body: TelegramLinkOfferRequest;
-    path?: never;
+    body: LinkOfferRequest;
+    path: {
+      /**
+       * Provider
+       *
+       * The messenger the account is at (telegram, slack)
+       */
+      provider: string;
+    };
     query?: never;
-    url: "/v1/me/external-identities/telegram/offer/preview";
+    url: "/v1/me/external-identities/{provider}/offer/preview";
   };
 
-export type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostErrors =
+export type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostErrors =
   {
     /**
      * Validation Error
@@ -13918,19 +13934,19 @@ export type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPo
     422: HttpValidationError;
   };
 
-export type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostError =
-  PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostErrors[keyof PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostErrors];
+export type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostError =
+  PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostErrors[keyof PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostErrors];
 
-export type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponses =
+export type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponses =
   {
     /**
      * Successful Response
      */
-    200: TelegramLinkOfferResponse;
+    200: LinkOfferResponse;
   };
 
-export type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponse =
-  PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponses[keyof PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponses];
+export type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponse =
+  PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponses[keyof PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponses];
 
 export type UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteData = {
   body?: never;
