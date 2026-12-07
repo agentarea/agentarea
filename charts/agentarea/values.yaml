@@ -1022,6 +1022,12 @@ sandboxRuntime:
   # follow-up finds the same one. The manager learns of the wait from the
   # task's events; without them the idleTTL lease applies.
   followUpGrace: "2m"
+  # How long a sandbox whose lease ended is kept paused, its files saved first,
+  # before the manager deletes it. A task back within it finds its sandbox as it
+  # left it, installed packages included. "0s" deletes the sandbox when its
+  # lease ends. Needs a provider that can pause (E2B, OpenSandbox), and
+  # sessionRecordTTL must outlive it plus saveGrace.
+  pauseTTL: "0s"
   sessionRecordTTL: "24h"
   # How long finished sandbox execution records stay queryable. Required: the
   # API and the runner both read this one value, so retention cannot drift.

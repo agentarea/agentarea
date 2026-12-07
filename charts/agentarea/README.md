@@ -400,6 +400,7 @@ The following table lists configurable parameters of the chart and their default
 | sandboxRuntime.idleTTL | string | `"15m"` |  |
 | sandboxRuntime.saveGrace | string | `"5m"` |  |
 | sandboxRuntime.followUpGrace | string | `"2m"` |  |
+| sandboxRuntime.pauseTTL | string | `"0s"` |  |
 | sandboxRuntime.sessionRecordTTL | string | `"24h"` |  |
 | sandboxRuntime.executionRecordTTL | string | `"24h"` |  |
 | sandboxRuntime.maxExecutionTimeoutSeconds | int | `1800` |  |

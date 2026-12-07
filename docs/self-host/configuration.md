@@ -499,6 +499,7 @@ starts with them.
 |---|---|---|
 | `AGENTAREA_SANDBOX_SAVE_GRACE` | `sandboxRuntime.saveGrace` | required with an external provider; `5m` in the chart and compose |
 | `AGENTAREA_SANDBOX_FOLLOWUP_GRACE` | `sandboxRuntime.followUpGrace` | required with an external provider; `2m` in the chart and compose |
+| `AGENTAREA_SANDBOX_PAUSE_TTL` | `sandboxRuntime.pauseTTL` | `0s` (off) |
 
 - `AGENTAREA_SANDBOX_SAVE_GRACE`: how long the provider keeps a sandbox after
   the manager's lease ends. This is the time the manager has to save the files
@@ -508,6 +509,15 @@ starts with them.
 - `AGENTAREA_SANDBOX_FOLLOWUP_GRACE`: how long a task waiting for a follow-up
   keeps its sandbox. A follow-up within this time finds the same sandbox; zero
   releases the sandbox as soon as the wait starts.
+- `AGENTAREA_SANDBOX_PAUSE_TTL`: how long a sandbox whose lease ended is kept
+  paused instead of deleted. The manager saves its files first, as before a
+  delete, then pauses it; the task's next command resumes it with its installed
+  packages and running state, and once this time passes the manager deletes it.
+  Zero or unset deletes the sandbox when its lease ends. It needs a provider
+  that can pause (E2B, or an OpenSandbox server whose runtime supports pause);
+  the manager refuses to start when the provider cannot, and
+  `AGENTAREA_SANDBOX_SESSION_TTL` must outlive it plus the save grace. A paused
+  sandbox holds no compute, but the provider may bill for keeping it.
 
 Both are read only when `AGENTAREA_SANDBOX_PROVIDER` is `opensandbox`, `e2b` or
 `cube`. A built-in sandbox (`kubernetes`, `docker`) is not leased and ignores them.
