@@ -290,7 +290,7 @@ func (p *Plane) collect(ctx context.Context, now time.Time) {
 	if p.leases != nil {
 		reaped, err := p.leases.ReapExpired(ctx, now)
 		if err != nil {
-			p.log.Warn("a sandbox whose lease ended is kept: its files could not be saved yet", "error", err)
+			p.log.Warn("a sandbox whose lease ended is kept: its files could not be saved, or it could not be paused, yet", "error", err)
 		}
 		if reaped > 0 {
 			p.log.Info("sandboxes whose lease ended were saved and deleted", "deleted", reaped)

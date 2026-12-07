@@ -50,6 +50,8 @@ type Manager struct {
 	// saveGrace is how long the provider keeps a sandbox past the manager's lease, for the
 	// reaper to save its files before deleting it.
 	saveGrace time.Duration
+	// pauseTTL is how long a sandbox whose lease ended stays paused; zero deletes it instead.
+	pauseTTL time.Duration
 }
 
 // capacityBackoffMax is the longest pause between creates waiting for a slot.
@@ -507,6 +509,14 @@ func (m *Manager) RetireSandboxTask(ctx context.Context, workspaceID, taskID str
 	if session.WorkspaceID != workspaceID {
 		return fmt.Errorf("sandbox session workspace mismatch")
 	}
+	// A paused sandbox already holds no compute: an idle retirement leaves it to its pause
+	// TTL, a forced one deletes it without resuming it.
+	if session.Paused {
+		if idleTTL > 0 {
+			return nil
+		}
+		return m.deletePaused(ctx, session, "retirement")
+	}
 	if idleTTL > 0 {
 		if err := m.renewProvider(ctx, session, idleTTL); err != nil {
 			if errors.Is(err, ErrSessionNotFound) {
@@ -657,7 +667,7 @@ func (m *Manager) ensureOnce(ctx context.Context, workspaceID, taskID string) (*
 	err := m.store.WithCreationLock(ctx, m.provider.Name(), workspaceID, taskID, func(lockCtx context.Context, lock taskLock) error {
 		if session, err := m.store.Get(lockCtx, m.provider.Name(), workspaceID, taskID); err == nil {
 			var renewErr error
-			result, renewErr = m.renewExisting(lockCtx, session, workspaceID)
+			result, renewErr = m.renewHeld(lockCtx, session, workspaceID)
 			if renewErr == nil {
 				return nil
 			}
@@ -891,9 +901,31 @@ func (m *Manager) existing(ctx context.Context, workspaceID, taskID string) (*Se
 	return m.renewExisting(ctx, session, workspaceID)
 }
 
+// renewExisting renews the task's bound sandbox for an operation, resuming it first when it
+// is paused. A resume takes the creation lock and reads the binding again under it.
 func (m *Manager) renewExisting(ctx context.Context, session *Session, workspaceID string) (*Session, error) {
+	if !session.Paused {
+		return m.renewHeld(ctx, session, workspaceID)
+	}
+	var resumed *Session
+	err := m.store.WithCreationLock(ctx, m.provider.Name(), session.WorkspaceID, session.TaskID, func(lockCtx context.Context, _ taskLock) error {
+		current, err := m.store.Get(lockCtx, m.provider.Name(), session.WorkspaceID, session.TaskID)
+		if err != nil {
+			return err
+		}
+		resumed, err = m.renewHeld(lockCtx, current, workspaceID)
+		return err
+	})
+	return resumed, err
+}
+
+// renewHeld is renewExisting for a session read under the task's creation lock.
+func (m *Manager) renewHeld(ctx context.Context, session *Session, workspaceID string) (*Session, error) {
 	if session.WorkspaceID != workspaceID {
 		return nil, fmt.Errorf("task %q is already bound to another workspace", session.TaskID)
+	}
+	if err := m.resumeHeld(ctx, session); err != nil {
+		return nil, err
 	}
 	if err := m.observeAllocation(ctx, session); err != nil {
 		return nil, err

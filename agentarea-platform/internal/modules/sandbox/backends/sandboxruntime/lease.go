@@ -39,6 +39,24 @@ func (m *Manager) ShortenLease(ctx context.Context, workspaceID, taskID string, 
 	if session.WorkspaceID != workspaceID {
 		return fmt.Errorf("sandbox session workspace mismatch")
 	}
+	if !session.Paused {
+		return m.shorten(ctx, session, ttl)
+	}
+	// A paused binding is read again under the creation lock a resume holds, so a stale read
+	// never records a sandbox demand has resumed as paused again.
+	return m.store.WithCreationLock(ctx, m.provider.Name(), workspaceID, taskID, func(lockCtx context.Context, _ taskLock) error {
+		current, err := m.store.Get(lockCtx, m.provider.Name(), workspaceID, taskID)
+		if errors.Is(err, ErrSessionNotFound) || errors.Is(err, ErrSessionQuarantined) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return m.shorten(lockCtx, current, ttl)
+	})
+}
+
+func (m *Manager) shorten(ctx context.Context, session *Session, ttl time.Duration) error {
 	until := time.Now().UTC().Add(ttl)
 	if !session.ExpiresAt.After(until) {
 		return nil
@@ -47,9 +65,10 @@ func (m *Manager) ShortenLease(ctx context.Context, workspaceID, taskID string, 
 	return m.store.Put(ctx, session)
 }
 
-// ReapExpired saves the files of every sandbox whose lease ended by now, then deletes it. A
-// sandbox whose save fails is kept for the next pass; the provider lets it go only after the
-// save grace. It returns the sandboxes deleted.
+// ReapExpired saves the files of every sandbox whose lease ended by now, then deletes it, or
+// pauses it when a pause TTL is set; a paused sandbox whose pause TTL ended is deleted as it is.
+// A sandbox whose save or pause fails is kept for the next pass; the provider lets it go only
+// after the save grace. It returns the sandboxes deleted.
 func (m *Manager) ReapExpired(ctx context.Context, now time.Time) (int, error) {
 	due, err := m.store.dueLeases(ctx, m.provider.Name(), now)
 	if err != nil {
@@ -88,7 +107,15 @@ func (m *Manager) reap(ctx context.Context, workspaceID, taskID string, now time
 	if session.ExpiresAt.After(now) {
 		return false, nil
 	}
-	if err := m.retire(ctx, session, "lease_expired"); err != nil {
+	switch {
+	case session.Paused:
+		err = m.deletePaused(ctx, session, "pause_expired")
+	case m.pauseTTL > 0:
+		return false, m.pause(ctx, session)
+	default:
+		err = m.retire(ctx, session, "lease_expired")
+	}
+	if err != nil {
 		return false, err
 	}
 	return true, nil
