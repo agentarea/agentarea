@@ -406,29 +406,44 @@ func (w *Workspaces) ImportPrefix(ctx context.Context, workspaceID, taskID, sour
 	return w.put(ctx, indexKey, body, "application/json")
 }
 
-// copyHashed copies one source object to key with its sha256 recorded.
+// copyHashed copies one source object to key with its sha256 recorded, streaming it through
+// a temporary file so a large file is never held in memory.
 func (w *Workspaces) copyHashed(ctx context.Context, src blob.Info, key, relative string) (string, error) {
 	rc, info, err := w.Blob.Get(ctx, src.Key)
 	if err != nil {
 		return "", err
 	}
-	data, err := io.ReadAll(io.LimitReader(rc, w.Limits.MaxFileBytes+1))
-	_ = rc.Close()
+	defer func() { _ = rc.Close() }()
+	spool, err := os.CreateTemp("", "agentarea-task-import-*")
+	if err != nil {
+		return "", fmt.Errorf("spooling %s: %w", relative, err)
+	}
+	defer func() {
+		_ = spool.Close()
+		_ = os.Remove(spool.Name())
+	}()
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(spool, h), io.LimitReader(rc, w.Limits.MaxFileBytes+1))
 	if err != nil {
 		return "", err
 	}
-	if int64(len(data)) != src.Size {
+	if n != src.Size {
 		return "", wsInvalid("source object size changed during import: %s", domain.PyRepr(relative))
+	}
+	if _, err := spool.Seek(0, io.SeekStart); err != nil {
+		return "", err
 	}
 	ct := info.ContentType
 	if ct == "" {
 		ct = domain.ContentTypeOf(relative)
 	}
-	if err := w.put(ctx, key, data, ct); err != nil {
+	digest := hex.EncodeToString(h.Sum(nil))
+	if err := w.Blob.Put(ctx, key, spool, n, blob.PutOptions{
+		ContentType: ct, Metadata: map[string]string{"sha256": digest}, SHA256: digest,
+	}); err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:]), nil
+	return digest, nil
 }
 
 // ReferenceSkill writes the reference that shows pkg at inputs/skills/{dir}.

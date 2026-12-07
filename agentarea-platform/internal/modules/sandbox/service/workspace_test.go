@@ -167,6 +167,20 @@ func TestImportMirrorsTheProjectAndRereadsOnlyWhatChanged(t *testing.T) {
 	}
 }
 
+func TestAnImportedFileKeepsItsBytesAndDigest(t *testing.T) {
+	f, tw := timewebLike(t)
+	ctx := context.Background()
+	body := strings.Repeat("project bytes ", 1000)
+	f.object(t, "workspaces/"+wsID+"/projects/p1/big.txt", body)
+	if err := tw.ImportPrefix(ctx, wsID, taskID, "projects/p1", "inputs/project", api.WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := f.store.Stat(ctx, "workspaces/"+wsID+"/tasks/"+taskID+"/files/inputs/project/big.txt")
+	if err != nil || info.SHA256 != sha(body) || info.Size != int64(len(body)) {
+		t.Fatalf("imported %+v, %v", info, err)
+	}
+}
+
 func TestTaskFileQuotasCountWhatIsAlreadyThere(t *testing.T) {
 	f, _ := timewebLike(t)
 	ctx := context.Background()
