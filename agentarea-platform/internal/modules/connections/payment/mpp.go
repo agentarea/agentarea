@@ -189,18 +189,23 @@ func (p Protocols) quoteMPP(w Wallet, ch Challenge) (Quote, error) {
 		return Quote{}, err
 	}
 
+	// A server offers one tempo challenge per accepted currency; the first
+	// in a USD stablecoin is paid, else the first is refused below.
 	var challenge *mppChallenge
 	for _, header := range ch.Header.Values("WWW-Authenticate") {
 		if !strings.HasPrefix(strings.ToLower(header), mppPaymentSchemeLower) {
 			continue
 		}
 		parsed, err := parseMPPChallenge(header)
-		if err != nil {
+		if err != nil || parsed.Method != mppMethodTempo {
 			continue
 		}
-		if parsed.Method == mppMethodTempo {
+		if currency, _ := parsed.Request["currency"].(string); tempoUSD(quoteChain(method, parsed.Request), currency) {
 			challenge = &parsed
 			break
+		}
+		if challenge == nil {
+			challenge = &parsed
 		}
 	}
 	if challenge == nil {
@@ -312,10 +317,7 @@ func (p Protocols) mppCredential(ctx context.Context, key evmKey, method mppMeth
 	memo := ""
 	memoValue, hasMemo := details["memo"]
 	if details == nil || !hasMemo || memoValue == nil {
-		var err error
-		if memo, err = attributionMemo(p.Rand, ch.Realm, ""); err != nil {
-			return "", err
-		}
+		memo = attributionMemo(ch.ID, ch.Realm, "")
 	} else {
 		s, isString := memoValue.(string)
 		if !isString {
