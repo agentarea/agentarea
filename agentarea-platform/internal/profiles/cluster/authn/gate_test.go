@@ -1138,6 +1138,15 @@ func TestMemberWithoutTheRootGrantReachesPerObjectRoutesOnly(t *testing.T) {
 	if _, err := w.gate.EnterWorkspace(ctx, p, "joined"); !errors.As(err, &unreachable) {
 		t.Fatalf("the MCP surfaces admitted them: %v", err)
 	}
+	if c, err := w.gate.EnterWorkspacePerObject(ctx, p, "joined"); err != nil || c.Workspace.ID() != "ws-joined" || c.ReadsRoot() {
+		t.Fatalf("a per object door: %v %v", c, err)
+	}
+	if c, err := w.gate.EnterWorkspacePerObject(ctx, p, "own"); err != nil || !c.ReadsRoot() {
+		t.Fatalf("a root reader at a per object door: %v %v", c, err)
+	}
+	if _, err := w.gate.EnterWorkspacePerObject(ctx, p, "foreign"); !errors.As(err, &unreachable) {
+		t.Fatalf("a per object door admitted a foreign workspace: %v", err)
+	}
 	opt, err := w.gate.Optional(ctx, w.session(t, "u1"), port.SurfaceMCP, false)
 	if err != nil || opt == nil || slices.Contains(opt.AccessibleWorkspaces, "ws-joined") {
 		t.Fatalf("optional auth reaches %v %v", opt, err)

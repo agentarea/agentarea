@@ -700,6 +700,31 @@ func (g *Gate) EnterWorkspace(ctx context.Context, p port.Principal, reference s
 			return port.Caller{}, err
 		}
 	}
+	ws, err := g.workspaceNamed(ctx, reference)
+	if err != nil {
+		return port.Caller{}, err
+	}
+	return p.Enter(ws)
+}
+
+// EnterWorkspacePerObject is EnterWorkspace for a door that checks each object
+// it serves: a workspace p reaches by folders only is admitted too.
+func (g *Gate) EnterWorkspacePerObject(ctx context.Context, p port.Principal, reference string) (port.Caller, error) {
+	if p.AccessibleWorkspaces == nil || p.FolderWorkspaces == nil {
+		if _, err := g.resolveAccess(ctx, &p, "", ""); err != nil {
+			return port.Caller{}, err
+		}
+	}
+	ws, err := g.workspaceNamed(ctx, reference)
+	if err != nil {
+		return port.Caller{}, err
+	}
+	return p.EnterPerObject(ws)
+}
+
+// workspaceNamed is the workspace reference names: a UUID-shaped one by id
+// only, anything else by slug only; an unknown one is unreachable.
+func (g *Gate) workspaceNamed(ctx context.Context, reference string) (scope.Workspace, error) {
 	var row Workspace
 	var found bool
 	var err error
@@ -709,14 +734,14 @@ func (g *Gate) EnterWorkspace(ctx context.Context, p port.Principal, reference s
 		row, found, err = g.store.WorkspaceBySlug(ctx, reference)
 	}
 	if err != nil {
-		return port.Caller{}, fmt.Errorf("load workspace %q: %w", reference, err)
+		return scope.Workspace{}, fmt.Errorf("load workspace %q: %w", reference, err)
 	}
 	if !found {
-		return port.Caller{}, &scope.UnreachableError{Reference: reference}
+		return scope.Workspace{}, &scope.UnreachableError{Reference: reference}
 	}
 	ws, err := scope.NewWorkspace(row.ID, row.Slug)
 	if err != nil {
-		return port.Caller{}, &scope.UnreachableError{Reference: reference}
+		return scope.Workspace{}, &scope.UnreachableError{Reference: reference}
 	}
-	return p.Enter(ws)
+	return ws, nil
 }

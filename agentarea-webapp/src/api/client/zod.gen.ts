@@ -2867,6 +2867,8 @@ export const zProjectFileListResponse = z.object({
 export const zProjectMcpInstanceRef = z.object({
   id: z.uuid(),
   name: z.string(),
+  shared: z.boolean().optional(),
+  access: z.enum(["none", "read_only", "full"]).optional(),
 });
 
 /**
@@ -5549,6 +5551,7 @@ export const zFolderPermissionResponse = z.object({
   status: z.enum(["active", "pending"]),
   subject: zFolderPermissionSubject,
   type: z.literal("user"),
+  app_role: z.enum(["apps.viewer", "apps.operator"]).nullable(),
 });
 
 /**
@@ -5567,6 +5570,7 @@ export const zFolderPermissionSubjectInput = z.object({
 export const zFolderPermissionCreate = z.object({
   role: z.enum(["viewer", "editor", "manager"]),
   subject: zFolderPermissionSubjectInput,
+  app_role: z.enum(["apps.viewer", "apps.operator"]).nullish(),
 });
 
 /**
@@ -5574,6 +5578,28 @@ export const zFolderPermissionCreate = z.object({
  */
 export const zFolderPermissionUpdate = z.object({
   role: z.enum(["viewer", "editor", "manager"]),
+  app_role: z.enum(["apps.viewer", "apps.operator"]).nullish(),
+});
+
+/**
+ * FolderAppVerification
+ */
+export const zFolderAppVerification = z.object({
+  status: z.string(),
+});
+
+/**
+ * FolderAppResponse
+ *
+ * An MCP instance linked to a folder, as its app page renders it.
+ */
+export const zFolderAppResponse = z.object({
+  access: z.enum(["none", "read_only", "full"]),
+  id: z.uuid(),
+  name: z.string(),
+  tools: z.array(z.record(z.string(), z.unknown())),
+  transport: z.string(),
+  verification: zFolderAppVerification,
 });
 
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
@@ -7645,6 +7671,41 @@ export const zRemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInst
  */
 export const zRemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponse =
   z.void();
+
+export const zUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeletePath =
+  z.object({
+    project_id: z.uuid(),
+    instance_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse =
+  z.void();
+
+export const zShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutPath =
+  z.object({
+    project_id: z.uuid(),
+    instance_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse =
+  z.void();
+
+export const zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetPath = z.object({
+  project_id: z.uuid(),
+  instance_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse =
+  zFolderAppResponse;
 
 export const zAddSkillToProjectV1ProjectsProjectIdSkillsPostBody =
   zAssociationBody;

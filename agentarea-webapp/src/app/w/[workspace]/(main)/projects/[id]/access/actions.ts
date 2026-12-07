@@ -5,12 +5,14 @@ import { revalidatePath } from "next/cache";
 import {
   grantFolderPermission,
   revokeFolderPermission,
+  shareAppIntoFolder,
   updateFolderPermission,
 } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { requestWorkspacePath } from "@/lib/workspace-request";
 
 type Role = "viewer" | "editor" | "manager";
+type AppRole = "apps.viewer" | "apps.operator" | null;
 
 async function refresh(projectId: string) {
   revalidatePath(await requestWorkspacePath(`/projects/${projectId}/access`));
@@ -44,6 +46,39 @@ export async function updateFolderPermissionAction(
     return { error: apiErrorMessage(result, t("updateFailed")) };
   }
   await refresh(projectId);
+  return { ok: true };
+}
+
+export async function updateFolderAppRoleAction(
+  projectId: string,
+  permissionId: string,
+  role: Role,
+  appRole: AppRole
+) {
+  const result = await updateFolderPermission(projectId, permissionId, {
+    role,
+    app_role: appRole,
+  });
+  if (result.error) {
+    const t = await getTranslations("ProjectAccess");
+    return { error: apiErrorMessage(result, t("updateFailed")) };
+  }
+  await refresh(projectId);
+  return { ok: true };
+}
+
+export async function shareFolderAppAction(
+  projectId: string,
+  instanceId: string,
+  shared: boolean
+) {
+  const result = await shareAppIntoFolder(projectId, instanceId, shared);
+  if (result.error) {
+    const t = await getTranslations("ProjectAccess");
+    return { error: apiErrorMessage(result, t("shareFailed")) };
+  }
+  await refresh(projectId);
+  revalidatePath(await requestWorkspacePath(`/projects/${projectId}`));
   return { ok: true };
 }
 

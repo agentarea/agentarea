@@ -37,6 +37,8 @@ const INLINE_INITIAL_HEIGHT = 360;
 
 type McpAppFrameProps = {
   instanceId: string;
+  /** The folder the app is opened in; its tools are then read through it. */
+  projectId?: string;
   toolName: string;
   title: string;
   resource: McpAppUiResource;
@@ -82,6 +84,7 @@ function readHostAppearance(): Pick<McpUiHostContext, "theme" | "styles"> {
 
 export default function McpAppFrame({
   instanceId,
+  projectId,
   toolName,
   title,
   resource,
@@ -214,7 +217,12 @@ export default function McpAppFrame({
       // A failed call is the app's to handle: it arrives as an MCP tool error
       // for its own request, and the app keeps running.
       bridge.oncalltool = async (params) =>
-        callMcpAppToolAction(instanceId, params.name, params.arguments ?? {});
+        callMcpAppToolAction(
+          instanceId,
+          params.name,
+          params.arguments ?? {},
+          projectId
+        );
       // Fullscreen: the frame fills the page and the app scrolls inside it.
       // Applying reported content heights there stretched the frame past its
       // clipped container and cut tall apps off. Inline, the frame follows them.
@@ -287,7 +295,8 @@ export default function McpAppFrame({
       const started = await startMcpAppAction(
         instanceId,
         toolName,
-        entryArguments
+        entryArguments,
+        projectId
       ).catch((error: unknown) => ({
         ok: false as const,
         error: error instanceof Error ? error.message : String(error),
@@ -327,7 +336,15 @@ export default function McpAppFrame({
         }
       })();
     };
-  }, [displayMode, entryArguments, instanceId, resource, toolName, toolResult]);
+  }, [
+    displayMode,
+    entryArguments,
+    instanceId,
+    projectId,
+    resource,
+    toolName,
+    toolResult,
+  ]);
 
   useEffect(() => {
     const bridge = bridgeRef.current;

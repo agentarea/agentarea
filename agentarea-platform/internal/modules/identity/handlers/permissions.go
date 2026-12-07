@@ -42,10 +42,32 @@ func permissionObject(p service.Permission) wirejson.Object {
 			{Key: "id", Value: strOrNil(&p.Subject.ID)}, {Key: "name", Value: strOrNil(p.Subject.Name)}, {Key: "email", Value: strOrNil(p.Subject.Email)},
 		}},
 		{Key: "role", Value: p.Role},
+		{Key: "app_role", Value: appRoleOrNil(p.AppRole)},
 		{Key: "inherited", Value: p.Inherited},
 		{Key: "inherited_from", Value: from},
 		{Key: "status", Value: p.Status},
 	}
+}
+
+func appRoleOrNil(role string) any {
+	if role == "" {
+		return nil
+	}
+	return role
+}
+
+// appRoleField is the optional app_role: absent is nil (keep), null is ""
+// (no app role), a string is that role.
+func appRoleField(o wirejson.Object, errs *[]httpx.FieldError) *string {
+	v, set := str(o, "app_role", 1, 64, true, errs)
+	if !set {
+		return nil
+	}
+	if v == nil {
+		none := ""
+		return &none
+	}
+	return v
 }
 
 func projectParam(r *http.Request) (string, error) {
@@ -101,6 +123,7 @@ func (s *Server) grantPermission(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 		grant.Role = requiredStr(o, "role", errs)
+		grant.AppRole = appRoleField(o, errs)
 	})
 	if err != nil {
 		return err
@@ -126,11 +149,15 @@ func (s *Server) updatePermission(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	var role string
-	err = body(r, func(o wirejson.Object, errs *[]httpx.FieldError) { role = requiredStr(o, "role", errs) })
+	var appRole *string
+	err = body(r, func(o wirejson.Object, errs *[]httpx.FieldError) {
+		role = requiredStr(o, "role", errs)
+		appRole = appRoleField(o, errs)
+	})
 	if err != nil {
 		return err
 	}
-	p, err := s.svc.UpdatePermission(r.Context(), c, project, chi.URLParam(r, "permission_id"), role)
+	p, err := s.svc.UpdatePermission(r.Context(), c, project, chi.URLParam(r, "permission_id"), role, appRole)
 	if err != nil {
 		return err
 	}

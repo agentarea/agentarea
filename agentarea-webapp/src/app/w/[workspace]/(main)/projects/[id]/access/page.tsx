@@ -40,6 +40,7 @@ export default async function ProjectAccessPage({ params }: Props) {
         projectId={project.id}
         permissions={permissions}
         people={people}
+        apps={project.mcp_instances ?? []}
       />
     </div>
   );

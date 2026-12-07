@@ -440,6 +440,9 @@ import type {
   GetPolicyRuleV1PoliciesRuleIdGetResponses,
   GetPricingCurrencyV1PricingCurrencyGetData,
   GetPricingCurrencyV1PricingCurrencyGetResponses,
+  GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetData,
+  GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors,
+  GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses,
   GetProjectV1ProjectsProjectIdGetData,
   GetProjectV1ProjectsProjectIdGetErrors,
   GetProjectV1ProjectsProjectIdGetResponses,
@@ -923,6 +926,9 @@ import type {
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutData,
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutErrors,
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponses,
+  ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutData,
+  ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors,
+  ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses,
   StartChatgptSignInV1ProviderConfigsConfigIdChatgptSignInPostData,
   StartChatgptSignInV1ProviderConfigsConfigIdChatgptSignInPostErrors,
   StartChatgptSignInV1ProviderConfigsConfigIdChatgptSignInPostResponses,
@@ -959,6 +965,9 @@ import type {
   UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteData,
   UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteErrors,
   UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteResponses,
+  UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteData,
+  UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors,
+  UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses,
   UpdateAgentV1AgentsAgentIdPatchData,
   UpdateAgentV1AgentsAgentIdPatchErrors,
   UpdateAgentV1AgentsAgentIdPatchResponses,
@@ -8703,6 +8712,103 @@ export const removeMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInsta
       url: "/v1/workspaces/{workspace}/projects/{project_id}/mcp-instances/{mcp_instance_id}",
       ...options,
     });
+
+/**
+ * Unshare Mcp Instance From Project
+ *
+ * Take back the share of an MCP instance into the folder. Needs what sharing it needs.
+ */
+export const unshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses,
+    UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).delete<
+      UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses,
+      UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}",
+      ...options,
+    });
+
+/**
+ * Share Mcp Instance Into Project
+ *
+ * Share an MCP instance linked to the folder into it: whoever holds an app role on the folder may open it. Needs manage on the folder and on the instance; a personal connection only by whoever added it.
+ */
+export const shareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses,
+    ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).put<
+      ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses,
+      ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}",
+      ...options,
+    });
+
+/**
+ * Get Project App
+ *
+ * An MCP instance linked to the folder, as its app page renders it, with what the caller may do with it. Needs read on the folder and connections.get on the instance, which a folder guest holds through an app role once it is shared into a folder.
+ */
+export const getProjectAppV1ProjectsProjectIdAppsInstanceIdGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses,
+  GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses,
+    GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id}",
+    ...options,
+  });
 
 /**
  * Add Skill To Project

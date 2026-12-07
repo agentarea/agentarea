@@ -7,7 +7,19 @@ import {
   type McpUiResourceCsp,
   type McpUiResourcePermissions,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
-import type { McpServerInstanceResponse } from "@/api/client/types.gen";
+
+/**
+ * What the app helpers read of an MCP instance: a workspace's instance
+ * response, or an app a folder opens (FolderAppResponse).
+ */
+export type McpAppInstance = {
+  id: string;
+  name: string;
+  transport: string;
+  verification: { status?: unknown };
+  tools?: readonly unknown[] | null;
+  json_spec?: { available_tools?: unknown };
+};
 
 /**
  * Who asks for a tool: the host starting an app, the app calling a tool, or an
@@ -36,10 +48,10 @@ export type McpAppUiResource = {
 
 // Stored tools are whatever the server advertised at verification; a tool
 // that is not a valid MCP tool is not offered at all.
-function storedTools(instance: McpServerInstanceResponse): Tool[] {
+function storedTools(instance: McpAppInstance): Tool[] {
   const raw = instance.tools?.length
     ? instance.tools
-    : instance.json_spec.available_tools;
+    : instance.json_spec?.available_tools;
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((candidate) => {
     const parsed = ToolSchema.safeParse(candidate);
@@ -79,7 +91,7 @@ function entryResourceUri(tool: Tool): string | undefined {
  * calls but not the members' `ui://` resources; an unverified connection has
  * no tool list to trust.
  */
-function unavailableReason(instance: McpServerInstanceResponse): string | null {
+function unavailableReason(instance: McpAppInstance): string | null {
   if (instance.transport === "bundle") {
     return "MCP bundle connections cannot serve MCP Apps";
   }
@@ -91,7 +103,7 @@ function unavailableReason(instance: McpServerInstanceResponse): string | null {
 
 /** Apps a workspace can open: model-visible tools with a UI resource. */
 export function mcpAppEntries(
-  instances: readonly McpServerInstanceResponse[]
+  instances: readonly McpAppInstance[]
 ): McpAppEntry[] {
   return instances.flatMap((instance) => {
     if (unavailableReason(instance)) return [];
@@ -121,7 +133,7 @@ export function mcpAppEntries(
  * so a link cannot reach a tool the app could not call itself.
  */
 export function resolveMcpAppTool(
-  instance: McpServerInstanceResponse,
+  instance: McpAppInstance,
   toolName: string,
   caller: McpAppCaller
 ): Tool {

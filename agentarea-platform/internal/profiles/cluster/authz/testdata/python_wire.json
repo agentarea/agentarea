@@ -1818,9 +1818,32 @@
           "metadata": {
            "module": "agentarea",
            "relations": {
+            "apps_operator": {
+             "directly_related_user_types": [
+              {
+               "type": "User"
+              },
+              {
+               "type": "Agent"
+              }
+             ]
+            },
+            "apps_viewer": {
+             "directly_related_user_types": [
+              {
+               "type": "User"
+              },
+              {
+               "type": "Agent"
+              }
+             ]
+            },
             "can_manage": {},
             "can_read": {},
             "can_write": {},
+            "connections_get": {},
+            "connections_tools_call": {},
+            "connections_tools_call_read_only": {},
             "manager": {
              "directly_related_user_types": [
               {
@@ -1878,6 +1901,12 @@
            }
           },
           "relations": {
+           "apps_operator": {
+            "this": {}
+           },
+           "apps_viewer": {
+            "this": {}
+           },
            "can_manage": {
             "union": {
              "child": [
@@ -2001,6 +2030,79 @@
              ]
             }
            },
+           "connections_get": {
+            "union": {
+             "child": [
+              {
+               "computedUserset": {
+                "relation": "apps_viewer"
+               }
+              },
+              {
+               "computedUserset": {
+                "relation": "apps_operator"
+               }
+              },
+              {
+               "tupleToUserset": {
+                "computedUserset": {
+                 "relation": "connections_get"
+                },
+                "tupleset": {
+                 "relation": "parent"
+                }
+               }
+              }
+             ]
+            }
+           },
+           "connections_tools_call": {
+            "union": {
+             "child": [
+              {
+               "computedUserset": {
+                "relation": "apps_operator"
+               }
+              },
+              {
+               "tupleToUserset": {
+                "computedUserset": {
+                 "relation": "connections_tools_call"
+                },
+                "tupleset": {
+                 "relation": "parent"
+                }
+               }
+              }
+             ]
+            }
+           },
+           "connections_tools_call_read_only": {
+            "union": {
+             "child": [
+              {
+               "computedUserset": {
+                "relation": "apps_viewer"
+               }
+              },
+              {
+               "computedUserset": {
+                "relation": "apps_operator"
+               }
+              },
+              {
+               "tupleToUserset": {
+                "computedUserset": {
+                 "relation": "connections_tools_call_read_only"
+                },
+                "tupleset": {
+                 "relation": "parent"
+                }
+               }
+              }
+             ]
+            }
+           },
            "manager": {
             "this": {}
            },
@@ -2042,6 +2144,9 @@
               }
              ]
             },
+            "connections_get": {},
+            "connections_tools_call": {},
+            "connections_tools_call_read_only": {},
             "invoker": {
              "directly_related_user_types": [
               {
@@ -2109,6 +2214,13 @@
               },
               {
                "type": "Agent"
+              }
+             ]
+            },
+            "shared_in": {
+             "directly_related_user_types": [
+              {
+               "type": "project"
               }
              ]
             },
@@ -2285,6 +2397,69 @@
            "connection_user": {
             "this": {}
            },
+           "connections_get": {
+            "union": {
+             "child": [
+              {
+               "computedUserset": {
+                "relation": "can_read"
+               }
+              },
+              {
+               "tupleToUserset": {
+                "computedUserset": {
+                 "relation": "connections_get"
+                },
+                "tupleset": {
+                 "relation": "shared_in"
+                }
+               }
+              }
+             ]
+            }
+           },
+           "connections_tools_call": {
+            "union": {
+             "child": [
+              {
+               "computedUserset": {
+                "relation": "can_use_connection"
+               }
+              },
+              {
+               "tupleToUserset": {
+                "computedUserset": {
+                 "relation": "connections_tools_call"
+                },
+                "tupleset": {
+                 "relation": "shared_in"
+                }
+               }
+              }
+             ]
+            }
+           },
+           "connections_tools_call_read_only": {
+            "union": {
+             "child": [
+              {
+               "computedUserset": {
+                "relation": "can_use_connection"
+               }
+              },
+              {
+               "tupleToUserset": {
+                "computedUserset": {
+                 "relation": "connections_tools_call_read_only"
+                },
+                "tupleset": {
+                 "relation": "shared_in"
+                }
+               }
+              }
+             ]
+            }
+           },
            "invoker": {
             "this": {}
            },
@@ -2304,6 +2479,9 @@
             "this": {}
            },
            "secret_user": {
+            "this": {}
+           },
+           "shared_in": {
             "this": {}
            },
            "writer": {

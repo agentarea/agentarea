@@ -916,6 +916,18 @@
   "router_file": "projects"
  },
  {
+  "operation_id": "share_mcp_instance_into_project_v1_projects__project_id__shares_mcp_instances__instance_id__put",
+  "router_file": "projects"
+ },
+ {
+  "operation_id": "unshare_mcp_instance_from_project_v1_projects__project_id__shares_mcp_instances__instance_id__delete",
+  "router_file": "projects"
+ },
+ {
+  "operation_id": "get_project_app_v1_projects__project_id__apps__instance_id__get",
+  "router_file": "projects"
+ },
+ {
   "operation_id": "add_skill_to_project_v1_projects__project_id__skills_post",
   "router_file": "projects"
  },

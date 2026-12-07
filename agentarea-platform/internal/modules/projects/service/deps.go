@@ -47,6 +47,9 @@ type Agents = agentsapi.Lookup
 // Connections reads MCP server instances (connections module).
 type Connections = connectionsapi.Lookup
 
+// Apps reads the MCP instances a folder opens as apps (connections module).
+type Apps = connectionsapi.Apps
+
 // Files is the workspace file store (sandbox module).
 type Files = sandboxapi.Files
 
@@ -56,6 +59,8 @@ type Deps struct {
 	Store       Store
 	Agents      Agents
 	Connections Connections
+	// Apps is required by the folder app route.
+	Apps Apps
 	// Graph is required: a folder is an object of it.
 	Graph Graph
 	// Log is where a failure after a commit is reported; nil is slog.Default.

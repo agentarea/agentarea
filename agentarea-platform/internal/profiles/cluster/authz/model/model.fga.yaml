@@ -127,6 +127,44 @@ tuples:
     relation: connection_user
     object: resource:conn_personal
 
+  # Apps shared into a folder: a guest reaches the folder alone, with an app role.
+  - user: Workspace:ws1
+    relation: workspace
+    object: project:folder1
+  - user: project:ws1-root
+    relation: parent
+    object: project:folder1
+  - user: project:folder1
+    relation: parent
+    object: project:sub1
+  - user: User:guestview
+    relation: reader
+    object: project:folder1
+  - user: User:guestview
+    relation: apps_viewer
+    object: project:folder1
+  - user: User:guestop
+    relation: reader
+    object: project:folder1
+  - user: User:guestop
+    relation: apps_operator
+    object: project:folder1
+  - user: User:guestnone
+    relation: reader
+    object: project:folder1
+  - user: project:folder1
+    relation: shared_in
+    object: resource:conn_shared
+  - user: project:sub1
+    relation: shared_in
+    object: resource:conn_board
+  - user: project:ws1-root
+    relation: project
+    object: resource:conn_board
+  - user: project:ws1-root
+    relation: project
+    object: resource:conn_unshared
+
 tests:
   - name: role_assignment with full role grants all three bits on project
     check:
@@ -321,3 +359,95 @@ tests:
         assertions:
           can_manage: true
           can_use_connection: false
+
+  - name: an apps viewer on a folder may see and read a connection shared into it, not call its other tools
+    check:
+      - user: User:guestview
+        object: resource:conn_shared
+        assertions:
+          connections_get: true
+          connections_tools_call_read_only: true
+          connections_tools_call: false
+          can_read: false
+          can_use_connection: false
+
+  - name: an apps operator on a folder may call every tool of a connection shared into it
+    check:
+      - user: User:guestop
+        object: resource:conn_shared
+        assertions:
+          connections_get: true
+          connections_tools_call_read_only: true
+          connections_tools_call: true
+
+  - name: an app role reaches nothing that was not shared into the folder
+    check:
+      - user: User:guestop
+        object: resource:conn_unshared
+        assertions:
+          connections_get: false
+          connections_tools_call_read_only: false
+          connections_tools_call: false
+      - user: User:guestview
+        object: resource:conn_personal
+        assertions:
+          connections_get: false
+          connections_tools_call_read_only: false
+          connections_tools_call: false
+
+  - name: reading a folder without an app role reaches no connection shared into it
+    check:
+      - user: User:guestnone
+        object: resource:conn_shared
+        assertions:
+          connections_get: false
+          connections_tools_call_read_only: false
+          connections_tools_call: false
+
+  - name: an app role on a folder reaches the connections shared into its sub-folders
+    check:
+      - user: User:guestview
+        object: resource:conn_board
+        assertions:
+          connections_get: true
+          connections_tools_call_read_only: true
+          connections_tools_call: false
+      - user: User:guestop
+        object: resource:conn_board
+        assertions:
+          connections_tools_call: true
+
+  - name: a workspace member calls a workspace connection as before, shared or not
+    check:
+      - user: User:member1
+        object: resource:conn_shared
+        assertions:
+          connections_get: true
+          connections_tools_call_read_only: true
+          connections_tools_call: true
+      - user: User:member1
+        object: resource:conn_unshared
+        assertions:
+          connections_get: true
+          connections_tools_call: true
+      - user: User:wsadmin
+        object: resource:conn_unshared
+        assertions:
+          connections_tools_call: true
+
+  - name: a personal connection not shared into a folder is still its creator's alone
+    check:
+      - user: User:owner1
+        object: resource:conn_personal
+        assertions:
+          connections_tools_call: true
+      - user: User:member1
+        object: resource:conn_personal
+        assertions:
+          connections_get: true
+          connections_tools_call_read_only: false
+          connections_tools_call: false
+      - user: User:wsadmin
+        object: resource:conn_personal
+        assertions:
+          connections_tools_call: false

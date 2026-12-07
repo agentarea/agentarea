@@ -39,13 +39,15 @@ type InheritedFrom struct {
 	Name string
 }
 
-// Permission is one person's role on a folder. The kinds of object that share
-// access later add their own mounts and roles; this is the folder's.
+// Permission is one person's roles on a folder: the folder role, and the app
+// role ("" for none) over the connections shared into it. The kinds of object
+// that share access later add their own mounts and roles; this is the folder's.
 type Permission struct {
 	ID            string
 	Type          string
 	Subject       PermissionSubject
 	Role          string
+	AppRole       string
 	Inherited     bool
 	InheritedFrom *InheritedFrom
 	Status        string
@@ -104,17 +106,17 @@ func (s *Service) person(known map[string]domain.Identity, userID string) Permis
 	return out
 }
 
-// rolesOn is the roles the people holding the object hold on it.
-func (s *Service) rolesOn(ctx context.Context, object string) (map[string]string, error) {
+// rolesOn is the roles the people holding a folder role on the object hold on it.
+func (s *Service) rolesOn(ctx context.Context, object string) (map[string]authz.FolderGrant, error) {
 	_, id := authz.SplitObject(object)
 	roles, err := authz.FolderRoles(ctx, s.d.Reader, id)
 	if err != nil {
 		return nil, s.listDown(ctx, err)
 	}
-	out := make(map[string]string, len(roles))
-	for subject, role := range roles {
-		if userID, ok := cutUser(subject); ok {
-			out[userID] = role
+	out := make(map[string]authz.FolderGrant, len(roles))
+	for subject, g := range roles {
+		if userID, ok := cutUser(subject); ok && g.Folder != "" {
+			out[userID] = g
 		}
 	}
 	return out, nil
@@ -133,8 +135,9 @@ func (s *Service) ListPermissions(ctx context.Context, c authn.Caller, projectID
 		return nil, err
 	}
 	type entry struct {
-		userID, role string
-		from         *InheritedFrom
+		userID string
+		grant  authz.FolderGrant
+		from   *InheritedFrom
 	}
 	var entries []entry
 	direct, err := s.rolesOn(ctx, authz.ObjectRef(authz.TypeProject, folder.ID))
@@ -142,7 +145,7 @@ func (s *Service) ListPermissions(ctx context.Context, c authn.Caller, projectID
 		return nil, err
 	}
 	for _, userID := range sortedKeys(direct) {
-		entries = append(entries, entry{userID: userID, role: direct[userID]})
+		entries = append(entries, entry{userID: userID, grant: direct[userID]})
 	}
 	for _, a := range ancestors {
 		roles, err := s.rolesOn(ctx, authz.ObjectRef(authz.TypeProject, a.ID))
@@ -150,7 +153,7 @@ func (s *Service) ListPermissions(ctx context.Context, c authn.Caller, projectID
 			return nil, err
 		}
 		for _, userID := range sortedKeys(roles) {
-			entries = append(entries, entry{userID: userID, role: roles[userID], from: &InheritedFrom{Type: "folder", ID: a.ID, Name: a.Name}})
+			entries = append(entries, entry{userID: userID, grant: roles[userID], from: &InheritedFrom{Type: "folder", ID: a.ID, Name: a.Name}})
 		}
 	}
 	root, err := s.rolesOn(ctx, authz.RootProject(c.Workspace.ID()))
@@ -163,11 +166,11 @@ func (s *Service) ListPermissions(ctx context.Context, c authn.Caller, projectID
 	}
 	for _, t := range admins {
 		if userID, ok := cutUser(t.User); ok {
-			root[userID] = domain.RoleManager
+			root[userID] = authz.FolderGrant{Folder: domain.RoleManager, Apps: root[userID].Apps}
 		}
 	}
 	for _, userID := range sortedKeys(root) {
-		entries = append(entries, entry{userID: userID, role: root[userID], from: &InheritedFrom{Type: "workspace", ID: c.Workspace.ID()}})
+		entries = append(entries, entry{userID: userID, grant: root[userID], from: &InheritedFrom{Type: "workspace", ID: c.Workspace.ID()}})
 	}
 	pending, err := s.pendingOn(ctx, c, folder.ID)
 	if err != nil {
@@ -184,14 +187,14 @@ func (s *Service) ListPermissions(ctx context.Context, c authn.Caller, projectID
 	out := make([]Permission, 0, len(entries)+len(pending))
 	for _, e := range entries {
 		out = append(out, Permission{
-			ID: permissionUser + e.userID, Type: "user", Subject: s.person(known, e.userID), Role: e.role,
+			ID: permissionUser + e.userID, Type: "user", Subject: s.person(known, e.userID), Role: e.grant.Folder, AppRole: e.grant.Apps,
 			Inherited: e.from != nil, InheritedFrom: e.from, Status: PermissionActive,
 		})
 	}
 	return append(out, pending...), nil
 }
 
-func sortedKeys(m map[string]string) []string {
+func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -224,11 +227,13 @@ func (s *Service) pendingOn(ctx context.Context, c authn.Caller, folderID string
 	return out, nil
 }
 
-// PermissionGrant is who to share a folder with: a member by id, or a person by email.
+// PermissionGrant is who to share a folder with: a member by id, or a person
+// by email. AppRole nil keeps the app role the member holds; "" takes it.
 type PermissionGrant struct {
-	UserID string
-	Email  string
-	Role   string
+	UserID  string
+	Email   string
+	Role    string
+	AppRole *string
 }
 
 // GrantedPermission is the permission a grant made; Invitation is set when
@@ -243,6 +248,44 @@ func validFolderRole(role string) bool {
 	return ok
 }
 
+func validAppRole(role *string) bool {
+	if role == nil || *role == "" {
+		return true
+	}
+	_, ok := authz.AppRelations(*role)
+	return ok
+}
+
+// setRoles writes the member's folder role, and their app role when appRole
+// is set, in one write; it returns the app role they hold after it. A folder
+// manager may grant either app role on their folder.
+func (s *Service) setRoles(ctx context.Context, folderID, userID, role string, appRole *string) (string, error) {
+	rw, err := s.rw()
+	if err != nil {
+		return "", err
+	}
+	subject := authz.UserSubject(userID)
+	if appRole != nil {
+		return *appRole, authz.SetFolderGrant(ctx, rw, folderID, subject, authz.FolderGrant{Folder: role, Apps: *appRole})
+	}
+	if err := authz.SetFolderRole(ctx, rw, folderID, subject, role); err != nil {
+		return "", err
+	}
+	roles, err := authz.FolderRoles(ctx, rw, folderID)
+	if err != nil {
+		return "", s.listDown(ctx, err)
+	}
+	return roles[subject].Apps, nil
+}
+
+func roleAudit(base map[string]any, role string, appRole *string) map[string]any {
+	base["role"] = role
+	if appRole != nil {
+		base["app_role"] = *appRole
+	}
+	return base
+}
+
 // GrantPermission shares the folder: with a member at once, with someone who
 // is not one by an invitation that carries the grant.
 func (s *Service) GrantPermission(ctx context.Context, c authn.Caller, projectID string, g PermissionGrant) (GrantedPermission, error) {
@@ -252,6 +295,9 @@ func (s *Service) GrantPermission(ctx context.Context, c authn.Caller, projectID
 	}
 	if !validFolderRole(g.Role) {
 		return GrantedPermission{}, domain.ErrPermissionRole
+	}
+	if !validAppRole(g.AppRole) {
+		return GrantedPermission{}, domain.ErrAppRole
 	}
 	if (g.UserID == "") == (g.Email == "") {
 		return GrantedPermission{}, domain.ErrPermissionSubject
@@ -265,6 +311,9 @@ func (s *Service) GrantPermission(ctx context.Context, c authn.Caller, projectID
 	if userID == "" {
 		if g.Role == domain.RoleManager {
 			return GrantedPermission{}, domain.ErrInvitedManager
+		}
+		if g.AppRole != nil && *g.AppRole != "" {
+			return GrantedPermission{}, domain.ErrInvitedAppRole
 		}
 		email := g.Email
 		inv, err := s.CreateInvitation(ctx, c, &email, nil, InvitationAccess{Grants: []domain.InvitationGrant{{ProjectID: folder.ID, Role: g.Role}}})
@@ -286,14 +335,11 @@ func (s *Service) GrantPermission(ctx context.Context, c authn.Caller, projectID
 	if !ok {
 		return GrantedPermission{}, domain.ErrNotMemberToShare
 	}
-	rw, err := s.rw()
+	appRole, err := s.setRoles(ctx, folder.ID, userID, g.Role, g.AppRole)
 	if err != nil {
 		return GrantedPermission{}, err
 	}
-	if err := authz.SetFolderRole(ctx, rw, folder.ID, authz.UserSubject(userID), g.Role); err != nil {
-		return GrantedPermission{}, err
-	}
-	if err := s.audit(ctx, c, "access.grant", "project", folder.ID, map[string]any{"resource_name": folder.Name, "user_id": userID, "role": g.Role}); err != nil {
+	if err := s.audit(ctx, c, "access.grant", "project", folder.ID, roleAudit(map[string]any{"resource_name": folder.Name, "user_id": userID}, g.Role, g.AppRole)); err != nil {
 		return GrantedPermission{}, err
 	}
 	known, err := s.identities(ctx, []string{userID})
@@ -301,7 +347,7 @@ func (s *Service) GrantPermission(ctx context.Context, c authn.Caller, projectID
 		return GrantedPermission{}, err
 	}
 	return GrantedPermission{Permission: Permission{
-		ID: permissionUser + userID, Type: "user", Subject: s.person(known, userID), Role: g.Role, Status: PermissionActive,
+		ID: permissionUser + userID, Type: "user", Subject: s.person(known, userID), Role: g.Role, AppRole: appRole, Status: PermissionActive,
 	}}, nil
 }
 
@@ -358,14 +404,18 @@ func (s *Service) invitationGrant(ctx context.Context, c authn.Caller, folderID,
 	return inv, at, nil
 }
 
-// UpdatePermission changes the role of a permission set on this folder.
-func (s *Service) UpdatePermission(ctx context.Context, c authn.Caller, projectID, permissionID, role string) (Permission, error) {
+// UpdatePermission changes the roles of a permission set on this folder; a
+// nil appRole keeps the app role.
+func (s *Service) UpdatePermission(ctx context.Context, c authn.Caller, projectID, permissionID, role string, appRole *string) (Permission, error) {
 	folder, err := s.manageFolder(ctx, c, projectID)
 	if err != nil {
 		return Permission{}, err
 	}
 	if !validFolderRole(role) {
 		return Permission{}, domain.ErrPermissionRole
+	}
+	if !validAppRole(appRole) {
+		return Permission{}, domain.ErrAppRole
 	}
 	kind, rest, ok := parsePermissionID(permissionID)
 	if !ok {
@@ -374,6 +424,9 @@ func (s *Service) UpdatePermission(ctx context.Context, c authn.Caller, projectI
 	if kind == permissionInvitation {
 		if role == domain.RoleManager {
 			return Permission{}, domain.ErrInvitedManager
+		}
+		if appRole != nil && *appRole != "" {
+			return Permission{}, domain.ErrInvitedAppRole
 		}
 		inv, at, err := s.invitationGrant(ctx, c, folder.ID, rest)
 		if err != nil {
@@ -396,21 +449,18 @@ func (s *Service) UpdatePermission(ctx context.Context, c authn.Caller, projectI
 	if _, held := roles[rest]; !held {
 		return Permission{}, domain.ErrPermissionNotFound
 	}
-	rw, err := s.rw()
+	held, err := s.setRoles(ctx, folder.ID, rest, role, appRole)
 	if err != nil {
 		return Permission{}, err
 	}
-	if err := authz.SetFolderRole(ctx, rw, folder.ID, authz.UserSubject(rest), role); err != nil {
-		return Permission{}, err
-	}
-	if err := s.audit(ctx, c, "access.update", "project", folder.ID, map[string]any{"resource_name": folder.Name, "user_id": rest, "role": role}); err != nil {
+	if err := s.audit(ctx, c, "access.update", "project", folder.ID, roleAudit(map[string]any{"resource_name": folder.Name, "user_id": rest}, role, appRole)); err != nil {
 		return Permission{}, err
 	}
 	known, err := s.identities(ctx, []string{rest})
 	if err != nil {
 		return Permission{}, err
 	}
-	return Permission{ID: permissionID, Type: "user", Subject: s.person(known, rest), Role: role, Status: PermissionActive}, nil
+	return Permission{ID: permissionID, Type: "user", Subject: s.person(known, rest), Role: role, AppRole: held, Status: PermissionActive}, nil
 }
 
 func (s *Service) setGrants(ctx context.Context, c authn.Caller, invitationID string, grants []domain.InvitationGrant) error {

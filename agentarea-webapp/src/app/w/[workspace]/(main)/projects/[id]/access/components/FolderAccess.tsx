@@ -3,7 +3,10 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Loader2, Mail, UserMinus, Users } from "lucide-react";
+import type { ProjectMcpInstanceRef } from "@/api/client";
 import EmptyState from "@/components/EmptyState";
+import FormError from "@/components/FormError";
+import Panel from "@/components/Panel";
 import Table, { type Column } from "@/components/Table/Table";
 import { TableRowAction } from "@/components/Table/TableRowAction";
 import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
@@ -15,11 +18,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusIndicator } from "@/components/ui/status-indicator";
+import { Switch } from "@/components/ui/switch";
 import type { FolderPermission } from "@/lib/api";
 import { formatApiError } from "@/lib/api-errors";
 import { deterministicHue } from "@/lib/avatar-hue";
+import { EntityIcon } from "@/lib/entity-icons";
 import {
   removeFolderPermissionAction,
+  shareFolderAppAction,
+  updateFolderAppRoleAction,
   updateFolderPermissionAction,
 } from "../actions";
 import AddPeopleField, { type PersonOption } from "./AddPeopleField";
@@ -27,6 +34,10 @@ import AddPeopleField, { type PersonOption } from "./AddPeopleField";
 export type { PersonOption };
 
 type Role = FolderPermission["role"];
+type AppRole = NonNullable<FolderPermission["app_role"]>;
+
+const APP_CHOICES = ["none", "apps.viewer", "apps.operator"] as const;
+type AppChoice = (typeof APP_CHOICES)[number];
 
 const EDITABLE_ROLES: Role[] = ["viewer", "editor"];
 
@@ -152,6 +163,138 @@ function RoleCell({
   );
 }
 
+function AppsCell({
+  projectId,
+  permission,
+}: {
+  projectId: string;
+  permission: FolderPermission;
+}) {
+  const t = useTranslations("ProjectAccess");
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const change = (choice: AppChoice) => {
+    setError(null);
+    const appRole: AppRole | null = choice === "none" ? null : choice;
+    startTransition(async () => {
+      try {
+        const res = await updateFolderAppRoleAction(
+          projectId,
+          permission.id,
+          permission.role,
+          appRole
+        );
+        if (res.error) setError(res.error);
+      } catch (err) {
+        console.error("Failed to change an app role", err);
+        setError(`${t("updateFailed")}: ${formatApiError(err)}`);
+      }
+    });
+  };
+
+  return (
+    <span className="flex flex-col gap-1">
+      <Select
+        value={permission.app_role ?? "none"}
+        onValueChange={(choice) => change(choice as AppChoice)}
+        disabled={
+          permission.inherited || permission.status === "pending" || pending
+        }
+      >
+        <SelectTrigger
+          className="h-8 w-[140px] text-[13px]"
+          aria-label={t("appsLabel")}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {APP_CHOICES.map((choice) => (
+            <SelectItem key={choice} value={choice} className="text-[13px]">
+              {t(`appRole.${choice}`)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {error && (
+        <span className="form-error max-w-xs" role="alert">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function SharedAppRow({
+  projectId,
+  app,
+}: {
+  projectId: string;
+  app: ProjectMcpInstanceRef;
+}) {
+  const t = useTranslations("ProjectAccess");
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const toggle = (shared: boolean) => {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const res = await shareFolderAppAction(projectId, app.id, shared);
+        if (res.error) setError(res.error);
+      } catch (err) {
+        console.error("Failed to share an app into a folder", err);
+        setError(`${t("shareFailed")}: ${formatApiError(err)}`);
+      }
+    });
+  };
+
+  return (
+    <li className="space-y-2 px-4 py-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
+          <EntityIcon kind="mcp" className="shrink-0 text-muted-foreground" />
+          <span className="truncate">{app.name}</span>
+        </span>
+        <Switch
+          checked={app.shared ?? false}
+          onCheckedChange={toggle}
+          disabled={pending}
+          aria-label={t("shareToggle", { name: app.name })}
+        />
+      </div>
+      {error && <FormError>{error}</FormError>}
+    </li>
+  );
+}
+
+/** The apps linked to the folder, and whether people with an app role here may open each. */
+function SharedApps({
+  projectId,
+  apps,
+}: {
+  projectId: string;
+  apps: ProjectMcpInstanceRef[];
+}) {
+  const t = useTranslations("ProjectAccess");
+  return (
+    <Panel title={t("sharedApps")}>
+      <p className="note px-4 pt-3">{t("sharedAppsHint")}</p>
+      {apps.length === 0 ? (
+        <div className="py-6 text-center text-sm text-muted-foreground">
+          {t("noApps")}
+        </div>
+      ) : (
+        <ul className="divide-y divide-zinc-200 dark:divide-zinc-700">
+          {apps.map((app) => (
+            <SharedAppRow key={app.id} projectId={projectId} app={app} />
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
 function RemoveButton({
   projectId,
   permission,
@@ -205,10 +348,12 @@ export default function FolderAccess({
   projectId,
   permissions,
   people,
+  apps,
 }: {
   projectId: string;
   permissions: FolderPermission[];
   people: PersonOption[];
+  apps: ProjectMcpInstanceRef[];
 }) {
   const t = useTranslations("ProjectAccess");
 
@@ -226,6 +371,15 @@ export default function FolderAccess({
       render: (_, permission) =>
         permission ? (
           <RoleCell projectId={projectId} permission={permission} />
+        ) : null,
+    },
+    {
+      header: t("appsColumn"),
+      accessor: "app_role",
+      headerClassName: "w-[180px]",
+      render: (_, permission) =>
+        permission ? (
+          <AppsCell projectId={projectId} permission={permission} />
         ) : null,
     },
     {
@@ -260,6 +414,7 @@ export default function FolderAccess({
       ) : (
         <Table data={permissions} columns={columns} />
       )}
+      <SharedApps projectId={projectId} apps={apps} />
     </div>
   );
 }

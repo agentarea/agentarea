@@ -28,6 +28,30 @@ func TestDecideToolPolicyDefaultAllows(t *testing.T) {
 	}
 }
 
+func TestDecideToolPolicyReadOnlyCallerCallsOnlyReadOnlyTools(t *testing.T) {
+	approve := &Policy{Approval: &Approval{RequiresHumanApproval: yes()}}
+	for _, tc := range []struct {
+		name   string
+		p      *Policy
+		n      ToolNames
+		action ToolAction
+	}{
+		{"read-only tool", nil, ToolNames{NameAllows: true, CallerReadOnly: true, ToolReadOnly: true}, ToolAllow},
+		{"tool without a hint", nil, ToolNames{NameAllows: true, CallerReadOnly: true}, ToolDeny},
+		{"an allowlist does not lift it", &Policy{Tools: &Tools{Allowed: []string{"*"}}}, ToolNames{NameAllows: true, CallerReadOnly: true}, ToolDeny},
+		{"policy still applies to a read-only tool", approve, ToolNames{NameAllows: true, CallerReadOnly: true, ToolReadOnly: true}, ToolRequireApproval},
+		{"a full caller calls any tool", nil, ToolNames{NameAllows: true}, ToolAllow},
+	} {
+		d := DecideToolPolicy(tc.p, "update_project", tc.n)
+		if d.Action != tc.action {
+			t.Errorf("%s: got %+v, want %s", tc.name, d, tc.action)
+		}
+		if tc.action == ToolDeny && d.Reason != "tool 'update_project' may change data and you have read-only access to this app" {
+			t.Errorf("%s: reason %q", tc.name, d.Reason)
+		}
+	}
+}
+
 func TestDecideToolPolicyDenyBeatsAllowAndApproval(t *testing.T) {
 	p := &Policy{Tools: &Tools{Allowed: []string{"*"}, Denied: []string{"send_*"}}, Approval: &Approval{RequiresHumanApproval: yes()}}
 	d := DecideToolPolicy(p, "send_email", ToolNames{NameAllows: true})

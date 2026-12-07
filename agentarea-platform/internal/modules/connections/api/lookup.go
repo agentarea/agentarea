@@ -15,6 +15,22 @@ type Lookup interface {
 	MCPInstanceNames(ctx context.Context, ws scope.Workspace, ids []string) (map[string]string, error)
 }
 
+// App is an MCP instance as a folder opens it as an app: what the app page
+// renders it from. Tools are the stored tools, as the server advertised them.
+type App struct {
+	ID                 string
+	Name               string
+	Transport          string
+	VerificationStatus string
+	Tools              []any
+}
+
+// Apps reads the MCP instances a folder opens as apps.
+type Apps interface {
+	// App is the instance of ws with id; false when ws has none.
+	App(ctx context.Context, ws scope.Workspace, id string) (App, bool, error)
+}
+
 // Attachable is what attaching a connection to a client reads: whether ws sees
 // an MCP instance or an OpenAPI connection (its own or the platform's), whether
 // the platform manages it, and what OpenAPI connections are called.

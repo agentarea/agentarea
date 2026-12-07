@@ -30,10 +30,16 @@ func (d ToolDecision) Allowed() bool { return d.Action == ToolAllow }
 // canonical names (mcp:<instance>:<tool>, openapi:<connection>:<tool>,
 // agent:<id>), Restricting only narrow. NameAllows is false when the tool's
 // own name was chosen by whoever added its connection.
+//
+// CallerReadOnly and ToolReadOnly are facts, not names: the caller reaches the
+// connection read-only (an apps viewer), and the tool declares it changes
+// nothing (readOnlyHint). A read-only caller may call only a read-only tool.
 type ToolNames struct {
-	Aliases     []string
-	Restricting []string
-	NameAllows  bool
+	Aliases        []string
+	Restricting    []string
+	NameAllows     bool
+	CallerReadOnly bool
+	ToolReadOnly   bool
 }
 
 // DecideToolPolicy is decide_tool_policy, the one runtime decision point:
@@ -77,6 +83,9 @@ func CompileToolRules(p *Policy) *ToolRules {
 
 // Decide is DecideToolPolicy under the compiled policy.
 func (r *ToolRules) Decide(tool string, n ToolNames) ToolDecision {
+	if n.CallerReadOnly && !n.ToolReadOnly {
+		return ToolDecision{ToolDeny, fmt.Sprintf("tool '%s' may change data and you have read-only access to this app", tool)}
+	}
 	var names []string
 	if n.NameAllows {
 		names = append(names, tool)

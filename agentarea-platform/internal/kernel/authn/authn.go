@@ -471,6 +471,9 @@ type Gate interface {
 	// EnterWorkspace is p acting in the workspace reference names by slug or
 	// id, for the MCP surfaces (enter_workspace).
 	EnterWorkspace(ctx context.Context, p Principal, reference string) (Caller, error)
+	// EnterWorkspacePerObject is EnterWorkspace for a door that checks every
+	// object it serves: it also admits a workspace p reaches by folders only.
+	EnterWorkspacePerObject(ctx context.Context, p Principal, reference string) (Caller, error)
 }
 
 // TurnClaims is what a turn's token says: who acts, through which client, on

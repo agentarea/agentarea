@@ -116,6 +116,8 @@ var (
 	ErrPermissionSubject      = &Refusal{Status: 422, Detail: "A permission names a member by id or a person by email"}
 	ErrPermissionRole         = &Refusal{Status: 422, Detail: "A role is viewer, editor or manager"}
 	ErrInvitedManager         = &Refusal{Status: 422, Detail: "Someone not yet in the workspace is invited as viewer or editor"}
+	ErrAppRole                = &Refusal{Status: 422, Detail: "An app role is apps.viewer or apps.operator"}
+	ErrInvitedAppRole         = &Refusal{Status: 422, Detail: "Apps are shared with someone once they are in the workspace"}
 	ErrInvitationIDNotFound   = &Refusal{Status: 404, Detail: "Invitation not found"}
 	ErrInvitationWorkspace    = &Refusal{Status: 404, Detail: "invitation workspace not found"}
 	ErrAPIKeyNotFound         = &Refusal{Status: 404, Detail: "API key not found"}

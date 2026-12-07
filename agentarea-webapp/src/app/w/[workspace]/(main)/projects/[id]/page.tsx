@@ -138,6 +138,7 @@ export default function ProjectOverviewPage() {
       onChanged={fetchProject}
       canWrite={canWrite}
       canAttach={canAttach}
+      folderGuest={access === "selected"}
     />
   );
 }

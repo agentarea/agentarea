@@ -303,7 +303,8 @@ func (s *Service) Link(ctx context.Context, ws scope.Workspace, k domain.LinkKin
 }
 
 // Unlink is remove_*: only the project is resolved; removing a link that
-// does not exist is a no-op.
+// does not exist is a no-op. An MCP instance unlinked is no longer shared
+// into the folder; the share goes first, so a failure leaves less access.
 func (s *Service) Unlink(ctx context.Context, ws scope.Workspace, k domain.LinkKind, project, child uuid.UUID) error {
 	err := s.read(ctx, ws, func(sess db.Session) error {
 		_, err := s.inWorkspace(ctx, sess, project.String(), "Project")
@@ -311,6 +312,11 @@ func (s *Service) Unlink(ctx context.Context, ws scope.Workspace, k domain.LinkK
 	})
 	if err != nil {
 		return err
+	}
+	if k == domain.LinkMCPInstance {
+		if err := authz.UnshareFromFolder(ctx, s.d.Graph, child.String(), project.String()); err != nil {
+			return err
+		}
 	}
 	return s.d.DB.Write(ctx, ws, func(ctx context.Context, sess db.Session) error {
 		return s.d.Store.Unlink(ctx, sess, k, project, child)

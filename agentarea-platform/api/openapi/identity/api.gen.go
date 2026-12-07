@@ -18,6 +18,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for FolderPermissionCreateAppRole.
+const (
+	FolderPermissionCreateAppRoleAppsOperator FolderPermissionCreateAppRole = "apps.operator"
+	FolderPermissionCreateAppRoleAppsViewer   FolderPermissionCreateAppRole = "apps.viewer"
+)
+
+// Valid indicates whether the value is a known member of the FolderPermissionCreateAppRole enum.
+func (e FolderPermissionCreateAppRole) Valid() bool {
+	switch e {
+	case FolderPermissionCreateAppRoleAppsOperator:
+		return true
+	case FolderPermissionCreateAppRoleAppsViewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FolderPermissionCreateRole.
 const (
 	FolderPermissionCreateRoleEditor  FolderPermissionCreateRole = "editor"
@@ -33,6 +51,24 @@ func (e FolderPermissionCreateRole) Valid() bool {
 	case FolderPermissionCreateRoleManager:
 		return true
 	case FolderPermissionCreateRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolderPermissionResponseAppRole.
+const (
+	FolderPermissionResponseAppRoleAppsOperator FolderPermissionResponseAppRole = "apps.operator"
+	FolderPermissionResponseAppRoleAppsViewer   FolderPermissionResponseAppRole = "apps.viewer"
+)
+
+// Valid indicates whether the value is a known member of the FolderPermissionResponseAppRole enum.
+func (e FolderPermissionResponseAppRole) Valid() bool {
+	switch e {
+	case FolderPermissionResponseAppRoleAppsOperator:
+		return true
+	case FolderPermissionResponseAppRoleAppsViewer:
 		return true
 	default:
 		return false
@@ -105,6 +141,24 @@ func (e FolderPermissionSourceType) Valid() bool {
 	case FolderPermissionSourceTypeFolder:
 		return true
 	case FolderPermissionSourceTypeWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolderPermissionUpdateAppRole.
+const (
+	FolderPermissionUpdateAppRoleAppsOperator FolderPermissionUpdateAppRole = "apps.operator"
+	FolderPermissionUpdateAppRoleAppsViewer   FolderPermissionUpdateAppRole = "apps.viewer"
+)
+
+// Valid indicates whether the value is a known member of the FolderPermissionUpdateAppRole enum.
+func (e FolderPermissionUpdateAppRole) Valid() bool {
+	switch e {
+	case FolderPermissionUpdateAppRoleAppsOperator:
+		return true
+	case FolderPermissionUpdateAppRoleAppsViewer:
 		return true
 	default:
 		return false
@@ -453,17 +507,25 @@ type ExternalIdentityResponse struct {
 
 // FolderPermissionCreate defines model for FolderPermissionCreate.
 type FolderPermissionCreate struct {
-	Role FolderPermissionCreateRole `json:"role"`
+	// AppRole Role over the apps shared into the folder; null takes it, absent keeps it. Given to members only.
+	AppRole *FolderPermissionCreateAppRole `json:"app_role"`
+	Role    FolderPermissionCreateRole     `json:"role"`
 
 	// Subject A member by id, or a person by email (an invitation is made when they are not in the workspace).
 	Subject FolderPermissionSubjectInput `json:"subject"`
 }
+
+// FolderPermissionCreateAppRole defines model for FolderPermissionCreate.AppRole.
+type FolderPermissionCreateAppRole string
 
 // FolderPermissionCreateRole defines model for FolderPermissionCreate.Role.
 type FolderPermissionCreateRole string
 
 // FolderPermissionResponse defines model for FolderPermissionResponse.
 type FolderPermissionResponse struct {
+	// AppRole Role over the apps shared into the folder; null for none.
+	AppRole *FolderPermissionResponseAppRole `json:"app_role"`
+
 	// Id u_<user id> for a person in the workspace, i_<invitation id> for one invited.
 	Id string `json:"id"`
 
@@ -475,6 +537,9 @@ type FolderPermissionResponse struct {
 	Subject       FolderPermissionSubject        `json:"subject"`
 	Type          FolderPermissionResponseType   `json:"type"`
 }
+
+// FolderPermissionResponseAppRole defines model for FolderPermissionResponse.AppRole.
+type FolderPermissionResponseAppRole string
 
 // FolderPermissionResponseRole defines model for FolderPermissionResponse.Role.
 type FolderPermissionResponseRole string
@@ -510,8 +575,13 @@ type FolderPermissionSubjectInput struct {
 
 // FolderPermissionUpdate defines model for FolderPermissionUpdate.
 type FolderPermissionUpdate struct {
-	Role FolderPermissionUpdateRole `json:"role"`
+	// AppRole Role over the apps shared into the folder; null takes it, absent keeps it. Given to members only.
+	AppRole *FolderPermissionUpdateAppRole `json:"app_role"`
+	Role    FolderPermissionUpdateRole     `json:"role"`
 }
+
+// FolderPermissionUpdateAppRole defines model for FolderPermissionUpdate.AppRole.
+type FolderPermissionUpdateAppRole string
 
 // FolderPermissionUpdateRole defines model for FolderPermissionUpdate.Role.
 type FolderPermissionUpdateRole string

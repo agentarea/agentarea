@@ -34,6 +34,14 @@ type project
     define can_read: reader or can_read from role_assignment or can_read from parent or admin from workspace
     define can_write: writer or can_write from role_assignment or can_write from parent or admin from workspace
     define can_manage: manager or can_manage from role_assignment or can_manage from parent or admin from workspace
+    # App roles on a folder (ADR-0066): they reach only the connections shared
+    # into it (resource#shared_in). Workspace admins and root readers use
+    # connections through the resource itself, never through these.
+    define apps_viewer: [User, Agent]
+    define apps_operator: [User, Agent]
+    define connections_get: apps_viewer or apps_operator or connections_get from parent
+    define connections_tools_call_read_only: apps_viewer or apps_operator or connections_tools_call_read_only from parent
+    define connections_tools_call: apps_operator or connections_tools_call from parent
 
 type resource
   relations
@@ -65,3 +73,9 @@ type resource
     define personal: [User:*, Agent:*]
     define connection_user: [User, Agent]
     define can_use_connection: connection_user or manager or (can_read but not personal)
+    # Folders a connection is shared into: whoever holds an app role there may
+    # see it and call its tools, read-only tools alone for apps_viewer.
+    define shared_in: [project]
+    define connections_get: can_read or connections_get from shared_in
+    define connections_tools_call_read_only: can_use_connection or connections_tools_call_read_only from shared_in
+    define connections_tools_call: can_use_connection or connections_tools_call from shared_in

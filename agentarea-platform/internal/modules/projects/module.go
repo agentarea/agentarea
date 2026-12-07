@@ -22,6 +22,7 @@ type Deps struct {
 	DB          db.Database
 	Agents      service.Agents
 	Connections service.Connections
+	Apps        service.Apps
 	// Graph holds the folders' tuples: required.
 	Graph service.Graph
 	Log   *slog.Logger
@@ -45,7 +46,7 @@ type Module struct {
 // New constructs the module.
 func New(d Deps) *Module {
 	return &Module{d: d, svc: service.New(service.Deps{
-		DB: d.DB, Store: store.Projects{}, Agents: d.Agents, Connections: d.Connections, Graph: d.Graph, Log: d.Log,
+		DB: d.DB, Store: store.Projects{}, Agents: d.Agents, Connections: d.Connections, Apps: d.Apps, Graph: d.Graph, Log: d.Log,
 		Files: d.Files, APIURL: d.APIURL, Now: d.Now,
 	})}
 }

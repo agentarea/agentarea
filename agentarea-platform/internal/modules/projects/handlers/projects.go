@@ -60,6 +60,12 @@ func MapError(err error) (*httpx.Error, bool) {
 		return httpx.Forbidden("You may view this folder but not change it"), true
 	case errors.As(err, &own):
 		return httpx.NewError(http.StatusServiceUnavailable, "resource_ownership_unavailable", own.Error()), true
+	case errors.Is(err, domain.ErrCannotManageFolder):
+		return httpx.Forbidden("Only a manager of this folder can share apps into it"), true
+	case errors.Is(err, domain.ErrCannotShareApp):
+		return httpx.Forbidden("Only whoever manages this connection can share it, and only whoever added a personal one"), true
+	case errors.Is(err, domain.ErrAppNotLinked):
+		return httpx.HTTPError(http.StatusConflict, "Link this connection to the folder before sharing it"), true
 	}
 	return nil, false
 }
@@ -67,7 +73,11 @@ func MapError(err error) (*httpx.Error, bool) {
 func refs(rs []domain.Ref) []any {
 	out := make([]any, len(rs))
 	for i, r := range rs {
-		out[i] = wirejson.Object{{Key: "id", Value: r.ID}, {Key: "name", Value: r.Name}}
+		o := wirejson.Object{{Key: "id", Value: r.ID}, {Key: "name", Value: r.Name}}
+		if r.App != nil {
+			o = append(o, wirejson.Member{Key: "shared", Value: r.App.Shared}, wirejson.Member{Key: "access", Value: r.App.Access})
+		}
+		out[i] = o
 	}
 	return out
 }
@@ -145,6 +155,15 @@ func (x response) VisitAddAgentToProjectV1ProjectsProjectIdAgentsPostResponse(w 
 func (x response) VisitRemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
+func (x response) VisitShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
+func (x response) VisitUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
+func (x response) VisitGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
 func (x response) VisitPlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPostResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
@@ -204,6 +223,9 @@ func (s *Server) GetProjectV1ProjectsProjectIdGet(ctx context.Context, rq gen.Ge
 	}
 	p, err := s.svc.Get(ctx, c.Workspace, rq.ProjectId)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.svc.WithAppAccess(ctx, c, &p); err != nil {
 		return nil, err
 	}
 	rights, err := s.svc.Rights(ctx, c, []domain.Project{p})
@@ -284,4 +306,43 @@ func (s *Server) AddAgentToProjectV1ProjectsProjectIdAgentsPost(ctx context.Cont
 
 func (s *Server) RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete(ctx context.Context, rq gen.RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteRequestObject) (gen.RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteResponseObject, error) {
 	return s.unlink(ctx, domain.LinkAgent, rq.ProjectId, rq.AgentId)
+}
+
+func (s *Server) share(ctx context.Context, project, instance uuid.UUID, shared bool) (response, error) {
+	c, err := caller(ctx)
+	if err != nil {
+		return response{}, err
+	}
+	if err := s.svc.ShareApp(ctx, c, project, instance, shared); err != nil {
+		return response{}, err
+	}
+	return noContent(), nil
+}
+
+func (s *Server) ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(ctx context.Context, rq gen.ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutRequestObject) (gen.ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponseObject, error) {
+	return s.share(ctx, rq.ProjectId, rq.InstanceId, true)
+}
+
+func (s *Server) UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(ctx context.Context, rq gen.UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteRequestObject) (gen.UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponseObject, error) {
+	return s.share(ctx, rq.ProjectId, rq.InstanceId, false)
+}
+
+// GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet is FolderAppResponse.
+func (s *Server) GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(ctx context.Context, rq gen.GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetRequestObject) (gen.GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponseObject, error) {
+	c, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	app, access, err := s.svc.FolderApp(ctx, c, rq.ProjectId, rq.InstanceId)
+	if err != nil {
+		return nil, err
+	}
+	return response{status: http.StatusOK, body: wirejson.Object{
+		{Key: "id", Value: app.ID},
+		{Key: "name", Value: app.Name},
+		{Key: "transport", Value: app.Transport},
+		{Key: "verification", Value: wirejson.Object{{Key: "status", Value: app.VerificationStatus}}},
+		{Key: "tools", Value: app.Tools},
+		{Key: "access", Value: access},
+	}}, nil
 }
