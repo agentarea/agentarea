@@ -14,6 +14,8 @@ import McpAppFrame from "./McpAppFrame";
 
 type McpAppWorkspaceProps = {
   instanceId: string;
+  /** The folder the app is opened in; its tools are then read through it. */
+  projectId?: string;
   toolName: string;
   title: string;
   resource: McpAppUiResource;
@@ -33,6 +35,7 @@ const NO_ARGUMENTS: Record<string, unknown> = {};
  */
 export default function McpAppWorkspace({
   instanceId,
+  projectId,
   toolName,
   title,
   resource,
@@ -46,7 +49,8 @@ export default function McpAppWorkspace({
       const opened = await openMcpAppLinkAction(
         instanceId,
         link.toolName,
-        link.params
+        link.params,
+        projectId
       ).catch((error: unknown) => ({
         ok: false as const,
         error: error instanceof Error ? error.message : String(error),
@@ -57,7 +61,7 @@ export default function McpAppWorkspace({
           : { state: "failed", toolName: link.toolName, error: opened.error }
       );
     },
-    [instanceId]
+    [instanceId, projectId]
   );
 
   const panelTitle =
@@ -72,6 +76,7 @@ export default function McpAppWorkspace({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <McpAppFrame
           instanceId={instanceId}
+          projectId={projectId}
           toolName={toolName}
           title={title}
           resource={resource}
@@ -116,6 +121,7 @@ export default function McpAppWorkspace({
             <McpAppFrame
               key={panel.key}
               instanceId={instanceId}
+              projectId={projectId}
               toolName={panel.app.toolName}
               title={panel.app.title}
               resource={panel.app.resource}

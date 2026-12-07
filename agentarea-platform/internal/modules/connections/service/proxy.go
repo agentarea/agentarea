@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpserver"
@@ -19,8 +20,9 @@ import (
 func errProxyNotFound() error { return &domain.NotFound{Msg: "MCP instance not found"} }
 
 // LocateConnection is bind_mcp_instance_workspace: the workspace of the MCP
-// instance (first) or API connection the proxy URL names, which p must reach.
-// A malformed, unknown or foreign id is "MCP instance not found".
+// instance (first) or API connection the proxy URL names, which p must reach,
+// by its root or by folders (ProxyAccess then decides per connection). A
+// malformed, unknown or foreign id is "MCP instance not found".
 func (s *Service) LocateConnection(ctx context.Context, p authn.Principal, raw string) (uuid.UUID, string, error) {
 	id, err := uuid.Parse(raw)
 	if err != nil {
@@ -35,10 +37,40 @@ func (s *Service) LocateConnection(ctx context.Context, p authn.Principal, raw s
 	if err != nil {
 		return uuid.Nil, "", err
 	}
-	if len(owners) == 0 || !slices.Contains(p.AccessibleWorkspaces, owners[0].WorkspaceID) {
+	if len(owners) == 0 {
 		return uuid.Nil, "", errProxyNotFound()
 	}
-	return id, owners[0].WorkspaceID, nil
+	ws := owners[0].WorkspaceID
+	if !slices.Contains(p.AccessibleWorkspaces, ws) && !slices.Contains(p.FolderWorkspaces, ws) {
+		return uuid.Nil, "", errProxyNotFound()
+	}
+	return id, ws, nil
+}
+
+// ProxyAccess is how c may call through the connection, in one round trip:
+// every tool (connections_tools_call), or only the read-only ones
+// (readOnly); neither is "MCP instance not found". A folder guest reaches a
+// connection only once it is shared into a folder where they hold an app role.
+func (s *Service) ProxyAccess(ctx context.Context, c authn.Caller, id uuid.UUID) (readOnly bool, err error) {
+	bc, ok := s.d.Graph.(authz.BatchChecker)
+	if !ok {
+		return false, errNoGraphBatch
+	}
+	subject := c.GraphSubject()
+	answers, err := bc.BatchCheck(ctx, []authz.CheckItem{
+		{Subject: subject, Relation: authz.ConnectionsToolsCall, ObjectType: authz.TypeResource, ObjectID: id.String()},
+		{Subject: subject, Relation: authz.ConnectionsToolsCallReadOnly, ObjectType: authz.TypeResource, ObjectID: id.String()},
+	})
+	if err != nil {
+		return false, err
+	}
+	switch {
+	case answers[0]:
+		return false, nil
+	case answers[1]:
+		return true, nil
+	}
+	return false, errProxyNotFound()
 }
 
 // ProxyTarget is the MCP instance the proxy serves; isOpenAPI when the id
@@ -145,11 +177,27 @@ func toolCalls(payload any) []string {
 	return names
 }
 
+// readOnlyTools are the names of the instance's stored tools that declare
+// they change nothing; a tool without the hint is taken to change data.
+func readOnlyTools(inst domain.Instance) map[string]bool {
+	out := map[string]bool{}
+	for _, t := range domain.ToolMaps(inst.AvailableTools()) {
+		if name, _ := t["name"].(string); name != "" && domain.ToolSafetyHint(t) == "read-only" {
+			out[name] = true
+		}
+	}
+	return out
+}
+
 // JudgeProxyRequest is _authorize_mcp_tool_calls: the routing headers held
 // to the body, events subscriptions refused, and every tools/call (and
 // events/list, events/poll) judged by c's workspace+user policy under
-// mcp:<instance>:<tool>. A body that is not JSON passes unjudged.
-func (s *Service) JudgeProxyRequest(ctx context.Context, c authn.Caller, instanceID string, body []byte, h http.Header) error {
+// mcp:<instance>:<tool>. A readOnly caller (ProxyAccess) is refused every
+// tool the instance does not list as read-only; the events reads and the
+// methods that call no tool (initialize, tools/list, resources/read) pass. A
+// body that is not JSON passes unjudged.
+func (s *Service) JudgeProxyRequest(ctx context.Context, c authn.Caller, inst domain.Instance, readOnly bool, body []byte, h http.Header) error {
+	instanceID := inst.ID
 	payload, ok := decodeJSON(body)
 	if !ok {
 		return nil
@@ -157,17 +205,24 @@ func (s *Service) JudgeProxyRequest(ctx context.Context, c authn.Caller, instanc
 	if err := headerConsistency(payload, h); err != nil {
 		return err
 	}
-	var judged []string
 	for _, m := range messages(payload) {
 		method, _ := m["method"].(string)
 		if refusedEventMethod(method) {
 			return &ProxyRefusal{Status: http.StatusForbidden, Detail: method + " is refused through the proxy: only a stream's MCP Events source subscribes to an MCP server's events"}
 		}
 	}
-	judged = append(judged, toolCalls(payload)...)
+	type call struct {
+		name     string
+		readOnly bool
+	}
+	reads := readOnlyTools(inst)
+	var judged []call
+	for _, tool := range toolCalls(payload) {
+		judged = append(judged, call{tool, reads[tool]})
+	}
 	for _, m := range messages(payload) {
 		if method, _ := m["method"].(string); governedEventMethod(method) {
-			judged = append(judged, method)
+			judged = append(judged, call{method, true})
 		}
 	}
 	if len(judged) == 0 {
@@ -178,8 +233,11 @@ func (s *Service) JudgeProxyRequest(ctx context.Context, c authn.Caller, instanc
 		return err
 	}
 	pdp := governanceapi.CompileToolRules(&policy)
-	for _, tool := range judged {
-		d := pdp.Decide(toolname.MCPToolTarget(instanceID, tool), governanceapi.ToolNames{Restricting: []string{tool}, NameAllows: true})
+	for _, j := range judged {
+		tool := j.name
+		d := pdp.Decide(toolname.MCPToolTarget(instanceID, tool), governanceapi.ToolNames{
+			Restricting: []string{tool}, NameAllows: true, CallerReadOnly: readOnly, ToolReadOnly: j.readOnly,
+		})
 		if !d.Allowed() {
 			return &ProxyRefusal{Status: http.StatusForbidden, Detail: "Tool call denied: " + tool + ": " + d.Reason}
 		}

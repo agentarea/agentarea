@@ -28,6 +28,9 @@ func perObjectRoutes() []string {
 		http.MethodPost + " " + p + "/{project_id}/permissions",
 		http.MethodPatch + " " + p + "/{project_id}/permissions/{permission_id}",
 		http.MethodDelete + " " + p + "/{project_id}/permissions/{permission_id}",
+		http.MethodPut + " " + p + "/{project_id}/shares/mcp-instances/{instance_id}",
+		http.MethodDelete + " " + p + "/{project_id}/shares/mcp-instances/{instance_id}",
+		http.MethodGet + " " + p + "/{project_id}/apps/{instance_id}",
 	}
 }
 

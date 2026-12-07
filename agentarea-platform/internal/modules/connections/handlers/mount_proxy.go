@@ -18,6 +18,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpserver"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
+	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 )
 
 // proxyDropsResponseHeader is a response header a proxy never relays: the
@@ -75,7 +76,7 @@ func (p *instanceProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.g.errs.Write(w, r, err)
 		return
 	}
-	c, err := p.g.e.Gate.EnterWorkspace(ctx, prin, wsID)
+	c, err := p.g.e.Gate.EnterWorkspacePerObject(ctx, prin, wsID)
 	if err != nil {
 		var unreachable *scope.UnreachableError
 		if errors.As(err, &unreachable) {
@@ -87,7 +88,8 @@ func (p *instanceProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx = authn.WithCaller(ctx, c)
 	r = r.WithContext(ctx)
-	if err := svc.Require(ctx, c, "use_connection", "mcp_instance", id.String()); err != nil {
+	readOnly, err := svc.ProxyAccess(ctx, c, id)
+	if err != nil {
 		p.g.errs.Write(w, r, err)
 		return
 	}
@@ -97,7 +99,7 @@ func (p *instanceProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isOpenAPI {
-		p.connection(c, id).ServeHTTP(w, r)
+		p.connection(c, id, readOnly).ServeHTTP(w, r)
 		return
 	}
 	var body []byte
@@ -122,7 +124,7 @@ func (p *instanceProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost {
-		if err := svc.JudgeProxyRequest(ctx, c, inst.ID, body, r.Header); err != nil {
+		if err := svc.JudgeProxyRequest(ctx, c, inst, readOnly, body, r.Header); err != nil {
 			var refusal *service.ProxyRefusal
 			if errors.As(err, &refusal) && refusal.Body != nil {
 				proxyWriteJSON(w, refusal.Status, refusal.Body)
@@ -226,21 +228,25 @@ func proxyWriteJSON(w http.ResponseWriter, status int, v any) {
 
 // connection serves an API connection as an MCP server (connection_mcp.py),
 // as the caller the proxy already admitted.
-func (p *instanceProxy) connection(c authn.Caller, id uuid.UUID) http.Handler {
+func (p *instanceProxy) connection(c authn.Caller, id uuid.UUID, readOnly bool) http.Handler {
 	svc := p.g.s.svc
 	return &mcpserver.Endpoint{
 		Info: mcpserver.Identity(svc.APIURL(), "AgentArea API connection", "The operations of one API connection, as tools."),
 		Log:  svc.Log(),
 		Backend: func(*http.Request) (mcpserver.Backend, error) {
-			return proxyConnectionBackend{svc: svc, c: c, id: id.String()}, nil
+			return proxyConnectionBackend{svc: svc, c: c, id: id.String(), readOnly: readOnly}, nil
 		},
 	}
 }
 
+// proxyConnectionBackend calls an API connection's operations. A read-only
+// caller calls none of them: an operation declares nothing about whether it
+// changes data.
 type proxyConnectionBackend struct {
-	svc *service.Service
-	c   authn.Caller
-	id  string
+	svc      *service.Service
+	c        authn.Caller
+	id       string
+	readOnly bool
 }
 
 func (b proxyConnectionBackend) ListTools(ctx context.Context) ([]mcpserver.Tool, error) {
@@ -260,6 +266,9 @@ func (b proxyConnectionBackend) ListTools(ctx context.Context) ([]mcpserver.Tool
 }
 
 func (b proxyConnectionBackend) CallTool(ctx context.Context, name string, args json.RawMessage) (any, error) {
+	if d := governanceapi.DecideToolPolicy(nil, name, governanceapi.ToolNames{CallerReadOnly: b.readOnly}); !d.Allowed() {
+		return mcpserve.Result{Content: []mcpserve.Content{{Type: "text", Text: "Tool call denied: " + name + ": " + d.Reason}}, IsError: true}, nil
+	}
 	res, err := b.svc.CallConnectionTool(ctx, b.c, b.id, name, args)
 	if err != nil {
 		return nil, err

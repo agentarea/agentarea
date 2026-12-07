@@ -72,6 +72,7 @@ export const PAGE_ROUTES = [
   "/projects",
   "/projects/*",
   "/projects/*/access",
+  "/projects/*/apps/*",
   "/projects/*/files",
   "/projects/*/settings",
   "/projects/create",

@@ -7396,6 +7396,18 @@ export type ProjectMcpInstanceRef = {
      * Name
      */
     name: string;
+    /**
+     * Shared
+     *
+     * Shared into this folder: whoever holds an app role here may open it. Set on GET of one project.
+     */
+    shared?: boolean;
+    /**
+     * Access
+     *
+     * What the caller may do with it: none, read-only tools, or every tool. Set on GET of one project.
+     */
+    access?: 'none' | 'read_only' | 'full';
 };
 /**
  * ProjectResponse
@@ -12616,6 +12628,12 @@ export type FolderPermissionResponse = {
      * Type
      */
     type: 'user';
+    /**
+     * App Role
+     *
+     * Role over the apps shared into the folder; null for none.
+     */
+    app_role: 'apps.viewer' | 'apps.operator' | null;
 };
 /**
  * FolderPermissionSubjectInput
@@ -12641,6 +12659,12 @@ export type FolderPermissionCreate = {
      */
     role: 'viewer' | 'editor' | 'manager';
     subject: FolderPermissionSubjectInput;
+    /**
+     * App Role
+     *
+     * Role over the apps shared into the folder; null takes it, absent keeps it. Given to members only.
+     */
+    app_role?: 'apps.viewer' | 'apps.operator' | null;
 };
 /**
  * FolderPermissionUpdate
@@ -12650,6 +12674,51 @@ export type FolderPermissionUpdate = {
      * Role
      */
     role: 'viewer' | 'editor' | 'manager';
+    /**
+     * App Role
+     *
+     * Role over the apps shared into the folder; null takes it, absent keeps it. Given to members only.
+     */
+    app_role?: 'apps.viewer' | 'apps.operator' | null;
+};
+/**
+ * FolderAppVerification
+ */
+export type FolderAppVerification = {
+    /**
+     * Status
+     */
+    status: string;
+};
+/**
+ * FolderAppResponse
+ *
+ * An MCP instance linked to a folder, as its app page renders it.
+ */
+export type FolderAppResponse = {
+    /**
+     * Access
+     */
+    access: 'none' | 'read_only' | 'full';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Tools
+     */
+    tools: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Transport
+     */
+    transport: string;
+    verification: FolderAppVerification;
 };
 export type HydraJwksProxyWellKnownJwksJsonGetData = {
     body?: never;
@@ -18364,6 +18433,117 @@ export type RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstan
     204: void;
 };
 export type RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponse = RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponses[keyof RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponses];
+export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Instance Id
+         */
+        instance_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}';
+};
+export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors = {
+    /**
+     * The caller does not manage the folder, or may not share the connection
+     */
+    403: unknown;
+    /**
+     * Folder or MCP instance not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteError = UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors[keyof UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors];
+export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse = UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses[keyof UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses];
+export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Instance Id
+         */
+        instance_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}';
+};
+export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors = {
+    /**
+     * The caller does not manage the folder, or may not share the connection
+     */
+    403: unknown;
+    /**
+     * Folder or MCP instance not found
+     */
+    404: unknown;
+    /**
+     * The MCP instance is not linked to the folder
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutError = ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors[keyof ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors];
+export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse = ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses[keyof ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses];
+export type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Instance Id
+         */
+        instance_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id}';
+};
+export type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors = {
+    /**
+     * Folder or app not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetError = GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors[keyof GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors];
+export type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: FolderAppResponse;
+};
+export type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse = GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses[keyof GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses];
 export type AddSkillToProjectV1ProjectsProjectIdSkillsPostData = {
     body: AssociationBody;
     path: {

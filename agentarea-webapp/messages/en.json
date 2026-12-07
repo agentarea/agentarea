@@ -3918,7 +3918,10 @@
     "toolError": "The app tool call failed.",
     "iframeTitle": "MCP App",
     "closePanel": "Close panel",
-    "openAppError": "Could not open this app."
+    "openAppError": "Could not open this app.",
+    "readOnlyNotice": "Read-only: the app can only call tools that change nothing.",
+    "folderAppEmptyTitle": "No app to open",
+    "folderAppEmptyDescription": "This connection has no interactive app, or it has not been verified yet."
   },
   "AdminOnly": {
     "membersLink": "See who administers this workspace",
@@ -4203,7 +4206,21 @@
       "viewer": "Can view",
       "editor": "Can edit",
       "manager": "Manager"
-    }
+    },
+    "appsColumn": "Apps",
+    "appsLabel": "Access to the apps shared into this folder",
+    "appRole": {
+      "none": "No access",
+      "apps": {
+        "viewer": "Read-only",
+        "operator": "Full"
+      }
+    },
+    "sharedApps": "Shared in this folder",
+    "sharedAppsHint": "People with an app role on this folder may open the apps shared here. Read-only lets them call only the tools that change nothing.",
+    "noApps": "Link a connection to this folder to share it here.",
+    "shareToggle": "Share {name} in this folder",
+    "shareFailed": "Could not change the share."
   },
   "ProjectSettingsPage": {
     "deleteTitle": "Delete project"
@@ -4567,7 +4584,8 @@
     "connectionsSheetDescription": "Add MCP connections to this project",
     "availableConnections": "Active MCP connections",
     "noConnections": "No connections in this project yet.",
-    "noAvailableConnections": "No MCP connections yet. Create one under Connections first."
+    "noAvailableConnections": "No MCP connections yet. Create one under Connections first.",
+    "readOnly": "Read-only"
   },
   "Approvals": {
     "cardLabel": "Pending approval",

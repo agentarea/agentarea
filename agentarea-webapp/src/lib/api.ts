@@ -1974,6 +1974,33 @@ export const revokeFolderPermission = async (
   return withStatus(result);
 };
 
+export const shareAppIntoFolder = async (
+  projectId: string,
+  instanceId: string,
+  shared: boolean
+) => {
+  const options = {
+    client: serverClient,
+    path: { project_id: projectId, instance_id: instanceId },
+  };
+  const result = shared
+    ? await sdk.shareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(
+        options
+      )
+    : await sdk.unshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(
+        options
+      );
+  return withStatus(result);
+};
+
+export const getFolderApp = async (projectId: string, instanceId: string) => {
+  const result = await sdk.getProjectAppV1ProjectsProjectIdAppsInstanceIdGet({
+    client: serverClient,
+    path: { project_id: projectId, instance_id: instanceId },
+  });
+  return withStatus(result);
+};
+
 export const createProject = async (project: ProjectCreate) => {
   const { data, error } = await sdk.createProjectV1ProjectsPost({
     client: serverClient,

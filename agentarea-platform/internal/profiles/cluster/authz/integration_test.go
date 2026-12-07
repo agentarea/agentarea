@@ -553,7 +553,7 @@ func TestFolderRolesAreExactlyTheirTuples(t *testing.T) {
 		t.Fatal("a role that is none of the three was written")
 	}
 	roles, err := kauthz.FolderRoles(ctx, c, "p1")
-	if err != nil || roles["User:guest"] != kauthz.FolderViewer || roles["User:creator"] != kauthz.FolderManager || len(roles) != 2 {
+	if err != nil || roles["User:guest"].Folder != kauthz.FolderViewer || roles["User:creator"].Folder != kauthz.FolderManager || len(roles) != 2 {
 		t.Fatalf("roles %v %v", roles, err)
 	}
 	for range 2 {
@@ -590,4 +590,74 @@ func TestFolderRolesAreExactlyTheirTuples(t *testing.T) {
 	if got := relations("p1", "User:creator"); len(got) != 3 {
 		t.Errorf("the creator lost tuples: %v", got)
 	}
+}
+
+// A connection shared into a folder reaches those holding an app role there,
+// through sub-folders too; nothing else does. This is the deployed engine's
+// answer to "from shared_in", which model.fga.yaml answers only in the CLI.
+func TestAppsSharedIntoAFolder(t *testing.T) {
+	ctx := context.Background()
+	c, _ := openGraph(t)
+	if err := kauthz.SeedWorkspace(ctx, c, "w1", "owner"); err != nil {
+		t.Fatal(err)
+	}
+	if err := kauthz.GrantWorkspaceMembership(ctx, c, "w1", "member"); err != nil {
+		t.Fatal(err)
+	}
+	if err := kauthz.SeedProject(ctx, c, "f1", "w1", nil, "User:creator"); err != nil {
+		t.Fatal(err)
+	}
+	f1 := "f1"
+	if err := kauthz.SeedProject(ctx, c, "s1", "w1", &f1, "User:creator"); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"board", "other", "mine"} {
+		if err := kauthz.GrantResourceOwner(ctx, c, id, "w1", "User:creator", kauthz.OwnerRelations()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := kauthz.MakePersonal(ctx, c, "mine"); err != nil {
+		t.Fatal(err)
+	}
+	grants := map[string]kauthz.FolderGrant{
+		"User:viewer":   {Folder: kauthz.FolderViewer, Apps: kauthz.AppsViewer},
+		"User:operator": {Folder: kauthz.FolderViewer, Apps: kauthz.AppsOperator},
+		"User:plain":    {Folder: kauthz.FolderEditor},
+	}
+	for subject, g := range grants {
+		if err := kauthz.SetFolderGrant(ctx, c, "f1", subject, g); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := kauthz.ShareIntoFolder(ctx, c, "board", "s1"); err != nil {
+		t.Fatal(err)
+	}
+	ro, call := kauthz.ConnectionsToolsCallReadOnly, kauthz.ConnectionsToolsCall
+	assertChecks(t, c, []expect{
+		{"User:viewer", kauthz.ConnectionsGet, "resource:board", true},
+		{"User:viewer", ro, "resource:board", true},
+		{"User:viewer", call, "resource:board", false},
+		{"User:operator", call, "resource:board", true},
+		{"User:plain", ro, "resource:board", false},
+		{"User:operator", ro, "resource:other", false},
+		{"User:operator", ro, "resource:mine", false},
+		{"User:member", call, "resource:board", true},
+		{"User:member", call, "resource:other", true},
+		{"User:member", call, "resource:mine", false},
+		{"User:creator", call, "resource:mine", true},
+	})
+	if err := kauthz.ShareIntoFolder(ctx, c, "mine", "f1"); err != nil {
+		t.Fatal(err)
+	}
+	assertChecks(t, c, []expect{
+		{"User:operator", call, "resource:mine", true},
+		{"User:member", call, "resource:mine", false},
+	})
+	if err := kauthz.RevokeProject(ctx, c, "w1", "s1"); err != nil {
+		t.Fatal(err)
+	}
+	assertChecks(t, c, []expect{
+		{"User:operator", call, "resource:board", false},
+		{"User:member", call, "resource:board", true},
+	})
 }

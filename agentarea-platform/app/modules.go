@@ -225,7 +225,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		return sd
 	}())
 	m.projects = projects.New(projects.Deps{
-		DB: d.DB, Agents: m.agents.Lookup(), Connections: m.connections.Lookup(), Graph: d.Graph, Log: d.Log,
+		DB: d.DB, Agents: m.agents.Lookup(), Connections: m.connections.Lookup(), Apps: m.connections.Apps(), Graph: d.Graph, Log: d.Log,
 		Files: m.sandbox.Files(), APIURL: d.APIURL, Workspace: e.Workspace,
 	})
 	m.catalog = catalog.New(catalogDeps(e, d, m))

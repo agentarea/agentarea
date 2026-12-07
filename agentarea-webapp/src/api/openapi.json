@@ -13413,6 +13413,21 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "shared": {
+            "description": "Shared into this folder: whoever holds an app role here may open it. Set on GET of one project.",
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "access": {
+            "description": "What the caller may do with it: none, read-only tools, or every tool. Set on GET of one project.",
+            "enum": [
+              "none",
+              "read_only",
+              "full"
+            ],
+            "title": "Access",
+            "type": "string"
           }
         },
         "required": [
@@ -22908,6 +22923,22 @@
             "const": "user",
             "title": "Type",
             "type": "string"
+          },
+          "app_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "apps.viewer",
+                  "apps.operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Role over the apps shared into the folder; null for none.",
+            "title": "App Role"
           }
         },
         "required": [
@@ -22915,6 +22946,7 @@
           "type",
           "subject",
           "role",
+          "app_role",
           "inherited",
           "inherited_from",
           "status"
@@ -22968,6 +23000,22 @@
           },
           "subject": {
             "$ref": "#/components/schemas/FolderPermissionSubjectInput"
+          },
+          "app_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "apps.viewer",
+                  "apps.operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Role over the apps shared into the folder; null takes it, absent keeps it. Given to members only.",
+            "title": "App Role"
           }
         },
         "required": [
@@ -22987,12 +23035,89 @@
             ],
             "title": "Role",
             "type": "string"
+          },
+          "app_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "apps.viewer",
+                  "apps.operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Role over the apps shared into the folder; null takes it, absent keeps it. Given to members only.",
+            "title": "App Role"
           }
         },
         "required": [
           "role"
         ],
         "title": "FolderPermissionUpdate",
+        "type": "object"
+      },
+      "FolderAppVerification": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "FolderAppVerification",
+        "type": "object"
+      },
+      "FolderAppResponse": {
+        "description": "An MCP instance linked to a folder, as its app page renders it.",
+        "properties": {
+          "access": {
+            "enum": [
+              "none",
+              "read_only",
+              "full"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "transport": {
+            "title": "Transport",
+            "type": "string"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/FolderAppVerification"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "transport",
+          "verification",
+          "tools",
+          "access"
+        ],
+        "title": "FolderAppResponse",
         "type": "object"
       }
     },
@@ -37928,6 +38053,230 @@
           }
         ],
         "summary": "Remove Mcp Instance From Project",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}": {
+      "put": {
+        "description": "Share an MCP instance linked to the folder into it: whoever holds an app role on the folder may open it. Needs manage on the folder and on the instance; a personal connection only by whoever added it.",
+        "operationId": "share_mcp_instance_into_project_v1_projects__project_id__shares_mcp_instances__instance_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller does not manage the folder, or may not share the connection"
+          },
+          "404": {
+            "description": "Folder or MCP instance not found"
+          },
+          "409": {
+            "description": "The MCP instance is not linked to the folder"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Share Mcp Instance Into Project",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      },
+      "delete": {
+        "description": "Take back the share of an MCP instance into the folder. Needs what sharing it needs.",
+        "operationId": "unshare_mcp_instance_from_project_v1_projects__project_id__shares_mcp_instances__instance_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller does not manage the folder, or may not share the connection"
+          },
+          "404": {
+            "description": "Folder or MCP instance not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unshare Mcp Instance From Project",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id}": {
+      "get": {
+        "description": "An MCP instance linked to the folder, as its app page renders it, with what the caller may do with it. Needs read on the folder and connections.get on the instance, which a folder guest holds through an app role once it is shared into a folder.",
+        "operationId": "get_project_app_v1_projects__project_id__apps__instance_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderAppResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Folder or app not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Project App",
         "tags": [
           "v1",
           "protected",

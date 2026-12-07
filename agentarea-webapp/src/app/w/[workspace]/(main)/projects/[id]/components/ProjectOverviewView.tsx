@@ -59,6 +59,7 @@ export default function ProjectOverviewView({
   onChanged,
   canWrite,
   canAttach,
+  folderGuest,
 }: {
   project: ProjectResponse;
   allAgents: AgentResponse[];
@@ -74,10 +75,15 @@ export default function ProjectOverviewView({
   canWrite: boolean;
   /** Attaching needs the workspace's agents, skills and connections. */
   canAttach: boolean;
+  /** Reaches the workspace by folders only: opens connections as this folder's apps. */
+  folderGuest: boolean;
 }) {
   const t = useTranslations("ProjectOverviewPage");
   const tCommon = useTranslations("Common");
   const projectId = project.id;
+  const appAccess = new Map(
+    (project.mcp_instances ?? []).map((ref) => [ref.id, ref.access ?? "none"])
+  );
 
   return (
     // The hero stays put; only the body below it scrolls, as on the agent page.
@@ -237,7 +243,25 @@ export default function ProjectOverviewView({
                   className="h-6 w-6 shrink-0 rounded-[7px]"
                 />
               )}
-              itemHref={(instance) => `/connections/${instance.id}`}
+              itemHref={(instance) => {
+                if (!folderGuest) return `/connections/${instance.id}`;
+                return appAccess.get(instance.id) === "none"
+                  ? undefined
+                  : `/projects/${projectId}/apps/${instance.id}`;
+              }}
+              renderSub={(instance) =>
+                appAccess.get(instance.id) === "read_only" ? (
+                  <Badge
+                    size="sm"
+                    variant="outline"
+                    className="h-5 border-transparent bg-secondary/50 px-1.5 font-normal text-muted-foreground"
+                  >
+                    {t("readOnly")}
+                  </Badge>
+                ) : (
+                  instance.description
+                )
+              }
             />
           </div>
         </div>
