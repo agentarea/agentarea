@@ -24,3 +24,14 @@ func TestToolSourceTakesOnlyAReadOnlyToolWithValidArguments(t *testing.T) {
 		t.Errorf("missing chat_id: err = %v", err)
 	}
 }
+
+func TestToolSourceTakesOnlyAKnownIDOrder(t *testing.T) {
+	for _, ok := range []string{"", "increasing"} {
+		if err := checkIDOrder(ok); err != nil {
+			t.Errorf("%q refused: %v", ok, err)
+		}
+	}
+	if err := checkIDOrder("random"); err == nil || !strings.Contains(err.Error(), "increasing") {
+		t.Errorf("random: err = %v", err)
+	}
+}

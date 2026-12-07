@@ -7,8 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
+	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 )
 
 // MCPToolCall is one tools/call a poller makes as the member who added the source.
@@ -47,6 +51,11 @@ type MCPToolConfig struct {
 	Items string
 	// ID is the field of an item that identifies it.
 	ID string
+	// IDOrder is domain.MCPToolIDsIncrease when a newer item always has a larger integer id (a chat's message
+	// ids): the cursor is then the largest id seen, so an item that slides into the answer
+	// because a newer one was deleted is not taken for new. "" compares with the ids the last
+	// answer held, as a feed does.
+	IDOrder string
 }
 
 // ReadMCPToolConfig reads the tool, its arguments (a JSON object), the items path and the id
@@ -69,7 +78,11 @@ func ReadMCPToolConfig(config map[string]any) (MCPToolConfig, error) {
 	if id == "" {
 		id = "id"
 	}
-	return MCPToolConfig{Tool: tool, Arguments: arguments, Items: items, ID: id}, nil
+	order, _ := config["id_order"].(string)
+	if order != "" && order != domain.MCPToolIDsIncrease {
+		return MCPToolConfig{}, fmt.Errorf("the source's id_order is %q; it is %q or empty", order, domain.MCPToolIDsIncrease)
+	}
+	return MCPToolConfig{Tool: tool, Arguments: arguments, Items: items, ID: id, IDOrder: order}, nil
 }
 
 // Fetch calls the tool once and returns the items not seen before, oldest first.
@@ -95,7 +108,86 @@ func (t *MCPToolTransport) Fetch(ctx context.Context, f Fetch) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	if cfg.IDOrder == domain.MCPToolIDsIncrease {
+		return newerItems(items, f.Values.Cursor)
+	}
 	return NewFeedItems(items, f.Values.Cursor)
+}
+
+// newerItems are the items whose id is larger than the cursor's, oldest first; the cursor
+// becomes the largest id seen. The first poll only records it. A cursor a feed-ordered poll
+// left (a list of ids) counts as its largest id.
+func newerItems(items []map[string]any, cursor string) (Result, error) {
+	ids := make([]*big.Int, len(items))
+	var top *big.Int
+	for i, item := range items {
+		raw, _ := item["id"].(string)
+		n, ok := new(big.Int).SetString(raw, 10)
+		if !ok {
+			return Result{}, fmt.Errorf("item %d has id %q; increasing ids are integers", i, raw)
+		}
+		ids[i] = n
+		if top == nil || n.Cmp(top) > 0 {
+			top = n
+		}
+	}
+	after, err := cursorTop(cursor)
+	if err != nil {
+		return Result{}, err
+	}
+	if after == nil {
+		if top == nil {
+			return Result{}, nil
+		}
+		return Result{Cursor: top.String()}, nil
+	}
+	order := make([]int, 0, len(items))
+	for i := range items {
+		if ids[i].Cmp(after) > 0 {
+			order = append(order, i)
+		}
+	}
+	sort.Slice(order, func(a, b int) bool { return ids[order[a]].Cmp(ids[order[b]]) < 0 })
+	fresh := make([]any, len(order))
+	for k, i := range order {
+		fresh[k] = items[i]
+	}
+	result := Result{Items: fresh, Cursor: after.String()}
+	if top != nil && top.Cmp(after) > 0 {
+		result.Cursor = top.String()
+	}
+	if len(fresh) > 0 && len(fresh) == len(items) {
+		result.Gap = fmt.Sprintf("all %d items of the answer are newer than %s; items published in between may be missing", len(items), after)
+	}
+	return result, nil
+}
+
+// cursorTop is the largest id a cursor holds, nil for none.
+func cursorTop(cursor string) (*big.Int, error) {
+	if cursor == "" {
+		return nil, nil
+	}
+	if !strings.HasPrefix(cursor, "[") {
+		n, ok := new(big.Int).SetString(cursor, 10)
+		if !ok {
+			return nil, fmt.Errorf("cursor %q is not an id", cursor)
+		}
+		return n, nil
+	}
+	var seen []string
+	if err := json.Unmarshal([]byte(cursor), &seen); err != nil {
+		return nil, fmt.Errorf("feed cursor is not a list of ids: %w", err)
+	}
+	var top *big.Int
+	for _, s := range seen {
+		if n, ok := new(big.Int).SetString(s, 10); ok && (top == nil || n.Cmp(top) > 0) {
+			top = n
+		}
+	}
+	if top == nil {
+		return nil, fmt.Errorf("feed cursor %s holds no integer id", cursor)
+	}
+	return top, nil
 }
 
 // ToolItems reads the answer's items as events: {key, id, item}. The key joins the tool, its

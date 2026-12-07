@@ -119,3 +119,59 @@ func TestMCPToolFailedCallIsAnError(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func increasingFetch(cursor string) Fetch {
+	f := toolFetch(cursor)
+	f.Values.Config["id_order"] = "increasing"
+	return f
+}
+
+func TestMCPToolWithIncreasingIdsYieldsOnlyLargerIdsOldestFirst(t *testing.T) {
+	tools := &toolAnswers{answers: []MCPToolAnswer{history(580, 579), history(582, 581, 580, 579)}}
+	tr := &MCPToolTransport{caller: tools}
+	first, err := tr.Fetch(context.Background(), increasingFetch(""))
+	if err != nil || len(first.Items) != 0 || first.Cursor != "580" {
+		t.Fatalf("first poll = %+v, %v; want no items and cursor 580", first, err)
+	}
+	second, err := tr.Fetch(context.Background(), increasingFetch(first.Cursor))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := keys(t, second); len(got) != 2 || !strings.HasSuffix(got[0], ":581") || !strings.HasSuffix(got[1], ":582") {
+		t.Fatalf("keys = %v; want 581 then 582", got)
+	}
+	if second.Cursor != "582" || second.Gap != "" {
+		t.Fatalf("cursor %q, gap %q", second.Cursor, second.Gap)
+	}
+}
+
+func TestMCPToolWithIncreasingIdsDoesNotTakeAnOldPostForNewWhenOneIsDeleted(t *testing.T) {
+	// 581 was deleted, so the last 4 now reach back to 577, which the poll before never saw.
+	tr := &MCPToolTransport{caller: &toolAnswers{answers: []MCPToolAnswer{history(582, 580, 579, 577)}}}
+	r, err := tr.Fetch(context.Background(), increasingFetch("582"))
+	if err != nil || len(r.Items) != 0 || r.Cursor != "582" {
+		t.Fatalf("poll = %+v, %v; want nothing new", r, err)
+	}
+}
+
+func TestMCPToolWithIncreasingIdsReportsAGapWhenEveryItemIsNew(t *testing.T) {
+	tr := &MCPToolTransport{caller: &toolAnswers{answers: []MCPToolAnswer{history(600, 599)}}}
+	r, err := tr.Fetch(context.Background(), increasingFetch("580"))
+	if err != nil || len(r.Items) != 2 || r.Gap == "" {
+		t.Fatalf("poll = %+v, %v; want both items and a gap", r, err)
+	}
+}
+
+func TestMCPToolWithIncreasingIdsRefusesAnIdThatIsNotAnInteger(t *testing.T) {
+	answer := MCPToolAnswer{Structured: map[string]any{"results": []any{map[string]any{"id": "abc"}}, "more": 1}}
+	tr := &MCPToolTransport{caller: &toolAnswers{answers: []MCPToolAnswer{answer}}}
+	if _, err := tr.Fetch(context.Background(), increasingFetch("1")); err == nil || !strings.Contains(err.Error(), "abc") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMCPToolRefusesAnUnknownIdOrder(t *testing.T) {
+	if _, err := ReadMCPToolConfig(map[string]any{"tool": "t", "id_order": "random"}); err == nil {
+		t.Fatal("no error")
+	}
+}
