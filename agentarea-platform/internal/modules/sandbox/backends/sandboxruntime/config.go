@@ -53,6 +53,9 @@ type Config struct {
 	// FollowUpGrace is how long a task awaiting a follow-up keeps its sandbox
 	// (AGENTAREA_SANDBOX_FOLLOWUP_GRACE).
 	FollowUpGrace time.Duration
+	// PauseTTL is how long a sandbox whose lease ended is kept paused before it is deleted;
+	// zero deletes it when its lease ends (AGENTAREA_SANDBOX_PAUSE_TTL).
+	PauseTTL time.Duration
 }
 
 // ExternalConfig is read only when the provider is opensandbox, e2b or cube.
@@ -77,6 +80,9 @@ func LoadConfig(l *config.Loader, provider string) Config {
 		c.External = loadExternalConfig(l, provider)
 		c.SaveGrace, _ = requiredDuration(l, "AGENTAREA_SANDBOX_SAVE_GRACE", false)
 		c.FollowUpGrace, _ = requiredDuration(l, "AGENTAREA_SANDBOX_FOLLOWUP_GRACE", true)
+		if c.PauseTTL = l.DurationEnv("AGENTAREA_SANDBOX_PAUSE_TTL", 0); c.PauseTTL < 0 {
+			l.Fail("AGENTAREA_SANDBOX_PAUSE_TTL", errors.New("must be a non-negative duration"))
+		}
 	}
 	return c
 }
@@ -275,6 +281,9 @@ func New(builtin ManagedRuntime, redisClient *redis.Client, providerName string,
 	}
 	manager.SetCapacityWait(cfg.CapacityWait)
 	manager.SetSaveGrace(cfg.SaveGrace)
+	if err := manager.SetPauseTTL(cfg.PauseTTL); err != nil {
+		return nil, "", err
+	}
 	if lister, ok := provider.(ExternalSandboxLister); ok {
 		return &managerWithInventory{Manager: manager, lister: lister}, providerName, nil
 	}

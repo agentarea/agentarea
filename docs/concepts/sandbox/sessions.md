@@ -84,6 +84,14 @@ has ended:
 3. It writes a marker saying the files were saved.
 4. It deletes the sandbox.
 
+With `AGENTAREA_SANDBOX_PAUSE_TTL` set, the last step pauses the sandbox instead
+of deleting it. The next command, file operation or hydration for the task
+resumes the same sandbox, with its installed packages, and renews its lease. A
+paused sandbox whose pause TTL ends is deleted as it is: its files were saved
+when it paused. A sandbox the provider lost while paused is replaced by a fresh
+one hydrated from the task's files. Inventory lists a paused sandbox in state
+`paused`, and the lease observer sees a `paused` lease, which holds no compute.
+
 A file that can never be saved, because it is over the file size limit or the
 task's quota, is logged and left behind. Any other failure keeps the sandbox for
 the next pass. An explicit retirement (`DELETE /sandbox/task/:id?force=true`)

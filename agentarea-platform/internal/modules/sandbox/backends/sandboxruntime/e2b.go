@@ -695,6 +695,41 @@ func (p *E2BProvider) Delete(ctx context.Context, session *Session) error {
 	return p.lifecycleJSON(ctx, http.MethodDelete, "/sandboxes/"+url.PathEscape(session.ID), nil, nil)
 }
 
+// Pause snapshots the sandbox. E2B keeps a paused sandbox until it is killed, so keep asks
+// nothing more of it. A 409 is a sandbox already paused, as E2B's own SDKs read it; a 503 is
+// one that cannot pause right now and stays running, an error the reaper retries.
+func (p *E2BProvider) Pause(ctx context.Context, session *Session, _ time.Duration) error {
+	err := p.lifecycleJSON(ctx, http.MethodPost, "/sandboxes/"+url.PathEscape(session.ID)+"/pause", nil, nil)
+	if errors.Is(err, errE2BAlreadyExists) {
+		return nil
+	}
+	return err
+}
+
+// Resume connects to the sandbox, which E2B resumes when it is paused, with ttl as its
+// timeout. The envd tokens the connect returns replace the session's.
+func (p *E2BProvider) Resume(ctx context.Context, session *Session, ttl time.Duration) error {
+	var connected e2bCreateResponse
+	if err := p.lifecycleJSON(ctx, http.MethodPost, "/sandboxes/"+url.PathEscape(session.ID)+"/connect", map[string]int{
+		"timeout": int(ttl.Seconds()),
+	}, &connected); err != nil {
+		return err
+	}
+	if connected.SandboxID != session.ID {
+		return fmt.Errorf("%s connected sandbox %q when %s was resumed", p.Name(), connected.SandboxID, session.ID)
+	}
+	if session.Data == nil {
+		session.Data = make(map[string]string)
+	}
+	if connected.EnvdAccessToken != "" {
+		session.Data["envd_access_token"] = connected.EnvdAccessToken
+	}
+	if connected.TrafficAccessToken != "" {
+		session.Data["traffic_access_token"] = connected.TrafficAccessToken
+	}
+	return nil
+}
+
 func (p *E2BProvider) runProcess(
 	ctx context.Context,
 	session *Session,

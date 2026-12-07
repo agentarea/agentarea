@@ -159,6 +159,19 @@ type Session struct {
 	CreatedAt   time.Time         `json:"created_at"`
 	LastUsedAt  time.Time         `json:"last_used_at"`
 	ExpiresAt   time.Time         `json:"expires_at"`
+	// Paused is a sandbox the reaper paused when its lease ended; ExpiresAt is then when the
+	// reaper deletes it, unless demand resumes it first.
+	Paused bool `json:"paused,omitempty"`
+}
+
+// Pauser is the optional provider capability a deployment with a pause TTL needs: a paused
+// sandbox keeps its disk and memory, so a task that comes back finds its installed packages,
+// without paying for compute in between.
+type Pauser interface {
+	// Pause stops the sandbox and has the provider keep it, paused, for at least keep.
+	Pause(ctx context.Context, session *Session, keep time.Duration) error
+	// Resume starts a paused sandbox again, leased for ttl; a running one is left running.
+	Resume(ctx context.Context, session *Session, ttl time.Duration) error
 }
 
 type SandboxStatus struct {
