@@ -125,6 +125,17 @@ spec:
                       cacheCreationInputCostPerToken:
                         type: number
                         description: "Provider cost per prompt token written to cache"
+                      # An image or a video model is priced per result, not per token.
+                      # agentarea/media holds a call on the platform's key at this price,
+                      # and charges it when the provider reports no cost of its own.
+                      outputCostPerImage:
+                        type: number
+                        minimum: 0
+                        description: "Provider cost per generated image (kind image)"
+                      outputCostPerVideoPerSecond:
+                        type: number
+                        minimum: 0
+                        description: "Provider cost per second of generated video (kind video)"
                       # Labels the webapp reads. "default" is the model a new agent
                       # starts on; tag exactly one. Written on every reconcile, so
                       # removing a tag here removes it from the model.

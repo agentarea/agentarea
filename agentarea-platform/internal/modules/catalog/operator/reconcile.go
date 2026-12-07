@@ -288,6 +288,7 @@ func explicitModel(raw any) (api.DeclaredModelSpec, []string, error) {
 	for field, dst := range map[string]**money.Decimal{
 		"inputCostPerToken": &m.InputCostPerToken, "outputCostPerToken": &m.OutputCostPerToken,
 		"cachedInputCostPerToken": &m.CachedInputCostPerToken, "cacheCreationInputCostPerToken": &m.CacheCreationInputCostPerToken,
+		"outputCostPerImage": &m.OutputCostPerImage, "outputCostPerVideoPerSecond": &m.OutputCostPerVideoPerSecond,
 	} {
 		if *dst, err = price(em[field]); err != nil {
 			return api.DeclaredModelSpec{}, nil, fmt.Errorf("%s of %s: %w", field, name, err)

@@ -20,6 +20,8 @@ type DeclaredModelSpec struct {
 	SupportsVision, SupportsReasoning                                                              *bool
 	ReasoningEfforts                                                                               []string
 	InputCostPerToken, OutputCostPerToken, CachedInputCostPerToken, CacheCreationInputCostPerToken *money.Decimal
+	// OutputCostPerImage and OutputCostPerVideoPerSecond price an image or a video model.
+	OutputCostPerImage, OutputCostPerVideoPerSecond *money.Decimal
 }
 
 // PlatformMCPServer is a platform-declared remote MCP server spec. JSONSpec is the whole json_spec.
