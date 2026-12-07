@@ -297,6 +297,65 @@
         ],
         "bot_turns": 3
       },
+      "admission": {
+        "identity": "slack",
+        "external_id": "{body:team_id}:{body:event.user|event.message.user|event.bot_id|event.message.bot_id|user_id}",
+        "chat": "{body:event.channel|event.item.channel|channel_id}",
+        "text": "{body:event.text|text}",
+        "private": "{body:event.channel_type}",
+        "private_value": "im",
+        "is_bot": "{body:event.bot_id|event.message.bot_id}",
+        "chats": "any",
+        "notice": {
+          "method": "POST",
+          "url": "https://slack.com/api/chat.postEphemeral",
+          "headers": {
+            "Authorization": "Bearer {credentials:bot_token}"
+          },
+          "json": {
+            "channel": "{chat}",
+            "user": "{body:event.user|event.message.user|user_id}",
+            "text": "{message}"
+          }
+        },
+        "bot": {
+          "request": {
+            "method": "POST",
+            "url": "https://slack.com/api/auth.test",
+            "headers": {
+              "Authorization": "Bearer {credentials:bot_token}"
+            }
+          },
+          "name": "{answer:user}"
+        },
+        "proof": {
+          "request": {
+            "method": "GET",
+            "url": "https://slack.com/api/conversations.replies?channel={body:event.channel}&ts={body:event.ts}&oldest={body:event.ts}&latest={body:event.ts}&inclusive=true&limit=1",
+            "headers": {
+              "Authorization": "Bearer {credentials:bot_token}"
+            }
+          },
+          "holds": [
+            {
+              "value": "{body:event.channel}",
+              "starts_with": "D"
+            },
+            {
+              "value": "{answer:messages.0.ts}",
+              "equals": "{body:event.ts}"
+            },
+            {
+              "value": "{answer:messages.0.user}",
+              "equals": "{body:event.user}"
+            },
+            {
+              "value": "{answer:messages.0.text}",
+              "equals": "{body:event.text}"
+            }
+          ]
+        }
+      },
       "reply": {
         "sender": "http",
         "target": {
@@ -439,7 +498,25 @@
         "chat": "{body:message.chat.id|edited_message.chat.id|channel_post.chat.id|edited_channel_post.chat.id|callback_query.message.chat.id|my_chat_member.chat.id|chat_member.chat.id|chat_join_request.chat.id}",
         "text": "{body:message.text|edited_message.text|message.caption}",
         "private": "{body:message.chat.type|edited_message.chat.type|callback_query.message.chat.type}",
-        "is_bot": "{body:message.from.is_bot|edited_message.from.is_bot|callback_query.from.is_bot}"
+        "is_bot": "{body:message.from.is_bot|edited_message.from.is_bot|callback_query.from.is_bot}",
+        "notice": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot{credentials:bot_token}/sendMessage",
+          "json": {
+            "chat_id": "{chat}",
+            "text": "{message}",
+            "link_preview_options": {
+              "is_disabled": true
+            }
+          }
+        },
+        "bot": {
+          "request": {
+            "method": "GET",
+            "url": "https://api.telegram.org/bot{credentials:bot_token}/getMe"
+          },
+          "name": "{answer:result.username}"
+        }
       },
       "reply": {
         "sender": "telegram_live",

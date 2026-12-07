@@ -15854,13 +15854,14 @@
       },
       "Senders": {
         "additionalProperties": false,
-        "description": "Which senders a source with an ``admission`` lets through to its agent.\n\n``owner``: only whoever added the source, once their account is linked.\n``members``: anyone linked whom the graph lets run the agent.\n``ids``: exactly these accounts at the provider, linked or not; the owner\nanswers for them, so their runs are the owner's.",
+        "description": "Which senders a source with an ``admission`` lets through to its agent.\n\n``owner``: only whoever added the source, once their account is linked.\n``members``: anyone linked whom the graph lets run the agent.\n``ids``: exactly these accounts at the provider, linked or not; the owner\nanswers for them, so their runs are the owner's.\n``anyone``: anyone who can write to the bot, linked or not.\n\nOutside a private chat a run is always the agent's, never the sender's own.",
         "properties": {
           "allow": {
             "enum": [
               "owner",
               "members",
-              "ids"
+              "ids",
+              "anyone"
             ],
             "title": "Allow",
             "type": "string"
@@ -19466,7 +19467,7 @@
         "title": "TelegramLinkRequest",
         "type": "object"
       },
-      "TelegramLinkOfferRequest": {
+      "LinkOfferRequest": {
         "properties": {
           "code": {
             "minLength": 1,
@@ -19477,11 +19478,11 @@
         "required": [
           "code"
         ],
-        "title": "TelegramLinkOfferRequest",
+        "title": "LinkOfferRequest",
         "type": "object"
       },
-      "TelegramLinkOfferResponse": {
-        "description": "The Telegram account a bot offered a link for, as Telegram named it when the bot\nanswered, and the workspace whose bot offered it; only a member of that workspace\nsees or accepts it. linked_to is who already holds it: \"you\", \"another_account\", or null.",
+      "LinkOfferResponse": {
+        "description": "The messenger account a bot offered a link for, as the messenger named it when the bot\nanswered, and the workspace whose bot offered it; only a member of that workspace\nsees or accepts it. linked_to is who already holds it: \"you\", \"another_account\", or null.",
         "properties": {
           "bot": {
             "anyOf": [
@@ -19553,7 +19554,7 @@
           "workspace_name",
           "linked_to"
         ],
-        "title": "TelegramLinkOfferResponse",
+        "title": "LinkOfferResponse",
         "type": "object"
       },
       "TelegramLinkResponse": {
@@ -23669,15 +23670,15 @@
         ]
       }
     },
-    "/v1/me/external-identities/telegram/offer/accept": {
+    "/v1/me/external-identities/{provider}/offer/accept": {
       "post": {
-        "description": "Links the Telegram account a bot offered the code to to the caller, a member of the bot's workspace, who confirmed it.\nThe code is spent; 404 when it expired or was used, 409 when another account holds the Telegram account. 403 for a caller outside the bot's workspace.",
-        "operationId": "accept_telegram_link_offer_v1_me_external_identities_telegram_offer_accept_post",
+        "description": "Links the messenger account a bot offered the code to to the caller, a member of the bot's workspace, who confirmed it.\nThe code is spent; 404 when it expired, was used or is of another provider, 409 when another account holds the messenger account. 403 for a caller outside the bot's workspace.",
+        "operationId": "accept_link_offer_v1_me_external_identities__provider__offer_accept_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TelegramLinkOfferRequest"
+                "$ref": "#/components/schemas/LinkOfferRequest"
               }
             }
           },
@@ -23710,23 +23711,36 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Accept Telegram Link Offer",
+        "summary": "Accept Link Offer",
         "tags": [
           "v1",
           "protected",
           "external-identities"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "title": "Provider",
+              "type": "string"
+            },
+            "description": "The messenger the account is at (telegram, slack)"
+          }
         ]
       }
     },
-    "/v1/me/external-identities/telegram/offer/preview": {
+    "/v1/me/external-identities/{provider}/offer/preview": {
       "post": {
-        "description": "The Telegram account a bot offered the code to, shown before the caller, a member of the bot's workspace, confirms; the code stays unspent. 403 for a caller outside the bot's workspace.",
-        "operationId": "preview_telegram_link_offer_v1_me_external_identities_telegram_offer_preview_post",
+        "description": "The messenger account a bot offered the code to, shown before the caller, a member of the bot's workspace, confirms; the code stays unspent. 403 for a caller outside the bot's workspace; 404 for a code of another provider.",
+        "operationId": "preview_link_offer_v1_me_external_identities__provider__offer_preview_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TelegramLinkOfferRequest"
+                "$ref": "#/components/schemas/LinkOfferRequest"
               }
             }
           },
@@ -23737,7 +23751,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TelegramLinkOfferResponse"
+                  "$ref": "#/components/schemas/LinkOfferResponse"
                 }
               }
             },
@@ -23759,11 +23773,24 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Preview Telegram Link Offer",
+        "summary": "Preview Link Offer",
         "tags": [
           "v1",
           "protected",
           "external-identities"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "title": "Provider",
+              "type": "string"
+            },
+            "description": "The messenger the account is at (telegram, slack)"
+          }
         ]
       }
     },

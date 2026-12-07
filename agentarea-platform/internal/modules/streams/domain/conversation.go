@@ -10,11 +10,12 @@ import (
 // Condition is one test of an event: its Value template rendered, then compared one way: Equals
 // another rendered template, In a list, Contains a rendered template, or Present at all.
 type Condition struct {
-	Value    string   `json:"value"`
-	Equals   *string  `json:"equals,omitempty"`
-	In       []string `json:"in,omitempty"`
-	Contains *string  `json:"contains,omitempty"`
-	Present  *bool    `json:"present,omitempty"`
+	Value      string   `json:"value"`
+	Equals     *string  `json:"equals,omitempty"`
+	In         []string `json:"in,omitempty"`
+	Contains   *string  `json:"contains,omitempty"`
+	StartsWith *string  `json:"starts_with,omitempty"`
+	Present    *bool    `json:"present,omitempty"`
 }
 
 // UnmarshalJSON refuses extra keys and a condition that does not name exactly one test.
@@ -28,13 +29,13 @@ func (c *Condition) UnmarshalJSON(b []byte) error {
 		return &ValidationError{Msg: "condition.value: Field required"}
 	}
 	tests := 0
-	for _, set := range []bool{p.Equals != nil, p.In != nil, p.Contains != nil, p.Present != nil} {
+	for _, set := range []bool{p.Equals != nil, p.In != nil, p.Contains != nil, p.StartsWith != nil, p.Present != nil} {
 		if set {
 			tests++
 		}
 	}
 	if tests != 1 {
-		return &ValidationError{Msg: "condition: name exactly one of equals, in, contains, present"}
+		return &ValidationError{Msg: "condition: name exactly one of equals, in, contains, starts_with, present"}
 	}
 	*c = Condition(p)
 	return nil
@@ -56,6 +57,9 @@ func (c Condition) Holds(tc TemplateContext) bool {
 	case c.Contains != nil:
 		part, ok := Render(*c.Contains, tc)
 		return ok && part != "" && strings.Contains(v, part)
+	case c.StartsWith != nil:
+		head, ok := Render(*c.StartsWith, tc)
+		return ok && head != "" && strings.HasPrefix(v, head)
 	}
 	for _, x := range c.In {
 		if v == x {

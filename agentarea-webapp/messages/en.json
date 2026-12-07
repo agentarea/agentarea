@@ -2878,19 +2878,21 @@
         "choices": {
           "owner": "Only me",
           "ownerOther": "Only whoever set it",
-          "ids": "Telegram IDs",
-          "members": "Members with access"
+          "members": "Members with access",
+          "ids": "{messenger} IDs",
+          "anyone": "Anyone"
         },
         "hints": {
-          "owner": "The bot answers only you. Write to it once: it sends a link that ties your Telegram to your account.",
+          "owner": "The bot answers only you. Write to it once: it sends a link that ties your {messenger} to your account.",
           "ownerOther": "The bot answers only the person who chose this. Choose it yourself to make it you.",
-          "ids": "The bot answers only these Telegram accounts; they need no AgentArea account. Their runs count as yours, checked against what you may run.",
-          "idsOther": "The bot answers only these Telegram accounts; their runs count as whoever made the list. Save the list yourself to answer for it.",
-          "members": "The bot answers anyone who linked their Telegram and may run the agent."
+          "members": "The bot answers anyone who linked their {messenger} and may run the agent. In a private chat they run it as themselves; anywhere else the run is the agent's.",
+          "ids": "The bot answers only these {messenger} accounts; they need no AgentArea account. In a private chat their runs count as yours, checked against what you may run; anywhere else the run is the agent's.",
+          "idsOther": "The bot answers only these {messenger} accounts; their runs count as whoever made the list. Save the list yourself to answer for it.",
+          "anyone": "The bot answers anyone who writes to it; nobody needs to link. The run is the agent's, except in a private chat with a linked member who may run the agent: then it is theirs."
         },
-        "idsLabel": "Telegram IDs",
-        "idsPlaceholder": "123456789, 987654321",
-        "invalidIds": "Not a numeric Telegram ID: {ids}",
+        "idsLabel": "{messenger} IDs",
+        "idsPlaceholder": "123456789, T0123ABC:U0456DEF",
+        "invalidIds": "Not a {messenger} account ID: {ids}",
         "save": "Save",
         "saveFailed": "Could not change who may write to the bot"
       },
@@ -3528,27 +3530,27 @@
       "approval": "Approvals"
     }
   },
-  "LinkTelegram": {
-    "title": "Link Telegram {account}?",
+  "LinkMessenger": {
+    "title": "Link {messenger} {account}?",
     "subtitle": "To your AgentArea account {you}",
-    "titleUnknown": "Link Telegram",
+    "titleUnknown": "Link {messenger}",
     "subtitleUnknown": "To your AgentArea account",
     "theBot": "the bot",
-    "confirm": "Link Telegram",
+    "confirm": "Link {messenger}",
     "bot": "Bot",
     "workspace": "Workspace",
-    "warningTitle": "Link only a Telegram account you own",
-    "warningDetail": "Whoever writes from {account} will act as you with your agents, in every workspace. If someone sent you this link, or this is not your Telegram account, close this page.",
+    "warningTitle": "Link only a {messenger} account you own",
+    "warningDetail": "Whoever writes from {account} will act as you with your agents, in every workspace. If someone sent you this link, or this is not your {messenger} account, close this page.",
     "foreignTitle": "This link is not for you",
-    "foreignDetail": "It came from a bot of a workspace you are not a member of. Write to the bot from your own Telegram account for your own link.",
+    "foreignDetail": "It came from a bot of a workspace you are not a member of. Write to the bot from your own {messenger} account for your own link.",
     "linkedTitle": "Linked",
     "alreadyYoursTitle": "Already linked to your account",
-    "linkedDetail": "Go back to Telegram and write to {bot} again.",
+    "linkedDetail": "Go back to {messenger} and write to {bot} again.",
     "openSettings": "Open messenger settings",
     "goneTitle": "This link has expired or was already used",
-    "goneDetail": "Write to {bot} in Telegram again: it replies with a new link.",
+    "goneDetail": "Write to {bot} in {messenger} again: it replies with a new link.",
     "takenTitle": "Linked to another AgentArea account",
-    "takenDetail": "This Telegram account is already linked to another AgentArea account. Unlink it there first, then write to the bot again.",
+    "takenDetail": "This {messenger} account is already linked to another AgentArea account. Unlink it there first, then write to the bot again.",
     "failed": "Could not link the account"
   },
   "AuthConsent": {

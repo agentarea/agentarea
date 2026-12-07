@@ -5,24 +5,29 @@ import { useTranslations } from "next-intl";
 import { FocusStep } from "@/components/FocusCard";
 import FormError from "@/components/FormError";
 import { Button } from "@/components/ui/button";
-import { acceptTelegramLinkAction, type LinkTelegramState } from "./actions";
+import { acceptLinkAction, type LinkState } from "./actions";
 
-/** The one confirmation that links the offered Telegram account, and what came of it. */
-export default function LinkTelegramConfirm({
+/** The one confirmation that links the offered messenger account, and what came of it. */
+export default function LinkConfirm({
+  provider,
+  messenger,
   code,
   bot,
   settingsHref,
 }: {
+  provider: string;
+  /** The messenger's name, as the copy says it. */
+  messenger: string;
   code: string;
   /** The bot's @handle, to name where to write next; "" when unknown. */
   bot: string;
   settingsHref: string;
 }) {
-  const t = useTranslations("LinkTelegram");
-  const [state, formAction, pending] = useActionState<
-    LinkTelegramState,
-    FormData
-  >(acceptTelegramLinkAction, { status: "idle" });
+  const t = useTranslations("LinkMessenger");
+  const [state, formAction, pending] = useActionState<LinkState, FormData>(
+    acceptLinkAction,
+    { status: "idle" }
+  );
   const botName = bot || t("theBot");
 
   switch (state.status) {
@@ -31,7 +36,7 @@ export default function LinkTelegramConfirm({
         <FocusStep
           kind="done"
           title={t("linkedTitle")}
-          detail={t("linkedDetail", { bot: botName })}
+          detail={t("linkedDetail", { bot: botName, messenger })}
         >
           <Button asChild variant="outline">
             <a href={settingsHref}>{t("openSettings")}</a>
@@ -43,7 +48,7 @@ export default function LinkTelegramConfirm({
         <FocusStep
           kind="off"
           title={t("goneTitle")}
-          detail={t("goneDetail", { bot: botName })}
+          detail={t("goneDetail", { bot: botName, messenger })}
         />
       );
     case "taken":
@@ -51,7 +56,7 @@ export default function LinkTelegramConfirm({
         <FocusStep
           kind="attention"
           title={t("takenTitle")}
-          detail={t("takenDetail")}
+          detail={t("takenDetail", { messenger })}
         />
       );
     case "foreign":
@@ -59,17 +64,18 @@ export default function LinkTelegramConfirm({
         <FocusStep
           kind="attention"
           title={t("foreignTitle")}
-          detail={t("foreignDetail")}
+          detail={t("foreignDetail", { messenger })}
         />
       );
   }
 
   return (
     <form action={formAction} className="flex flex-col gap-3">
+      <input type="hidden" name="provider" value={provider} />
       <input type="hidden" name="code" value={code} />
       {state.status === "failed" && <FormError>{state.message}</FormError>}
       <Button type="submit" isLoading={pending} className="w-full">
-        {t("confirm")}
+        {t("confirm", { messenger })}
       </Button>
     </form>
   );

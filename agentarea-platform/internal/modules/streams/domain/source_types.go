@@ -331,6 +331,9 @@ func (o EventOverrides) Dump() map[string]any {
 
 // Admission is who may reach an agent through a source: senders linked to a platform user.
 // Username, FirstName and LastName are how the provider names the sender, kept when they link.
+// Chats is where the agent answers: "private" chats only, or "any" chat, where a run is the
+// agent's and never a sender's own. Notice is how the bot tells one sender why it does not answer,
+// seen by that sender only; Bot names the bot on the link page.
 type Admission struct {
 	Identity     string   `json:"identity"`
 	ExternalID   Template `json:"external_id"`
@@ -342,18 +345,44 @@ type Admission struct {
 	Username     Template `json:"username,omitempty"`
 	FirstName    Template `json:"first_name,omitempty"`
 	LastName     Template `json:"last_name,omitempty"`
+	Chats        string   `json:"chats"`
+	Notice       *Request `json:"notice"`
+	Bot          *BotName `json:"bot"`
+	Proof        *Proof   `json:"proof"`
+}
+
+// Where an admission lets senders reach the agent.
+const (
+	ChatsPrivate = "private"
+	ChatsAny     = "any"
+)
+
+// BotName is how a bot learns its own handle: one request and where its answer names it.
+type BotName struct {
+	Request *Request `json:"request"`
+	Name    Template `json:"name"`
+}
+
+// Proof is how a private chat's event is confirmed with the messenger before it is trusted. A
+// webhook's signature proves only that its sender holds the source's secret, and whoever added the
+// source may hold it too; a type whose secret people see names a proof, so only the messenger
+// vouches that this person wrote this in private. Request runs with the source's credentials, and
+// every condition of Holds must hold against the event and the request's answer.
+type Proof struct {
+	Request *Request    `json:"request"`
+	Holds   []Condition `json:"holds"`
 }
 
 // UnmarshalJSON applies Admission's defaults. Keys it does not know are ignored, so a catalog
 // entry naming more of the sender than this binary reads still admits senders.
 func (a *Admission) UnmarshalJSON(b []byte) error {
 	type plain Admission
-	p := plain{PrivateValue: "private"}
+	p := plain{PrivateValue: "private", Chats: ChatsPrivate}
 	if err := json.Unmarshal(b, &p); err != nil {
 		return &ValidationError{Msg: err.Error()}
 	}
 	*a = Admission(p)
-	return nil
+	return oneOf("admission.chats", a.Chats, ChatsPrivate, ChatsAny)
 }
 
 // Reply is how a task started by an event of the type answers where the event came from.
@@ -433,6 +462,9 @@ type SourceTypeEntry struct {
 }
 
 var slugRE = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
+// accountIDRE is an account id as a provider names it: Telegram's numbers, Slack's TEAM:USER.
+var accountIDRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:_-]*$`)
 
 // ParseSourceTypeEntry is SourceTypeEntry.model_validate over a catalog spec. The keys the
 // catalog reads off an entry for its own columns (version, rank) are ignored; any other
@@ -516,10 +548,11 @@ const (
 	SendersOwner   = "owner"
 	SendersMembers = "members"
 	SendersIDs     = "ids"
+	SendersAnyone  = "anyone"
 )
 
-// ParseSenders is Senders.model_validate: allow owner|members|ids; ids deduplicated and stripped,
-// at most 100, numeric, and only with allow ids.
+// ParseSenders is Senders.model_validate: allow owner|members|ids|anyone; ids deduplicated and
+// stripped, at most 100, account ids at the provider, and only with allow ids.
 func ParseSenders(v any) (Senders, error) {
 	m, ok := v.(map[string]any)
 	if !ok {
@@ -531,7 +564,7 @@ func ParseSenders(v any) (Senders, error) {
 		}
 	}
 	allow, _ := m["allow"].(string)
-	if err := oneOf("senders.allow", allow, SendersOwner, SendersMembers, SendersIDs); err != nil {
+	if err := oneOf("senders.allow", allow, SendersOwner, SendersMembers, SendersIDs, SendersAnyone); err != nil {
 		return Senders{}, Invalid(err.Error())
 	}
 	s := Senders{Allow: allow, IDs: []string{}}
@@ -577,12 +610,12 @@ func (s Senders) check() error {
 	}
 	var bad []string
 	for _, id := range s.IDs {
-		if !isDigits(id) {
+		if !accountIDRE.MatchString(id) {
 			bad = append(bad, PyRepr(id))
 		}
 	}
 	if len(bad) > 0 {
-		return Invalid(fmt.Sprintf("senders: Value error, ids are numeric account ids, not [%s]", strings.Join(bad, ", ")))
+		return Invalid(fmt.Sprintf("senders: Value error, ids are account ids at the provider, not [%s]", strings.Join(bad, ", ")))
 	}
 	return nil
 }

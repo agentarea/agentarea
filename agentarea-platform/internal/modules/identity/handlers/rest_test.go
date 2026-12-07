@@ -294,33 +294,38 @@ func TestATelegramLinkOfferIsAcceptedOnceByAMemberOfTheBotsWorkspace(t *testing.
 	}
 	st := &rows{holders: map[string]string{"7": "someone-else"}, owners: map[string]string{"mine": "me", "team": "boss", "strangers": "boss"}}
 	offers := map[string]domain.LinkOffer{"A": account("42", "mine"), "TAKEN": account("7", "mine"),
-		"TEAM": account("8", "team"), "FOREIGN": account("9", "strangers"), "GONE_WS": account("10", "deleted")}
+		"TEAM": account("8", "team"), "FOREIGN": account("9", "strangers"), "GONE_WS": account("10", "deleted"),
+		"SLACK": {MessengerAccount: domain.MessengerAccount{Provider: "slack", ExternalID: "T1:U1"}, WorkspaceID: "mine", SourceID: "src", Bot: "agentarea"}}
 	d := service.Deps{Store: st, LinkCodes: codes{offers: offers}, Reader: members{"team:me": true}}
 	s := rest(t, authn.KindSession, true, d)
 	key := rest(t, authn.KindAPIKey, true, d)
 
 	for _, c := range []struct {
 		s            *httptest.Server
+		provider     string
 		path, body   string
 		status       int
 		want         string
 		exactlyEqual bool
 	}{
-		{key, "preview", `{"code":"A"}`, 403, "This credential cannot link a messenger account", false},
-		{s, "preview", `{}`, 422, `"loc":["body","code"]`, false},
-		{s, "preview", `{"code":"NOPE"}`, 404, "This link has expired or was already used", false},
-		{s, "preview", `{"code":"A"}`, 200, `{"provider":"telegram","external_id":"42","username":"alice","display_name":"Alice Liddell","bot":"door_bot","workspace_name":"Acme mine","linked_to":null}`, true},
-		{s, "preview", `{"code":"TAKEN"}`, 200, `"linked_to":"another_account"`, false},
-		{s, "preview", `{"code":"TEAM"}`, 200, `"workspace_name":"Acme team"`, false},
-		{s, "preview", `{"code":"FOREIGN"}`, 403, "Only a member of the bot's workspace", false},
-		{s, "accept", `{"code":"FOREIGN"}`, 403, "Only a member of the bot's workspace", false},
-		{s, "preview", `{"code":"GONE_WS"}`, 404, "This link has expired or was already used", false},
-		{s, "accept", `{"code":"TAKEN"}`, 409, "already linked to another AgentArea account", false},
-		{s, "accept", `{"code":"A"}`, 200, `"external_id":"42","linked_at":"`, false},
-		{s, "accept", `{"code":"A"}`, 404, "This link has expired or was already used", false},
-		{s, "accept", `{"code":"TEAM"}`, 200, `"external_id":"8"`, false},
+		{key, "telegram", "preview", `{"code":"A"}`, 403, "This credential cannot link a messenger account", false},
+		{s, "telegram", "preview", `{}`, 422, `"loc":["body","code"]`, false},
+		{s, "telegram", "preview", `{"code":"NOPE"}`, 404, "This link has expired or was already used", false},
+		{s, "telegram", "preview", `{"code":"A"}`, 200, `{"provider":"telegram","external_id":"42","username":"alice","display_name":"Alice Liddell","bot":"door_bot","workspace_name":"Acme mine","linked_to":null}`, true},
+		{s, "telegram", "preview", `{"code":"TAKEN"}`, 200, `"linked_to":"another_account"`, false},
+		{s, "telegram", "preview", `{"code":"TEAM"}`, 200, `"workspace_name":"Acme team"`, false},
+		{s, "telegram", "preview", `{"code":"FOREIGN"}`, 403, "Only a member of the bot's workspace", false},
+		{s, "telegram", "accept", `{"code":"FOREIGN"}`, 403, "Only a member of the bot's workspace", false},
+		{s, "telegram", "preview", `{"code":"GONE_WS"}`, 404, "This link has expired or was already used", false},
+		{s, "telegram", "accept", `{"code":"TAKEN"}`, 409, "already linked to another AgentArea account", false},
+		{s, "telegram", "accept", `{"code":"A"}`, 200, `"external_id":"42","linked_at":"`, false},
+		{s, "telegram", "accept", `{"code":"A"}`, 404, "This link has expired or was already used", false},
+		{s, "telegram", "accept", `{"code":"TEAM"}`, 200, `"external_id":"8"`, false},
+		{s, "telegram", "preview", `{"code":"SLACK"}`, 404, "This link has expired or was already used", false},
+		{s, "slack", "preview", `{"code":"SLACK"}`, 200, `{"provider":"slack","external_id":"T1:U1","username":null,"display_name":null,"bot":"agentarea","workspace_name":"Acme mine","linked_to":null}`, true},
+		{s, "slack", "accept", `{"code":"SLACK"}`, 200, `"external_id":"T1:U1"`, false},
 	} {
-		status, body := jsonDo(t, c.s, "POST", "/v1/me/external-identities/telegram/offer/"+c.path, c.body)
+		status, body := jsonDo(t, c.s, "POST", "/v1/me/external-identities/"+c.provider+"/offer/"+c.path, c.body)
 		if status != c.status || (c.exactlyEqual && body != c.want) || !strings.Contains(body, c.want) {
 			t.Errorf("%s %s: %d %s", c.path, c.body, status, body)
 		}

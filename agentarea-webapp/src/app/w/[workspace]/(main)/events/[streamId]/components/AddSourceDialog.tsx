@@ -351,6 +351,7 @@ export default function AddSourceDialog({
             {!mcpEvents && type?.admits_senders && (
               <SendersField
                 id="source"
+                messenger={type.name}
                 value={values.senders ?? DEFAULT_SENDERS}
                 onChange={(senders) =>
                   setValues((previous) => ({ ...previous, senders }))

@@ -249,6 +249,24 @@ func (e InvitationGrantRole) Valid() bool {
 	}
 }
 
+// Defines values for LinkOfferResponseLinkedTo.
+const (
+	AnotherAccount LinkOfferResponseLinkedTo = "another_account"
+	You            LinkOfferResponseLinkedTo = "you"
+)
+
+// Valid indicates whether the value is a known member of the LinkOfferResponseLinkedTo enum.
+func (e LinkOfferResponseLinkedTo) Valid() bool {
+	switch e {
+	case AnotherAccount:
+		return true
+	case You:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MemberRemovalPendingResponseStatus.
 const (
 	RevocationPending MemberRemovalPendingResponseStatus = "revocation_pending"
@@ -342,24 +360,6 @@ func (e ResolveRequestResourceKind) Valid() bool {
 	case ResolveRequestResourceKindMcp:
 		return true
 	case ResolveRequestResourceKindSkill:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for TelegramLinkOfferResponseLinkedTo.
-const (
-	AnotherAccount TelegramLinkOfferResponseLinkedTo = "another_account"
-	You            TelegramLinkOfferResponseLinkedTo = "you"
-)
-
-// Valid indicates whether the value is a known member of the TelegramLinkOfferResponseLinkedTo enum.
-func (e TelegramLinkOfferResponseLinkedTo) Valid() bool {
-	switch e {
-	case AnotherAccount:
-		return true
-	case You:
 		return true
 	default:
 		return false
@@ -686,6 +686,27 @@ type InvitationResponse struct {
 	WorkspaceId    string `json:"workspace_id"`
 }
 
+// LinkOfferRequest defines model for LinkOfferRequest.
+type LinkOfferRequest struct {
+	Code string `json:"code"`
+}
+
+// LinkOfferResponse The messenger account a bot offered a link for, as the messenger named it when the bot
+// answered, and the workspace whose bot offered it; only a member of that workspace
+// sees or accepts it. linked_to is who already holds it: "you", "another_account", or null.
+type LinkOfferResponse struct {
+	Bot           *string                    `json:"bot"`
+	DisplayName   *string                    `json:"display_name"`
+	ExternalId    string                     `json:"external_id"`
+	LinkedTo      *LinkOfferResponseLinkedTo `json:"linked_to"`
+	Provider      string                     `json:"provider"`
+	Username      *string                    `json:"username"`
+	WorkspaceName string                     `json:"workspace_name"`
+}
+
+// LinkOfferResponseLinkedTo defines model for LinkOfferResponse.LinkedTo.
+type LinkOfferResponseLinkedTo string
+
 // MemberRemovalPendingResponse The membership has ended; its graph access is still being revoked.
 type MemberRemovalPendingResponse struct {
 	Status *MemberRemovalPendingResponseStatus `json:"status,omitempty"`
@@ -811,27 +832,6 @@ type SubjectSetBody struct {
 	Relation  string `json:"relation"`
 }
 
-// TelegramLinkOfferRequest defines model for TelegramLinkOfferRequest.
-type TelegramLinkOfferRequest struct {
-	Code string `json:"code"`
-}
-
-// TelegramLinkOfferResponse The Telegram account a bot offered a link for, as Telegram named it when the bot
-// answered, and the workspace whose bot offered it; only a member of that workspace
-// sees or accepts it. linked_to is who already holds it: "you", "another_account", or null.
-type TelegramLinkOfferResponse struct {
-	Bot           *string                            `json:"bot"`
-	DisplayName   *string                            `json:"display_name"`
-	ExternalId    string                             `json:"external_id"`
-	LinkedTo      *TelegramLinkOfferResponseLinkedTo `json:"linked_to"`
-	Provider      string                             `json:"provider"`
-	Username      *string                            `json:"username"`
-	WorkspaceName string                             `json:"workspace_name"`
-}
-
-// TelegramLinkOfferResponseLinkedTo defines model for TelegramLinkOfferResponse.LinkedTo.
-type TelegramLinkOfferResponseLinkedTo string
-
 // TelegramLinkRequest defines model for TelegramLinkRequest.
 type TelegramLinkRequest struct {
 	// Bot The bot to open the link in
@@ -920,11 +920,11 @@ type PreviewInvitationV1InvitationsPreviewPostJSONRequestBody = InvitationPrevie
 // StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostJSONRequestBody defines body for StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPost for application/json ContentType.
 type StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostJSONRequestBody = TelegramLinkRequest
 
-// AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostJSONRequestBody defines body for AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost for application/json ContentType.
-type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostJSONRequestBody = TelegramLinkOfferRequest
+// AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostJSONRequestBody defines body for AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost for application/json ContentType.
+type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostJSONRequestBody = LinkOfferRequest
 
-// PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostJSONRequestBody defines body for PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost for application/json ContentType.
-type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostJSONRequestBody = TelegramLinkOfferRequest
+// PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostJSONRequestBody defines body for PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost for application/json ContentType.
+type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostJSONRequestBody = LinkOfferRequest
 
 // CreateWorkspaceV1WorkspacesPostJSONRequestBody defines body for CreateWorkspaceV1WorkspacesPost for application/json ContentType.
 type CreateWorkspaceV1WorkspacesPostJSONRequestBody = CreateWorkspaceBody
@@ -1032,15 +1032,15 @@ type ServerInterface interface {
 	// StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPost Start Telegram Link
 	// (POST /v1/me/external-identities/telegram/link)
 	StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPost(w http.ResponseWriter, r *http.Request)
-	// AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost Accept Telegram Link Offer
-	// (POST /v1/me/external-identities/telegram/offer/accept)
-	AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost(w http.ResponseWriter, r *http.Request)
-	// PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost Preview Telegram Link Offer
-	// (POST /v1/me/external-identities/telegram/offer/preview)
-	PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost(w http.ResponseWriter, r *http.Request)
 	// UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete Unlink External Identity
 	// (DELETE /v1/me/external-identities/{identity_id})
 	UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete(w http.ResponseWriter, r *http.Request, identityId openapi_types.UUID)
+	// AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost Accept Link Offer
+	// (POST /v1/me/external-identities/{provider}/offer/accept)
+	AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost(w http.ResponseWriter, r *http.Request, provider string)
+	// PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost Preview Link Offer
+	// (POST /v1/me/external-identities/{provider}/offer/preview)
+	PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost(w http.ResponseWriter, r *http.Request, provider string)
 	// ListWorkspacesV1WorkspacesGet List Workspaces
 	// (GET /v1/workspaces)
 	ListWorkspacesV1WorkspacesGet(w http.ResponseWriter, r *http.Request)
@@ -1149,21 +1149,21 @@ func (_ Unimplemented) StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPost(w
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost Accept Telegram Link Offer
-// (POST /v1/me/external-identities/telegram/offer/accept)
-func (_ Unimplemented) AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost Preview Telegram Link Offer
-// (POST /v1/me/external-identities/telegram/offer/preview)
-func (_ Unimplemented) PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete Unlink External Identity
 // (DELETE /v1/me/external-identities/{identity_id})
 func (_ Unimplemented) UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete(w http.ResponseWriter, r *http.Request, identityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost Accept Link Offer
+// (POST /v1/me/external-identities/{provider}/offer/accept)
+func (_ Unimplemented) AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost(w http.ResponseWriter, r *http.Request, provider string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost Preview Link Offer
+// (POST /v1/me/external-identities/{provider}/offer/preview)
+func (_ Unimplemented) PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost(w http.ResponseWriter, r *http.Request, provider string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1388,34 +1388,6 @@ func (siw *ServerInterfaceWrapper) StartTelegramLinkV1MeExternalIdentitiesTelegr
 	handler.ServeHTTP(w, r)
 }
 
-// AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost operation middleware
-func (siw *ServerInterfaceWrapper) AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost operation middleware
-func (siw *ServerInterfaceWrapper) PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete operation middleware
 func (siw *ServerInterfaceWrapper) UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete(w http.ResponseWriter, r *http.Request) {
 
@@ -1433,6 +1405,58 @@ func (siw *ServerInterfaceWrapper) UnlinkExternalIdentityV1MeExternalIdentitiesI
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete(w, r, identityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost operation middleware
+func (siw *ServerInterfaceWrapper) AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", chi.URLParam(r, "provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost(w, r, provider)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost operation middleware
+func (siw *ServerInterfaceWrapper) PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", chi.URLParam(r, "provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost(w, r, provider)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2383,13 +2407,13 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/me/external-identities/telegram/link", wrapper.StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPost)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/me/external-identities/telegram/offer/accept", wrapper.AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/me/external-identities/telegram/offer/preview", wrapper.PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost)
-	})
-	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/me/external-identities/{identity_id}", wrapper.UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/me/external-identities/{provider}/offer/accept", wrapper.AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/me/external-identities/{provider}/offer/preview", wrapper.PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces", wrapper.ListWorkspacesV1WorkspacesGet)
@@ -2602,78 +2626,6 @@ func (response StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPost422JSONRes
 	return err
 }
 
-type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostRequestObject struct {
-	Body *AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostJSONRequestBody
-}
-
-type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponseObject interface {
-	VisitAcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponse(w http.ResponseWriter) error
-}
-
-type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost200JSONResponse ExternalIdentityResponse
-
-func (response AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost200JSONResponse) VisitAcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost422JSONResponse HTTPValidationError
-
-func (response AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost422JSONResponse) VisitAcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostRequestObject struct {
-	Body *PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostJSONRequestBody
-}
-
-type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponseObject interface {
-	VisitPreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponse(w http.ResponseWriter) error
-}
-
-type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost200JSONResponse TelegramLinkOfferResponse
-
-func (response PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost200JSONResponse) VisitPreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost422JSONResponse HTTPValidationError
-
-func (response PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost422JSONResponse) VisitPreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteRequestObject struct {
 	IdentityId openapi_types.UUID `json:"identity_id"`
 }
@@ -2693,6 +2645,80 @@ func (response UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete204Re
 type UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete422JSONResponse HTTPValidationError
 
 func (response UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete422JSONResponse) VisitUnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostRequestObject struct {
+	Provider string `json:"provider"`
+	Body     *AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostJSONRequestBody
+}
+
+type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponseObject interface {
+	VisitAcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponse(w http.ResponseWriter) error
+}
+
+type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost200JSONResponse ExternalIdentityResponse
+
+func (response AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost200JSONResponse) VisitAcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost422JSONResponse HTTPValidationError
+
+func (response AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost422JSONResponse) VisitAcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostRequestObject struct {
+	Provider string `json:"provider"`
+	Body     *PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostJSONRequestBody
+}
+
+type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponseObject interface {
+	VisitPreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponse(w http.ResponseWriter) error
+}
+
+type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost200JSONResponse LinkOfferResponse
+
+func (response PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost200JSONResponse) VisitPreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost422JSONResponse HTTPValidationError
+
+func (response PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost422JSONResponse) VisitPreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -3719,15 +3745,15 @@ type StrictServerInterface interface {
 	// StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPost Start Telegram Link
 	// (POST /v1/me/external-identities/telegram/link)
 	StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPost(ctx context.Context, request StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostRequestObject) (StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostResponseObject, error)
-	// AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost Accept Telegram Link Offer
-	// (POST /v1/me/external-identities/telegram/offer/accept)
-	AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost(ctx context.Context, request AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostRequestObject) (AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponseObject, error)
-	// PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost Preview Telegram Link Offer
-	// (POST /v1/me/external-identities/telegram/offer/preview)
-	PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost(ctx context.Context, request PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostRequestObject) (PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponseObject, error)
 	// UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete Unlink External Identity
 	// (DELETE /v1/me/external-identities/{identity_id})
 	UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete(ctx context.Context, request UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteRequestObject) (UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteResponseObject, error)
+	// AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost Accept Link Offer
+	// (POST /v1/me/external-identities/{provider}/offer/accept)
+	AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost(ctx context.Context, request AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostRequestObject) (AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponseObject, error)
+	// PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost Preview Link Offer
+	// (POST /v1/me/external-identities/{provider}/offer/preview)
+	PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost(ctx context.Context, request PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostRequestObject) (PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponseObject, error)
 	// ListWorkspacesV1WorkspacesGet List Workspaces
 	// (GET /v1/workspaces)
 	ListWorkspacesV1WorkspacesGet(ctx context.Context, request ListWorkspacesV1WorkspacesGetRequestObject) (ListWorkspacesV1WorkspacesGetResponseObject, error)
@@ -3964,68 +3990,6 @@ func (sh *strictHandler) StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPost
 	}
 }
 
-// AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost operation middleware
-func (sh *strictHandler) AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost(w http.ResponseWriter, r *http.Request) {
-	var request AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostRequestObject
-
-	var body AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost(ctx, request.(AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponseObject); ok {
-		if err := validResponse.VisitAcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost operation middleware
-func (sh *strictHandler) PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost(w http.ResponseWriter, r *http.Request) {
-	var request PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostRequestObject
-
-	var body PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost(ctx, request.(PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponseObject); ok {
-		if err := validResponse.VisitPreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete operation middleware
 func (sh *strictHandler) UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDelete(w http.ResponseWriter, r *http.Request, identityId openapi_types.UUID) {
 	var request UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteRequestObject
@@ -4045,6 +4009,72 @@ func (sh *strictHandler) UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdD
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteResponseObject); ok {
 		if err := validResponse.VisitUnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost operation middleware
+func (sh *strictHandler) AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost(w http.ResponseWriter, r *http.Request, provider string) {
+	var request AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostRequestObject
+
+	request.Provider = provider
+
+	var body AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost(ctx, request.(AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponseObject); ok {
+		if err := validResponse.VisitAcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost operation middleware
+func (sh *strictHandler) PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost(w http.ResponseWriter, r *http.Request, provider string) {
+	var request PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostRequestObject
+
+	request.Provider = provider
+
+	var body PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost(ctx, request.(PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponseObject); ok {
+		if err := validResponse.VisitPreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

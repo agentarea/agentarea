@@ -99,7 +99,7 @@ func (s *Service) EventAdmission(ctx context.Context, ws scope.Workspace, e doma
 	if src.CredentialKey == nil {
 		return nil, fmt.Errorf("%w: source %s has no credentials", ErrAdmissionLookup, src.ID)
 	}
-	door := &Door{Admission: *entry.Admission, Source: src, Slug: slug, Senders: domain.Senders{Allow: domain.SendersMembers}}
+	door := &Door{Admission: *entry.Admission, Source: src, Slug: slug, Name: entry.Name, Senders: domain.Senders{Allow: domain.SendersMembers}}
 	if len(src.Senders) > 0 {
 		chosen, ok := domain.SendersRecordOf(src.Senders)
 		if !ok {

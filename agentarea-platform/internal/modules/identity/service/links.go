@@ -14,8 +14,6 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
 )
 
-const telegram = "telegram"
-
 // StartTelegramLink issues a link code for the caller; the scope check ran
 // at the route.
 func (s *Service) StartTelegramLink(ctx context.Context, p authn.Principal) (string, error) {
@@ -25,31 +23,31 @@ func (s *Service) StartTelegramLink(ctx context.Context, p authn.Principal) (str
 	return s.d.LinkCodes.Issue(ctx, p.UserID)
 }
 
-// TelegramOfferView is the Telegram account a bot offered a code for, the
-// workspace whose bot offered it, and who already holds the account: "",
+// OfferView is the messenger account a bot offered a code for, the workspace
+// whose bot offered it, and who already holds the account: "",
 // domain.OfferHeldByYou or domain.OfferHeldByAnother.
-type TelegramOfferView struct {
+type OfferView struct {
 	Offer         domain.LinkOffer
 	WorkspaceName string
 	LinkedTo      string
 }
 
-// TelegramOffer shows the caller, a member of the bot's workspace, what code links.
-func (s *Service) TelegramOffer(ctx context.Context, p authn.Principal, code string) (TelegramOfferView, error) {
-	o, w, err := s.telegramOffer(ctx, p, code)
+// LinkOffer shows the caller, a member of the bot's workspace, which account of provider code links.
+func (s *Service) LinkOffer(ctx context.Context, p authn.Principal, provider, code string) (OfferView, error) {
+	o, w, err := s.liveOffer(ctx, p, provider, code)
 	if err != nil {
-		return TelegramOfferView{}, err
+		return OfferView{}, err
 	}
 	q, release, err := s.d.DB.Global().Read(ctx)
 	if err != nil {
-		return TelegramOfferView{}, err
+		return OfferView{}, err
 	}
 	defer release()
-	v := TelegramOfferView{Offer: o, WorkspaceName: w.Name}
+	v := OfferView{Offer: o, WorkspaceName: w.Name}
 	holder, held, err := s.d.Store.ExternalIdentityHolder(ctx, q, o.Provider, o.ExternalID)
 	switch {
 	case err != nil:
-		return TelegramOfferView{}, err
+		return OfferView{}, err
 	case !held:
 	case holder == p.UserID:
 		v.LinkedTo = domain.OfferHeldByYou
@@ -59,10 +57,11 @@ func (s *Service) TelegramOffer(ctx context.Context, p authn.Principal, code str
 	return v, nil
 }
 
-// telegramOffer is the live Telegram offer code names and the workspace whose
-// bot made it, refused unless the caller owns or is a member of that workspace:
-// a code someone else got from a bot links nothing for a stranger to it.
-func (s *Service) telegramOffer(ctx context.Context, p authn.Principal, code string) (domain.LinkOffer, domain.Workspace, error) {
+// liveOffer is the live offer of a provider account code names and the
+// workspace whose bot made it, refused unless the caller owns or is a member of
+// that workspace: a code someone else got from a bot links nothing for a
+// stranger to it.
+func (s *Service) liveOffer(ctx context.Context, p authn.Principal, provider, code string) (domain.LinkOffer, domain.Workspace, error) {
 	if s.d.LinkCodes == nil {
 		return domain.LinkOffer{}, domain.Workspace{}, domain.ErrLinkingNeedsRedis
 	}
@@ -70,7 +69,7 @@ func (s *Service) telegramOffer(ctx context.Context, p authn.Principal, code str
 	if err != nil {
 		return domain.LinkOffer{}, domain.Workspace{}, err
 	}
-	if !ok || o.Provider != telegram || o.WorkspaceID == "" {
+	if !ok || o.Provider != provider || o.WorkspaceID == "" {
 		return domain.LinkOffer{}, domain.Workspace{}, domain.ErrLinkOfferGone
 	}
 	q, release, err := s.d.DB.Global().Read(ctx)
@@ -101,11 +100,11 @@ func (s *Service) telegramOffer(ctx context.Context, p authn.Principal, code str
 	return o, w, nil
 }
 
-// AcceptTelegramOffer spends code and links the Telegram account it was
-// offered to to the caller, a member of the bot's workspace who confirmed it;
-// the scope check ran at the route. A refused caller leaves the code unspent.
-func (s *Service) AcceptTelegramOffer(ctx context.Context, p authn.Principal, code string) (domain.ExternalIdentity, error) {
-	if _, _, err := s.telegramOffer(ctx, p, code); err != nil {
+// AcceptLinkOffer spends code and links the provider account it was offered
+// to to the caller, a member of the bot's workspace who confirmed it; the
+// scope check ran at the route. A refused caller leaves the code unspent.
+func (s *Service) AcceptLinkOffer(ctx context.Context, p authn.Principal, provider, code string) (domain.ExternalIdentity, error) {
+	if _, _, err := s.liveOffer(ctx, p, provider, code); err != nil {
 		return domain.ExternalIdentity{}, err
 	}
 	o, ok, err := s.d.LinkCodes.TakeOffer(ctx, code)

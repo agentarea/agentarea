@@ -124,7 +124,7 @@ var (
 	ErrLinkNotFound           = &Refusal{Status: 404, Detail: "No such linked account"}
 	ErrLinkingNeedsRedis      = &Refusal{Status: 503, Detail: "Account linking needs the Redis broker"}
 	ErrLinkOfferGone          = &Refusal{Status: 404, Detail: "This link has expired or was already used"}
-	ErrMessengerAccountTaken  = &Refusal{Status: 409, Detail: "This Telegram account is already linked to another AgentArea account"}
+	ErrMessengerAccountTaken  = &Refusal{Status: 409, Detail: "This account is already linked to another AgentArea account"}
 	ErrLinkOfferForeign       = &Refusal{Status: 403, Detail: "Only a member of the bot's workspace can link this account"}
 	ErrRemovalNeedsDirectory  = &Refusal{Status: 500, Detail: "Member removal needs the identity directory"}
 	ErrLogoTooLarge           = &Refusal{Status: 413, Detail: "Logo exceeds the 1048576-byte limit"}

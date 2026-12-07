@@ -95,7 +95,7 @@ func (s *Service) mayReplay(ctx context.Context, c authn.Caller, e domain.Event)
 		return false, nil
 	}
 	door, err := s.EventAdmission(ctx, c.Workspace, e)
-	if errors.Is(err, ErrAdmissionLookup) || (err == nil && (door == nil || door.Admission.Identity != Telegram)) {
+	if errors.Is(err, ErrAdmissionLookup) || (err == nil && door == nil) {
 		return false, nil
 	}
 	if err != nil {
@@ -119,6 +119,6 @@ func (s *Service) mayReplay(ctx context.Context, c authn.Caller, e domain.Event)
 	if !ok {
 		return false, nil
 	}
-	holder, linked, err := s.d.Links.Holder(ctx, Telegram, sender.externalID)
+	holder, linked, err := s.d.Links.Holder(ctx, sender.identity, sender.externalID)
 	return linked && holder == c.UserID, err
 }

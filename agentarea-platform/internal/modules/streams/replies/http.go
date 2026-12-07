@@ -168,13 +168,19 @@ func (c *httpChat) edit(ctx context.Context, id, text string) error {
 // call renders one of the catalog's requests for this message and sends it; the answer is its
 // JSON body, nil when it has none. A refusal naming one of gone is errLiveGone.
 func (c *httpChat) call(ctx context.Context, req *domain.Request, message string, live map[string]any, gone []string) (map[string]any, error) {
-	kind := c.kind
 	tc := domain.TemplateContext{Values: map[string]any{
 		"credentials": c.creds, "target": c.target, "message": message, "live": live,
 	}}
+	return Call(ctx, c.h.Client, req, tc, fmt.Sprintf("%q reply", c.kind), c.reply.PermanentErrors, gone)
+}
+
+// Call renders one of the catalog's requests with tc and sends it through client; the answer is
+// its JSON body, nil when it has none. what names the request in errors. An answer naming one
+// of permanent is final, one naming one of gone is errLiveGone; see RaiseForReply for the rest.
+func Call(ctx context.Context, client *http.Client, req *domain.Request, tc domain.TemplateContext, what string, permanent, gone []string) (map[string]any, error) {
 	endpoint, ok := domain.Render(req.URL, tc)
 	if !ok {
-		return nil, fatalf("the %q reply URL cannot be filled for this task", kind)
+		return nil, fatalf("the %s URL cannot be filled for this task", what)
 	}
 	headers, _ := domain.RenderValue(req.Headers, tc).(map[string]any)
 	var missing []string
@@ -185,13 +191,13 @@ func (c *httpChat) call(ctx context.Context, req *domain.Request, message string
 	}
 	if len(missing) > 0 {
 		slices.Sort(missing)
-		return nil, fatalf("the %q reply headers %s cannot be filled", kind, strings.Join(missing, ", "))
+		return nil, fatalf("the %s headers %s cannot be filled", what, strings.Join(missing, ", "))
 	}
 	var body io.Reader
 	if rendered := domain.RenderValue(req.JSON, tc); req.JSON != nil && rendered != nil {
 		raw, err := json.Marshal(rendered)
 		if err != nil {
-			return nil, fatalf("the %q reply body is malformed: %v", kind, err)
+			return nil, fatalf("the %s body is malformed: %v", what, err)
 		}
 		body = bytes.NewReader(raw)
 	}
@@ -199,7 +205,7 @@ func (c *httpChat) call(ctx context.Context, req *domain.Request, message string
 	defer cancel()
 	r, err := http.NewRequestWithContext(ctx, req.Method, endpoint, body)
 	if err != nil {
-		return nil, fatalf("the %q reply request is malformed: %v", kind, err)
+		return nil, fatalf("the %s request is malformed: %v", what, err)
 	}
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
@@ -208,7 +214,7 @@ func (c *httpChat) call(ctx context.Context, req *domain.Request, message string
 		text, _ := domain.Scalar(v)
 		r.Header.Set(k, text)
 	}
-	resp, err := c.h.Client.Do(r)
+	resp, err := client.Do(r)
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) {
@@ -226,7 +232,7 @@ func (c *httpChat) call(ctx context.Context, req *domain.Request, message string
 			}
 		}
 	}
-	if err := RaiseForReply(resp, c.reply.PermanentErrors); err != nil {
+	if err := RaiseForReply(resp, permanent); err != nil {
 		return nil, err
 	}
 	var answer map[string]any
