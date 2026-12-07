@@ -150,6 +150,24 @@ func TestADeclaredProviderWritesItsModelsWithTheirTags(t *testing.T) {
 	}
 }
 
+func TestAMediaModelDeclaresWhatOneImageOrOneSecondOfVideoCosts(t *testing.T) {
+	f := &fakePlatform{specs: map[string]uuid.UUID{"agentarea": uuid.New()}}
+	rig(f).Provider(context.Background(), "agentarea", "aa", map[string]any{
+		"providerKey": "agentarea", "name": "AgentArea", "apiKeySecretRef": map[string]any{"name": "keys", "key": "api"},
+		"models": []any{
+			map[string]any{"modelName": "seedream-4.5", "kind": "image", "outputCostPerImage": 0.04},
+			map[string]any{"modelName": "clip", "kind": "video", "outputCostPerVideoPerSecond": "0.1"},
+		},
+	})
+	img, vid := f.declared[0], f.declared[1]
+	if img.Kind != "image" || img.OutputCostPerImage == nil || !img.OutputCostPerImage.Equal(money.MustParse("0.04")) || img.OutputCostPerVideoPerSecond != nil {
+		t.Fatalf("image spec %+v", img)
+	}
+	if vid.OutputCostPerVideoPerSecond == nil || !vid.OutputCostPerVideoPerSecond.Equal(money.MustParse("0.1")) || vid.OutputCostPerImage != nil {
+		t.Fatalf("video spec %+v", vid)
+	}
+}
+
 func TestDiscoveredModelsKeepTheirTagsAndRediscoveryNeverRetries(t *testing.T) {
 	f := &fakePlatform{specs: map[string]uuid.UUID{"router": uuid.New()}}
 	spec := map[string]any{"providerKey": "router", "name": "R", "discoverModels": true, "endpointUrl": "https://router.example/",
