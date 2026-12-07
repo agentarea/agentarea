@@ -24,6 +24,7 @@ spec:
     spec:
       {{- $dockerBackend := eq (default "kubernetes" .Values.mcpManager.backend) "docker" }}
       serviceAccountName: {{ include "agentarea.mcpManagerServiceAccountName" . }}
+      terminationGracePeriodSeconds: {{ .Values.mcpManager.terminationGracePeriodSeconds }}
       {{- if not $dockerBackend }}
       {{- with .Values.global.security.podSecurityContext }}
       securityContext:
@@ -102,6 +103,11 @@ spec:
                   key: {{ include "agentarea.mcpGatewaySecretKey" . }}
             {{- include "agentarea.sandboxRuntime.envs" . | nindent 12 }}
             {{- include "agentarea.mcpManager.envs" . | nindent 12 }}
+            {{- include "agentarea.temporal.envs" . | nindent 12 }}
+            - name: AGENTAREA_TEMPORAL_SHUTDOWN_GRACE
+              value: {{ printf "%ds" (int .Values.mcpManager.shutdownTimeout) | quote }}
+            - name: AGENTAREA_SHUTDOWN_TIMEOUT
+              value: {{ printf "%ds" (add (int .Values.mcpManager.shutdownTimeout) 10) | quote }}
             {{- include "agentarea.mcpRuntime.podEnvs" . | nindent 12 }}
             {{- include "agentarea.telemetry.envs" (dict "root" . "image" .Values.global.image) | nindent 12 }}
             {{- if or .Values.mcpManager.envVars .Values.global.envVars }}

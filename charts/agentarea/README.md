@@ -322,6 +322,8 @@ The following table lists configurable parameters of the chart and their default
 | platformNetworkPolicy.extraEgress | list | `[]` |  |
 | mcpManager.enabled | bool | `true` |  |
 | mcpManager.replicaCount | int | `1` |  |
+| mcpManager.shutdownTimeout | int | `120` | Seconds a stopping manager lets the sandbox commands it runs (the agent's shell calls, SandboxExec on the Temporal `sandbox` queue) finish before it cancels them. A command cut off is answered as interrupted, never run again. The rest of the role gets 10 s on top to stop. |
+| mcpManager.terminationGracePeriodSeconds | int | `150` | Total budget the kubelet allows the manager before SIGKILL. Keep it above shutdownTimeout + 10, or the drain is cut short. |
 | mcpManager.workloadUrl | string | `""` |  |
 | mcpManager.service.type | string | `"ClusterIP"` |  |
 | mcpManager.service.port | int | `80` |  |
