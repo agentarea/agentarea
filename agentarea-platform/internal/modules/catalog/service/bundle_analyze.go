@@ -398,7 +398,7 @@ type bundleExistence interface {
 type deployChecks interface {
 	catalogMCP(ctx context.Context, catalogID string) (*catalogMCP, error)
 	agentProblem(ctx context.Context, a BundleAgent, modelID string, toolsets []catalogapi.BundleTool, clientID *string) (string, error)
-	automationProblem(ctx context.Context, b *Bundle, a BundleAutomation) (string, error)
+	automationProblem(ctx context.Context, b *Bundle, a BundleAutomation, values wirejson.Object) (string, error)
 	mayEdit(ctx context.Context, kind EntityKind, id string) (bool, error)
 	// secretsDiffer reports a supplied secret the MCP instance does not store already.
 	secretsDiffer(ctx context.Context, instanceID string, values map[string]string, contextSecret *string) (bool, error)
@@ -704,7 +704,7 @@ func (a *bundleAnalyzer) analyze(ctx context.Context, b *Bundle) (ImportPreview,
 		},
 		func() error { return a.analyzeStreams(ctx, b, setupKeys, &entities, &issues) },
 		func() error { return a.analyzeChannels(ctx, b, agentKeys, setupKeys, &entities, &issues) },
-		func() error { return a.analyzeAutomations(ctx, b, agentKeys, &entities, &issues) },
+		func() error { return a.analyzeAutomations(ctx, b, agentKeys, setupKeys, &entities, &issues) },
 		func() error { return a.analyzePolicies(ctx, b, agentKeys, &entities, &issues) },
 		func() error { a.checkTriggerNames(b, &issues); return nil },
 		func() error { return a.reportOrphans(ctx, b, &entities, &issues) },
@@ -1034,7 +1034,7 @@ func (a *bundleAnalyzer) checkWrites(ctx context.Context, b *Bundle, issues *[]P
 		if !writes(a.planned[entityRef{KindAutomation, auto.Key}]) {
 			continue
 		}
-		problem, err := a.checks.automationProblem(ctx, b, auto)
+		problem, err := a.checks.automationProblem(ctx, b, auto, a.values)
 		if err != nil {
 			return err
 		}
@@ -1448,9 +1448,16 @@ func pyBool(b bool) string {
 	return "False"
 }
 
-func (a *bundleAnalyzer) analyzeAutomations(ctx context.Context, b *Bundle, agentKeys map[string]bool, entities *[]PreviewEntity,
+func (a *bundleAnalyzer) analyzeAutomations(ctx context.Context, b *Bundle, agentKeys, setupKeys map[string]bool, entities *[]PreviewEntity,
 	issues *[]PreviewIssue) error {
 	for _, auto := range b.Automations {
+		if auto.On != nil {
+			for _, k := range setupRefsIn(plainJSON(auto.On.Conditions)) {
+				if !setupKeys[k] {
+					*issues = append(*issues, blockIssue(auto.Key, fmt.Sprintf("automation '%s' conditions reference unknown setup field '%s'", auto.Key, k)))
+				}
+			}
+		}
 		agentID, err := a.automationAgentID(ctx, b, auto, agentKeys, issues)
 		if err != nil {
 			return err

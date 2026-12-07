@@ -1256,6 +1256,13 @@ func (in *bundleInstaller) installAutomations(ctx context.Context) error {
 				return err
 			}
 		}
+		conditions, problem, err := in.w.automationConditions(ctx, a, in.values)
+		if err != nil {
+			return err
+		}
+		if problem != "" {
+			return installError(fmt.Sprintf("automation '%s': %s", a.Key, problem))
+		}
 		id, l, err := in.owned(ctx, KindAutomation, a.Key)
 		if err != nil {
 			return err
@@ -1276,7 +1283,10 @@ func (in *bundleInstaller) installAutomations(ctx context.Context) error {
 					if l.trigger.StreamID == nil || *l.trigger.StreamID != streamID {
 						return installError(fmt.Sprintf("automation '%s' would move its trigger to another stream, which a redeploy cannot apply; give it a new key", a.Key))
 					}
-					u.Filter = plainObject(a.On.Filter)
+					u.Filter, u.Conditions = plainObject(a.On.Filter), conditions
+					if u.Conditions == nil {
+						u.Conditions = map[string]any{}
+					}
 				} else {
 					cron, tz := a.Cron, a.Timezone
 					u.Cron, u.Timezone = &cron, &tz
@@ -1299,7 +1309,7 @@ func (in *bundleInstaller) installAutomations(ctx context.Context) error {
 			in.add(reusedEntity(KindAutomation, a.Key, name, *reused))
 			continue
 		}
-		created, err := t.CreateSchedule(ctx, automationSchedule(in.pkg, a, agentID, streamID, taskID))
+		created, err := t.CreateSchedule(ctx, automationSchedule(in.pkg, a, agentID, streamID, taskID, conditions))
 		if err != nil {
 			return refusedInstall(err)
 		}

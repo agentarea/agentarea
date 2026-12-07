@@ -363,39 +363,61 @@ func TestAStreamAnotherBundleMadeIsNotTaken(t *testing.T) {
 	}
 }
 
-const gatedBundle = `
-name: digest
+const judgedBundle = `
+name: radar
 setup:
-  - {key: region, label: Decision model}
+  - {key: region, label: Region}
+agents:
+  - {key: triage, name: Triage, model: us-model}
 streams:
-  - {key: interesting, name: interesting}
-  - key: watch
-    name: watch
-    forwards:
-      - outputs: [interesting]
-        condition: {type: llm, model_id: "${setup.region}", description: "A post about AI agents"}
+  - {key: posts, name: posts}
+automations:
+  - key: react
+    agent: triage
+    on:
+      stream: posts
+      conditions: {type: llm, model_id: s1, description: "A post worth answering from ${setup.region}"}
+    prompt: React to the post
 `
 
-func TestAForwardConditionReachesTheStreamWithItsSetupResolved(t *testing.T) {
+func TestAnAutomationsConditionsReachItsTriggerWithModelAndSetupResolved(t *testing.T) {
 	f := newDeployFixture(t)
-	b := mustParse(t, gatedBundle)
+	b := mustParse(t, judgedBundle)
 	if _, _, err := f.install(t, &b, nil); err != nil {
 		t.Fatal(err)
 	}
-	w := f.streams.created[1].Writers[0]
-	want := map[string]any{"type": "llm", "model_id": "us", "description": "A post about AI agents"}
-	if w.Code != nil || !reflect.DeepEqual(w.Condition, want) {
-		t.Fatalf("writer = %+v", w)
-	}
-	if got := mustParse(t, strings.Replace(gatedBundle, "{type: llm,", "{type: rule,", 1)).Streams[1].Forwards[0].Condition; len(got) == 0 {
-		t.Fatal("parse dropped the condition")
+	want := map[string]any{"type": "llm", "model_id": "model-s1", "description": "A post worth answering from us"}
+	if got := f.triggers.schedules[0].Conditions; !reflect.DeepEqual(got, want) {
+		t.Fatalf("conditions = %v", got)
 	}
 }
 
-func TestAForwardConditionOnAnUnknownSetupFieldBlocks(t *testing.T) {
+func TestAnAutomationsConditionsChangeOnRedeploy(t *testing.T) {
 	f := newDeployFixture(t)
-	p := analyzeWith(t, f, strings.Replace(gatedBundle, "${setup.region}", "${setup.model}", 1), nil)
-	want := []string{"stream 'watch' forward condition references unknown setup field 'model'"}
+	first := mustParse(t, judgedBundle)
+	_, res, err := f.install(t, &first, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := mustParse(t, strings.Replace(judgedBundle, "worth answering", "worth reposting", 1))
+	in := &bundleInstaller{w: f.w, approved: map[entityRef]bool{{KindAutomation, "react"}: true}}
+	if _, err := in.install(context.Background(), &b, demoValues(), &priorInstall{bundle: first, result: res}, nil); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"type": "llm", "model_id": "model-s1", "description": "A post worth reposting from us"}
+	if len(f.triggers.updates) != 1 || !reflect.DeepEqual(f.triggers.updates[0].Conditions, want) {
+		t.Fatalf("updates = %+v", f.triggers.updates)
+	}
+}
+
+func TestAnAutomationsConditionsNamingWhatIsNotThereBlock(t *testing.T) {
+	f := newDeployFixture(t)
+	p := analyzeWith(t, f, strings.NewReplacer("model_id: s1", "model_id: llama", "${setup.region}", "${setup.place}").Replace(judgedBundle), nil)
+	want := []string{
+		"automation 'react' conditions reference unknown setup field 'place'",
+		"automation 'react': conditions model_id 'llama' names no active chat or decision model instance in this workspace; " +
+			"the workspace has 'us-model' (us), 'GPT' (gpt-5), 's1' (system-one)",
+	}
 	if got := blockMessages(p); !reflect.DeepEqual(got, want) {
 		t.Fatalf("blocks = %q", got)
 	}

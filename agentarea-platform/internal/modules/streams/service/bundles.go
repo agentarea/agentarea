@@ -70,7 +70,7 @@ func scheduleTrigger(n catalogapi.BundleSchedule) domain.NewTrigger {
 	out := domain.NewTrigger{Name: n.Name, Description: n.Description, AgentID: n.AgentID, TaskParameters: taskParameters(n.Text, n.TaskDefinitionID, n.Parameters),
 		TaskDefinitionID: n.TaskDefinitionID, Enabled: n.Enabled, FailureThreshold: bundleFailureThreshold}
 	if n.StreamID != nil {
-		out.Type, out.StreamID, out.EventFilter = domain.TypeStream, n.StreamID, n.Filter
+		out.Type, out.StreamID, out.EventFilter, out.Conditions = domain.TypeStream, n.StreamID, n.Filter, n.Conditions
 		return out
 	}
 	cron, tz := n.Cron, n.Timezone
@@ -141,7 +141,7 @@ func (b BundleTriggers) DeleteTrigger(ctx context.Context, id string) error {
 func (b BundleTriggers) UpdateTrigger(ctx context.Context, id string, u catalogapi.BundleTriggerUpdate) error {
 	desc, agent := u.Description, u.AgentID
 	_, err := b.S.Update(ctx, id, Patch{Description: &desc, AgentID: &agent, TaskParameters: taskParameters(u.Text, u.TaskDefinitionID, u.Parameters),
-		TaskDefinitionID: u.TaskDefinitionID, TaskDefinitionSet: u.TaskDefinitionSet, CronExpression: u.Cron, Timezone: u.Timezone, EventFilter: u.Filter})
+		TaskDefinitionID: u.TaskDefinitionID, TaskDefinitionSet: u.TaskDefinitionSet, CronExpression: u.Cron, Timezone: u.Timezone, EventFilter: u.Filter, Conditions: u.Conditions})
 	return err
 }
 

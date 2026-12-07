@@ -44,27 +44,11 @@ func (s *Service) checkConditionModels(ctx context.Context, ws scope.Workspace, 
 
 // judge is the LLM judge a trigger's conditions are decided with, its calls made for the trigger.
 func (s *Service) judge(ws scope.Workspace, t domain.Trigger) domain.LLMJudge {
-	who := runsapi.ModelCallFor{UserID: t.CreatedBy, AgentID: t.AgentID, Purpose: "trigger_condition", TriggerID: t.ID}
-	return s.judgeFor(ws, who, domain.TriggerContext(t))
-}
-
-// EvaluateForward decides a forward's condition about an event, its LLM calls made for the
-// member who added the forward.
-func (s *Service) EvaluateForward(ctx context.Context, sub domain.Subscription, event map[string]any) (domain.ConditionVerdict, error) {
-	ws, err := scope.NewWorkspace(sub.WorkspaceID, "")
-	if err != nil {
-		return domain.ConditionVerdict{}, err
-	}
-	who := runsapi.ModelCallFor{UserID: sub.CreatedBy, Purpose: "forward_condition"}
-	return domain.EvaluateConditions(ctx, sub.Condition, event, s.judgeFor(ws, who, nil))
-}
-
-// judgeFor is the LLM judge whose calls are made for who; trigger is the trigger context the
-// question carries, nil for none.
-func (s *Service) judgeFor(ws scope.Workspace, who runsapi.ModelCallFor, trigger map[string]any) domain.LLMJudge {
 	if s.d.ModelKinds == nil || s.d.Models == nil {
 		return nil
 	}
+	who := runsapi.ModelCallFor{UserID: t.CreatedBy, AgentID: t.AgentID, Purpose: "trigger_condition", TriggerID: t.ID}
+	trigger := domain.TriggerContext(t)
 	return func(ctx context.Context, q domain.LLMQuestion) (domain.ConditionVerdict, error) {
 		kind, found, err := s.d.ModelKinds.ModelKind(ctx, ws, q.ModelID)
 		if err != nil {

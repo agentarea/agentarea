@@ -337,9 +337,6 @@ type FeedFacetsResponse struct {
 
 // ForwardCreate defines model for ForwardCreate.
 type ForwardCreate struct {
-	// Condition Optional condition an event must meet to be copied, as a trigger's conditions: an LLM condition ({"type": "llm", "description": ...}) names the chat or decision model instance that decides it in "model_id".
-	Condition *map[string]interface{} `json:"condition,omitempty"`
-
 	// EventFilter Which events are copied; empty copies all.
 	EventFilter *EventFilter `json:"event_filter,omitempty"`
 
@@ -780,17 +777,14 @@ type StreamSourceResponse struct {
 // SubscriptionResponse defines model for SubscriptionResponse.
 type SubscriptionResponse struct {
 	// Code A processor's Python (def process(event)); null otherwise.
-	Code *string `json:"code"`
-
-	// Condition A forward's condition; null when it copies every matching event.
-	Condition       *map[string]interface{} `json:"condition"`
-	CreatedAt       time.Time               `json:"created_at"`
-	Filter          map[string]interface{}  `json:"filter"`
-	Id              openapi_types.UUID      `json:"id"`
-	Kind            string                  `json:"kind"`
-	OutputStreamIds []openapi_types.UUID    `json:"output_stream_ids"`
-	Status          string                  `json:"status"`
-	TriggerId       *openapi_types.UUID     `json:"trigger_id"`
+	Code            *string                `json:"code"`
+	CreatedAt       time.Time              `json:"created_at"`
+	Filter          map[string]interface{} `json:"filter"`
+	Id              openapi_types.UUID     `json:"id"`
+	Kind            string                 `json:"kind"`
+	OutputStreamIds []openapi_types.UUID   `json:"output_stream_ids"`
+	Status          string                 `json:"status"`
+	TriggerId       *openapi_types.UUID    `json:"trigger_id"`
 }
 
 // TriggerBatchWindow A stream trigger that fires once for the events of a batch (ADR-0040 §4).

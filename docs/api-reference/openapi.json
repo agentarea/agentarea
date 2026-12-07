@@ -3722,12 +3722,6 @@
         "additionalProperties": false,
         "description": "A forward copying a bundle stream's events into other streams.",
         "properties": {
-          "condition": {
-            "additionalProperties": true,
-            "description": "Condition an event must meet to be copied, as a trigger's conditions; an LLM condition's model_id may be a ${setup.<key>} reference.",
-            "title": "Condition",
-            "type": "object"
-          },
           "filter": {
             "additionalProperties": true,
             "description": "EventFilter of the events it copies.",
@@ -3993,6 +3987,12 @@
         "additionalProperties": false,
         "description": "The stream an automation runs on and the events it takes.",
         "properties": {
+          "conditions": {
+            "additionalProperties": true,
+            "description": "The trigger's conditions an event must meet (rule, llm or combined); strings may hold ${setup.<key>}, and an LLM condition's model_id may name a chat or decision model instance by name.",
+            "title": "Conditions",
+            "type": "object"
+          },
           "filter": {
             "additionalProperties": true,
             "description": "EventFilter: kinds and fields; empty takes every event.",
@@ -7227,12 +7227,6 @@
       "ForwardCreate": {
         "additionalProperties": false,
         "properties": {
-          "condition": {
-            "additionalProperties": true,
-            "description": "Optional condition an event must meet to be copied, as a trigger's conditions: an LLM condition ({\"type\": \"llm\", \"description\": ...}) names the chat or decision model instance that decides it in \"model_id\".",
-            "title": "Condition",
-            "type": "object"
-          },
           "event_filter": {
             "$ref": "#/components/schemas/EventFilter",
             "description": "Which events are copied; empty copies all."
@@ -17924,19 +17918,6 @@
             ],
             "description": "A processor's Python (def process(event)); null otherwise.",
             "title": "Code"
-          },
-          "condition": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A forward's condition; null when it copies every matching event.",
-            "title": "Condition"
           },
           "created_at": {
             "format": "date-time",

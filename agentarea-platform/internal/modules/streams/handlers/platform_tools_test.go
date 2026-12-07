@@ -65,7 +65,7 @@ func TestPlatformStreamsRequireAsTheRoutesDo(t *testing.T) {
 	wantErr(t, err, "stream_id must be a UUID")
 	_, err = g.streams.Create(ctx, g.c, "", "")
 	wantErr(t, err, "name: String should have at least 1 character")
-	_, err = g.streams.CreateForward(ctx, g.c, st.ID, nil, nil, nil)
+	_, err = g.streams.CreateForward(ctx, g.c, st.ID, nil, nil)
 	wantErr(t, err, "output_stream_ids: List should have at least 1 item")
 
 	read, err := g.events.Read(ctx, g.c, "orders", 0, 10, nil)

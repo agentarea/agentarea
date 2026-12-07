@@ -173,10 +173,13 @@ type BundleAutomation struct {
 }
 
 // BundleTriggerOn is the stream an automation runs on: a stream key of the
-// bundle or the name of a workspace stream, and the events it takes.
+// bundle or the name of a workspace stream, and the events it takes: those
+// Filter matches and that meet Conditions, the trigger's conditions document
+// whose strings may hold ${setup.<key>} and whose model_id may name a model instance.
 type BundleTriggerOn struct {
-	Stream string
-	Filter wirejson.Object
+	Stream     string
+	Filter     wirejson.Object
+	Conditions wirejson.Object
 }
 
 // BundleStreamSource is a source feeding a bundle stream; its credentials are
@@ -192,8 +195,6 @@ type BundleStreamWriter struct {
 	Code    *string
 	Outputs []string
 	Filter  wirejson.Object
-	// Condition is a forward's condition; its strings may hold ${setup.<key>} references.
-	Condition wirejson.Object
 }
 
 // BundleStream is a stream the bundle creates, with its sources and writers.
@@ -1035,13 +1036,16 @@ func (c *checker) triggerOn(v any, loc []any) *BundleTriggerOn {
 	if v, ok := f.get("filter"); ok && v != nil {
 		out.Filter, _ = c.anyDict(v, f.at("filter"))
 	}
-	c.extra(o, []string{"stream", "filter"}, loc)
+	if v, ok := f.get("conditions"); ok && v != nil {
+		out.Conditions, _ = c.anyDict(v, f.at("conditions"))
+	}
+	c.extra(o, []string{"stream", "filter", "conditions"}, loc)
 	return out
 }
 
 func (c *checker) streamWriter(v any, loc []any, processor bool) BundleStreamWriter {
 	out := BundleStreamWriter{Outputs: []string{}, Filter: wirejson.Object{}}
-	class, known := "BundleStreamForward", []string{"outputs", "filter", "condition"}
+	class, known := "BundleStreamForward", []string{"outputs", "filter"}
 	if processor {
 		class, known = "BundleStreamProcessor", []string{"code", "outputs", "filter"}
 	}
@@ -1061,9 +1065,6 @@ func (c *checker) streamWriter(v any, loc []any, processor bool) BundleStreamWri
 	}
 	if v, ok := f.get("filter"); ok && v != nil {
 		out.Filter, _ = c.anyDict(v, f.at("filter"))
-	}
-	if v, ok := f.get("condition"); ok && v != nil && !processor {
-		out.Condition, _ = c.anyDict(v, f.at("condition"))
 	}
 	c.extra(o, known, loc)
 	return out
@@ -1557,8 +1558,11 @@ func (a BundleAutomation) dump() wirejson.Object {
 	out := wirejson.Object{{Key: "key", Value: a.Key}, {Key: "type", Value: a.Type}, {Key: "cron", Value: a.Cron},
 		{Key: "timezone", Value: a.Timezone}, {Key: "agent", Value: a.Agent}, {Key: "prompt", Value: a.Prompt}, {Key: "enabled", Value: a.Enabled}}
 	if a.On != nil {
-		out = append(omit(out, "cron"), wirejson.Member{Key: "on", Value: wirejson.Object{{Key: "stream", Value: a.On.Stream},
-			{Key: "filter", Value: nonNilObject(a.On.Filter)}}})
+		on := wirejson.Object{{Key: "stream", Value: a.On.Stream}, {Key: "filter", Value: nonNilObject(a.On.Filter)}}
+		if len(a.On.Conditions) > 0 {
+			on = append(on, wirejson.Member{Key: "conditions", Value: a.On.Conditions})
+		}
+		out = append(omit(out, "cron"), wirejson.Member{Key: "on", Value: on})
 	}
 	if a.Task != nil {
 		out = append(out, wirejson.Member{Key: "task", Value: *a.Task}, wirejson.Member{Key: "parameters", Value: nonNilObject(a.Parameters)})
@@ -1596,9 +1600,6 @@ func (w BundleStreamWriter) dump() wirejson.Object {
 	out := wirejson.Object{{Key: "outputs", Value: strList(w.Outputs)}, {Key: "filter", Value: nonNilObject(w.Filter)}}
 	if w.Code != nil {
 		out = append(wirejson.Object{{Key: "code", Value: *w.Code}}, out...)
-	}
-	if len(w.Condition) > 0 {
-		out = append(out, wirejson.Member{Key: "condition", Value: w.Condition})
 	}
 	return out
 }
