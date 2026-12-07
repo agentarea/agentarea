@@ -299,12 +299,12 @@
       },
       "admission": {
         "identity": "slack",
-        "external_id": "{body:team_id}:{body:event.user|event.message.user|event.bot_id}",
-        "chat": "{body:event.channel}",
-        "text": "{body:event.text}",
+        "external_id": "{body:team_id}:{body:event.user|event.message.user|event.bot_id|event.message.bot_id|user_id}",
+        "chat": "{body:event.channel|event.item.channel|channel_id}",
+        "text": "{body:event.text|text}",
         "private": "{body:event.channel_type}",
         "private_value": "im",
-        "is_bot": "{body:event.bot_id}",
+        "is_bot": "{body:event.bot_id|event.message.bot_id}",
         "chats": "any",
         "notice": {
           "method": "POST",
@@ -314,7 +314,7 @@
           },
           "json": {
             "channel": "{chat}",
-            "user": "{body:event.user}",
+            "user": "{body:event.user|event.message.user|user_id}",
             "text": "{message}"
           }
         },

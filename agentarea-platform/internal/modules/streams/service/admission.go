@@ -149,7 +149,7 @@ func (s *Service) Admit(ctx context.Context, ws scope.Workspace, t domain.Trigge
 		if door.OwnerID == "" {
 			return Admitted{}, "the source has no owner to answer for its senders", nil
 		}
-		return Admitted{UserID: door.OwnerID, Sender: from.key()}, "", nil
+		return s.runAs(ctx, t, bot, from, door.OwnerID, Admitted{UserID: door.OwnerID, Sender: from.key()})
 	}
 	holder, linked, err := s.d.Links.Holder(ctx, from.identity, from.externalID)
 	if err != nil {
@@ -165,18 +165,24 @@ func (s *Service) Admit(ctx context.Context, ws scope.Workspace, t domain.Trigge
 	if door.Senders.Allow == domain.SendersOwner && holder != door.OwnerID {
 		return Admitted{}, fmt.Sprintf("only the source's owner may write; %s is not", holder), nil
 	}
-	may, err := s.mayRun(ctx, holder, t.WorkspaceID, t.AgentID)
+	if !from.private {
+		return s.runAs(ctx, t, bot, from, holder, Admitted{Sender: from.key()})
+	}
+	return s.runAs(ctx, t, bot, from, holder, Admitted{UserID: holder})
+}
+
+// runAs admits as admitted when userID, who answers for the sender, may run the agent; otherwise
+// the sender is refused and told once that they have no access.
+func (s *Service) runAs(ctx context.Context, t domain.Trigger, bot botOf, from sender, userID string, admitted Admitted) (Admitted, string, error) {
+	may, err := s.mayRun(ctx, userID, t.WorkspaceID, t.AgentID)
 	if err != nil {
 		return Admitted{}, "", err
 	}
 	if !may {
-		return Admitted{}, fmt.Sprintf("user %s may not run agent %s", holder, t.AgentID),
+		return Admitted{}, fmt.Sprintf("user %s may not run agent %s", userID, t.AgentID),
 			s.notifyOnce(ctx, t, bot, from, "denied", "Your account doesn't have access to this agent. Ask its owner to grant it.")
 	}
-	if !from.private {
-		return Admitted{Sender: from.key()}, "", nil
-	}
-	return Admitted{UserID: holder}, "", nil
+	return admitted, "", nil
 }
 
 // ownRunOrAgents is a sender anyone may be: their own run when they wrote in private, linked, and

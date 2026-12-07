@@ -381,3 +381,43 @@ func TestWhenAnyoneMayWriteNobodyLinksAndOnlyALinkedMemberInPrivateRunsAsThemsel
 		t.Fatalf("anyone-may-write told someone something: %q %+v", sent, d.links.offers)
 	}
 }
+
+func TestListedSlackAccountsRunAsTheOwnerOnlyWhileTheOwnerMayRunTheAgent(t *testing.T) {
+	d := newDoorOf(t, "slack", "xoxb-TOKEN", domain.SendersIDs)
+	ctx, _ := storetest.Caller(context.Background(), d.ws, "owner")
+	if _, err := d.svc.SetSourceSenders(ctx, d.src.StreamID, d.src.ID, domain.Senders{Allow: domain.SendersIDs, IDs: []string{"T1:U1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, refused := d.slackSays(t, "U2", "D2", true, false); refused != "the sender is not on the source's list" {
+		t.Fatalf("unlisted: %q", refused)
+	}
+	if a, refused := d.slackSays(t, "U1", "C1", false, false); refused != "" || a.UserID != "" || a.Sender != "slack:T1:U1" {
+		t.Fatalf("channel: %+v %q", a, refused)
+	}
+	if a, refused := d.slackSays(t, "U1", "D1", true, false); refused != "" || a.UserID != "owner" {
+		t.Fatalf("DM: %+v %q", a, refused)
+	}
+	d.graph.AllowAll = false
+	if _, refused := d.slackSays(t, "U1", "D1", true, false); refused != "user owner may not run agent agent" {
+		t.Fatalf("an owner without execute answers for a listed account: %q", refused)
+	}
+}
+
+func TestASlackCommandAndAReactionNameTheirSender(t *testing.T) {
+	d := newDoorOf(t, "slack", "xoxb-TOKEN", domain.SendersAnyone)
+	command := map[string]any{"team_id": "T1", "user_id": "U1", "channel_id": "C1", "command": "/ask", "text": "hi"}
+	if a, refused := d.admitBody(t, "slack", command); refused != "" || a.Sender != "slack:T1:U1" {
+		t.Fatalf("command: %+v %q", a, refused)
+	}
+	reaction := map[string]any{"team_id": "T1", "event": map[string]any{"type": "reaction_added", "user": "U2",
+		"reaction": "eyes", "item": map[string]any{"type": "message", "channel": "C1", "ts": "1.1"}}}
+	if a, refused := d.admitBody(t, "slack", reaction); refused != "" || a.Sender != "slack:T1:U2" {
+		t.Fatalf("reaction: %+v %q", a, refused)
+	}
+	edited := map[string]any{"team_id": "T1", "event": map[string]any{"type": "message", "subtype": "message_changed",
+		"channel": "C1", "channel_type": "channel", "message": map[string]any{"bot_id": "B1", "text": "x"}}}
+	d2 := newDoorOf(t, "slack", "xoxb-TOKEN", domain.SendersMembers)
+	if _, refused := d2.admitBody(t, "slack", edited); refused != "the sender is a bot" {
+		t.Fatalf("a bot's edit: %q", refused)
+	}
+}
