@@ -479,7 +479,8 @@ It also reads, from the groups above:
 
 An agent's shell command runs as one Temporal activity on the `sandbox` task
 queue, which only the MCP manager polls. The manager runs the command in its own
-sandbox runtime, so it needs the Temporal client settings above.
+sandbox runtime, so it needs the Temporal client settings above. Its `/readyz`
+fails until that worker polls the queue.
 
 | Setting | Helm value | Default |
 |---|---|---|

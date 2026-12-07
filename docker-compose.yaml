@@ -316,6 +316,9 @@ services:
         condition: service_healthy
       app_migrations:
         condition: service_completed_successfully
+      # Ready once its sandbox worker polls the Temporal sandbox queue.
+      temporal-namespace:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:80/readyz"]
       interval: 10s

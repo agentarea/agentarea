@@ -264,6 +264,10 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 			http.Error(w, "MCP storage is indexing the objects written before its index", http.StatusServiceUnavailable)
 			return
 		}
+		if !sandboxW.Polling() {
+			http.Error(w, "the sandbox worker is not polling its Temporal queue", http.StatusServiceUnavailable)
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 	})
 	if err := attachWorkloads(ctx, exts.WorkloadHooks, ext.Workloads{Redis: stores.Redis, Backend: mc.Runtime.Backend,
