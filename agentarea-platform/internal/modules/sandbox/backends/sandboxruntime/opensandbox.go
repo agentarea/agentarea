@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -58,6 +59,8 @@ type OpenSandboxConfig struct {
 
 type OpenSandboxProvider struct {
 	cfg OpenSandboxConfig
+	// statePoll is how often a pause or a resume reads the sandbox's state until it settles.
+	statePoll time.Duration
 }
 
 const maxOpenSandboxInventoryPages = 10_000
@@ -80,7 +83,7 @@ func NewOpenSandboxProvider(cfg OpenSandboxConfig) (*OpenSandboxProvider, error)
 	if err := resolveOpenSandboxEgress(&cfg); err != nil {
 		return nil, err
 	}
-	return &OpenSandboxProvider{cfg: cfg}, nil
+	return &OpenSandboxProvider{cfg: cfg, statePoll: 500 * time.Millisecond}, nil
 }
 
 func resolveOpenSandboxEndpoint(cfg *OpenSandboxConfig) error {
@@ -612,6 +615,92 @@ func (p *OpenSandboxProvider) Renew(ctx context.Context, session *Session, ttl t
 		return mapOpenSandboxError(err)
 	}
 	return nil
+}
+
+// Pause pauses the sandbox, waits until it is paused, then moves its expiry to keep from now,
+// so the server does not end it while it is paused. A sandbox that did not pause keeps the
+// expiry of its lease.
+func (p *OpenSandboxProvider) Pause(ctx context.Context, session *Session, keep time.Duration) error {
+	manager := opensandbox.NewSandboxManager(p.cfg.Connection)
+	state, err := p.sandboxState(ctx, manager, session.ID)
+	if err != nil {
+		return err
+	}
+	if state != opensandbox.StatePaused && state != opensandbox.StatePausing {
+		if err := manager.PauseSandbox(ctx, session.ID); err != nil {
+			return mapOpenSandboxError(err)
+		}
+	}
+	if err := p.awaitState(ctx, manager, session.ID, opensandbox.StatePaused, opensandbox.StateRunning, opensandbox.StatePausing); err != nil {
+		return err
+	}
+	_, err = opensandbox.NewSandboxManager(p.renewConnection()).RenewSandbox(ctx, session.ID, keep)
+	return mapOpenSandboxError(err)
+}
+
+// Resume resumes a paused sandbox and waits until it runs. The manager renews its lease
+// after, so ttl asks nothing of OpenSandbox.
+func (p *OpenSandboxProvider) Resume(ctx context.Context, session *Session, _ time.Duration) error {
+	manager := opensandbox.NewSandboxManager(p.cfg.Connection)
+	state, err := p.sandboxState(ctx, manager, session.ID)
+	if err != nil {
+		return err
+	}
+	if state == opensandbox.StateRunning {
+		return nil
+	}
+	if state == opensandbox.StatePausing {
+		if err := p.awaitState(ctx, manager, session.ID, opensandbox.StatePaused, opensandbox.StatePausing); err != nil {
+			return err
+		}
+	}
+	if err := manager.ResumeSandbox(ctx, session.ID); err != nil {
+		return mapOpenSandboxError(err)
+	}
+	return p.awaitState(ctx, manager, session.ID, opensandbox.StateRunning, opensandbox.StatePaused, opensandbox.StatePending)
+}
+
+func (p *OpenSandboxProvider) sandboxState(ctx context.Context, manager *opensandbox.SandboxManager, sandboxID string) (opensandbox.SandboxState, error) {
+	info, err := manager.GetSandboxInfo(ctx, sandboxID)
+	if err != nil {
+		return "", mapOpenSandboxError(err)
+	}
+	if err := openSandboxSessionEnded(sandboxID, info); err != nil {
+		return "", err
+	}
+	return info.Status.State, nil
+}
+
+// awaitState reads the sandbox's state until it is want, for at most the request timeout.
+// Any state but want and the passing ones it may go through on the way is an error.
+func (p *OpenSandboxProvider) awaitState(
+	ctx context.Context,
+	manager *opensandbox.SandboxManager,
+	sandboxID string,
+	want opensandbox.SandboxState,
+	passing ...opensandbox.SandboxState,
+) error {
+	ctx, cancel := context.WithTimeout(ctx, p.cfg.Connection.GetRequestTimeout())
+	defer cancel()
+	for {
+		state, err := p.sandboxState(ctx, manager, sandboxID)
+		if err != nil {
+			return err
+		}
+		if state == want {
+			return nil
+		}
+		if !slices.Contains(passing, state) {
+			return fmt.Errorf("OpenSandbox sandbox %s is %s, not %s", sandboxID, state, want)
+		}
+		timer := time.NewTimer(p.statePoll)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return fmt.Errorf("OpenSandbox sandbox %s is still %s, not %s: %w", sandboxID, state, want, ctx.Err())
+		case <-timer.C:
+		}
+	}
 }
 
 // openSandboxSessionEnded reports a sandbox the server still returns but that
