@@ -22,6 +22,7 @@ interface PoliciesEditableViewProps {
   /** Replaces the workspace's empty state, e.g. on an agent's tab. */
   emptyTitle?: string;
   emptyDescription?: string;
+  newPolicyHref?: string;
 }
 
 export default function PoliciesEditableView({
@@ -30,6 +31,7 @@ export default function PoliciesEditableView({
   connectionNames,
   emptyTitle,
   emptyDescription,
+  newPolicyHref = "/policies/new",
 }: PoliciesEditableViewProps) {
   const router = useWorkspaceRouter();
   const t = useTranslations("PoliciesPage");
@@ -52,7 +54,7 @@ export default function PoliciesEditableView({
           title={emptyTitle ?? t("empty.title")}
           description={emptyDescription ?? t("empty.description")}
           iconsType="audit"
-          action={{ label: t("newPolicy"), href: "/policies/new" }}
+          action={{ label: t("newPolicy"), href: newPolicyHref }}
         />
       ) : (
         <PoliciesList

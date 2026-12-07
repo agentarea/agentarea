@@ -103,6 +103,7 @@ func configJSON(v service.ConfigView) wirejson.Object {
 		{Key: "provider_spec_name", Value: specName},
 		{Key: "provider_spec_key", Value: specKey},
 		{Key: "model_instance_ids", Value: ids},
+		{Key: "has_credential", Value: v.APIKey != nil || v.APIKeySecretID != nil}, // pragma: allowlist secret
 	}
 }
 

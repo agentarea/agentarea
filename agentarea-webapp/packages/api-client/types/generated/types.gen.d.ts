@@ -7560,6 +7560,12 @@ export type ProviderConfigResponse = {
      */
     endpoint_url: string | null;
     /**
+     * Has Credential
+     *
+     * The configuration holds a stored key or sign-in. Never the credential itself.
+     */
+    has_credential: boolean;
+    /**
      * Id
      */
     id: string;

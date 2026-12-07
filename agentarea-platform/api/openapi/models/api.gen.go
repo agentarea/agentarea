@@ -267,9 +267,12 @@ type ProviderConfigCreate struct {
 
 // ProviderConfigResponse defines model for ProviderConfigResponse.
 type ProviderConfigResponse struct {
-	CreatedAt        time.Time `json:"created_at"`
-	CreatedBy        string    `json:"created_by"`
-	EndpointUrl      *string   `json:"endpoint_url"`
+	CreatedAt   time.Time `json:"created_at"`
+	CreatedBy   string    `json:"created_by"`
+	EndpointUrl *string   `json:"endpoint_url"`
+
+	// HasCredential The configuration holds a stored key or sign-in. Never the credential itself.
+	HasCredential    bool      `json:"has_credential"`
 	Id               string    `json:"id"`
 	IsActive         bool      `json:"is_active"`
 	IsPublic         bool      `json:"is_public"`

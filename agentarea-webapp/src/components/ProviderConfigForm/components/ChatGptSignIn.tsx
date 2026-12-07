@@ -29,11 +29,15 @@ type Step =
 // configuration, signing in saves it first.
 export default function ChatGptSignIn({
   resolveConfigId,
+  signedIn,
 }: {
   resolveConfigId: () => Promise<string | undefined>;
+  signedIn: boolean;
 }) {
   const t = useTranslations("ProviderConfigForm.chatgpt");
-  const [step, setStep] = useState<Step>({ kind: "idle" });
+  const [step, setStep] = useState<Step>(
+    signedIn ? { kind: "signedIn" } : { kind: "idle" }
+  );
   const [isPending, startTransition] = useTransition();
 
   const start = () =>

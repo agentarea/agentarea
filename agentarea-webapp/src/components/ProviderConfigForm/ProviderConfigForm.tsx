@@ -672,6 +672,7 @@ export default function ProviderConfigForm({
                   resolveConfigId={async () =>
                     savedConfigId ?? (await createForSignIn())
                   }
+                  signedIn={isEdit && !!initialData?.has_credential}
                 />
               ) : undefined
             }

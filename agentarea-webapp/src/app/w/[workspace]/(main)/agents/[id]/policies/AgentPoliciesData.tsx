@@ -79,6 +79,7 @@ export async function AgentPoliciesData({ agentRef }: { agentRef: string }) {
       }
       emptyTitle={t("policiesEmptyTitle")}
       emptyDescription={t("policiesEmptyDescription")}
+      newPolicyHref={`/policies/new?agent=${agent.id}`}
     />
   );
 }

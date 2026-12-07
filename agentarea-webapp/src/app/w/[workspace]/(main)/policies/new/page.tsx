@@ -5,6 +5,11 @@ export const metadata: Metadata = {
   title: "New Policy",
 };
 
-export default function NewPolicyPage() {
-  return <PolicyEditorPageData />;
+export default async function NewPolicyPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ agent?: string }>;
+}) {
+  const { agent } = await searchParams;
+  return <PolicyEditorPageData agentId={agent} />;
 }

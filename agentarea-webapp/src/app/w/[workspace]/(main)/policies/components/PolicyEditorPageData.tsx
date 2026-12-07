@@ -63,10 +63,13 @@ const INSTALLABLE_TYPES = new Set(["skills", "agents"]);
 
 interface PolicyEditorPageDataProps {
   policyId?: string;
+  /** A new policy started from this agent's tab: aimed at it, back to the tab on save. */
+  agentId?: string;
 }
 
 export async function PolicyEditorPageData({
   policyId,
+  agentId,
 }: PolicyEditorPageDataProps) {
   const t = await getTranslations("PoliciesPage.editor");
   const title = policyId ? t("titles.edit") : t("titles.newPolicy");
@@ -237,8 +240,11 @@ export async function PolicyEditorPageData({
     ];
   }
 
-  const target = resolveTarget({ policyId, policies });
+  const target = resolveTarget({ policyId, agentId, policies });
   if (!target) notFound();
+  if (agentId && !agentsRes.error && !agents.some((a) => a.id === agentId)) {
+    notFound();
+  }
 
   return (
     <ContentBlock header={header}>
@@ -251,6 +257,7 @@ export async function PolicyEditorPageData({
         members={members}
         registries={registries}
         workspaceId={authContext.workspaceId}
+        returnHref={agentId ? `/agents/${agentId}/policies` : undefined}
       />
     </ContentBlock>
   );
@@ -258,15 +265,18 @@ export async function PolicyEditorPageData({
 
 function resolveTarget({
   policyId,
+  agentId,
   policies,
 }: {
   policyId?: string;
+  agentId?: string;
   policies: Policy[];
 }): PolicyEditorTarget | null {
   if (policyId) {
     const policy = policies.find((item) => item.id === policyId);
     return policy ? { mode: "edit", policy } : null;
   }
+  if (agentId) return { mode: "create-agent", agentId };
 
   return { mode: "create-workspace" };
 }
