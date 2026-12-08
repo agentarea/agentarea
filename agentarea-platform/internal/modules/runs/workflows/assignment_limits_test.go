@@ -98,3 +98,29 @@ func TestTheLLMRunCapCountsTheWholeTask(t *testing.T) {
 		t.Fatalf("result = %+v", res)
 	}
 }
+
+// Lowering the run budget is checked against what the current assignment spent, the
+// figure the budget now limits, not against the task's total.
+func TestLoweringTheBudgetComparesWithTheAssignmentsSpend(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(
+		calls(search("a1")), calls(search("a2")), calls(complete("a3", "first answer")),
+		calls(complete("b1", "second answer")),
+	)
+	env := newEnv(t, f)
+	env.RegisterDelayedCallback(func() {
+		env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: map[string]any{"message": "and now the second"}})
+	}, 10*time.Minute)
+	env.RegisterDelayedCallback(func() {
+		env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandUpdateBudget, Payload: map[string]any{"budget_usd": "0.025"}})
+	}, 20*time.Minute)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, sessionRequest())
+
+	result(t, env)
+	if rejected := f.eventData(parentTask, "command.rejected"); len(rejected) != 0 {
+		t.Fatalf("the lower budget was refused: %+v", rejected)
+	}
+	if updated := f.eventData(parentTask, "budget.updated"); len(updated) != 1 || updated[0]["new_limit"] != "0.025" {
+		t.Fatalf("budget.updated = %+v", updated)
+	}
+}
