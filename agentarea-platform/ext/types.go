@@ -207,6 +207,27 @@ type EntitlementGuard interface {
 	Execute(ctx context.Context, ic InterceptorContext) (InterceptorResult, error)
 }
 
+// TaskAdmission is asked before a task starts running: a task started through
+// the API, MCP or A2A, by a trigger or by a delegating run, and a finished task
+// a follow-up or retry reopens. Not asked for a task scheduled for later, nor
+// when a paused or waiting task goes on. Admit returns nil to let it start, a
+// *TaskRefusal to refuse it; any other error fails the start. running counts
+// the tasks of the given workspaces that run now or are about to (pending,
+// submitted, running), read without a lock.
+type TaskAdmission interface {
+	Admit(ctx context.Context, workspaceID string, running func(ctx context.Context, workspaceIDs []string) (int, error)) error
+}
+
+// TaskRefusal is an admission's refusal. The API answers it 429 with Code and
+// Detail; a trigger records Detail as the reason its run failed; a delegating
+// run reads Detail.
+type TaskRefusal struct {
+	Code   string
+	Detail string
+}
+
+func (r *TaskRefusal) Error() string { return r.Detail }
+
 // EgressExits is what entry point "egress_exits" (egress_exits_enforced)
 // builds: the edition seals the exit an MCP instance binds into its workload
 // (WorkloadHooks.MCPWorkload) and its egress exit proxy routes it. Being

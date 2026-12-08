@@ -80,6 +80,7 @@ func TestEveryPointRegisters(t *testing.T) {
 		WithEgressExits(func(context.Context, Deps) (EgressExits, error) { return EgressExits{}, nil }),
 		WithAuditSink(func(context.Context, Deps) (AuditSink, error) { return nil, nil }),
 		WithWorkloadHooks(func(context.Context, Deps) (WorkloadHooks, error) { return WorkloadHooks{}, nil }),
+		WithTaskAdmission(func(context.Context, Deps) (TaskAdmission, error) { return nil, nil }),
 		WithCommand(Command{Name: "rollup", Run: run}),
 		WithRole(Role{Name: "usage-emitter", Run: role}),
 	)
@@ -87,7 +88,7 @@ func TestEveryPointRegisters(t *testing.T) {
 		t.Fatal(err)
 	}
 	if s.EntitlementGuard == nil || s.AccountBalance == nil || s.WorkspaceUsage == nil || s.ToolBilling == nil ||
-		s.EgressExits == nil || s.AuditSink == nil || len(s.WorkloadHooks) != 1 || len(s.AccountRoutes) != 1 ||
+		s.EgressExits == nil || s.AuditSink == nil || s.TaskAdmission == nil || len(s.WorkloadHooks) != 1 || len(s.AccountRoutes) != 1 ||
 		len(s.Commands) != 1 || len(s.Roles) != 1 {
 		t.Fatalf("set %+v", s)
 	}

@@ -14,6 +14,8 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	runsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/secrets"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
 )
@@ -50,6 +52,7 @@ type extensions struct {
 	EgressExits      bool
 	AuditSink        ext.AuditSink
 	WorkloadHooks    []ext.WorkloadHooks
+	TaskAdmission    ext.TaskAdmission
 
 	closers []io.Closer
 }
@@ -123,10 +126,32 @@ func (b *Build) resolveExtensions(ctx context.Context, deps ext.Deps, spend mone
 	if e.AuditSink, err = build(ctx, e, deps, "audit_sink", s.AuditSink); err != nil {
 		return nil, err
 	}
+	if e.TaskAdmission, err = build(ctx, e, deps, "task_admission", s.TaskAdmission); err != nil {
+		return nil, err
+	}
 	if err = b.buildWorkloadHooks(ctx, e, deps); err != nil {
 		return nil, err
 	}
 	return e, nil
+}
+
+// taskAdmission is ext.TaskAdmission as runs asks it: the refusal is runs' own.
+type taskAdmission struct{ a ext.TaskAdmission }
+
+func (t taskAdmission) Admit(ctx context.Context, workspaceID string, running func(context.Context, []string) (int, error)) error {
+	err := t.a.Admit(ctx, workspaceID, running)
+	if r := (*ext.TaskRefusal)(nil); errors.As(err, &r) {
+		return &runsapi.TaskRefusal{Code: r.Code, Detail: r.Detail}
+	}
+	return err
+}
+
+// admission is the runs port over the built admission; nil admits every task.
+func (e *extensions) admission() runsservice.TaskAdmission {
+	if e == nil || e.TaskAdmission == nil {
+		return nil
+	}
+	return taskAdmission{a: e.TaskAdmission}
 }
 
 // extensionEdge is what the serve edge lends extension routes: the

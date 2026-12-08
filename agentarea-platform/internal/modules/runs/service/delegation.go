@@ -71,6 +71,12 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 	case def.ClientID == "" && agent.ModelID == "":
 		return failed(fmt.Errorf("agent %s has no model configured", in.TargetAgentID))
 	}
+	if err := admit(ctx, s.d.Admission, s.d.DB, ws); err != nil {
+		if errors.Is(err, api.ErrTaskRefused) {
+			return failed(err)
+		}
+		return DelegationOutput{}, err
+	}
 	quotas, err := s.d.Policies.TaskQuotas(ctx, ws, in.TargetAgentID)
 	if err != nil {
 		return DelegationOutput{}, err
@@ -207,6 +213,12 @@ func (s *Service) ContinueDelegationTask(ctx context.Context, p Principal, in Co
 		return failed(fmt.Sprintf("task %s is another agent's; continue it with that agent's tool", in.ChildTaskID))
 	case !closedExecutionStatuses(t.Status):
 		return failed(fmt.Sprintf("task %s is still %s; wait for its result", in.ChildTaskID, t.Status))
+	}
+	if err := admit(ctx, s.d.Admission, s.d.DB, ws); err != nil {
+		if errors.Is(err, api.ErrTaskRefused) {
+			return failed(err.Error())
+		}
+		return ContinueOutput{}, err
 	}
 	policy, snapshot, err := s.d.Policies.Delegation(ctx, governanceapi.RunPrincipal{Workspace: ws, UserID: p.UserID, AgentID: p.AgentID}, governanceapi.DelegationRequest{
 		TargetAgentID: in.TargetAgentID, UpperBound: fromRunPolicy(in.ParentPolicy), RunBudget: *in.RunBudget,
