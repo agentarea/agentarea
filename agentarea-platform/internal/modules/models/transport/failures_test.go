@@ -270,7 +270,9 @@ func TestCallFailure(t *testing.T) {
 		t.Errorf("auth = %+v", app)
 	}
 	f, _ := Classify(auth)
-	if !reflect.DeepEqual(app.Details, []any{f.Detail()}) {
+	want := f.Detail()
+	want["llm_failure"].(map[string]any)["status"] = 401
+	if !reflect.DeepEqual(app.Details, []any{want}) {
 		t.Errorf("details = %+v", app.Details)
 	}
 
@@ -321,5 +323,16 @@ func TestCallFailureOfAnUnclassifiedErrorUsesTheRetryHeuristics(t *testing.T) {
 		if app.NonRetryable != tc.nonRetryable || app.Details != nil || app.Type != PyType(tc.err) || app.Message != tc.err.Error() {
 			t.Errorf("%v: got %+v", tc.err, app)
 		}
+	}
+}
+
+func TestCallFailureCarriesTheProvidersStatus(t *testing.T) {
+	var app *durable.ApplicationError
+	if !errors.As(CallFailure(fmt.Errorf("call: %w", httpErr(402, "Key limit exceeded"))), &app) || len(app.Details) != 1 {
+		t.Fatalf("failure = %+v", app)
+	}
+	f := app.Details[0].(map[string]any)["llm_failure"].(map[string]any)
+	if f["cause"] != "provider_out_of_credits" || f["status"] != 402 {
+		t.Fatalf("llm_failure = %+v", f)
 	}
 }

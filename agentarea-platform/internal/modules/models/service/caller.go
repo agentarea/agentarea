@@ -75,7 +75,7 @@ func (s *Service) Model(ctx context.Context, p api.Principal, modelID string) (a
 			CachedInput: m.CachedInputCostPerToken, CacheCreation: m.CacheCreationInputCostPerToken,
 		},
 		SupportsVision: m.SupportsVision != nil && *m.SupportsVision, ReasoningLevels: m.ReasoningEfforts, ResponsesLite: m.ResponsesLite,
-		Provider: providerProfile(*v.Provider),
+		Provider: providerProfile(*v.Provider), ProviderConfigID: v.Config.ID,
 	}
 	if v.Config.APIKey != nil {
 		out.APIKeySecret = *v.Config.APIKey

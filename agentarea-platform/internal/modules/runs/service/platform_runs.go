@@ -544,10 +544,10 @@ func (p PlatformRuns) ContinueRun(ctx context.Context, c authn.Caller, runID str
 }
 
 func terminalEventFields() []string {
-	return []string{"status", "success", "error", "error_type", "failure_reason", "blocked_reason"}
+	return []string{"status", "success", "error", "error_type", "failure_reason", "fault", "blocked_reason"}
 }
 func failureEventFields() []string {
-	return []string{"error", "error_type", "failure_reason", "error_detail", "blocked_reason", "model_id"}
+	return []string{"error", "error_type", "failure_reason", "fault", "error_detail", "blocked_reason", "model_id"}
 }
 func toolResultEventFields() []string {
 	return []string{"tool_name", "tool_call_id", "success", "replayed", "error", "exit_code"}
