@@ -92,6 +92,7 @@ export default function TaskInfoPanel({
         {activeTab === "overview" && (
           <>
             {statusError && <FormError>{statusError}</FormError>}
+            <Documents artifacts={artifacts} />
             <KeyMetrics
               currentStatus={currentStatus}
               executionStatus={executionStatus}
@@ -100,8 +101,6 @@ export default function TaskInfoPanel({
               formattedStart={formattedStart}
               formattedEnd={formattedEnd}
             />
-
-            <Documents artifacts={artifacts} />
 
             {(totalCost != null || budgetLimit != null || costBreakdown) && (
               <BudgetInfo

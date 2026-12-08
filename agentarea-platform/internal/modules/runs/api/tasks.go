@@ -21,10 +21,16 @@ type Tasks interface {
 // SenderStream marks a queued message a stream monitor wrote, not a person.
 const SenderStream = "stream"
 
+// SenderPlatform marks a message the run itself wrote to steer the model
+// (an empty or cut-off reply); nobody sent it.
+const SenderPlatform = "platform"
+
 // RunNotice is what a monitor tells its run: Message, from the monitor MonitorID.
 // Claim, when set, makes it go out at most once per event.
 type RunNotice struct {
 	TaskID, MonitorID, Message string
+	// Stream is the name of the stream the event came from, for the transcript.
+	Stream string
 	Claim                      FollowUpClaim
 }
 

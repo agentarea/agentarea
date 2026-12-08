@@ -13,6 +13,7 @@ import TaskInfoPanel from "@/components/TaskInfoPanel/TaskInfoPanel";
 import TaskInfoPanelDock from "@/components/TaskInfoPanel/TaskInfoPanelDock";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatElapsed, parseSeconds } from "@/lib/elapsed";
+import { listTaskArtifactsAction } from "@/lib/server-actions";
 import { ScheduledRunNotice } from "./components/ScheduledRunNotice";
 import { useTaskContext } from "./TaskContext";
 
@@ -50,6 +51,31 @@ export default function TaskDetailsPage() {
     setLiveStatus(streamStatus);
   }, [setLiveStatus, streamStatus]);
   useEffect(() => () => setLiveStatus(null), [setLiveStatus]);
+
+  // What the task published, for the panel's list. Read again when the run
+  // settles, since that is when an agent hands its files over.
+  const [artifacts, setArtifacts] = useState<unknown[] | undefined>();
+  const settled = streamStatus ?? task?.status;
+  useEffect(() => {
+    if (!task) return;
+    let live = true;
+    listTaskArtifactsAction(task.agent_id, task.id)
+      .then((result) => {
+        if (!live) return;
+        // 404 is a task with nowhere artifacts were ever kept: none published.
+        if (result.error && result.status !== 404) {
+          console.error("Failed to list task artifacts", result.error);
+          return;
+        }
+        setArtifacts(result.error ? [] : (result.data ?? []));
+      })
+      .catch((err: unknown) =>
+        console.error("Failed to list task artifacts", err)
+      );
+    return () => {
+      live = false;
+    };
+  }, [task, settled]);
 
   const handleActivityChange = useCallback(
     (activity: TaskConversationActivity) => setConversationActivity(activity),
@@ -185,7 +211,7 @@ export default function TaskDetailsPage() {
                 endTime={endTime}
                 executionTime={executionTime}
                 activitySummary={conversationActivity?.activitySummary}
-                artifacts={taskStatus?.artifacts}
+                artifacts={artifacts ?? taskStatus?.artifacts}
                 totalCost={totalCost}
                 costBreakdown={breakdown}
                 budgetLimit={budgetLimit}

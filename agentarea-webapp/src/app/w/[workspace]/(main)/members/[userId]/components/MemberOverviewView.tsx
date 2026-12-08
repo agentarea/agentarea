@@ -31,13 +31,12 @@ import {
 } from "@/components/Overview/OverviewCard";
 import { OverviewHero } from "@/components/Overview/OverviewHero";
 import { OverviewTaskRow } from "@/components/Overview/OverviewTaskRow";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import SectionLoadError from "@/components/SectionLoadError";
 import { Badge } from "@/components/ui/badge";
 import { BlueprintBadge } from "@/components/ui/blueprint-badge";
-import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { getPricingCurrency } from "@/lib/api-dashboard";
-import { deterministicHue } from "@/lib/avatar-hue";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { formatMoney } from "@/lib/money";
 import { getTriggerStatusPresentation } from "@/lib/status";
@@ -160,13 +159,11 @@ export async function MemberOverviewView({
     <div className="font-inter md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
       <OverviewHero
         mark={
-          <EntityAvatar
+          <PersonAvatar
+            id={model.userId}
+            name={model.label}
             size={34}
-            variant="pigment"
-            hue={deterministicHue(model.userId)}
-            text={nameInitials(model.label)}
             className="mt-0.5 shrink-0"
-            aria-hidden
           />
         }
         title={model.label}

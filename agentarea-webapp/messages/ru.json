@@ -1691,9 +1691,6 @@
       "sendFailed": "Не удалось отправить сообщение",
       "actionRejected": "Задача не приняла действие",
       "pauseFailed": "Не удалось приостановить задачу",
-      "resumeFailed": "Не удалось возобновить задачу",
-      "stopFailed": "Не удалось остановить задачу",
-      "retryFailed": "Не удалось повторить задачу",
       "scheduleFailed": "Не удалось запланировать задачу",
       "errorLoadingConversation": "Ошибка загрузки истории"
     },
@@ -1703,7 +1700,6 @@
       "workStopped": "Работа остановлена",
       "workFailed": "Работа не удалась",
       "paused": "Приостановлено",
-      "actions": "{count, plural, one {# действие} few {# действия} many {# действий} other {# действия}}",
       "failed": "с ошибкой: {count}",
       "toolGroup": {
         "read": "прочитано файлов: {count}",
@@ -1718,7 +1714,13 @@
         "skill": "использовано навыков: {count}",
         "delegated": "передано агентам: {count}",
         "other": "вызвано инструментов: {count}"
-      }
+      },
+      "workedFor": "Работал {duration}",
+      "failedAfter": "Упал через {duration}",
+      "stoppedAfter": "Остановлен через {duration}",
+      "minutesSeconds": "{minutes} мин {seconds} с",
+      "seconds": "{seconds} с",
+      "hoursMinutes": "{hours} ч {minutes} мин"
     },
     "continuation": {
       "title": {
@@ -1759,7 +1761,9 @@
       "agentFallback": "агента",
       "compacted": "Контекст сжат: ранние сообщения ({count}) заменены кратким пересказом",
       "messageStoredSeparately": "Сообщение хранится отдельно и здесь не показано.",
-      "publishedFiles": "{count, plural, one {Опубликован # файл} few {Опубликовано # файла} many {Опубликовано # файлов} other {Опубликовано # файла}}"
+      "publishedFiles": "{count, plural, one {Опубликован # файл} few {Опубликовано # файла} many {Опубликовано # файлов} other {Опубликовано # файла}}",
+      "streamEvent": "Событие из потока {stream}",
+      "streamEventUnnamed": "Событие из потока"
     },
     "runnerOffline": "{name} не в сети: задача подождёт его до 10 минут.",
     "delegation": {
@@ -2245,7 +2249,7 @@
     "files": "Файлы",
     "learnedSkills": "Изученные навыки",
     "downloadFile": "Скачать {name}",
-    "documents": "Документы",
+    "documents": "Результаты",
     "participants": "Участники",
     "you": "Вы",
     "roleRequester": "Поставил задачу",

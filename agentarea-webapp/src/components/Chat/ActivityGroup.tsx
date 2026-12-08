@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type {
   A2UIActionHandler,
   HumanInputSecretValue,
@@ -12,13 +12,26 @@ import {
   containsUnavailableToolValue,
   TOOL_DETAILS_UNAVAILABLE,
 } from "@/components/Chat/utils/toolDetails";
-import { ToolIcon } from "@/components/Chat/utils/toolIcon";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import type { Part } from "@/lib/events/contract";
 import { PartRenderer } from "@/lib/events/parts/PartRenderer";
 import type { StatusKind } from "@/lib/status";
 import { cn } from "@/lib/utils";
-import type { ActivityRun } from "./activityView";
+import { workDuration, type ActivityRun } from "./activityView";
+
+/** "2 min 29 s", as the work line says how long it took. */
+function formatDuration(
+  ms: number,
+  t: (key: string, values: Record<string, number>) => string
+): string {
+  const seconds = Math.round(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  if (hours > 0) return t("hoursMinutes", { hours, minutes: minutes % 60 });
+  return minutes > 0
+    ? t("minutesSeconds", { minutes, seconds: seconds % 60 })
+    : t("seconds", { seconds });
+}
 
 interface ActivityGroupProps {
   run: ActivityRun;
@@ -55,24 +68,6 @@ export function ActivityGroup({
         part.data.execution_time,
       ].some(containsUnavailableToolValue)
   );
-  const summary = !run.completed
-    ? paused
-      ? t("paused")
-      : t("working")
-    : run.terminalType === "task.failed"
-      ? t("workFailed")
-      : run.terminalType === "task.cancelled"
-        ? t("workStopped")
-        : t("workCompleted");
-  const runKind: StatusKind = !run.completed
-    ? paused
-      ? "paused"
-      : "running"
-    : run.terminalType === "task.failed"
-      ? "failed"
-      : run.terminalType === "task.cancelled"
-        ? "cancelled"
-        : "done";
   const toolParts = run.parts.filter((part) => part.kind === "tool");
   const actionSummary = summarizeToolGroup(
     toolParts.map((part) =>
@@ -85,25 +80,33 @@ export function ActivityGroup({
   )
     .map(({ category, count }) => t(`toolGroup.${category}`, { count }))
     .join(", ");
-  const representative = toolParts[0];
-  const representativeName = representative
-    ? typeof representative.data.tool_name === "string"
-      ? representative.data.tool_name
-      : typeof representative.data.name === "string"
-        ? representative.data.name
-        : "tool"
-    : "tool";
-  const representativeIcon = representative
-    ? typeof representative.data.server_icon === "string"
-      ? representative.data.server_icon
-      : typeof representative.data.mcp_server_icon === "string"
-        ? representative.data.mcp_server_icon
-        : typeof representative.data.icon_url === "string"
-          ? representative.data.icon_url
-          : typeof representative.data.server_icon_url === "string"
-            ? representative.data.server_icon_url
-            : undefined
-    : undefined;
+  const took = workDuration(run.parts);
+  const duration =
+    took !== null && took >= 1000 ? formatDuration(took, t) : null;
+  // Read as a coding agent's log reads: what it is doing while it works, how
+  // long it worked once it is done; what it ran is one click away.
+  const summary = !run.completed
+    ? paused
+      ? t("paused")
+      : t("working")
+    : run.terminalType === "task.failed"
+      ? duration
+        ? t("failedAfter", { duration })
+        : t("workFailed")
+      : run.terminalType === "task.cancelled"
+        ? duration
+          ? t("stoppedAfter", { duration })
+          : t("workStopped")
+        : duration
+          ? t("workedFor", { duration })
+          : actionSummary || t("workCompleted");
+  const marker: StatusKind | null = !run.completed
+    ? paused
+      ? "paused"
+      : "running"
+    : run.terminalType === "task.failed"
+      ? "failed"
+      : null;
 
   return (
     <details open={open} className="min-w-0">
@@ -113,28 +116,17 @@ export function ActivityGroup({
           event.preventDefault();
           setUserOpen(!open);
         }}
-        className="flex cursor-pointer list-none flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-[13px] leading-5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+        className="flex w-fit cursor-pointer list-none flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-[13px] leading-5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
       >
-        {representative ? (
-          <ToolIcon
-            name={representativeName}
-            iconUrl={representativeIcon}
-            className="h-4 w-4 shrink-0 text-muted-foreground"
+        {marker && (
+          <StatusIndicator
+            kind={marker}
+            size="sm"
+            aria-hidden
+            className="shrink-0"
           />
-        ) : null}
-        <span className="text-foreground/80 first-letter:uppercase">
-          {actionSummary || summary}
-        </span>
-        <span className="text-muted-foreground/60" aria-hidden>
-          ·
-        </span>
-        <StatusIndicator kind={runKind} size="sm">
-          {summary}
-        </StatusIndicator>
-        <span className="text-muted-foreground/60" aria-hidden>
-          ·
-        </span>
-        <span>{t("actions", { count: run.actionCount })}</span>
+        )}
+        <span className="first-letter:uppercase">{summary}</span>
         {run.errorCount > 0 && (
           <>
             <span className="text-muted-foreground/60" aria-hidden>
@@ -145,11 +137,11 @@ export function ActivityGroup({
             </StatusIndicator>
           </>
         )}
-        <ChevronRight
+        <ChevronDown
           aria-hidden
           className={cn(
-            "ml-auto h-3.5 w-3.5 transition-transform motion-reduce:transition-none",
-            open && "rotate-90"
+            "h-3.5 w-3.5 transition-transform motion-reduce:transition-none",
+            !open && "-rotate-90"
           )}
         />
       </summary>

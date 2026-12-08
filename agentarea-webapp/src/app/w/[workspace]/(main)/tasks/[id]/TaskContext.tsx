@@ -38,6 +38,8 @@ interface TaskData {
   description?: string;
   status: string;
   created_at?: string;
+  /** The person the task belongs to. */
+  created_by: string | null;
   /** Set on a one-shot run booked for a later moment. */
   scheduled_at?: string;
   execution_id?: string;
@@ -100,6 +102,7 @@ function parseTaskData(raw: unknown): TaskData | null {
     description: r.description as string | undefined,
     status: r.status as string,
     created_at: r.created_at as string | undefined,
+    created_by: typeof r.created_by === "string" ? r.created_by : null,
     scheduled_at: r.scheduled_at ? String(r.scheduled_at) : undefined,
     execution_id: r.execution_id ? String(r.execution_id) : undefined,
     agent_name: r.agent_name as string | undefined,

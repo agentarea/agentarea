@@ -28,11 +28,6 @@ export default function AgentNewTask({ agent, runOptions }: Props) {
     }
   };
 
-  // Handle task completion
-  const handleTaskFinished = (taskId: string) => {
-    void taskId;
-  };
-
   const welcomeComponent = (
     <ChatWelcome
       icon={Sparkles}
@@ -60,8 +55,7 @@ export default function AgentNewTask({ agent, runOptions }: Props) {
               client: agent.client ?? null,
             }}
             runOptions={runOptions}
-            onTaskStarted={handleTaskCreated}
-            onTaskFinished={handleTaskFinished}
+            onTaskCreated={handleTaskCreated}
           />
         </div>
       </div>

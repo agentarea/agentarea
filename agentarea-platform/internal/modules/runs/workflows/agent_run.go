@@ -380,7 +380,7 @@ func (r *agentRun) keepQueuedMessages() {
 		r.messages = append(r.messages, Message{Role: "user", Content: r.goal.Description})
 	}
 	for _, q := range r.messageQueue {
-		r.messages = append(r.messages, Message{Role: "user", Content: q.Content})
+		r.messages = append(r.messages, q.message())
 	}
 	r.messageQueue = nil
 }

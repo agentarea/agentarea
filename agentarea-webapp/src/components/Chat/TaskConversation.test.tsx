@@ -84,6 +84,7 @@ const task = {
   agent_id: "agent-1",
   agent_name: "Agent",
   status: "running",
+  created_by: null,
 };
 
 function selectFile(container: HTMLElement) {
