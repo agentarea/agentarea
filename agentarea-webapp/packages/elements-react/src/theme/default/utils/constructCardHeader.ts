@@ -317,22 +317,10 @@ export function useCardHeaderText(
         title: intl.formatMessage({
           id: "login.title",
         }),
-        description:
-          parts.length > 0
-            ? intl.formatMessage(
-                {
-                  id: codeSent
-                    ? "identities.messages.1010014"
-                    : "login.subtitle",
-                },
-                {
-                  parts: joinWithCommaOr(
-                    parts,
-                    intl.formatMessage({ id: "misc.or" }),
-                  ),
-                },
-              )
-            : "",
+        // The form shows how to sign in; a line retelling it is only noise.
+        description: codeSent
+          ? intl.formatMessage({ id: "identities.messages.1010014" })
+          : "",
       }
     }
     case FlowType.Registration: {
@@ -352,19 +340,7 @@ export function useCardHeaderText(
         }),
         description: codeSent
           ? intl.formatMessage({ id: "identities.messages.1040005" })
-          : parts.length > 0
-            ? intl.formatMessage(
-                {
-                  id: "registration.subtitle",
-                },
-                {
-                  parts: joinWithCommaOr(
-                    parts,
-                    intl.formatMessage({ id: "misc.or" }),
-                  ),
-                },
-              )
-            : "",
+          : "",
       }
     }
     case FlowType.OAuth2Consent:

@@ -22,12 +22,14 @@ function InnerCardHeader({
         <h2 className="text-lg leading-normal font-semibold text-interface-foreground-default-primary">
           {title}
         </h2>
-        <p
-          className="leading-normal text-interface-foreground-default-secondary"
-          {...(messageId ? messageTestId({ id: messageId }) : {})}
-        >
-          {text}
-        </p>
+        {text ? (
+          <p
+            className="leading-normal text-interface-foreground-default-secondary"
+            {...(messageId ? messageTestId({ id: messageId }) : {})}
+          >
+            {text}
+          </p>
+        ) : null}
         <DefaultCurrentIdentifierButton />
       </div>
     </header>
