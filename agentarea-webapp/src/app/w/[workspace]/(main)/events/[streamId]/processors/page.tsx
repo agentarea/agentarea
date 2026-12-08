@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import EmptyState from "@/components/EmptyState";
+import ProcessorsScene from "@/components/illustrations/ProcessorsScene";
 import { listStreams, listStreamSubscriptions } from "@/lib/api";
 import { isPlatformStream } from "@/lib/platformStream";
 import { requireApiData } from "@/lib/server-resource";
@@ -30,7 +31,13 @@ export default async function StreamProcessorsPage({
   return (
     <div className="min-w-0 flex-1 overflow-y-auto px-4 py-5">
       {processors.length === 0 ? (
-        <EmptyState title={t("streamPage.noProcessors")} iconsType="triggers" />
+        <EmptyState
+          title={t("streamPage.noProcessors")}
+          description={t("streamPage.noProcessorsDescription")}
+          // A tab inside the stream, not a page of its own: a smaller picture.
+          visual={<ProcessorsScene />}
+          visualSize="md"
+        />
       ) : (
         <ProcessorsTable processors={processors} streamNames={streamNames} />
       )}

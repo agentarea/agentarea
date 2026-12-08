@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Search, User, Users } from "lucide-react";
+import { User } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
+import MembersScene from "@/components/illustrations/MembersScene";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import Table, { type Column } from "@/components/Table/Table";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
@@ -113,13 +114,13 @@ export function MembersTable({
   if (members.length === 0) {
     return query ? (
       <EmptyState
-        icons={[Search]}
+        variant="noMatches"
         title={t("noMatchTitle", { query })}
         description={t("noMatchDescription")}
       />
     ) : (
       <EmptyState
-        icons={[Users]}
+        visual={<MembersScene />}
         title={t("noMembersTitle")}
         description={t("noMembersDescription")}
         action={

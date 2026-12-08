@@ -45,7 +45,6 @@ export async function TasksData({
       <RetryEmptyState
         title={t("error.loadFailed")}
         description={t("error.loadFailedDescription")}
-        iconsType="tasks"
       />
     );
   }
@@ -102,7 +101,7 @@ export async function TasksData({
       <EmptyState
         title={t("noMatchingTasks")}
         description={description}
-        iconsType="tasks"
+        variant="noMatches"
         action={{ label: tCommon("clearSearch"), href: "/tasks" }}
       />
     );

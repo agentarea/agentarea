@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import ContentBlock from "@/components/ContentBlock";
 import EmptyState from "@/components/EmptyState";
 import FormError from "@/components/FormError";
+import ToolsScene from "@/components/illustrations/ToolsScene";
 import SectionLoadError from "@/components/SectionLoadError";
 import ToolbarRefreshButton from "@/components/ToolbarRefreshButton";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
@@ -138,7 +139,9 @@ export default function InstanceToolsView({
           <EmptyState
             title={t("tools.noneDiscovered")}
             description={t("tools.noneDescription")}
-            iconsType="mcp"
+            // A tab inside the connection, not a page of its own: a smaller picture.
+            visual={<ToolsScene />}
+            visualSize="md"
             action={{ label: t("tools.discover"), onClick: handleRefresh }}
           />
         )}

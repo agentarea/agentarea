@@ -28,7 +28,6 @@ export async function SecretsData() {
       <RetryEmptyState
         title={t("loadFailedTitle")}
         description={error}
-        iconsType="mcp"
       />
     );
   }

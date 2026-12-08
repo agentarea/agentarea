@@ -10,24 +10,7 @@ import React, {
   useState,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  ArrowDownAZ,
-  BadgeCheck,
-  Blocks,
-  Bot,
-  Compass,
-  ExternalLink,
-  FileText,
-  Globe,
-  LayoutGrid,
-  Plug,
-  Puzzle,
-  Search,
-  Sparkles,
-  Star,
-  Telescope,
-  TrendingUp,
-} from "lucide-react";
+import { ArrowDownAZ, BadgeCheck, Blocks, Bot, ExternalLink, FileText, Globe, LayoutGrid, Plug, Puzzle, Search, Sparkles, Star, TrendingUp } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { Streamdown } from "streamdown";
 import DisplayMenu from "@/components/DisplayMenu";
@@ -35,6 +18,8 @@ import EmptyState from "@/components/EmptyState";
 import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
 import HeaderTabs from "@/components/HeaderTabs";
+import NotFoundScene from "@/components/illustrations/NotFoundScene";
+import RegistriesScene from "@/components/illustrations/RegistriesScene";
 import LoadMoreSentinel from "@/components/LoadMoreSentinel";
 import { RegistryBadge } from "@/components/RegistryBadge";
 import Table, { type Column } from "@/components/Table/Table";
@@ -746,7 +731,7 @@ export default function CatalogGallery({
               <EmptyState
                 title={tCatalog("empty.notFoundTitle")}
                 description={tCatalog("empty.notFoundDescription")}
-                iconsType="404"
+                visual={<NotFoundScene />}
                 action={{
                   label: tCatalog("empty.backToCatalog"),
                   onClick: () => void setItemId(null),
@@ -815,7 +800,9 @@ export default function CatalogGallery({
                       ? "empty.noMatchesDescription"
                       : "empty.nothingDescription"
                   )}
-                  icons={hasFilters ? [Telescope, Compass, Search] : undefined}
+                  // Nothing in the catalog at all: sources are what fill it.
+                  visual={<RegistriesScene />}
+                  variant={hasFilters ? "noMatches" : undefined}
                   // Failing to find something is the one moment where the way
                   // out of the catalog is worth showing. "Clear filters" on its
                   // own assumed the answer was always in here and you had

@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Link2, Loader2, Mail, Search, Unlink } from "lucide-react";
+import { Link2, Loader2, Mail, Unlink } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
+import MembersScene from "@/components/illustrations/MembersScene";
 import Table, { type Column } from "@/components/Table/Table";
 import { TableRowAction } from "@/components/Table/TableRowAction";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
@@ -137,13 +138,13 @@ export function InvitationsTable({
   if (invitations.length === 0) {
     return query ? (
       <EmptyState
-        icons={[Search]}
+        variant="noMatches"
         title={t("noInvitationsMatchTitle", { query })}
         description={t("noMatchDescription")}
       />
     ) : (
       <EmptyState
-        icons={[Link2]}
+        visual={<MembersScene />}
         title={t("noInvitationsTitle")}
         description={t("noInvitationsDescription")}
         action={{ label: t("invitePeople"), onClick: onInvite }}

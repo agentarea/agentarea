@@ -27,7 +27,6 @@ export async function DashboardData() {
         <RetryEmptyState
           title={t("couldntLoadTitle")}
           description={apiErrorMessage(result, t("couldntLoadTitle"))}
-          iconsType="tasks"
         />
       </div>
     );

@@ -40,7 +40,6 @@ export default async function MemberActivityPage({ params }: Props) {
         <RetryEmptyState
           title={(await getTranslations("AuditLogPage"))("loadFailed")}
           description={error}
-          iconsType="audit"
         />
       )}
     </div>

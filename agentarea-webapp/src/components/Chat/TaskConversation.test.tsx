@@ -42,6 +42,7 @@ vi.mock("next-intl", () => ({
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
+  usePathname: () => "/",
   useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
 }));
 

@@ -189,7 +189,7 @@ export default function WalletFormContent({ agentId }: WalletFormContentProps) {
     return (
       <EmptyState
         title={error}
-        iconsType="payments"
+        variant="error"
         action={{ label: tCommon("retry"), onClick: () => refetch() }}
       />
     );

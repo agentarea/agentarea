@@ -5,6 +5,7 @@ import { UsersRound } from "lucide-react";
 import type { StreamSourceResponse } from "@/api/client/types.gen";
 import DeleteButton from "@/components/DeleteButton";
 import EmptyState from "@/components/EmptyState";
+import EventsScene from "@/components/illustrations/EventsScene";
 import SourceTypeMark from "@/components/SourceTypeMark";
 import Table from "@/components/Table/Table";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
@@ -46,7 +47,9 @@ export default function StreamSourcesTableView({
       <EmptyState
         title={t("streamPage.noSources")}
         description={t("sources.empty")}
-        iconsType="triggers"
+        // A tab inside the stream, not a page of its own: a smaller picture.
+        visual={<EventsScene />}
+        visualSize="md"
       />
     );
   }

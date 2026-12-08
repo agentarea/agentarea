@@ -6,12 +6,19 @@ import {
   prefixWorkspaceHref,
   stripWorkspacePrefix,
   workspacePath,
+  workspaceSlugFromPath,
 } from "@/lib/workspace-routes";
 
-/** The slug of the `/w/{slug}` page this renders on, or null off one. */
+/**
+ * The slug of the `/w/{slug}` page this renders on, or null off one. Read from
+ * the route params, and from the path when there are none: a `/w/{slug}/...`
+ * URL that matches no page renders the not-found page with the workspace
+ * sidebar but without params, and its links must still stay in the workspace.
+ */
 export function useWorkspaceSlug(): string | null {
   const params = useParams<{ workspace?: string }>();
-  return params?.workspace ?? null;
+  const pathname = usePathname();
+  return params?.workspace ?? workspaceSlugFromPath(pathname ?? "");
 }
 
 /** Build a link to `path` inside the current workspace. */

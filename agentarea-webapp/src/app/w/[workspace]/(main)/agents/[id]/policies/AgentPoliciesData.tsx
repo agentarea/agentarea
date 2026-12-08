@@ -46,7 +46,6 @@ export async function AgentPoliciesData({ agentRef }: { agentRef: string }) {
       <RetryEmptyState
         title={t("policiesLoadFailed")}
         description={apiErrorMessage(loadError, t("policiesLoadFailed"))}
-        iconsType="audit"
       />
     );
   }

@@ -3,23 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
-import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import YAML from "js-yaml";
-import {
-  Copy,
-  Eye,
-  FileText,
-  FileX,
-  Loader2,
-  Pencil,
-  Plus,
-  Save,
-  Trash2,
-} from "lucide-react";
-import { type Components, Streamdown } from "streamdown";
+import { Copy, Eye, Loader2, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { Streamdown, type Components } from "streamdown";
 import ContentBlock from "@/components/ContentBlock";
 import DeleteButton from "@/components/DeleteButton";
+import FormError from "@/components/FormError";
+import EmptyFileScene from "@/components/illustrations/EmptyFileScene";
+import ErrorScene from "@/components/illustrations/ErrorScene";
+import FilePickScene from "@/components/illustrations/FilePickScene";
+import NotFoundScene from "@/components/illustrations/NotFoundScene";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import NoticeBanner from "@/components/NoticeBanner";
 import { DetailSkeleton } from "@/components/Skeleton";
 import SkillPanel from "@/components/SkillPanel/SkillPanel";
 import Section from "@/components/TaskInfoPanel/components/Section";
@@ -35,16 +30,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import FormError from "@/components/FormError";
-import NoticeBanner from "@/components/NoticeBanner";
 import { useCatalogFetchError } from "@/hooks/useCatalogFetchError";
+import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import type {
   Skill,
   SkillContent,
   SkillFile,
   SkillUpdateRequest,
 } from "@/lib/api";
-import { apiErrorMessage, formatApiError, isApiNotFound } from "@/lib/api-errors";
+import {
+  apiErrorMessage,
+  formatApiError,
+  isApiNotFound,
+} from "@/lib/api-errors";
 import {
   addSkillMemberAction as addSkillMember,
   deleteSkillAction as deleteSkill,
@@ -184,7 +182,9 @@ export default function SkillDetailPage() {
         setContent(contentData);
         setFiles((filesRes.data as { files: SkillFile[] })?.files || []);
         setFilesError(
-          filesRes.error ? apiErrorMessage(filesRes, t("error.loadFiles")) : null
+          filesRes.error
+            ? apiErrorMessage(filesRes, t("error.loadFiles"))
+            : null
         );
         setChildSkills((membersRes.data as Skill[]) || []);
         setChildrenError(
@@ -437,12 +437,12 @@ export default function SkillDetailPage() {
           ],
         }}
       >
-        <div className="flex h-64 items-center justify-center">
+        <div className="flex justify-center py-5">
           {notFound || !loadError ? (
             <EmptyState
               title={t("error.skillNotFound")}
               description=""
-              icons={[FileX]}
+              visual={<NotFoundScene />}
               action={{
                 label: t("backToSkills"),
                 onClick: () => router.push("/skills"),
@@ -452,7 +452,8 @@ export default function SkillDetailPage() {
             <EmptyState
               title={t("error.loadSkill")}
               description={loadError}
-              icons={[FileX]}
+              visual={<ErrorScene />}
+              visualSize="sm"
               action={{
                 label: tCommon("retry"),
                 onClick: () => setReloadKey((key) => key + 1),
@@ -518,7 +519,9 @@ export default function SkillDetailPage() {
                   <Button
                     variant="outline"
                     size="xs"
-                    onClick={() => router.push(`/skills/create?from=${skillId}`)}
+                    onClick={() =>
+                      router.push(`/skills/create?from=${skillId}`)
+                    }
                   >
                     <Copy className="mr-2" />
                     {tDetail("duplicate")}
@@ -655,19 +658,23 @@ export default function SkillDetailPage() {
                 ) : !selectedFile ? (
                   <div className="absolute inset-0 flex items-center justify-center p-6">
                     <EmptyState
-                      className="max-w-none w-full border border-border/70 p-8 hover:bg-muted/30"
+                      className="max-w-none w-full p-8"
                       title={tDetail("selectFile")}
                       description=""
-                      icons={[FileText]}
+                      // Nothing picked yet, like the inbox's reading pane: a
+                      // small picture of picking a file in the tree.
+                      visual={<FilePickScene />}
+                      visualSize="sm"
                     />
                   </div>
                 ) : !fileContent ? (
                   <div className="absolute inset-0 flex items-center justify-center p-6">
                     <EmptyState
-                      className="max-w-none w-full border border-border/70 p-8 hover:bg-muted/30"
+                      className="max-w-none w-full p-8"
                       title={tDetail("emptyFile")}
                       description=""
-                      icons={[FileX]}
+                      visual={<EmptyFileScene />}
+                      visualSize="sm"
                     />
                   </div>
                 ) : isEditing && canEditFile ? (
@@ -794,8 +801,7 @@ export default function SkillDetailPage() {
               {allSkills
                 .filter(
                   (s) =>
-                    s.id !== skillId &&
-                    !childSkills.some((c) => c.id === s.id)
+                    s.id !== skillId && !childSkills.some((c) => c.id === s.id)
                 )
                 .map((s) => (
                   <option key={s.id} value={s.id}>
@@ -815,9 +821,7 @@ export default function SkillDetailPage() {
               onClick={handleAddChildSkill}
               disabled={!addingChildId || isAddingChild}
             >
-              {isAddingChild ? (
-                <Loader2 className="mr-2 animate-spin" />
-              ) : null}
+              {isAddingChild ? <Loader2 className="mr-2 animate-spin" /> : null}
               {tCommon("add")}
             </Button>
           </DialogFooter>

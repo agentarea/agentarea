@@ -1,8 +1,18 @@
 import * as React from "react";
 import { ArrowRight, LucideIcon } from "lucide-react";
-import Link from "@/components/WorkspaceLink";
 import { Button } from "@/components/ui/button";
+import Link from "@/components/WorkspaceLink";
 import { cn } from "@/lib/utils";
+
+export type EmptyStateVisualSize = "xs" | "sm" | "md" | "lg";
+
+const VISUAL_WIDTH: Record<EmptyStateVisualSize, string> = {
+  xs: "max-w-[240px]",
+  sm: "max-w-[320px]",
+  md: "max-w-[420px]",
+  // The scene's own cap.
+  lg: "max-w-[540px]",
+};
 
 /** One concrete route out of an empty page: what you can do, not what is missing. */
 export type EmptyStateHint = {
@@ -17,6 +27,12 @@ interface EmptyStateProps {
   icons?: LucideIcon[];
   /** A picture of what the page holds once filled, in place of the icons. */
   visual?: React.ReactNode;
+  /**
+   * How wide the picture may grow: "lg" for a page of its own, "md" for a
+   * tab inside an entity, "sm" for a panel or a pane beside a list, "xs"
+   * for a picker sheet.
+   */
+  visualSize?: EmptyStateVisualSize;
   action?: {
     label: string;
     onClick: () => void;
@@ -57,6 +73,7 @@ export function EmptyState({
   hints,
   icons = [],
   visual,
+  visualSize = "lg",
   action,
   className,
   additionAction,
@@ -65,15 +82,24 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "border-border bg-background text-center hover:border-border/80",
-        "w-full max-w-[620px] rounded-xl border-2 border-dashed p-14",
-        "group transition duration-500 hover:bg-muted/50 hover:duration-200",
+        // No frame and no hover: a dashed box read as a drop zone, and the
+        // block is not clickable. The scene's own soft field is its backdrop.
+        "w-full max-w-[620px] bg-transparent p-14 text-center",
+        // `group` still lets the icon tiles fan out under the pointer.
+        "group",
         className
       )}
     >
       <div className="isolate flex justify-center">
         {visual ? (
-          visual
+          <div
+            className={cn(
+              "flex w-full justify-center",
+              VISUAL_WIDTH[visualSize]
+            )}
+          >
+            {visual}
+          </div>
         ) : icons.length === 3 ? (
           <>
             <IconTile
@@ -100,9 +126,7 @@ export function EmptyState({
           )
         )}
       </div>
-      <h3 className="mt-6 text-base font-semibold text-foreground">
-        {title}
-      </h3>
+      <h3 className="mt-6 text-base font-semibold text-foreground">{title}</h3>
       <p className="mx-auto mt-1.5 max-w-[440px] whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
         {description}
       </p>

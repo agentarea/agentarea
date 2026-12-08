@@ -4,6 +4,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import EmptyState from "@/components/EmptyState/EmptyState";
+import NotFoundScene from "@/components/illustrations/NotFoundScene";
 
 const NotFound = () => {
   const t = useTranslations("404");
@@ -14,7 +15,7 @@ const NotFound = () => {
       <EmptyState
         title={t("title")}
         description={t("description")}
-        iconsType="404"
+        visual={<NotFoundScene />}
         className="max-w-[620px]"
         action={{
           label: t("goHome"),

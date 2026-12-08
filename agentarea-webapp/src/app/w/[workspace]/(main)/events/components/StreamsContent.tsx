@@ -118,7 +118,7 @@ export default async function StreamsContent({
       emptyState={
         <EmptyState
           title={t("noMatchingStreams")}
-          iconsType="triggers"
+          variant="noMatches"
           action={{ label: tCommon("clearSearch"), href: "/events/streams" }}
         />
       }

@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import ContentBlock from "@/components/ContentBlock/ContentBlock";
 import EmptyState from "@/components/EmptyState";
 import FormError from "@/components/FormError";
+import TaskEventsScene from "@/components/illustrations/TaskEventsScene";
 import SearchInput from "@/components/SearchInput";
 import { TableSkeleton } from "@/components/Skeleton";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
@@ -208,7 +209,7 @@ export default function TaskEventsView({
       <EmptyState
         title={t("loadFailed")}
         description={eventsError}
-        iconsType="tasks"
+        variant="error"
         action={{ label: tCommon("retry"), onClick: refresh }}
       />
     );
@@ -217,7 +218,9 @@ export default function TaskEventsView({
       <EmptyState
         title={t("empty")}
         description={t("emptyDescription")}
-        iconsType="tasks"
+        // A tab inside the task, not a page of its own: a smaller picture.
+        visual={<TaskEventsScene />}
+        visualSize="md"
       />
     );
   } else if (rows.length === 0) {
@@ -225,7 +228,7 @@ export default function TaskEventsView({
       <EmptyState
         title={t("noMatches")}
         description={t("noMatchesDescription")}
-        iconsType="tasks"
+        variant="noMatches"
         action={{ label: t("clearFilters"), onClick: clearFilters }}
       />
     );

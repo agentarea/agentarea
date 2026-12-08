@@ -39,7 +39,6 @@ export default async function ConnectionActivityPage({ params }: Props) {
         <RetryEmptyState
           title={(await getTranslations("AuditLogPage"))("loadFailed")}
           description={error}
-          iconsType="audit"
         />
       )}
     </div>

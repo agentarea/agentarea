@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { ArrowRight } from "lucide-react";
 import type { McpServerResponse } from "@/api/client/types.gen";
 import EmptyState from "@/components/EmptyState";
+import ConnectionsScene from "@/components/illustrations/ConnectionsScene";
 import {
   PICKER_BARE_EMPTY_STATE,
   PickerRow,
@@ -70,8 +71,10 @@ export function McpToolsTab({
     return (
       <div className="flex h-full flex-col justify-center">
         <EmptyState
-          iconsType="mcp"
           className={PICKER_BARE_EMPTY_STATE}
+          // A panel inside the agent form: a small picture.
+          visual={<ConnectionsScene />}
+          visualSize="sm"
           title={t("noMcpServers")}
           description={t("noAvailableMcpServersDescription")}
         />
@@ -96,6 +99,7 @@ export function McpToolsTab({
           loading={false}
           failed={false}
           onRefresh={() => undefined}
+          emptyVisual={<ConnectionsScene />}
           emptyTitle={t("noMcpServers")}
           inline
         />

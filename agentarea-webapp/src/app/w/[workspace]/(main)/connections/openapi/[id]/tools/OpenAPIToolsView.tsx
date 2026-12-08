@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import ContentBlock from "@/components/ContentBlock";
 import EmptyState from "@/components/EmptyState";
 import FormError from "@/components/FormError";
+import ToolsScene from "@/components/illustrations/ToolsScene";
 import SectionLoadError from "@/components/SectionLoadError";
 import ToolbarRefreshButton from "@/components/ToolbarRefreshButton";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
@@ -92,7 +93,9 @@ export default function OpenAPIToolsView({
             description={
               connection.spec_url ? t("noToolsWithSpec") : t("noTools")
             }
-            iconsType="mcp"
+            // A tab inside the connection, not a page of its own: a smaller picture.
+            visual={<ToolsScene />}
+            visualSize="md"
             action={
               connection.spec_url
                 ? { label: t("refreshFromSpec"), onClick: refresh }

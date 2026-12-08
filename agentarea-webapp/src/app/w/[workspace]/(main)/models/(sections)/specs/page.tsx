@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import type { ProviderSpecWithModelsResponse } from "@/api/client/types.gen";
 import EmptyState from "@/components/EmptyState/EmptyState";
+import ModelsScene from "@/components/illustrations/ModelsScene";
 import { listProviderSpecsWithModels } from "@/lib/api";
 import { readUiPrefs } from "@/lib/ui-prefs-server";
 import { getViewerCapabilities } from "@/lib/workspace-context";
@@ -101,7 +102,7 @@ async function ProviderSpecsContent({
         description={tProviders("noMatchesDescription", {
           query: searchQuery,
         })}
-        iconsType="llm"
+        variant="noMatches"
         action={{ label: t("clearSearch"), href: "/models/specs" }}
       />
     ) : (
@@ -114,7 +115,8 @@ async function ProviderSpecsContent({
             ? tProviders("loadFailedDescription")
             : tProviders("emptyDescription")
         }
-        iconsType="llm"
+        visual={<ModelsScene />}
+        variant={loadFailed ? "error" : undefined}
         action={
           canAdminister
             ? { label: tProviders("addProvider"), href: "/models/create" }

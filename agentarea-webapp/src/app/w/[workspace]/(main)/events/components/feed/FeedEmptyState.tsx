@@ -1,13 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Radio, Webhook, Zap } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import EventsScene from "@/components/illustrations/EventsScene";
 import type { FeedState } from "@/lib/eventFeed";
 import { useFeedHref, useFeedPath } from "./FeedPath";
-
-const ICONS = [Webhook, Radio, Zap];
 
 /**
  * The feed with no rows: nothing arrived yet, or nothing under the filters.
@@ -50,7 +47,7 @@ export default function FeedEmptyState({
       <EmptyState
         title={t("emptyTitle")}
         description={tFeed("empty")}
-        icons={ICONS}
+        visual={<EventsScene />}
       />
     );
   }
@@ -71,8 +68,10 @@ export default function FeedEmptyState({
       <EmptyState
         title={t("onlyPlatformTitle")}
         description={t("onlyPlatform")}
-        icons={ICONS}
+        visual={<EventsScene />}
         action={showPlatform}
+        // Nothing from outside yet: a stream is where an outside source plugs in.
+        additionAction={{ label: t("emptyAction"), href: "/events/streams" }}
       />
     );
   }
@@ -83,13 +82,13 @@ export default function FeedEmptyState({
   };
   return (
     <EmptyState
+      variant="noMatches"
       title={t("noneMatchingTitle")}
       description={
         hidesPlatform
           ? `${t("noneMatching")} ${t("platformHidden")}`
           : t("noneMatching")
       }
-      icons={ICONS}
       action={hidesPlatform ? showPlatform : clear}
       additionAction={hidesPlatform ? clear : undefined}
     />

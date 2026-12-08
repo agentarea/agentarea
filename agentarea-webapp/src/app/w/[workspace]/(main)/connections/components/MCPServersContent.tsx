@@ -81,7 +81,6 @@ async function MyConnectionsSectionServer({
           instancesResponse,
           t("loadErrors.instances")
         )}
-        iconsType="mcp"
       />
     );
   }
@@ -101,7 +100,6 @@ async function MyConnectionsSectionServer({
       <RetryEmptyState
         title={t("loadErrors.title")}
         description={apiErrorMessage(specsResponse, t("loadErrors.servers"))}
-        iconsType="mcp"
       />
     );
   }
@@ -152,7 +150,7 @@ async function MyConnectionsSectionServer({
         <EmptyState
           title="No matching connections"
           description={`No connections match your search query: "${searchQuery}"`}
-          iconsType="mcp"
+          variant="noMatches"
           action={{ label: "Clear search", href: "/connections" }}
         />
       </div>

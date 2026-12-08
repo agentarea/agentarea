@@ -633,7 +633,7 @@ export function ToolsTable({
     <EmptyState
       title={t("empty")}
       description={t("emptyDescription")}
-      iconsType="mcp"
+      variant="noMatches"
       action={
         facets.facet !== "all"
           ? { label: t("showAll"), onClick: () => facets.setFacet("all") }
