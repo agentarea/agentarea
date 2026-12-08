@@ -345,7 +345,8 @@ func orEmpty(s []string) []string {
 // toolActivity runs a tool's activity; a stop waits for it and leaves the
 // call to be answered as stopped while running.
 func (r *agentRun) toolActivity(ctx workflow.Context, c ToolCall, req ToolCallRequest) (ToolCallResult, error) {
-	if domain.IsShellCommand(req.Binding) && workflow.GetVersion(ctx, versionSandboxExec, workflow.DefaultVersion, 1) == 1 {
+	if domain.IsShellCommand(req.Binding) {
+		workflow.GetVersion(ctx, versionSandboxExec, 1, 1)
 		return r.sandboxExec(ctx, c, req)
 	}
 	var res ToolCallResult
@@ -360,7 +361,8 @@ func (r *agentRun) toolActivity(ctx workflow.Context, c ToolCall, req ToolCallRe
 }
 
 // versionSandboxExec: a shell command runs as SandboxExec on the sandbox queue the mcp
-// role polls (ADR-0067); before it ExecuteTool ran it through the sandbox runner.
+// role polls (ADR-0067). Its minimum is 1: a history from before it, which ran the
+// command through ExecuteTool and the removed sandbox runner, fails to replay.
 const versionSandboxExec = "sandbox-exec-activity"
 
 // sandboxExec runs a shell command as SandboxExec, waiting out a sandbox that never

@@ -13,6 +13,7 @@ AGENTAREA_SANDBOX_STORAGE: "s3"
 AGENTAREA_SANDBOX_MAX_FILES: "{{ .Values.sandboxRuntime.workspace.maxFiles }}"
 AGENTAREA_SANDBOX_MAX_FILE_SIZE: "{{ .Values.sandboxRuntime.workspace.maxFileBytes }}"
 AGENTAREA_SANDBOX_MAX_TOTAL_SIZE: "{{ .Values.sandboxRuntime.workspace.maxBytes }}"
+AGENTAREA_SANDBOX_EXEC_CONCURRENCY: "{{ .Values.mcpManager.execConcurrency }}"
 AGENTAREA_SANDBOX_S3_URL_TTL: "{{ .Values.sandboxRuntime.workspace.signedUrlTTL }}"
 AGENTAREA_SANDBOX_S3_PATH_STYLE: "{{ .Values.sandboxRuntime.workspace.forcePathStyle }}"
 {{- end }}
@@ -63,6 +64,11 @@ AGENTAREA_SANDBOX_S3_PATH_STYLE: "{{ .Values.sandboxRuntime.workspace.forcePathS
     configMapKeyRef:
       name: {{ include "agentarea.fullname" . }}-env-mcpmanager
       key: AGENTAREA_SANDBOX_MAX_TOTAL_SIZE
+- name: AGENTAREA_SANDBOX_EXEC_CONCURRENCY
+  valueFrom:
+    configMapKeyRef:
+      name: {{ include "agentarea.fullname" . }}-env-mcpmanager
+      key: AGENTAREA_SANDBOX_EXEC_CONCURRENCY
 - name: AGENTAREA_SANDBOX_S3_URL_TTL
   valueFrom:
     configMapKeyRef:

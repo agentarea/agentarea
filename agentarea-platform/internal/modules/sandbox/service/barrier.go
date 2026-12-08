@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxauth"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/domain"
 )
 
@@ -87,7 +87,7 @@ func (r runtime) ValidateArtifacts(ctx context.Context, workspaceID, taskID stri
 		if err != nil {
 			return api.ArtifactValidation{}, err
 		}
-		h, err := r.s.fileAuth(sandboxcontrolauth.ScopeArtifactsWrite, workspaceID, taskID, http.MethodPost, nil, body)
+		h, err := r.s.fileAuth(sandboxauth.ScopeArtifactsWrite, workspaceID, taskID, http.MethodPost, nil, body)
 		if err != nil {
 			return api.ArtifactValidation{}, err
 		}
@@ -149,7 +149,7 @@ func delivered(p string) bool {
 
 func (r runtime) deliveredInSandbox(ctx context.Context, workspaceID, taskID string) ([]string, *api.ArtifactValidation) {
 	q := url.Values{"workspace_id": {workspaceID}, "task_id": {taskID}, "list": {""}, "ensure": {"false"}}
-	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
+	h, err := r.s.fileAuth(sandboxauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
 	var resp managerResponse
 	if err == nil {
 		resp, err = r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/files", q), h, nil, 60*time.Second)
@@ -200,7 +200,7 @@ type publishedArtifact struct {
 // path the sandbox does not hold (gone, or never there: a runner's, a delegate's) is.
 func (r runtime) publishedArtifacts(ctx context.Context, workspaceID, taskID string) (map[string]publishedArtifact, *api.ArtifactValidation) {
 	q := taskQuery(workspaceID, taskID)
-	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeArtifactsRead, workspaceID, taskID, http.MethodGet, q, nil)
+	h, err := r.s.fileAuth(sandboxauth.ScopeArtifactsRead, workspaceID, taskID, http.MethodGet, q, nil)
 	var resp managerResponse
 	if err == nil {
 		resp, err = r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/artifacts", q), h, nil, 60*time.Second)

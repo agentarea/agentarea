@@ -11,7 +11,7 @@ import (
 	"strconv"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/artifactstore"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxauth"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxruntime"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 )
@@ -57,7 +57,7 @@ func (h *Handler) publishSandboxArtifact(c *reqctx) {
 		c.JSON(http.StatusBadRequest, jsonObject{"error": "invalid_request", "message": err.Error()})
 		return
 	}
-	if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeArtifactsWrite, req.WorkspaceID, req.TaskID, body) {
+	if !h.requireSandboxFileAuthorization(c, sandboxauth.ScopeArtifactsWrite, req.WorkspaceID, req.TaskID, body) {
 		return
 	}
 	if h.sandboxArtifacts == nil {
@@ -106,7 +106,7 @@ func (h *Handler) publishSandboxArtifact(c *reqctx) {
 // media type.
 func (h *Handler) uploadSandboxArtifact(c *reqctx) {
 	workspaceID, taskID, filePath := c.Query("workspace_id"), c.Query("task_id"), c.Query("path")
-	if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeArtifactsWrite, workspaceID, taskID, nil) {
+	if !h.requireSandboxFileAuthorization(c, sandboxauth.ScopeArtifactsWrite, workspaceID, taskID, nil) {
 		return
 	}
 	if h.sandboxArtifacts == nil {
@@ -137,7 +137,7 @@ func (h *Handler) uploadSandboxArtifact(c *reqctx) {
 func (h *Handler) listSandboxArtifacts(c *reqctx) {
 	workspaceID := c.Query("workspace_id")
 	taskID := c.Query("task_id")
-	if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeArtifactsRead, workspaceID, taskID, nil) {
+	if !h.requireSandboxFileAuthorization(c, sandboxauth.ScopeArtifactsRead, workspaceID, taskID, nil) {
 		return
 	}
 	if h.sandboxArtifacts == nil {
@@ -159,7 +159,7 @@ func (h *Handler) listSandboxArtifacts(c *reqctx) {
 func (h *Handler) getSandboxArtifact(c *reqctx) {
 	workspaceID := c.Query("workspace_id")
 	taskID := c.Query("task_id")
-	if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeArtifactsRead, workspaceID, taskID, nil) {
+	if !h.requireSandboxFileAuthorization(c, sandboxauth.ScopeArtifactsRead, workspaceID, taskID, nil) {
 		return
 	}
 	if h.sandboxArtifacts == nil {

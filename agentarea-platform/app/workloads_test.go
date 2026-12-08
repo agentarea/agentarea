@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -33,7 +32,7 @@ func (r *observedRuntime) SetTaskLifecycleObserver(o warmpool.LifecycleObserver)
 
 func TestTaskPodsReachTheOverlayAsTheirQuantities(t *testing.T) {
 	o := &podObserver{}
-	hooks := sandboxHooks([]ext.WorkloadHooks{{TaskPods: o}}, true)
+	hooks := sandboxHooks([]ext.WorkloadHooks{{TaskPods: o}})
 	rt := &observedRuntime{}
 	if err := hooks[0](rt, "kubernetes"); err != nil || rt.pods == nil {
 		t.Fatalf("observer not attached: %v", err)
@@ -49,15 +48,11 @@ func TestTaskPodsReachTheOverlayAsTheirQuantities(t *testing.T) {
 	}
 }
 
-func TestASandboxProcessRefusesARuntimeItCannotObserve(t *testing.T) {
-	hooks := sandboxHooks([]ext.WorkloadHooks{{TaskPods: &podObserver{}}}, true)
-	if err := hooks[0](struct{ sandboxruntime.ManagedRuntime }{}, "e2b"); err == nil || !strings.Contains(err.Error(), "e2b") {
-		t.Fatalf("an unobservable runtime = %v", err)
-	}
-	if err := sandboxHooks([]ext.WorkloadHooks{{TaskPods: &podObserver{}}}, false)[0](struct{ sandboxruntime.ManagedRuntime }{}, "e2b"); err != nil {
+func TestTheMCPRoleTakesARuntimeItCannotObserve(t *testing.T) {
+	if err := sandboxHooks([]ext.WorkloadHooks{{TaskPods: &podObserver{}}})[0](struct{ sandboxruntime.ManagedRuntime }{}, "e2b"); err != nil {
 		t.Fatalf("the mcp role refused it: %v", err)
 	}
-	if sandboxHooks([]ext.WorkloadHooks{{}}, true) != nil {
+	if sandboxHooks([]ext.WorkloadHooks{{}}) != nil {
 		t.Fatal("hooks without observers attached something")
 	}
 }

@@ -155,17 +155,6 @@ func newFixture(t *testing.T, d Deps) fixture {
 	return fixture{svc: New(d), store: st, events: ev, ws: ws}
 }
 
-// execOutput stores an execution stream where the data plane keeps it:
-// content-addressed under the task's objects/.
-func (f fixture) execOutput(t *testing.T, task, data string) string {
-	t.Helper()
-	key := "workspaces/" + wsID + "/tasks/" + task + "/objects/" + sha(data)
-	if err := f.store.Put(context.Background(), key, strings.NewReader(data), int64(len(data)), blob.PutOptions{Metadata: map[string]string{"sha256": sha(data)}}); err != nil {
-		t.Fatal(err)
-	}
-	return key
-}
-
 func sha(data string) string {
 	s := sha256.Sum256([]byte(data))
 	return hex.EncodeToString(s[:])

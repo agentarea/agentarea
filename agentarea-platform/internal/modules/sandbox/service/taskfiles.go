@@ -16,7 +16,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxauth"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/domain"
 )
 
@@ -159,7 +159,7 @@ func (t taskFiles) PublishArtifact(ctx context.Context, workspaceID, taskID, p s
 	}
 	q := taskQuery(workspaceID, taskID)
 	q.Set("path", p)
-	h, err := t.s.fileAuth(sandboxcontrolauth.ScopeArtifactsWrite, workspaceID, taskID, http.MethodPut, q, nil)
+	h, err := t.s.fileAuth(sandboxauth.ScopeArtifactsWrite, workspaceID, taskID, http.MethodPut, q, nil)
 	if err != nil {
 		return api.TaskArtifact{}, err
 	}
@@ -199,9 +199,9 @@ func (t taskFiles) open(ctx context.Context, p string, q url.Values, idle time.D
 	if err == nil && t.s.http == nil {
 		err = errNoManagerClient
 	}
-	scope := sandboxcontrolauth.ScopeFilesRead
+	scope := sandboxauth.ScopeFilesRead
 	if strings.HasPrefix(p, "/sandbox/artifacts") {
-		scope = sandboxcontrolauth.ScopeArtifactsRead
+		scope = sandboxauth.ScopeArtifactsRead
 	}
 	var auth http.Header
 	if err == nil {

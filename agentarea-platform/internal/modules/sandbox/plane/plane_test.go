@@ -40,7 +40,6 @@ func (classClients) Dialer() netguard.Dialer { return nil }
 func sandboxEnv(extra map[string]string) map[string]string {
 	vars := map[string]string{
 		"AGENTAREA_REDIS_URL":                 "redis://127.0.0.1:6379",
-		"AGENTAREA_SANDBOX_RECORD_TTL":        "1h",
 		"AGENTAREA_SANDBOX_MAX_EXEC_SECONDS":  "1800",
 		"AGENTAREA_SANDBOX_EXEC_SECONDS":      "120",
 		"AGENTAREA_SANDBOX_QUEUE_TIMEOUT":     "5m",

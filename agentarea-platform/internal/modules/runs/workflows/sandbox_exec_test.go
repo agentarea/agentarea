@@ -97,17 +97,20 @@ func TestAShellCommandRunsAsSandboxExecOnTheSandboxQueue(t *testing.T) {
 	}
 }
 
-func TestAShellCommandOfAHistoryFromBeforeTheSandboxQueueRunsExecuteTool(t *testing.T) {
+// The gate's minimum is 1: a history from before it, whose shell commands ran through
+// ExecuteTool, fails to replay instead of running a path that is gone.
+func TestTheSandboxQueueGateSupportsNoHistoryFromBeforeIt(t *testing.T) {
 	f := newFakeRun()
 	f.llm[parentTask] = turns(calls(bash("c1", `{"command": "ls"}`)), text("Done."))
-	q := &sandboxQueue{answer: exited(0, "never")}
+	q := &sandboxQueue{answer: exited(0, "a b")}
 	env := shellEnv(t, f, q)
-	env.OnGetVersion(versionSandboxExec, workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
+	env.OnGetVersion(versionSandboxExec, workflow.Version(1), workflow.Version(1)).Return(workflow.Version(1)).Once()
 	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatalf("workflow failed: %v", err)
 	}
-	if len(q.calls) != 0 || len(f.toolCalls) != 1 || f.toolCalls[0].ToolName != "bash" {
+	env.AssertExpectations(t)
+	if len(q.calls) != 1 || len(f.toolCalls) != 0 {
 		t.Fatalf("SandboxExec %+v, ExecuteTool %+v", q.calls, f.toolCalls)
 	}
 }

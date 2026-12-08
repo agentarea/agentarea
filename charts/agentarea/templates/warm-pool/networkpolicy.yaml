@@ -24,9 +24,6 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/component: sandbox-runner
-        - podSelector:
-            matchLabels:
               app.kubernetes.io/component: mcp-manager
       ports:
         - protocol: TCP

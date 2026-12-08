@@ -172,7 +172,7 @@ func (d *Docker) observeExecutorIncarnation(ctx context.Context) (string, bool, 
 // ExecuteSandbox runs a sandbox script against the configured sandbox-executor
 // container (dev/compose data plane). The manager is the trusted control plane
 // and never runs untrusted code itself — it delegates to the executor jail over
-// HTTP. Implements sandboxrunner.SandboxExecutor.
+// HTTP.
 func (d *Docker) ExecuteSandbox(ctx context.Context, req warmpool.ExecuteRequest) (*warmpool.ExecuteResponse, error) {
 	base, err := d.sharedExecutorBase()
 	if err != nil {

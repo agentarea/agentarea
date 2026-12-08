@@ -1,7 +1,7 @@
 package app
 
 // role is one subcommand: one deployed process (api, worker, event-service,
-// mcp-manager, sandbox-runner, operator, ...). Every role talks to one database.
+// mcp-manager, operator, ...). Every role talks to one database.
 type role struct {
 	name           string
 	summary        string
@@ -21,10 +21,8 @@ func roles() []role {
 			serviceAccount: "agentarea-worker"},
 		{name: "events", summary: "bus consumers, pollers, the outbox relay",
 			serviceAccount: "agentarea-events"},
-		{name: "mcp", summary: "MCP gateway and MCP workload lifecycle; the sandbox control API",
+		{name: "mcp", summary: "MCP gateway and MCP workload lifecycle; the sandbox control API and the sandbox queue",
 			serviceAccount: "agentarea-mcp"},
-		{name: "sandbox", summary: "sandbox execution consumer (sandbox-runner)",
-			serviceAccount: "agentarea-sandbox"},
 		{name: "operator", summary: "declared providers, platform connections and egress exits (CRDs)",
 			serviceAccount: "agentarea-operator"},
 		{name: "runner", summary: "CLI-harness runner", lands: "phase 6: runner"},

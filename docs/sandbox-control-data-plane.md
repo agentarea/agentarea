@@ -27,51 +27,35 @@ Sandbox data plane:
 
 ## Production Execution Model
 
-The production path is a durable job model:
+An agent's command is one Temporal activity (ADR-0067):
 
-1. The workflow asks the sandbox control plane to create a sandbox execution.
-2. The control plane persists a `sandbox_execution` record and publishes a
-   `SandboxExecutionRequested` event.
-3. A data-plane runner claims the execution, starts the process, and emits
-   status/progress events.
-4. Logs and artifacts are written to data-plane storage, not returned as large
-   synchronous HTTP responses.
-5. The workflow waits durably for completion by signal/update or by short polling
-   activities.
+1. The agent workflow schedules `SandboxExec` on the `sandbox` task queue.
+2. mcp-manager, the only process polling that queue, admits the command against
+   the execution policy and places it on the task's sandbox.
+3. The command runs in the sandbox; the activity heartbeats while it runs.
+4. Files and artifacts are written to data-plane storage. The activity completes
+   with the exit code and bounded output; long output stays in the task's files.
+5. A command that never started fails retryably and Temporal runs it again. A
+   command cut off after it started is answered as interrupted, never run twice.
 6. The sandbox manager owns lease renewal, idle transition, provider expiry,
    and garbage collection. Temporal does not create or destroy sandboxes.
 
-Synchronous `/sandbox/execute` is a compatibility path for the current
-AgentArea-managed K8s warm pool. The production workflow contract is the
-asynchronous `/sandbox/executions` API plus data-plane runner consumption from
-the durable event stream. It must not route to arbitrary executor URLs.
+A stream processor's command runs outside any workflow, through mcp-manager's
+synchronous `POST /sandbox/exec`:
 
-Current control-plane API foundation:
+- the caller signs the request with `AGENTAREA_SANDBOX_CONTROL_SECRET`, scoped
+  to the workspace, the processor's session (`task_id`) and the body;
+- the body carries the command and the caller's `stdout_max_bytes` and
+  `stderr_max_bytes`;
+- the manager runs the command within the request, bounded by its timeout plus
+  `AGENTAREA_SANDBOX_COMPLETION_GRACE`, and answers `exit_code`, `stdout`,
+  `stderr`, `stdout_truncated` and `stderr_truncated`;
+- a command whose sandbox could not start is `503`, a command that failed to
+  run is `502`.
 
-- `POST /sandbox/executions` creates a `sandbox_execution` record and publishes
-  `com.agentarea.sandbox.execution.requested`.
-- `GET /sandbox/executions/{id}` returns the control-plane state.
-- `POST /sandbox/executions/{id}/events` accepts data-plane lifecycle events
-  such as `claimed`, `started`, `completed`, `failed`, and output artifact
-  references.
-- `agentarea-sandbox-runner` consumes requested executions with a Redis consumer
-  group, executes them in the configured sandbox backend, persists terminal
-  state/result on the execution record, publishes lifecycle events, and
-  acknowledges the request message only after the terminal state is stored.
-- Agent shell and skill execution clients use `/sandbox/executions` and read
-  completion from the execution record; they do not call a runner URL directly.
-
-Events are CloudEvents-compatible JSON envelopes. In Kubernetes/dev they are
-written to Redis Streams:
-
-- `agentarea.sandbox.execution.requests`
-- `agentarea.sandbox.execution.events`
-
-A customer-hosted runner should use the same protocol: consume/claim requested
-executions from the request stream using outbound connectivity from the customer
-environment, execute inside the customer data plane, write logs/artifacts to
-customer-owned storage, and publish lifecycle events back through the agreed
-event channel.
+A customer-hosted data plane uses the same queue: its mcp-manager polls the
+`sandbox` queue with outbound connectivity, runs commands inside the customer
+data plane and writes files to customer-owned storage.
 
 ## Runtime Replaceability
 
@@ -88,9 +72,8 @@ The stable contract is a sandbox runtime protocol, not a URL:
 
 Supported runtime implementations can include:
 
-- `agentarea-k8s`: AgentArea warm-pool runner in Kubernetes;
-- `customer-runner`: customer-hosted data-plane runner that claims jobs
-  outbound;
+- `agentarea-k8s`: AgentArea warm pool in Kubernetes;
+- a customer-hosted mcp-manager that polls the sandbox queue outbound;
 - `e2b`, `daytona`, `docker`, or other provider adapters.
 
 Live process memory is not portable across runtimes. The portable unit is a
@@ -109,8 +92,8 @@ does not send a provider name:
 - `opensandbox` uses the official OpenSandbox Go SDK.
 
 The manager stores the task-to-provider-session binding in Redis. File staging
-and the later shell execution therefore use the same sandbox even when the HTTP
-manager and asynchronous runner are separate processes. Every access renews the
+and the later shell execution therefore use the same sandbox on whichever
+manager replica serves them. Every access renews the
 active-task lease (`sandboxRuntime.leaseTTL`), and an execution keeps renewing it
 while a command is running.
 Provider expiration is recreated on the next create-capable operation. A file
@@ -183,9 +166,8 @@ bound to the data-plane loopback interface, while lifecycle and proxied exec/fil
 traffic remain behind the authenticated OpenSandbox API.
 
 The equivalent Helm surface is `sandboxRuntime`. Credentials are accepted only
-through provider-specific Secret references. The same rendered environment is
-injected into both `mcp-manager` and `mcp-sandbox-runner`, so they cannot select
-different providers accidentally.
+through provider-specific Secret references and rendered into `mcp-manager`,
+the one process that runs sandboxes.
 
 Infrastructure requirements are provider-side, not Python requirements:
 
@@ -217,25 +199,24 @@ Hybrid customer data plane:
 
 - AgentArea SaaS owns account, billing, project metadata, policy, and optional
   observability;
-- customer VPC runs workers, sandbox runners, MCP/connectors, object storage,
-  secrets, egress controls, and LLM provider access;
-- customer runner connects outbound to claim work or subscribes to a
-  customer-owned queue;
+- customer VPC runs workers, mcp-manager and its sandboxes, MCP/connectors,
+  object storage, secrets, egress controls, and LLM provider access;
+- the customer's mcp-manager connects outbound to poll the sandbox queue;
 - plaintext task data, files, tool outputs, secrets, and artifacts remain in the
   customer data plane.
 
 Fully customer-hosted:
 
-- API, worker, Temporal, sandbox manager, storage, secrets, runners, and LLM
-  access all run in the customer environment;
+- API, worker, Temporal, sandbox manager, storage, secrets, and LLM access all
+  run in the customer environment;
 - AgentArea may provide license/update channels and optional redacted telemetry.
 
 ## Non-Goals
 
-- Do not expose `AGENTAREA_SANDBOX_EXECUTOR_URL` or any direct runner URL as the production
-  extension point.
+- Do not expose `AGENTAREA_SANDBOX_EXECUTOR_URL` or any direct executor URL as the
+  production extension point.
 - Do not use OpenAPI/HTTP tool execution as a sandbox runtime abstraction.
 - Do not put raw stdout, large logs, files, or artifacts in workflow history or
   control-plane event payloads.
-- Do not claim data residency when hosted workers, hosted sandbox runners, or
+- Do not claim data residency when hosted workers, hosted sandboxes, or a
   hosted LLM proxy receive plaintext task data.

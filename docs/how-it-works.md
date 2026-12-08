@@ -129,15 +129,14 @@ sequenceDiagram
     a container the Go manager started, or a remote server. Secrets are resolved
     server-side; the agent never sees them.
 
-    **A shell or skill execution** goes to the sandbox. The client posts to
-    `POST /sandbox/executions` on the Go manager, which persists a pending record
-    and publishes a request event. A runner claims it from a Valkey Streams
-    consumer group, executes it, writes logs and artifacts to object storage, and
-    reports lifecycle events back. The workflow reads completion from the
-    execution record.
+    **A shell or skill execution** goes to the sandbox. The workflow schedules it
+    as the `SandboxExec` activity on the `sandbox` task queue, which only the Go
+    manager polls. The manager runs the command in the task's sandbox, which
+    writes files and artifacts to object storage, and completes the activity
+    with the exit code and bounded output.
 
-    Output does not come back inline. Artifacts and logs are referenced by
-    handle, so large payloads never enter workflow history.
+    Long output does not come back inline. It stays in the task's files and is
+    referenced by name, so large payloads never enter workflow history.
   </Step>
 
   <Step title="The task reaches a terminal state">
@@ -189,12 +188,13 @@ separate process in a different language because container orchestration is a
 poor fit for the Python async model, and because it is the piece that must be
 replaceable to support customer-hosted execution.
 
-It exposes four route groups:
+It polls the `sandbox` task queue for agents' shell commands and exposes four
+route groups:
 
 | Routes | Purpose |
 |---|---|
 | `/instances` | MCP server instance lifecycle: create, update, delete, validate, health |
-| `/sandbox/executions` | Create an execution, read its state, apply lifecycle events |
+| `/sandbox/exec` | Run a stream processor's command and answer its output |
 | `/sandbox/files` | Push files into a sandbox and read them back |
 | `/containers` | Lower-level container lifecycle |
 
@@ -220,16 +220,17 @@ regulated organizations — could not exist.
 
 The cost of splitting is paid in debugging: a failed task can fail in any of four
 places, and correlating them means following a task id across the API log, the
-workflow history, and a runner log.
+workflow history, and the manager log.
 
 ## Why not call the sandbox synchronously?
 
 Because agent commands outlive HTTP connections, because returning stdout inline
 pulls payload through the control plane the boundary exists to protect, and
-because addressing a runner directly requires the control plane to know a URL —
-which forecloses a customer-hosted runner that connects outbound. A synchronous
-path exists for the managed Kubernetes warm pool as a compatibility route; it is
-not the production contract.
+because addressing a manager directly requires the control plane to know a URL —
+which forecloses a customer-hosted manager that connects outbound. A command is
+therefore a Temporal activity on the `sandbox` queue the manager polls. Only a
+stream processor's short command goes through the manager's synchronous
+`/sandbox/exec`.
 
 ## Limits
 

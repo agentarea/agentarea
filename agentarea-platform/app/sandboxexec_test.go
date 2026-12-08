@@ -9,7 +9,7 @@ import (
 	kblob "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	kdurable "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrol"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 )
 
@@ -26,7 +26,7 @@ func (w *kindsWorker) Kinds() map[string]kdurable.ActivityKind { return w.kinds 
 
 type noPlane struct{}
 
-func (noPlane) Exec(context.Context, sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+func (noPlane) Exec(context.Context, sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 	return &warmpool.ExecuteResponse{}, nil
 }
 

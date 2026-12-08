@@ -2,9 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -14,7 +11,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
@@ -70,61 +66,10 @@ func TestTaskWorkspacePutGetImport(t *testing.T) {
 	}
 }
 
-func decodeToken(t *testing.T, h http.Header) map[string]any {
-	t.Helper()
-	tok := strings.TrimPrefix(h.Get("Authorization"), "Bearer ")
-	payload, sig, ok := strings.Cut(tok, ".")
-	if !ok {
-		t.Fatalf("token = %q", tok)
-	}
-	mac := hmac.New(sha256.New, []byte(control))
-	mac.Write([]byte(payload))
-	if base64.RawURLEncoding.EncodeToString(mac.Sum(nil)) != sig {
-		t.Fatal("bad signature")
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var claims map[string]any
-	if err := json.Unmarshal(raw, &claims); err != nil {
-		t.Fatal(err)
-	}
-	return claims
-}
-
-func TestSignerTokenShape(t *testing.T) {
-	now := func() time.Time { return time.Unix(1000, 0) }
-	s, err := newSigner(control, wsID, taskID, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := s.headers("execution.read", "ex1", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := decodeToken(t, h)
-	if c["scope"] != "execution.read" || c["execution_id"] != "ex1" || c["expires_at"] != float64(1300) || c["v"] != float64(1) {
-		t.Fatalf("claims = %v", c)
-	}
-	if h.Get("X-Agentarea-Workspace-ID") != wsID || h.Get("X-Agentarea-Task-ID") != taskID {
-		t.Fatalf("headers = %v", h)
-	}
-	if _, err := newSigner("short", wsID, taskID, now); err == nil {
-		t.Fatal("short secret accepted")
-	}
-	if _, err := s.headers("execution.create", "ex1", nil); err == nil {
-		t.Fatal("create bound an execution id")
-	}
-}
-
-// manager is a fake sandbox manager for the shell, barrier and inventory.
+// manager is a fake sandbox manager for the processors, barrier and inventory.
 type manager struct {
-	mu        sync.Mutex
-	polls     int
-	cancelled bool
-	created   map[string]any
-	handler   func(w http.ResponseWriter, r *http.Request) bool
+	mu      sync.Mutex
+	handler func(w http.ResponseWriter, r *http.Request) bool
 }
 
 func (m *manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -140,114 +85,8 @@ func runtimeFixture(t *testing.T, m *manager) (fixture, *httptest.Server) {
 	t.Helper()
 	srv := httptest.NewServer(m)
 	t.Cleanup(srv.Close)
-	f := newFixture(t, Deps{Manager: Manager{URL: srv.URL, InspectSecret: "inspect", FileSecret: fileKey, ControlSecret: control}, PollInterval: time.Millisecond})
+	f := newFixture(t, Deps{Manager: Manager{URL: srv.URL, InspectSecret: "inspect", FileSecret: fileKey, ControlSecret: control}})
 	return f, srv
-}
-
-func TestBashRunsAndReadsOutputByReference(t *testing.T) {
-	m := &manager{}
-	f, _ := runtimeFixture(t, m)
-	ctx := context.Background()
-	key := f.execOutput(t, taskID, "hi\n")
-	info, err := f.store.Stat(ctx, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stdoutRef := map[string]any{"relative_path": ".agentarea/executions/e1/stdout.txt", "object_uri": "s3://artifacts/" + key, "object_version_or_etag": info.ETag, "sha256": sha("hi\n"), "size": 3}
-	empty := f.execOutput(t, taskID, "")
-	einfo, _ := f.store.Stat(ctx, empty)
-	stderrRef := map[string]any{"relative_path": ".agentarea/executions/e1/stderr.txt", "object_uri": "s3://artifacts/" + empty, "object_version_or_etag": einfo.ETag, "sha256": sha(""), "size": 0}
-	m.handler = func(w http.ResponseWriter, r *http.Request) bool {
-		switch {
-		case r.Method == http.MethodPost && r.URL.Path == "/sandbox/executions":
-			raw, _ := io.ReadAll(r.Body)
-			c := decodeToken(t, r.Header)
-			sum := sha256.Sum256(raw)
-			if c["body_sha256"] != hexOf(sum[:]) || c["scope"] != "execution.create" {
-				t.Errorf("claims = %v", c)
-			}
-			_ = json.Unmarshal(raw, &m.created)
-			w.WriteHeader(http.StatusAccepted)
-			_, _ = io.WriteString(w, `{"id":"ex1","status":"queued","queue_expires_at":"2999-01-01T00:00:00Z"}`)
-		case r.Method == http.MethodGet && r.URL.Path == "/sandbox/executions/ex1":
-			m.polls++
-			if m.polls < 2 {
-				_, _ = io.WriteString(w, `{"id":"ex1","status":"running","execution_expires_at":"2999-01-01T00:00:00Z"}`)
-				return true
-			}
-			res, _ := json.Marshal(map[string]any{"id": "ex1", "status": "completed", "result": map[string]any{"exit_code": 0, "stdout_ref": stdoutRef, "stderr_ref": stderrRef}})
-			_, _ = w.Write(res)
-		default:
-			return false
-		}
-		return true
-	}
-	timeout := 30
-	out, err := f.svc.Runtime().Bash(ctx, api.BashCall{WorkspaceID: wsID, TaskID: taskID, WorkflowID: "wf", Command: "echo hi", TimeoutSeconds: &timeout})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !out.Success || out.Result != "hi" || out.Outcome != "exit" || *out.ExitCode != 0 {
-		t.Fatalf("outcome = %+v", out)
-	}
-	cmd, _ := m.created["command"].(map[string]any)
-	if m.created["workspace_id"] != wsID || cmd["command_body"] != "echo hi" || cmd["timeout_seconds"] != float64(30) || cmd["workflow_id"] != "wf" {
-		t.Fatalf("created = %v", m.created)
-	}
-}
-
-func hexOf(b []byte) string {
-	const digits = "0123456789abcdef"
-	out := make([]byte, 0, len(b)*2)
-	for _, c := range b {
-		out = append(out, digits[c>>4], digits[c&15])
-	}
-	return string(out)
-}
-
-func TestBashFailuresAreToolErrors(t *testing.T) {
-	m := &manager{handler: func(w http.ResponseWriter, r *http.Request) bool {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = io.WriteString(w, `{"error":"sandbox_control_unavailable"}`)
-		return true
-	}}
-	f, _ := runtimeFixture(t, m)
-	out, err := f.svc.Runtime().Bash(context.Background(), api.BashCall{WorkspaceID: wsID, TaskID: taskID, Command: "ls"})
-	if err != nil || out.Success || out.Outcome != "error" || !strings.HasPrefix(out.Error, "sandbox returned HTTP 503") {
-		t.Fatalf("outcome = %+v, %v", out, err)
-	}
-	out, _ = f.svc.Runtime().Bash(context.Background(), api.BashCall{WorkspaceID: wsID, TaskID: taskID, Command: "  "})
-	if out.Error != "command must be a non-empty string" || out.Result != "Error: command must be a non-empty string" {
-		t.Fatalf("outcome = %+v", out)
-	}
-}
-
-func TestBashCancelsAbandonedExecution(t *testing.T) {
-	m := &manager{}
-	m.handler = func(w http.ResponseWriter, r *http.Request) bool {
-		switch r.Method {
-		case http.MethodPost:
-			w.WriteHeader(http.StatusAccepted)
-			_, _ = io.WriteString(w, `{"id":"ex2","status":"running","execution_expires_at":"2999-01-01T00:00:00Z"}`)
-		case http.MethodGet:
-			_, _ = io.WriteString(w, `{"id":"ex2","status":"running","execution_expires_at":"2999-01-01T00:00:00Z"}`)
-		case http.MethodDelete:
-			m.cancelled = true
-			_, _ = io.WriteString(w, `{"id":"ex2","status":"cancelled"}`)
-		}
-		return true
-	}
-	f, _ := runtimeFixture(t, m)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
-	defer cancel()
-	if _, err := f.svc.Runtime().Bash(ctx, api.BashCall{WorkspaceID: wsID, TaskID: taskID, Command: "sleep 9"}); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v", err)
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if !m.cancelled {
-		t.Fatal("execution not cancelled")
-	}
 }
 
 func TestValidateArtifacts(t *testing.T) {
@@ -499,68 +338,5 @@ func TestListingLiveFilesDoesNotStartASandbox(t *testing.T) {
 	}
 	if want := []string{"false", "false", ""}; !slices.Equal(ensure, want) {
 		t.Fatalf("ensure = %q, want %q", ensure, want)
-	}
-}
-
-// A sandbox that never started is the platform's failure, not the command's: Bash fails so the
-// activity is retried, and nothing of the manager's internals reaches the model.
-func TestBashRetriesASandboxThatNeverStarted(t *testing.T) {
-	m := &manager{}
-	m.handler = func(w http.ResponseWriter, r *http.Request) bool {
-		switch r.Method {
-		case http.MethodPost:
-			w.WriteHeader(http.StatusAccepted)
-			_, _ = io.WriteString(w, `{"id":"ex3","status":"queued","queue_expires_at":"2999-01-01T00:00:00Z"}`)
-		case http.MethodGet:
-			_, _ = io.WriteString(w, `{"id":"ex3","status":"failed","error":"sandbox provisioning outcome is unresolved: provisioning d97e remains fenced until 2026-12-04T17:46:37Z","metadata":{"runner_phase":"not_started"}}`)
-		}
-		return true
-	}
-	f, _ := runtimeFixture(t, m)
-	out, err := f.svc.Runtime().Bash(context.Background(), api.BashCall{WorkspaceID: wsID, TaskID: taskID, Command: "ls"})
-	if !errors.Is(err, api.ErrSandboxUnavailable) {
-		t.Fatalf("outcome %+v, error %v: want ErrSandboxUnavailable", out, err)
-	}
-	if strings.Contains(err.Error(), "fenced") || strings.Contains(err.Error(), "2026") || strings.Contains(err.Error(), "d97e") {
-		t.Fatalf("the error the model would read carries the manager's internals: %q", err)
-	}
-}
-
-func TestBashReportsAFailedCommandToTheModel(t *testing.T) {
-	m := &manager{}
-	m.handler = func(w http.ResponseWriter, r *http.Request) bool {
-		switch r.Method {
-		case http.MethodPost:
-			w.WriteHeader(http.StatusAccepted)
-			_, _ = io.WriteString(w, `{"id":"ex4","status":"queued","queue_expires_at":"2999-01-01T00:00:00Z"}`)
-		case http.MethodGet:
-			_, _ = io.WriteString(w, `{"id":"ex4","status":"failed","error":"execution was interrupted before a durable result was recorded"}`)
-		}
-		return true
-	}
-	f, _ := runtimeFixture(t, m)
-	out, err := f.svc.Runtime().Bash(context.Background(), api.BashCall{WorkspaceID: wsID, TaskID: taskID, Command: "ls"})
-	if err != nil || out.Success || out.Outcome != "error" {
-		t.Fatalf("outcome %+v, error %v: a command that may have run is reported, not retried", out, err)
-	}
-}
-
-func TestBashRetriesACommandThatNoRunnerPickedUp(t *testing.T) {
-	m := &manager{}
-	m.handler = func(w http.ResponseWriter, r *http.Request) bool {
-		switch r.Method {
-		case http.MethodPost:
-			w.WriteHeader(http.StatusAccepted)
-			_, _ = io.WriteString(w, `{"id":"ex5","status":"queued","queue_expires_at":"2000-01-01T00:00:00Z"}`)
-		case http.MethodDelete:
-			m.cancelled = true
-			_, _ = io.WriteString(w, `{"id":"ex5","status":"cancelled","error":"queue deadline passed"}`)
-		}
-		return true
-	}
-	f, _ := runtimeFixture(t, m)
-	_, err := f.svc.Runtime().Bash(context.Background(), api.BashCall{WorkspaceID: wsID, TaskID: taskID, Command: "ls"})
-	if !errors.Is(err, api.ErrSandboxUnavailable) || !m.cancelled {
-		t.Fatalf("error %v, cancelled %v: a command still queued at its deadline never ran", err, m.cancelled)
 	}
 }

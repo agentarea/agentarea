@@ -71,7 +71,7 @@ for component, expected in contracts.items():
         assert env_block is not None, f"{component} does not reference {env_name}/{secret_key}"
 
 for document in documents:
-    if "app.kubernetes.io/component: sandbox-runner" in document or "app.kubernetes.io/component: warm-pool" in document:
+    if "app.kubernetes.io/component: warm-pool" in document:
         for env_name in all_runtime_envs:
             assert env_name not in document
         assert "agentarea-runtime-credentials" not in document

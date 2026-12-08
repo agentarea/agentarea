@@ -324,6 +324,7 @@ The following table lists configurable parameters of the chart and their default
 | mcpManager.replicaCount | int | `1` |  |
 | mcpManager.shutdownTimeout | int | `120` | Seconds a stopping manager lets the sandbox commands it runs (the agent's shell calls, SandboxExec on the Temporal `sandbox` queue) finish before it cancels them. A command cut off is answered as interrupted, never run again. The rest of the role gets 10 s on top to stop. |
 | mcpManager.terminationGracePeriodSeconds | int | `150` | Total budget the kubelet allows the manager before SIGKILL. Keep it above shutdownTimeout + 10, or the drain is cut short. |
+| mcpManager.execConcurrency | int | `16` | How many sandbox commands (SandboxExec on the Temporal `sandbox` queue) one manager runs at once; replicas multiply it. |
 | mcpManager.workloadUrl | string | `""` |  |
 | mcpManager.service.type | string | `"ClusterIP"` |  |
 | mcpManager.service.port | int | `80` |  |
@@ -404,7 +405,6 @@ The following table lists configurable parameters of the chart and their default
 | sandboxRuntime.followUpGrace | string | `"2m"` |  |
 | sandboxRuntime.pauseTTL | string | `"0s"` |  |
 | sandboxRuntime.sessionRecordTTL | string | `"24h"` |  |
-| sandboxRuntime.executionRecordTTL | string | `"24h"` |  |
 | sandboxRuntime.maxExecutionTimeoutSeconds | int | `1800` |  |
 | sandboxRuntime.defaultExecutionTimeoutSeconds | int | `120` |  |
 | sandboxRuntime.executionQueueTimeout | string | `"5m"` |  |
@@ -453,20 +453,6 @@ The following table lists configurable parameters of the chart and their default
 | sandboxRuntime.cube.apiKeySecretRef.name | string | `""` |  |
 | sandboxRuntime.cube.apiKeySecretRef.key | string | `""` |  |
 | sandboxRuntime.cube.template | string | `""` |  |
-| mcpSandboxRunner.enabled | bool | `true` |  |
-| mcpSandboxRunner.replicaCount | int | `1` |  |
-| mcpSandboxRunner.serviceAccount.create | bool | `true` |  |
-| mcpSandboxRunner.serviceAccount.name | string | `""` |  |
-| mcpSandboxRunner.serviceAccount.annotations | object | `{}` |  |
-| mcpSandboxRunner.tmpVolume.sizeLimit | string | `"1536Mi"` |  |
-| mcpSandboxRunner.consumerGroup | string | `"agentarea-sandbox-runners"` |  |
-| mcpSandboxRunner.concurrency | int | `16` |  |
-| mcpSandboxRunner.terminationGracePeriodSeconds | int | `45` |  |
-| mcpSandboxRunner.resources.requests.cpu | string | `"50m"` |  |
-| mcpSandboxRunner.resources.requests.memory | string | `"96Mi"` |  |
-| mcpSandboxRunner.resources.limits.cpu | string | `"1"` |  |
-| mcpSandboxRunner.resources.limits.memory | string | `"768Mi"` |  |
-| mcpSandboxRunner.extraEnv | list | `[]` |  |
 | temporal.enabled | bool | `true` |  |
 | temporal.replicaCount | int | `1` |  |
 | temporal.image.repository | string | `"temporalio/server"` |  |

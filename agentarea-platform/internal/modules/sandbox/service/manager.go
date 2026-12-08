@@ -3,10 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -18,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxauth"
 )
 
 var errNoManagerClient = errors.New("the sandbox manager is unreachable: no outbound clients were given")
@@ -53,62 +50,6 @@ func ValidateSecrets(m Manager) error {
 		}
 	}
 	return nil
-}
-
-// signer is SandboxControlSigner: workspace- and task-scoped HMAC tokens
-// for the execution API.
-type signer struct {
-	secret, workspaceID, taskID string
-	now                         func() time.Time
-}
-
-func newSigner(secret, workspaceID, taskID string, now func() time.Time) (signer, error) {
-	if len(secret) < 32 {
-		return signer{}, errors.New("sandbox control auth secret must contain at least 32 bytes")
-	}
-	if workspaceID == "" || taskID == "" {
-		return signer{}, errors.New("workspace_id and task_id are required for sandbox control auth")
-	}
-	return signer{secret: secret, workspaceID: workspaceID, taskID: taskID, now: now}, nil
-}
-
-func b64url(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
-
-func (s signer) headers(scope, executionID string, body []byte) (http.Header, error) {
-	switch scope {
-	case "execution.create", "execution.read", "execution.cancel":
-	default:
-		return nil, fmt.Errorf("unsupported sandbox control scope: %s", scope)
-	}
-	if scope == "execution.create" && executionID != "" {
-		return nil, errors.New("create authorization cannot bind an execution id")
-	}
-	if scope != "execution.create" && executionID == "" {
-		return nil, errors.New("execution id is required for read/cancel authorization")
-	}
-	sum := sha256.Sum256(body)
-	var nonce [16]byte
-	_, _ = rand.Read(nonce[:])
-	claims := map[string]any{
-		"v": 1, "scope": scope, "workspace_id": s.workspaceID, "task_id": s.taskID,
-		"body_sha256": hex.EncodeToString(sum[:]), "expires_at": s.now().Unix() + 300,
-		"nonce": hex.EncodeToString(nonce[:]),
-	}
-	if executionID != "" {
-		claims["execution_id"] = executionID
-	}
-	payload, err := dumpsSorted(claims)
-	if err != nil {
-		return nil, err
-	}
-	encoded := b64url(payload)
-	mac := hmac.New(sha256.New, []byte(s.secret))
-	mac.Write([]byte(encoded))
-	h := http.Header{}
-	h.Set("Authorization", "Bearer "+encoded+"."+b64url(mac.Sum(nil)))
-	h.Set("X-Agentarea-Workspace-ID", s.workspaceID)
-	h.Set("X-Agentarea-Task-ID", s.taskID)
-	return h, nil
 }
 
 // managerResponse is a buffered answer of the manager.
@@ -169,11 +110,28 @@ func (s *Service) fileAuth(scope, workspaceID, taskID, method string, q url.Valu
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return nil, err
 	}
-	token, err := sandboxcontrolauth.Sign([]byte(s.d.Manager.FileSecret), scope,
-		sandboxcontrolauth.Identity{WorkspaceID: workspaceID, TaskID: taskID},
-		sandboxcontrolauth.RequestSHA256(method, q, body), s.d.Now(), sandboxcontrolauth.DefaultTokenTTL, hex.EncodeToString(nonce[:]))
+	token, err := sandboxauth.Sign([]byte(s.d.Manager.FileSecret), scope,
+		sandboxauth.Identity{WorkspaceID: workspaceID, TaskID: taskID},
+		sandboxauth.RequestSHA256(method, q, body), s.d.Now(), sandboxauth.DefaultTokenTTL, hex.EncodeToString(nonce[:]))
 	if err != nil {
 		return nil, fmt.Errorf("sign sandbox file request: %w", err)
+	}
+	h := http.Header{}
+	h.Set("Authorization", "Bearer "+token)
+	return h, nil
+}
+
+// execAuth signs one POST /sandbox/exec: workspace and task, over its body.
+func (s *Service) execAuth(workspaceID, taskID string, body []byte) (http.Header, error) {
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return nil, err
+	}
+	token, err := sandboxauth.Sign([]byte(s.d.Manager.ControlSecret), sandboxauth.ScopeExec,
+		sandboxauth.Identity{WorkspaceID: workspaceID, TaskID: taskID},
+		sandboxauth.BodySHA256(body), s.d.Now(), sandboxauth.DefaultTokenTTL, hex.EncodeToString(nonce[:]))
+	if err != nil {
+		return nil, fmt.Errorf("sign sandbox exec request: %w", err)
 	}
 	h := http.Header{}
 	h.Set("Authorization", "Bearer "+token)

@@ -1,7 +1,6 @@
 // Package plane assembles the sandbox: the provider runtime under the task
-// workspace, the control API the platform calls, the execution consumer and
-// the warm-pool task GC. The mcp role serves the API; the sandbox role runs
-// the consumer.
+// workspace, the control API the platform calls, the command path (Exec) and
+// the warm-pool task GC. The mcp role runs all of it.
 package plane
 
 import (
@@ -10,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,9 +23,8 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/artifactstore"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/builtin"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/httpapi"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrol"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxplacement"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxrunner"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxruntime"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/workspace"
@@ -38,8 +37,7 @@ const (
 )
 
 // Config is the sandbox's environment: the plane's own variables and those of
-// the control plane, the runtime, the workspace store, the runner and the
-// control API.
+// the command policy, the runtime, the workspace store and the control API.
 type Config struct {
 	RedisURL           string
 	Provider           string
@@ -49,13 +47,15 @@ type Config struct {
 	Kubeconfig         string
 	Namespace          string
 	Region             string
-	EmbeddedRunner     bool
 	TaskGCInterval     time.Duration
-	Control            sandboxcontrol.Config
-	Runtime            sandboxruntime.Config
-	Workspace          workspace.RepositoryConfig
-	Runner             sandboxrunner.Config
-	Secrets            httpapi.Secrets
+	// Exec admits a command and bounds how long it runs.
+	Exec sandboxcontract.ExecutionPolicy
+	// ExecConcurrency is how many commands the process runs at once
+	// (AGENTAREA_SANDBOX_EXEC_CONCURRENCY): the sandbox queue worker's slots.
+	ExecConcurrency int
+	Runtime         sandboxruntime.Config
+	Workspace       workspace.RepositoryConfig
+	Secrets         httpapi.Secrets
 }
 
 // LoadConfig reads every sandbox variable; l reports what is missing or malformed.
@@ -70,19 +70,46 @@ func LoadConfig(l *config.Loader) Config {
 		Kubeconfig:         l.StringEnv("KUBECONFIG", ""),
 		Namespace:          l.StringEnv("AGENTAREA_K8S_NAMESPACE", "agentarea"),
 		Region:             l.StringEnv("AGENTAREA_SANDBOX_REGION", ""),
-		EmbeddedRunner:     l.BoolEnv("AGENTAREA_SANDBOX_EMBEDDED_RUNNER", false),
 		TaskGCInterval:     l.DurationEnv("AGENTAREA_SANDBOX_TASK_GC_INTERVAL", 30*time.Second),
-		Control:            sandboxcontrol.LoadConfig(l),
+		Exec:               loadExecutionPolicy(l),
+		ExecConcurrency:    l.IntEnv("AGENTAREA_SANDBOX_EXEC_CONCURRENCY", 16),
 		Runtime:            sandboxruntime.LoadConfig(l, provider),
 		Workspace:          workspace.LoadConfig(l),
-		Runner:             sandboxrunner.LoadConfig(l),
 		Secrets:            httpapi.LoadSecrets(l),
 	}
-	c.Runtime.CapacityWait = c.Control.QueueTimeout
+	if c.ExecConcurrency < 1 {
+		l.Fail("AGENTAREA_SANDBOX_EXEC_CONCURRENCY", errors.New("must be at least 1"))
+	}
+	c.Runtime.CapacityWait = positiveDuration(l, "AGENTAREA_SANDBOX_QUEUE_TIMEOUT")
 	if sandboxruntime.External(provider) && c.Runtime.SaveGrace > 0 && (c.TaskGCInterval <= 0 || c.TaskGCInterval >= c.Runtime.SaveGrace) {
 		l.Fail("AGENTAREA_SANDBOX_TASK_GC_INTERVAL", errors.New("must be positive and shorter than AGENTAREA_SANDBOX_SAVE_GRACE, or the provider deletes a sandbox before the reaper saves its files"))
 	}
 	return c
+}
+
+// loadExecutionPolicy reads the command admission policy, which has no defaults.
+func loadExecutionPolicy(l *config.Loader) sandboxcontract.ExecutionPolicy {
+	maxTimeout, err := strconv.Atoi(l.StringEnv("AGENTAREA_SANDBOX_MAX_EXEC_SECONDS", ""))
+	if err != nil || maxTimeout <= 0 {
+		l.Fail("AGENTAREA_SANDBOX_MAX_EXEC_SECONDS", errors.New("must be a positive integer"))
+	}
+	defaultTimeout, err := strconv.Atoi(l.StringEnv("AGENTAREA_SANDBOX_EXEC_SECONDS", ""))
+	if err != nil || defaultTimeout <= 0 || defaultTimeout > maxTimeout {
+		l.Fail("AGENTAREA_SANDBOX_EXEC_SECONDS", errors.New("must be a positive integer no greater than AGENTAREA_SANDBOX_MAX_EXEC_SECONDS"))
+	}
+	return sandboxcontract.ExecutionPolicy{
+		DefaultTimeoutSeconds: defaultTimeout,
+		MaxTimeoutSeconds:     maxTimeout,
+		CompletionGrace:       positiveDuration(l, "AGENTAREA_SANDBOX_COMPLETION_GRACE"),
+	}
+}
+
+func positiveDuration(l *config.Loader, name string) time.Duration {
+	d, err := time.ParseDuration(l.StringEnv(name, ""))
+	if err != nil || d <= 0 {
+		l.Fail(name, errors.New("must be a positive duration"))
+	}
+	return d
 }
 
 // Builtin is the built-in sandbox the plane runs for builtinKind: builtinKind
@@ -100,7 +127,7 @@ type Hook func(runtime sandboxruntime.ManagedRuntime, provider string) error
 
 // Deps are what app builds the plane over; the plane closes none of them.
 type Deps struct {
-	// Redis holds execution records and provider sessions.
+	// Redis holds provider sessions, leases and fences.
 	Redis *redis.Client
 	// S3 is the object store of task workspaces and published artifacts.
 	S3 *s3.Client
@@ -117,8 +144,6 @@ type Plane struct {
 	Provider  string
 	cfg       Config
 	runtime   sandboxruntime.ComposedRuntime
-	store     *sandboxcontrol.RedisStore
-	repo      *workspace.Repository
 	artifacts *artifactstore.Repository
 	kube      *builtin.Kubernetes
 	managed   sandboxruntime.ManagedRuntime
@@ -143,10 +168,6 @@ func Open(cfg Config, builtinKind string, d Deps) (*Plane, error) {
 	if d.Redis == nil || d.S3 == nil || d.Out == nil || d.Log == nil {
 		return nil, errors.New("sandbox plane needs Redis, the object store, the outbound clients and a logger")
 	}
-	store, err := sandboxcontrol.NewRedisStoreFromConfig(d.Redis, cfg.Control)
-	if err != nil {
-		return nil, fmt.Errorf("sandbox provider state: %w", err)
-	}
 	repo, err := workspace.NewRepository(cfg.Workspace, d.S3, s3.NewPresignClient(d.S3))
 	if err != nil {
 		return nil, fmt.Errorf("sandbox workspace repository: %w", err)
@@ -155,7 +176,7 @@ func Open(cfg Config, builtinKind string, d Deps) (*Plane, error) {
 	if err != nil {
 		return nil, fmt.Errorf("sandbox artifact store: %w", err)
 	}
-	p := &Plane{cfg: cfg, store: store, repo: repo, artifacts: artifacts, log: d.Log}
+	p := &Plane{cfg: cfg, artifacts: artifacts, log: d.Log}
 	internal, vendor := d.Out.Transport(netguard.Internal), d.Out.Transport(netguard.Vendor)
 	executor := warmpool.Executor{Transport: internal, Secret: []byte(cfg.ActivationSecret)}
 
@@ -223,7 +244,7 @@ func (p *Plane) Allocations() usage.Sampler {
 // Routes mounts the sandbox control API on mux. artifacts attach to the
 // published-artifact store before it serves.
 func (p *Plane) Routes(mux *http.ServeMux, artifacts ...func(*artifactstore.Repository) error) error {
-	h, err := httpapi.New(p.runtime, p.store, p.cfg.Control, httpapi.SandboxPolicy{
+	h, err := httpapi.New(p.runtime, p.Exec, httpapi.SandboxPolicy{
 		TaskIdleTTL: p.cfg.Runtime.Policy.TaskIdleTTL, MaxFileBytes: p.cfg.Workspace.MaxFileBytes,
 	}, p.cfg.Secrets, p.log.With("component", "sandbox-api"))
 	if err != nil {
@@ -239,10 +260,6 @@ func (p *Plane) Routes(mux *http.ServeMux, artifacts ...func(*artifactstore.Repo
 	return nil
 }
 
-// EmbeddedRunner reports whether the mcp role also consumes executions
-// (AGENTAREA_SANDBOX_EMBEDDED_RUNNER, the compose setup).
-func (p *Plane) EmbeddedRunner() bool { return p.cfg.EmbeddedRunner }
-
 func (p *Plane) placer() (*sandboxplacement.Registry, error) {
 	placer, err := sandboxplacement.NewRegistry(sandboxplacement.Target{
 		Executor:     p.runtime,
@@ -254,12 +271,11 @@ func (p *Plane) placer() (*sandboxplacement.Registry, error) {
 	return placer, nil
 }
 
-// Exec runs one command in this process as the runner runs an execution: admitted by the
-// execution policy, placed, and cut off at its timeout plus the completion grace. An
-// error wrapping sandboxcontract.ErrNotStarted is a command that never began.
-func (p *Plane) Exec(ctx context.Context, req sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
-	policy := p.cfg.Control.ExecutionPolicy()
-	if err := policy.Admit(&req); err != nil {
+// Exec runs one command in this process: admitted by the execution policy, placed, and cut
+// off at its timeout plus the completion grace. An error wrapping
+// sandboxcontract.ErrNotStarted is a command that never began.
+func (p *Plane) Exec(ctx context.Context, req sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
+	if err := p.cfg.Exec.Admit(&req); err != nil {
 		return nil, err
 	}
 	placer, err := p.placer()
@@ -268,23 +284,10 @@ func (p *Plane) Exec(ctx context.Context, req sandboxcontrol.ExecutionCreateRequ
 	}
 	cmd := req.Command
 	cmd.TaskID, cmd.WorkspaceID, cmd.WorkflowID = req.TaskID, req.WorkspaceID, req.WorkflowID
-	ctx, cancel := context.WithTimeout(ctx, policy.RunFor(cmd.TimeoutSeconds))
+	ctx, cancel := context.WithTimeout(ctx, p.cfg.Exec.RunFor(cmd.TimeoutSeconds))
 	defer cancel()
-	return sandboxplacement.Run(ctx, placer, sandboxplacement.Constraints{Region: req.Runtime.Region}, cmd, p.log,
+	return sandboxplacement.Run(ctx, placer, sandboxplacement.Constraints{}, cmd, p.log,
 		slog.String("workflow_id", req.WorkflowID), slog.String("task_id", req.TaskID))
-}
-
-// Run consumes sandbox executions until ctx ends.
-func (p *Plane) Run(ctx context.Context) error {
-	placer, err := p.placer()
-	if err != nil {
-		return err
-	}
-	runner := sandboxrunner.NewWithPlacerAndWorkspaceRepository(p.cfg.Runner, p.store, placer, p.log, p.repo)
-	if err := runner.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
-		return fmt.Errorf("sandbox runner: %w", err)
-	}
-	return nil
 }
 
 // GC deletes, every interval until ctx ends, the expired warm-pool task pods and the external
