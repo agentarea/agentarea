@@ -13,6 +13,30 @@ import { useIntl } from "react-intl"
 import defaultLogos from "../../provider-logos"
 import { cn } from "../../utils/cn"
 
+const PROVIDER_NAMES: Record<string, string> = {
+  apple: "Apple",
+  auth0: "Auth0",
+  discord: "Discord",
+  facebook: "Facebook",
+  github: "GitHub",
+  gitlab: "GitLab",
+  google: "Google",
+  linkedin: "LinkedIn",
+  microsoft: "Microsoft",
+  slack: "Slack",
+  spotify: "Spotify",
+  x: "X",
+  yandex: "Яндекс",
+}
+
+/**
+ * The provider's own name, which is all a sign-in or sign-up button needs to
+ * say: the page already says what the buttons do.
+ */
+function providerName(provider: string, logoKey: string) {
+  return PROVIDER_NAMES[provider.toLowerCase()] ?? PROVIDER_NAMES[logoKey] ?? provider
+}
+
 /**
  * Props for the DefaultButtonSocial component.
  *
@@ -70,6 +94,8 @@ export function DefaultButtonSocial({
   const label = node.meta.label
     ? uiTextToFormattedMessage(node.meta.label, intl)
     : ""
+  const shownLabel =
+    flowType === FlowType.Settings ? label : providerName(provider, logoKey)
 
   return (
     <button
@@ -77,7 +103,7 @@ export function DefaultButtonSocial({
         "flex cursor-pointer items-center rounded-buttons border border-button-social-border-default bg-button-social-background-default px-4 py-[13px] transition-colors hover:border-button-social-border-hover hover:bg-button-social-background-hover hover:text-button-social-foreground-hover loading:border-button-social-border-disabled loading:text-button-social-foreground-disabled",
         isSubmitting
           ? "justify-center bg-neutral-100 text-button-social-foreground-disabled"
-          : "justify-center gap-3",
+          : "justify-center gap-2",
       )}
       data-testid={`ory/form/node/input/${attributes.name}`}
       data-loading={isSubmitting}
@@ -97,13 +123,10 @@ export function DefaultButtonSocial({
               <GenericLogo label={provider.slice(0, 1)} />
             )}
           </span>
-          {showLabel && node.meta.label ? (
-            <>
-              <span className="grow text-center leading-none font-medium text-button-social-foreground-default">
-                {label}
-              </span>
-              <span className="block size-5"></span>
-            </>
+          {showLabel && shownLabel ? (
+            <span className="leading-none font-medium text-button-social-foreground-default">
+              {shownLabel}
+            </span>
           ) : null}
         </>
       )}
@@ -130,7 +153,8 @@ export function DefaultSocialButtonContainer({
     <div
       className={cn("grid gap-3", {
         // needed because tailwind is not compiling dynamic classes
-        "grid-cols-1": nodes.length % 4 <= 2,
+        "grid-cols-1": nodes.length !== 2 && nodes.length % 4 <= 2,
+        "grid-cols-2": nodes.length === 2,
         "grid-cols-3": nodes.length % 3 === 0,
         "grid-cols-4": nodes.length > 1 && nodes.length % 4 === 0,
       })}
