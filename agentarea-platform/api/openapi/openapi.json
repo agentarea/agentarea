@@ -10320,6 +10320,27 @@
             "title": "Model Name",
             "type": "string"
           },
+          "output_cost_per_image": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                    "type": "string"
+                  }
+                ],
+                "ge": "0",
+                "lt": "100000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Image"
+          },
           "output_cost_per_token": {
             "anyOf": [
               {
@@ -10340,6 +10361,27 @@
               }
             ],
             "title": "Output Cost Per Token"
+          },
+          "output_cost_per_video_per_second": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                    "type": "string"
+                  }
+                ],
+                "ge": "0",
+                "lt": "100000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Video Per Second"
           },
           "provider_spec_id": {
             "format": "uuid",
@@ -10490,6 +10532,27 @@
             ],
             "title": "Max Output Tokens"
           },
+          "output_cost_per_image": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                    "type": "string"
+                  }
+                ],
+                "ge": "0",
+                "lt": "100000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Image"
+          },
           "output_cost_per_token": {
             "anyOf": [
               {
@@ -10510,6 +10573,27 @@
               }
             ],
             "title": "Output Cost Per Token"
+          },
+          "output_cost_per_video_per_second": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                    "type": "string"
+                  }
+                ],
+                "ge": "0",
+                "lt": "100000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Video Per Second"
           }
         },
         "title": "ModelSpecUpdate",
@@ -22313,6 +22397,17 @@
             "title": "Model Name",
             "type": "string"
           },
+          "output_cost_per_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Image"
+          },
           "output_cost_per_token": {
             "anyOf": [
               {
@@ -22323,6 +22418,17 @@
               }
             ],
             "title": "Output Cost Per Token"
+          },
+          "output_cost_per_video_per_second": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Video Per Second"
           },
           "provider_key": {
             "anyOf": [
@@ -22500,6 +22606,17 @@
             "title": "Model Name",
             "type": "string"
           },
+          "output_cost_per_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Image"
+          },
           "output_cost_per_token": {
             "anyOf": [
               {
@@ -22510,6 +22627,17 @@
               }
             ],
             "title": "Output Cost Per Token"
+          },
+          "output_cost_per_video_per_second": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Video Per Second"
           },
           "provider_spec_id": {
             "title": "Provider Spec Id",

@@ -2065,7 +2065,13 @@ export const zModelSpecCreate = z.object({
   kind: zModelKind.optional().default("chat"),
   max_output_tokens: z.int().gt(0).lte(2147483647).nullish(),
   model_name: z.string(),
+  output_cost_per_image: z
+    .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
+    .nullish(),
   output_cost_per_token: z
+    .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
+    .nullish(),
+  output_cost_per_video_per_second: z
     .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
     .nullish(),
   provider_spec_id: z.uuid(),
@@ -2090,7 +2096,13 @@ export const zModelSpecUpdate = z.object({
     .nullish(),
   is_active: z.boolean().nullish(),
   max_output_tokens: z.int().gt(0).lte(2147483647).nullish(),
+  output_cost_per_image: z
+    .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
+    .nullish(),
   output_cost_per_token: z
+    .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
+    .nullish(),
+  output_cost_per_video_per_second: z
     .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
     .nullish(),
 });
@@ -5345,7 +5357,9 @@ export const zAgentareaApiApiV1ModelSpecsModelSpecResponse = z.object({
   kind: zModelKind.optional().default("chat"),
   max_output_tokens: z.int().nullish(),
   model_name: z.string(),
+  output_cost_per_image: z.string().nullish(),
   output_cost_per_token: z.string().nullish(),
+  output_cost_per_video_per_second: z.string().nullish(),
   provider_key: z.string().nullish(),
   provider_name: z.string().nullish(),
   provider_spec_id: z.string(),
@@ -5371,7 +5385,9 @@ export const zAgentareaApiApiV1ProviderSpecsModelSpecResponse = z.object({
   kind: zModelKind.optional().default("chat"),
   max_output_tokens: z.int().nullish(),
   model_name: z.string(),
+  output_cost_per_image: z.string().nullish(),
   output_cost_per_token: z.string().nullish(),
+  output_cost_per_video_per_second: z.string().nullish(),
   provider_spec_id: z.string(),
   supports_function_calling: z.boolean().nullish().default(false),
   supports_reasoning: z.boolean().nullish().default(false),
