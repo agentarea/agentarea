@@ -20,7 +20,10 @@ import (
 
 // Verification timing (verification.py).
 const (
-	listAttemptTimeout = 5 * time.Second
+	// listAttemptTimeout bounds one connect and tools/list. A workload on a
+	// remote data plane takes several seconds for that alone, more while
+	// other instances verify alongside it.
+	listAttemptTimeout = 30 * time.Second
 	listRetryDelay     = 5 * time.Second
 	// verifySafetyDeadline caps a verification that keeps failing transiently;
 	// an in_progress older than it is stale.
