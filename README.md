@@ -2,11 +2,12 @@
 
 ![AgentArea](images/agentarea-cover.jpg)
 
-# Build an organization where agents do the work
+# Run your entire organization as a folder
 
-AgentArea is an open-source platform for agent-native organizations: teams where AI
-agents hold real roles, take work from the same channels people do, hand work to each
-other, and answer to the people who run the organization.
+AgentArea is an open-source platform for agent-native organizations. Each agent is a
+Markdown file, each team a folder, the organization a folder of teams. One command
+turns it into agents that hold real roles, take work from the same channels people do,
+hand work to each other, and answer to the people who run the organization.
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE.md)
 [![CI](https://github.com/agentarea/agentarea/actions/workflows/ci.yml/badge.svg)](https://github.com/agentarea/agentarea/actions/workflows/ci.yml)
@@ -20,8 +21,9 @@ other, and answer to the people who run the organization.
 
 ## How you build an agent organization
 
-**1. Hire.** An agent is a role: instructions, a model, and the tools and skills the
-job needs. Tools are MCP servers that AgentArea hosts for you or that you already run.
+**1. Hire.** An agent is a role, written as one Markdown file: instructions, a model,
+and the tools and skills the job needs. Tools are MCP servers that AgentArea hosts for
+you or that you already run.
 
 **2. Wire in the work.** Point Telegram, email, Slack, GitHub, Stripe or Sentry at an
 event stream. A trigger on the stream hands each matching event to the right agent:
@@ -38,67 +40,69 @@ in the dashboard or from Claude Code.
 
 <!-- images/readme/network.png: the Network tab of a demo organization goes here -->
 
-### The whole organization is one file
+### The organization is a folder
 
-A **bundle** describes a working setup: agents, their MCP servers and skills, the
-channels and schedules that feed them, and the policies they answer to. Install it into
-any workspace; export your workspace as one. Credentials never travel in the file.
+An agent is a Markdown file: the front matter says which model it runs on, which MCP
+servers, skills and colleagues it may use, and what it may spend; the body is its
+instructions. A team is a folder of agents with the MCP servers, skills, policies,
+schedules and channels they use, deployed into one workspace. An organization is a
+folder of teams. Keep it in git, and every grant of access is a line in a diff someone
+reviews. Credentials never live in the folder.
 
-```yaml
-schema_version: "0.1.0"
-name: support-desk
-
-setup:
-  - { key: model, label: Model, type: string, required: true }
-  - { key: stripe_key, label: Stripe restricted key, type: secret, required: true }
-  - { key: telegram_token, label: Telegram bot token, type: secret, required: true }
-
-mcps:
-  - key: stripe
-    name: Stripe
-    json_spec: { type: url, endpoint_url: https://mcp.stripe.com }
-    bindings: { Authorization: "Bearer ${setup.stripe_key}" }
-
-agents:
-  - key: support
-    name: Support
-    model: ${setup.model}
-    instruction: Answer customers, look up their payments, refund when the policy allows it.
-    mcps: [stripe]
-  - key: analyst
-    name: Support analyst
-    model: ${setup.model}
-    instruction: Read the week's conversations and refunds, report what keeps going wrong.
-    toolsets: [agentarea/stream_events]
-
-channels:                      # customers write to a Telegram bot, Support answers
-  - key: support_bot
-    type: telegram
-    name: Customer support bot
-    agent: support
-    bindings: { bot_token: "${setup.telegram_token}" }
-
-automations:                   # every Monday the analyst writes a report
-  - key: weekly_report
-    cron: "0 9 * * MON"
-    agent: analyst
-    prompt: Write last week's support report.
-
-policies:
-  - key: refunds_need_a_person # the run pauses until someone approves the refund
-    subject: support
-    target: tool:create_refund
-    effect: approval
-  - key: support_budget
-    subject: support
-    target: spend
-    effect: cap
-    params: { amount_usd: 200, period: month }
+```text
+acme/
+├── agentarea.yaml              which team deploys to which workspace
+├── shared/                     MCP servers and skills any team may include
+│   ├── mcp/telegram.yaml
+│   └── skills/brand-voice/SKILL.md
+├── support/
+│   ├── agentarea.yaml          the team: its setup values and which files belong to it
+│   ├── agents/                 support.md  analyst.md
+│   ├── mcp/stripe.yaml
+│   ├── policies/refunds.yaml
+│   ├── channels/support-bot.yaml
+│   └── schedules/weekly-report.md
+└── marketing/
+    ├── agentarea.yaml
+    └── agents/                 writer.md  publisher.md
 ```
 
-The installer shows what it will create before it writes anything, installs in
-dependency order, and removes everything it created if a step fails. Channels and
-schedules install switched off until you have checked their credentials.
+```markdown
+---
+name: support
+description: Answers customers and refunds when the policy allows it
+model: ${setup.model}
+mcp: [stripe, telegram]
+skills: [brand-voice]
+delegates: [analyst]
+limits: {monthly_usd: 200, run_usd: 2}
+---
+Answer customers in the support chat. Look up their payments in Stripe and refund
+when the refund policy allows it. Hand questions about trends to the analyst.
+```
+
+The suffix in `limits` is the deployment's billing currency.
+
+```yaml
+# support/policies/refunds.yaml: a refund waits until Alice approves it
+name: refunds
+subject: support
+target: tool:mcp:stripe:create_refund
+effect: approval
+approvers: [alice@acme.com]
+```
+
+```bash
+agentarea deploy acme --dry-run   # one plan per team: what it creates, updates and leaves orphaned
+agentarea deploy acme             # confirm once, install team by team
+```
+
+The plan resolves models, approvers and existing connections against each team's
+workspace before anything is written, and the install carries out exactly the plan
+you confirmed. The next deploy of the same folder updates what the last one installed.
+A single team deploys the same way, and a small one fits in one `agentarea.yaml`
+with its objects written inline.
+[Deploy from a folder →](https://docs.agentarea.ai/guides/agents/deploy-from-a-folder) ·
 [Bundles →](https://docs.agentarea.ai/concepts/integration/bundles)
 
 ## How work moves through the organization
@@ -171,7 +175,8 @@ service runs on the implementation you choose: bundled with the chart, or yours.
 - **Catalog and registries.** MCP servers, skills and bundles come from registries with a
   scope and a trust level. An install pins a version, and policy decides which registries
   members may install from. [Registry and catalog →](https://docs.agentarea.ai/concepts/integration/registry-and-catalog)
-- **Bundles** describe a whole setup in one file and install it in one step, as shown above.
+- **Bundles** describe a whole setup as a folder of files and install it in one step,
+  as shown [above](#the-organization-is-a-folder).
 - **Models.** Any OpenAI-compatible provider, chosen per agent. Image and video models
   are available to agents as tools.
 - **Context strategies.** Static, hybrid or dynamic: large tool outputs go to storage
