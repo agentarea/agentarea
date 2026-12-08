@@ -21,7 +21,10 @@ import (
 // documents with the REST bodies' rules.
 type PlatformTools struct{ Svc *service.Service }
 
-var _ api.PlatformProjects = PlatformTools{}
+var (
+	_ api.PlatformProjects = PlatformTools{}
+	_ api.FolderAccess     = PlatformTools{}
+)
 
 // errBadUUID is uuid.UUID(s)'s ValueError.
 var errBadUUID = errors.New("badly formed hexadecimal UUID string")
@@ -64,17 +67,63 @@ func validated(model string, doc json.RawMessage, check func(v any, in *input, e
 	return in, nil
 }
 
+// Authorize is the folder's access check, as its REST routes make it.
+func (t PlatformTools) Authorize(ctx context.Context, c authn.Caller, projectID string, write bool) error {
+	id, err := uuid.Parse(projectID)
+	if err != nil {
+		return api.ErrProjectNotFound
+	}
+	if _, err := t.Svc.Get(ctx, c.Workspace, id); err != nil {
+		return toolError(err)
+	}
+	if err := t.Svc.Authorize(ctx, c, id, write); err != nil {
+		if errors.Is(err, domain.ErrNotWritable) {
+			return api.ErrNotWritable
+		}
+		return toolError(err)
+	}
+	return nil
+}
+
+func (t PlatformTools) FileURL(ctx context.Context, c authn.Caller, projectID, filePath string) (string, error) {
+	id, err := uuid.Parse(projectID)
+	if err != nil {
+		return "", api.ErrProjectNotFound
+	}
+	return t.Svc.FileURL(ctx, c.Workspace, id, filePath)
+}
+
+// visibleParent is p's parent folder as c sees it: none when c may not read it.
+func (t PlatformTools) visibleParent(ctx context.Context, c authn.Caller, p api.PlatformProject) (api.PlatformProject, error) {
+	if c.ReadsRoot() || p.ParentProjectID == nil {
+		return p, nil
+	}
+	parent, err := uuid.Parse(*p.ParentProjectID)
+	if err != nil {
+		return p, err
+	}
+	if err := t.Svc.Authorize(ctx, c, parent, false); err != nil {
+		if !errors.Is(err, domain.ErrProjectNotFound) {
+			return p, err
+		}
+		p.ParentProjectID = nil
+	}
+	return p, nil
+}
+
 func (t PlatformTools) List(ctx context.Context, c authn.Caller, limit, offset int) ([]api.PlatformProject, error) {
 	if limit < 0 || limit > math.MaxInt32 || offset < 0 || offset > math.MaxInt32 {
 		return nil, fmt.Errorf("limit and offset must be between 0 and %d, got %d and %d", math.MaxInt32, limit, offset)
 	}
-	ps, err := t.Svc.List(ctx, c.Workspace, int32(limit), int32(offset)) //nolint:gosec // bounded above
+	ps, err := t.Svc.ListFor(ctx, c, int32(limit), int32(offset)) //nolint:gosec // bounded above
 	if err != nil {
 		return nil, err
 	}
 	out := make([]api.PlatformProject, len(ps))
 	for i, p := range ps {
-		out[i] = platformProject(p)
+		if out[i], err = t.visibleParent(ctx, c, platformProject(p)); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -84,11 +133,14 @@ func (t PlatformTools) Get(ctx context.Context, c authn.Caller, projectID string
 	if err != nil {
 		return api.PlatformProject{}, err
 	}
+	if err := t.Svc.Authorize(ctx, c, id, false); err != nil {
+		return api.PlatformProject{}, toolError(err)
+	}
 	p, err := t.Svc.Get(ctx, c.Workspace, id)
 	if err != nil {
 		return api.PlatformProject{}, toolError(err)
 	}
-	return platformProject(p), nil
+	return t.visibleParent(ctx, c, platformProject(p))
 }
 
 func (t PlatformTools) Create(ctx context.Context, c authn.Caller, doc json.RawMessage) (api.PlatformProject, error) {

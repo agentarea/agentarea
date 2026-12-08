@@ -3,6 +3,8 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -35,11 +37,40 @@ func verified(inst domain.Instance) bool {
 	return inst.Verification.Status == "succeeded"
 }
 
-func (t ConnectorToolsToolset) Searchable(ctx context.Context, c authn.Caller, connector *string) ([]api.Connector, error) {
+// reach is which connectors c may search and call: a member reads them
+// through the graph (a platform-managed one always); a caller who reaches the
+// workspace by folders only reaches those shared into its folders, true for
+// one it may call only the read-only tools of.
+func (t ConnectorToolsToolset) reach(ctx context.Context, c authn.Caller, instances []domain.Instance, conns []domain.Connection) (map[string]bool, error) {
+	if !c.ReadsRoot() {
+		ids := make([]string, 0, len(instances)+len(conns))
+		for _, inst := range instances {
+			ids = append(ids, inst.ID)
+		}
+		for _, conn := range conns {
+			ids = append(ids, conn.ID)
+		}
+		return t.Svc.FolderReach(ctx, c, ids)
+	}
 	readable, err := t.Svc.ReadableIDs(ctx, c)
 	if err != nil {
 		return nil, err
 	}
+	out := map[string]bool{}
+	for _, inst := range instances {
+		if _, ok := readable[inst.ID]; ok || inst.PlatformManaged() {
+			out[inst.ID] = false
+		}
+	}
+	for _, conn := range conns {
+		if _, ok := readable[conn.ID]; ok || conn.PlatformManaged() {
+			out[conn.ID] = false
+		}
+	}
+	return out, nil
+}
+
+func (t ConnectorToolsToolset) Searchable(ctx context.Context, c authn.Caller, connector *string) ([]api.Connector, error) {
 	instances, err := t.Svc.AllInstances(ctx, c)
 	if err != nil {
 		return nil, err
@@ -48,25 +79,33 @@ func (t ConnectorToolsToolset) Searchable(ctx context.Context, c authn.Caller, c
 	if err != nil {
 		return nil, err
 	}
+	reach, err := t.reach(ctx, c, instances, conns)
+	if err != nil {
+		return nil, err
+	}
 	var out []api.Connector
 	for _, inst := range instances {
-		if _, ok := readable[inst.ID]; (!ok && !inst.PlatformManaged()) || !verified(inst) ||
-			(connector != nil && !names(inst.ID, inst.Name, *connector)) {
+		readOnly, ok := reach[inst.ID]
+		if !ok || !verified(inst) || (connector != nil && !names(inst.ID, inst.Name, *connector)) {
 			continue
 		}
 		tools := []api.ConnectorTool{}
 		for _, tool := range domain.ToolMaps(inst.Tools) {
+			hint := domain.ToolSafetyHint(tool)
+			if readOnly && hint != "read-only" {
+				continue
+			}
 			name, _ := tool["name"].(string)
 			desc, _ := tool["description"].(string)
 			ann, _ := tool["annotations"].(map[string]any)
 			title, _ := ann["title"].(string)
-			tools = append(tools, api.ConnectorTool{Name: name, Description: desc, Title: title, Hint: domain.ToolSafetyHint(tool), InputSchema: tool["inputSchema"]})
+			tools = append(tools, api.ConnectorTool{Name: name, Description: desc, Title: title, Hint: hint, InputSchema: tool["inputSchema"]})
 		}
 		out = append(out, api.Connector{ID: inst.ID, Name: inst.Name, Tools: tools})
 	}
 	for _, conn := range conns {
-		if _, ok := readable[conn.ID]; (!ok && !conn.PlatformManaged()) || conn.Status != "active" ||
-			(connector != nil && !names(conn.ID, conn.Name, *connector)) {
+		readOnly, ok := reach[conn.ID]
+		if !ok || conn.Status != "active" || (connector != nil && !names(conn.ID, conn.Name, *connector)) {
 			continue
 		}
 		hints, err := t.hints(ctx, c, conn)
@@ -75,6 +114,9 @@ func (t ConnectorToolsToolset) Searchable(ctx context.Context, c authn.Caller, c
 		}
 		tools := []api.ConnectorTool{}
 		for _, tool := range conn.AvailableTools {
+			if readOnly && hints[tool.Name] != "read-only" {
+				continue
+			}
 			var schema any
 			if tool.InputSchema != nil {
 				schema = tool.InputSchema
@@ -84,6 +126,24 @@ func (t ConnectorToolsToolset) Searchable(ctx context.Context, c authn.Caller, c
 		out = append(out, api.Connector{ID: conn.ID, Name: conn.Name, Tools: tools})
 	}
 	return out, nil
+}
+
+// guestRefusal is why a caller who reaches the workspace by folders only may
+// not call tool on the connector id, nil when it may; readOnlyTool is the
+// tool's own read-only hint.
+func (t ConnectorToolsToolset) guestRefusal(ctx context.Context, c authn.Caller, id, tool string, readOnlyTool bool) error {
+	reach, err := t.Svc.FolderReach(ctx, c, []string{id})
+	if err != nil {
+		return err
+	}
+	readOnly, ok := reach[id]
+	switch {
+	case !ok:
+		return api.ErrNoConnector
+	case readOnly && !readOnlyTool:
+		return errors.New("Tool call denied: " + tool + ": you may call only the read-only tools of this connector") //nolint:staticcheck // the tool's answer
+	}
+	return nil
 }
 
 // hints reads the connection's stored spec for its operations' safety hints.
@@ -107,6 +167,14 @@ func (t ConnectorToolsToolset) Call(ctx context.Context, c authn.Caller, connect
 	allConns, err := t.Svc.AllConnections(ctx, c)
 	if err != nil {
 		return api.ConnectorCall{}, err
+	}
+	if !c.ReadsRoot() {
+		reach, err := t.reach(ctx, c, all, allConns)
+		if err != nil {
+			return api.ConnectorCall{}, err
+		}
+		all = slices.DeleteFunc(all, func(inst domain.Instance) bool { _, ok := reach[inst.ID]; return !ok })
+		allConns = slices.DeleteFunc(allConns, func(conn domain.Connection) bool { _, ok := reach[conn.ID]; return !ok })
 	}
 	var instances []domain.Instance
 	var conns []domain.Connection
@@ -135,7 +203,11 @@ func (t ConnectorToolsToolset) Call(ctx context.Context, c authn.Caller, connect
 }
 
 func (t ConnectorToolsToolset) callInstance(ctx context.Context, c authn.Caller, inst domain.Instance, tool string, args json.RawMessage, confirm bool) (api.ConnectorCall, error) {
-	if !inst.PlatformManaged() {
+	if !c.ReadsRoot() {
+		if err := t.guestRefusal(ctx, c, inst.ID, tool, readOnlyTool(inst, tool)); err != nil {
+			return api.ConnectorCall{}, err
+		}
+	} else if !inst.PlatformManaged() {
 		if err := t.Svc.Require(ctx, c, "use_connection", "mcp_instance", inst.ID); err != nil {
 			return api.ConnectorCall{}, toolRefusal(err)
 		}
@@ -177,7 +249,15 @@ func (t ConnectorToolsToolset) callInstance(ctx context.Context, c authn.Caller,
 }
 
 func (t ConnectorToolsToolset) callOpenAPI(ctx context.Context, c authn.Caller, conn domain.Connection, tool string, args json.RawMessage, confirm bool) (api.ConnectorCall, error) {
-	if !conn.PlatformManaged() {
+	if !c.ReadsRoot() {
+		hints, err := t.hints(ctx, c, conn)
+		if err != nil {
+			return api.ConnectorCall{}, err
+		}
+		if err := t.guestRefusal(ctx, c, conn.ID, tool, hints[tool] == "read-only"); err != nil {
+			return api.ConnectorCall{}, err
+		}
+	} else if !conn.PlatformManaged() {
 		if err := t.Svc.Require(ctx, c, "use_connection", "openapi_connection", conn.ID); err != nil {
 			return api.ConnectorCall{}, toolRefusal(err)
 		}
@@ -214,4 +294,14 @@ func (t ConnectorToolsToolset) callOpenAPI(ctx context.Context, c authn.Caller, 
 	}
 	return api.ConnectorCall{ConnectorID: conn.ID, Connector: conn.Name, Tool: tool,
 		Content: []map[string]any{{"type": "text", "text": res.Text}}, StructuredContent: res.StructuredContent, IsError: res.IsError}, nil
+}
+
+// readOnlyTool reports whether the instance lists tool as read-only.
+func readOnlyTool(inst domain.Instance, tool string) bool {
+	for _, spec := range domain.ToolMaps(inst.Tools) {
+		if name, _ := spec["name"].(string); name == tool {
+			return domain.ToolSafetyHint(spec) == "read-only"
+		}
+	}
+	return false
 }

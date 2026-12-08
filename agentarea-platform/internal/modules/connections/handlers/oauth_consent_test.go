@@ -21,13 +21,18 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 )
 
-// consentGate admits u1 into "acme" only.
+// consentGate admits u1 into "acme" only, as a folder guest: a consent
+// grants a client a workspace its user reaches by its root or by folders.
 type consentGate struct {
 	authn.Gate
 	acme scope.Workspace
 }
 
-func (g consentGate) EnterWorkspace(_ context.Context, p authn.Principal, ref string) (authn.Caller, error) {
+func (g consentGate) EnterWorkspace(_ context.Context, _ authn.Principal, ref string) (authn.Caller, error) {
+	return authn.Caller{}, &scope.UnreachableError{Reference: ref}
+}
+
+func (g consentGate) EnterWorkspacePerObject(_ context.Context, p authn.Principal, ref string) (authn.Caller, error) {
 	if p.UserID != "u1" || (ref != "acme" && ref != g.acme.ID()) {
 		return authn.Caller{}, &scope.UnreachableError{Reference: ref}
 	}

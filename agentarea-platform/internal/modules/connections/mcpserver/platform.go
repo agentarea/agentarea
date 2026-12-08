@@ -30,6 +30,21 @@ type Namespaced interface{ Namespace() string }
 // mount its tools take no workspace argument.
 type Unscoped interface{ Unscoped() bool }
 
+// PerObject is a toolset some of whose tools check every object they reach:
+// only those serve a caller who reaches the workspace by folders only.
+type PerObject interface{ PerObject(tool string) bool }
+
+func perObject(t mcpserve.Toolset, tool string) bool {
+	po, ok := t.(PerObject)
+	return ok && po.PerObject(tool)
+}
+
+// byFolders reports whether ctx's caller reaches its workspace by folders only.
+func byFolders(ctx context.Context) bool {
+	c, ok := authn.CallerFrom(ctx)
+	return ok && !c.ReadsRoot()
+}
+
 // Platform is the platform MCP server (platform_mcp.create_platform_mcp_server):
 // every registered toolset, spanning the caller's workspaces or pinned to one.
 type Platform struct {
@@ -174,6 +189,7 @@ func (p *Platform) scoped(t mcpserve.Toolset) bool {
 }
 
 func (b *platformBackend) ListTools(ctx context.Context) ([]Tool, error) {
+	folders := byFolders(ctx)
 	var out []Tool
 	for _, t := range b.served {
 		tools, err := t.Tools(ctx, b.principal)
@@ -181,6 +197,9 @@ func (b *platformBackend) ListTools(ctx context.Context) ([]Tool, error) {
 			return nil, err
 		}
 		for _, tool := range tools {
+			if folders && !perObject(t, tool.Name) {
+				continue
+			}
 			if b.p.scoped(t) {
 				schema, err := withWorkspaceArgument(tool.InputSchema)
 				if err != nil {
@@ -218,7 +237,7 @@ func (b *platformBackend) CallTool(ctx context.Context, name string, args json.R
 		if raw, ok := fields[WorkspaceArgument]; !ok || json.Unmarshal(raw, &ref) != nil || ref == "" {
 			return errorResult("Missing required argument '" + WorkspaceArgument + "' for tool " + name), nil
 		}
-		c, err := b.p.auth.Gate.EnterWorkspace(ctx, b.principal, ref)
+		c, err := b.p.auth.Gate.EnterWorkspacePerObject(ctx, b.principal, ref)
 		if err != nil {
 			var unreachable *scope.UnreachableError
 			if errors.As(err, &unreachable) {
@@ -233,6 +252,9 @@ func (b *platformBackend) CallTool(ctx context.Context, name string, args json.R
 		}
 		args = stripped
 		ctx = authn.WithCaller(ctx, c)
+	}
+	if byFolders(ctx) && !perObject(t, name) {
+		return errorResult("Tool " + name + " needs the whole workspace; you reach only the folders shared with you"), nil
 	}
 	res, err := t.Call(ctx, b.principal, name, args)
 	if err != nil {

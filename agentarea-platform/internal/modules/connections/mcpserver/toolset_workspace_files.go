@@ -5,11 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"unicode/utf8"
+
+	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
+	projectsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
@@ -22,6 +27,67 @@ const (
 )
 
 var errFileNotFound = &toolError{"File not found"}
+
+var errOutsideFolders = &toolError{"You reach only the folders shared with you: name a path under projects/<folder id>/ (projects_list lists them)"}
+
+// inFolder admits a caller who reaches the workspace by folders only to p
+// when p lies in a folder it may read, or write with write set; a folder's
+// files are projects/<folder id>/... . It returns p as the store reads it: a
+// folder's own path ends in a slash, so no other folder shares its prefix.
+func inFolder(ctx context.Context, folders projectsapi.FolderAccess, c authn.Caller, p string, write bool) (string, error) {
+	if c.ReadsRoot() {
+		return p, nil
+	}
+	parts := strings.Split(strings.TrimSuffix(p, "/"), "/")
+	if folders == nil || len(parts) < 2 || parts[0] != "projects" || !canonicalUUID(parts[1]) ||
+		slices.ContainsFunc(parts, func(s string) bool { return s == "" || s == "." || s == ".." || strings.Contains(s, "\\") }) {
+		return "", errOutsideFolders
+	}
+	if err := folders.Authorize(ctx, c, parts[1], write); err != nil {
+		switch {
+		case errors.Is(err, projectsapi.ErrProjectNotFound):
+			return "", errOutsideFolders
+		case errors.Is(err, projectsapi.ErrNotWritable):
+			return "", &toolError{err.Error()}
+		}
+		return "", err
+	}
+	if len(parts) == 2 {
+		return strings.Join(parts, "/") + "/", nil
+	}
+	return p, nil
+}
+
+// downloadURL is the API URL that downloads p: through its folder's route for
+// a caller who reaches the workspace by folders only, since only that route
+// admits it.
+func downloadURL(ctx context.Context, f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceSlugs, folders projectsapi.FolderAccess, c authn.Caller, p string) (string, error) {
+	if !c.ReadsRoot() {
+		parts := strings.SplitN(p, "/", 3)
+		return folders.FileURL(ctx, c, parts[1], parts[2])
+	}
+	ws, err := slugged(ctx, c.Workspace, slugs)
+	if err != nil {
+		return "", err
+	}
+	return f.DownloadURL(ws, p), nil
+}
+
+// canonicalUUID reports whether s is a UUID as the store names a folder:
+// lowercase, hyphenated, nothing around it.
+func canonicalUUID(s string) bool {
+	id, err := uuid.Parse(s)
+	return err == nil && id.String() == s
+}
+
+// inReadableFolder is inFolder for a path read: one outside them is not found.
+func inReadableFolder(ctx context.Context, folders projectsapi.FolderAccess, c authn.Caller, p string) (string, error) {
+	p, err := inFolder(ctx, folders, c, p, false)
+	if errors.Is(err, errOutsideFolders) {
+		return "", errFileNotFound
+	}
+	return p, err
+}
 
 // slugged is ws named by its slug too: a run enters its workspace by id alone.
 func slugged(ctx context.Context, ws scope.Workspace, slugs identityapi.WorkspaceSlugs) (scope.Workspace, error) {
@@ -43,9 +109,11 @@ type filePathArgs struct {
 }
 
 // workspaceFileTools is tools/files_toolset.py.
-func workspaceFileTools(f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceSlugs) map[string]toolDef {
+// A caller who reaches the workspace by folders only reaches the files of
+// those folders alone.
+func workspaceFileTools(f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceSlugs, folders projectsapi.FolderAccess) map[string]toolDef {
 	return map[string]toolDef{
-		"list": {title: "List workspace files", effect: effectRead, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		"list": {title: "List workspace files", effect: effectRead, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
 				Prefix   string `json:"prefix"`
 				MaxItems *int   `json:"max_items"`
@@ -58,7 +126,11 @@ func workspaceFileTools(f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceS
 				maxItems = *in.MaxItems
 			}
 			maxItems = max(1, min(maxItems, maxListedFiles))
-			files, err := f.ListFiles(ctx, c.Workspace, in.Prefix, maxItems)
+			prefix, err := inFolder(ctx, folders, c, in.Prefix, false)
+			if err != nil {
+				return nil, err
+			}
+			files, err := f.ListFiles(ctx, c.Workspace, prefix, maxItems)
 			if err != nil {
 				return nil, err
 			}
@@ -72,7 +144,7 @@ func workspaceFileTools(f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceS
 			}
 			return out, nil
 		}},
-		"get_url": {title: "Get workspace file URL", effect: effectRead, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		"get_url": {title: "Get workspace file URL", effect: effectRead, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
 				Path      string `json:"path"`
 				ExpiresIn *int   `json:"expires_in"`
@@ -84,6 +156,9 @@ func workspaceFileTools(f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceS
 			if in.ExpiresIn != nil {
 				expires = *in.ExpiresIn
 			}
+			if in.Path, err = inReadableFolder(ctx, folders, c, in.Path); err != nil {
+				return nil, err
+			}
 			ok, err := f.FileExists(ctx, c.Workspace, in.Path)
 			if err != nil {
 				return nil, err
@@ -91,15 +166,18 @@ func workspaceFileTools(f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceS
 			if !ok {
 				return nil, errFileNotFound
 			}
-			ws, err := slugged(ctx, c.Workspace, slugs)
+			url, err := downloadURL(ctx, f, slugs, folders, c, in.Path)
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"url": f.DownloadURL(ws, in.Path), "path": in.Path, "expires_in": expires}, nil
+			return map[string]any{"url": url, "path": in.Path, "expires_in": expires}, nil
 		}},
-		"read": {title: "Read workspace file", effect: effectRead, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		"read": {title: "Read workspace file", effect: effectRead, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[filePathArgs](args)
 			if err != nil {
+				return nil, err
+			}
+			if in.Path, err = inReadableFolder(ctx, folders, c, in.Path); err != nil {
 				return nil, err
 			}
 			body, err := f.ReadFile(ctx, c.Workspace, in.Path)
@@ -117,7 +195,7 @@ func workspaceFileTools(f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceS
 			}
 			return map[string]any{"path": in.Path, "content": string(body)}, nil
 		}},
-		"upload_urls": {title: "Get workspace file upload URLs", effect: effectWrite, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		"upload_urls": {title: "Get workspace file upload URLs", effect: effectWrite, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
 				Files []map[string]string `json:"files"`
 			}](args)
@@ -132,6 +210,9 @@ func workspaceFileTools(f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceS
 			}
 			entries := make([]sandboxapi.UploadEntry, len(in.Files))
 			for i, e := range in.Files {
+				if _, err := inFolder(ctx, folders, c, e["path"], true); err != nil {
+					return nil, err
+				}
 				entries[i] = sandboxapi.UploadEntry{Path: e["path"], SHA256: e["sha256"]}
 				if ct, ok := e["content_type"]; ok {
 					entries[i].ContentType = &ct
@@ -152,9 +233,15 @@ func workspaceFileTools(f sandboxapi.PlatformFiles, slugs identityapi.WorkspaceS
 			}
 			return map[string]any{"uploads": uploads}, nil
 		}},
-		"delete": {title: "Delete workspace file", effect: effectDestructive, idempotent: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		"delete": {title: "Delete workspace file", effect: effectDestructive, idempotent: true, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[filePathArgs](args)
 			if err != nil {
+				return nil, err
+			}
+			if _, err := inFolder(ctx, folders, c, in.Path, true); err != nil {
+				if errors.Is(err, errOutsideFolders) {
+					return nil, errFileNotFound
+				}
 				return nil, err
 			}
 			archived, err := f.ArchiveFile(ctx, c.Workspace, in.Path)

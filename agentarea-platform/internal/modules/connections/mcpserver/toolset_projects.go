@@ -62,7 +62,7 @@ func projectLink(p projectsapi.PlatformProjects, title, kind, childKey string, a
 // projectTools is tools/projects_toolset.py.
 func projectTools(p projectsapi.PlatformProjects) map[string]toolDef {
 	return map[string]toolDef{
-		"list": {title: "List projects", effect: effectRead, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		"list": {title: "List projects", effect: effectRead, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
 				Limit  *int `json:"limit"`
 				Offset int  `json:"offset"`
@@ -85,7 +85,7 @@ func projectTools(p projectsapi.PlatformProjects) map[string]toolDef {
 			}
 			return out, nil
 		}},
-		"get": {title: "Get project", effect: effectRead, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		"get": {title: "Get project", effect: effectRead, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[projectIDArgs](args)
 			if err != nil {
 				return nil, err

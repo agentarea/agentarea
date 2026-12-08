@@ -174,7 +174,7 @@ func pyJSON(v any) (string, error) {
 // connectorTools is tools/connector_tools_toolset.py.
 func connectorTools(t connectionsapi.PlatformConnectorTools) map[string]toolDef {
 	return map[string]toolDef{
-		"search": {title: "Search connector tools", effect: effectRead, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		"search": {title: "Search connector tools", effect: effectRead, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
 				Query     string  `json:"query"`
 				Connector *string `json:"connector"`
@@ -230,7 +230,7 @@ func connectorTools(t connectionsapi.PlatformConnectorTools) map[string]toolDef 
 			}
 			return map[string]any{"results": results, "searched_connectors": len(connectors)}, nil
 		}},
-		"call": {title: "Call connector tool", effect: effectWrite, openWorld: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		"call": {title: "Call connector tool", effect: effectWrite, openWorld: true, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
 				Connector string          `json:"connector"`
 				Tool      string          `json:"tool"`
