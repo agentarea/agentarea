@@ -1,28 +1,18 @@
 package workspace
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
-	"net/url"
-	"path"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/aws/aws-sdk-go-v2/aws"
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
-	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/domain"
 )
 
 var (
@@ -116,126 +106,6 @@ func NewRepository(cfg RepositoryConfig, client s3Client, presigner s3Presigner)
 	return &Repository{cfg: cfg, client: client, presign: presigner}, nil
 }
 
-// PutExecutionOutput persists a bounded command stream as an immutable,
-// content-addressed task object. The
-// session model keeps the live workspace on the sandbox's own disk, so output
-// offload only needs the task identity, not a manifest generation. The returned
-// entry carries no credentials or signed transfer URL and is safe to persist in
-// control-plane records.
-func (r *Repository) PutExecutionOutput(ctx context.Context, workspaceID, taskID, executionID, stream string, content []byte) (Entry, error) {
-	if err := ValidateIdentifier("workspace_id", workspaceID); err != nil {
-		return Entry{}, err
-	}
-	if err := ValidateIdentifier("task_id", taskID); err != nil {
-		return Entry{}, err
-	}
-	if err := ValidateIdentifier("execution_id", executionID); err != nil {
-		return Entry{}, err
-	}
-	if stream != "stdout" && stream != "stderr" {
-		return Entry{}, fmt.Errorf("execution output stream must be stdout or stderr")
-	}
-	if int64(len(content)) > r.cfg.MaxFileBytes {
-		return Entry{}, fmt.Errorf("%w: execution %s exceeds %d bytes", ErrQuotaExceeded, stream, r.cfg.MaxFileBytes)
-	}
-	digest := sha256.Sum256(content)
-	hash := hex.EncodeToString(digest[:])
-	key := path.Join(r.taskPrefix(workspaceID, taskID), "objects", hash)
-	objectURI := r.objectURI(key)
-	_, putErr := r.client.PutObject(ctx, &s3.PutObjectInput{
-		Bucket:         aws.String(r.cfg.Bucket),
-		Key:            aws.String(key),
-		Body:           bytes.NewReader(content),
-		ContentLength:  aws.Int64(int64(len(content))),
-		ContentType:    aws.String("text/plain; charset=utf-8"),
-		ChecksumSHA256: aws.String(base64.StdEncoding.EncodeToString(digest[:])),
-		Metadata:       map[string]string{"sha256": hash},
-	})
-	if putErr != nil {
-		return Entry{}, fmt.Errorf("store execution %s: %w", stream, putErr)
-	}
-	if err := r.verifyObjectBody(ctx, workspaceID, taskID, objectURI, hash, int64(len(content))); err != nil {
-		return Entry{}, fmt.Errorf("verify immutable execution %s: %w", stream, err)
-	}
-	head, err := r.headObject(ctx, objectURI)
-	if err != nil {
-		return Entry{}, fmt.Errorf("read immutable execution %s identity: %w", stream, err)
-	}
-	versionOrETag := ""
-	if head.VersionId != nil && *head.VersionId != "" {
-		versionOrETag = "version:" + *head.VersionId
-	} else if head.ETag != nil {
-		versionOrETag = strings.Trim(*head.ETag, `"`)
-	}
-	entry := Entry{
-		RelativePath:        path.Join(".agentarea", "executions", executionID, stream+".txt"),
-		ObjectURI:           objectURI,
-		ObjectVersionOrETag: versionOrETag,
-		SHA256:              hash,
-		Size:                int64(len(content)),
-		ContentType:         "text/plain; charset=utf-8",
-		Mode:                0o600,
-	}
-	if err := entry.Validate(); err != nil {
-		return Entry{}, fmt.Errorf("invalid execution output ref: %w", err)
-	}
-	return entry, nil
-}
-
-func (r *Repository) verifyObjectBody(ctx context.Context, workspaceID, taskID, objectURI, expectedHash string, expectedSize int64) error {
-	bucket, key, err := r.authorizeObjectURI(workspaceID, taskID, objectURI, "objects/"+expectedHash)
-	if err != nil {
-		return err
-	}
-	head, err := r.headObject(ctx, objectURI)
-	if err != nil {
-		return err
-	}
-	if head.ContentLength == nil || *head.ContentLength != expectedSize || head.Metadata["sha256"] != expectedHash {
-		return fmt.Errorf("object size/checksum metadata mismatch")
-	}
-	object, err := r.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
-	if err != nil {
-		return err
-	}
-	defer func() { _ = object.Body.Close() }()
-	hasher := sha256.New()
-	written, err := io.Copy(hasher, io.LimitReader(object.Body, expectedSize+1))
-	if err != nil || written != expectedSize || hex.EncodeToString(hasher.Sum(nil)) != expectedHash {
-		return fmt.Errorf("object body verification failed")
-	}
-	return nil
-}
-
-func (r *Repository) headObject(ctx context.Context, objectURI string) (*s3.HeadObjectOutput, error) {
-	parsed, err := url.Parse(objectURI)
-	if err != nil {
-		return nil, err
-	}
-	return r.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(parsed.Host), Key: aws.String(strings.TrimPrefix(parsed.Path, "/")), ChecksumMode: types.ChecksumModeEnabled})
-}
-
-func (r *Repository) authorizeObjectURI(workspaceID, taskID, objectURI, suffix string) (string, string, error) {
-	parsed, err := url.Parse(objectURI)
-	if err != nil || parsed.Scheme != "s3" || parsed.Host != r.cfg.Bucket || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", "", fmt.Errorf("workspace object uses an unauthorized bucket or URI")
-	}
-	key := strings.TrimPrefix(parsed.Path, "/")
-	expected := path.Join(r.taskPrefix(workspaceID, taskID), suffix)
-	if key != expected {
-		return "", "", fmt.Errorf("workspace object is outside the authorized task prefix")
-	}
-	return parsed.Host, key, nil
-}
-
-func (r *Repository) taskPrefix(workspaceID, taskID string) string {
-	return domain.TaskKeyPrefix(workspaceID, taskID)
-}
-
-func (r *Repository) objectURI(key string) string {
-	return "s3://" + r.cfg.Bucket + "/" + key
-}
-
 func isNotFound(err error) bool {
 	var apiErr smithy.APIError
 	return errors.As(err, &apiErr) && (apiErr.ErrorCode() == "NoSuchKey" || apiErr.ErrorCode() == "NotFound" || apiErr.ErrorCode() == "404")
@@ -251,4 +121,3 @@ func flattenHeaders(headers map[string][]string) map[string]string {
 	}
 	return flattened
 }
-

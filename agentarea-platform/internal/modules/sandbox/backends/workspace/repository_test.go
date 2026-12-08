@@ -195,23 +195,6 @@ func TestASkillReferenceOutsideTheSkillsAreaIsRefused(t *testing.T) {
 	}
 }
 
-func TestRepositoryStoresContentAddressedExecutionOutputWithoutConditions(t *testing.T) {
-	repository, storage := inputsFixture(t)
-	content := []byte("bounded stdout\n")
-	for _, execution := range []string{"sexec_123", "sexec_456"} {
-		entry, err := repository.PutExecutionOutput(context.Background(), "ws-1", "task-1", execution, "stdout", content)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if entry.SHA256 != digestOf(string(content)) || entry.Size != int64(len(content)) || entry.RelativePath != ".agentarea/executions/"+execution+"/stdout.txt" {
-			t.Fatalf("execution output entry = %#v", entry)
-		}
-	}
-	if storage.conditional != 0 {
-		t.Fatalf("%d conditional requests were sent", storage.conditional)
-	}
-}
-
 func workspacePolicyEnv() map[string]string {
 	return map[string]string{
 		"AGENTAREA_SANDBOX_MAX_FILES":      "10000",
