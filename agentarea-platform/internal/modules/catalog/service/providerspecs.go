@@ -355,6 +355,7 @@ func changed(m api.ModelSpec, f store.SpecFields) bool {
 		{f.InputCostPerToken, m.InputCostPerToken}, {f.OutputCostPerToken, m.OutputCostPerToken},
 		{f.CachedInputCostPerToken, m.CachedInputCostPerToken},
 		{f.CacheCreationInputCostPerToken, m.CacheCreationInputCostPerToken},
+		{f.OutputCostPerImage, m.OutputCostPerImage}, {f.OutputCostPerVideoPerSecond, m.OutputCostPerVideoPerSecond},
 	} {
 		if p.next != nil && (p.cur == nil || !p.cur.Equal(*p.next)) {
 			return true

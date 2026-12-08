@@ -363,3 +363,18 @@ func TestCreateWorkspaceRegistrySecrets(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestChangedSeesANewPricePerImageOrSecondOfVideo(t *testing.T) {
+	a, b := money.MustParse("0.04"), money.MustParse("0.040")
+	m := api.ModelSpec{OutputCostPerImage: &a, OutputCostPerVideoPerSecond: &a}
+	if changed(m, store.SpecFields{OutputCostPerImage: &b, OutputCostPerVideoPerSecond: &b}) {
+		t.Fatal("0.04 and 0.040 differ")
+	}
+	c := money.MustParse("0.05")
+	if !changed(m, store.SpecFields{OutputCostPerImage: &c}) {
+		t.Fatal("a new price per image is no change")
+	}
+	if !changed(m, store.SpecFields{OutputCostPerVideoPerSecond: &c}) {
+		t.Fatal("a new price per second of video is no change")
+	}
+}

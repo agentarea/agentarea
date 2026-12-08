@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { perMillionToPerToken, toModelSpecCreate } from "./manualModelSpec";
+import {
+  manualModelSpecSchema,
+  perMillionToPerToken,
+  toModelSpecCreate,
+  type ManualModelSpec,
+} from "./manualModelSpec";
+
+const BLANK: ManualModelSpec = {
+  kind: "chat",
+  model_name: "",
+  context_window: "",
+  input_per_million: "",
+  output_per_million: "",
+  price_per_image: "",
+  price_per_second: "",
+};
 
 describe("perMillionToPerToken", () => {
   it("shifts a price per million tokens to a price per token in plain decimals", () => {
@@ -23,18 +38,82 @@ describe("toModelSpecCreate", () => {
   it("maps the form to the contract with the price left unknown when not entered", () => {
     expect(
       toModelSpecCreate("spec-1", {
+        ...BLANK,
         model_name: " llama3.1:8b ",
         context_window: "131072",
-        input_per_million: "",
-        output_per_million: "",
       })
     ).toEqual({
       provider_spec_id: "spec-1",
       model_name: "llama3.1:8b",
       display_name: "llama3.1:8b",
+      kind: "chat",
       context_window: 131072,
       input_cost_per_token: null,
       output_cost_per_token: null,
     });
+  });
+
+  it("prices an image model per image and a video model per second, without a context window", () => {
+    expect(
+      toModelSpecCreate("spec-1", {
+        ...BLANK,
+        kind: "image",
+        model_name: "seedream",
+        price_per_image: " 0.04 ",
+      })
+    ).toEqual({
+      provider_spec_id: "spec-1",
+      model_name: "seedream",
+      display_name: "seedream",
+      kind: "image",
+      output_cost_per_image: "0.04",
+    });
+    expect(
+      toModelSpecCreate("spec-1", {
+        ...BLANK,
+        kind: "video",
+        model_name: "veo",
+        price_per_second: "",
+      })
+    ).toEqual({
+      provider_spec_id: "spec-1",
+      model_name: "veo",
+      display_name: "veo",
+      kind: "video",
+      output_cost_per_video_per_second: null,
+    });
+  });
+});
+
+describe("manualModelSpecSchema", () => {
+  const valid = (form: ManualModelSpec) =>
+    manualModelSpecSchema.safeParse(form).success;
+
+  it("needs a context window for a chat model only", () => {
+    expect(valid({ ...BLANK, model_name: "m" })).toBe(false);
+    expect(valid({ ...BLANK, model_name: "m", context_window: "8192" })).toBe(
+      true
+    );
+    expect(valid({ ...BLANK, kind: "image", model_name: "m" })).toBe(true);
+  });
+
+  it("checks only the price the chosen kind uses", () => {
+    expect(
+      valid({
+        ...BLANK,
+        kind: "image",
+        model_name: "m",
+        price_per_image: "abc",
+      })
+    ).toBe(false);
+    expect(
+      valid({
+        ...BLANK,
+        kind: "video",
+        model_name: "m",
+        price_per_image: "abc",
+        price_per_second: "0.1",
+      })
+    ).toBe(true);
   });
 });

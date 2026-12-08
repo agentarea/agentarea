@@ -5735,9 +5735,17 @@ export type ModelSpecCreate = {
      */
     model_name: string;
     /**
+     * Output Cost Per Image
+     */
+    output_cost_per_image?: number | string | null;
+    /**
      * Output Cost Per Token
      */
     output_cost_per_token?: number | string | null;
+    /**
+     * Output Cost Per Video Per Second
+     */
+    output_cost_per_video_per_second?: number | string | null;
     /**
      * Provider Spec Id
      */
@@ -5784,9 +5792,17 @@ export type ModelSpecUpdate = {
      */
     max_output_tokens?: number | null;
     /**
+     * Output Cost Per Image
+     */
+    output_cost_per_image?: number | string | null;
+    /**
      * Output Cost Per Token
      */
     output_cost_per_token?: number | string | null;
+    /**
+     * Output Cost Per Video Per Second
+     */
+    output_cost_per_video_per_second?: number | string | null;
 };
 /**
  * MoveWorkspaceFileRequest
@@ -12302,9 +12318,17 @@ export type AgentareaApiApiV1ModelSpecsModelSpecResponse = {
      */
     model_name: string;
     /**
+     * Output Cost Per Image
+     */
+    output_cost_per_image?: string | null;
+    /**
      * Output Cost Per Token
      */
     output_cost_per_token?: string | null;
+    /**
+     * Output Cost Per Video Per Second
+     */
+    output_cost_per_video_per_second?: string | null;
     /**
      * Provider Key
      */
@@ -12384,9 +12408,17 @@ export type AgentareaApiApiV1ProviderSpecsModelSpecResponse = {
      */
     model_name: string;
     /**
+     * Output Cost Per Image
+     */
+    output_cost_per_image?: string | null;
+    /**
      * Output Cost Per Token
      */
     output_cost_per_token?: string | null;
+    /**
+     * Output Cost Per Video Per Second
+     */
+    output_cost_per_video_per_second?: string | null;
     /**
      * Provider Spec Id
      */

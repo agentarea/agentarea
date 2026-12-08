@@ -458,3 +458,39 @@ func TestTimestampsAreUTC(t *testing.T) {
 		t.Fatalf("created_at = %s, want the UTC wall clock", got)
 	}
 }
+
+func TestOwnMediaSpecKeepsWhatAnImageOrASecondOfVideoCosts(t *testing.T) {
+	ctx := context.Background()
+	pool := openPool(t)
+	s := session(t, pool)
+	now := time.Now().Truncate(time.Microsecond)
+	pid := insertProvider(t, pool, "P")
+	st := Specs{}
+	image, video := money.MustParse("0.04"), money.MustParse("0.1")
+	img, vid := uuid.New(), uuid.New()
+	if err := st.CreateModelSpec(ctx, s, img, pid, "u", "img", SpecFields{DisplayName: ptr("Img"), Kind: ptr("image"), OutputCostPerImage: &image}, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CreateModelSpec(ctx, s, vid, pid, "u", "vid", SpecFields{DisplayName: ptr("Vid"), Kind: ptr("video"), OutputCostPerVideoPerSecond: &video}, now); err != nil {
+		t.Fatal(err)
+	}
+	if m, _, err := st.OwnModelSpec(ctx, s, img); err != nil || m.OutputCostPerImage == nil || !m.OutputCostPerImage.Equal(image) {
+		t.Fatalf("image spec = %+v %v", m, err)
+	}
+	if m, _, err := st.OwnModelSpec(ctx, s, vid); err != nil || m.OutputCostPerVideoPerSecond == nil || !m.OutputCostPerVideoPerSecond.Equal(video) {
+		t.Fatalf("video spec = %+v %v", m, err)
+	}
+	dearer, longer := money.MustParse("0.05"), money.MustParse("0.2")
+	if _, err := st.UpdateModelSpec(ctx, s, img, SpecFields{OutputCostPerImage: &dearer}, true, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UpdateModelSpec(ctx, s, vid, SpecFields{OutputCostPerVideoPerSecond: &longer}, true, now); err != nil {
+		t.Fatal(err)
+	}
+	if m, _, _ := st.OwnModelSpec(ctx, s, img); !m.OutputCostPerImage.Equal(dearer) {
+		t.Fatalf("updated image price = %v", m.OutputCostPerImage)
+	}
+	if m, _, _ := st.OwnModelSpec(ctx, s, vid); !m.OutputCostPerVideoPerSecond.Equal(longer) {
+		t.Fatalf("updated video price = %v", m.OutputCostPerVideoPerSecond)
+	}
+}

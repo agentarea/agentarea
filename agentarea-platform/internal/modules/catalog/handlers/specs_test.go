@@ -14,6 +14,8 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
@@ -157,5 +159,33 @@ func TestProviderListsNeedModels(t *testing.T) {
 	status, _ := call(t, s, http.MethodGet, "/provider-specs/", ``)
 	if status == http.StatusOK {
 		t.Fatal("provider list mounted without models' spec use")
+	}
+}
+
+func TestModelSpecMediaPricesAreValidatedAndReturned(t *testing.T) {
+	s := specServer(t, true)
+	pid := uuid.NewString()
+	for _, c := range []struct{ method, path, body, want string }{
+		{http.MethodPost, "/model-specs/", `{"provider_spec_id":"` + pid + `","model_name":"m","display_name":"M","kind":"image","output_cost_per_image":"-1"}`,
+			`"loc":["body","output_cost_per_image"]`},
+		{http.MethodPost, "/model-specs/", `{"provider_spec_id":"` + pid + `","model_name":"m","display_name":"M","kind":"video","output_cost_per_video_per_second":true}`,
+			`"loc":["body","output_cost_per_video_per_second"]`},
+		{http.MethodPatch, "/model-specs/" + uuid.NewString(), `{"output_cost_per_image":"x"}`, `"loc":["body","output_cost_per_image"]`},
+		{http.MethodPatch, "/model-specs/" + uuid.NewString(), `{"output_cost_per_video_per_second":"-0.1"}`, `"loc":["body","output_cost_per_video_per_second"]`},
+	} {
+		status, body := call(t, s, c.method, c.path, c.body)
+		if status != http.StatusUnprocessableEntity || !strings.Contains(body, c.want) {
+			t.Errorf("%s %s: %d %s", c.method, c.body, status, body)
+		}
+	}
+	image, video := money.MustParse("0.04"), money.MustParse("0.1")
+	m := api.ModelSpec{OutputCostPerImage: &image, OutputCostPerVideoPerSecond: &video}
+	for name, o := range map[string]wirejson.Object{"provider spec": specModelJSON(m), "model spec": modelJSON(service.ModelView{ModelSpec: m})} {
+		if v, _ := o.Get("output_cost_per_image"); v != "0.04" {
+			t.Errorf("%s output_cost_per_image = %v", name, v)
+		}
+		if v, _ := o.Get("output_cost_per_video_per_second"); v != "0.1" {
+			t.Errorf("%s output_cost_per_video_per_second = %v", name, v)
+		}
 	}
 }

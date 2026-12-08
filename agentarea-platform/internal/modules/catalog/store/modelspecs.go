@@ -124,6 +124,8 @@ type SpecFields struct {
 	OutputCostPerToken             *money.Decimal
 	CachedInputCostPerToken        *money.Decimal
 	CacheCreationInputCostPerToken *money.Decimal
+	// OutputCostPerImage and OutputCostPerVideoPerSecond price an image or a video model.
+	OutputCostPerImage, OutputCostPerVideoPerSecond *money.Decimal
 	DefaultContextStrategy         *string
 	IsActive                       *bool
 }
@@ -137,6 +139,7 @@ func (Specs) CreateModelSpec(ctx context.Context, s db.Session, id, providerSpec
 		MaxOutputTokens: int4(f.MaxOutputTokens), InputCost: priceText(f.InputCostPerToken),
 		OutputCost: priceText(f.OutputCostPerToken), CachedInputCost: priceText(f.CachedInputCostPerToken),
 		CacheCreationInputCost: priceText(f.CacheCreationInputCostPerToken),
+		ImageCost: priceText(f.OutputCostPerImage), VideoCost: priceText(f.OutputCostPerVideoPerSecond),
 		DefaultContextStrategy: text(f.DefaultContextStrategy), IsActive: true, Kind: "chat",
 	}
 	if f.DisplayName != nil {
@@ -159,6 +162,7 @@ func (Specs) UpdateModelSpec(ctx context.Context, s db.Session, id uuid.UUID, f 
 		ContextWindow: int4(f.ContextWindow), MaxOutputTokens: int4(f.MaxOutputTokens),
 		InputCost: priceText(f.InputCostPerToken), OutputCost: priceText(f.OutputCostPerToken),
 		CachedInputCost: priceText(f.CachedInputCostPerToken), CacheCreationInputCost: priceText(f.CacheCreationInputCostPerToken),
+		ImageCost: priceText(f.OutputCostPerImage), VideoCost: priceText(f.OutputCostPerVideoPerSecond),
 		DefaultContextStrategy: text(f.DefaultContextStrategy), Touch: touch, Now: naive(now),
 		ID: id, WorkspaceID: s.Workspace().ID(),
 	}
