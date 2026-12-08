@@ -88,6 +88,15 @@ func (i Instance) PlatformManaged() bool {
 	return i.ManagedBy != nil && *i.ManagedBy == ManagedByPlatform
 }
 
+// Verified reports an instance whose last verification succeeded.
+func (i Instance) Verified() bool {
+	if i.VerificationRaw != nil {
+		s, _ := i.VerificationRaw["status"].(string)
+		return s == "succeeded"
+	}
+	return i.Verification.Status == "succeeded"
+}
+
 // EnvVars is json_spec.env_vars: the names whose values live in the secret store.
 func (i Instance) EnvVars() []string { return StringList(i.JSONSpec["env_vars"]) }
 

@@ -29,47 +29,6 @@ func names(id, name, connector string) bool {
 	return connector == id || strings.EqualFold(connector, name)
 }
 
-func verified(inst domain.Instance) bool {
-	if inst.VerificationRaw != nil {
-		s, _ := inst.VerificationRaw["status"].(string)
-		return s == "succeeded"
-	}
-	return inst.Verification.Status == "succeeded"
-}
-
-// reach is which connectors c may search and call: a member reads them
-// through the graph (a platform-managed one always); a caller who reaches the
-// workspace by folders only reaches those shared into its folders, true for
-// one it may call only the read-only tools of.
-func (t ConnectorToolsToolset) reach(ctx context.Context, c authn.Caller, instances []domain.Instance, conns []domain.Connection) (map[string]bool, error) {
-	if !c.ReadsRoot() {
-		ids := make([]string, 0, len(instances)+len(conns))
-		for _, inst := range instances {
-			ids = append(ids, inst.ID)
-		}
-		for _, conn := range conns {
-			ids = append(ids, conn.ID)
-		}
-		return t.Svc.FolderReach(ctx, c, ids)
-	}
-	readable, err := t.Svc.ReadableIDs(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]bool{}
-	for _, inst := range instances {
-		if _, ok := readable[inst.ID]; ok || inst.PlatformManaged() {
-			out[inst.ID] = false
-		}
-	}
-	for _, conn := range conns {
-		if _, ok := readable[conn.ID]; ok || conn.PlatformManaged() {
-			out[conn.ID] = false
-		}
-	}
-	return out, nil
-}
-
 func (t ConnectorToolsToolset) Searchable(ctx context.Context, c authn.Caller, connector *string) ([]api.Connector, error) {
 	instances, err := t.Svc.AllInstances(ctx, c)
 	if err != nil {
@@ -79,14 +38,14 @@ func (t ConnectorToolsToolset) Searchable(ctx context.Context, c authn.Caller, c
 	if err != nil {
 		return nil, err
 	}
-	reach, err := t.reach(ctx, c, instances, conns)
+	reach, err := t.Svc.Reach(ctx, c, instances, conns)
 	if err != nil {
 		return nil, err
 	}
 	var out []api.Connector
 	for _, inst := range instances {
 		readOnly, ok := reach[inst.ID]
-		if !ok || !verified(inst) || (connector != nil && !names(inst.ID, inst.Name, *connector)) {
+		if !ok || !inst.Verified() || (connector != nil && !names(inst.ID, inst.Name, *connector)) {
 			continue
 		}
 		tools := []api.ConnectorTool{}
@@ -169,7 +128,7 @@ func (t ConnectorToolsToolset) Call(ctx context.Context, c authn.Caller, connect
 		return api.ConnectorCall{}, err
 	}
 	if !c.ReadsRoot() {
-		reach, err := t.reach(ctx, c, all, allConns)
+		reach, err := t.Svc.Reach(ctx, c, all, allConns)
 		if err != nil {
 			return api.ConnectorCall{}, err
 		}
