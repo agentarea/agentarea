@@ -23,6 +23,9 @@ const (
 	// versionSubtaskOwnFiles: a subtask works on files of its own, handed its parent's at the
 	// start and delivering its outputs/ back at the end; before it, on its parent's.
 	versionSubtaskOwnFiles = "subtask-own-files"
+	// versionDelegateChargesAssignment: a subtask charges its parent what its assignment cost,
+	// before it, its running total.
+	versionDelegateChargesAssignment = "delegate-charges-its-assignment"
 )
 
 // delegation is one call handed to another agent: a local one runs as a child run, a
@@ -306,6 +309,7 @@ func (r *agentRun) settleRemote(ctx workflow.Context, d *delegation) error {
 
 func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegate, message, continues string, budget money.Decimal, childID string, childTaskID *string, onRunner *bool, files *[]DeliveredFile) (AgentRunResult, error) {
 	own := workflow.GetVersion(ctx, versionSubtaskOwnFiles, workflow.DefaultVersion, 1) == 1
+	charges := workflow.GetVersion(ctx, versionDelegateChargesAssignment, workflow.DefaultVersion, 1) == 1
 	var created CreateDelegationTaskResult
 	var resume *RunResume
 	if continues != "" {
@@ -385,6 +389,9 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 			return res, err
 		}
 		res.TotalCost, res.AssignmentCost = s.Spent, nil
+	}
+	if !charges {
+		res.AssignmentCost = nil
 	}
 	return res, nil
 }
