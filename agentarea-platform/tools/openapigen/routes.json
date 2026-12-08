@@ -1446,5 +1446,25 @@
  {
   "operation_id": "update_folder_permission_v1_projects__project_id__permissions__permission_id__patch",
   "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "get_folder_link_v1_projects__project_id__link_get",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "set_folder_link_v1_projects__project_id__link_put",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "revoke_folder_link_v1_projects__project_id__link_delete",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "preview_folder_link_v1_folder_links__token__get",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "join_folder_link_v1_folder_links__token__join_post",
+  "router_file": "workspace_invitations"
  }
 ]

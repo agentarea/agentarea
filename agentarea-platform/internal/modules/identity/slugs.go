@@ -10,3 +10,6 @@ import (
 func (m *Module) WorkspaceSlugs() api.WorkspaceSlugs {
 	return service.WorkspaceSlugs{DB: m.d.DB, Store: store.Store{}}
 }
+
+// FolderLinks is what other modules read about a folder link.
+func (m *Module) FolderLinks() api.FolderLinks { return service.FolderLinks{S: m.svc} }

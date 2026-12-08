@@ -2,9 +2,12 @@
 
 import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
+import type { FolderLinkSet } from "@/api/client";
 import {
   grantFolderPermission,
+  revokeFolderLink,
   revokeFolderPermission,
+  setFolderLink,
   shareAppIntoFolder,
   updateFolderPermission,
 } from "@/lib/api";
@@ -79,6 +82,29 @@ export async function shareFolderAppAction(
   }
   await refresh(projectId);
   revalidatePath(await requestWorkspacePath(`/projects/${projectId}`));
+  return { ok: true };
+}
+
+export async function setFolderLinkAction(
+  projectId: string,
+  settings: FolderLinkSet
+) {
+  const result = await setFolderLink(projectId, settings);
+  if (result.error) {
+    const t = await getTranslations("FolderLink");
+    return { error: apiErrorMessage(result, t("saveFailed")) };
+  }
+  await refresh(projectId);
+  return { ok: true };
+}
+
+export async function revokeFolderLinkAction(projectId: string) {
+  const result = await revokeFolderLink(projectId);
+  if (result.error) {
+    const t = await getTranslations("FolderLink");
+    return { error: apiErrorMessage(result, t("saveFailed")) };
+  }
+  await refresh(projectId);
   return { ok: true };
 }
 

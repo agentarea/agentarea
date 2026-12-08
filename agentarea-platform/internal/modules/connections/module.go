@@ -72,8 +72,10 @@ type Deps struct {
 	// APIURL and AppURL are the public bases of the API and the webapp.
 	APIURL string
 	AppURL string
-	Log    *slog.Logger
-	Now    func() time.Time
+	// FolderLinks resolves a folder link's MCP address; nil serves no /mcp/s.
+	FolderLinks identityapi.FolderLinks
+	Log         *slog.Logger
+	Now         func() time.Time
 	// Counter counts connector checks and OAuth connects for usage analytics; nil counts nothing.
 	Counter analytics.Counter
 	// RateLimit limits anonymous OAuth client registration per address;
@@ -281,10 +283,17 @@ func (m *Module) Serve() serve.Module {
 				handlers.Edge{Workspace: m.d.Workspace, Admin: m.d.Admin, Gate: m.d.Gate, Authenticate: m.d.Authenticate},
 				handlers.New(m.svc).WithRateLimit(m.d.RateLimit, m.d.Log),
 				handlers.Ports{OpenAPI: m.d.Graph != nil && m.d.Secrets != nil && m.d.Catalog != nil, MCPToolsets: toolsets,
-					Events: m.providers().EventsServer()})
+					Events: m.providers().EventsServer(), LinkWorkspace: m.linkWorkspace()})
 			return nil
 		},
 	}
+}
+
+func (m *Module) linkWorkspace() func(ctx context.Context, token string) (string, error) {
+	if m.d.FolderLinks == nil {
+		return nil
+	}
+	return m.d.FolderLinks.LinkWorkspace
 }
 
 // Monitor is the container monitor (stale verifications, never-attempted

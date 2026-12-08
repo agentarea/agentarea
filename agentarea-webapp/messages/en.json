@@ -3597,7 +3597,8 @@
       "missingChallenge": "This authorization link is invalid or has expired.",
       "loadFailed": "We couldn't load the authorization request.",
       "acceptFailed": "Authorization didn't go through. Please try again.",
-      "rejectFailed": "We couldn't cancel the request. Please try again."
+      "rejectFailed": "We couldn't cancel the request. Please try again.",
+      "joinFailed": "The folder link didn't open. It may be turned off, or limited to addresses at another domain."
     },
     "workspaceHeading": "Workspaces it can reach",
     "workspaceNone": "You have no workspace to give it access to.",
@@ -4260,6 +4261,44 @@
     "noApps": "Link a connection to this folder to share it here.",
     "shareToggle": "Share {name} in this folder",
     "shareFailed": "Could not change the share."
+  },
+  "FolderLink": {
+    "title": "Access by link",
+    "toggle": "Access by link",
+    "offHint": "Turn on to get a link to this folder. Someone pastes it into Claude, ChatGPT or Codex, signs in to AgentArea, and sees only this folder.",
+    "onHint": "Everyone who signs in through this link gets the roles below on this folder and shows up in the list above.",
+    "files": "Files",
+    "apps": "Apps",
+    "domain": "Only addresses at",
+    "domainPlaceholder": "client.com",
+    "reset": "New link",
+    "saveFailed": "Couldn't change access by link.",
+    "role": {
+      "viewer": "View",
+      "editor": "Edit"
+    },
+    "appRole": {
+      "none": "No access",
+      "apps": {
+        "viewer": "Read only",
+        "operator": "Full"
+      }
+    }
+  },
+  "ConsentFolderLink": {
+    "heading": "Access by link",
+    "folder": "Folder “{folder}” in {workspace}",
+    "grants": "Files: {files}. Apps: {apps}.",
+    "off": "This link is turned off. Ask the folder's owner for a new one.",
+    "role": {
+      "viewer": "view",
+      "editor": "edit"
+    },
+    "apps": {
+      "none": "no access",
+      "viewer": "read only",
+      "operator": "full access"
+    }
   },
   "ProjectSettingsPage": {
     "deleteTitle": "Delete project"

@@ -6,13 +6,14 @@ import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
 import Divider from "@/components/ui/divider";
 import { StatusIndicator } from "@/components/ui/status-indicator";
-import { getOAuthConsent } from "@/lib/api";
+import { getOAuthConsent, previewFolderLink } from "@/lib/api";
 import {
   domainInitials,
   faviconSources,
   type EntityIdentity,
 } from "@/lib/entity-identity";
 import { getWorkspaces } from "@/lib/workspace-context";
+import { folderLinkToken, pinnedWorkspace } from "./consent-resource";
 import { ConsentForm } from "./ConsentForm";
 import { ConsentLabel } from "./ConsentLabel";
 import { redirectTarget } from "./redirect-target";
@@ -43,7 +44,13 @@ export default async function ConsentPage({
     consent.client.client_id ||
     t("defaultClient");
   const target = redirectTarget(consent.redirect_uri);
-  const workspaces = consent.access === "mcp" ? await getWorkspaces() : [];
+  const linkToken =
+    consent.access === "mcp" ? folderLinkToken(consent.resource) : null;
+  const link = linkToken
+    ? ((await previewFolderLink(linkToken)).data ?? null)
+    : null;
+  const workspaces =
+    consent.access === "mcp" && !linkToken ? await getWorkspaces() : [];
   const scopes = consent.scopes.filter((scope) =>
     (KNOWN_SCOPES as readonly string[]).includes(scope)
   ) as (typeof KNOWN_SCOPES)[number][];
@@ -133,7 +140,20 @@ export default async function ConsentPage({
           name,
           logo_url,
         }))}
-        canAllow={target !== null}
+        canAllow={target !== null && (!linkToken || link !== null)}
+        pinned={pinnedWorkspace(consent.resource)}
+        link={
+          link && linkToken
+            ? {
+                token: linkToken,
+                workspace: link.workspace.name,
+                folder: link.folder.name,
+                role: link.role,
+                appRole: link.app_role ?? null,
+              }
+            : null
+        }
+        linkOff={linkToken !== null && link === null}
       />
 
       <p className="note mt-4 text-center">{t("footnote")}</p>

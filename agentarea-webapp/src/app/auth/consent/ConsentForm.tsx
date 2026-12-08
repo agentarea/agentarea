@@ -10,31 +10,80 @@ import type { Workspace } from "@/lib/workspaces";
 import { decideConsent, type ConsentState } from "./actions";
 import { ConsentLabel } from "./ConsentLabel";
 
+/** A folder link the agent connects through: joining it is the grant. */
+export type ConsentLink = {
+  token: string;
+  workspace: string;
+  folder: string;
+  role: string;
+  appRole: string | null;
+};
+
 export function ConsentForm({
   challenge,
   access,
   workspaces,
   canAllow,
+  pinned,
+  link,
+  linkOff,
 }: {
   challenge: string;
   access: "mcp" | "api";
   workspaces: Pick<Workspace, "id" | "slug" | "name" | "logo_url">[];
   canAllow: boolean;
+  pinned: string | null;
+  link: ConsentLink | null;
+  linkOff: boolean;
 }) {
   const t = useTranslations("AuthConsent");
+  const tl = useTranslations("ConsentFolderLink");
   const [state, formAction, pending] = useActionState<ConsentState, FormData>(
     decideConsent,
     null
   );
   const [picked, setPicked] = useState<string[]>(
-    workspaces.length > 0 ? [workspaces[0].slug] : []
+    pinned && workspaces.some((workspace) => workspace.slug === pinned)
+      ? [pinned]
+      : workspaces.length > 0
+        ? [workspaces[0].slug]
+        : []
   );
-  const picksWorkspaces = access === "mcp";
+  const joinsLink = access === "mcp" && (link !== null || linkOff);
+  const picksWorkspaces = access === "mcp" && !joinsLink;
   const nonePicked = picksWorkspaces && picked.length === 0;
 
   return (
     <form action={formAction}>
       <input type="hidden" name="challenge" value={challenge} />
+      {joinsLink && (
+        <div className="mb-4 space-y-3">
+          <ConsentLabel section="workspaces">{tl("heading")}</ConsentLabel>
+          {link ? (
+            <div className="card-item space-y-1 px-3 py-2.5">
+              <p className="text-foreground text-sm font-medium">
+                {tl("folder", {
+                  folder: link.folder,
+                  workspace: link.workspace,
+                })}
+              </p>
+              <p className="text-muted-foreground text-xs">
+                {tl("grants", {
+                  files: tl(
+                    `role.${link.role === "editor" ? "editor" : "viewer"}`
+                  ),
+                  apps: tl(
+                    `apps.${link.appRole === "apps.operator" ? "operator" : link.appRole === "apps.viewer" ? "viewer" : "none"}`
+                  ),
+                })}
+              </p>
+              <input type="hidden" name="link" value={link.token} />
+            </div>
+          ) : (
+            <FormError>{tl("off")}</FormError>
+          )}
+        </div>
+      )}
       {picksWorkspaces && (
         <div className="mb-4 space-y-3">
           <ConsentLabel section="workspaces">
