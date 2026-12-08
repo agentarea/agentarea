@@ -1,7 +1,8 @@
 // Copyright © 2024 Ory Corp
 // SPDX-License-Identifier: Apache-2.0
 
-import { unrollTrait } from "./form-helpers"
+import { UiNode } from "@ory/client-fetch"
+import { requiredCheckboxErrors, unrollTrait } from "./form-helpers"
 
 describe("unrollTrait", () => {
   type UnrollTrait<
@@ -69,5 +70,56 @@ describe("unrollTrait", () => {
 
     const expected = { p: { q: 100 }, x: { y: { z: 200 } } }
     expect(output).toEqual(expected)
+  })
+})
+
+describe("requiredCheckboxErrors", () => {
+  const checkbox = (name: string, required: boolean): UiNode => ({
+    type: "input",
+    group: "default",
+    messages: [],
+    meta: {},
+    attributes: {
+      node_type: "input",
+      name,
+      type: "checkbox",
+      required,
+      disabled: false,
+    },
+  })
+
+  test("an unchecked required checkbox is an error under its nested name", () => {
+    const errors = requiredCheckboxErrors(
+      [checkbox("traits.consent_pdn", true)],
+      { traits: { consent_pdn: false } },
+    )
+    expect(errors).toEqual({
+      traits: {
+        consent_pdn: expect.objectContaining({ id: 4000029, type: "error" }),
+      },
+    })
+  })
+
+  test("a checked required checkbox passes", () => {
+    const errors = requiredCheckboxErrors(
+      [checkbox("traits.consent_pdn", true)],
+      { traits: { consent_pdn: true } },
+    )
+    expect(errors).toEqual({})
+  })
+
+  test("an optional checkbox may stay unchecked", () => {
+    const errors = requiredCheckboxErrors([checkbox("remember", false)], {
+      remember: false,
+    })
+    expect(errors).toEqual({})
+  })
+
+  test("a checkbox this form does not carry is not judged", () => {
+    const errors = requiredCheckboxErrors(
+      [checkbox("traits.consent_pdn", true)],
+      { method: "oidc" },
+    )
+    expect(errors).toEqual({})
   })
 })

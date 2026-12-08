@@ -795,7 +795,7 @@
 
 /* Typography & General sizing (15px normal) */
 .ory-elements
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([data-input-otp]),
 .ory-elements select,
 .ory-elements textarea,
 .ory-elements button,
@@ -808,7 +808,7 @@
 
 /* Input fields */
 .ory-elements
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([data-input-otp]),
 .ory-elements select,
 .ory-elements textarea,
 .ory-elements button,
@@ -916,7 +916,7 @@
 
 /* Inputs Focus & Hover States */
 .ory-elements
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):focus,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([data-input-otp]):focus,
 .ory-elements select:focus,
 .ory-elements textarea:focus {
   border-color: #2252b3 !important;
@@ -924,7 +924,7 @@
 }
 
 .ory-elements
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):hover,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([data-input-otp]):hover,
 .ory-elements select:hover,
 .ory-elements textarea:hover {
   background-color: hsl(var(--background)) !important;

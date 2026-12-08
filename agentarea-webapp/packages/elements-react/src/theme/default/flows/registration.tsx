@@ -38,6 +38,12 @@ type RegistrationFlowContextProps = {
   config: OryClientConfiguration
 
   /**
+   * Names of input nodes the form never shows, on the first screen and on
+   * every screen a submit returns.
+   */
+  hiddenNodes?: readonly string[]
+
+  /**
    * Optional children to render
    *
    * If not provided, the default OrySelfServiceFlowCard will be rendered.
@@ -58,12 +64,14 @@ export function Registration({
   children,
   components: flowOverrideComponents,
   config,
+  hiddenNodes,
 }: RegistrationFlowContextProps) {
   const components = getOryComponents(flowOverrideComponents)
   return (
     <OryProvider
       config={config}
       flow={flow}
+      hiddenNodes={hiddenNodes}
       flowType={FlowType.Registration}
       components={components}
     >

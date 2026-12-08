@@ -9,6 +9,7 @@ import {
   useState,
 } from "react"
 import { OryFlowContainer } from "../util/flowContainer"
+import { withoutInputNodes } from "../util/nodes"
 import { FormState, FormStateAction, useFormStateReducer } from "./form-state"
 
 /**
@@ -72,7 +73,15 @@ const OryFlowContext = createContext<FlowContextValue>(null!)
  * @hidden
  * @inline
  */
-export type OryFlowProviderProps = PropsWithChildren<OryFlowContainer>
+export type OryFlowProviderProps = PropsWithChildren<
+  OryFlowContainer & {
+    /**
+     * Names of input nodes the form never shows, in the first flow and in
+     * every flow a submit returns.
+     */
+    hiddenNodes?: readonly string[]
+  }
+>
 
 /**
  *
@@ -81,10 +90,12 @@ export type OryFlowProviderProps = PropsWithChildren<OryFlowContainer>
  */
 export function OryFlowProvider({
   children,
+  hiddenNodes,
   ...container
 }: OryFlowProviderProps) {
-  const [flowContainer, setFlowContainer] = useState(container)
-  const [formState, dispatchFormState] = useFormStateReducer(container)
+  const initial = withoutInputNodes(container as OryFlowContainer, hiddenNodes)
+  const [flowContainer, setFlowContainer] = useState(initial)
+  const [formState, dispatchFormState] = useFormStateReducer(initial)
   const [pendingSocialNodeValue, setPendingSocialNodeValue] = useState<string | null>(null)
 
   return (
@@ -92,11 +103,12 @@ export function OryFlowProvider({
       value={
         {
           ...flowContainer,
-          setFlowContainer: (flowContainer) => {
-            setFlowContainer(flowContainer)
+          setFlowContainer: (next) => {
+            const shown = withoutInputNodes(next, hiddenNodes)
+            setFlowContainer(shown)
             dispatchFormState({
               type: "action_flow_update",
-              flow: flowContainer,
+              flow: shown,
             })
           },
           formState,

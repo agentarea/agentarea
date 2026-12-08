@@ -4,6 +4,7 @@
 import { useOryFlow } from "../../context"
 import { FormValues } from "../../types"
 import { isUiNodeInputAttributes } from "@ory/client-fetch"
+import { requiredCheckboxErrors } from "./form-helpers"
 
 function isCodeResendRequest(data: FormValues) {
   // There are three types of resend
@@ -58,6 +59,17 @@ export function useOryFormResolver() {
             },
           },
         }
+      }
+    }
+    // The SSO buttons sit in their own form that carries the same default nodes;
+    // the provider's sign-up asks for what is still missing on its return.
+    const isSsoSubmit =
+      (data.method === "oidc" || data.method === "saml") &&
+      typeof data.provider === "string"
+    if (!isSsoSubmit) {
+      const errors = requiredCheckboxErrors(flowContainer.flow.ui.nodes, data)
+      if (Object.keys(errors).length > 0) {
+        return { values: {}, errors }
       }
     }
     return {
