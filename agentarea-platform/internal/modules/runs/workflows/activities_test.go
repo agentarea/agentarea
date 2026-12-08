@@ -33,7 +33,7 @@ func TestRegisterActivitiesRegistersStepsOneToTwelveByTheirSpecs(t *testing.T) {
 	kinds := Kinds()
 	want := 0
 	for _, s := range ActivitySpecs() {
-		if s.Step <= 12 {
+		if s.Step <= 12 && s.Queue != QueueSandbox {
 			want++
 		}
 	}

@@ -243,14 +243,42 @@ func (p *Plane) Routes(mux *http.ServeMux, artifacts ...func(*artifactstore.Repo
 // (AGENTAREA_SANDBOX_EMBEDDED_RUNNER, the compose setup).
 func (p *Plane) EmbeddedRunner() bool { return p.cfg.EmbeddedRunner }
 
-// Run consumes sandbox executions until ctx ends.
-func (p *Plane) Run(ctx context.Context) error {
+func (p *Plane) placer() (*sandboxplacement.Registry, error) {
 	placer, err := sandboxplacement.NewRegistry(sandboxplacement.Target{
 		Executor:     p.runtime,
 		Capabilities: sandboxplacement.Capabilities{Name: p.Provider, Region: p.cfg.Region},
 	})
 	if err != nil {
-		return fmt.Errorf("sandbox placement: %w", err)
+		return nil, fmt.Errorf("sandbox placement: %w", err)
+	}
+	return placer, nil
+}
+
+// Exec runs one command in this process as the runner runs an execution: admitted by the
+// execution policy, placed, and cut off at its timeout plus the completion grace. An
+// error wrapping sandboxcontract.ErrNotStarted is a command that never began.
+func (p *Plane) Exec(ctx context.Context, req sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+	policy := p.cfg.Control.ExecutionPolicy()
+	if err := policy.Admit(&req); err != nil {
+		return nil, err
+	}
+	placer, err := p.placer()
+	if err != nil {
+		return nil, err
+	}
+	cmd := req.Command
+	cmd.TaskID, cmd.WorkspaceID, cmd.WorkflowID = req.TaskID, req.WorkspaceID, req.WorkflowID
+	ctx, cancel := context.WithTimeout(ctx, policy.RunFor(cmd.TimeoutSeconds))
+	defer cancel()
+	return sandboxplacement.Run(ctx, placer, sandboxplacement.Constraints{Region: req.Runtime.Region}, cmd, p.log,
+		slog.String("workflow_id", req.WorkflowID), slog.String("task_id", req.TaskID))
+}
+
+// Run consumes sandbox executions until ctx ends.
+func (p *Plane) Run(ctx context.Context) error {
+	placer, err := p.placer()
+	if err != nil {
+		return err
 	}
 	runner := sandboxrunner.NewWithPlacerAndWorkspaceRepository(p.cfg.Runner, p.store, placer, p.log, p.repo)
 	if err := runner.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {

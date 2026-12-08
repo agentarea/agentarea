@@ -15,6 +15,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/store"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/workflows"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
 )
 
@@ -112,6 +113,13 @@ func (m *Module) Processors() api.Processors { return m.svc.Processors() }
 // RunInputs copies a run's selected files and trigger event into its task workspace.
 func (m *Module) RunInputs() api.RunInputs {
 	return service.RunInputs{Files: m.svc.Files(), Workspace: m.svc.TaskWorkspace()}
+}
+
+// ExecActivities is SandboxExec over d, staging a run's project files through this
+// module's task file store.
+func (m *Module) ExecActivities(d workflows.ExecDeps) (*workflows.ExecActivities, error) {
+	d.Stage = m.svc.Workspaces().StageProject
+	return workflows.NewExecActivities(d)
 }
 
 // Inventory is the workspace's live sandboxes.

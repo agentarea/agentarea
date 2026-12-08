@@ -440,18 +440,9 @@ func (r *Runner) execute(ctx context.Context, record *sandboxcontrol.ExecutionRe
 	// where the task MAY run (e.g. a region), and the placer resolves that to a
 	// concrete data plane. Refusing to run is correct when no target qualifies —
 	// we never silently fall back to the wrong sandbox.
-	target, err := r.placer.Select(executionCtx, sandboxplacement.Constraints{
+	result, err := sandboxplacement.Run(executionCtx, r.placer, sandboxplacement.Constraints{
 		Region: record.Runtime.Region,
-	})
-	if err != nil {
-		return nil, nil, err
-	}
-	r.logger.Info("sandbox execution placed",
-		slog.String("execution_id", record.ID),
-		slog.String("sandbox_target", target.Capabilities.Name),
-		slog.String("sandbox_region", target.Capabilities.Region))
-
-	result, err := target.Executor.ExecuteSandbox(executionCtx, req)
+	}, req, r.logger, slog.String("execution_id", record.ID))
 	if err != nil {
 		if cancelRequested() {
 			return nil, nil, errors.Join(errExecutionCancelled, err)

@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
@@ -55,6 +56,20 @@ type Constraints struct {
 // Placer selects a Target that satisfies the given Constraints.
 type Placer interface {
 	Select(ctx context.Context, c Constraints) (*Target, error)
+}
+
+// Run places req by c and runs it on the chosen target: the path every command takes
+// to a data plane, from the runner and from the sandbox activity. attrs name the
+// command in the placement log line.
+func Run(ctx context.Context, p Placer, c Constraints, req warmpool.ExecuteRequest, log *slog.Logger, attrs ...any) (*warmpool.ExecuteResponse, error) {
+	target, err := p.Select(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	log.InfoContext(ctx, "sandbox execution placed", append(attrs,
+		slog.String("sandbox_target", target.Capabilities.Name),
+		slog.String("sandbox_region", target.Capabilities.Region))...)
+	return target.Executor.ExecuteSandbox(ctx, req)
 }
 
 // Registry is a static Placer over a fixed, declaration-ordered set of Targets.

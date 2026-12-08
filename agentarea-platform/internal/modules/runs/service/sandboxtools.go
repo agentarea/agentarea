@@ -20,7 +20,7 @@ import (
 // commands see; the built-in read_file reads a task input from the task
 // workspace without one.
 const (
-	shellToolset = "agentarea/shell"
+	shellToolset = domain.ShellToolset
 	filesToolset = domain.FilesToolset
 )
 

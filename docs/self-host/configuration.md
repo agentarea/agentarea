@@ -266,7 +266,8 @@ MCP Manager group below.
 
 ### Temporal client (group `temporal`)
 
-Consumed by the backend and the worker.
+Consumed by the backend, the worker and the MCP manager. The manager polls the
+`sandbox` task queue and runs the agents' shell commands on it.
 
 | Variable | Helm value | Default |
 |---|---|---|
@@ -473,6 +474,25 @@ It also reads, from the groups above:
   sources are polled and subscribed through the MCP manager's gateway, which
   adds the MCP server's credentials. Required; the chart sets both, the secret
   from the same Secret the backend reads.
+
+### Sandbox commands on the MCP manager (`mcpManager`)
+
+An agent's shell command runs as one Temporal activity on the `sandbox` task
+queue, which only the MCP manager polls. The manager runs the command in its own
+sandbox runtime, so it needs the Temporal client settings above. Its `/readyz`
+fails until that worker polls the queue.
+
+| Setting | Helm value | Default |
+|---|---|---|
+| Commands at once per manager (`AGENTAREA_SANDBOX_RUNNER_CONCURRENCY`) | not set by the chart | `16` |
+| Drain on stop (`AGENTAREA_TEMPORAL_SHUTDOWN_GRACE`) | `mcpManager.shutdownTimeout` | `120` s |
+| Role stop budget (`AGENTAREA_SHUTDOWN_TIMEOUT`) | `mcpManager.shutdownTimeout` + 10 s | `130` s |
+| Pod termination grace | `mcpManager.terminationGracePeriodSeconds` | `150` |
+
+A stopping manager lets its running commands finish for `shutdownTimeout`, then
+cancels them. A command that never started is retried, and the run waits out a
+sandbox outage. A command cut off after it started is not run again: the agent
+gets a result saying it was interrupted and may have partly run.
 
 ### Sandbox runner (`mcpSandboxRunner`)
 

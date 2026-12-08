@@ -28,6 +28,23 @@ func (p ExecutionPolicy) Validate() error {
 	return nil
 }
 
+// Admit fills in req's default timeout and validates it; the error is ErrInvalidExecution.
+func (p ExecutionPolicy) Admit(req *ExecutionCreateRequest) error {
+	if req.Command.TimeoutSeconds == 0 {
+		req.Command.TimeoutSeconds = p.DefaultTimeoutSeconds
+	}
+	if err := validateCreateRequest(req, p.MaxTimeoutSeconds); err != nil {
+		return invalidExecution(err)
+	}
+	return nil
+}
+
+// RunFor is how long a started command may run before it is cut off: its timeout and
+// the completion grace.
+func (p ExecutionPolicy) RunFor(timeoutSeconds int) time.Duration {
+	return time.Duration(timeoutSeconds)*time.Second + p.CompletionGrace
+}
+
 type Service struct {
 	store  Store
 	policy ExecutionPolicy
@@ -44,11 +61,8 @@ func NewService(store Store, policy ExecutionPolicy) (*Service, error) {
 }
 
 func (s *Service) CreateExecution(ctx context.Context, req ExecutionCreateRequest) (*ExecutionRecord, error) {
-	if req.Command.TimeoutSeconds == 0 {
-		req.Command.TimeoutSeconds = s.policy.DefaultTimeoutSeconds
-	}
-	if err := validateCreateRequest(&req, s.policy.MaxTimeoutSeconds); err != nil {
-		return nil, invalidExecution(err)
+	if err := s.policy.Admit(&req); err != nil {
+		return nil, err
 	}
 	if req.Command.WorkspaceHydration != nil {
 		return nil, invalidExecution(fmt.Errorf("workspace_hydration is activation-only and cannot be persisted"))
@@ -192,7 +206,7 @@ func (s *Service) ApplyExecutionEvent(ctx context.Context, id string, event Exec
 	next.UpdatedAt = now
 	if event.EventType == EventTypeExecutionStarted {
 		next.StartedAt = &now
-		expiresAt := now.Add(time.Duration(next.Command.TimeoutSeconds)*time.Second + s.policy.CompletionGrace)
+		expiresAt := now.Add(s.policy.RunFor(next.Command.TimeoutSeconds))
 		next.ExecutionExpiresAt = &expiresAt
 	}
 	if isTerminalStatus(next.Status) {

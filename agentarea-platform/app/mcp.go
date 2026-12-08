@@ -37,6 +37,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/plane"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/durable"
 	clusterevents "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/netguard"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/secrets"
@@ -186,6 +187,7 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	mc := loadMCPConfig(l)
 	sc := plane.LoadConfig(l)
 	ec := kevents.LoadConfig(l)
+	durCfg := durable.LoadConfig(l)
 	rb, err := b.bootstrap(ctx, l, "mcp")
 	if err != nil {
 		return err
@@ -223,6 +225,19 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	if err := sb.Routes(mux, artifactHooks(exts.WorkloadHooks, &artifacts)...); err != nil {
 		return err
 	}
+	dur, err := durable.OpenLazy(durCfg, log)
+	if err != nil {
+		return fmt.Errorf("temporal: %w", err)
+	}
+	defer dur.Close()
+	sandboxW, err := sandboxExecWorker(dur.NewWorker, sandboxExecDeps{
+		Plane: sb, DB: stores.DB, Blob: mc.Blob, Out: rb.outbound, Slots: sc.Runner.Concurrency,
+		Pollers: durCfg.Limits.ActivityPollers, HeartbeatThrottle: durCfg.HeartbeatThrottle,
+		Log: log.With("component", "sandbox-exec"),
+	})
+	if err != nil {
+		return err
+	}
 	var importer *storage.Importer
 	if mc.Storage.ManagerURL != "" {
 		store, err := storage.NewObjectStore(mc.Blob)
@@ -249,6 +264,10 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 			http.Error(w, "MCP storage is indexing the objects written before its index", http.StatusServiceUnavailable)
 			return
 		}
+		if !sandboxW.Polling() {
+			http.Error(w, "the sandbox worker is not polling its Temporal queue", http.StatusServiceUnavailable)
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 	})
 	if err := attachWorkloads(ctx, exts.WorkloadHooks, ext.Workloads{Redis: stores.Redis, Backend: mc.Runtime.Backend,
@@ -273,6 +292,7 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	if sb.EmbeddedRunner() {
 		g.Add(&runComponent{name: "sandbox runner", run: sb.Run, log: log})
 	}
+	g.Add(durable.Worker("sandbox worker", dur, sandboxW))
 	runWorkloadHooks(g, exts.WorkloadHooks, log)
 	return g.Run(ctx)
 }

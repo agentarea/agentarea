@@ -699,6 +699,14 @@ platformNetworkPolicy:
 mcpManager:
   enabled: true
   replicaCount: 1
+  # -- Seconds a stopping manager lets the sandbox commands it runs (the agent's
+  # shell calls, SandboxExec on the Temporal `sandbox` queue) finish before it
+  # cancels them. A command cut off is answered as interrupted, never run again.
+  # The rest of the role gets 10 s on top to stop.
+  shutdownTimeout: 120
+  # -- Total budget the kubelet allows the manager before SIGKILL. Keep it above
+  # shutdownTimeout + 10, or the drain is cut short.
+  terminationGracePeriodSeconds: 150
   # Where MCP instance containers reach the MCP role (instance storage). Empty is
   # the in-cluster service, right when instances run in this cluster. With a data
   # plane in another cluster, set the address that cluster reaches, e.g. the

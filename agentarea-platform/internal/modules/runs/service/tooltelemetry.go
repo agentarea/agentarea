@@ -26,6 +26,8 @@ const (
 	toolKindSkill      = "skill"
 
 	toolPathWorker = "worker"
+	// toolPathSandbox is a shell command the sandbox activity runs on the mcp role.
+	toolPathSandbox = "sandbox"
 
 	toolOutcomeOK             = "ok"
 	toolOutcomeToolError      = "tool_error"
@@ -89,6 +91,18 @@ func (t *ToolTelemetry) begin(ctx context.Context, kind, path string) *toolCall 
 	t.mu.Unlock()
 	t.inFlight.Add(ctx, 1, metric.WithAttributes(c.key.attributes()...))
 	return c
+}
+
+// SandboxCall begins recording a shell command the sandbox activity runs; done records
+// whether it answered successfully, or what it raised.
+func (t *ToolTelemetry) SandboxCall(ctx context.Context) (done func(ctx context.Context, success bool, err error)) {
+	c := t.begin(ctx, toolKindBuiltin, toolPathSandbox)
+	return func(ctx context.Context, success bool, err error) {
+		if err == nil {
+			c.answered(success)
+		}
+		c.end(ctx, err)
+	}
 }
 
 func (c *toolCall) set(outcome string) {
