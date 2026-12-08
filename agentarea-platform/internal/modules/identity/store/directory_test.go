@@ -16,7 +16,7 @@ func TestKratosDirectory(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.EscapedPath() {
 		case "/admin/identities/named":
-			_, _ = w.Write([]byte(`{"traits":{"email":"n@x.co","name":{"first":"Ann","last":"Lee"}}}`))
+			_, _ = w.Write([]byte(`{"traits":{"email":"n@x.co","name":{"first":"Ann","last":"Lee"}},"verifiable_addresses":[{"value":"n@x.co","via":"email","verified":true},{"value":"old@x.co","via":"email","verified":false},{"value":"+1","via":"sms","verified":true}]}`))
 		case "/admin/identities/plain":
 			_, _ = w.Write([]byte(`{"traits":{"email":"p@x.co","username":"  pat "}}`))
 		case "/admin/identities/a%2Fb":
@@ -50,6 +50,12 @@ func TestKratosDirectory(t *testing.T) {
 	}
 	if s := got["a/b"]; *s.DisplayName != "Solo" || s.Email != nil {
 		t.Fatalf("quoted %+v", s)
+	}
+	if rec, err := k.Lookup(context.Background(), "named"); err != nil || len(rec.VerifiedEmails) != 1 || rec.VerifiedEmails[0] != "n@x.co" {
+		t.Fatalf("verified %+v %v", rec, err)
+	}
+	if rec, err := k.Lookup(context.Background(), "plain"); err != nil || rec.VerifiedEmails != nil {
+		t.Fatalf("unverified %+v %v", rec, err)
 	}
 	if rec, err := k.Lookup(context.Background(), "missing"); rec != nil || err != nil {
 		t.Fatalf("missing %v %v", rec, err)

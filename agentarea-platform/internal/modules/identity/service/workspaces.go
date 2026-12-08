@@ -45,6 +45,15 @@ func (e *errPersonalUnnamed) Error() string { return e.msg }
 // personal workspace is provisioned for a credential that may join
 // workspaces, and any other credential sees only what it was narrowed to.
 func (s *Service) ListWorkspaces(ctx context.Context, p authn.Principal) ([]WorkspaceView, error) {
+	provision := p.Credential != nil && p.Credential.Grants(authn.ScopeWorkspaces)
+	if provision && p.Credential.Kind == authn.KindSession {
+		if err := s.acceptAddressed(ctx, p); err != nil {
+			if !errors.Is(err, store.ErrDirectoryUnavailable) {
+				return nil, err
+			}
+			s.log.ErrorContext(ctx, "Invitations to the user's address wait: their verified addresses are unknown", "user_id", p.UserID, "error", err)
+		}
+	}
 	var memberIDs []string
 	if s.d.Reader != nil {
 		var err error
@@ -52,7 +61,6 @@ func (s *Service) ListWorkspaces(ctx context.Context, p authn.Principal) ([]Work
 			return nil, err
 		}
 	}
-	provision := p.Credential != nil && p.Credential.Grants(authn.ScopeWorkspaces)
 	if provision {
 		if err := s.ensurePersonal(ctx, p); err != nil {
 			var unnamed *errPersonalUnnamed

@@ -57,6 +57,9 @@ type Identity struct {
 	UserID      string
 	Email       *string
 	DisplayName *string
+	// VerifiedEmails are the addresses the user proved they read; only a
+	// single lookup fills them.
+	VerifiedEmails []string
 }
 
 // IdentityFor is identity_for: the directory's answer, and for the caller
