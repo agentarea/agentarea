@@ -756,6 +756,13 @@
 
 /* --- Ory Elements Overrides --- */
 
+/* The Ory theme resets its root to the system font; the auth cards use the
+   app's Inter like every other screen. */
+.ory-elements {
+  --default-font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
 /* Layout & Spacing */
 .ory-elements [data-testid="ory/card"] {
   position: relative !important;
