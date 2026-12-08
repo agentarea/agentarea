@@ -24,7 +24,7 @@ const (
 	// start and delivering its outputs/ back at the end; before it, on its parent's.
 	versionSubtaskOwnFiles = "subtask-own-files"
 	// versionDelegateChargesAssignment: a subtask charges its parent what its assignment cost,
-	// before it, its running total.
+	// a continued one what it spent since it was continued; before it, its running total.
 	versionDelegateChargesAssignment = "delegate-charges-its-assignment"
 )
 
@@ -43,6 +43,8 @@ type delegation struct {
 	childTaskID string
 	// onRunner: the child runs on its client's runner, whose spend only the ledger knows.
 	onRunner bool
+	// spentBefore is what the ledger had a continued child spend before this assignment.
+	spentBefore *money.Decimal
 	// files is what the child delivered into the run's workspace.
 	files  []DeliveredFile
 	res    AgentRunResult
@@ -159,7 +161,7 @@ func (r *agentRun) childOptions(ctx workflow.Context, id string) workflow.Contex
 func (r *agentRun) runDelegation(ctx workflow.Context, d *delegation) {
 	c := d.call
 	if d.local != nil {
-		d.res, d.err = r.runChild(ctx, c, *d.local, d.message, d.continues, d.budget, "delegation-"+r.executionID+"-"+c.ID, &d.childTaskID, &d.onRunner, &d.files)
+		d.res, d.err = r.runChild(ctx, c, *d.local, d.message, d.continues, d.budget, "delegation-"+r.executionID+"-"+c.ID, &d.childTaskID, &d.onRunner, &d.files, &d.spentBefore)
 		return
 	}
 	req := RemoteDelegationRequest{Call: d.req, Deadline: r.remoteDeadline(ctx)}
@@ -237,6 +239,7 @@ func (r *agentRun) settleLocal(ctx workflow.Context, d *delegation) error {
 				d.settle(domain.Ordered{{Key: "status", Value: "failed"}, {Key: "agent", Value: target.AgentName}, {Key: "error", Value: failureText(serr)}})
 				return serr
 			}
+			s = since(s, d.spentBefore)
 		}
 		spent = &s
 		r.delegatedCost = r.delegatedCost.Add(s)
@@ -307,7 +310,7 @@ func (r *agentRun) settleRemote(ctx workflow.Context, d *delegation) error {
 	return nil
 }
 
-func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegate, message, continues string, budget money.Decimal, childID string, childTaskID *string, onRunner *bool, files *[]DeliveredFile) (AgentRunResult, error) {
+func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegate, message, continues string, budget money.Decimal, childID string, childTaskID *string, onRunner *bool, files *[]DeliveredFile, spentBefore **money.Decimal) (AgentRunResult, error) {
 	own := workflow.GetVersion(ctx, versionSubtaskOwnFiles, workflow.DefaultVersion, 1) == 1
 	charges := workflow.GetVersion(ctx, versionDelegateChargesAssignment, workflow.DefaultVersion, 1) == 1
 	var created CreateDelegationTaskResult
@@ -326,6 +329,13 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 		}
 		created, resume = out.Created, &out.Resume
 		resume.Message, resume.Sender = message, map[string]string{"type": "agent", "id": r.principal.AgentID}
+		if charges {
+			before, err := r.delegatedSpend(ctx, created.TaskID)
+			if err != nil {
+				return AgentRunResult{}, err
+			}
+			*spentBefore = &before
+		}
 	} else {
 		req := CreateDelegationTaskRequest{
 			Principal: r.principal, ParentTaskID: r.taskID, TargetAgentID: target.AgentID, TargetAgentName: target.AgentName,
@@ -389,6 +399,9 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 			return res, err
 		}
 		res.TotalCost, res.AssignmentCost = s.Spent, nil
+		if charges {
+			res.AssignmentCost = ptr(since(s.Spent, *spentBefore))
+		}
 	}
 	if !charges {
 		res.AssignmentCost = nil
@@ -425,6 +438,14 @@ func deliveredFiles(files []DeliveredFile) []any {
 	return out
 }
 
+// since is what the ledger's spend of a subtask grew by since before; all of it without before.
+func since(spent money.Decimal, before *money.Decimal) money.Decimal {
+	if before == nil {
+		return spent
+	}
+	return maxDec(spent.Sub(*before), money.Zero())
+}
+
 // delegatedSpend is what a delegated task spent, as the ledger has it.
 func (r *agentRun) delegatedSpend(ctx workflow.Context, taskID string) (money.Decimal, error) {
 	var s DelegatedSpendResult
@@ -453,6 +474,7 @@ func (r *agentRun) recordStoppedDelegation(ctx workflow.Context, d *delegation, 
 			if spent, err = r.delegatedSpend(dctx, d.childTaskID); err != nil {
 				return err
 			}
+			spent = since(spent, d.spentBefore)
 		}
 		r.delegatedCost = r.delegatedCost.Add(spent)
 		r.cost = r.cost.Add(spent)

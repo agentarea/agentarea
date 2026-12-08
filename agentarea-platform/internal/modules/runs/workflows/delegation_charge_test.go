@@ -3,6 +3,8 @@ package workflows
 import (
 	"testing"
 
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
@@ -31,6 +33,42 @@ func TestAParentOnTheOlderVersionChargesTheSubtasksTotal(t *testing.T) {
 
 	// two parent model calls and the subtask's running total 0.5 + 0.01
 	if res := result(t, env); !res.Success || res.TotalCost.String() != "0.53" {
+		t.Fatalf("result = %+v", res)
+	}
+}
+
+// A continued subtask on a runner charges its parent what the ledger says it spent on this
+// assignment: its spend after the run less its spend before.
+func TestAContinuedRunnerSubtaskChargesItsParentOnlyThisAssignment(t *testing.T) {
+	f := newFakeRun()
+	f.client = "client-1"
+	continuedHelper(f)
+	f.spends = []string{"0.5", "0.53"}
+	runner := &fakeRunner{reply: func(int) (RunnerTurnResult, error) {
+		return RunnerTurnResult{Status: "completed", Response: "Done again."}, nil
+	}}
+	env := newEnv(t, f)
+	env.RegisterActivityWithOptions(runner.run, activity.RegisterOptions{Name: api.ActivityRunRunnerTurn})
+	env.RegisterActivityWithOptions(runner.deliver, activity.RegisterOptions{Name: api.ActivityDeliverToRunner})
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success || res.TotalCost.String() != "0.05" {
+		t.Fatalf("result = %+v (the run's own 0.02 and the 0.03 its runner child spent on this assignment)", res)
+	}
+}
+
+// A continued subtask that fails charges its parent this assignment's spend, not its total.
+func TestAFailedContinuedSubtaskChargesItsParentOnlyThisAssignment(t *testing.T) {
+	f := newFakeRun()
+	continuedHelper(f)
+	f.spends = []string{"0.5", "0.53"}
+	f.llm[childTask] = func(LLMCallRequest, int32) (LLMCallResult, error) {
+		return LLMCallResult{}, temporal.NewNonRetryableApplicationError("413 request too large", "BadRequest", nil)
+	}
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success || res.TotalCost.String() != "0.05" {
 		t.Fatalf("result = %+v", res)
 	}
 }
