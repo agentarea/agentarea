@@ -24,3 +24,30 @@ func ToolMaps(tools []any) []map[string]any {
 	}
 	return out
 }
+
+// ToolVisibility is who a stored MCP tool is for (MCP Apps _meta.ui.visibility):
+// "model", "app" or both; a tool that does not say is for both.
+func ToolVisibility(tool map[string]any) map[string]bool {
+	meta, _ := tool["_meta"].(map[string]any)
+	ui, _ := meta["ui"].(map[string]any)
+	v, ok := ui["visibility"]
+	if !ok {
+		return map[string]bool{"model": true, "app": true}
+	}
+	out := map[string]bool{}
+	switch t := v.(type) {
+	case string:
+		out[t] = true
+	case []any:
+		for _, x := range t {
+			if s, ok := x.(string); ok {
+				out[s] = true
+			}
+		}
+	}
+	return out
+}
+
+// ModelVisible reports whether a model may see and call the tool: an
+// app-only tool is called by its UI alone.
+func ModelVisible(tool map[string]any) bool { return ToolVisibility(tool)["model"] }
