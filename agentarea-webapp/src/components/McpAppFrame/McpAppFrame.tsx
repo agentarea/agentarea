@@ -19,14 +19,16 @@ import {
   mcpUiStyleVariablesFromTokens,
 } from "@/lib/apps/styles";
 import { cn } from "@/lib/utils";
+import {
+  openSandboxProxy,
+  SandboxConfigurationError,
+  sandboxProxy,
+} from "./sandbox";
 
 const HOST_INFO = {
   name: "AgentArea MCP Apps",
   version: "0.1.0",
 } as const;
-const SANDBOX_PROXY_READY = "ui/notifications/sandbox-proxy-ready";
-const SANDBOX_PATH = "/app-sandbox";
-const PROXY_READY_TIMEOUT_MS = 15_000;
 // An app that throws before connecting (a blocked script, a bad bundle) never
 // initializes; without a bound the page would say "Loading" forever.
 const APP_INITIALIZE_TIMEOUT_MS = 30_000;
@@ -55,14 +57,6 @@ type McpAppFrameProps = {
   /** Receives the app's links to other UIs of its connection; without it they are refused. */
   onOpenApp?: (link: McpAppLink) => void;
 };
-
-type RuntimeConfig = {
-  AGENTAREA_MCP_APPS_ORIGIN?: string;
-};
-
-function runtimeConfig(): RuntimeConfig {
-  return (window as Window & { __ENV__?: RuntimeConfig }).__ENV__ ?? {};
-}
 
 // next-themes puts the theme class on <html> in its own effect, which runs
 // after this component's effects, so the theme and the tokens are both read
@@ -129,64 +123,22 @@ export default function McpAppFrame({
       console.error("MCP App failed", reason);
     };
 
-    const sandboxValue = runtimeConfig().AGENTAREA_MCP_APPS_ORIGIN?.trim();
-    if (!sandboxValue) {
-      fail(
-        new Error("Apps sandbox origin is not configured"),
-        "configurationError"
-      );
-      return;
-    }
-
-    let sandboxOrigin: string;
+    let proxy: ReturnType<typeof sandboxProxy>;
     try {
-      sandboxOrigin = new URL(sandboxValue).origin;
-    } catch {
-      fail(new Error("Apps sandbox origin is invalid"), "configurationError");
-      return;
-    }
-    if (sandboxOrigin === window.location.origin) {
+      proxy = sandboxProxy(csp);
+    } catch (error) {
       fail(
-        new Error("Apps sandbox must use a different origin"),
-        "configurationError"
+        error,
+        error instanceof SandboxConfigurationError
+          ? "configurationError"
+          : "resourceError"
       );
       return;
     }
-
-    const sandboxUrl = new URL(SANDBOX_PATH, sandboxOrigin);
-    if (csp) sandboxUrl.searchParams.set("csp", JSON.stringify(csp));
-
-    let cancelProxyReady = () => {};
-    const proxyReady = new Promise<void>((resolve, reject) => {
-      const onMessage = (event: MessageEvent) => {
-        if (
-          event.source !== iframe.contentWindow ||
-          event.origin !== sandboxOrigin ||
-          event.data?.method !== SANDBOX_PROXY_READY
-        ) {
-          return;
-        }
-        cleanup();
-        cancelProxyReady = () => {};
-        resolve();
-      };
-      const timer = window.setTimeout(() => {
-        cleanup();
-        cancelProxyReady = () => {};
-        reject(new Error("Timed out waiting for the Apps sandbox"));
-      }, PROXY_READY_TIMEOUT_MS);
-      const cleanup = () => {
-        window.clearTimeout(timer);
-        window.removeEventListener("message", onMessage);
-      };
-      cancelProxyReady = () => {
-        cleanup();
-        reject(new Error("Apps sandbox setup was cancelled"));
-      };
-      window.addEventListener("message", onMessage);
-    });
-
-    iframe.src = sandboxUrl.href;
+    const { ready: proxyReady, cancel: cancelProxyReady } = openSandboxProxy(
+      iframe,
+      proxy
+    );
 
     const start = async () => {
       await proxyReady;

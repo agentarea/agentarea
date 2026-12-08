@@ -127,7 +127,7 @@ export function createServer(
       inputSchema: pipelineInput,
       outputSchema: pipelineSnapshotSchema,
       annotations: { readOnlyHint: true },
-      _meta: { ui: { resourceUri: PIPELINE_URI } },
+      _meta: { ui: { resourceUri: PIPELINE_URI }, "ai.agentarea/standalone": true },
     },
     async ({ owner_id, pipeline_id }) =>
       read((store) => {

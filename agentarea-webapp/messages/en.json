@@ -66,6 +66,8 @@
     "openFiles": "Open files",
     "closeTab": "Close {name}",
     "download": "Download",
+    "showSource": "Show source",
+    "pageFailed": "Couldn't show the page",
     "closePreview": "Close",
     "copyContents": "Copy contents",
     "copied": "Copied",

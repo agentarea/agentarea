@@ -5,6 +5,7 @@ import { useFormatter, useNow, useTranslations } from "next-intl";
 import {
   Bot,
   ChevronDown,
+  Code,
   Download,
   FileText,
   History,
@@ -31,6 +32,7 @@ import {
   type MediaKind,
 } from "./content-sniff";
 import type { BrowsedFile } from "./file-tree";
+import { HtmlPreview } from "./html-preview";
 import { TextPreview } from "./text-preview";
 
 type ViewerKind = MediaKind | "text" | "binary";
@@ -376,7 +378,10 @@ export function FileViewerContent({
   }, [file, fetchUrl, t]);
   const url = resolvedUrl?.path === file.path ? resolvedUrl.url : null;
 
+  const [showSource, setShowSource] = useState(false);
   const fileName = file.path.split("/").pop() || file.path;
+  // A page is shown as a page; its markup is one press away.
+  const isPage = kind === "text" && /\.html?$/i.test(file.path);
   // The folders above it, for a file opened from deep in the tree.
   const folders = file.path.split("/").slice(0, -1).filter(Boolean);
   const extension = fileName.includes(".")
@@ -410,6 +415,22 @@ export function FileViewerContent({
           </span>
         )}
         {kind === "text" && text !== null && <CopyContentsButton text={text} />}
+        {isPage && (
+          <Button
+            size="icon"
+            variant="ghost"
+            className={cn(
+              "h-7 w-7 shrink-0 text-muted-foreground",
+              showSource && "bg-muted text-foreground"
+            )}
+            aria-label={t("showSource")}
+            aria-pressed={showSource}
+            title={t("showSource")}
+            onClick={() => setShowSource(!showSource)}
+          >
+            <Code className="h-4 w-4" />
+          </Button>
+        )}
         <Button
           size="icon"
           variant="ghost"
@@ -502,9 +523,15 @@ export function FileViewerContent({
           </div>
         )}
 
-        {!loading && !error && kind === "text" && text !== null && (
-          <TextPreview path={file.path} text={text} />
-        )}
+        {!loading &&
+          !error &&
+          kind === "text" &&
+          text !== null &&
+          (isPage && !showSource ? (
+            <HtmlPreview html={text} title={fileName} />
+          ) : (
+            <TextPreview path={file.path} text={text} />
+          ))}
 
         {!loading && !error && kind === "binary" && (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
