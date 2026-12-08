@@ -62,7 +62,7 @@ func mountOAuthConsent(g group) {
 		} else {
 			ids := []string{}
 			for _, ref := range workspaces {
-				c, err := gate.EnterWorkspace(ctx, p, ref)
+				c, err := gate.EnterWorkspacePerObject(ctx, p, ref)
 				if err != nil {
 					var unreachable *scope.UnreachableError
 					if errors.As(err, &unreachable) {

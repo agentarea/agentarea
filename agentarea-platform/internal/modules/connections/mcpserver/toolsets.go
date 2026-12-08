@@ -26,11 +26,13 @@ import (
 // Providers are the modules behind the platform toolsets. A nil provider
 // leaves its toolset unserved.
 type Providers struct {
-	Agents          agentsapi.Agents
-	Runs            runsapi.PlatformRuns
-	TaskDefs        agentsapi.TaskDefs
-	Skills          agentsapi.Skills
-	Projects        projectsapi.PlatformProjects
+	Agents   agentsapi.Agents
+	Runs     runsapi.PlatformRuns
+	TaskDefs agentsapi.TaskDefs
+	Skills   agentsapi.Skills
+	Projects projectsapi.PlatformProjects
+	// Folders checks a folder guest's access to a folder's files.
+	Folders         projectsapi.FolderAccess
 	Clients         agentsapi.Clients
 	Members         identityapi.Members
 	Policies        governanceapi.PlatformPolicies
@@ -102,7 +104,7 @@ func (p Providers) specs(apiURL string) []toolsetSpec {
 		{"stream_events", "Stream Events", "", "operate", false,
 			p.StreamEvents != nil, func() map[string]toolDef { return streamEventTools(p.StreamEvents) }},
 		{"workspace_files", "Workspace Files", "List, read, upload, fetch download URLs for, and delete workspace files.", "operate", false,
-			p.WorkspaceFiles != nil, func() map[string]toolDef { return workspaceFileTools(p.WorkspaceFiles, p.Slugs) }},
+			p.WorkspaceFiles != nil, func() map[string]toolDef { return workspaceFileTools(p.WorkspaceFiles, p.Slugs, p.Folders) }},
 		{"inbox", "Inbox", "Inspect agent inbox messages awaiting human input.", "operate", false,
 			p.Inbox != nil, func() map[string]toolDef { return inboxTools(p.Inbox) }},
 		{"messages", "Messages", "Write first to a workspace member through a messenger stream (Telegram).", "operate", false,
@@ -174,7 +176,10 @@ type toolDef struct {
 	effect     string
 	idempotent bool
 	openWorld  bool
-	call       func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error)
+	// perObject marks a tool that checks every object it reaches, so a
+	// caller who reaches the workspace by folders only may run it.
+	perObject bool
+	call      func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error)
 }
 
 // annotations is _annotations: the effect's hints, idempotency and the
@@ -229,6 +234,9 @@ func newContractToolset(server contract.MCPServer, name, namespace string, defs 
 func (t *contractToolset) Name() string      { return t.name }
 func (t *contractToolset) Namespace() string { return t.namespace }
 func (t *contractToolset) Unscoped() bool    { return t.unscoped }
+
+// PerObject reports whether tool checks every object it reaches.
+func (t *contractToolset) PerObject(tool string) bool { return t.defs[tool].perObject }
 
 func (t *contractToolset) Tools(context.Context, authn.Principal) ([]mcpserve.Tool, error) {
 	return t.tools, nil

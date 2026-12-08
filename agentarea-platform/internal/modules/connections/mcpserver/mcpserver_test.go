@@ -42,7 +42,24 @@ func (g fakeGate) EnterWorkspace(_ context.Context, p authn.Principal, ref strin
 	if err != nil {
 		return authn.Caller{}, err
 	}
+	if p.AccessibleWorkspaces != nil {
+		return p.Enter(ws)
+	}
 	return authn.Caller{Principal: p, Workspace: ws}, nil
+}
+
+func (g fakeGate) EnterWorkspacePerObject(ctx context.Context, p authn.Principal, ref string) (authn.Caller, error) {
+	if ref != "acme" && ref != wsID {
+		return authn.Caller{}, &scope.UnreachableError{Reference: ref}
+	}
+	ws, err := scope.NewWorkspace(wsID, "acme")
+	if err != nil {
+		return authn.Caller{}, err
+	}
+	if p.AccessibleWorkspaces != nil {
+		return p.EnterPerObject(ws)
+	}
+	return g.EnterWorkspace(ctx, p, ref)
 }
 
 func gate() fakeGate {
@@ -51,6 +68,7 @@ func gate() fakeGate {
 			"user":  {UserID: "u1"},
 			"bound": {UserID: "u1", BoundAgentID: "a1"},
 			"turn":  {UserID: "u1", TurnClientID: "c1"},
+			"guest": {UserID: "g1", AccessibleWorkspaces: []string{}, AdminWorkspaces: []string{}, FolderWorkspaces: []string{wsID}},
 		},
 		turnOnly: map[string]bool{"turn": true},
 	}
@@ -70,6 +88,10 @@ func (t echoToolset) Tools(context.Context, authn.Principal) ([]mcpserve.Tool, e
 		{Name: t.name + "_drop", InputSchema: json.RawMessage(`{"type":"object"}`)},
 	}, nil
 }
+
+// PerObject marks list as a tool that checks each object it reaches.
+func (t echoToolset) PerObject(tool string) bool { return tool == t.name+"_list" }
+
 func (t echoToolset) Call(ctx context.Context, _ authn.Principal, tool string, args json.RawMessage) (mcpserve.Result, error) {
 	c, ok := authn.CallerFrom(ctx)
 	if !ok {
@@ -371,3 +393,27 @@ func TestProvidersServeOnlyWhatIsSet(t *testing.T) {
 type exportStub struct{}
 
 func (exportStub) Export(context.Context, authn.Caller) (string, error) { return "agents: []\n", nil }
+
+func TestAFolderGuestRunsOnlyToolsThatCheckEachObject(t *testing.T) {
+	h, seen := server(t)
+	r := call(t, h, "/mcp/w/acme", "guest", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, nil)
+	if got := toolNames(r); len(got) != 2 || got[0] != "agents_list" || got[1] != "runs_list" {
+		t.Fatalf("a folder guest lists %v", got)
+	}
+	if got := toolNames(call(t, h, "/mcp/w/acme", "user", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, nil)); len(got) != 4 {
+		t.Fatalf("a member lists %v", got)
+	}
+	for path, ws := range map[string]string{"/mcp/w/acme": ``, "/mcp": `"workspace":"acme",`} {
+		args := `{` + strings.TrimSuffix(ws, ",") + `}`
+		*seen = ""
+		r := call(t, h, path, "guest", `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"runs_drop","arguments":`+args+`}}`, nil)
+		res, _ := r.body["result"].(map[string]any)
+		if res["isError"] != true || *seen != "" {
+			t.Fatalf("%s: a folder guest ran runs_drop: %v", path, r.body)
+		}
+		call(t, h, path, "guest", `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"runs_list","arguments":{`+ws+`"q":"x"}}}`, nil)
+		if !strings.HasPrefix(*seen, wsID) {
+			t.Fatalf("%s: a folder guest could not run runs_list: %q", path, *seen)
+		}
+	}
+}

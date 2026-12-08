@@ -17,8 +17,8 @@ func (m *moduleSet) platformToolsets() *connections.Toolsets {
 		Clients: m.agents.ClientsToolset(), WorkspaceConfig: m.agents.WorkspaceConfig(), Members: m.identity.Members(),
 		Files: m.sandbox.Files(), Slugs: m.identity.WorkspaceSlugs(),
 		Projects: m.projects.PlatformProjects(), Policies: m.governance.PlatformPolicies(), Audit: m.governance.PlatformAudit(),
-		WorkspaceFiles: m.sandbox.PlatformFiles(),
-		LLMProviders:   m.models.PlatformProviders(specs), Models: m.models.PlatformModels(specs),
+		WorkspaceFiles: m.sandbox.PlatformFiles(), Folders: m.projects.FolderAccess(),
+		LLMProviders: m.models.PlatformProviders(specs), Models: m.models.PlatformModels(specs),
 		OpenAPI: m.connections.PlatformOpenAPI(), MCPServers: m.connections.PlatformMCPServers(),
 		ConnectorTools: m.connections.PlatformConnectorTools(),
 	}

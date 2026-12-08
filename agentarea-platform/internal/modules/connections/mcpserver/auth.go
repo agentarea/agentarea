@@ -130,7 +130,7 @@ func (a Auth) authenticate(r *http.Request, token, pinned string) (c *authn.Call
 	if pinned == "" {
 		return nil, p, false
 	}
-	caller, err := a.Gate.EnterWorkspace(ctx, *p, pinned)
+	caller, err := a.Gate.EnterWorkspacePerObject(ctx, *p, pinned)
 	if err != nil {
 		var unreachable *scope.UnreachableError
 		if errors.As(err, &unreachable) {
