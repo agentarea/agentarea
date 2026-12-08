@@ -2,7 +2,9 @@ package service_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -80,6 +82,8 @@ func (m modelKinds) ModelKind(_ context.Context, _ scope.Workspace, id string) (
 type oneShot struct {
 	answer  string
 	choice  string
+	answers map[string]map[string]any
+	asked   []runsapi.DecideOnce
 	prompts []string
 	who     []runsapi.ModelCallFor
 }
@@ -89,8 +93,11 @@ func (o *oneShot) Chat(_ context.Context, _ scope.Workspace, who runsapi.ModelCa
 	return o.answer, nil
 }
 
-func (o *oneShot) Decide(_ context.Context, _ scope.Workspace, who runsapi.ModelCallFor, _ runsapi.DecideOnce) (map[string]map[string]any, error) {
-	o.who = append(o.who, who)
+func (o *oneShot) Decide(_ context.Context, _ scope.Workspace, who runsapi.ModelCallFor, in runsapi.DecideOnce) (map[string]map[string]any, error) {
+	o.who, o.asked = append(o.who, who), append(o.asked, in)
+	if o.answers != nil {
+		return o.answers, nil
+	}
 	return map[string]map[string]any{domain.ConditionQuestion: {"type": "choice", "choice": o.choice}}, nil
 }
 
@@ -177,5 +184,48 @@ func TestAnLLMConditionMustNameAChatOrDecisionModel(t *testing.T) {
 	if _, err := g.svc.Create(g.ctx, n); !errors.As(err, &inv) ||
 		inv.Msg != "An LLM condition needs a model_id: the chat or decision model instance that evaluates it" {
 		t.Fatalf("no model = %v", err)
+	}
+}
+
+func TestATriggersOwnQuestionsDecideItAndTheirAnswersReachTheTask(t *testing.T) {
+	models := &oneShot{answers: map[string]map[string]any{
+		"icp_fit": {"type": "score", "score": json.Number("1.8")},
+		"viral":   {"type": "noul", "noul": json.Number("0.3")},
+	}}
+	g := newJudgedRig(t, models)
+	n := cronNew(g.agent, true)
+	questions := map[string]any{
+		"icp_fit": map[string]any{"type": "score", "instructions": "Does our ICP care?", "criteria": []any{"no", "some", "a lot"}},
+		"viral":   map[string]any{"type": "noul", "instructions": "Will it spread?"},
+	}
+	n.Conditions = map[string]any{"type": "llm", "description": "worth a post", "model_id": chatModel, "questions": questions,
+		"pass": map[string]any{"logic": "and", "rules": []any{map[string]any{"field": "icp_fit.score", "operator": "gte", "value": 1.5}}}}
+	var inv *domain.ValidationError
+	if _, err := g.svc.Create(g.ctx, n); !errors.As(err, &inv) ||
+		inv.Msg != "Model instance '"+chatModel+"' is a chat model; a condition that asks its own questions needs a decision model" {
+		t.Fatalf("chat model with questions = %v", err)
+	}
+	n.Conditions["model_id"] = decisionModel
+	tr, err := g.svc.Create(g.ctx, n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := g.svc.Fire(g.ctx, g.ws, service.FireRequest{TriggerID: tr.ID, Data: map[string]any{"text": "agents in prod"}})
+	reqs := g.tasks.Submitted()
+	if err != nil || f.Outcome != service.OutcomeReacted || len(reqs) != 1 {
+		t.Fatalf("met = %+v %v", f, err)
+	}
+	if asked := models.asked[0]; !reflect.DeepEqual(asked.Questions, questions) || asked.State.(map[string]any)["condition"] != "worth a post" {
+		t.Fatalf("asked %+v", asked)
+	}
+	got, _ := reqs[0].Parameters[domain.ConditionAnswersParameter].(map[string]map[string]any)
+	if got["viral"]["noul"] != 0.3 || !strings.Contains(reqs[0].Description, `"score": 1.8`) {
+		t.Fatalf("task parameters %v, description %q", reqs[0].Parameters, reqs[0].Description)
+	}
+
+	models.answers["icp_fit"] = map[string]any{"type": "score", "score": json.Number("0.4")}
+	f, err = g.svc.Fire(g.ctx, g.ws, service.FireRequest{TriggerID: tr.ID, Data: map[string]any{"text": "a meme"}})
+	if err != nil || f.Outcome != service.OutcomeSkipped || f.Reason != "icp_fit=0.4, viral=0.3; pass rule (AND): 0 of 1 rules matched" {
+		t.Fatalf("unmet = %+v %v", f, err)
 	}
 }

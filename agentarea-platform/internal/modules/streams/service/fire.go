@@ -288,7 +288,7 @@ func (f firer) startedOnce(ctx context.Context) (*ExecutionRef, error) {
 func (f firer) start(ctx context.Context, def *TaskDefinitionText) (Firing, error) {
 	t, r := f.t, f.r
 	if len(t.Conditions) == 0 || r.SkipConditions {
-		return f.submit(ctx, def)
+		return f.submit(ctx, def, nil)
 	}
 	v, err := f.s.evaluate(ctx, f.ws, t, r.Data)
 	if err != nil {
@@ -299,12 +299,14 @@ func (f firer) start(ctx context.Context, def *TaskDefinitionText) (Firing, erro
 		ex, err := f.record(ctx, ExecSkipped, "Trigger conditions not met", "", 0)
 		return Firing{Outcome: OutcomeSkipped, Reason: v.Reason, Verdict: true, Score: v.Score, Execution: ex}, err
 	}
-	firing, err := f.submit(ctx, def)
+	firing, err := f.submit(ctx, def, v.Answers)
 	firing.Verdict, firing.Score = true, v.Score
 	return firing, err
 }
 
-func (f firer) submit(ctx context.Context, def *TaskDefinitionText) (Firing, error) {
+// submit starts the task; answers are what the conditions' decision model answered, which the
+// task is told and given as a parameter.
+func (f firer) submit(ctx context.Context, def *TaskDefinitionText, answers map[string]map[string]any) (Firing, error) {
 	t, r := f.t, f.r
 	began := time.Now()
 	in, asks, err := composeTaskInput(t, r.Data, r.Event, def)
@@ -323,7 +325,17 @@ func (f firer) submit(ctx context.Context, def *TaskDefinitionText) (Firing, err
 		}
 		in = in.noted(notes)
 	}
+	if len(answers) > 0 {
+		note, err := answersNote(answers)
+		if err != nil {
+			return Firing{}, err
+		}
+		in = in.noted([]string{note})
+	}
 	params := buildTaskParameters(t, r.Data, r.FiredBy, r.Delivery, def, f.s.now())
+	if len(answers) > 0 {
+		params[domain.ConditionAnswersParameter] = answers
+	}
 	f.s.extractParameters(ctx, f.ws, t, askedParameters(t, def), r.Data, params)
 	params = in.stamp(params)
 	taskID := r.TaskID

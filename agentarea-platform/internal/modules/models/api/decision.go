@@ -11,6 +11,8 @@ import (
 const (
 	QuestionChoice = "choice"
 	QuestionScore  = "score"
+	// QuestionNoul is a yes/no question answered by the probability of yes.
+	QuestionNoul = "noul"
 )
 
 // Decision is one System One request to a resolved decision model.

@@ -28,6 +28,8 @@ type ConditionVerdict struct {
 	Met    bool
 	Score  *float64
 	Reason string
+	// Answers are what a decision model answered to a condition's own questions, by question.
+	Answers map[string]map[string]any
 }
 
 type conditionError struct{ msg string }
@@ -182,7 +184,11 @@ func llmConditionErrors(c map[string]any) ([]string, error) {
 			errs = append(errs, fmt.Sprintf("Example %d must have 'input' and 'expected' fields", i))
 		}
 	}
-	return errs, nil
+	qerrs, err := questionsErrors(c)
+	if err != nil {
+		return nil, err
+	}
+	return append(errs, qerrs...), nil
 }
 
 func combinedConditionErrors(c map[string]any) ([]string, error) {
@@ -463,6 +469,10 @@ func evaluateLLM(ctx context.Context, c, event map[string]any, judge LLMJudge) (
 		return ConditionVerdict{}, err
 	}
 	q.Examples = examples
+	if HasQuestions(c) {
+		q.Questions, _ = c["questions"].(map[string]any)
+		q.Pass, _ = c["pass"].(map[string]any)
+	}
 	raw := c["model_id"]
 	if !pyTruthy(raw) {
 		return ConditionVerdict{}, condErr("LLM condition has no model_id")
@@ -504,7 +514,14 @@ func evaluateCombined(ctx context.Context, c, event map[string]any, judge LLMJud
 	allMet, anyMet := true, false
 	var score *float64
 	reasons := make([]string, 0, len(verdicts))
+	var answers map[string]map[string]any
 	for _, v := range verdicts {
+		for k, a := range v.Answers {
+			if answers == nil {
+				answers = map[string]map[string]any{}
+			}
+			answers[k] = a
+		}
 		allMet = allMet && v.Met
 		anyMet = anyMet || v.Met
 		reasons = append(reasons, v.Reason)
@@ -525,7 +542,7 @@ func evaluateCombined(ctx context.Context, c, event map[string]any, judge LLMJud
 	default:
 		return ConditionVerdict{}, condErr("Unknown combined logic: %s", logic)
 	}
-	return ConditionVerdict{Met: met, Score: score, Reason: logic + ": " + strings.Join(reasons, "; ")}, nil
+	return ConditionVerdict{Met: met, Score: score, Reason: logic + ": " + strings.Join(reasons, "; "), Answers: answers}, nil
 }
 
 func getOr(m map[string]any, key string, def any) any {

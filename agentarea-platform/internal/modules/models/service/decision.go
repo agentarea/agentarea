@@ -47,11 +47,14 @@ func validateQuestions(questions map[string]any) error {
 			return &api.ModelCallError{Msg: fmt.Sprintf("question '%s' must be an object", key)}
 		}
 		kind, _ := q["type"].(string)
-		if kind != api.QuestionChoice && kind != api.QuestionScore {
-			return &api.ModelCallError{Msg: fmt.Sprintf("question '%s' has type %v; expected one of choice, score", key, q["type"])}
+		if kind != api.QuestionChoice && kind != api.QuestionScore && kind != api.QuestionNoul {
+			return &api.ModelCallError{Msg: fmt.Sprintf("question '%s' has type %v; expected one of choice, noul, score", key, q["type"])}
 		}
 		if s, _ := q["instructions"].(string); s == "" {
 			return &api.ModelCallError{Msg: fmt.Sprintf("question '%s' needs instructions", key)}
+		}
+		if kind == api.QuestionNoul {
+			continue
 		}
 		switch c := q["criteria"].(type) {
 		case map[string]any:

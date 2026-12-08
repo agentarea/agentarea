@@ -38,6 +38,9 @@ func (s *Service) checkConditionModels(ctx context.Context, ws scope.Workspace, 
 		if kind != kindChat && kind != kindDecision {
 			return domain.Invalid(fmt.Sprintf("Model instance '%s' is a %s model; a condition needs a chat or decision model", id, kind))
 		}
+		if domain.HasQuestions(c) && kind != kindDecision {
+			return domain.Invalid(fmt.Sprintf("Model instance '%s' is a %s model; a condition that asks its own questions needs a decision model", id, kind))
+		}
 	}
 	return nil
 }
@@ -64,8 +67,14 @@ func (s *Service) judge(ws scope.Workspace, t domain.Trigger) domain.LLMJudge {
 			if err != nil {
 				return domain.ConditionVerdict{}, err
 			}
+			if q.Questions != nil {
+				return domain.QuestionsVerdict(q, answers)
+			}
 			return domain.DecisionVerdict(q.ModelID, answers)
 		case kindChat:
+			if q.Questions != nil {
+				return domain.ConditionVerdict{}, domain.ConditionFailed(fmt.Sprintf("Model instance %s is a chat model; a condition that asks its own questions needs a decision model", q.ModelID))
+			}
 			answer, err := s.d.Models.Chat(ctx, ws, who, runsapi.ChatOnce{
 				ModelID: q.ModelID, Prompt: domain.ConditionPrompt(q, trigger), MaxTokens: domain.ConditionMaxTokens, Temperature: 0.1,
 			})
