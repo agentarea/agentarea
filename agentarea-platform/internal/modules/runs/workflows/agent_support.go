@@ -31,6 +31,7 @@ const (
 	ErrDependencyUnavailable     = "DependencyUnavailable"
 	ErrSandboxUnavailable        = "SandboxUnavailable"
 	ErrUnfinishedReply           = "UnfinishedReply"
+	ErrLoopDetected              = "LoopDetected"
 )
 
 // Failure reasons a stop at a limit records.
@@ -41,6 +42,7 @@ const (
 	ReasonBudget     = "budget_exceeded"
 	ReasonTokens     = "token_limit"
 	ReasonToolCalls  = "tool_call_limit"
+	ReasonLoop       = "loop_detected"
 )
 
 // Timings of the agent run (constants.py).
@@ -77,6 +79,8 @@ func runLimitReason(err error) string {
 		return ReasonTokens
 	case ErrToolCallLimitExceeded:
 		return ReasonToolCalls
+	case ErrLoopDetected:
+		return ReasonLoop
 	}
 	return ""
 }

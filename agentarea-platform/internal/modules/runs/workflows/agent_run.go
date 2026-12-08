@@ -59,6 +59,9 @@ type agentRun struct {
 	serviceCostUsed   money.Decimal
 	llmCostUsed       money.Decimal
 	assignment        Assignment
+	loop              Loop
+	// turnResults holds the results of the calls of the turn being run, by call id.
+	turnResults map[string]string
 
 	contextWindow      int
 	contextUsage       int64
@@ -218,6 +221,7 @@ func (r *agentRun) recordTurn(ctx workflow.Context, status *TaskStatus, turnStar
 		return false, err
 	}
 	r.rememberExternalURLs(messages)
+	r.noteToolResults(messages)
 	r.messages = slices.Clone(r.messages[len(messages):])
 	r.nextSeq += int64(len(rows))
 	if len(messages) > 0 && workflow.GetVersion(ctx, versionRecordedMessagesCount, workflow.DefaultVersion, 1) == 1 {

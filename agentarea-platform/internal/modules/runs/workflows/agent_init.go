@@ -326,6 +326,7 @@ func (r *agentRun) restore(ctx workflow.Context, req AgentRunRequest, s *Continu
 	r.revealedTools = s.RevealedTools
 	r.serviceCostUsed = s.ServiceCostUsed
 	r.llmCostUsed = s.LLMCostUsed
+	r.loop = s.Loop
 	if s.Assignment != nil {
 		r.assignment = *s.Assignment
 	}

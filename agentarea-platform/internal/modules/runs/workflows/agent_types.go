@@ -179,6 +179,7 @@ type ContinuedState struct {
 	RecordedTurnAnswered []string                       `json:"recorded_turn_answered"`
 	ModelOverride        string                         `json:"model_override,omitempty"`
 	Assignment           *Assignment                    `json:"assignment,omitempty"`
+	Loop                 Loop                           `json:"loop,omitzero"`
 }
 
 // Execution statuses of the run.

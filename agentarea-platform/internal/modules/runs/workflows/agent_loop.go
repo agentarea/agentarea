@@ -210,7 +210,7 @@ func (r *agentRun) limitAtPolicyCeiling(reason string) bool {
 
 // awaitContinuation idles until a grant arrives or the window expires.
 func (r *agentRun) awaitContinuation(ctx workflow.Context, reason, msg string) (bool, error) {
-	if reason == ReasonMonthlyCap || reason == ReasonLLMRunCap {
+	if reason == ReasonMonthlyCap || reason == ReasonLLMRunCap || reason == ReasonLoop {
 		return false, nil
 	}
 	if r.limitAtPolicyCeiling(reason) {

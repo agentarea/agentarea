@@ -27,6 +27,7 @@ func (r *agentRun) startAssignment(ctx workflow.Context) {
 	}
 	r.assignment = Assignment{Iteration: r.iteration, ToolCalls: r.toolCallsUsed, Tokens: r.tokensUsed, Cost: r.cost, LLMCost: r.llmCostUsed}
 	r.budgetWarningSent = false
+	r.loop = Loop{}
 }
 
 func (r *agentRun) turnsUsed() int      { return r.iteration - r.assignment.Iteration }
