@@ -76,3 +76,25 @@ func TestAContinuedSubtaskChargesItsParentOnlyThisAssignment(t *testing.T) {
 		t.Fatalf("result = %+v", res)
 	}
 }
+
+// A policy's LLM spend cap for a run is a governance control over the whole task: a
+// follow-up does not get a fresh one.
+func TestTheLLMRunCapCountsTheWholeTask(t *testing.T) {
+	f := newFakeRun()
+	f.llm[parentTask] = turns(
+		calls(search("a1")), calls(search("a2")), calls(complete("a3", "first answer")),
+		calls(search("b1")), calls(search("b2")), calls(complete("b3", "second answer")),
+	)
+	env := newEnv(t, f)
+	req := sessionRequest()
+	req.Policy.Execution.MaxModelTurns = intp(20)
+	req.Policy.Budget.SpendCaps = []api.SpendCap{{Amount: money.MustParse("0.045"), Category: "llm", Period: "run"}}
+	env.RegisterDelayedCallback(func() {
+		env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: map[string]any{"message": "and now the second"}})
+	}, 10*time.Minute)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	if res := result(t, env); res.Success || res.FailureReason != ReasonLLMRunCap {
+		t.Fatalf("result = %+v", res)
+	}
+}

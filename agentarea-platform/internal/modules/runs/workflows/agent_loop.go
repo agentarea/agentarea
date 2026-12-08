@@ -353,10 +353,10 @@ func (r *agentRun) llmRunCapMessage() string {
 			lowest = ptr(c.Amount)
 		}
 	}
-	if lowest == nil || r.llmSpent().Cmp(*lowest) < 0 {
+	if lowest == nil || r.llmCostUsed.Cmp(*lowest) < 0 {
 		return ""
 	}
-	return fmt.Sprintf("LLM spend cap of this run reached (%s/%s)", r.describe(r.llmSpent()), r.describe(*lowest))
+	return fmt.Sprintf("LLM spend cap of this run reached (%s/%s)", r.describe(r.llmCostUsed), r.describe(*lowest))
 }
 
 func (r *agentRun) agentRunSpend() money.Decimal {
