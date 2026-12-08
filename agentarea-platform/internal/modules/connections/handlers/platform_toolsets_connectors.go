@@ -92,7 +92,7 @@ func (t ConnectorToolsToolset) Searchable(ctx context.Context, c authn.Caller, c
 		tools := []api.ConnectorTool{}
 		for _, tool := range domain.ToolMaps(inst.Tools) {
 			hint := domain.ToolSafetyHint(tool)
-			if readOnly && hint != "read-only" {
+			if !domain.ModelVisible(tool) || (readOnly && hint != "read-only") {
 				continue
 			}
 			name, _ := tool["name"].(string)
@@ -223,7 +223,7 @@ func (t ConnectorToolsToolset) callInstance(ctx context.Context, c authn.Caller,
 	var toolNames []string
 	for _, spec := range domain.ToolMaps(inst.Tools) {
 		name, _ := spec["name"].(string)
-		if name == "" {
+		if name == "" || !domain.ModelVisible(spec) {
 			continue
 		}
 		if _, seen := byName[name]; !seen {

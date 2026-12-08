@@ -299,26 +299,6 @@ func uiMeta(tool map[string]any) map[string]any {
 	return ui
 }
 
-func visibility(tool map[string]any) map[string]bool {
-	ui := uiMeta(tool)
-	v, ok := ui["visibility"]
-	if ui == nil || !ok {
-		return map[string]bool{"model": true, "app": true}
-	}
-	out := map[string]bool{}
-	switch t := v.(type) {
-	case string:
-		out[t] = true
-	case []any:
-		for _, x := range t {
-			if s, ok := x.(string); ok {
-				out[s] = true
-			}
-		}
-	}
-	return out
-}
-
 func uiResourceURI(tool map[string]any) string {
 	if u, ok := uiMeta(tool)["resourceUri"].(string); ok && strings.HasPrefix(u, uiScheme) {
 		return u
@@ -337,7 +317,7 @@ func toolName(tool map[string]any) string { n, _ := tool["name"].(string); retur
 func (b *clientBackend) noteApp(m *member) {
 	m.appOnly, m.carriesApp = map[string]bool{}, false
 	for _, t := range m.tools {
-		if visibility(t)["model"] && uiResourceURI(t) != "" && m.serves(toolName(t)) {
+		if domain.ToolVisibility(t)["model"] && uiResourceURI(t) != "" && m.serves(toolName(t)) {
 			m.carriesApp = true
 			break
 		}
@@ -346,7 +326,7 @@ func (b *clientBackend) noteApp(m *member) {
 		return
 	}
 	for _, t := range m.tools {
-		v := visibility(t)
+		v := domain.ToolVisibility(t)
 		if !v["model"] && v["app"] {
 			m.appOnly[toolName(t)] = true
 		}
@@ -357,7 +337,7 @@ func (b *clientBackend) appView(ctx context.Context, m *member) []map[string]any
 	var out []map[string]any
 	for _, t := range b.discover(ctx, m) {
 		n := toolName(t)
-		if (visibility(t)["model"] && m.serves(n)) || m.appOnly[n] {
+		if (domain.ToolVisibility(t)["model"] && m.serves(n)) || m.appOnly[n] {
 			out = append(out, t)
 		}
 	}

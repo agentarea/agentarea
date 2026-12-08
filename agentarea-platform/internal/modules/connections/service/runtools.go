@@ -377,7 +377,7 @@ func (s *Service) mcpTools(ctx context.Context, ws scope.Workspace, r *runTools,
 			continue
 		}
 		raw := toolName(t)
-		if raw == "" || !visibility(t)["model"] {
+		if raw == "" || !domain.ModelVisible(t) {
 			continue
 		}
 		if c.Settings.AllowedTools != nil && !slices.Contains(c.Settings.AllowedTools, raw) {
