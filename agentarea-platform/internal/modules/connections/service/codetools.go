@@ -73,8 +73,9 @@ func sandboxToolsets() []CodeToolset {
 				Parameters: obj(map[string]any{
 					"command": str("The bash command to run. It starts in the task's working directory; use paths relative to it, " +
 						"such as report.md. Files at its top level and under outputs/ go out with your answer; files in other folders " +
-						"stay with the task only, so keep downloads and intermediate files in one. A file written outside it, such as " +
-						"~ or /tmp, does not reach the task. " +
+						"stay with the task only, so keep downloads and intermediate files in one. The sandbox may be recreated between messages " +
+						"and only the working directory is kept: a file written outside it, such as in ~ or /tmp, does not reach the task " +
+						"and is gone by the next message. " +
 						"Chain steps with && or put them in a script."),
 					"timeout_seconds": map[string]any{"type": []any{"integer", "null"}, "default": nil,
 						"description": "Seconds the command may run before it is stopped. Omit for the default; asking for more " +
