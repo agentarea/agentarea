@@ -85,7 +85,7 @@ export function createServer(app: AppStore, appDir: string): McpServer {
         "map, problems, requirements, a traceability matrix and the RAID log.",
       inputSchema: z.object({ tab: tabArg }),
       annotations: { readOnlyHint: true },
-      _meta: { ui: { resourceUri: HEALTH_URI } },
+      _meta: { ui: { resourceUri: HEALTH_URI }, "ai.agentarea/standalone": true },
     },
     async ({ tab }) => read((stored) => boardResult(snapshotOf(stored, tab ?? null))),
   );

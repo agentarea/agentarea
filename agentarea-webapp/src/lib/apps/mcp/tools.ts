@@ -27,6 +27,14 @@ export type McpAppInstance = {
  */
 export type McpAppCaller = "host" | "app" | "link";
 
+/**
+ * The `_meta` key a server sets on a tool that opens its app on its own,
+ * outside a conversation: the app is then listed under Apps and in the
+ * folders it is shared into. MCP Apps opens a UI only from a tool call; this
+ * names the call the host makes for it.
+ */
+export const STANDALONE_META_KEY = "ai.agentarea/standalone";
+
 /** A model-visible tool that renders an MCP App. */
 export type McpAppEntry = {
   instanceId: string;
@@ -36,6 +44,8 @@ export type McpAppEntry = {
   description: string;
   resourceUri: string;
   requiresInput: boolean;
+  /** Marked with STANDALONE_META_KEY and callable without arguments. */
+  standalone: boolean;
 };
 
 export type McpAppUiResource = {
@@ -111,6 +121,7 @@ export function mcpAppEntries(
       const resourceUri = entryResourceUri(tool);
       if (!resourceUri) return [];
       const required = tool.inputSchema?.required;
+      const requiresInput = Array.isArray(required) && required.length > 0;
       return [
         {
           instanceId: instance.id,
@@ -119,7 +130,9 @@ export function mcpAppEntries(
           title: tool.title,
           description: tool.description ?? "",
           resourceUri,
-          requiresInput: Array.isArray(required) && required.length > 0,
+          requiresInput,
+          standalone:
+            tool._meta?.[STANDALONE_META_KEY] === true && !requiresInput,
         },
       ];
     });

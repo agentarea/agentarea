@@ -54,7 +54,7 @@ export function createServer(store: OutreachStore, appDir: string): McpServer {
       }),
       outputSchema: snapshotSchema,
       annotations: { readOnlyHint: true },
-      _meta: { ui: { resourceUri: DASHBOARD_URI } },
+      _meta: { ui: { resourceUri: DASHBOARD_URI }, "ai.agentarea/standalone": true },
     },
     async ({ campaign }) => {
       const snapshot = buildSnapshot(store.data, campaign ?? null, 30);

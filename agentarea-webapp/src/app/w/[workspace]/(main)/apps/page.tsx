@@ -87,7 +87,7 @@ async function AppsList({
   const result = await instancesPromise;
   if ("exception" in result) throw result.exception;
   const instances = requireApiData(result.apiResult, "MCP connections");
-  const apps = mcpAppEntries(instances).filter((app) => !app.requiresInput);
+  const apps = mcpAppEntries(instances).filter((app) => app.standalone);
   const instanceById = new Map(instances.map((i) => [i.id, i]));
   const specIds = [
     ...new Set(

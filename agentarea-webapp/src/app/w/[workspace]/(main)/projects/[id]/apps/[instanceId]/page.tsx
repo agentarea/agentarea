@@ -42,7 +42,7 @@ export default async function FolderAppPage({ params, searchParams }: Props) {
   const entries = mcpAppEntries([app]);
   const entry = tool
     ? entries.find((candidate) => candidate.toolName === tool)
-    : (entries.find((candidate) => !candidate.requiresInput) ?? entries[0]);
+    : entries.find((candidate) => candidate.standalone);
   if (tool && !entry) notFound();
   if (!entry) {
     return (

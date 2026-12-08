@@ -146,7 +146,7 @@ export function createServer(
       }),
       outputSchema: boardSnapshotSchema,
       annotations: { readOnlyHint: true },
-      _meta: { ui: { resourceUri: BOARD_URI } },
+      _meta: { ui: { resourceUri: BOARD_URI }, "ai.agentarea/standalone": true },
     },
     async ({ project, assignee }) =>
       read((store) => {

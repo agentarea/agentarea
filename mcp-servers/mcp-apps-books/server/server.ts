@@ -194,7 +194,7 @@ export function createServer(app: AppStore, appDir: string, current: BooksStore)
       inputSchema: z.object(periodFields),
       outputSchema: overviewSchema,
       annotations: READ,
-      _meta: { ui: { resourceUri: OVERVIEW_URI } },
+      _meta: { ui: { resourceUri: OVERVIEW_URI }, "ai.agentarea/standalone": true },
     },
     async ({ period, date, from, to }) =>
       read((store) => {
@@ -218,7 +218,7 @@ export function createServer(app: AppStore, appDir: string, current: BooksStore)
       }),
       outputSchema: ledgerSchema,
       annotations: READ,
-      _meta: { ui: { resourceUri: LEDGER_URI } },
+      _meta: { ui: { resourceUri: LEDGER_URI }, "ai.agentarea/standalone": true },
     },
     async (input) =>
       read((store) => {

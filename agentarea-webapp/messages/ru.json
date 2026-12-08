@@ -66,6 +66,8 @@
     "openFiles": "Открытые файлы",
     "closeTab": "Закрыть {name}",
     "download": "Скачать",
+    "showSource": "Показать код",
+    "pageFailed": "Не удалось показать страницу",
     "closePreview": "Закрыть",
     "copyContents": "Скопировать содержимое",
     "copied": "Скопировано",

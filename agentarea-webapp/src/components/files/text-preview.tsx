@@ -19,6 +19,7 @@ const CODE_LANGS: Record<string, string> = {
   go: "go",
   rs: "rust",
   html: "html",
+  htm: "html",
   css: "css",
   sh: "bash",
   toml: "toml",

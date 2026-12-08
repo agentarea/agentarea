@@ -88,8 +88,34 @@ describe("mcpAppEntries", () => {
         description: "Opens the chart",
         resourceUri: "ui://charts/app.html",
         requiresInput: false,
+        standalone: false,
       },
     ]);
+  });
+
+  it("opens standalone only a tool its server marks and that needs no arguments", () => {
+    const marked = {
+      ...entryTool,
+      _meta: { ...entryTool._meta, "ai.agentarea/standalone": true },
+    };
+    const entries = mcpAppEntries([
+      instance([
+        marked,
+        {
+          ...marked,
+          name: "show-region",
+          inputSchema: { ...schema, required: ["region"] },
+        },
+        { ...entryTool, name: "show-other" },
+      ]),
+    ]);
+    expect(entries.map((entry) => [entry.toolName, entry.standalone])).toEqual(
+      [
+        ["show-chart", true],
+        ["show-region", false],
+        ["show-other", false],
+      ]
+    );
   });
 
   it("skips bundles and connections that are not verified", () => {
