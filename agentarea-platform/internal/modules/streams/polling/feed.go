@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
+	"sort"
 	"strings"
+	"time"
 
 	"golang.org/x/net/html/charset"
 )
@@ -40,8 +42,14 @@ func (t *FeedTransport) Fetch(ctx context.Context, f Fetch) (Result, error) {
 	return NewFeedItems(items, f.Values.Cursor)
 }
 
-// NewFeedItems compares a document's items with the cursor of the last one.
+// NewFeedItems compares a document's items with the cursor of the last one. Only the newest
+// maxFeedCursorIDs items are compared, the ones the cursor can hold: an older item of a long feed
+// is never new, it only fell out of the cursor.
 func NewFeedItems(items []map[string]any, cursor string) (Result, error) {
+	items = newestFirst(items)
+	if len(items) > maxFeedCursorIDs {
+		items = items[:maxFeedCursorIDs]
+	}
 	ids := make([]string, 0, len(items))
 	for _, item := range items {
 		ids = append(ids, item["id"].(string))
@@ -77,10 +85,46 @@ func NewFeedItems(items []map[string]any, cursor string) (Result, error) {
 	return result, nil
 }
 
-func feedCursor(ids []string) (string, error) {
-	if len(ids) > maxFeedCursorIDs {
-		ids = ids[:maxFeedCursorIDs]
+// feedDateLayouts are the date forms RSS (RFC 822) and Atom (RFC 3339) feeds write.
+var feedDateLayouts = []string{time.RFC1123Z, time.RFC1123, time.RFC3339, time.RFC822Z, time.RFC822,
+	"Mon, 2 Jan 2006 15:04:05 -0700", "Mon, 2 Jan 2006 15:04:05 MST", "2006-01-02T15:04:05", "2006-01-02"}
+
+func feedDate(item map[string]any) (time.Time, bool) {
+	for _, key := range []string{"published", "updated"} {
+		s, _ := item[key].(string)
+		for _, layout := range feedDateLayouts {
+			if t, err := time.Parse(layout, s); err == nil {
+				return t, true
+			}
+		}
 	}
+	return time.Time{}, false
+}
+
+// newestFirst orders a document's items by date when every item has one, since a feed may list
+// them oldest first; otherwise it keeps document order, which feeds write newest first.
+func newestFirst(items []map[string]any) []map[string]any {
+	dates := make([]time.Time, len(items))
+	for i, item := range items {
+		t, ok := feedDate(item)
+		if !ok {
+			return items
+		}
+		dates[i] = t
+	}
+	order := make([]int, len(items))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return dates[order[a]].After(dates[order[b]]) })
+	out := make([]map[string]any, len(items))
+	for i, j := range order {
+		out[i] = items[j]
+	}
+	return out
+}
+
+func feedCursor(ids []string) (string, error) {
 	encoded, err := json.Marshal(ids)
 	if err != nil {
 		return "", fmt.Errorf("feed cursor: %w", err)

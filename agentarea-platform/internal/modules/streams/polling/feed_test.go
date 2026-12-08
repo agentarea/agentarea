@@ -2,9 +2,12 @@ package polling
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
+	"time"
 )
 
 const rss = `<?xml version="1.0"?>
@@ -104,5 +107,34 @@ func TestFeedTransportFetches(t *testing.T) {
 	}
 	if len(res.Items) != 1 {
 		t.Fatalf("items = %v", res.Items)
+	}
+}
+
+// longFeed is n dated items, n newest; newestFirst lists them as most feeds do.
+func longFeed(n int, newestFirst bool) []map[string]any {
+	items := make([]map[string]any, 0, n)
+	for i := 1; i <= n; i++ {
+		at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).Add(time.Duration(i) * time.Hour).Format(time.RFC1123Z)
+		items = append(items, feedItem(fmt.Sprintf("n%d", i), "t", "", at, "", "", "", ""))
+	}
+	if newestFirst {
+		slices.Reverse(items)
+	}
+	return items
+}
+
+func TestAFeedLongerThanItsCursorDoesNotReplayItsOldestItems(t *testing.T) {
+	for _, newestFirst := range []bool{true, false} {
+		first, err := NewFeedItems(longFeed(maxFeedCursorIDs+100, newestFirst), "")
+		if err != nil || len(first.Items) != 0 {
+			t.Fatalf("first poll = %+v %v", first, err)
+		}
+		next, err := NewFeedItems(longFeed(maxFeedCursorIDs+101, newestFirst), first.Cursor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(next.Items) != 1 || next.Items[0].(map[string]any)["id"] != fmt.Sprintf("n%d", maxFeedCursorIDs+101) || next.Gap != "" {
+			t.Fatalf("newest first %v: %d items, first %v, gap %q", newestFirst, len(next.Items), next.Items[0], next.Gap)
+		}
 	}
 }
