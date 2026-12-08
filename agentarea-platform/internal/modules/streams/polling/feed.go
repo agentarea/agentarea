@@ -85,14 +85,13 @@ func NewFeedItems(items []map[string]any, cursor string) (Result, error) {
 	return result, nil
 }
 
-// feedDateLayouts are the date forms RSS (RFC 822) and Atom (RFC 3339) feeds write.
-var feedDateLayouts = []string{time.RFC1123Z, time.RFC1123, time.RFC3339, time.RFC822Z, time.RFC822,
-	"Mon, 2 Jan 2006 15:04:05 -0700", "Mon, 2 Jan 2006 15:04:05 MST", "2006-01-02T15:04:05", "2006-01-02"}
-
+// feedDate reads an item's date in the forms RSS (RFC 822) and Atom (RFC 3339) feeds write.
 func feedDate(item map[string]any) (time.Time, bool) {
+	layouts := []string{time.RFC1123Z, time.RFC1123, time.RFC3339, time.RFC822Z, time.RFC822,
+		"Mon, 2 Jan 2006 15:04:05 -0700", "Mon, 2 Jan 2006 15:04:05 MST", "2006-01-02T15:04:05", "2006-01-02"}
 	for _, key := range []string{"published", "updated"} {
 		s, _ := item[key].(string)
-		for _, layout := range feedDateLayouts {
+		for _, layout := range layouts {
 			if t, err := time.Parse(layout, s); err == nil {
 				return t, true
 			}
