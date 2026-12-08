@@ -116,7 +116,8 @@ func (m Model) streamResponses(ctx context.Context, r Request, yield func(Delta)
 			payload["tools"] = responsesTools(r.Tools)
 		}
 		payload["tool_choice"] = "auto"
-		payload["parallel_tool_calls"] = true
+		// The Lite endpoint refuses parallel calls (HTTP 400).
+		payload["parallel_tool_calls"] = !m.ResponsesLite
 	}
 	payload["input"] = input
 	if r.ResponseSchema != nil {
