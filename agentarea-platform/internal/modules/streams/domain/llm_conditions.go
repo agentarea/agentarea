@@ -26,6 +26,10 @@ type LLMQuestion struct {
 	// Context is the condition's context_fields read from the event; nil when it names none.
 	Context  map[string]any
 	Examples []any
+	// Questions and Pass are the condition's own questions and the rule over their answers; nil
+	// for a condition that only asks whether it is met.
+	Questions map[string]any
+	Pass      map[string]any
 }
 
 // LLMJudge answers an LLM condition with the model it names. Its errors that are not
@@ -93,6 +97,10 @@ func ConditionDecision(q LLMQuestion, trigger map[string]any) (map[string]any, m
 	}
 	if len(q.Examples) > 0 {
 		state["examples"] = q.Examples
+	}
+	if q.Questions != nil {
+		state["condition"] = q.Description
+		return state, q.Questions
 	}
 	questions := map[string]any{ConditionQuestion: map[string]any{
 		"type":         "choice",

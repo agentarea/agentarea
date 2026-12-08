@@ -362,6 +362,19 @@ func buildTaskParameters(t domain.Trigger, triggerData map[string]any, firedBy s
 	return p
 }
 
+// answersNote tells the task what the trigger's decision model answered about the event.
+func answersNote(answers map[string]map[string]any) (string, error) {
+	data := make(map[string]any, len(answers))
+	for k, a := range answers {
+		data[k] = a
+	}
+	text, err := eventDataJSON(data)
+	if err != nil {
+		return "", err
+	}
+	return "The trigger's decision model answered its questions about this event (" + domain.ConditionAnswersParameter + "):\n```json\n" + text + "\n```", nil
+}
+
 // naiveISO is datetime.utcnow().isoformat(): no offset, microseconds when not zero.
 func naiveISO(t time.Time) string {
 	s := events.PyISO(t.UTC())

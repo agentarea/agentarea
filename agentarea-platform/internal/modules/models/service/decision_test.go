@@ -49,3 +49,14 @@ func TestAByokDecisionCostsWhatTheUpstreamProviderChargedElseTheSpec(t *testing.
 		t.Fatalf("priced %+v %v", priced, err)
 	}
 }
+
+func TestANoulQuestionIsAskedWithoutCriteriaAndAnsweredByAProbability(t *testing.T) {
+	questions := map[string]any{"viral": map[string]any{"type": "noul", "instructions": "Will this post spread?"}}
+	if err := validateQuestions(questions); err != nil {
+		t.Fatal(err)
+	}
+	reply, err := decisionReply(api.ResolvedModel{}, questions, []byte(`{"answers": {"viral": {"type": "noul", "noul": 0.72}}, "usage": {"input_tokens": 1, "output_tokens": 1}}`))
+	if err != nil || reply.Answers["viral"]["noul"] == nil {
+		t.Fatalf("noul reply %+v %v", reply, err)
+	}
+}

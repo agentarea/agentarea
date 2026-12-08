@@ -113,6 +113,17 @@ the deterministic path. The point is filtering noise without writing a parser
 per provider. The cost is a model call per candidate event, which the
 [Limits](#limits) section revisits.
 
+**A decision model can be asked more than "is it met".** An `llm` condition
+judged by a decision model may carry its own `questions`, each a `choice`
+(options in `criteria`), a `noul` (the probability of yes) or a `score` (levels
+in `criteria`, lowest first). Its `pass` is a rule over the answers, written as
+a `rule` condition whose fields name a question and its answer
+(`icp_fit.score`, `format.choice`). One call answers every question. The
+answers are written into the reaction's reason, including for events that did
+not pass. The task the trigger starts receives them in its message and as the
+`condition_answers` parameter, so the agent reads what was scored instead of
+judging the event again. A chat model cannot take questions.
+
 **A messenger decides who may write, and whose run it is.** A catalog entry
 with an `admission` block (Telegram's, Slack's) reads the sender of every event
 and lets the source choose who gets through:
