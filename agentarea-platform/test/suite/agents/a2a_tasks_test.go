@@ -170,7 +170,8 @@ func TestA2ASendMessageStartsARunGetTaskReadsIt(t *testing.T) {
 		t.Fatalf("artifact %q in %v", answerOf(done), done)
 	}
 	md, _ := done["metadata"].(map[string]any)
-	if md["source"] != "a2a" || md["created_via"] != "a2a_protocol" {
+	// Only public keys reach an A2A caller (#1090); created_via is the workspace's.
+	if md["source"] != "a2a" || md["created_via"] != nil {
 		t.Fatalf("task metadata %v", md)
 	}
 	listed := rpcResult(t, w.Owner, agent, map[string]any{"jsonrpc": "2.0", "id": "l", "method": "ListTasks", "params": map[string]any{"pageSize": 10}})
@@ -323,6 +324,8 @@ func TestA2APersonalKeyNeedsInvokeOnTheAgent(t *testing.T) {
 	for _, c := range []*h.Client{w.Member, personal} {
 		a2aRPC(t, c, agent, "1.0", sendBody(10, "SendMessage", "Start without invoke", nil)).Expect(http.StatusForbidden)
 	}
+	// Nor can the member hand the agent to a key: a key bound to it runs it.
+	w.Member.Post(t, w.Path("/api-keys/"), map[string]any{"name": "agent's", "agent_id": agent}).Expect(http.StatusForbidden)
 	if runs := w.Owner.Get(t, w.Path("/tasks/")).Expect(http.StatusOK).Array(); len(runs) != 0 {
 		t.Fatalf("a member without invoke started %d runs", len(runs))
 	}
