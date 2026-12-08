@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,6 +109,16 @@ func (f *fakeStore) InsertWorkspace(_ context.Context, _ db.Querier, w domain.Wo
 func (f *fakeStore) InvitationByTokenHash(_ context.Context, _ db.Querier, h string) (domain.Invitation, bool, error) {
 	inv, ok := f.invitations[h]
 	return inv, ok, nil
+}
+
+func (f *fakeStore) PendingInvitationsAddressedTo(_ context.Context, _ db.Querier, email string) ([]domain.Invitation, error) {
+	var out []domain.Invitation
+	for _, inv := range f.invitations {
+		if inv.Status == domain.StatusPending && inv.Email != nil && strings.EqualFold(*inv.Email, email) {
+			out = append(out, inv)
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeStore) MarkAccepted(_ context.Context, _ db.Querier, id uuid.UUID, userID string, at, _ time.Time) error {

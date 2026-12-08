@@ -310,6 +310,61 @@ func (q *Queries) PendingAddressedInvitations(ctx context.Context, workspaceID s
 	return items, nil
 }
 
+const pendingInvitationsAddressedTo = `-- name: PendingInvitationsAddressedTo :many
+SELECT id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at, grants, whole_workspace
+FROM workspace_invitations
+WHERE status = 'pending' AND email IS NOT NULL AND lower(email) = lower($1::text)
+ORDER BY created_at
+`
+
+type PendingInvitationsAddressedToRow struct {
+	ID                  uuid.UUID
+	CreatedAt           pgtype.Timestamp
+	WorkspaceID         string
+	Email               pgtype.Text
+	InvitedBy           string
+	Status              string
+	ExpiresAt           pgtype.Timestamp
+	AcceptedAt          pgtype.Timestamp
+	AcceptedByUserID    pgtype.Text
+	MembershipGrantedAt pgtype.Timestamp
+	Grants              []byte
+	WholeWorkspace      bool
+}
+
+func (q *Queries) PendingInvitationsAddressedTo(ctx context.Context, email string) ([]PendingInvitationsAddressedToRow, error) {
+	rows, err := q.db.Query(ctx, pendingInvitationsAddressedTo, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PendingInvitationsAddressedToRow
+	for rows.Next() {
+		var i PendingInvitationsAddressedToRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.WorkspaceID,
+			&i.Email,
+			&i.InvitedBy,
+			&i.Status,
+			&i.ExpiresAt,
+			&i.AcceptedAt,
+			&i.AcceptedByUserID,
+			&i.MembershipGrantedAt,
+			&i.Grants,
+			&i.WholeWorkspace,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pendingInvitationsWithGrants = `-- name: PendingInvitationsWithGrants :many
 SELECT id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at, grants, whole_workspace
 FROM workspace_invitations

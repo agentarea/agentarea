@@ -123,6 +123,24 @@ func (Store) InvitationByTokenHash(ctx context.Context, q db.Querier, tokenHash 
 	return inv, err == nil, err
 }
 
+// PendingInvitationsAddressedTo are the pending invitations of any workspace
+// addressed to email, its case aside.
+func (Store) PendingInvitationsAddressedTo(ctx context.Context, q db.Querier, email string) ([]domain.Invitation, error) {
+	rows, err := New(q).PendingInvitationsAddressedTo(ctx, email)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Invitation, 0, len(rows))
+	for _, r := range rows {
+		inv, err := invitation(r.ID, r.CreatedAt, r.WorkspaceID, r.Email, r.InvitedBy, r.Status, r.ExpiresAt, r.AcceptedAt, r.AcceptedByUserID, r.MembershipGrantedAt, r.Grants, r.WholeWorkspace)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, inv)
+	}
+	return out, nil
+}
+
 // MarkAccepted stamps the invitation accepted by userID.
 func (Store) MarkAccepted(ctx context.Context, q db.Querier, id uuid.UUID, userID string, acceptedAt, now time.Time) error {
 	return New(q).MarkInvitationAccepted(ctx, MarkInvitationAcceptedParams{

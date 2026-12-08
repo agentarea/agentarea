@@ -103,12 +103,22 @@ func (k *Kratos) Lookup(ctx context.Context, userID string) (*domain.Identity, e
 		return nil, fmt.Errorf("%w: Kratos answered HTTP %d for user %s", ErrDirectoryUnavailable, resp.StatusCode, userID)
 	}
 	var body struct {
-		Traits map[string]any `json:"traits"`
+		Traits    map[string]any `json:"traits"`
+		Addresses []struct {
+			Value    string `json:"value"`
+			Via      string `json:"via"`
+			Verified bool   `json:"verified"`
+		} `json:"verifiable_addresses"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return nil, fmt.Errorf("%w: Kratos answered non-JSON for user %s", ErrDirectoryUnavailable, userID)
 	}
 	rec := RecordFromTraits(userID, body.Traits)
+	for _, a := range body.Addresses {
+		if a.Via == "email" && a.Verified {
+			rec.VerifiedEmails = append(rec.VerifiedEmails, a.Value)
+		}
+	}
 	return &rec, nil
 }
 

@@ -51,3 +51,9 @@ SELECT id, created_at, workspace_id, email, invited_by, status, expires_at, acce
 FROM workspace_invitations
 WHERE workspace_id = @workspace_id AND status = 'pending' AND grants <> '[]'::jsonb
 ORDER BY created_at DESC;
+
+-- name: PendingInvitationsAddressedTo :many
+SELECT id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at, grants, whole_workspace
+FROM workspace_invitations
+WHERE status = 'pending' AND email IS NOT NULL AND lower(email) = lower(@email::text)
+ORDER BY created_at;

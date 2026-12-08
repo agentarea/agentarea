@@ -29,6 +29,7 @@ type Store interface {
 	SetInvitationGrants(ctx context.Context, s db.Session, id uuid.UUID, grants []domain.InvitationGrant, now time.Time) error
 	PendingInvitationsSharing(ctx context.Context, s db.Session) ([]domain.Invitation, error)
 	InvitationByTokenHash(ctx context.Context, q db.Querier, tokenHash string) (domain.Invitation, bool, error)
+	PendingInvitationsAddressedTo(ctx context.Context, q db.Querier, email string) ([]domain.Invitation, error)
 	MarkAccepted(ctx context.Context, q db.Querier, id uuid.UUID, userID string, acceptedAt, now time.Time) error
 	AddForInvitation(ctx context.Context, q db.Querier, invitationID uuid.UUID, workspaceID, userID string, grantedAt, now time.Time) (bool, error)
 	MembershipExists(ctx context.Context, q db.Querier, workspaceID, userID string) (bool, error)
