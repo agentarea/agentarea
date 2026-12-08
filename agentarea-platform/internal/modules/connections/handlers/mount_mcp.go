@@ -35,7 +35,13 @@ func mountMCP(g group) {
 
 	mcpHandle(g.r, mcpserve.MountPinned, pinned.Handler(mcpserve.MountPinned))
 	if g.ports.LinkWorkspace != nil {
-		mcpHandle(g.r, mcpserver.MountFolderLink, pinned.LinkHandler(g.ports.LinkWorkspace))
+		mcpHandle(g.r, mcpserver.MountFolderLink, pinned.LinkHandler(g.ports.LinkWorkspace, func(ctx context.Context) (mcpserver.Apps, error) {
+			c, ok := authn.CallerFrom(ctx)
+			if !ok {
+				return nil, authn.ErrNoPrincipal
+			}
+			return svc.FolderApps(ctx, c)
+		}))
 	}
 	if svc.ClientEndpointReady() {
 		clients := mcpClientEndpoint(g, pinned)

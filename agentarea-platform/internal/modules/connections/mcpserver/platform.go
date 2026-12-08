@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -117,10 +118,36 @@ func (p *Platform) Handler(mount string) http.Handler {
 // workspace the link names.
 const MountFolderLink = "/mcp/s/{link}"
 
+// Apps are the MCP apps a caller reaches, served at a folder link's address
+// as tools of their own, which open the app's view in the chat.
+type Apps interface {
+	ResourceBackend
+	Tools(ctx context.Context) ([]Tool, error)
+	// Call runs name; false when no app serves it.
+	Call(ctx context.Context, name string, args json.RawMessage) (any, bool, error)
+}
+
 // LinkHandler serves a pinned server at MountFolderLink: workspace resolves
 // the link's token to the workspace it pins; an unknown token is not found.
-func (p *Platform) LinkHandler(workspace func(ctx context.Context, token string) (string, error)) http.Handler {
-	endpoint := &Endpoint{Info: p.info, Log: p.log, Backend: p.backend, Events: p.eventsHandler()}
+// apps are the caller's apps, listed after the platform's tools.
+func (p *Platform) LinkHandler(workspace func(ctx context.Context, token string) (string, error), apps func(ctx context.Context) (Apps, error)) http.Handler {
+	info := p.info
+	info.Extensions = maps.Clone(info.Extensions)
+	if info.Extensions == nil {
+		info.Extensions = map[string]map[string]any{}
+	}
+	info.Extensions[AppsExtension] = map[string]any{}
+	endpoint := &Endpoint{Info: info, Log: p.log, Events: p.eventsHandler(), Backend: func(r *http.Request) (Backend, error) {
+		b, err := p.backend(r)
+		if err != nil {
+			return nil, err
+		}
+		a, err := apps(r.Context())
+		if err != nil {
+			return nil, err
+		}
+		return &linkBackend{platformBackend: b.(*platformBackend), apps: a}, nil
+	}}
 	type pinnedTo struct{}
 	authed := p.auth.Wrap(endpoint, func(r *http.Request) Mount {
 		ws, _ := r.Context().Value(pinnedTo{}).(string)
@@ -145,6 +172,40 @@ func (p *Platform) LinkHandler(workspace func(ctx context.Context, token string)
 		ctx := context.WithValue(context.WithValue(r.Context(), selectionKey{}, sel), pinnedTo{}, ws)
 		authed.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// linkBackend is the platform's tools and the caller's apps.
+type linkBackend struct {
+	*platformBackend
+	apps Apps
+}
+
+func (b *linkBackend) ListTools(ctx context.Context) ([]Tool, error) {
+	tools, err := b.platformBackend.ListTools(ctx)
+	if err != nil {
+		return nil, err
+	}
+	apps, err := b.apps.Tools(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return append(tools, apps...), nil
+}
+
+func (b *linkBackend) CallTool(ctx context.Context, name string, args json.RawMessage) (any, error) {
+	res, ok, err := b.apps.Call(ctx, name, args)
+	if ok || err != nil {
+		return res, err
+	}
+	return b.platformBackend.CallTool(ctx, name, args)
+}
+
+func (b *linkBackend) ListResources(ctx context.Context) ([]json.RawMessage, error) {
+	return b.apps.ListResources(ctx)
+}
+
+func (b *linkBackend) ReadResource(ctx context.Context, uri string) (json.RawMessage, bool, error) {
+	return b.apps.ReadResource(ctx, uri)
 }
 
 func (p *Platform) pinned(mount string) bool { return strings.Contains(mount, "{workspace}") }
