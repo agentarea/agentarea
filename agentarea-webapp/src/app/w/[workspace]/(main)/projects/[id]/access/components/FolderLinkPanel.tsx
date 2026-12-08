@@ -85,7 +85,7 @@ export default function FolderLinkPanel({
           <>
             <CopyableText text={link.mcp_url} />
             <div className="flex flex-wrap items-end gap-3">
-              <label className="space-y-1">
+              <label className="flex flex-col gap-1">
                 <span className="text-xs text-muted-foreground">
                   {t("files")}
                 </span>
@@ -112,7 +112,7 @@ export default function FolderLinkPanel({
                   </SelectContent>
                 </Select>
               </label>
-              <label className="space-y-1">
+              <label className="flex flex-col gap-1">
                 <span className="text-xs text-muted-foreground">
                   {t("apps")}
                 </span>
@@ -144,7 +144,7 @@ export default function FolderLinkPanel({
                   </SelectContent>
                 </Select>
               </label>
-              <label className="space-y-1">
+              <label className="flex flex-col gap-1">
                 <span className="text-xs text-muted-foreground">
                   {t("domain")}
                 </span>
