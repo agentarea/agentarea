@@ -40,10 +40,10 @@ func (r A2ARuns) Start(ctx context.Context, in agentsapi.A2AStart) (string, erro
 	if !r.s.CreateMounted() {
 		return "", errors.New("starting a run needs the run policies and the launcher, which this process was not given")
 	}
-	if c.BoundAgentID != in.AgentID {
-		if err := r.s.RequireExecute(ctx, in.AgentID); err != nil {
-			return "", err
-		}
+	// An agent's key is no grant of its own: the key's issuer must be allowed
+	// to run the agent on every call.
+	if err := r.s.RequireExecute(ctx, in.AgentID); err != nil {
+		return "", err
 	}
 	id := uuid.NewString()
 	sp := runSpec{

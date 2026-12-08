@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
@@ -48,6 +49,8 @@ func MapError(err error) (*httpx.Error, bool) {
 		return httpx.HTTPError(refusal.Status, refusal.Detail), true
 	case errors.As(err, &own):
 		return httpx.NewError(http.StatusServiceUnavailable, "resource_ownership_unavailable", own.Error()), true
+	case errors.Is(err, authz.ErrDenied):
+		return httpx.HTTPError(http.StatusForbidden, "Permission denied"), true
 	case errors.Is(err, domain.ErrAgentNotFound):
 		return httpx.HTTPError(http.StatusNotFound, "Agent not found"), true
 	case errors.Is(err, domain.ErrAPIKeyCreateFailed):

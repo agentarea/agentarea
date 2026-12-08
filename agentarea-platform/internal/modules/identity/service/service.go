@@ -280,7 +280,8 @@ type CreatedAPIKey struct {
 }
 
 // CreateAPIKey is create_api_key after the scope check: a bound agent must
-// be one of the workspace's.
+// be one of the workspace's, and the caller must be allowed to run it, since
+// the key runs it.
 func (s *Service) CreateAPIKey(ctx context.Context, c authn.Caller, name string, expiresInDays *int, agentID *string) (CreatedAPIKey, error) {
 	var agent *uuid.UUID
 	if agentID != nil {
@@ -290,6 +291,12 @@ func (s *Service) CreateAPIKey(ctx context.Context, c authn.Caller, name string,
 		}
 		if !ok {
 			return CreatedAPIKey{}, domain.ErrAgentNotFound
+		}
+		if s.d.Reader == nil {
+			return CreatedAPIKey{}, fmt.Errorf("%w: no graph reader to check invoke on the agent", domain.ErrMembershipGraphDown)
+		}
+		if err := authz.NewPermissions(s.d.Reader, s.log).Require(ctx, c, "execute", "agent", *agentID); err != nil {
+			return CreatedAPIKey{}, err
 		}
 		u := uuid.MustParse(*agentID)
 		agent = &u

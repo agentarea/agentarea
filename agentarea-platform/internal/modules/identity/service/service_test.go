@@ -176,6 +176,7 @@ type graph struct {
 	readFail        error
 	allowed         bool
 	checkFail       error
+	checks          []string
 }
 
 func (g *graph) Write(_ context.Context, w, d []authz.Tuple) error {
@@ -362,7 +363,8 @@ func TestCreateInvitation(t *testing.T) {
 
 func TestCreateAPIKey(t *testing.T) {
 	agent := uuid.NewString()
-	svc, st, _ := setup(agent)
+	svc, st, g := setup(agent)
+	g.allowed = true
 	ws, _ := scope.NewWorkspace(uuid.NewString(), "acme")
 	c := authn.Caller{Principal: authn.Principal{UserID: "owner"}, Workspace: ws}
 	if _, err := svc.CreateAPIKey(context.Background(), c, "k", nil, ptr(uuid.NewString())); !errors.Is(err, domain.ErrAgentNotFound) {
@@ -376,5 +378,37 @@ func TestCreateAPIKey(t *testing.T) {
 	if k.Token[:12] != k.TokenPrefix || st.keys[0].AgentID.String() != agent || st.keys[0].CreatedBy != "owner" ||
 		!k.ExpiresAt.Equal(now().AddDate(0, 0, 30)) {
 		t.Fatalf("key %+v stored %+v", k, st.keys[0])
+	}
+	if want := []string{"User:owner can_invoke resource:" + agent}; !slices.Equal(g.checks, want) {
+		t.Fatalf("checks %v, want %v", g.checks, want)
+	}
+}
+
+// A key bound to an agent runs it, so issuing one needs the right to run it:
+// a member without invoker on the agent cannot hand that right to a key.
+func TestCreateAPIKeyForAnAgentNeedsInvoke(t *testing.T) {
+	agent := uuid.NewString()
+	svc, st, _ := setup(agent)
+	ws, _ := scope.NewWorkspace(uuid.NewString(), "acme")
+	c := authn.Caller{Principal: authn.Principal{UserID: "member"}, Workspace: ws}
+	if _, err := svc.CreateAPIKey(context.Background(), c, "k", nil, &agent); !errors.Is(err, authz.ErrDenied) {
+		t.Fatalf("issued without invoke: %v", err)
+	}
+	if len(st.keys) != 0 {
+		t.Fatalf("stored %+v", st.keys)
+	}
+	if _, err := svc.CreateAPIKey(context.Background(), c, "plain", nil, nil); err != nil {
+		t.Fatalf("a key bound to no agent needs no invoke: %v", err)
+	}
+}
+
+func TestCreateAPIKeyGraphDownRefuses(t *testing.T) {
+	agent := uuid.NewString()
+	svc, st, g := setup(agent)
+	g.checkFail = errors.New("fga down")
+	ws, _ := scope.NewWorkspace(uuid.NewString(), "acme")
+	c := authn.Caller{Principal: authn.Principal{UserID: "owner"}, Workspace: ws}
+	if _, err := svc.CreateAPIKey(context.Background(), c, "k", nil, &agent); !errors.Is(err, g.checkFail) || len(st.keys) != 0 {
+		t.Fatalf("got %v, stored %+v", err, st.keys)
 	}
 }

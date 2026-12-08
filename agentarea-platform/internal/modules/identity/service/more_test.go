@@ -46,7 +46,8 @@ func (g *graph) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
 	return out, nil
 }
 
-func (g *graph) Check(context.Context, string, string, string, string) (bool, error) {
+func (g *graph) Check(_ context.Context, subject, relation, objectType, objectID string) (bool, error) {
+	g.checks = append(g.checks, subject+" "+relation+" "+objectType+":"+objectID)
 	return g.allowed, g.checkFail
 }
 
@@ -792,7 +793,8 @@ func TestRemovalRefusesWithoutADirectory(t *testing.T) {
 func TestCreationsAreAudited(t *testing.T) {
 	ws := uuid.NewString()
 	agent := uuid.NewString()
-	svc, _, _ := setup(agent)
+	svc, _, g := setup(agent)
+	g.allowed = true
 	a := &audits{}
 	svc.d.Audit = a
 	c := caller(t, "owner", ws, ws)
