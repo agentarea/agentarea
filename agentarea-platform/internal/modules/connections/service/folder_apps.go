@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
@@ -127,33 +128,33 @@ func appHas(m *member, raw string) bool {
 }
 
 func (a *folderApps) ListResources(ctx context.Context) ([]json.RawMessage, error) {
-	a.resolveUpstreams(ctx)
+	if err := a.resolveUpstreams(ctx); err != nil {
+		return nil, err
+	}
 	return a.clientBackend.ListResources(ctx)
 }
 
 func (a *folderApps) ReadResource(ctx context.Context, uri string) (json.RawMessage, bool, error) {
-	a.resolveUpstreams(ctx)
+	if err := a.resolveUpstreams(ctx); err != nil {
+		return nil, false, err
+	}
 	return a.clientBackend.ReadResource(ctx, uri)
 }
 
-// resolveUpstreams finds each app's address, which only its view needs; an
-// app whose address cannot be resolved lists no view, loudly.
-func (a *folderApps) resolveUpstreams(ctx context.Context) {
+// resolveUpstreams finds each app's address, which only its view needs.
+func (a *folderApps) resolveUpstreams(ctx context.Context) error {
 	if a.resolved {
-		return
+		return nil
 	}
-	a.resolved = true
-	kept := a.members[:0]
 	for _, m := range a.members {
 		up, err := a.s.UpstreamFor(ctx, a.c.Workspace, m.inst, nil)
 		if err != nil {
-			a.s.d.Log.ErrorContext(ctx, "Failed to resolve MCP url for app", "instance_id", m.inst.ID, "error", err)
-			continue
+			return fmt.Errorf("resolving the address of app %s: %w", m.inst.ID, err)
 		}
 		m.up = up
-		kept = append(kept, m)
 	}
-	a.members = kept
+	a.resolved = true
+	return nil
 }
 
 // readOnlyTool reports whether tools list raw as read-only.
