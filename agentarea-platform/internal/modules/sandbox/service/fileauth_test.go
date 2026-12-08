@@ -9,25 +9,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxauth"
 )
 
-// fileScope is the scope the sandbox role asks of a file-plane request.
+// fileScope is the scope the mcp role asks of a file-plane request.
 func fileScope(method, path string) string {
 	write := method == http.MethodPut || method == http.MethodPost
 	switch {
 	case strings.HasPrefix(path, "/sandbox/artifacts") && write:
-		return sandboxcontrolauth.ScopeArtifactsWrite
+		return sandboxauth.ScopeArtifactsWrite
 	case strings.HasPrefix(path, "/sandbox/artifacts"):
-		return sandboxcontrolauth.ScopeArtifactsRead
+		return sandboxauth.ScopeArtifactsRead
 	case write:
-		return sandboxcontrolauth.ScopeFilesWrite
+		return sandboxauth.ScopeFilesWrite
 	default:
-		return sandboxcontrolauth.ScopeFilesRead
+		return sandboxauth.ScopeFilesRead
 	}
 }
 
-// fileAuthorized verifies a request the way the sandbox role does: the task
+// fileAuthorized verifies a request the way the mcp role does: the task
 // is the query's, or the JSON body's on a POST.
 func fileAuthorized(r *http.Request) bool {
 	var body []byte
@@ -52,8 +52,8 @@ func callAuthorized(c managerCall) bool {
 
 // tokenValid checks at newFixture's clock.
 func tokenValid(authorization, method, path string, q url.Values, ws, task string, body []byte) bool {
-	token, err := sandboxcontrolauth.BearerToken(authorization)
-	return err == nil && sandboxcontrolauth.Verify(token, []byte(fileKey), fileScope(method, path),
-		sandboxcontrolauth.Identity{WorkspaceID: ws, TaskID: task},
-		sandboxcontrolauth.RequestSHA256(method, q, body), time.Date(2026, 11, 12, 9, 31, 0, 0, time.UTC)) == nil
+	token, err := sandboxauth.BearerToken(authorization)
+	return err == nil && sandboxauth.Verify(token, []byte(fileKey), fileScope(method, path),
+		sandboxauth.Identity{WorkspaceID: ws, TaskID: task},
+		sandboxauth.RequestSHA256(method, q, body), time.Date(2026, 11, 12, 9, 31, 0, 0, time.UTC)) == nil
 }

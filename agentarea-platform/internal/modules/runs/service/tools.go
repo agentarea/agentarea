@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -408,6 +407,10 @@ func connTool(c *connection) string {
 
 // dispatch runs the call on its binding source's caller; a failure is the tool's answer.
 func (s *Service) dispatch(ctx context.Context, p Principal, in ToolCall, call *toolCall) (ToolOutput, error) {
+	if domain.IsShellCommand(in.Binding) {
+		return ToolOutput{}, nonRetryable("ShellCommandMisrouted",
+			"a shell command runs as SandboxExec on the sandbox queue, never through ExecuteTool", nil)
+	}
 	caller, ok := s.d.Tools[in.Binding.Source]
 	if sb := s.sandboxCaller(in); sb != nil {
 		caller, ok = sb, true
@@ -441,10 +444,6 @@ func (s *Service) dispatch(ctx context.Context, p Principal, in ToolCall, call *
 	var unreachable *UnreachableError
 	if errors.As(err, &unreachable) {
 		return ToolOutput{}, err
-	}
-	if errors.Is(err, sandboxapi.ErrSandboxUnavailable) {
-		return ToolOutput{}, &durable.ApplicationError{Type: "SandboxUnavailable", Message: err.Error(),
-			Details: []any{map[string]any{"service": "Sandbox"}}, Cause: err}
 	}
 	s.d.Log.ErrorContext(ctx, "tool execution failed", "tool", in.ToolName, "error", err)
 	call.failed(err)

@@ -42,7 +42,7 @@ func (k *Kubernetes) GetWarmPoolClient() *warmpool.Client {
 
 // ExecuteSandbox runs a sandbox script on the warm-pool data plane. TaskID
 // selects a sticky session pod so state persists across calls; execution runs
-// in place on that pod. Implements sandboxrunner.SandboxExecutor.
+// in place on that pod.
 func (k *Kubernetes) ExecuteSandbox(ctx context.Context, req warmpool.ExecuteRequest) (*warmpool.ExecuteResponse, error) {
 	if req.TaskID == "" {
 		return nil, fmt.Errorf("task_id is required for sandbox execution")

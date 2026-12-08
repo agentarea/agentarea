@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxauth"
 )
 
 var testFileSecret = strings.Repeat("f", 40)
@@ -21,7 +21,7 @@ var testFileSecret = strings.Repeat("f", 40)
 func signFileRequest(t *testing.T, r *http.Request, now time.Time) {
 	t.Helper()
 	q := r.URL.Query()
-	identity := sandboxcontrolauth.Identity{WorkspaceID: q.Get("workspace_id"), TaskID: q.Get("task_id")}
+	identity := sandboxauth.Identity{WorkspaceID: q.Get("workspace_id"), TaskID: q.Get("task_id")}
 	var body []byte
 	if r.Header.Get("Content-Type") == "application/json" {
 		body, _ = io.ReadAll(r.Body)
@@ -33,13 +33,13 @@ func signFileRequest(t *testing.T, r *http.Request, now time.Time) {
 		if err := json.Unmarshal(body, &v); err != nil {
 			t.Fatal(err)
 		}
-		identity = sandboxcontrolauth.Identity{WorkspaceID: v.WorkspaceID, TaskID: v.TaskID}
+		identity = sandboxauth.Identity{WorkspaceID: v.WorkspaceID, TaskID: v.TaskID}
 	}
 	if identity.WorkspaceID == "" || identity.TaskID == "" {
 		return
 	}
-	token, err := sandboxcontrolauth.Sign([]byte(testFileSecret), fileScopeOf(r), identity,
-		sandboxcontrolauth.RequestSHA256(r.Method, q, body), now, sandboxcontrolauth.DefaultTokenTTL, "0123456789abcdef")
+	token, err := sandboxauth.Sign([]byte(testFileSecret), fileScopeOf(r), identity,
+		sandboxauth.RequestSHA256(r.Method, q, body), now, sandboxauth.DefaultTokenTTL, "0123456789abcdef")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,13 +50,13 @@ func fileScopeOf(r *http.Request) string {
 	write := r.Method == http.MethodPut || r.Method == http.MethodPost
 	switch {
 	case strings.HasPrefix(r.URL.Path, "/sandbox/artifacts") && write:
-		return sandboxcontrolauth.ScopeArtifactsWrite
+		return sandboxauth.ScopeArtifactsWrite
 	case strings.HasPrefix(r.URL.Path, "/sandbox/artifacts"):
-		return sandboxcontrolauth.ScopeArtifactsRead
+		return sandboxauth.ScopeArtifactsRead
 	case write:
-		return sandboxcontrolauth.ScopeFilesWrite
+		return sandboxauth.ScopeFilesWrite
 	default:
-		return sandboxcontrolauth.ScopeFilesRead
+		return sandboxauth.ScopeFilesRead
 	}
 }
 
@@ -92,7 +92,7 @@ func TestSandboxFileTokenIsBoundToItsRequest(t *testing.T) {
 		"another workspace":       {signedAs("/sandbox/files?workspace_id=workspace-2&task_id=task-1&path=input.txt", time.Now()), http.StatusUnauthorized},
 		"another path":            {signedAs("/sandbox/files?workspace_id=workspace-1&task_id=task-1&path=secret.txt", time.Now()), http.StatusUnauthorized},
 		"another scope":           {signedAs("/sandbox/artifacts?workspace_id=workspace-1&task_id=task-1&path=input.txt", time.Now()), http.StatusUnauthorized},
-		"expired":                 {signedAs(target, time.Now().Add(-sandboxcontrolauth.DefaultTokenTTL-time.Second)), http.StatusUnauthorized},
+		"expired":                 {signedAs(target, time.Now().Add(-sandboxauth.DefaultTokenTTL-time.Second)), http.StatusUnauthorized},
 	} {
 		if got := read(test.tamper); got != test.want {
 			t.Errorf("%s: status = %d, want %d", name, got, test.want)

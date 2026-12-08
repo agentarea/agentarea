@@ -18,10 +18,6 @@ var ErrFileNotFound = errors.New("sandbox file not found")
 // provisioned or prepared. Running it again cannot run it twice.
 var ErrNotStarted = errors.New("the sandbox command did not start")
 
-// RunnerPhaseNotStarted is the runner_phase a failed execution carries when its command never
-// began, so its caller may run it again.
-const RunnerPhaseNotStarted = "not_started"
-
 // ErrTaskWorkspaceGone signals that the ephemeral task directory does not exist:
 // reclaimed after the run, or never written yet.
 var ErrTaskWorkspaceGone = errors.New("sandbox task workspace gone")

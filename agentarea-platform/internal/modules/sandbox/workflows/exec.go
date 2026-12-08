@@ -16,14 +16,13 @@ import (
 	kobs "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/obs"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrol"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/service"
 )
 
 // Plane runs one command in this process's sandbox runtime (plane.Plane.Exec).
 type Plane interface {
-	Exec(ctx context.Context, req sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error)
+	Exec(ctx context.Context, req sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error)
 }
 
 // ExecDeps are what SandboxExec needs; app passes them in.
@@ -130,7 +129,7 @@ func (a *ExecActivities) exec(ctx context.Context, log *slog.Logger, info activi
 		log.ErrorContext(ctx, "failed to stage task workspace inputs", "error", err)
 		return service.StageError(err), nil
 	}
-	create := sandboxcontrol.ExecutionCreateRequest{
+	create := sandboxcontract.ExecutionRequest{
 		WorkflowID: info.WorkflowExecution.ID, TaskID: req.FilesTaskID, WorkspaceID: req.WorkspaceID,
 		Command: warmpool.ExecuteRequest{CommandBody: req.Command},
 	}
@@ -148,7 +147,7 @@ func (a *ExecActivities) exec(ctx context.Context, log *slog.Logger, info activi
 	switch {
 	case ctx.Err() != nil:
 		return api.ToolOutcome{}, ctx.Err()
-	case errors.Is(err, sandboxcontrol.ErrInvalidExecution):
+	case errors.Is(err, sandboxcontract.ErrInvalidExecution):
 		return service.ToolError(err.Error()), nil
 	case err != nil && !started:
 		log.WarnContext(ctx, "the sandbox did not start the command", "cause", err.Error())

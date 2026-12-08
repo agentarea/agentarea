@@ -24,13 +24,12 @@ import (
 	kobs "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/obs"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrol"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 )
 
-type planeFunc func(ctx context.Context, req sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error)
+type planeFunc func(ctx context.Context, req sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error)
 
-func (f planeFunc) Exec(ctx context.Context, req sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+func (f planeFunc) Exec(ctx context.Context, req sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 	return f(ctx, req)
 }
 
@@ -49,7 +48,7 @@ func newRig(t *testing.T, plane planeFunc) *rig {
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(r.reader))
 	t.Cleanup(func() { _ = provider.Shutdown(context.Background()) })
 	acts, err := NewExecActivities(ExecDeps{
-		Plane: planeFunc(func(ctx context.Context, req sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+		Plane: planeFunc(func(ctx context.Context, req sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 			r.calls.Add(1)
 			return plane(ctx, req)
 		}),
@@ -99,7 +98,7 @@ func (r *rig) interruptions(t *testing.T) int64 {
 
 // runs is a sandbox runtime that starts the command and answers res.
 func runs(res *warmpool.ExecuteResponse) planeFunc {
-	return func(ctx context.Context, _ sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+	return func(ctx context.Context, _ sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 		if err := sandboxcontract.Start(ctx); err != nil {
 			return nil, err
 		}
@@ -175,8 +174,8 @@ func sandboxUnavailable(t *testing.T, err error) {
 }
 
 func TestACommandThatExitsNonZeroIsAnAnswer(t *testing.T) {
-	var got sandboxcontrol.ExecutionCreateRequest
-	r := newRig(t, func(ctx context.Context, req sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+	var got sandboxcontract.ExecutionRequest
+	r := newRig(t, func(ctx context.Context, req sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 		got = req
 		return runs(&warmpool.ExecuteResponse{ExitCode: 2, Stdout: "built\n", Stderr: "warning\n"})(ctx, req)
 	})
@@ -205,7 +204,7 @@ func TestACommandThatExitsNonZeroIsAnAnswer(t *testing.T) {
 }
 
 func TestACommandThatNeverStartedFailsRetryablyAsSandboxUnavailable(t *testing.T) {
-	r := newRig(t, func(context.Context, sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+	r := newRig(t, func(context.Context, sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 		return nil, fmt.Errorf("%w: no capacity", sandboxcontract.ErrNotStarted)
 	})
 	env := newEnv()
@@ -218,7 +217,7 @@ func TestACommandThatNeverStartedFailsRetryablyAsSandboxUnavailable(t *testing.T
 }
 
 func TestAnyFailureBeforeTheSandboxStartsTheCommandIsRetryable(t *testing.T) {
-	r := newRig(t, func(context.Context, sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+	r := newRig(t, func(context.Context, sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 		return nil, errors.New("resume sandbox: provider answered 503")
 	})
 	_, err := run(t, r, newEnv(), request())
@@ -226,7 +225,7 @@ func TestAnyFailureBeforeTheSandboxStartsTheCommandIsRetryable(t *testing.T) {
 }
 
 func TestACommandTheSandboxRefusedAfterItsStartIsUnmarkedAndRetryable(t *testing.T) {
-	r := newRig(t, func(ctx context.Context, _ sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+	r := newRig(t, func(ctx context.Context, _ sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 		if err := sandboxcontract.Start(ctx); err != nil {
 			return nil, err
 		}
@@ -242,7 +241,7 @@ func TestACommandTheSandboxRefusedAfterItsStartIsUnmarkedAndRetryable(t *testing
 }
 
 func TestACommandThatFailedAfterItStartedIsAnAnswer(t *testing.T) {
-	r := newRig(t, func(ctx context.Context, _ sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+	r := newRig(t, func(ctx context.Context, _ sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 		if err := sandboxcontract.Start(ctx); err != nil {
 			return nil, err
 		}
@@ -259,7 +258,7 @@ func TestACommandThatFailedAfterItStartedIsAnAnswer(t *testing.T) {
 func interruptedAttempt(t *testing.T, started bool) (execMark, bool) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	r := newRig(t, func(ctx context.Context, _ sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+	r := newRig(t, func(ctx context.Context, _ sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 		if started {
 			if err := sandboxcontract.Start(ctx); err != nil {
 				return nil, err
@@ -326,7 +325,7 @@ func TestARetryOfACommandInterruptedAfterTheSandboxStartedItAnswersInterrupted(t
 func TestACancelledCommandEndsWithItsContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	running := make(chan struct{})
-	r := newRig(t, func(ctx context.Context, _ sandboxcontrol.ExecutionCreateRequest) (*warmpool.ExecuteResponse, error) {
+	r := newRig(t, func(ctx context.Context, _ sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 		if err := sandboxcontract.Start(ctx); err != nil {
 			return nil, err
 		}

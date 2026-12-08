@@ -216,8 +216,7 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	}
 	mux := http.NewServeMux()
 	gw.Routes(mux)
-	sc.Runner.Drain = runnerDrain(rb.common.ShutdownTimeout)
-	sb, err := openSandbox(ctx, sc, stores.Redis, sandboxBuiltin(mc.Runtime.Backend), rb.outbound, sandboxHooks(exts.WorkloadHooks, false), log.With("component", "sandbox"))
+	sb, err := openSandbox(ctx, sc, stores.Redis, sandboxBuiltin(mc.Runtime.Backend), rb.outbound, sandboxHooks(exts.WorkloadHooks), log.With("component", "sandbox"))
 	if err != nil {
 		return err
 	}
@@ -231,7 +230,7 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	}
 	defer dur.Close()
 	sandboxW, err := sandboxExecWorker(dur.NewWorker, sandboxExecDeps{
-		Plane: sb, DB: stores.DB, Blob: mc.Blob, Out: rb.outbound, Slots: sc.Runner.Concurrency,
+		Plane: sb, DB: stores.DB, Blob: mc.Blob, Out: rb.outbound, Slots: sc.ExecConcurrency,
 		Pollers: durCfg.Limits.ActivityPollers, HeartbeatThrottle: durCfg.HeartbeatThrottle,
 		Log: log.With("component", "sandbox-exec"),
 	})
@@ -289,9 +288,6 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 		return fmt.Errorf("sandbox task events: %w", err)
 	}
 	g.Add(sandboxTaskFacts(bus, sb.TaskEvent, log))
-	if sb.EmbeddedRunner() {
-		g.Add(&runComponent{name: "sandbox runner", run: sb.Run, log: log})
-	}
 	g.Add(durable.Worker("sandbox worker", dur, sandboxW))
 	runWorkloadHooks(g, exts.WorkloadHooks, log)
 	return g.Run(ctx)

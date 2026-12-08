@@ -164,21 +164,6 @@ func TestExecuteToolDeniedByPolicyIsAnswered(t *testing.T) {
 	}
 }
 
-func TestACommandWhoseSandboxNeverStartedRaisesInsteadOfAnsweringTheModel(t *testing.T) {
-	tool := &fakeTool{err: fmt.Errorf("execution exec-1: %w", sandboxapi.ErrSandboxUnavailable)}
-	s := New(Deps{Pricing: eurPricing{}, Tools: map[string]ToolCaller{"code": tool}, Log: quiet()})
-	out, err := s.ExecuteTool(context.Background(), testPrincipal(), ToolCall{
-		TaskID: "t1", ToolName: "bash", Binding: api.ToolBinding{Source: "code"},
-	})
-	app, ok := errors.AsType[*durable.ApplicationError](err)
-	if !ok || app.Type != "SandboxUnavailable" || app.NonRetryable || !errors.Is(err, sandboxapi.ErrSandboxUnavailable) {
-		t.Fatalf("err = %#v, want a retryable SandboxUnavailable", err)
-	}
-	if out.Out.Result != "" {
-		t.Fatalf("the model was answered: %+v", out)
-	}
-}
-
 func TestExecuteToolHeldForApprovalUntilGranted(t *testing.T) {
 	tool := &fakeTool{out: ToolOutput{Success: true, Result: "ok"}}
 	s := New(Deps{Pricing: eurPricing{}, Tools: map[string]ToolCaller{"code": tool}, Log: quiet()})
@@ -574,25 +559,20 @@ func TestReadFileReadsPDFPages(t *testing.T) {
 	}
 }
 
-func TestASubtasksShellAndFilesAreItsParentsSandbox(t *testing.T) {
+func TestASubtasksFilesAreItsParentsSandbox(t *testing.T) {
 	rt := &shareRuntime{}
 	s := New(Deps{Runtime: rt, Log: quiet()})
-	shared := map[string]any{WorkspaceTaskKey: "parent"}
-	bash := ToolCall{TaskID: "child", WorkflowID: "wf", ToolName: "bash", Args: map[string]any{"command": "ls"}, RunMetadata: shared,
-		Binding: api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: "agentarea/shell", Method: "bash"}}}
 	save := ToolCall{TaskID: "child", WorkflowID: "wf", ToolName: "save_file", Args: map[string]any{"file_name": "outputs/x.md", "contents": "x"},
-		RunMetadata: shared, Binding: api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: "agentarea/files", Method: "save_file"}}}
-	for _, in := range []ToolCall{bash, save} {
-		if _, err := s.dispatch(context.Background(), testPrincipal(), in, nil); err != nil {
-			t.Fatal(err)
-		}
+		RunMetadata: map[string]any{WorkspaceTaskKey: "parent"}, Binding: api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: "agentarea/files", Method: "save_file"}}}
+	if _, err := s.dispatch(context.Background(), testPrincipal(), save, nil); err != nil {
+		t.Fatal(err)
 	}
-	if len(rt.tasks) != 2 || rt.tasks[0] != "parent" || rt.tasks[1] != "parent" {
+	if len(rt.tasks) != 1 || rt.tasks[0] != "parent" {
 		t.Fatalf("sandbox tasks = %v", rt.tasks)
 	}
 	own := save
 	own.RunMetadata = map[string]any{}
-	if _, err := s.dispatch(context.Background(), testPrincipal(), own, nil); err != nil || rt.tasks[2] != "child" {
+	if _, err := s.dispatch(context.Background(), testPrincipal(), own, nil); err != nil || rt.tasks[1] != "child" {
 		t.Fatalf("a run on its own wrote to %v: %v", rt.tasks, err)
 	}
 }
@@ -603,27 +583,18 @@ type shareRuntime struct {
 	tasks []string
 }
 
-func (r *shareRuntime) Bash(_ context.Context, c sandboxapi.BashCall) (sandboxapi.ToolOutcome, error) {
-	r.tasks = append(r.tasks, c.TaskID)
-	return sandboxapi.ToolOutcome{Success: true, Outcome: "exit"}, nil
-}
-
 func (r *shareRuntime) PutFile(_ context.Context, _, task, path string, data []byte) (sandboxapi.StoredFile, error) {
 	r.tasks = append(r.tasks, task)
 	return sandboxapi.StoredFile{Path: path, Size: int64(len(data))}, nil
 }
 
-func TestBashGoesToTheSandboxWithTheRunsProject(t *testing.T) {
-	rt := &fakeRuntime{}
-	s := New(Deps{Runtime: rt, Log: quiet()})
-	in := ToolCall{TaskID: "t1", WorkflowID: "wf", ToolName: "bash", Args: map[string]any{"command": "ls", "timeout_seconds": float64(5)},
-		RunMetadata: map[string]any{"project_id": "p1"}, Binding: api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: "agentarea/shell", Method: "bash"}}}
-	out, err := s.dispatch(context.Background(), testPrincipal(), in, nil)
-	if err != nil || out.Result != "ran ls" || out.Source != "builtin" {
-		t.Fatalf("%+v %v", out, err)
-	}
-	b := rt.bash[0]
-	if b.WorkflowID != "wf" || b.ProjectID != "p1" || *b.TimeoutSeconds != 5 || b.TaskID != "t1" {
-		t.Fatalf("call %+v", b)
+func TestAShellCommandNeverRunsThroughExecuteTool(t *testing.T) {
+	s := New(Deps{Runtime: &fakeRuntime{}, Log: quiet()})
+	in := ToolCall{TaskID: "t1", WorkflowID: "wf", ToolName: "bash", Args: map[string]any{"command": "ls"},
+		Binding: api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: "agentarea/shell", Method: "bash"}}}
+	_, err := s.dispatch(context.Background(), testPrincipal(), in, nil)
+	var appErr *durable.ApplicationError
+	if !errors.As(err, &appErr) || !appErr.NonRetryable || appErr.Type != "ShellCommandMisrouted" {
+		t.Fatalf("a shell command through ExecuteTool = %v", err)
 	}
 }

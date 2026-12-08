@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -16,10 +17,10 @@ import (
 // processorStderrMax is STDERR_MAX_BYTES.
 const processorStderrMax = 4096
 
-// processorGrace is how long past the code's own timeout a run may take to queue, start and report.
+// processorGrace is how long past the code's own timeout a run may take to start and answer.
 const processorGrace = 30 * time.Second
 
-// Processors is SandboxCodeRunner over the manager's execution API.
+// Processors is SandboxCodeRunner over the manager's exec route.
 func (s *Service) Processors() api.Processors { return processors{s} }
 
 type processors struct{ s *Service }
@@ -28,8 +29,8 @@ func unavailableRun(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", api.ErrProcessorUnavailable, fmt.Sprintf(format, a...))
 }
 
-// Run is SandboxCodeRunner.run: one signed execution in the session, its
-// output read back from the session's files.
+// Run is SandboxCodeRunner.run: one signed command in the session's sandbox, its output
+// in the answer.
 func (p processors) Run(ctx context.Context, workspaceID, session, command string, timeout time.Duration, maxOutputBytes int) (api.CodeRun, error) {
 	s := p.s
 	if strings.TrimRight(s.d.Manager.URL, "/") == "" {
@@ -52,13 +53,17 @@ func (p processors) Run(ctx context.Context, workspaceID, session, command strin
 	return api.CodeRun{}, unavailableRun("the sandbox could not run it: %v", err)
 }
 
+// execAnswer is POST /sandbox/exec's answer.
+type execAnswer struct {
+	ExitCode        int    `json:"exit_code"`
+	Stdout          string `json:"stdout"`
+	Stderr          string `json:"stderr"`
+	StdoutTruncated bool   `json:"stdout_truncated"`
+}
+
 func (p processors) run(ctx context.Context, workspaceID, session, command string, seconds, maxOutputBytes int) (api.CodeRun, error) {
 	s := p.s
-	sg, err := newSigner(s.d.Manager.ControlSecret, workspaceID, session, s.d.Now)
-	if err != nil {
-		return api.CodeRun{}, err
-	}
-	body, err := dumpsSorted(map[string]any{
+	body, err := json.Marshal(map[string]any{
 		"workspace_id": workspaceID,
 		"task_id":      session,
 		"command": map[string]any{
@@ -71,52 +76,28 @@ func (p processors) run(ctx context.Context, workspaceID, session, command strin
 	if err != nil {
 		return api.CodeRun{}, err
 	}
-	h, err := sg.headers("execution.create", "", body)
+	h, err := s.execAuth(workspaceID, session, body)
 	if err != nil {
 		return api.CodeRun{}, err
 	}
 	h.Set("Content-Type", "application/json")
-	created, err := s.call(ctx, http.MethodPost, s.managerURL("/sandbox/executions", nil), h, body, 30*time.Second)
+	resp, err := s.call(ctx, http.MethodPost, s.managerURL("/sandbox/exec", nil), h, body, 0)
 	if err != nil {
 		return api.CodeRun{}, err
 	}
-	result, err := s.waitForExecution(ctx, created, sg)
-	if err != nil {
-		return api.CodeRun{}, err
+	if resp.Status != http.StatusOK {
+		return api.CodeRun{}, fmt.Errorf("sandbox returned HTTP %d: %s", resp.Status, resp.text())
 	}
-	code := int(intOf(result["exit_code"]))
-	out := api.CodeRun{ExitCode: code, StdoutTruncated: truthy(result["stdout_truncated"])}
-	if out.Stdout, err = p.read(ctx, workspaceID, session, result, "stdout"); err != nil {
-		return api.CodeRun{}, err
+	var answer execAnswer
+	if err := json.Unmarshal(resp.Body, &answer); err != nil {
+		return api.CodeRun{}, fmt.Errorf("invalid sandbox exec response: %w", err)
 	}
-	if code != 0 {
-		if out.Stderr, err = p.read(ctx, workspaceID, session, result, "stderr"); err != nil {
-			return api.CodeRun{}, err
-		}
+	out := api.CodeRun{
+		ExitCode: answer.ExitCode, StdoutTruncated: answer.StdoutTruncated,
+		Stdout: strings.ToValidUTF8(answer.Stdout, string(utf8.RuneError)),
+	}
+	if answer.ExitCode != 0 {
+		out.Stderr = strings.ToValidUTF8(answer.Stderr, string(utf8.RuneError))
 	}
 	return out, nil
-}
-
-func (p processors) read(ctx context.Context, workspaceID, session string, result map[string]any, stream string) (string, error) {
-	ref, ok := result[stream+"_ref"].(map[string]any)
-	if !ok {
-		return "", nil
-	}
-	content, err := p.s.ws.GetObjectRef(ctx, workspaceID, session, ref)
-	if err != nil {
-		return "", err
-	}
-	return strings.ToValidUTF8(string(content), string(utf8.RuneError)), nil
-}
-
-func truthy(v any) bool {
-	switch x := v.(type) {
-	case bool:
-		return x
-	case float64:
-		return x != 0
-	case string:
-		return x != ""
-	}
-	return v != nil
 }

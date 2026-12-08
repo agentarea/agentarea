@@ -47,7 +47,7 @@ var (
 )
 
 // Runtime is the provider-neutral surface consumed by the HTTP control plane
-// and the asynchronous sandbox runner.
+// and the sandbox queue.
 type Runtime interface {
 	ExecuteSandbox(context.Context, sandboxcontract.ExecuteRequest) (*sandboxcontract.ExecuteResponse, error)
 	SandboxFilePut(context.Context, sandboxcontract.FilePutRequest) (*sandboxcontract.FilePutResponse, error)

@@ -26,7 +26,7 @@ type sandboxExecDeps struct {
 	DB    db.Database
 	Blob  kblob.Config
 	Out   knetguard.Clients
-	// Slots is how many commands the worker runs at once (AGENTAREA_SANDBOX_RUNNER_CONCURRENCY).
+	// Slots is how many commands the worker runs at once (AGENTAREA_SANDBOX_EXEC_CONCURRENCY).
 	Slots   int
 	Pollers int
 	// HeartbeatThrottle is the worker's (durable.Config.HeartbeatThrottle).

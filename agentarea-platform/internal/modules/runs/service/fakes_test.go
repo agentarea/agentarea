@@ -196,15 +196,7 @@ type fakeRuntime struct {
 	sandboxapi.Runtime
 	mu         sync.Mutex
 	files      map[string][]byte
-	bash       []sandboxapi.BashCall
 	validation sandboxapi.ArtifactValidation
-}
-
-func (f *fakeRuntime) Bash(_ context.Context, c sandboxapi.BashCall) (sandboxapi.ToolOutcome, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.bash = append(f.bash, c)
-	return sandboxapi.ToolOutcome{Success: true, Result: "ran " + c.Command, Outcome: "exit"}, nil
 }
 
 func (f *fakeRuntime) PutFile(_ context.Context, _, _, path string, data []byte) (sandboxapi.StoredFile, error) {

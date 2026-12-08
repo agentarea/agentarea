@@ -484,7 +484,8 @@ fails until that worker polls the queue.
 
 | Setting | Helm value | Default |
 |---|---|---|
-| Commands at once per manager (`AGENTAREA_SANDBOX_RUNNER_CONCURRENCY`) | not set by the chart | `16` |
+| Commands at once per manager (`AGENTAREA_SANDBOX_EXEC_CONCURRENCY`) | `mcpManager.execConcurrency` | `16` |
+| Max command duration (`AGENTAREA_SANDBOX_MAX_EXEC_SECONDS`) | `sandboxRuntime.maxExecutionTimeoutSeconds` | `1800` |
 | Drain on stop (`AGENTAREA_TEMPORAL_SHUTDOWN_GRACE`) | `mcpManager.shutdownTimeout` | `120` s |
 | Role stop budget (`AGENTAREA_SHUTDOWN_TIMEOUT`) | `mcpManager.shutdownTimeout` + 10 s | `130` s |
 | Pod termination grace | `mcpManager.terminationGracePeriodSeconds` | `150` |
@@ -494,26 +495,13 @@ cancels them. A command that never started is retried, and the run waits out a
 sandbox outage. A command cut off after it started is not run again: the agent
 gets a result saying it was interrupted and may have partly run.
 
-### Sandbox runner (`mcpSandboxRunner`)
+A stream processor's command does not go through Temporal: the event service
+sends it to the manager's `POST /sandbox/exec`, signed with
+`AGENTAREA_SANDBOX_CONTROL_SECRET`, and the manager answers with its exit code
+and output once it finished. In Docker Compose the manager delegates execution
+to the `sandbox-executor` container over `AGENTAREA_SANDBOX_EXECUTOR_URL`.
 
-| Setting | Helm value | Default |
-|---|---|---|
-| Consumer group | `mcpSandboxRunner.consumerGroup` | `agentarea-sandbox-runners` |
-| Commands at once per runner (`AGENTAREA_SANDBOX_RUNNER_CONCURRENCY`) | `mcpSandboxRunner.concurrency` | `16` |
-| Pod termination grace | `mcpSandboxRunner.terminationGracePeriodSeconds` | `45` |
-| Image | `global.image` (the platform image, `agentarea sandbox`) | `agentarea/agentarea-platform` |
-| Max command duration | `mcpManager.warmPool.maxExecutionTimeoutSeconds` | `1800` |
-
-The runner consumes sandbox execution requests from Redis Streams and runs up
-to `concurrency` of them at once, reading no more requests than it can start,
-so a busy runner leaves the rest to its replicas. A stopping runner stops
-reading and gives its running commands two thirds of `AGENTAREA_SHUTDOWN_TIMEOUT`
-to finish; the ones still running are cancelled and recorded failed. In Docker
-Compose there is no separate runner: the manager runs it in-process
-(`AGENTAREA_SANDBOX_EMBEDDED_RUNNER=true`) and delegates execution to the
-`sandbox-executor` container over `AGENTAREA_SANDBOX_EXECUTOR_URL`.
-
-### Sandbox leases (mcp-manager and sandbox runner)
+### Sandbox leases (mcp-manager)
 
 The sandbox manager leases each task's sandbox from an external provider (E2B,
 OpenSandbox). When a lease ends, the manager saves the sandbox's changed files

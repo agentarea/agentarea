@@ -124,24 +124,19 @@ The durable task workspace and published artifacts are separate from compute
 retirement. Reclaiming a provider session must not make one task's files visible
 to another, and the next session materializes only that workspace's manifest.
 
-### Execution is a durable record, not an HTTP call
+### Execution is a durable activity, not an HTTP call
 
-A command is not a synchronous request that a workflow waits on. Creating an
-execution persists a record and publishes a CloudEvent onto a Redis stream. A
-runner consumes that stream through a consumer group, claims the execution, runs
-it, and publishes lifecycle events back. The execution record carries a status
-drawn from `queued`, `claimed`, `running`, `completed`, `failed`, and
-`cancelled`.
+A command is not a synchronous request that a workflow waits on. The agent
+workflow schedules it as the `SandboxExec` activity on the `sandbox` task queue,
+which the MCP manager polls. The manager runs it in the task's session and
+heartbeats while it runs. If the manager dies mid-command, Temporal notices the
+missing heartbeat; a command that never started is run again, and one that
+started is answered as interrupted rather than run twice.
 
-The runner acknowledges the request message only after the terminal state is
-stored. If a runner dies mid-execution, the message is redelivered rather than
-lost.
-
-This is also why command bodies and results are constrained. The execution API
-rejects inline `args`, `env`, `script`, `input_files`, and `content_base64`
-outright, and refuses to persist a result carrying inline `stdout` or `stderr` —
-those must be references to stored objects. Large payloads stay out of workflow
-history and out of control-plane events.
+Command bodies and results are bounded. The manager refuses a body over its
+size limit or a timeout above `AGENTAREA_SANDBOX_MAX_EXEC_SECONDS`, and the
+activity answers bounded output: what does not fit stays in the task's files,
+so large payloads stay out of workflow history and out of control-plane events.
 
 ### Where a session may run
 
@@ -209,7 +204,7 @@ create with 429, the manager tries again with backoff for up to
 `AGENTAREA_SANDBOX_QUEUE_TIMEOUT`, then fails with an error that names the
 limit. Other refusals (400, 401, 403, 422) fail at once. A 429 on any other call
 is rate limiting, not the limit, and is not retried. The wait holds the
-command's sandbox runner and counts against the command's execution deadline.
+command's slot on the manager and counts against the command's execution deadline.
 
 **Writeback must reach the same pod that ran the command.** Committing workspace
 changes looks up the existing pod for the task rather than allocating one. If

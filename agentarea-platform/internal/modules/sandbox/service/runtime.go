@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxauth"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/domain"
 )
 
@@ -49,7 +49,7 @@ func (r runtime) PutFile(ctx context.Context, workspaceID, taskID, p string, dat
 		"workspace_id": {workspaceID}, "task_id": {taskID}, "path": {p},
 		"size": {itoa(int64(len(data)))}, "sha256": {hex.EncodeToString(sum[:])}, "mode": {"600"},
 	}
-	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesWrite, workspaceID, taskID, http.MethodPut, q, nil)
+	h, err := r.s.fileAuth(sandboxauth.ScopeFilesWrite, workspaceID, taskID, http.MethodPut, q, nil)
 	if err != nil {
 		return api.StoredFile{}, err
 	}
@@ -100,7 +100,7 @@ func (r runtime) read(ctx context.Context, workspaceID, taskID, p string, ensure
 	if !ensure {
 		q.Set("ensure", "false")
 	}
-	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
+	h, err := r.s.fileAuth(sandboxauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
 	if err != nil {
 		return managerResponse{}, false, err
 	}
@@ -137,7 +137,7 @@ func (r runtime) list(ctx context.Context, workspaceID, taskID, prefix string, e
 	if !ensure {
 		q.Set("ensure", "false")
 	}
-	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
+	h, err := r.s.fileAuth(sandboxauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
 	if err != nil {
 		return nil, false, err
 	}

@@ -246,9 +246,9 @@ type AuditSink interface {
 	Emit(ctx context.Context, event map[string]any) error
 }
 
-// WorkloadHooks is the mcp-manager and sandbox-runner overlay's composition
-// bundle, read by every process that runs MCP workloads or sandboxes: the mcp
-// and sandbox roles, a data-plane host, and serve, worker and all, which start
+// WorkloadHooks is the mcp-manager overlay's composition bundle, read by
+// every process that runs MCP workloads or sandboxes: the mcp role, a
+// data-plane host, and serve, worker and all, which start
 // MCP workloads themselves. Every field is optional.
 type WorkloadHooks struct {
 	// Attach runs once, after the process built what it runs and before it

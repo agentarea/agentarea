@@ -156,8 +156,7 @@ func WithTaskAdmission(f Factory[TaskAdmission]) Option {
 }
 
 // WithWorkloadHooks replaces mcp-manager's managerapp Options (ControlPlane
-// hooks and DataPlane routes) and sandbox-runner's runner configuration, used
-// by the enterprise overlay of both.
+// hooks and DataPlane routes), used by the enterprise overlay.
 func WithWorkloadHooks(f Factory[WorkloadHooks]) Option {
 	return func(s *Set) {
 		if f == nil {

@@ -5,7 +5,7 @@ Python paths are relative to `agentarea-platform/`. Dossier: `.omc/research/go-m
 ## Done
 
 HTTP: all 11 routes (`/files` x10, `/sandboxes`). Ports for other modules in `api/`:
-`Files` (projects' file routes, wired in app), `Runtime` (shell tool, sandbox file store,
+`Files` (projects' file routes, wired in app), `Runtime` (sandbox file store,
 completion barrier, runtime manifest), `TaskWorkspace` (manifest repository: put, attach, import
 prefix, get, exists), `Inventory`, `TaskFiles` (runs' task artifact and live-file routes:
 `agents_tasks.py:1498-1866` manager reads, and `agentarea_tasks/harness.py` `HarnessFiles.list/get` for
@@ -80,9 +80,10 @@ Python: `activities/agent/config.py` `_prepare_task_files`, `_prepare_trigger_ev
 
 Python: `apps/worker/agentarea_worker/processor_sandbox.py` `SandboxCodeRunner`.
 
-- One signed `POST /sandbox/executions` in the processor's session (`task_id` = session) with
-  `stdout_max_bytes` and `stderr_max_bytes` 4096, the shell's wait/cancel loop, stdout read from its ref,
-  stderr only when the exit code is not 0; the timeout is rounded up to whole seconds, plus 30 s grace.
+- One signed synchronous `POST /sandbox/exec` (scope `exec`) in the processor's session (`task_id` =
+  session) with `stdout_max_bytes` and `stderr_max_bytes` 4096; the manager runs the command in the
+  request and answers its exit code and bounded output; stderr is kept only
+  when the exit code is not 0; the timeout is rounded up to whole seconds, plus 30 s grace.
   Every failure wraps `ErrProcessorUnavailable`.
 
 ### Wiring needed (app, not done here)

@@ -1,4 +1,4 @@
-package sandboxcontrolauth
+package sandboxauth
 
 import (
 	"crypto/hmac"
@@ -15,10 +15,8 @@ import (
 )
 
 const (
-	SecretEnv   = "AGENTAREA_SANDBOX_CONTROL_SECRET"
-	ScopeCreate = "execution.create"
-	ScopeRead   = "execution.read"
-	ScopeCancel = "execution.cancel"
+	// ScopeExec runs one command (POST /sandbox/exec), signed with AGENTAREA_SANDBOX_CONTROL_SECRET.
+	ScopeExec = "exec"
 	// The file plane's scopes, signed with AGENTAREA_SANDBOX_FILE_SECRET.
 	ScopeFilesRead      = "files.read"
 	ScopeFilesWrite     = "files.write"
@@ -31,7 +29,6 @@ const (
 type Identity struct {
 	WorkspaceID string
 	TaskID      string
-	ExecutionID string
 }
 
 type claims struct {
@@ -39,7 +36,6 @@ type claims struct {
 	Scope       string `json:"scope"`
 	WorkspaceID string `json:"workspace_id"`
 	TaskID      string `json:"task_id"`
-	ExecutionID string `json:"execution_id,omitempty"`
 	BodySHA256  string `json:"body_sha256"`
 	ExpiresAt   int64  `json:"expires_at"`
 	Nonce       string `json:"nonce"`
@@ -81,7 +77,7 @@ func Verify(token string, secret []byte, scope string, identity Identity, bodySH
 		return errors.New("malformed sandbox control claims")
 	}
 	if value.Version != 1 || value.Scope != scope || value.WorkspaceID != identity.WorkspaceID ||
-		value.TaskID != identity.TaskID || value.ExecutionID != identity.ExecutionID ||
+		value.TaskID != identity.TaskID ||
 		subtle.ConstantTimeCompare([]byte(value.BodySHA256), []byte(bodySHA256)) != 1 {
 		return errors.New("sandbox control claims do not match request")
 	}
@@ -109,7 +105,6 @@ func Sign(secret []byte, scope string, identity Identity, bodySHA256 string, now
 		Scope:       scope,
 		WorkspaceID: identity.WorkspaceID,
 		TaskID:      identity.TaskID,
-		ExecutionID: identity.ExecutionID,
 		BodySHA256:  bodySHA256,
 		ExpiresAt:   now.Add(ttl).Unix(),
 		Nonce:       nonce,
@@ -134,15 +129,12 @@ func BearerToken(header string) (string, error) {
 }
 
 func validateExpected(scope string, identity Identity, bodySHA256 string) error {
-	var execution bool
 	switch scope {
-	case ScopeRead, ScopeCancel:
-		execution = true
-	case ScopeCreate, ScopeFilesRead, ScopeFilesWrite, ScopeArtifactsRead, ScopeArtifactsWrite:
+	case ScopeExec, ScopeFilesRead, ScopeFilesWrite, ScopeArtifactsRead, ScopeArtifactsWrite:
 	default:
 		return fmt.Errorf("unsupported sandbox control scope %q", scope)
 	}
-	if identity.WorkspaceID == "" || identity.TaskID == "" || execution != (identity.ExecutionID != "") {
+	if identity.WorkspaceID == "" || identity.TaskID == "" {
 		return errors.New("sandbox control identity is incomplete")
 	}
 	if len(bodySHA256) != sha256.Size*2 {

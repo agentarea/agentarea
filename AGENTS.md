@@ -10,7 +10,7 @@ Polyglot monorepo for building governed agentic networks with VPC-inspired archi
 | Task | Location |
 |------|----------|
 | Backend (one Go binary, `agentarea <role>`) | `agentarea-platform/` |
-| Roles (serve, worker, events, mcp, sandbox, operator, migrate, ...) | `agentarea-platform/app/roles.go`, wiring in `agentarea-platform/app/` |
+| Roles (serve, worker, events, mcp, operator, migrate, ...) | `agentarea-platform/app/roles.go`, wiring in `agentarea-platform/app/` |
 | Domain modules (agents, runs, connections, sandbox, streams, ...) | `agentarea-platform/internal/modules/<module>/` |
 | Agent workflows (Temporal) | `agentarea-platform/internal/modules/runs/workflows/` |
 | LLM transports | `agentarea-platform/internal/modules/models/transport/` |

@@ -63,8 +63,7 @@ func attachWorkloads(ctx context.Context, hooks []ext.WorkloadHooks, w ext.Workl
 }
 
 // sandboxHooks attaches the overlays' sandbox observers to the provider runtime.
-// A sandbox-only process (strict) refuses a runtime it cannot observe.
-func sandboxHooks(hooks []ext.WorkloadHooks, strict bool) []plane.Hook {
+func sandboxHooks(hooks []ext.WorkloadHooks) []plane.Hook {
 	var sessions sessionObservers
 	var pods taskPodObservers
 	for _, h := range hooks {
@@ -78,22 +77,16 @@ func sandboxHooks(hooks []ext.WorkloadHooks, strict bool) []plane.Hook {
 	if len(sessions) == 0 && len(pods) == 0 {
 		return nil
 	}
-	return []plane.Hook{func(rt sandboxruntime.ManagedRuntime, provider string) error {
-		attached := false
+	return []plane.Hook{func(rt sandboxruntime.ManagedRuntime, _ string) error {
 		if o, ok := rt.(interface {
 			SetLifecycleObserver(sandboxruntime.LifecycleObserver)
 		}); ok && len(sessions) > 0 {
 			o.SetLifecycleObserver(sessions)
-			attached = true
 		}
 		if o, ok := rt.(interface {
 			SetTaskLifecycleObserver(warmpool.LifecycleObserver)
 		}); ok && len(pods) > 0 {
 			o.SetTaskLifecycleObserver(pods)
-			attached = true
-		}
-		if strict && !attached {
-			return fmt.Errorf("sandbox provider %s (%T) exposes no lifecycle observation", provider, rt)
 		}
 		return nil
 	}}

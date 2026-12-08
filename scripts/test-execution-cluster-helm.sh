@@ -79,7 +79,7 @@ assert "execution-kubeconfig" not in unconfigured
 path = config_value(configured, "KUBECONFIG")
 assert path == "/etc/agentarea/exec/kubeconfig", path
 
-for component in ("backend", "worker", "mcp-manager", "sandbox-runner"):
+for component in ("backend", "worker", "mcp-manager"):
     rendered = deployment(configured, f"exec-cluster-agentarea-{component}")
     assert "name: KUBECONFIG" in rendered, component
     mount = re.search(

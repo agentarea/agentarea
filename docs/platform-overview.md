@@ -87,7 +87,7 @@ graph TB
 ### Backend (Go)
 
 One binary, `agentarea <role>`: `serve` (API), `worker` (Temporal), `events`,
-`mcp`, `sandbox`, `operator`, `migrate`.
+`mcp`, `operator`, `migrate`.
 
 ```
 agentarea-platform/

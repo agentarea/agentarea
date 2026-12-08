@@ -62,7 +62,7 @@ agentarea-platform/
 ├── cmd/activation-service/                      # runs inside warm pool pods
 └── internal/modules/sandbox/backends/
     ├── warmpool/                                # pool management client
-    ├── sandboxcontrol/, sandboxplacement/       # control plane, placement
+    ├── sandboxcontract/, sandboxplacement/      # command contract, placement
     └── sandboxruntime/                          # workload lifecycle
 ```
 

@@ -699,47 +699,6 @@ func (w *Workspaces) Digest(ctx context.Context, workspaceID, taskID, path strin
 	return at.sha, nil
 }
 
-// GetObjectRef is get_object_ref: a verified task object read by its
-// reference, the content-addressed objects/{sha256} an execution's stdout or
-// stderr is kept at.
-func (w *Workspaces) GetObjectRef(ctx context.Context, workspaceID, taskID string, ref map[string]any) ([]byte, error) {
-	prefix, err := w.taskPrefix(workspaceID, taskID)
-	if err != nil {
-		return nil, err
-	}
-	rel := strOf(ref["relative_path"])
-	digest := strOf(ref["sha256"])
-	size, isNum := ref["size"].(json.Number)
-	n, nerr := size.Int64()
-	if rel == "" || !isNum || nerr != nil || n < 0 || n > w.Limits.MaxFileBytes || !isSHA256(digest) {
-		return nil, wsInvalid("workspace object reference identity is invalid")
-	}
-	if _, err := normalize(rel); err != nil {
-		return nil, err
-	}
-	key := prefix + "/objects/" + digest
-	if strOf(ref["object_uri"]) != "s3://"+w.Bucket+"/"+key {
-		return nil, wsInvalid("workspace object URI does not match its sha256")
-	}
-	rc, _, err := w.Blob.Get(ctx, key)
-	if errors.Is(err, blob.ErrNotFound) {
-		return nil, wsInvalid("workspace object identity is unavailable for %s", domain.PyRepr(rel))
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rc.Close() }()
-	data, err := io.ReadAll(io.LimitReader(rc, n+1))
-	if err != nil {
-		return nil, err
-	}
-	sum := sha256.Sum256(data)
-	if int64(len(data)) != n || hex.EncodeToString(sum[:]) != digest {
-		return nil, wsInvalid("workspace object verification failed for %s", domain.PyRepr(rel))
-	}
-	return data, nil
-}
-
 func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {

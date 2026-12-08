@@ -1,9 +1,10 @@
-// Package httpapi serves the sandbox control API the platform calls:
-// executions, task files, published artifacts, task retirement, inventory and
-// the runtime manifest (mcp-manager's sandbox routes).
+// Package httpapi serves the sandbox control API the platform calls: a
+// processor's command, task files, published artifacts, task retirement,
+// inventory and the runtime manifest (mcp-manager's sandbox routes).
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,7 +14,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrol"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxruntime"
 )
 
@@ -42,9 +43,13 @@ func LoadSecrets(l *config.Loader) Secrets {
 	}
 }
 
+// Exec runs one command in this process's sandbox (plane.Plane.Exec), cut off at its
+// timeout plus the completion grace.
+type Exec func(ctx context.Context, req sandboxcontract.ExecutionRequest) (*sandboxcontract.ExecuteResponse, error)
+
 // Handler serves the sandbox routes over one composed runtime.
 type Handler struct {
-	sandboxControl   *sandboxcontrol.Service
+	exec             Exec
 	sandboxRuntime   sandboxruntime.ControlRuntime
 	sandboxArtifacts sandboxArtifactStore
 	logger           *slog.Logger
@@ -52,17 +57,12 @@ type Handler struct {
 	secrets          Secrets
 }
 
-// New builds the handler; a control store that cannot be built is a startup
-// error, not a service answering 503 for the process lifetime.
-func New(runtime sandboxruntime.ControlRuntime, store *sandboxcontrol.RedisStore, controlConfig sandboxcontrol.Config, policy SandboxPolicy, secrets Secrets, logger *slog.Logger) (*Handler, error) {
-	if runtime == nil {
-		return nil, fmt.Errorf("sandbox control runtime is required")
+// New builds the handler over runtime, running a processor's command with exec.
+func New(runtime sandboxruntime.ControlRuntime, exec Exec, policy SandboxPolicy, secrets Secrets, logger *slog.Logger) (*Handler, error) {
+	if runtime == nil || exec == nil {
+		return nil, fmt.Errorf("sandbox control runtime and exec are required")
 	}
-	control, err := sandboxcontrol.NewService(store, controlConfig.ExecutionPolicy())
-	if err != nil {
-		return nil, fmt.Errorf("sandbox control service: %w", err)
-	}
-	return &Handler{sandboxControl: control, sandboxRuntime: runtime, logger: logger, sandboxPolicy: policy, secrets: secrets}, nil
+	return &Handler{exec: exec, sandboxRuntime: runtime, logger: logger, sandboxPolicy: policy, secrets: secrets}, nil
 }
 
 // Routes mounts the sandbox routes on mux.
@@ -72,9 +72,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	}
 	handle("GET /runtime/manifest", h.runtimeManifest)
 	handle("GET /sandbox/sessions", h.listSandboxes)
-	handle("POST /sandbox/executions", h.createSandboxExecution)
-	handle("GET /sandbox/executions/{id}", h.getSandboxExecution)
-	handle("DELETE /sandbox/executions/{id}", h.cancelSandboxExecution)
+	handle("POST /sandbox/exec", h.sandboxExec)
 	handle("PUT /sandbox/files", h.sandboxFiles)
 	handle("GET /sandbox/files", h.sandboxFiles)
 	handle("PUT /sandbox/file-content", h.sandboxFileContent)
