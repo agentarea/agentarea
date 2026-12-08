@@ -58,6 +58,51 @@ export function computeDefaultValues(flow: {
   return defaults
 }
 
+/**
+ * A required checkbox, such as accepting the terms, must be checked: Kratos
+ * refuses the submit otherwise. Returns an error per unchecked box, nested by
+ * its name the way react-hook-form looks errors up. A box the submitted form
+ * does not carry is not judged.
+ */
+export function requiredCheckboxErrors(
+  nodes: UiNode[],
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  return nodes.reduce<Record<string, unknown>>((errors, { attributes }) => {
+    if (
+      !isUiNodeInputAttributes(attributes) ||
+      attributes.type !== "checkbox" ||
+      !attributes.required
+    ) {
+      return errors
+    }
+    const value = attributes.name
+      .split(".")
+      .reduce<unknown>(
+        (at, key) =>
+          at && typeof at === "object"
+            ? (at as Record<string, unknown>)[key]
+            : undefined,
+        data,
+      )
+    if (value === undefined || value === true) {
+      return errors
+    }
+    return unrollTrait<string, unknown>(
+      {
+        name: attributes.name,
+        value: {
+          id: 4000029,
+          type: "error",
+          text: "must be equal to constant true",
+          context: { expected: true },
+        },
+      },
+      errors,
+    )
+  }, {})
+}
+
 export function unrollTrait<T extends string, V>(
   input: { name: T; value: V },
   output: Partial<UnrollTrait<T, V>> = {},

@@ -26,6 +26,10 @@ export type OryProviderProps = {
    * This includes the SDK and project configuration.
    */
   config: OryClientConfiguration
+  /**
+   * Names of input nodes the form never shows.
+   */
+  hiddenNodes?: readonly string[]
 } & OryFlowContainer &
   PropsWithChildren
 

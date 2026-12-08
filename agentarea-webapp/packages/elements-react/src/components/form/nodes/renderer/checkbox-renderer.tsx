@@ -29,9 +29,9 @@ export function CheckboxRenderer({ node }: CheckboxRendererProps) {
 
   return (
     <Node.Label
-      // The label is rendered in the checkbox component
+      // The label and the node's messages are rendered in the checkbox component
       attributes={{ ...attributes, label: undefined }}
-      node={{ ...node, meta: { ...node.meta, label: undefined } }}
+      node={{ ...node, messages: [], meta: { ...node.meta, label: undefined } }}
       fieldError={controller.fieldState.error}
     >
       <Node.Checkbox

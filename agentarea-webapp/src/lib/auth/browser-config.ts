@@ -13,10 +13,19 @@ const ORY_LOCALES = ["en", "ru"] as const;
  * Upstream shows the verification subtitle on both the "enter your email" step
  * and the "you are verified" step, where "Enter the email address…" reads as a
  * leftover instruction. This wording holds for both.
+ *
+ * 4000029 is the schema's `const` check, which in the identity schema guards
+ * only the consent checkbox; upstream words it "must be equal to constant true".
  */
 const ORY_CUSTOM_TRANSLATIONS = {
-  en: { "verification.subtitle": "Confirm the email address of your account" },
-  ru: { "verification.subtitle": "Подтвердите адрес почты вашего аккаунта" },
+  en: {
+    "verification.subtitle": "Confirm the email address of your account",
+    "identities.messages.4000029": "Accept the terms to continue",
+  },
+  ru: {
+    "verification.subtitle": "Подтвердите адрес почты вашего аккаунта",
+    "identities.messages.4000029": "Отметьте согласие, чтобы продолжить",
+  },
 };
 
 /**

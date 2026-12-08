@@ -78,32 +78,34 @@ const defaultNodeOrder = [
   "webauthn",
 ]
 
+// A form reads its fields first, then the boxes to tick (consent to the terms
+// is a checkbox trait), then the buttons that submit it. Within each band the
+// groups keep defaultNodeOrder, and nodes of one group keep Kratos' order.
+const CHECKBOX_BAND = defaultNodeOrder.length
+const SUBMIT_BAND = 2 * defaultNodeOrder.length
+
+function nodeWeight(node: UiNode): number {
+  const groupWeight = defaultNodeOrder.indexOf(node.group)
+  if (!isUiNodeInputAttributes(node.attributes)) {
+    return groupWeight
+  }
+  // Sign-in provider buttons are the top of the card, not its submit.
+  const isSso = node.group === "oidc" || node.group === "saml"
+  if (node.attributes.type === "submit" && !isSso) {
+    return SUBMIT_BAND + groupWeight
+  }
+  if (node.attributes.type === "checkbox") {
+    return CHECKBOX_BAND + groupWeight
+  }
+  return groupWeight
+}
+
 export function defaultNodeSorter(
   a: UiNode,
   b: UiNode,
   // ctx: { flowType: string },
 ): number {
-  // First handle the special case: captcha vs submit button
-  const aIsCaptcha = a.group === "captcha"
-  const bIsCaptcha = b.group === "captcha"
-  const aIsSubmit =
-    isUiNodeInputAttributes(a.attributes) && a.attributes.type === "submit"
-  const bIsSubmit =
-    isUiNodeInputAttributes(b.attributes) && b.attributes.type === "submit"
-
-  // If comparing captcha and submit, always put captcha first
-  if (aIsCaptcha && bIsSubmit) {
-    return -1 // a (captcha) comes before b (submit)
-  }
-  if (bIsCaptcha && aIsSubmit) {
-    return 1 // b (captcha) comes before a (submit)
-  }
-
-  // For all other cases, use the standard group ordering
-  const aGroupWeight = defaultNodeOrder.indexOf(a.group) ?? 999
-  const bGroupWeight = defaultNodeOrder.indexOf(b.group) ?? 999
-
-  return aGroupWeight - bGroupWeight
+  return nodeWeight(a) - nodeWeight(b)
 }
 
 const defaultGroupOrder: UiNodeGroupEnum[] = [
