@@ -3,6 +3,7 @@ package workflows
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 
 	"go.temporal.io/sdk/workflow"
 
@@ -12,14 +13,14 @@ import (
 // versionLoopDetection nudges, then stops, a run whose turns keep coming out the same.
 const versionLoopDetection = "loop-detection"
 
-// A turn whose calls got the same results as the turn before it made no progress:
+// A turn that made the same calls as the turn before and got the same results made no progress:
 // loopNudgeAt such turns in a row earn the model a nudge, one more stops the run.
 const loopNudgeAt = 3
 
 const loopNudge = "Your last tool calls got the same result three times in a row. Repeating them will not change it: " +
 	"change your approach, or finish with what you have and say what stopped you."
 
-// Loop is how many turns in a row came out the same, by their calls and results.
+// Loop is how many turns in a row came out the same, by their calls, arguments and results.
 type Loop struct {
 	Signature string `json:"signature,omitempty"`
 	Repeats   int    `json:"repeats,omitempty"`
@@ -39,8 +40,8 @@ func (r *agentRun) noteToolResults(messages []Message) {
 }
 
 // watchForLoop compares the turn that made calls with the turns before it.
-// The signature is each call's tool and result, so a call whose result changes, a status
-// checked until it is done, is progress, while the same answer to different arguments is not.
+// The signature is each call's tool, arguments and result: a status checked until it is done
+// is progress, and so are different commands that all succeed silently.
 // A turn that waited, asked a person or finished starts over.
 func (r *agentRun) watchForLoop(ctx workflow.Context, calls []ToolCall) error {
 	r.noteToolResults(r.messages)
@@ -58,7 +59,7 @@ func (r *agentRun) watchForLoop(ctx workflow.Context, calls []ToolCall) error {
 	}
 	h := sha256.New()
 	for _, c := range calls {
-		h.Write([]byte(c.Name + "\x00" + results[c.ID] + "\x00"))
+		h.Write([]byte(c.Name + "\x00" + canonicalArgs(c.Arguments) + "\x00" + results[c.ID] + "\x00"))
 	}
 	sig := hex.EncodeToString(h.Sum(nil))
 	if sig != r.loop.Signature {
@@ -74,4 +75,18 @@ func (r *agentRun) watchForLoop(ctx workflow.Context, calls []ToolCall) error {
 		r.messages = append(r.messages, platformNudge(loopNudge))
 	}
 	return nil
+}
+
+// canonicalArgs is a call's arguments with their keys in order and no spacing, so the same
+// call written twice compares equal; arguments that are not JSON compare as written.
+func canonicalArgs(raw string) string {
+	var v any
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		return raw
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return raw
+	}
+	return string(out)
 }
