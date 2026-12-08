@@ -58,6 +58,8 @@ type fakeRun struct {
 	resolveErr error
 	// noTurnMark is a record activity from before follow-up turns were marked.
 	noTurnMark bool
+	// resume is what continuing a subtask answers; the zero value is a subtask one turn in.
+	resume *RunResume
 }
 
 func newFakeRun() *fakeRun {
@@ -208,9 +210,13 @@ func (f *fakeRun) createDelegation(_ context.Context, req CreateDelegationTaskRe
 func (f *fakeRun) continueDelegation(_ context.Context, req ContinueDelegationTaskRequest) (ContinueDelegationTaskResult, error) {
 	f.mu.Lock()
 	f.continued = append(f.continued, req)
+	resume := RunResume{Snapshot: ResumeSnapshot{NextSeq: 4, CurrentIteration: 1}}
+	if f.resume != nil {
+		resume = *f.resume
+	}
 	f.mu.Unlock()
 	return ContinueDelegationTaskResult{Created: CreateDelegationTaskResult{Status: "created", TaskID: req.ChildTaskID, Policy: testPolicy()},
-		Resume: RunResume{Snapshot: ResumeSnapshot{NextSeq: 4, CurrentIteration: 1}}}, nil
+		Resume: resume}, nil
 }
 
 func (f *fakeRun) handOver(_ context.Context, req HandOverFilesRequest) (HandOverFilesResult, error) {

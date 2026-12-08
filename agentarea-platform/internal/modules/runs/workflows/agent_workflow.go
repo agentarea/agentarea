@@ -381,6 +381,7 @@ func (r *agentRun) finalize(ctx workflow.Context) (AgentRunResult, error) {
 		TaskID: r.taskID, AgentID: r.principal.AgentID, Success: r.success, Status: r.status,
 		ValidationState: r.validationState, FinalResponse: r.finalResponse, FailureReason: r.failureReason,
 		ErrorMessage: r.errorMessage, TotalCost: r.cost, ReasoningIterations: r.iteration, TotalToolCalls: r.toolCallsUsed,
+		AssignmentCost: ptr(r.spent()),
 	}, nil
 }
 

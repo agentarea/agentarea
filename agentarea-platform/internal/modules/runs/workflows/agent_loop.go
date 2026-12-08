@@ -69,6 +69,7 @@ func (r *agentRun) mainLoop(ctx workflow.Context) error {
 			}
 			if !r.awaitingInput {
 				r.resetForFollowUp()
+				r.startAssignment(ctx)
 				if err := r.checkMonthlySpendCap(ctx); err != nil {
 					return err
 				}
@@ -125,11 +126,11 @@ func (r *agentRun) shouldContinue() (bool, string, string) {
 	if msg := r.llmRunCapMessage(); msg != "" {
 		return false, ReasonLLMRunCap, msg
 	}
-	if r.iteration > r.goal.MaxIterations {
+	if r.turnsUsed() > r.goal.MaxIterations {
 		return false, ReasonIteration, fmt.Sprintf("Maximum iterations reached (%d)", r.goal.MaxIterations)
 	}
-	if r.cost.Cmp(r.budgetLimit) >= 0 {
-		return false, ReasonBudget, fmt.Sprintf("Budget exceeded (%s/%s)", r.describe(r.cost), r.describe(r.budgetLimit))
+	if r.spent().Cmp(r.budgetLimit) >= 0 {
+		return false, ReasonBudget, fmt.Sprintf("Budget exceeded (%s/%s)", r.describe(r.spent()), r.describe(r.budgetLimit))
 	}
 	return true, "", "Continue execution"
 }
@@ -137,11 +138,11 @@ func (r *agentRun) shouldContinue() (bool, string, string) {
 func (r *agentRun) runLimitMessage(reason string) string {
 	switch reason {
 	case ReasonTokens:
-		return fmt.Sprintf("Token budget exhausted (%d/%s tokens)", r.tokensUsed, intOrNone(policyMaxTokensPtr(r.cfg.Policy)))
+		return fmt.Sprintf("Token budget exhausted (%d/%s tokens)", r.tokensSpent(), intOrNone(policyMaxTokensPtr(r.cfg.Policy)))
 	case ReasonToolCalls:
-		return fmt.Sprintf("Tool-call budget exhausted (%d/%s calls)", r.toolCallsUsed, intOrNone(policyExec(r.cfg.Policy).MaxToolCallsTotal))
+		return fmt.Sprintf("Tool-call budget exhausted (%d/%s calls)", r.toolCallsSpent(), intOrNone(policyExec(r.cfg.Policy).MaxToolCallsTotal))
 	}
-	return fmt.Sprintf("Budget exceeded (%s/%s)", r.describe(r.cost), r.describe(r.budgetLimit))
+	return fmt.Sprintf("Budget exceeded (%s/%s)", r.describe(r.spent()), r.describe(r.budgetLimit))
 }
 
 func policyMaxTokensPtr(p api.Policy) *int {
@@ -228,10 +229,10 @@ func (r *agentRun) awaitContinuation(ctx workflow.Context, reason, msg string) (
 		return false, err
 	}
 	r.emit(ctx, domain.EventTaskAwaitingContinuation, map[string]any{
-		"failure_reason": reason, "message": msg, "iterations_used": r.iteration,
-		"max_iterations": r.goal.MaxIterations, "cost": r.cost.String(), "budget_usd": r.budgetLimit.String(),
-		"tokens_used": r.tokensUsed, "max_tokens": intOrNil(policyMaxTokensPtr(r.cfg.Policy)),
-		"tool_calls_used": r.toolCallsUsed, "max_tool_calls_total": intOrNil(policyExec(r.cfg.Policy).MaxToolCallsTotal),
+		"failure_reason": reason, "message": msg, "iterations_used": r.turnsUsed(),
+		"max_iterations": r.goal.MaxIterations, "cost": r.spent().String(), "budget_usd": r.budgetLimit.String(),
+		"tokens_used": r.tokensSpent(), "max_tokens": intOrNil(policyMaxTokensPtr(r.cfg.Policy)),
+		"tool_calls_used": r.toolCallsSpent(), "max_tool_calls_total": intOrNil(policyExec(r.cfg.Policy).MaxToolCallsTotal),
 		"continuation_timeout_seconds": int(continuationTimeout.Seconds()),
 	})
 	if err := r.publish(ctx); err != nil {
@@ -306,35 +307,36 @@ func (r *agentRun) accountInference(cost money.Decimal, totalTokens int64, sourc
 }
 
 func (r *agentRun) enforceInferenceLimits(source string) error {
-	if r.cost.Cmp(r.budgetLimit) > 0 {
-		return nonRetryable(fmt.Sprintf("%s exceeded the resolved run budget: %s/%s", source, r.describe(r.cost), r.describe(r.budgetLimit)), ErrBudgetExceeded)
+	if r.spent().Cmp(r.budgetLimit) > 0 {
+		return nonRetryable(fmt.Sprintf("%s exceeded the resolved run budget: %s/%s", source, r.describe(r.spent()), r.describe(r.budgetLimit)), ErrBudgetExceeded)
 	}
 	limit, ok := policyMaxTokens(r.cfg.Policy)
 	if !ok {
 		return nonRetryable("effective policy is missing tokens.max_tokens", ErrInvalidExecutionSnapshot)
 	}
-	if r.tokensUsed > int64(limit) {
-		return nonRetryable(fmt.Sprintf("%s exceeded the resolved token budget: %d/%d", source, r.tokensUsed, limit), ErrTokenBudgetExceeded)
+	if r.tokensSpent() > int64(limit) {
+		return nonRetryable(fmt.Sprintf("%s exceeded the resolved token budget: %d/%d", source, r.tokensSpent(), limit), ErrTokenBudgetExceeded)
 	}
 	return nil
 }
 
 func (r *agentRun) checkBudgetStatus(ctx workflow.Context) error {
-	usage := ratio(r.cost, r.budgetLimit) * 100
+	spent := r.spent()
+	usage := ratio(spent, r.budgetLimit) * 100
 	if usage/100 >= budgetWarnThreshold && !r.budgetWarningSent {
 		r.emit(ctx, domain.EventBudgetWarning, map[string]any{
-			"usage_percentage": usage, "cost": r.cost.String(), "limit": r.budgetLimit.String(),
-			"message": fmt.Sprintf("Warning: Budget usage at %.1f%% ($%s/$%s)", usage, fixed(r.cost, 2), fixed(r.budgetLimit, 2)),
+			"usage_percentage": usage, "cost": spent.String(), "limit": r.budgetLimit.String(),
+			"message": fmt.Sprintf("Warning: Budget usage at %.1f%% ($%s/$%s)", usage, fixed(spent, 2), fixed(r.budgetLimit, 2)),
 		})
 		if err := r.publish(ctx); err != nil {
 			return err
 		}
 		r.budgetWarningSent = true
 	}
-	if r.cost.Cmp(r.budgetLimit) >= 0 {
+	if spent.Cmp(r.budgetLimit) >= 0 {
 		r.emit(ctx, domain.EventBudgetExceeded, map[string]any{
-			"cost": r.cost.String(), "limit": r.budgetLimit.String(),
-			"message": fmt.Sprintf("Budget exceeded: $%s/$%s. Stopping execution.", fixed(r.cost, 2), fixed(r.budgetLimit, 2)),
+			"cost": spent.String(), "limit": r.budgetLimit.String(),
+			"message": fmt.Sprintf("Budget exceeded: $%s/$%s. Stopping execution.", fixed(spent, 2), fixed(r.budgetLimit, 2)),
 		})
 		return r.publish(ctx)
 	}
@@ -351,10 +353,10 @@ func (r *agentRun) llmRunCapMessage() string {
 			lowest = ptr(c.Amount)
 		}
 	}
-	if lowest == nil || r.llmCostUsed.Cmp(*lowest) < 0 {
+	if lowest == nil || r.llmSpent().Cmp(*lowest) < 0 {
 		return ""
 	}
-	return fmt.Sprintf("LLM spend cap of this run reached (%s/%s)", r.describe(r.llmCostUsed), r.describe(*lowest))
+	return fmt.Sprintf("LLM spend cap of this run reached (%s/%s)", r.describe(r.llmSpent()), r.describe(*lowest))
 }
 
 func (r *agentRun) agentRunSpend() money.Decimal {

@@ -58,6 +58,7 @@ type agentRun struct {
 	delegatedCost     money.Decimal
 	serviceCostUsed   money.Decimal
 	llmCostUsed       money.Decimal
+	assignment        Assignment
 
 	contextWindow      int
 	contextUsage       int64
@@ -274,7 +275,7 @@ func (r *agentRun) ownCost() money.Decimal {
 }
 
 func (r *agentRun) remaining() money.Decimal {
-	return maxDec(r.budgetLimit.Sub(r.cost), money.Zero())
+	return maxDec(r.budgetLimit.Sub(r.spent()), money.Zero())
 }
 
 func (r *agentRun) describe(d money.Decimal) string {

@@ -204,16 +204,17 @@ func (r *agentRun) settleLocal(ctx workflow.Context, d *delegation) error {
 		if len(d.files) > 0 {
 			envelope = append(envelope, domain.KV{Key: "files", Value: deliveredFiles(d.files)})
 		}
-		envelope = append(envelope, domain.KV{Key: "iterations", Value: res.ReasoningIterations}, domain.KV{Key: "cost_usd", Value: floatOf(res.TotalCost)})
+		spent := res.assignmentCost()
+		envelope = append(envelope, domain.KV{Key: "iterations", Value: res.ReasoningIterations}, domain.KV{Key: "cost_usd", Value: floatOf(spent)})
 		d.settle(envelope)
 		r.emit(ctx, domain.EventDelegationCompleted, map[string]any{
 			"tool_name": c.Name, "tool_call_id": c.ID, "target_agent_id": target.AgentID, "target_agent_name": target.AgentName,
 			"child_task_id": d.childTaskID, "success": res.Success, "iteration": r.iteration,
-			"child_iterations": res.ReasoningIterations, "child_cost": floatOf(res.TotalCost), "reserved_budget": d.budget.String(),
+			"child_iterations": res.ReasoningIterations, "child_cost": floatOf(spent), "reserved_budget": d.budget.String(),
 		})
-		if res.TotalCost.Sign() > 0 {
-			r.delegatedCost = r.delegatedCost.Add(res.TotalCost)
-			r.cost = r.cost.Add(res.TotalCost)
+		if spent.Sign() > 0 {
+			r.delegatedCost = r.delegatedCost.Add(spent)
+			r.cost = r.cost.Add(spent)
 		}
 		return nil
 	}
@@ -383,7 +384,7 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 		if err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityDelegatedTaskSpend, "", 0), api.ActivityDelegatedTaskSpend, req).Get(ctx, &s); err != nil {
 			return res, err
 		}
-		res.TotalCost = s.Spent
+		res.TotalCost, res.AssignmentCost = s.Spent, nil
 	}
 	return res, nil
 }

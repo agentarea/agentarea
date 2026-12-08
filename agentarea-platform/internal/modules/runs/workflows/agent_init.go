@@ -121,6 +121,7 @@ func (r *agentRun) adoptResume(ctx workflow.Context, resume *RunResume) {
 		r.delegatedCost = maxDec(resume.TotalCost.Sub(*resume.OwnCost), money.Zero())
 	}
 	r.resumePromptMissing = resume.SystemPromptMissing
+	r.startAssignment(ctx)
 	if resume.Retry && r.runner.on && r.goal != nil {
 		msg := runnerRetryMessage
 		if s.CurrentIteration <= 1 {
@@ -325,6 +326,9 @@ func (r *agentRun) restore(ctx workflow.Context, req AgentRunRequest, s *Continu
 	r.revealedTools = s.RevealedTools
 	r.serviceCostUsed = s.ServiceCostUsed
 	r.llmCostUsed = s.LLMCostUsed
+	if s.Assignment != nil {
+		r.assignment = *s.Assignment
+	}
 	r.messageQueue = s.MessageQueue
 	if s.Escalations != nil {
 		r.escalations = s.Escalations

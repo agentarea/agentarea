@@ -63,11 +63,10 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 		}
 		return r.publish(ctx)
 	}
-	attempted := r.toolCallsUsed + metered
-	if attempted > total {
+	if attempted := r.toolCallsSpent() + metered; attempted > total {
 		return nonRetryable(fmt.Sprintf("tool-call budget exceeded: %d/%d", attempted, total), ErrToolCallLimitExceeded)
 	}
-	r.toolCallsUsed = attempted
+	r.toolCallsUsed += metered
 
 	var completion, delegations, regular, recall, skills, sources, loads, inputs []ToolCall
 	for _, c := range calls {
