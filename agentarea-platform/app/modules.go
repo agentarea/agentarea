@@ -163,7 +163,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		return ad
 	}())
 	m.connections = connections.New(func() connections.Deps {
-		cd := connections.Deps{DB: d.DB, Graph: d.Graph, Secrets: d.Secrets,
+		cd := connections.Deps{DB: d.DB, Graph: d.Graph, Secrets: d.Secrets, FolderLinks: lateFolderLinks{m: m},
 			Catalog: func(ws kscope.Workspace, actor ksecrets.Actor) ksecrets.Catalog {
 				return d.secretCatalog(nil, ws, actor)
 			},
@@ -207,7 +207,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		OnWorkspaceCreated: m.governance.ProvisionDefaults, Directory: d.Directory, Audit: m.governance.Audit(),
 		Resources: explorerResources{lookup: m.agents.Lookup(), inventory: m.agents.Inventory(), mcp: lateMCPInventory{m: m}},
 		Workspace: e.Workspace, Principal: e.Principal, Admin: e.Admin, Log: d.Log,
-		Mailer: d.Mailer, AppURL: d.AppURL, Work: lateMemberWork{m: m}, Folders: lateFolders{m: m},
+		Mailer: d.Mailer, AppURL: d.AppURL, APIURL: d.APIURL, Work: lateMemberWork{m: m}, Folders: lateFolders{m: m},
 	}
 	if artifacts != nil {
 		id.Logos = artifacts

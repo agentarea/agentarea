@@ -5448,6 +5448,7 @@ export const zOAuthConsentResponse = z.object({
   first_party: z.boolean(),
   access: z.enum(["mcp", "api"]),
   scopes: z.array(z.string()),
+  resource: z.string().nullable(),
 });
 
 /**
@@ -5619,6 +5620,57 @@ export const zFolderAppResponse = z.object({
   tools: z.array(z.record(z.string(), z.unknown())),
   transport: z.string(),
   verification: zFolderAppVerification,
+});
+
+/**
+ * FolderLinkResponse
+ *
+ * A folder's link: whoever signs in through its MCP address joins the folder with its roles.
+ */
+export const zFolderLinkResponse = z.object({
+  id: z.string(),
+  project_id: z.uuid(),
+  mcp_url: z.string(),
+  role: z.enum(["viewer", "editor"]),
+  app_role: z.string().nullable(),
+  email_domain: z.string().nullable(),
+  created_at: z.iso.datetime(),
+});
+
+/**
+ * FolderLinkState
+ */
+export const zFolderLinkState = z.object({
+  link: zFolderLinkResponse.nullable(),
+});
+
+/**
+ * FolderLinkSet
+ */
+export const zFolderLinkSet = z.object({
+  role: z.enum(["viewer", "editor"]),
+  app_role: z.enum(["apps.viewer", "apps.operator"]).nullish(),
+  email_domain: z.string().nullish(),
+  reset: z.boolean().optional().default(false),
+});
+
+/**
+ * FolderLinkJoin
+ *
+ * What joining a folder link gives, and where.
+ */
+export const zFolderLinkJoin = z.object({
+  workspace: z.object({
+    slug: z.string(),
+    name: z.string(),
+  }),
+  folder: z.object({
+    id: z.uuid(),
+    name: z.string(),
+  }),
+  role: z.enum(["viewer", "editor"]),
+  app_role: z.string().nullable(),
+  email_domain: z.string().nullable(),
 });
 
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
@@ -9228,3 +9280,53 @@ export const zUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPa
  */
 export const zUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse =
   zFolderPermissionResponse;
+
+export const zRevokeFolderLinkV1ProjectsProjectIdLinkDeletePath = z.object({
+  project_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zRevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponse = z.void();
+
+export const zGetFolderLinkV1ProjectsProjectIdLinkGetPath = z.object({
+  project_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zGetFolderLinkV1ProjectsProjectIdLinkGetResponse =
+  zFolderLinkState;
+
+export const zSetFolderLinkV1ProjectsProjectIdLinkPutBody = zFolderLinkSet;
+
+export const zSetFolderLinkV1ProjectsProjectIdLinkPutPath = z.object({
+  project_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zSetFolderLinkV1ProjectsProjectIdLinkPutResponse =
+  zFolderLinkResponse;
+
+export const zPreviewFolderLinkV1FolderLinksTokenGetPath = z.object({
+  token: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zPreviewFolderLinkV1FolderLinksTokenGetResponse = zFolderLinkJoin;
+
+export const zJoinFolderLinkV1FolderLinksTokenJoinPostPath = z.object({
+  token: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zJoinFolderLinkV1FolderLinksTokenJoinPostResponse =
+  zFolderLinkJoin;

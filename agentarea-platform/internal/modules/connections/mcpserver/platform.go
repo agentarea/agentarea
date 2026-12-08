@@ -16,6 +16,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpserve"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 )
 
 // WorkspaceArgument is the argument a spanning mount's workspace-scoped tools take.
@@ -109,6 +110,40 @@ func (p *Platform) Handler(mount string) http.Handler {
 			return
 		}
 		authed.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), selectionKey{}, sel)))
+	})
+}
+
+// MountFolderLink is a folder link's MCP address: the pinned server, in the
+// workspace the link names.
+const MountFolderLink = "/mcp/s/{link}"
+
+// LinkHandler serves a pinned server at MountFolderLink: workspace resolves
+// the link's token to the workspace it pins; an unknown token is not found.
+func (p *Platform) LinkHandler(workspace func(ctx context.Context, token string) (string, error)) http.Handler {
+	endpoint := &Endpoint{Info: p.info, Log: p.log, Backend: p.backend, Events: p.eventsHandler()}
+	type pinnedTo struct{}
+	authed := p.auth.Wrap(endpoint, func(r *http.Request) Mount {
+		ws, _ := r.Context().Value(pinnedTo{}).(string)
+		return Mount{Resource: "mcp/s/" + chi.URLParam(r, "link"), Workspace: ws}
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := workspace(r.Context(), chi.URLParam(r, "link"))
+		if errors.Is(err, identityapi.ErrFolderLinkNotFound) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			p.log.ErrorContext(r.Context(), "MCP: a folder link's workspace could not be read", "error", err)
+			WriteError(w, http.StatusServiceUnavailable, nil, &Error{Code: CodeInternalError, Message: "The link could not be read; try again"})
+			return
+		}
+		sel, err := p.selection(r)
+		if err != nil {
+			WriteError(w, http.StatusBadRequest, nil, &Error{Code: CodeInvalidParams, Message: err.Error()})
+			return
+		}
+		ctx := context.WithValue(context.WithValue(r.Context(), selectionKey{}, sel), pinnedTo{}, ws)
+		authed.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

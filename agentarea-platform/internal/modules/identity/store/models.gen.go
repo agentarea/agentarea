@@ -3,3 +3,21 @@
 //   sqlc v1.30.0
 
 package store
+
+import (
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type FolderLink struct {
+	ID          uuid.UUID
+	WorkspaceID string
+	ProjectID   uuid.UUID
+	Token       string
+	Role        string
+	AppRole     pgtype.Text
+	EmailDomain pgtype.Text
+	CreatedBy   string
+	CreatedAt   pgtype.Timestamp
+	RevokedAt   pgtype.Timestamp
+}

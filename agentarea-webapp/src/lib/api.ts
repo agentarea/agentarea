@@ -16,6 +16,8 @@ import type {
   CreateWorkspaceDirectoryRequest,
   EgressExitCreate,
   EgressExitUpdate,
+  FolderLinkResponse,
+  FolderLinkSet,
   FolderPermissionCreate,
   FolderPermissionResponse,
   FolderPermissionUpdate,
@@ -1974,6 +1976,48 @@ export const revokeFolderPermission = async (
   return withStatus(result);
 };
 
+export const getFolderLink = async (projectId: string) => {
+  const result = await sdk.getFolderLinkV1ProjectsProjectIdLinkGet({
+    client: serverClient,
+    path: { project_id: projectId },
+  });
+  return withStatus(result);
+};
+
+export const setFolderLink = async (projectId: string, body: FolderLinkSet) => {
+  const result = await sdk.setFolderLinkV1ProjectsProjectIdLinkPut({
+    client: serverClient,
+    path: { project_id: projectId },
+    body,
+  });
+  return withStatus(result);
+};
+
+export const revokeFolderLink = async (projectId: string) => {
+  const result = await sdk.revokeFolderLinkV1ProjectsProjectIdLinkDelete({
+    client: serverClient,
+    path: { project_id: projectId },
+  });
+  return withStatus(result);
+};
+
+// A folder link joined from the consent screen of an agent's sign-in.
+export const previewFolderLink = async (token: string) => {
+  const { data, error } = await sdk.previewFolderLinkV1FolderLinksTokenGet({
+    client: serverClient,
+    path: { token },
+  });
+  return { data, error };
+};
+
+export const joinFolderLink = async (token: string) => {
+  const { data, error } = await sdk.joinFolderLinkV1FolderLinksTokenJoinPost({
+    client: serverClient,
+    path: { token },
+  });
+  return { data, error };
+};
+
 export const shareAppIntoFolder = async (
   projectId: string,
   instanceId: string,
@@ -2728,6 +2772,7 @@ export type { SkillCreateRequest, SkillUpdateRequest };
 
 export type Project = ProjectResponse;
 export type FolderPermission = FolderPermissionResponse;
+export type FolderLink = FolderLinkResponse;
 
 export type WorkspaceMember = MemberResponse;
 export type MemberWork = MemberWorkResponse;

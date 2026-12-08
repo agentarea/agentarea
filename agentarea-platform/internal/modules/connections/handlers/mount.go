@@ -36,6 +36,8 @@ type Ports struct {
 	MCPToolsets []mcpserve.Toolset
 	// Events is the MCP Events extension those mounts and a client's serve; nil serves none.
 	Events *mcpserver.Events
+	// LinkWorkspace resolves a folder link's token to its workspace; nil leaves /mcp/s unmounted.
+	LinkWorkspace func(ctx context.Context, token string) (string, error)
 }
 
 // Mount registers the ported routes. The admin groups are the auth configs and

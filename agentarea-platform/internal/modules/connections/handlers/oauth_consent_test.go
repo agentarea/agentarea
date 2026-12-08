@@ -108,7 +108,7 @@ func TestConsentRoutes(t *testing.T) {
 	s, acme, accepted := consentHarness(t)
 
 	status, body := consentCall(t, s, http.MethodGet, "/v1/oauth/consent?challenge=ch", "", "u1", authn.KindSession)
-	if status != 200 || body != `{"client":{"client_id":"dcr-1","client_name":"Cursor","client_uri":"","logo_uri":"","redirect_uris":["http://127.0.0.1:9/cb"]},"redirect_uri":"http://127.0.0.1:9/cb","first_party":false,"access":"mcp","scopes":["mcp","openid","offline_access"]}` {
+	if status != 200 || body != `{"client":{"client_id":"dcr-1","client_name":"Cursor","client_uri":"","logo_uri":"","redirect_uris":["http://127.0.0.1:9/cb"]},"redirect_uri":"http://127.0.0.1:9/cb","first_party":false,"access":"mcp","scopes":["mcp","openid","offline_access"],"resource":null}` {
 		t.Fatalf("%d %s", status, body)
 	}
 	for _, kind := range []authn.CredentialKind{authn.KindOAuth, authn.KindAPIKey, authn.KindTurn} {

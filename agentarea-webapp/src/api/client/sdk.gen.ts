@@ -393,6 +393,9 @@ import type {
   GetExecutionTimelineV1TriggersTriggerIdTimelineGetData,
   GetExecutionTimelineV1TriggersTriggerIdTimelineGetErrors,
   GetExecutionTimelineV1TriggersTriggerIdTimelineGetResponses,
+  GetFolderLinkV1ProjectsProjectIdLinkGetData,
+  GetFolderLinkV1ProjectsProjectIdLinkGetErrors,
+  GetFolderLinkV1ProjectsProjectIdLinkGetResponses,
   GetGraphV1AccessControlGraphGetData,
   GetGraphV1AccessControlGraphGetErrors,
   GetGraphV1AccessControlGraphGetResponses,
@@ -562,6 +565,9 @@ import type {
   IssueRunnerKeyV1ClientsClientIdRunnerKeysPostData,
   IssueRunnerKeyV1ClientsClientIdRunnerKeysPostErrors,
   IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponses,
+  JoinFolderLinkV1FolderLinksTokenJoinPostData,
+  JoinFolderLinkV1FolderLinksTokenJoinPostErrors,
+  JoinFolderLinkV1FolderLinksTokenJoinPostResponses,
   ListAgentPresetsV1AgentsPresetsGetData,
   ListAgentPresetsV1AgentsPresetsGetErrors,
   ListAgentPresetsV1AgentsPresetsGetResponses,
@@ -795,6 +801,9 @@ import type {
   PreviewEffectivePolicyV1GovernanceEffectivePolicyPreviewPostData,
   PreviewEffectivePolicyV1GovernanceEffectivePolicyPreviewPostErrors,
   PreviewEffectivePolicyV1GovernanceEffectivePolicyPreviewPostResponses,
+  PreviewFolderLinkV1FolderLinksTokenGetData,
+  PreviewFolderLinkV1FolderLinksTokenGetErrors,
+  PreviewFolderLinkV1FolderLinksTokenGetResponses,
   PreviewInvitationV1InvitationsPreviewPostData,
   PreviewInvitationV1InvitationsPreviewPostErrors,
   PreviewInvitationV1InvitationsPreviewPostResponses,
@@ -879,6 +888,9 @@ import type {
   RevokeApiKeyV1ApiKeysTokenIdDeleteData,
   RevokeApiKeyV1ApiKeysTokenIdDeleteErrors,
   RevokeApiKeyV1ApiKeysTokenIdDeleteResponses,
+  RevokeFolderLinkV1ProjectsProjectIdLinkDeleteData,
+  RevokeFolderLinkV1ProjectsProjectIdLinkDeleteErrors,
+  RevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponses,
   RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteData,
   RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors,
   RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses,
@@ -923,6 +935,9 @@ import type {
   SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutData,
   SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutErrors,
   SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutResponses,
+  SetFolderLinkV1ProjectsProjectIdLinkPutData,
+  SetFolderLinkV1ProjectsProjectIdLinkPutErrors,
+  SetFolderLinkV1ProjectsProjectIdLinkPutResponses,
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutData,
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutErrors,
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponses,
@@ -13217,3 +13232,160 @@ export const updateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPat
         ...options.headers,
       },
     });
+
+/**
+ * Revoke Folder Link
+ *
+ * Turn the folder's link off. Who joined keeps their roles. Needs manage on the folder.
+ */
+export const revokeFolderLinkV1ProjectsProjectIdLinkDelete = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    RevokeFolderLinkV1ProjectsProjectIdLinkDeleteData,
+    ThrowOnError
+  >
+): RequestResult<
+  RevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponses,
+  RevokeFolderLinkV1ProjectsProjectIdLinkDeleteErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    RevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponses,
+    RevokeFolderLinkV1ProjectsProjectIdLinkDeleteErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/link",
+    ...options,
+  });
+
+/**
+ * Get Folder Link
+ *
+ * The folder's link that admits, or null. Needs manage on the folder.
+ */
+export const getFolderLinkV1ProjectsProjectIdLinkGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<GetFolderLinkV1ProjectsProjectIdLinkGetData, ThrowOnError>
+): RequestResult<
+  GetFolderLinkV1ProjectsProjectIdLinkGetResponses,
+  GetFolderLinkV1ProjectsProjectIdLinkGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetFolderLinkV1ProjectsProjectIdLinkGetResponses,
+    GetFolderLinkV1ProjectsProjectIdLinkGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/link",
+    ...options,
+  });
+
+/**
+ * Set Folder Link
+ *
+ * Turn the folder's link on, or change what it gives; reset gives it a new address. Needs manage on the folder.
+ */
+export const setFolderLinkV1ProjectsProjectIdLinkPut = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<SetFolderLinkV1ProjectsProjectIdLinkPutData, ThrowOnError>
+): RequestResult<
+  SetFolderLinkV1ProjectsProjectIdLinkPutResponses,
+  SetFolderLinkV1ProjectsProjectIdLinkPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetFolderLinkV1ProjectsProjectIdLinkPutResponses,
+    SetFolderLinkV1ProjectsProjectIdLinkPutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/link",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Preview Folder Link
+ *
+ * What joining the link gives, for the signed-in person to see first.
+ */
+export const previewFolderLinkV1FolderLinksTokenGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<PreviewFolderLinkV1FolderLinksTokenGetData, ThrowOnError>
+): RequestResult<
+  PreviewFolderLinkV1FolderLinksTokenGetResponses,
+  PreviewFolderLinkV1FolderLinksTokenGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    PreviewFolderLinkV1FolderLinksTokenGetResponses,
+    PreviewFolderLinkV1FolderLinksTokenGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/folder-links/{token}",
+    ...options,
+  });
+
+/**
+ * Join Folder Link
+ *
+ * Join the link's folder from a signed-in browser session. Someone who already opens the folder keeps their roles.
+ */
+export const joinFolderLinkV1FolderLinksTokenJoinPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<JoinFolderLinkV1FolderLinksTokenJoinPostData, ThrowOnError>
+): RequestResult<
+  JoinFolderLinkV1FolderLinksTokenJoinPostResponses,
+  JoinFolderLinkV1FolderLinksTokenJoinPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    JoinFolderLinkV1FolderLinksTokenJoinPostResponses,
+    JoinFolderLinkV1FolderLinksTokenJoinPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/folder-links/{token}/join",
+    ...options,
+  });

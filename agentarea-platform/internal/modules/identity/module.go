@@ -101,6 +101,8 @@ type Deps struct {
 	// webapp's base an invitation link points at.
 	Mailer service.Mailer
 	AppURL string
+	// APIURL is this API's public base, where a folder link's MCP address points.
+	APIURL string
 	// Workspace, Principal and Admin are the edge's admission (see handlers.Edge).
 	Workspace func(http.Handler) http.Handler
 	Principal func(http.Handler) http.Handler
@@ -135,7 +137,7 @@ func New(d Deps) *Module {
 		DB: d.DB, Store: store.Store{}, Graph: d.Graph, Reader: reader, Agents: d.Agents,
 		OnWorkspaceCreated: d.OnWorkspaceCreated, Directory: d.Directory, Logos: d.Logos,
 		LinkCodes: d.LinkCodes, Audit: d.Audit, Resources: d.Resources, Now: d.Now,
-		Mailer: d.Mailer, AppURL: d.AppURL, Work: d.Work, Folders: d.Folders,
+		Mailer: d.Mailer, AppURL: d.AppURL, APIURL: d.APIURL, Work: d.Work, Folders: d.Folders,
 	}, d.Log)}
 }
 
@@ -173,6 +175,7 @@ func (m *Module) Serve() serve.Module {
 			})
 			if m.d.Folders != nil {
 				handlers.MountPermissions(rt.Mux.Chi(), rt.Errors, edge, m.svc)
+				handlers.MountFolderLinks(rt.Mux.Chi(), rt.Errors, edge, m.svc)
 			}
 			return nil
 		},

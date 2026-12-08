@@ -22804,6 +22804,18 @@
             },
             "title": "Scopes",
             "type": "array"
+          },
+          "resource": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The MCP address the client asked a token for",
+            "title": "Resource"
           }
         },
         "required": [
@@ -22811,7 +22823,8 @@
           "redirect_uri",
           "first_party",
           "access",
-          "scopes"
+          "scopes",
+          "resource"
         ],
         "title": "OAuthConsentResponse",
         "type": "object"
@@ -23247,6 +23260,221 @@
           "access"
         ],
         "title": "FolderAppResponse",
+        "type": "object"
+      },
+      "FolderLinkResponse": {
+        "description": "A folder's link: whoever signs in through its MCP address joins the folder with its roles.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "mcp_url": {
+            "title": "Mcp Url",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "app_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Role"
+          },
+          "email_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Domain"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "mcp_url",
+          "role",
+          "app_role",
+          "email_domain",
+          "created_at"
+        ],
+        "title": "FolderLinkResponse",
+        "type": "object"
+      },
+      "FolderLinkState": {
+        "properties": {
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FolderLinkResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "link"
+        ],
+        "title": "FolderLinkState",
+        "type": "object"
+      },
+      "FolderLinkSet": {
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "app_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "apps.viewer",
+                  "apps.operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Role"
+          },
+          "email_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Domain",
+            "description": "Admit only addresses at this domain that the person verified"
+          },
+          "reset": {
+            "default": false,
+            "title": "Reset",
+            "type": "boolean",
+            "description": "Turn the current link off first, so the link gets a new address"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "FolderLinkSet",
+        "type": "object"
+      },
+      "FolderLinkJoin": {
+        "description": "What joining a folder link gives, and where.",
+        "properties": {
+          "workspace": {
+            "properties": {
+              "slug": {
+                "type": "string",
+                "title": "Slug"
+              },
+              "name": {
+                "type": "string",
+                "title": "Name"
+              }
+            },
+            "required": [
+              "slug",
+              "name"
+            ],
+            "type": "object",
+            "title": "Workspace"
+          },
+          "folder": {
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Id"
+              },
+              "name": {
+                "type": "string",
+                "title": "Name"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "type": "object",
+            "title": "Folder"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "app_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Role"
+          },
+          "email_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Domain"
+          }
+        },
+        "required": [
+          "workspace",
+          "folder",
+          "role",
+          "app_role",
+          "email_domain"
+        ],
+        "title": "FolderLinkJoin",
         "type": "object"
       }
     },
@@ -48190,6 +48418,324 @@
           "v1",
           "protected",
           "projects"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/projects/{project_id}/link": {
+      "get": {
+        "description": "The folder's link that admits, or null. Needs manage on the folder.",
+        "operationId": "get_folder_link_v1_projects__project_id__link_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderLinkState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller does not manage the folder"
+          },
+          "404": {
+            "description": "Folder not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Folder Link",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      },
+      "put": {
+        "description": "Turn the folder's link on, or change what it gives; reset gives it a new address. Needs manage on the folder.",
+        "operationId": "set_folder_link_v1_projects__project_id__link_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderLinkSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller does not manage the folder"
+          },
+          "404": {
+            "description": "Folder not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Folder Link",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      },
+      "delete": {
+        "description": "Turn the folder's link off. Who joined keeps their roles. Needs manage on the folder.",
+        "operationId": "revoke_folder_link_v1_projects__project_id__link_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller does not manage the folder"
+          },
+          "404": {
+            "description": "Folder or link not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke Folder Link",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      }
+    },
+    "/v1/folder-links/{token}": {
+      "get": {
+        "description": "What joining the link gives, for the signed-in person to see first.",
+        "operationId": "preview_folder_link_v1_folder_links__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderLinkJoin"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The link is turned off or does not exist"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Folder Link",
+        "tags": [
+          "v1",
+          "protected",
+          "identity"
+        ]
+      }
+    },
+    "/v1/folder-links/{token}/join": {
+      "post": {
+        "description": "Join the link's folder from a signed-in browser session. Someone who already opens the folder keeps their roles.",
+        "operationId": "join_folder_link_v1_folder_links__token__join_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderLinkJoin"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not a browser session, or the address is outside the link's domain"
+          },
+          "404": {
+            "description": "The link is turned off or does not exist"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Join Folder Link",
+        "tags": [
+          "v1",
+          "protected",
+          "identity"
         ]
       }
     }

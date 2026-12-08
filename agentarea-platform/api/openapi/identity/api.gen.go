@@ -18,6 +18,78 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for FolderLinkJoinRole.
+const (
+	FolderLinkJoinRoleEditor FolderLinkJoinRole = "editor"
+	FolderLinkJoinRoleViewer FolderLinkJoinRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the FolderLinkJoinRole enum.
+func (e FolderLinkJoinRole) Valid() bool {
+	switch e {
+	case FolderLinkJoinRoleEditor:
+		return true
+	case FolderLinkJoinRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolderLinkResponseRole.
+const (
+	FolderLinkResponseRoleEditor FolderLinkResponseRole = "editor"
+	FolderLinkResponseRoleViewer FolderLinkResponseRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the FolderLinkResponseRole enum.
+func (e FolderLinkResponseRole) Valid() bool {
+	switch e {
+	case FolderLinkResponseRoleEditor:
+		return true
+	case FolderLinkResponseRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolderLinkSetAppRole.
+const (
+	FolderLinkSetAppRoleAppsOperator FolderLinkSetAppRole = "apps.operator"
+	FolderLinkSetAppRoleAppsViewer   FolderLinkSetAppRole = "apps.viewer"
+)
+
+// Valid indicates whether the value is a known member of the FolderLinkSetAppRole enum.
+func (e FolderLinkSetAppRole) Valid() bool {
+	switch e {
+	case FolderLinkSetAppRoleAppsOperator:
+		return true
+	case FolderLinkSetAppRoleAppsViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolderLinkSetRole.
+const (
+	FolderLinkSetRoleEditor FolderLinkSetRole = "editor"
+	FolderLinkSetRoleViewer FolderLinkSetRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the FolderLinkSetRole enum.
+func (e FolderLinkSetRole) Valid() bool {
+	switch e {
+	case FolderLinkSetRoleEditor:
+		return true
+	case FolderLinkSetRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FolderPermissionCreateAppRole.
 const (
 	FolderPermissionCreateAppRoleAppsOperator FolderPermissionCreateAppRole = "apps.operator"
@@ -505,6 +577,61 @@ type ExternalIdentityResponse struct {
 	Username    *string            `json:"username"`
 }
 
+// FolderLinkJoin What joining a folder link gives, and where.
+type FolderLinkJoin struct {
+	AppRole     *string `json:"app_role"`
+	EmailDomain *string `json:"email_domain"`
+	Folder      struct {
+		Id   openapi_types.UUID `json:"id"`
+		Name string             `json:"name"`
+	} `json:"folder"`
+	Role      FolderLinkJoinRole `json:"role"`
+	Workspace struct {
+		Name string `json:"name"`
+		Slug string `json:"slug"`
+	} `json:"workspace"`
+}
+
+// FolderLinkJoinRole defines model for FolderLinkJoin.Role.
+type FolderLinkJoinRole string
+
+// FolderLinkResponse A folder's link: whoever signs in through its MCP address joins the folder with its roles.
+type FolderLinkResponse struct {
+	AppRole     *string                `json:"app_role"`
+	CreatedAt   time.Time              `json:"created_at"`
+	EmailDomain *string                `json:"email_domain"`
+	Id          string                 `json:"id"`
+	McpUrl      string                 `json:"mcp_url"`
+	ProjectId   openapi_types.UUID     `json:"project_id"`
+	Role        FolderLinkResponseRole `json:"role"`
+}
+
+// FolderLinkResponseRole defines model for FolderLinkResponse.Role.
+type FolderLinkResponseRole string
+
+// FolderLinkSet defines model for FolderLinkSet.
+type FolderLinkSet struct {
+	AppRole *FolderLinkSetAppRole `json:"app_role"`
+
+	// EmailDomain Admit only addresses at this domain that the person verified
+	EmailDomain *string `json:"email_domain"`
+
+	// Reset Turn the current link off first, so the link gets a new address
+	Reset *bool             `json:"reset,omitempty"`
+	Role  FolderLinkSetRole `json:"role"`
+}
+
+// FolderLinkSetAppRole defines model for FolderLinkSet.AppRole.
+type FolderLinkSetAppRole string
+
+// FolderLinkSetRole defines model for FolderLinkSet.Role.
+type FolderLinkSetRole string
+
+// FolderLinkState defines model for FolderLinkState.
+type FolderLinkState struct {
+	Link *FolderLinkResponse `json:"link"`
+}
+
 // FolderPermissionCreate defines model for FolderPermissionCreate.
 type FolderPermissionCreate struct {
 	// AppRole Role over the apps shared into the folder; null takes it, absent keeps it. Given to members only.
@@ -950,6 +1077,9 @@ type CreateInvitationV1InvitationsPostJSONRequestBody = CreateInvitationBody
 // UploadWorkspaceLogoV1LogoPutMultipartRequestBody defines body for UploadWorkspaceLogoV1LogoPut for multipart/form-data ContentType.
 type UploadWorkspaceLogoV1LogoPutMultipartRequestBody = BodyUploadWorkspaceLogoV1LogoPut
 
+// SetFolderLinkV1ProjectsProjectIdLinkPutJSONRequestBody defines body for SetFolderLinkV1ProjectsProjectIdLinkPut for application/json ContentType.
+type SetFolderLinkV1ProjectsProjectIdLinkPutJSONRequestBody = FolderLinkSet
+
 // GrantFolderPermissionV1ProjectsProjectIdPermissionsPostJSONRequestBody defines body for GrantFolderPermissionV1ProjectsProjectIdPermissionsPost for application/json ContentType.
 type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostJSONRequestBody = FolderPermissionCreate
 
@@ -1020,6 +1150,12 @@ func (t *ValidationError_Loc_Item) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// PreviewFolderLinkV1FolderLinksTokenGet Preview Folder Link
+	// (GET /v1/folder-links/{token})
+	PreviewFolderLinkV1FolderLinksTokenGet(w http.ResponseWriter, r *http.Request, token string)
+	// JoinFolderLinkV1FolderLinksTokenJoinPost Join Folder Link
+	// (POST /v1/folder-links/{token}/join)
+	JoinFolderLinkV1FolderLinksTokenJoinPost(w http.ResponseWriter, r *http.Request, token string)
 	// AcceptInvitationV1InvitationsAcceptPost Accept Invitation
 	// (POST /v1/invitations/accept)
 	AcceptInvitationV1InvitationsAcceptPost(w http.ResponseWriter, r *http.Request)
@@ -1107,6 +1243,15 @@ type ServerInterface interface {
 	// ResolvePrincipalsV1PrincipalsGet Resolve Principals
 	// (GET /v1/workspaces/{workspace}/principals)
 	ResolvePrincipalsV1PrincipalsGet(w http.ResponseWriter, r *http.Request, workspace string, params ResolvePrincipalsV1PrincipalsGetParams)
+	// RevokeFolderLinkV1ProjectsProjectIdLinkDelete Revoke Folder Link
+	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/link)
+	RevokeFolderLinkV1ProjectsProjectIdLinkDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
+	// GetFolderLinkV1ProjectsProjectIdLinkGet Get Folder Link
+	// (GET /v1/workspaces/{workspace}/projects/{project_id}/link)
+	GetFolderLinkV1ProjectsProjectIdLinkGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
+	// SetFolderLinkV1ProjectsProjectIdLinkPut Set Folder Link
+	// (PUT /v1/workspaces/{workspace}/projects/{project_id}/link)
+	SetFolderLinkV1ProjectsProjectIdLinkPut(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
 	// ListFolderPermissionsV1ProjectsProjectIdPermissionsGet List Folder Permissions
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/permissions)
 	ListFolderPermissionsV1ProjectsProjectIdPermissionsGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
@@ -1124,6 +1269,18 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// PreviewFolderLinkV1FolderLinksTokenGet Preview Folder Link
+// (GET /v1/folder-links/{token})
+func (_ Unimplemented) PreviewFolderLinkV1FolderLinksTokenGet(w http.ResponseWriter, r *http.Request, token string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// JoinFolderLinkV1FolderLinksTokenJoinPost Join Folder Link
+// (POST /v1/folder-links/{token}/join)
+func (_ Unimplemented) JoinFolderLinkV1FolderLinksTokenJoinPost(w http.ResponseWriter, r *http.Request, token string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // AcceptInvitationV1InvitationsAcceptPost Accept Invitation
 // (POST /v1/invitations/accept)
@@ -1299,6 +1456,24 @@ func (_ Unimplemented) ResolvePrincipalsV1PrincipalsGet(w http.ResponseWriter, r
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RevokeFolderLinkV1ProjectsProjectIdLinkDelete Revoke Folder Link
+// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/link)
+func (_ Unimplemented) RevokeFolderLinkV1ProjectsProjectIdLinkDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFolderLinkV1ProjectsProjectIdLinkGet Get Folder Link
+// (GET /v1/workspaces/{workspace}/projects/{project_id}/link)
+func (_ Unimplemented) GetFolderLinkV1ProjectsProjectIdLinkGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetFolderLinkV1ProjectsProjectIdLinkPut Set Folder Link
+// (PUT /v1/workspaces/{workspace}/projects/{project_id}/link)
+func (_ Unimplemented) SetFolderLinkV1ProjectsProjectIdLinkPut(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListFolderPermissionsV1ProjectsProjectIdPermissionsGet List Folder Permissions
 // (GET /v1/workspaces/{workspace}/projects/{project_id}/permissions)
 func (_ Unimplemented) ListFolderPermissionsV1ProjectsProjectIdPermissionsGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
@@ -1331,6 +1506,58 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// PreviewFolderLinkV1FolderLinksTokenGet operation middleware
+func (siw *ServerInterfaceWrapper) PreviewFolderLinkV1FolderLinksTokenGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewFolderLinkV1FolderLinksTokenGet(w, r, token)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// JoinFolderLinkV1FolderLinksTokenJoinPost operation middleware
+func (siw *ServerInterfaceWrapper) JoinFolderLinkV1FolderLinksTokenJoinPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.JoinFolderLinkV1FolderLinksTokenJoinPost(w, r, token)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // AcceptInvitationV1InvitationsAcceptPost operation middleware
 func (siw *ServerInterfaceWrapper) AcceptInvitationV1InvitationsAcceptPost(w http.ResponseWriter, r *http.Request) {
@@ -2123,6 +2350,111 @@ func (siw *ServerInterfaceWrapper) ResolvePrincipalsV1PrincipalsGet(w http.Respo
 	handler.ServeHTTP(w, r)
 }
 
+// RevokeFolderLinkV1ProjectsProjectIdLinkDelete operation middleware
+func (siw *ServerInterfaceWrapper) RevokeFolderLinkV1ProjectsProjectIdLinkDelete(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeFolderLinkV1ProjectsProjectIdLinkDelete(w, r, workspace, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFolderLinkV1ProjectsProjectIdLinkGet operation middleware
+func (siw *ServerInterfaceWrapper) GetFolderLinkV1ProjectsProjectIdLinkGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFolderLinkV1ProjectsProjectIdLinkGet(w, r, workspace, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetFolderLinkV1ProjectsProjectIdLinkPut operation middleware
+func (siw *ServerInterfaceWrapper) SetFolderLinkV1ProjectsProjectIdLinkPut(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetFolderLinkV1ProjectsProjectIdLinkPut(w, r, workspace, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListFolderPermissionsV1ProjectsProjectIdPermissionsGet operation middleware
 func (siw *ServerInterfaceWrapper) ListFolderPermissionsV1ProjectsProjectIdPermissionsGet(w http.ResponseWriter, r *http.Request) {
 
@@ -2395,6 +2727,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/folder-links/{token}", wrapper.PreviewFolderLinkV1FolderLinksTokenGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/folder-links/{token}/join", wrapper.JoinFolderLinkV1FolderLinksTokenJoinPost)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/invitations/accept", wrapper.AcceptInvitationV1InvitationsAcceptPost)
 	})
 	r.Group(func(r chi.Router) {
@@ -2482,6 +2820,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/principals", wrapper.ResolvePrincipalsV1PrincipalsGet)
 	})
 	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/link", wrapper.RevokeFolderLinkV1ProjectsProjectIdLinkDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/link", wrapper.GetFolderLinkV1ProjectsProjectIdLinkGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/link", wrapper.SetFolderLinkV1ProjectsProjectIdLinkPut)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/permissions", wrapper.ListFolderPermissionsV1ProjectsProjectIdPermissionsGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -2495,6 +2842,102 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 
 	return r
+}
+
+type PreviewFolderLinkV1FolderLinksTokenGetRequestObject struct {
+	Token string `json:"token"`
+}
+
+type PreviewFolderLinkV1FolderLinksTokenGetResponseObject interface {
+	VisitPreviewFolderLinkV1FolderLinksTokenGetResponse(w http.ResponseWriter) error
+}
+
+type PreviewFolderLinkV1FolderLinksTokenGet200JSONResponse FolderLinkJoin
+
+func (response PreviewFolderLinkV1FolderLinksTokenGet200JSONResponse) VisitPreviewFolderLinkV1FolderLinksTokenGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewFolderLinkV1FolderLinksTokenGet404Response struct {
+}
+
+func (response PreviewFolderLinkV1FolderLinksTokenGet404Response) VisitPreviewFolderLinkV1FolderLinksTokenGetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type PreviewFolderLinkV1FolderLinksTokenGet422JSONResponse HTTPValidationError
+
+func (response PreviewFolderLinkV1FolderLinksTokenGet422JSONResponse) VisitPreviewFolderLinkV1FolderLinksTokenGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type JoinFolderLinkV1FolderLinksTokenJoinPostRequestObject struct {
+	Token string `json:"token"`
+}
+
+type JoinFolderLinkV1FolderLinksTokenJoinPostResponseObject interface {
+	VisitJoinFolderLinkV1FolderLinksTokenJoinPostResponse(w http.ResponseWriter) error
+}
+
+type JoinFolderLinkV1FolderLinksTokenJoinPost200JSONResponse FolderLinkJoin
+
+func (response JoinFolderLinkV1FolderLinksTokenJoinPost200JSONResponse) VisitJoinFolderLinkV1FolderLinksTokenJoinPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type JoinFolderLinkV1FolderLinksTokenJoinPost403Response struct {
+}
+
+func (response JoinFolderLinkV1FolderLinksTokenJoinPost403Response) VisitJoinFolderLinkV1FolderLinksTokenJoinPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type JoinFolderLinkV1FolderLinksTokenJoinPost404Response struct {
+}
+
+func (response JoinFolderLinkV1FolderLinksTokenJoinPost404Response) VisitJoinFolderLinkV1FolderLinksTokenJoinPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type JoinFolderLinkV1FolderLinksTokenJoinPost422JSONResponse HTTPValidationError
+
+func (response JoinFolderLinkV1FolderLinksTokenJoinPost422JSONResponse) VisitJoinFolderLinkV1FolderLinksTokenJoinPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type AcceptInvitationV1InvitationsAcceptPostRequestObject struct {
@@ -3513,6 +3956,160 @@ func (response ResolvePrincipalsV1PrincipalsGet422JSONResponse) VisitResolvePrin
 	return err
 }
 
+type RevokeFolderLinkV1ProjectsProjectIdLinkDeleteRequestObject struct {
+	Workspace string             `json:"workspace"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+}
+
+type RevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponseObject interface {
+	VisitRevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponse(w http.ResponseWriter) error
+}
+
+type RevokeFolderLinkV1ProjectsProjectIdLinkDelete204Response struct {
+}
+
+func (response RevokeFolderLinkV1ProjectsProjectIdLinkDelete204Response) VisitRevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeFolderLinkV1ProjectsProjectIdLinkDelete403Response struct {
+}
+
+func (response RevokeFolderLinkV1ProjectsProjectIdLinkDelete403Response) VisitRevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type RevokeFolderLinkV1ProjectsProjectIdLinkDelete404Response struct {
+}
+
+func (response RevokeFolderLinkV1ProjectsProjectIdLinkDelete404Response) VisitRevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type RevokeFolderLinkV1ProjectsProjectIdLinkDelete422JSONResponse HTTPValidationError
+
+func (response RevokeFolderLinkV1ProjectsProjectIdLinkDelete422JSONResponse) VisitRevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFolderLinkV1ProjectsProjectIdLinkGetRequestObject struct {
+	Workspace string             `json:"workspace"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+}
+
+type GetFolderLinkV1ProjectsProjectIdLinkGetResponseObject interface {
+	VisitGetFolderLinkV1ProjectsProjectIdLinkGetResponse(w http.ResponseWriter) error
+}
+
+type GetFolderLinkV1ProjectsProjectIdLinkGet200JSONResponse FolderLinkState
+
+func (response GetFolderLinkV1ProjectsProjectIdLinkGet200JSONResponse) VisitGetFolderLinkV1ProjectsProjectIdLinkGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFolderLinkV1ProjectsProjectIdLinkGet403Response struct {
+}
+
+func (response GetFolderLinkV1ProjectsProjectIdLinkGet403Response) VisitGetFolderLinkV1ProjectsProjectIdLinkGetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type GetFolderLinkV1ProjectsProjectIdLinkGet404Response struct {
+}
+
+func (response GetFolderLinkV1ProjectsProjectIdLinkGet404Response) VisitGetFolderLinkV1ProjectsProjectIdLinkGetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type GetFolderLinkV1ProjectsProjectIdLinkGet422JSONResponse HTTPValidationError
+
+func (response GetFolderLinkV1ProjectsProjectIdLinkGet422JSONResponse) VisitGetFolderLinkV1ProjectsProjectIdLinkGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFolderLinkV1ProjectsProjectIdLinkPutRequestObject struct {
+	Workspace string             `json:"workspace"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+	Body      *SetFolderLinkV1ProjectsProjectIdLinkPutJSONRequestBody
+}
+
+type SetFolderLinkV1ProjectsProjectIdLinkPutResponseObject interface {
+	VisitSetFolderLinkV1ProjectsProjectIdLinkPutResponse(w http.ResponseWriter) error
+}
+
+type SetFolderLinkV1ProjectsProjectIdLinkPut200JSONResponse FolderLinkResponse
+
+func (response SetFolderLinkV1ProjectsProjectIdLinkPut200JSONResponse) VisitSetFolderLinkV1ProjectsProjectIdLinkPutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFolderLinkV1ProjectsProjectIdLinkPut403Response struct {
+}
+
+func (response SetFolderLinkV1ProjectsProjectIdLinkPut403Response) VisitSetFolderLinkV1ProjectsProjectIdLinkPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type SetFolderLinkV1ProjectsProjectIdLinkPut404Response struct {
+}
+
+func (response SetFolderLinkV1ProjectsProjectIdLinkPut404Response) VisitSetFolderLinkV1ProjectsProjectIdLinkPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type SetFolderLinkV1ProjectsProjectIdLinkPut422JSONResponse HTTPValidationError
+
+func (response SetFolderLinkV1ProjectsProjectIdLinkPut422JSONResponse) VisitSetFolderLinkV1ProjectsProjectIdLinkPutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetRequestObject struct {
 	Workspace string             `json:"workspace"`
 	ProjectId openapi_types.UUID `json:"project_id"`
@@ -3733,6 +4330,12 @@ func (response UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdP
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// PreviewFolderLinkV1FolderLinksTokenGet Preview Folder Link
+	// (GET /v1/folder-links/{token})
+	PreviewFolderLinkV1FolderLinksTokenGet(ctx context.Context, request PreviewFolderLinkV1FolderLinksTokenGetRequestObject) (PreviewFolderLinkV1FolderLinksTokenGetResponseObject, error)
+	// JoinFolderLinkV1FolderLinksTokenJoinPost Join Folder Link
+	// (POST /v1/folder-links/{token}/join)
+	JoinFolderLinkV1FolderLinksTokenJoinPost(ctx context.Context, request JoinFolderLinkV1FolderLinksTokenJoinPostRequestObject) (JoinFolderLinkV1FolderLinksTokenJoinPostResponseObject, error)
 	// AcceptInvitationV1InvitationsAcceptPost Accept Invitation
 	// (POST /v1/invitations/accept)
 	AcceptInvitationV1InvitationsAcceptPost(ctx context.Context, request AcceptInvitationV1InvitationsAcceptPostRequestObject) (AcceptInvitationV1InvitationsAcceptPostResponseObject, error)
@@ -3820,6 +4423,15 @@ type StrictServerInterface interface {
 	// ResolvePrincipalsV1PrincipalsGet Resolve Principals
 	// (GET /v1/workspaces/{workspace}/principals)
 	ResolvePrincipalsV1PrincipalsGet(ctx context.Context, request ResolvePrincipalsV1PrincipalsGetRequestObject) (ResolvePrincipalsV1PrincipalsGetResponseObject, error)
+	// RevokeFolderLinkV1ProjectsProjectIdLinkDelete Revoke Folder Link
+	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/link)
+	RevokeFolderLinkV1ProjectsProjectIdLinkDelete(ctx context.Context, request RevokeFolderLinkV1ProjectsProjectIdLinkDeleteRequestObject) (RevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponseObject, error)
+	// GetFolderLinkV1ProjectsProjectIdLinkGet Get Folder Link
+	// (GET /v1/workspaces/{workspace}/projects/{project_id}/link)
+	GetFolderLinkV1ProjectsProjectIdLinkGet(ctx context.Context, request GetFolderLinkV1ProjectsProjectIdLinkGetRequestObject) (GetFolderLinkV1ProjectsProjectIdLinkGetResponseObject, error)
+	// SetFolderLinkV1ProjectsProjectIdLinkPut Set Folder Link
+	// (PUT /v1/workspaces/{workspace}/projects/{project_id}/link)
+	SetFolderLinkV1ProjectsProjectIdLinkPut(ctx context.Context, request SetFolderLinkV1ProjectsProjectIdLinkPutRequestObject) (SetFolderLinkV1ProjectsProjectIdLinkPutResponseObject, error)
 	// ListFolderPermissionsV1ProjectsProjectIdPermissionsGet List Folder Permissions
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/permissions)
 	ListFolderPermissionsV1ProjectsProjectIdPermissionsGet(ctx context.Context, request ListFolderPermissionsV1ProjectsProjectIdPermissionsGetRequestObject) (ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponseObject, error)
@@ -3871,6 +4483,58 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// PreviewFolderLinkV1FolderLinksTokenGet operation middleware
+func (sh *strictHandler) PreviewFolderLinkV1FolderLinksTokenGet(w http.ResponseWriter, r *http.Request, token string) {
+	var request PreviewFolderLinkV1FolderLinksTokenGetRequestObject
+
+	request.Token = token
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PreviewFolderLinkV1FolderLinksTokenGet(ctx, request.(PreviewFolderLinkV1FolderLinksTokenGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewFolderLinkV1FolderLinksTokenGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewFolderLinkV1FolderLinksTokenGetResponseObject); ok {
+		if err := validResponse.VisitPreviewFolderLinkV1FolderLinksTokenGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// JoinFolderLinkV1FolderLinksTokenJoinPost operation middleware
+func (sh *strictHandler) JoinFolderLinkV1FolderLinksTokenJoinPost(w http.ResponseWriter, r *http.Request, token string) {
+	var request JoinFolderLinkV1FolderLinksTokenJoinPostRequestObject
+
+	request.Token = token
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.JoinFolderLinkV1FolderLinksTokenJoinPost(ctx, request.(JoinFolderLinkV1FolderLinksTokenJoinPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "JoinFolderLinkV1FolderLinksTokenJoinPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(JoinFolderLinkV1FolderLinksTokenJoinPostResponseObject); ok {
+		if err := validResponse.VisitJoinFolderLinkV1FolderLinksTokenJoinPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // AcceptInvitationV1InvitationsAcceptPost operation middleware
@@ -4708,6 +5372,94 @@ func (sh *strictHandler) ResolvePrincipalsV1PrincipalsGet(w http.ResponseWriter,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResolvePrincipalsV1PrincipalsGetResponseObject); ok {
 		if err := validResponse.VisitResolvePrincipalsV1PrincipalsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeFolderLinkV1ProjectsProjectIdLinkDelete operation middleware
+func (sh *strictHandler) RevokeFolderLinkV1ProjectsProjectIdLinkDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	var request RevokeFolderLinkV1ProjectsProjectIdLinkDeleteRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeFolderLinkV1ProjectsProjectIdLinkDelete(ctx, request.(RevokeFolderLinkV1ProjectsProjectIdLinkDeleteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeFolderLinkV1ProjectsProjectIdLinkDelete")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponseObject); ok {
+		if err := validResponse.VisitRevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFolderLinkV1ProjectsProjectIdLinkGet operation middleware
+func (sh *strictHandler) GetFolderLinkV1ProjectsProjectIdLinkGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	var request GetFolderLinkV1ProjectsProjectIdLinkGetRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetFolderLinkV1ProjectsProjectIdLinkGet(ctx, request.(GetFolderLinkV1ProjectsProjectIdLinkGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFolderLinkV1ProjectsProjectIdLinkGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFolderLinkV1ProjectsProjectIdLinkGetResponseObject); ok {
+		if err := validResponse.VisitGetFolderLinkV1ProjectsProjectIdLinkGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetFolderLinkV1ProjectsProjectIdLinkPut operation middleware
+func (sh *strictHandler) SetFolderLinkV1ProjectsProjectIdLinkPut(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	var request SetFolderLinkV1ProjectsProjectIdLinkPutRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+
+	var body SetFolderLinkV1ProjectsProjectIdLinkPutJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetFolderLinkV1ProjectsProjectIdLinkPut(ctx, request.(SetFolderLinkV1ProjectsProjectIdLinkPutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetFolderLinkV1ProjectsProjectIdLinkPut")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetFolderLinkV1ProjectsProjectIdLinkPutResponseObject); ok {
+		if err := validResponse.VisitSetFolderLinkV1ProjectsProjectIdLinkPutResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

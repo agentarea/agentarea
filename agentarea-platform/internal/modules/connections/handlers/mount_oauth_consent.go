@@ -44,6 +44,7 @@ func mountOAuthConsent(g group) {
 			{Key: "first_party", Value: c.FirstParty},
 			{Key: "access", Value: c.Access},
 			{Key: "scopes", Value: oauthStrings(c.Scopes)},
+			{Key: "resource", Value: oauthStringOrNil(c.Resource)},
 		})
 	}))
 	r.Method(http.MethodPost, "/v1/oauth/consent", g.errs.Handler(func(w http.ResponseWriter, rq *http.Request) error {
@@ -81,6 +82,13 @@ func mountOAuthConsent(g group) {
 		}
 		return writeOAuthJSON(w, http.StatusOK, wirejson.Object{{Key: "redirect_to", Value: to}})
 	}))
+}
+
+func oauthStringOrNil(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 // consentPrincipal is the signed-in user: an OAuth token or a key never

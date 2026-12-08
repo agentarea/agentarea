@@ -594,8 +594,11 @@ type OAuthConsentResponse struct {
 	FirstParty bool                       `json:"first_party"`
 
 	// RedirectUri Where accepting sends the authorization code; empty when the request names none and the client registered several.
-	RedirectUri string   `json:"redirect_uri"`
-	Scopes      []string `json:"scopes"`
+	RedirectUri string `json:"redirect_uri"`
+
+	// Resource The MCP address the client asked a token for
+	Resource *string  `json:"resource"`
+	Scopes   []string `json:"scopes"`
 }
 
 // OAuthConsentResponseAccess defines model for OAuthConsentResponse.Access.

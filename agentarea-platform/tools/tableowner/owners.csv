@@ -29,6 +29,7 @@ cost_settlement_claims,runs
 egress_exits,governance
 encrypted_secrets,governance
 event_outbox,kernel
+folder_links,identity
 graph_migrations,identity
 installation,insights
 installed_bundles,catalog

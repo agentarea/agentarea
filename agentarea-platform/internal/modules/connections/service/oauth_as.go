@@ -38,7 +38,7 @@ type hydraDiscoveryCache struct {
 const oaUuidPattern = `[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`
 
 var (
-	perURLResource = regexp.MustCompile(`^(?:mcp/w/(?:[a-z0-9-]{1,120}|` + oaUuidPattern + `)|(?:mcp/clients|client-mcp)/` + oaUuidPattern + `)$`)
+	perURLResource = regexp.MustCompile(`^(?:mcp/w/(?:[a-z0-9-]{1,120}|` + oaUuidPattern + `)|mcp/s/[A-Za-z0-9_-]{16,64}|(?:mcp/clients|client-mcp)/` + oaUuidPattern + `)$`)
 	safeOAuth2Path = regexp.MustCompile(`^[A-Za-z0-9._~/-]+$`)
 )
 

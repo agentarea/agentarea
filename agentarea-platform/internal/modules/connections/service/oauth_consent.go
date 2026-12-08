@@ -94,6 +94,9 @@ type Consent struct {
 	FirstParty  bool
 	Access      string
 	Scopes      []string
+	// Resource is the MCP address the client asked a token for (RFC 8707),
+	// "" when it named none.
+	Resource string
 }
 
 // Consent loads the consent request challenge names for userID.
@@ -105,7 +108,15 @@ func (s *Service) Consent(ctx context.Context, userID, challenge string) (Consen
 	access, scopes := ConsentGrant(req.Client.ID, req.RequestedScope)
 	c := req.Client
 	c.Scope, c.Audience = "", nil
-	return Consent{Client: c, RedirectURI: req.redirectURI(), FirstParty: isFirstParty(req.Client.ID), Access: access, Scopes: scopes}, nil
+	return Consent{Client: c, RedirectURI: req.redirectURI(), FirstParty: isFirstParty(req.Client.ID), Access: access, Scopes: scopes, Resource: req.resource()}, nil
+}
+
+// resource is the authorize request's resource parameter.
+func (r consentRequest) resource() string {
+	if u, err := url.Parse(r.RequestURL); err == nil && r.RequestURL != "" {
+		return u.Query().Get("resource")
+	}
+	return ""
 }
 
 // redirectURI is where accepting sends the code: the authorize request's

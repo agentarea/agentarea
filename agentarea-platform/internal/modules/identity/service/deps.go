@@ -30,6 +30,11 @@ type Store interface {
 	PendingInvitationsSharing(ctx context.Context, s db.Session) ([]domain.Invitation, error)
 	InvitationByTokenHash(ctx context.Context, q db.Querier, tokenHash string) (domain.Invitation, bool, error)
 	PendingInvitationsAddressedTo(ctx context.Context, q db.Querier, email string) ([]domain.Invitation, error)
+	AdmittingFolderLink(ctx context.Context, s db.Session, projectID uuid.UUID) (domain.FolderLink, bool, error)
+	FolderLinkByToken(ctx context.Context, q db.Querier, token string) (domain.FolderLink, bool, error)
+	InsertFolderLink(ctx context.Context, s db.Session, l domain.FolderLink, now time.Time) (domain.FolderLink, error)
+	UpdateFolderLink(ctx context.Context, s db.Session, l domain.FolderLink) (domain.FolderLink, bool, error)
+	RevokeFolderLink(ctx context.Context, s db.Session, projectID uuid.UUID, now time.Time) (bool, error)
 	MarkAccepted(ctx context.Context, q db.Querier, id uuid.UUID, userID string, acceptedAt, now time.Time) error
 	AddForInvitation(ctx context.Context, q db.Querier, invitationID uuid.UUID, workspaceID, userID string, grantedAt, now time.Time) (bool, error)
 	MembershipExists(ctx context.Context, q db.Querier, workspaceID, userID string) (bool, error)
@@ -169,6 +174,8 @@ type Deps struct {
 	Mailer Mailer
 	// AppURL is the webapp's base, where an invitation link points.
 	AppURL string
+	// APIURL is this API's public base, where a folder link's MCP address points.
+	APIURL string
 	// Work is what other modules hold of a member a removal keeps or stops; nil refuses removals.
 	Work MemberWork
 	// Outbox queues an event in the caller's transaction; events.Publish when nil.
