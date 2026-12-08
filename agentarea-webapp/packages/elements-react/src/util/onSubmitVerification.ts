@@ -36,12 +36,16 @@ export async function onSubmitVerification(
       flow: flow.id,
       updateVerificationFlowBody: body,
     })
-    .then(async (res) =>
-      setFlowContainer({
-        flow: await res.value(),
-        flowType: FlowType.Verification,
-      }),
-    )
+    .then(async (res) => {
+      const next = await res.value()
+      // A correct code ends the flow; Kratos puts the return address it
+      // validated in the form action, so go there instead of a Continue screen.
+      if (next.state === "passed_challenge") {
+        onRedirect(next.ui.action, true)
+        return
+      }
+      setFlowContainer({ flow: next, flowType: FlowType.Verification })
+    })
     .catch(
       handleFlowError({
         onRestartFlow: (useFlowId) => {
