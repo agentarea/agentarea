@@ -29,6 +29,12 @@ import (
 
 // pulseDB is a fresh, migrated database; it needs AGENTAREA_DB_TEST_URL.
 func pulseDB(t *testing.T) db.Database {
+	d, _ := pulseDBConfig(t)
+	return d
+}
+
+// pulseDBConfig is pulseDB with the settings that reach it.
+func pulseDBConfig(t *testing.T) (db.Database, db.Config) {
 	t.Helper()
 	raw := os.Getenv("AGENTAREA_DB_TEST_URL")
 	if raw == "" {
@@ -62,13 +68,14 @@ func pulseDB(t *testing.T) db.Database {
 	_ = conn.Close()
 	port, _ := strconv.Atoi(u.Port())
 	pass, _ := u.User.Password()
-	pools, err := db.Open(ctx, db.Config{Host: u.Hostname(), Port: port, Name: name, User: u.User.Username(), Password: pass,
-		SSLMode: u.Query().Get("sslmode"), PoolSize: 4, PoolTimeout: 10 * time.Second}, slog.New(slog.DiscardHandler))
+	cfg := db.Config{Host: u.Hostname(), Port: port, Name: name, User: u.User.Username(), Password: pass,
+		SSLMode: u.Query().Get("sslmode"), PoolSize: 4, PoolTimeout: 10 * time.Second}
+	pools, err := db.Open(ctx, cfg, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pools.Close)
-	return pools
+	return pools, cfg
 }
 
 func TestInstallationPulseReadsEveryOwnersTables(t *testing.T) {

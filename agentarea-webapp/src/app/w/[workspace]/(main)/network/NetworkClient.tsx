@@ -194,6 +194,7 @@ export default function NetworkClient() {
       {error && (
         <NoticeBanner
           title={t("refreshError")}
+          tone="attention"
           className="m-3 mb-0 shrink-0"
           action={
             <Button

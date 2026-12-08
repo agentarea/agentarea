@@ -13,9 +13,11 @@ import {
 export default function ProjectInstructionsCard({
   projectId,
   instructions,
+  canEdit,
 }: {
   projectId: string;
   instructions: string | null;
+  canEdit: boolean;
 }) {
   const t = useTranslations("ProjectOverviewPage");
   const settingsHref = `/projects/${projectId}/settings`;
@@ -25,7 +27,7 @@ export default function ProjectInstructionsCard({
       <SectionCardHead
         icon={<FileText />}
         title={t("instructions")}
-        link={{ label: t("edit"), href: settingsHref }}
+        link={canEdit ? { label: t("edit"), href: settingsHref } : undefined}
       />
       {instructions ? (
         <InfoPanelExpandableText
@@ -37,7 +39,11 @@ export default function ProjectInstructionsCard({
       ) : (
         <EmptyRow
           text={t("noInstructions")}
-          action={{ label: t("addInstructions"), href: settingsHref }}
+          action={
+            canEdit
+              ? { label: t("addInstructions"), href: settingsHref }
+              : undefined
+          }
         />
       )}
     </SectionCard>

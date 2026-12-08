@@ -1297,3 +1297,16 @@ export async function getPricingCurrencyAction() {
   }
   return { data: { currency: result.currency }, error: null };
 }
+
+/** Display names of the principals `ids` names; an id nothing resolves is absent. */
+export async function principalNamesAction(
+  ids: string[]
+): Promise<Record<string, string>> {
+  const names: Record<string, string> = {};
+  const principals = await resolvePrincipals([...new Set(ids)]);
+  for (const principal of principals.data ?? []) {
+    const name = principal.display_name?.trim() || principal.email?.trim();
+    if (name) names[principal.id] = name;
+  }
+  return names;
+}

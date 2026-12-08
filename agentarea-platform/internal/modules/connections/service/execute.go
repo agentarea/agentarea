@@ -185,7 +185,7 @@ func (s *Service) ExecuteTool(ctx context.Context, ws scope.Workspace, call api.
 		return fail(fmt.Sprintf("MCP '%s' tool call failed: %s. Re-verify the instance if this persists.", inst.Name, reason),
 			"MCP tool call failed: "+reason)
 	}
-	text, images := mcpclient.SplitContent(res.Content)
+	text, files := mcpclient.SplitContent(res.Content)
 	if text == "" && res.StructuredContent != nil {
 		raw, _ := json.Marshal(res.StructuredContent)
 		text = string(raw)
@@ -200,8 +200,12 @@ func (s *Service) ExecuteTool(ctx context.Context, ws scope.Workspace, call api.
 	structured, dropped := cappedStructured(res.StructuredContent)
 	out := api.MCPResult{Success: true, Result: text, ToolName: tool, ServerInstanceID: inst.ID, Meta: res.Meta,
 		StructuredContent: structured, StructuredContentDropped: dropped, Payments: pay.Payments()}
-	for _, im := range images {
-		out.Images = append(out.Images, api.MCPImage{MimeType: im.MimeType, Data: im.Data})
+	for _, f := range files {
+		file := api.MCPFile{Name: f.Name, URI: f.URI, MimeType: f.MimeType, Data: f.Data}
+		if f.Linked {
+			file.Open = s.linkedFile(inst, opts, f.URI)
+		}
+		out.Files = append(out.Files, file)
 	}
 	return out, nil
 }
@@ -277,7 +281,12 @@ func (s *Service) callOnce(ctx context.Context, o mcpclient.Options, call mcpcli
 		return nil, err
 	}
 	defer c.Close()
-	return c.CallTool(ctx, call)
+	res, err := c.CallTool(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	c.ReadLinks(ctx, res, call.Headers)
+	return res, nil
 }
 
 func (s *Service) executeInBundle(ctx context.Context, ws scope.Workspace, bundle domain.Instance, call api.MCPCall,

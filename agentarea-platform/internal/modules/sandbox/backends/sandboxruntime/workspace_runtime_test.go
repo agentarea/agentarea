@@ -466,11 +466,48 @@ func TestWorkspaceRuntimeRejectsNonCanonicalInputPathFromProvider(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err == nil || !strings.Contains(err.Error(), "non-input path") {
-		t.Fatalf("EnsureWorkspace() error = %v, want non-input path rejection", err)
+	if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err == nil || !strings.Contains(err.Error(), "non-canonical path") {
+		t.Fatalf("EnsureWorkspace() error = %v, want non-canonical path rejection", err)
 	}
 	if len(dataPlane.putCalls) != 0 {
 		t.Fatalf("invalid provider path produced %d file writes", len(dataPlane.putCalls))
+	}
+}
+
+func TestWorkspaceRuntimeHydratesAFileSavedFromAReleasedSandbox(t *testing.T) {
+	content := []byte("# report")
+	digest := sha256.Sum256(content)
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+		_, _ = response.Write(content)
+	}))
+	defer server.Close()
+	mount := func(path string) *testMount {
+		return &testMount{
+			WorkspaceID: "workspace-1", TaskID: "task-1", Root: WorkspaceRoot, Generation: 1,
+			ManifestSHA256: strings.Repeat("a", 64), RevisionSHA256: strings.Repeat("b", 64),
+			Hydration: workspace.Hydration{Generation: 1, ManifestSHA256: strings.Repeat("a", 64), RevisionSHA256: strings.Repeat("b", 64),
+				Downloads: []workspace.Download{{RelativePath: path, URL: server.URL, SHA256: hex.EncodeToString(digest[:]), Size: int64(len(content)), Mode: 0o644}}},
+		}
+	}
+	dataPlane := &fakeWorkspaceRuntime{files: map[string][]byte{}}
+	runtime, err := NewWorkspaceRuntime(dataPlane, &fakeWorkspaceProvider{mount: mount("outputs/report.md")}, http.DefaultTransport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err != nil {
+		t.Fatalf("EnsureWorkspace() error = %v", err)
+	}
+	if got := string(dataPlane.files["outputs/report.md"]); got != "# report" {
+		t.Fatalf("outputs/report.md = %q, want the saved file back in the new sandbox", got)
+	}
+
+	private := &fakeWorkspaceRuntime{files: map[string][]byte{}}
+	runtime, err = NewWorkspaceRuntime(private, &fakeWorkspaceProvider{mount: mount(".agentarea/executions/x")}, http.DefaultTransport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runtime.EnsureWorkspace(context.Background(), "workspace-1", "task-1"); err == nil || len(private.putCalls) != 0 {
+		t.Fatalf("EnsureWorkspace() error = %v with %d writes, want the sandbox's own area refused", err, len(private.putCalls))
 	}
 }
 

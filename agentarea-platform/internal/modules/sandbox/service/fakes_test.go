@@ -32,8 +32,9 @@ func (fakeDB) Write(ctx context.Context, ws scope.Workspace, fn func(context.Con
 
 // memEvents is artifact_events in memory, newest last.
 type memEvents struct {
-	mu  sync.Mutex
-	evs map[string][]domain.ArtifactEvent
+	mu    sync.Mutex
+	evs   map[string][]domain.ArtifactEvent
+	locks []string
 }
 
 func (m *memEvents) Insert(_ context.Context, s db.Session, e domain.ArtifactEvent) error {
@@ -67,6 +68,13 @@ func (m *memEvents) Rename(_ context.Context, s db.Session, source, destination 
 		m.evs[to] = append(m.evs[to], e)
 	}
 	delete(m.evs, from)
+	return nil
+}
+
+func (m *memEvents) LockPath(_ context.Context, s db.Session, path string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.locks = append(m.locks, s.Workspace().ID()+"|"+path)
 	return nil
 }
 
@@ -145,17 +153,6 @@ func newFixture(t *testing.T, d Deps) fixture {
 		return t
 	}
 	return fixture{svc: New(d), store: st, events: ev, ws: ws}
-}
-
-// execOutput stores an execution stream where the data plane keeps it:
-// content-addressed under the task's objects/.
-func (f fixture) execOutput(t *testing.T, task, data string) string {
-	t.Helper()
-	key := "workspaces/" + wsID + "/tasks/" + task + "/objects/" + sha(data)
-	if err := f.store.Put(context.Background(), key, strings.NewReader(data), int64(len(data)), blob.PutOptions{Metadata: map[string]string{"sha256": sha(data)}}); err != nil {
-		t.Fatal(err)
-	}
-	return key
 }
 
 func sha(data string) string {

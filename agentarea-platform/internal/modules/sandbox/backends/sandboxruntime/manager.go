@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"sync"
 	"time"
@@ -39,7 +40,26 @@ type Manager struct {
 	cleanupTTL          time.Duration
 	provisioningTimeout time.Duration
 	observer            LifecycleObserver
+	// capacityWait bounds how long a create refused at the provider's concurrent sandbox
+	// limit keeps waiting for a slot; zero does not wait.
+	capacityWait    time.Duration
+	capacityBackoff time.Duration
+	// files keeps a sandbox's files before it is deleted (SetTaskFileStore).
+	files TaskFileStore
+	log   *slog.Logger
+	// saveGrace is how long the provider keeps a sandbox past the manager's lease, for the
+	// reaper to save its files before deleting it.
+	saveGrace time.Duration
+	// pauseTTL is how long a sandbox whose lease ended stays paused; zero deletes it instead.
+	pauseTTL time.Duration
 }
+
+// capacityBackoffMax is the longest pause between creates waiting for a slot.
+const capacityBackoffMax = 15 * time.Second
+
+// SetCapacityWait bounds how long demand waits for a slot when the provider is at its
+// concurrent sandbox limit (AGENTAREA_SANDBOX_QUEUE_TIMEOUT).
+func (m *Manager) SetCapacityWait(d time.Duration) { m.capacityWait = d }
 
 func NewManager(
 	provider ExternalProvider,
@@ -92,6 +112,7 @@ func NewManager(
 		auditTTL:            providerCleanupTimeout,
 		cleanupTTL:          providerCleanupTimeout,
 		provisioningTimeout: provisioningTimeout,
+		capacityBackoff:     time.Second,
 	}, nil
 }
 
@@ -185,11 +206,14 @@ func (m *Manager) ExecuteSandbox(ctx context.Context, req sandboxcontract.Execut
 	}
 	ctx, release, err := m.BeginOperation(ctx, req.WorkspaceID, req.TaskID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	defer release()
 	session, err := m.ensure(ctx, req.WorkspaceID, req.TaskID)
 	if err != nil {
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
+	}
+	if err := sandboxcontract.Start(ctx); err != nil {
 		return nil, err
 	}
 	result, err := m.executeWithHeartbeat(ctx, session, req)
@@ -488,8 +512,16 @@ func (m *Manager) RetireSandboxTask(ctx context.Context, workspaceID, taskID str
 	if session.WorkspaceID != workspaceID {
 		return fmt.Errorf("sandbox session workspace mismatch")
 	}
+	// A paused sandbox already holds no compute: an idle retirement leaves it to its pause
+	// TTL, a forced one deletes it without resuming it.
+	if session.Paused {
+		if idleTTL > 0 {
+			return nil
+		}
+		return m.deletePaused(ctx, session, "retirement")
+	}
 	if idleTTL > 0 {
-		if err := m.provider.Renew(ctx, session, idleTTL); err != nil {
+		if err := m.renewProvider(ctx, session, idleTTL); err != nil {
 			if errors.Is(err, ErrSessionNotFound) {
 				return errors.Join(m.observeMissing(ctx, session), m.store.DeleteIfSession(ctx, session))
 			}
@@ -497,7 +529,18 @@ func (m *Manager) RetireSandboxTask(ctx context.Context, workspaceID, taskID str
 		}
 		return m.recordLease(ctx, session, idleTTL, false)
 	}
-	if err := m.deleteSession(ctx, session, "retirement"); err != nil {
+	return m.retire(ctx, session, "retirement")
+}
+
+// retire saves the live session's files, then deletes it; a save that fails keeps it.
+func (m *Manager) retire(ctx context.Context, session *Session, reason string) error {
+	if err := m.saveSession(ctx, session); err != nil {
+		if sessionAlreadyGone(err) {
+			return errors.Join(m.observeMissing(ctx, session), m.store.DeleteIfSession(ctx, session))
+		}
+		return fmt.Errorf("save the files of sandbox %s before it goes: %w", session.ID, err)
+	}
+	if err := m.deleteSession(ctx, session, reason); err != nil {
 		return err
 	}
 	return m.store.DeleteIfSession(ctx, session)
@@ -572,7 +615,34 @@ func (m *Manager) EnsureWorkspaceHydrated(
 	})
 }
 
+// ensure binds the task's sandbox. A create refused at the provider's concurrent sandbox
+// limit is tried again with backoff until a slot frees, capacityWait passes or ctx ends.
 func (m *Manager) ensure(ctx context.Context, workspaceID, taskID string) (*Session, error) {
+	session, err := m.ensureOnce(ctx, workspaceID, taskID)
+	if !errors.Is(err, ErrProviderAtCapacity) || m.capacityWait <= 0 {
+		return session, err
+	}
+	deadline := time.Now().Add(m.capacityWait)
+	pause := m.capacityBackoff
+	for errors.Is(err, ErrProviderAtCapacity) {
+		left := time.Until(deadline)
+		if left <= 0 {
+			return nil, fmt.Errorf("no sandbox slot freed within %s: %w", m.capacityWait, err)
+		}
+		timer := time.NewTimer(min(pause, left))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, fmt.Errorf("stopped waiting for a sandbox slot: %w", errors.Join(ctx.Err(), err))
+		case <-timer.C:
+		}
+		pause = min(2*pause, capacityBackoffMax)
+		session, err = m.ensureOnce(ctx, workspaceID, taskID)
+	}
+	return session, err
+}
+
+func (m *Manager) ensureOnce(ctx context.Context, workspaceID, taskID string) (*Session, error) {
 	if session, err := m.store.Get(ctx, m.provider.Name(), workspaceID, taskID); err == nil {
 		renewed, renewErr := m.renewExisting(ctx, session, workspaceID)
 		if renewErr == nil {
@@ -600,7 +670,7 @@ func (m *Manager) ensure(ctx context.Context, workspaceID, taskID string) (*Sess
 	err := m.store.WithCreationLock(ctx, m.provider.Name(), workspaceID, taskID, func(lockCtx context.Context, lock taskLock) error {
 		if session, err := m.store.Get(lockCtx, m.provider.Name(), workspaceID, taskID); err == nil {
 			var renewErr error
-			result, renewErr = m.renewExisting(lockCtx, session, workspaceID)
+			result, renewErr = m.renewHeld(lockCtx, session, workspaceID)
 			if renewErr == nil {
 				return nil
 			}
@@ -661,6 +731,13 @@ func (m *Manager) ensure(ctx context.Context, workspaceID, taskID string) (*Sess
 		if session == nil || session.ID == "" {
 			if err == nil {
 				err = fmt.Errorf("%s returned no sandbox identity", m.provider.Name())
+			}
+			if errors.Is(err, ErrProviderRefused) {
+				// Nothing was allocated, so there is no allocation to wait to see.
+				clearCtx, cancelClear := context.WithTimeout(context.WithoutCancel(ctx), m.cleanupTTL)
+				clearErr := m.store.clearProvisioningIfLockOwned(clearCtx, intent, lock)
+				cancelClear()
+				return errors.Join(err, provisioningObservationErr, clearErr)
 			}
 			return errors.Join(err, provisioningObservationErr, m.reconcilePendingProvisioning(lockCtx, lock, intent))
 		}
@@ -827,9 +904,31 @@ func (m *Manager) existing(ctx context.Context, workspaceID, taskID string) (*Se
 	return m.renewExisting(ctx, session, workspaceID)
 }
 
+// renewExisting renews the task's bound sandbox for an operation, resuming it first when it
+// is paused. A resume takes the creation lock and reads the binding again under it.
 func (m *Manager) renewExisting(ctx context.Context, session *Session, workspaceID string) (*Session, error) {
+	if !session.Paused {
+		return m.renewHeld(ctx, session, workspaceID)
+	}
+	var resumed *Session
+	err := m.store.WithCreationLock(ctx, m.provider.Name(), session.WorkspaceID, session.TaskID, func(lockCtx context.Context, _ taskLock) error {
+		current, err := m.store.Get(lockCtx, m.provider.Name(), session.WorkspaceID, session.TaskID)
+		if err != nil {
+			return err
+		}
+		resumed, err = m.renewHeld(lockCtx, current, workspaceID)
+		return err
+	})
+	return resumed, err
+}
+
+// renewHeld is renewExisting for a session read under the task's creation lock.
+func (m *Manager) renewHeld(ctx context.Context, session *Session, workspaceID string) (*Session, error) {
 	if session.WorkspaceID != workspaceID {
 		return nil, fmt.Errorf("task %q is already bound to another workspace", session.TaskID)
+	}
+	if err := m.resumeHeld(ctx, session); err != nil {
+		return nil, err
 	}
 	if err := m.observeAllocation(ctx, session); err != nil {
 		return nil, err
@@ -841,7 +940,7 @@ func (m *Manager) renewExisting(ctx context.Context, session *Session, workspace
 }
 
 func (m *Manager) renewActive(ctx context.Context, session *Session) error {
-	if err := m.provider.Renew(ctx, session, m.activeLeaseTTL); err != nil {
+	if err := m.renewProvider(ctx, session, m.activeLeaseTTL); err != nil {
 		return err
 	}
 	return m.recordLease(ctx, session, m.activeLeaseTTL, true)
@@ -851,12 +950,12 @@ func (m *Manager) transitionToIdle(ctx context.Context, session *Session) error 
 	idleCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finalLeaseRenewTimeout)
 	defer cancel()
 	if m.idleLeaseTTL == 0 {
-		if err := m.deleteSession(idleCtx, session, "idle_retirement"); err != nil {
+		if err := m.retire(context.WithoutCancel(ctx), session, "idle_retirement"); err != nil {
 			return fmt.Errorf("delete sandbox after operation: %w", err)
 		}
-		return m.store.DeleteIfSession(idleCtx, session)
+		return nil
 	}
-	if err := m.provider.Renew(idleCtx, session, m.idleLeaseTTL); err != nil {
+	if err := m.renewProvider(idleCtx, session, m.idleLeaseTTL); err != nil {
 		if errors.Is(err, ErrSessionNotFound) {
 			return m.invalidateMissingSession(idleCtx, session, err)
 		}
@@ -904,7 +1003,7 @@ func (m *Manager) executeWithHeartbeat(ctx context.Context, session *Session, re
 				heartbeatDone <- ctx.Err()
 				return
 			case <-ticker.C:
-				if err := m.provider.Renew(ctx, session, m.activeLeaseTTL); err != nil {
+				if err := m.renewProvider(ctx, session, m.activeLeaseTTL); err != nil {
 					heartbeatDone <- err
 					cancelExecution()
 					return
@@ -1015,7 +1114,7 @@ func (m *Manager) leaseHeartbeat(
 			}
 			return
 		case <-ticker.C:
-			if err := m.provider.Renew(ctx, session, m.activeLeaseTTL); err != nil {
+			if err := m.renewProvider(ctx, session, m.activeLeaseTTL); err != nil {
 				if closer != nil {
 					_ = closer.Close()
 				}

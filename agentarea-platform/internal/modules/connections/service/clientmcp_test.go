@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpserve"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
@@ -291,19 +292,19 @@ func TestJudgeProxyRequest(t *testing.T) {
 		return []byte(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"` + name + `"}}`)
 	}
 
-	if err := svc.JudgeProxyRequest(ctx, c, "inst-1", call("read"), http.Header{}); err != nil {
+	if err := svc.JudgeProxyRequest(ctx, c, domain.Instance{ID: "inst-1"}, false, call("read"), http.Header{}); err != nil {
 		t.Fatalf("allowed: %v", err)
 	}
-	if err := svc.JudgeProxyRequest(ctx, c, "inst-1", []byte("not json"), http.Header{}); err != nil {
+	if err := svc.JudgeProxyRequest(ctx, c, domain.Instance{ID: "inst-1"}, false, []byte("not json"), http.Header{}); err != nil {
 		t.Fatalf("opaque body: %v", err)
 	}
 
 	var refusal *ProxyRefusal
-	err := svc.JudgeProxyRequest(ctx, c, "inst-1", call("wipe"), http.Header{})
+	err := svc.JudgeProxyRequest(ctx, c, domain.Instance{ID: "inst-1"}, false, call("wipe"), http.Header{})
 	if !errors.As(err, &refusal) || refusal.Status != 403 || refusal.Detail != "Tool call denied: wipe: tool 'mcp:inst-1:wipe' is denied by policy" {
 		t.Fatalf("denied: %v", err)
 	}
-	err = svc.JudgeProxyRequest(ctx, c, "inst-1", []byte(`{"jsonrpc":"2.0","id":1,"method":"events/subscribe","params":{"name":"x"}}`), http.Header{})
+	err = svc.JudgeProxyRequest(ctx, c, domain.Instance{ID: "inst-1"}, false, []byte(`{"jsonrpc":"2.0","id":1,"method":"events/subscribe","params":{"name":"x"}}`), http.Header{})
 	if !errors.As(err, &refusal) || refusal.Status != 403 {
 		t.Fatalf("subscribe: %v", err)
 	}
@@ -311,7 +312,7 @@ func TestJudgeProxyRequest(t *testing.T) {
 	h := http.Header{}
 	h.Set(mcpserver.HeaderMethod, "tools/call")
 	h.Set(mcpserver.HeaderName, "other")
-	err = svc.JudgeProxyRequest(ctx, c, "inst-1", call("read"), h)
+	err = svc.JudgeProxyRequest(ctx, c, domain.Instance{ID: "inst-1"}, false, call("read"), h)
 	if !errors.As(err, &refusal) || refusal.Status != 400 {
 		t.Fatalf("name mismatch: %v", err)
 	}
@@ -320,13 +321,100 @@ func TestJudgeProxyRequest(t *testing.T) {
 		t.Fatalf("mismatch body: %v", body)
 	}
 	h.Set(mcpserver.HeaderName, "read")
-	if err := svc.JudgeProxyRequest(ctx, c, "inst-1", call("read"), h); err != nil {
+	if err := svc.JudgeProxyRequest(ctx, c, domain.Instance{ID: "inst-1"}, false, call("read"), h); err != nil {
 		t.Fatalf("matching headers: %v", err)
 	}
 	h.Set(mcpserver.HeaderMethod, "tools/list")
-	err = svc.JudgeProxyRequest(ctx, c, "inst-1", call("read"), h)
+	err = svc.JudgeProxyRequest(ctx, c, domain.Instance{ID: "inst-1"}, false, call("read"), h)
 	if !errors.As(err, &refusal) || refusal.Detail != "Header mismatch: Mcp-Method header value 'tools/list' does not match body value 'tools/call'" {
 		t.Fatalf("method mismatch: %v", err)
+	}
+}
+
+func TestJudgeProxyRequestHoldsAReadOnlyCallerToReadOnlyTools(t *testing.T) {
+	svc := New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), Policies: fakePolicies{}})
+	ws, _ := scope.NewWorkspace(clientWS, "acme")
+	c := authn.Caller{Principal: authn.Principal{UserID: "guest"}, Workspace: ws}
+	ctx := context.Background()
+	inst := domain.Instance{ID: "inst-1", Tools: []any{
+		map[string]any{"name": "get_board", "annotations": map[string]any{"readOnlyHint": true}},
+		map[string]any{"name": "update_project", "annotations": map[string]any{"readOnlyHint": false}},
+		map[string]any{"name": "wipe", "annotations": map[string]any{"readOnlyHint": true, "destructiveHint": true}},
+		map[string]any{"name": "unannotated"},
+	}}
+	method := func(m, params string) []byte {
+		return []byte(`{"jsonrpc":"2.0","id":1,"method":"` + m + `","params":` + params + `}`)
+	}
+	call := func(name string) []byte { return method("tools/call", `{"name":"`+name+`"}`) }
+
+	for _, body := range [][]byte{
+		call("get_board"),
+		method("initialize", `{}`),
+		method("tools/list", `{}`),
+		method("resources/read", `{"uri":"ui://board"}`),
+		method("events/poll", `{"name":"x"}`),
+	} {
+		if err := svc.JudgeProxyRequest(ctx, c, inst, true, body, http.Header{}); err != nil {
+			t.Errorf("%s refused a read-only caller: %v", body, err)
+		}
+	}
+	var refusal *ProxyRefusal
+	for _, tool := range []string{"update_project", "wipe", "unannotated", "not_stored"} {
+		err := svc.JudgeProxyRequest(ctx, c, inst, true, call(tool), http.Header{})
+		if !errors.As(err, &refusal) || refusal.Status != 403 || !strings.Contains(refusal.Detail, "read-only access") {
+			t.Errorf("%s: %v", tool, err)
+		}
+		if err := svc.JudgeProxyRequest(ctx, c, inst, false, call(tool), http.Header{}); err != nil {
+			t.Errorf("%s refused a full caller: %v", tool, err)
+		}
+	}
+	batch := []byte(`[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_board"}},{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"update_project"}}]`)
+	if err := svc.JudgeProxyRequest(ctx, c, inst, true, batch, http.Header{}); !errors.As(err, &refusal) {
+		t.Errorf("a batch carried a writing call past a read-only caller: %v", err)
+	}
+}
+
+// accessGraph answers the two proxy permissions from its tables.
+type accessGraph struct {
+	useGraph
+	call, readOnly map[string]bool
+}
+
+func (g accessGraph) BatchCheck(_ context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		switch it.Relation {
+		case authz.ConnectionsToolsCall:
+			out[i] = g.call[it.ObjectID]
+		case authz.ConnectionsToolsCallReadOnly:
+			out[i] = g.readOnly[it.ObjectID]
+		}
+	}
+	return out, nil
+}
+
+func TestProxyAccessIsCallReadOnlyOrNotFound(t *testing.T) {
+	full, ro, none := uuid.New(), uuid.New(), uuid.New()
+	g := accessGraph{
+		call:     map[string]bool{full.String(): true},
+		readOnly: map[string]bool{full.String(): true, ro.String(): true},
+	}
+	svc := New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), Graph: g})
+	ws, _ := scope.NewWorkspace(clientWS, "acme")
+	c := authn.Caller{Principal: authn.Principal{UserID: "guest"}, Workspace: ws}
+	ctx := context.Background()
+	if readOnly, err := svc.ProxyAccess(ctx, c, full); err != nil || readOnly {
+		t.Errorf("full: %v %v", readOnly, err)
+	}
+	if readOnly, err := svc.ProxyAccess(ctx, c, ro); err != nil || !readOnly {
+		t.Errorf("read-only: %v %v", readOnly, err)
+	}
+	var nf *domain.NotFound
+	if _, err := svc.ProxyAccess(ctx, c, none); !errors.As(err, &nf) || nf.Msg != "MCP instance not found" {
+		t.Errorf("none: %v", err)
+	}
+	if _, err := New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), Graph: g.useGraph}).ProxyAccess(ctx, c, full); !errors.Is(err, errNoGraphBatch) {
+		t.Errorf("a graph without batch checks: %v", err)
 	}
 }
 

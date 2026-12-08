@@ -8,11 +8,13 @@ import (
 	"strings"
 	"time"
 
+	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
+	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
 const (
@@ -343,12 +345,82 @@ func orEmpty(s []string) []string {
 // toolActivity runs a tool's activity; a stop waits for it and leaves the
 // call to be answered as stopped while running.
 func (r *agentRun) toolActivity(ctx workflow.Context, c ToolCall, req ToolCallRequest) (ToolCallResult, error) {
+	if domain.IsShellCommand(req.Binding) {
+		workflow.GetVersion(ctx, versionSandboxExec, 1, 1)
+		return r.sandboxExec(ctx, c, req)
+	}
 	var res ToolCallResult
-	err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityExecuteTool, "", 0), api.ActivityExecuteTool, req).Get(ctx, &res)
+	actx := activityCtx(ctx, api.ActivityExecuteTool, "", 0)
+	err := r.throughOutage(ctx, fmt.Sprintf("running tool '%s'", c.Name), sandboxOutage, func(time.Duration, bool) error {
+		return workflow.ExecuteActivity(actx, api.ActivityExecuteTool, req).Get(ctx, &res)
+	})
 	if err != nil && (isCancellation(err) || ctx.Err() != nil) {
 		r.stoppedToolCalls = append(r.stoppedToolCalls, c)
 	}
 	return res, err
+}
+
+// versionSandboxExec: a shell command runs as SandboxExec on the sandbox queue the mcp
+// role polls (ADR-0067). Its minimum is 1: a history from before it, which ran the
+// command through ExecuteTool and the removed sandbox runner, fails to replay.
+const versionSandboxExec = "sandbox-exec-activity"
+
+// sandboxExec runs a shell command as SandboxExec, waiting out a sandbox that never
+// started it or a sandbox queue no worker took it from.
+func (r *agentRun) sandboxExec(ctx workflow.Context, c ToolCall, req ToolCallRequest) (ToolCallResult, error) {
+	in := sandboxapi.ExecRequest{
+		WorkspaceID: req.Principal.WorkspaceID, UserID: req.Principal.UserID, AgentID: req.Principal.AgentID,
+		TaskID: req.TaskID, FilesTaskID: req.TaskID,
+	}
+	if t, _ := req.RunMetadata["workspace_task_id"].(string); t != "" {
+		in.FilesTaskID = t
+	}
+	in.Command, _ = req.Args["command"].(string)
+	if v, ok := req.Args["timeout_seconds"].(float64); ok {
+		n := int(v)
+		in.TimeoutSeconds = &n
+	}
+	if v, ok := req.RunMetadata["project_id"]; ok && v != nil {
+		in.ProjectID = fmt.Sprint(v)
+	}
+	var out sandboxapi.ExecResult
+	actx := activityCtx(ctx, sandboxapi.ActivitySandboxExec, string(QueueSandbox), 0)
+	err := r.throughOutage(ctx, fmt.Sprintf("running tool '%s'", c.Name), sandboxExecOutage, func(time.Duration, bool) error {
+		err := workflow.ExecuteActivity(actx, sandboxapi.ActivitySandboxExec, in).Get(ctx, &out)
+		if timeout, ok := errors.AsType[*temporal.TimeoutError](err); ok && timeout.TimeoutType() == enumspb.TIMEOUT_TYPE_SCHEDULE_TO_START {
+			return temporal.NewApplicationError("no sandbox worker took the command in time, so it did not run",
+				ErrSandboxUnavailable, map[string]any{"service": "Sandbox"})
+		}
+		return err
+	})
+	if err != nil {
+		if isCancellation(err) || ctx.Err() != nil {
+			r.stoppedToolCalls = append(r.stoppedToolCalls, c)
+		}
+		return ToolCallResult{}, err
+	}
+	res := ToolCallResult{
+		Success: out.Success, Result: out.Result, Duration: out.Duration, Error: out.Error, ExitCode: out.ExitCode,
+		Outcome: out.Outcome, CostMetered: true, Source: "builtin",
+	}
+	if out.Attempt > 1 {
+		res.Attempt = &out.Attempt
+	}
+	return res, nil
+}
+
+// sandboxOutage: the tool did not run because its sandbox never started, and the activity's retries ran out.
+func sandboxOutage(err error) bool {
+	return isOutage(err) && appErrorType(err) == ErrSandboxUnavailable
+}
+
+// sandboxExecOutage is sandboxOutage, or a command no sandbox worker took (sandboxExec
+// answers that without an ActivityError).
+func sandboxExecOutage(err error) bool {
+	if _, wrapped := errors.AsType[*temporal.ActivityError](err); !wrapped {
+		return appErrorType(err) == ErrSandboxUnavailable
+	}
+	return sandboxOutage(err)
 }
 
 // governanceVerdict is a governance gate's refusal of a tool activity: type, reason, ran.
@@ -448,6 +520,9 @@ func (r *agentRun) executeTool(ctx workflow.Context, c ToolCall) error {
 func (r *agentRun) finishTool(ctx workflow.Context, c ToolCall, args map[string]any, res *ToolCallResult, err error, started time.Time) error {
 	if err != nil {
 		if isCancellation(err) || ctx.Err() != nil {
+			return err
+		}
+		if _, wrapped := errors.AsType[*temporal.ActivityError](err); !wrapped && appErrorType(err) == ErrDependencyUnavailable {
 			return err
 		}
 		r.toolMessage(c, "Tool execution failed: "+failureText(err))

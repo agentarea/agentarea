@@ -145,9 +145,7 @@ function PrincipalList({ principals }: { principals: ToolPrincipal[] }) {
             </span>
           )}
           {principal.needsConfirm && (
-            <span className="text-amber-600 dark:text-amber-400">
-              · {t("approval")}
-            </span>
+            <span className="text-foreground">· {t("approval")}</span>
           )}
         </Link>
       ))}

@@ -24,9 +24,14 @@ type Files interface {
 	// Exists reports whether the object is stored; ErrInvalidPath for a path
 	// the store refuses.
 	Exists(ctx context.Context, ws scope.Workspace, path string) (bool, error)
-	// Delete removes the object, recording the artifact event as the actor;
-	// ErrInvalidPath for a path the store refuses.
+	// Delete removes the object for good, recording the artifact event as the
+	// actor; ErrInvalidPath for a path the store refuses. Only for objects the
+	// platform staged itself: a person's or an agent's delete is Archive.
 	Delete(ctx context.Context, ws scope.Workspace, actorUserID, path string) error
+	// Archive moves the object into .trash/, where it can be restored, and
+	// returns its path there; ErrFileNotFound when it is not stored,
+	// ErrInvalidPath for a path the store refuses.
+	Archive(ctx context.Context, ws scope.Workspace, actorUserID, path string) (string, error)
 	// Head is an object's stored digest, size and content type; false when
 	// absent, ErrInvalidPath for a path the store refuses.
 	Head(ctx context.Context, ws scope.Workspace, path string) (ObjectHead, bool, error)

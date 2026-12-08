@@ -40,8 +40,10 @@ check-jwks-perms: ## Kratos JWKS stays container-readable, config/auth host-priv
 
 DB_TEST_CONTAINER := agentarea-check-db
 DB_TEST_PORT ?= 55432
+FGA_TEST_CONTAINER := agentarea-check-openfga
+FGA_TEST_PORT ?= 58080
 
-db-test-up: ## Start a throwaway Postgres (tmpfs) for check-db and print its env
+db-test-up: ## Start a throwaway Postgres (tmpfs) and OpenFGA (in memory) for check-db and print their env
 	docker run -d --rm --name $(DB_TEST_CONTAINER) \
 		-e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=agentarea_test \
 		-e PGDATA=/var/lib/postgresql/data --tmpfs /var/lib/postgresql/data \
@@ -51,10 +53,17 @@ db-test-up: ## Start a throwaway Postgres (tmpfs) for check-db and print its env
 		sleep 1; \
 	done; \
 	docker exec $(DB_TEST_CONTAINER) pg_isready -U postgres -d agentarea_test >/dev/null || { echo "Postgres did not become ready" >&2; exit 1; }
+	docker run -d --rm --name $(FGA_TEST_CONTAINER) -p $(FGA_TEST_PORT):8080 openfga/openfga:v1.22.0 run
+	@for _ in $$(seq 1 30); do \
+		curl -fsS http://localhost:$(FGA_TEST_PORT)/healthz >/dev/null 2>&1 && break; \
+		sleep 1; \
+	done; \
+	curl -fsS http://localhost:$(FGA_TEST_PORT)/healthz >/dev/null || { echo "OpenFGA did not become ready" >&2; exit 1; }
 	@echo "export AGENTAREA_DB_TEST_URL=postgres://postgres:postgres@localhost:$(DB_TEST_PORT)/agentarea_test?sslmode=disable" # pragma: allowlist secret
+	@echo "export AGENTAREA_AUTHZ_TEST_URL=http://localhost:$(FGA_TEST_PORT)"
 
-db-test-down: ## Remove the check-db Postgres
-	docker rm -f $(DB_TEST_CONTAINER)
+db-test-down: ## Remove the check-db Postgres and OpenFGA
+	docker rm -f $(DB_TEST_CONTAINER) $(FGA_TEST_CONTAINER)
 
 ##@ Development - Frontend
 

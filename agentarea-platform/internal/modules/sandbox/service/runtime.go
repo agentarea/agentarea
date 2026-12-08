@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxauth"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/domain"
 )
 
@@ -49,7 +49,7 @@ func (r runtime) PutFile(ctx context.Context, workspaceID, taskID, p string, dat
 		"workspace_id": {workspaceID}, "task_id": {taskID}, "path": {p},
 		"size": {itoa(int64(len(data)))}, "sha256": {hex.EncodeToString(sum[:])}, "mode": {"600"},
 	}
-	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesWrite, workspaceID, taskID, http.MethodPut, q, nil)
+	h, err := r.s.fileAuth(sandboxauth.ScopeFilesWrite, workspaceID, taskID, http.MethodPut, q, nil)
 	if err != nil {
 		return api.StoredFile{}, err
 	}
@@ -76,25 +76,47 @@ func (r runtime) PutFile(ctx context.Context, workspaceID, taskID, p string, dat
 }
 
 func (r runtime) ReadFile(ctx context.Context, workspaceID, taskID, p string) ([]byte, string, error) {
-	if err := r.fileStore(workspaceID, taskID); err != nil {
-		return nil, "", err
-	}
-	q := url.Values{"workspace_id": {workspaceID}, "task_id": {taskID}, "path": {p}}
-	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
+	resp, _, err := r.read(ctx, workspaceID, taskID, p, true)
 	if err != nil {
 		return nil, "", err
+	}
+	return resp.Body, resp.Header.Get("Content-Type"), nil
+}
+
+func (r runtime) ReadLiveFile(ctx context.Context, workspaceID, taskID, p string) ([]byte, bool, error) {
+	resp, live, err := r.read(ctx, workspaceID, taskID, p, false)
+	if err != nil || !live {
+		return nil, live, err
+	}
+	return resp.Body, true, nil
+}
+
+// read reads one file of the task's sandbox; without ensure, a task with no sandbox is not live.
+func (r runtime) read(ctx context.Context, workspaceID, taskID, p string, ensure bool) (managerResponse, bool, error) {
+	if err := r.fileStore(workspaceID, taskID); err != nil {
+		return managerResponse{}, false, err
+	}
+	q := url.Values{"workspace_id": {workspaceID}, "task_id": {taskID}, "path": {p}}
+	if !ensure {
+		q.Set("ensure", "false")
+	}
+	h, err := r.s.fileAuth(sandboxauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
+	if err != nil {
+		return managerResponse{}, false, err
 	}
 	resp, err := r.s.call(ctx, http.MethodGet, r.s.managerURL("/sandbox/file-content", q), h, nil, fileTimeout)
 	if err != nil {
-		return nil, "", err
+		return managerResponse{}, false, err
 	}
-	if resp.Status == http.StatusNotFound {
-		return nil, "", fmt.Errorf("%w: %s", api.ErrFileNotFound, p)
+	switch {
+	case !ensure && resp.Status == http.StatusGone:
+		return managerResponse{}, false, nil
+	case resp.Status == http.StatusNotFound:
+		return managerResponse{}, true, fmt.Errorf("%w: %s", api.ErrFileNotFound, p)
+	case resp.Status >= 400:
+		return managerResponse{}, false, fmt.Errorf("sandbox file get failed for %s: HTTP %d: %s", domain.PyRepr(p), resp.Status, resp.text())
 	}
-	if resp.Status >= 400 {
-		return nil, "", fmt.Errorf("sandbox file get failed for %s: HTTP %d: %s", domain.PyRepr(p), resp.Status, resp.text())
-	}
-	return resp.Body, resp.Header.Get("Content-Type"), nil
+	return resp, true, nil
 }
 
 func (r runtime) ListFiles(ctx context.Context, workspaceID, taskID, prefix string) ([]string, error) {
@@ -115,7 +137,7 @@ func (r runtime) list(ctx context.Context, workspaceID, taskID, prefix string, e
 	if !ensure {
 		q.Set("ensure", "false")
 	}
-	h, err := r.s.fileAuth(sandboxcontrolauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
+	h, err := r.s.fileAuth(sandboxauth.ScopeFilesRead, workspaceID, taskID, http.MethodGet, q, nil)
 	if err != nil {
 		return nil, false, err
 	}

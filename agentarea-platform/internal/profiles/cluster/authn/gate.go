@@ -59,9 +59,11 @@ type Store interface {
 	OwnedOrNamed(ctx context.Context, userID, slug, id string) ([]Workspace, error)
 }
 
-// Graph is the membership graph: Workspace#members.
+// Graph is the membership graph: Workspace#members, and whether a member
+// reads the workspace's root project.
 type Graph interface {
 	authz.Checker
+	authz.BatchChecker
 	authz.Reader
 }
 
@@ -413,7 +415,9 @@ func (g *Gate) ownedAndNamed(ctx context.Context, userID, slug, id string) ([]Wo
 }
 
 // resolveAccess is _resolve_access: fills p's reach and returns the
-// workspace slug or id names, reachable or not.
+// workspace slug or id names, reachable or not. A member who does not read the
+// workspace's root project reaches it by folders only (FolderWorkspaces); a
+// graph that cannot say fails the request, never admits the workspace.
 func (g *Gate) resolveAccess(ctx context.Context, p *port.Principal, slug, id string) (*Workspace, error) {
 	if p.BoundTaskID != "" {
 		_, named, err := g.ownedAndNamed(ctx, p.UserID, slug, id)
@@ -422,53 +426,100 @@ func (g *Gate) resolveAccess(ctx context.Context, p *port.Principal, slug, id st
 		}
 		p.AccessibleWorkspaces = []string{p.BoundWorkspaceID}
 		p.AdminWorkspaces = []string{}
+		p.FolderWorkspaces = []string{}
 		return named, nil
 	}
-	accessible := []string{}
+	extra := []string{}
 	if g.reach != nil {
-		extra, err := g.reach.AccessibleWorkspaces(ctx, *p)
+		var err error
+		extra, err = g.reach.AccessibleWorkspaces(ctx, *p)
 		if err != nil {
 			return nil, err
-		}
-		accessible = append(accessible, extra...)
-	}
-	for _, m := range g.memberWorkspaceIDs(ctx, p.UserID) {
-		if !slices.Contains(accessible, m) {
-			accessible = append(accessible, m)
 		}
 	}
 	owned, named, err := g.ownedAndNamed(ctx, p.UserID, slug, id)
 	if err != nil {
 		return nil, err
 	}
-	administered := make([]string, 0, len(owned))
+	ownedIDs := make([]string, 0, len(owned))
 	for _, w := range owned {
-		administered = append(administered, w.ID)
-		if !slices.Contains(accessible, w.ID) {
-			accessible = append(accessible, w.ID)
-		}
+		ownedIDs = append(ownedIDs, w.ID)
 	}
 	bound := p.GrantedWorkspaceIDs
 	if p.BoundWorkspaceID != "" {
 		bound = []string{p.BoundWorkspaceID}
 	}
-	if bound != nil {
-		keep := func(ids []string) []string {
-			out := []string{}
-			for _, w := range ids {
-				if slices.Contains(bound, w) {
-					out = append(out, w)
-				}
-			}
-			return out
+	keep := func(ids []string) []string {
+		if bound == nil {
+			return ids
 		}
+		out := []string{}
+		for _, w := range ids {
+			if slices.Contains(bound, w) {
+				out = append(out, w)
+			}
+		}
+		return out
+	}
+	memberIDs := g.memberWorkspaceIDs(ctx, p.UserID)
+	var unchecked []string
+	for _, m := range memberIDs {
+		if !slices.Contains(extra, m) && !slices.Contains(ownedIDs, m) {
+			unchecked = append(unchecked, m)
+		}
+	}
+	readers, folders, err := g.splitByRootAccess(ctx, p.UserID, keep(unchecked))
+	if err != nil {
+		return nil, err
+	}
+	accessible := slices.Clone(extra)
+	for _, m := range memberIDs {
+		if (slices.Contains(ownedIDs, m) || slices.Contains(readers, m)) && !slices.Contains(accessible, m) {
+			accessible = append(accessible, m)
+		}
+	}
+	administered := make([]string, 0, len(owned))
+	for _, w := range ownedIDs {
+		administered = append(administered, w)
+		if !slices.Contains(accessible, w) {
+			accessible = append(accessible, w)
+		}
+	}
+	if bound != nil {
 		accessible, administered = keep(accessible), keep(administered)
+	}
+	if folders == nil || p.BoundAgentID != "" || p.BoundClientID != "" {
+		folders = []string{}
 	}
 	if p.BoundAgentID != "" || p.BoundClientID != "" {
 		accessible, administered = []string{}, []string{}
 	}
-	p.AccessibleWorkspaces, p.AdminWorkspaces = accessible, administered
+	p.AccessibleWorkspaces, p.AdminWorkspaces, p.FolderWorkspaces = accessible, administered, folders
 	return named, nil
+}
+
+// splitByRootAccess is which of workspaces the user reads the root project of
+// and which not.
+func (g *Gate) splitByRootAccess(ctx context.Context, userID string, workspaces []string) (readers, folders []string, err error) {
+	if len(workspaces) == 0 {
+		return nil, nil, nil
+	}
+	items := make([]authz.CheckItem, len(workspaces))
+	for i, ws := range workspaces {
+		items[i] = authz.CheckItem{Subject: userSubject(userID), Relation: authz.CanRead, ObjectType: authz.TypeProject, ObjectID: authz.RootProjectID(ws)}
+	}
+	answers, err := g.graph.BatchCheck(ctx, items)
+	if err != nil {
+		return nil, nil, fmt.Errorf("check root access: %w", err)
+	}
+	for i, ws := range workspaces {
+		if answers[i] {
+			readers = append(readers, ws)
+		} else {
+			folders = append(folders, ws)
+		}
+	}
+	return readers, folders, nil
 }
 
 func refuseBound(p port.Principal) error {
@@ -569,7 +620,10 @@ func (g *Gate) Caller(ctx context.Context, p port.Principal, route port.Route) (
 	if err != nil {
 		return port.Caller{}, g.forbiddenWorkspace(p, workspaceSlug)
 	}
-	caller, err := p.Enter(ws)
+	if p.ReachesByFolders(ws) && !route.PerObject {
+		return port.Caller{}, &port.Error{Status: http.StatusForbidden, Detail: port.DetailWorkspaceScope, Code: port.CodeWorkspaceScope}
+	}
+	caller, err := p.EnterPerObject(ws)
 	if err != nil {
 		var unreachable *scope.UnreachableError
 		if errors.As(err, &unreachable) {
@@ -646,6 +700,31 @@ func (g *Gate) EnterWorkspace(ctx context.Context, p port.Principal, reference s
 			return port.Caller{}, err
 		}
 	}
+	ws, err := g.workspaceNamed(ctx, reference)
+	if err != nil {
+		return port.Caller{}, err
+	}
+	return p.Enter(ws)
+}
+
+// EnterWorkspacePerObject is EnterWorkspace for a door that checks each object
+// it serves: a workspace p reaches by folders only is admitted too.
+func (g *Gate) EnterWorkspacePerObject(ctx context.Context, p port.Principal, reference string) (port.Caller, error) {
+	if p.AccessibleWorkspaces == nil || p.FolderWorkspaces == nil {
+		if _, err := g.resolveAccess(ctx, &p, "", ""); err != nil {
+			return port.Caller{}, err
+		}
+	}
+	ws, err := g.workspaceNamed(ctx, reference)
+	if err != nil {
+		return port.Caller{}, err
+	}
+	return p.EnterPerObject(ws)
+}
+
+// workspaceNamed is the workspace reference names: a UUID-shaped one by id
+// only, anything else by slug only; an unknown one is unreachable.
+func (g *Gate) workspaceNamed(ctx context.Context, reference string) (scope.Workspace, error) {
 	var row Workspace
 	var found bool
 	var err error
@@ -655,14 +734,14 @@ func (g *Gate) EnterWorkspace(ctx context.Context, p port.Principal, reference s
 		row, found, err = g.store.WorkspaceBySlug(ctx, reference)
 	}
 	if err != nil {
-		return port.Caller{}, fmt.Errorf("load workspace %q: %w", reference, err)
+		return scope.Workspace{}, fmt.Errorf("load workspace %q: %w", reference, err)
 	}
 	if !found {
-		return port.Caller{}, &scope.UnreachableError{Reference: reference}
+		return scope.Workspace{}, &scope.UnreachableError{Reference: reference}
 	}
 	ws, err := scope.NewWorkspace(row.ID, row.Slug)
 	if err != nil {
-		return port.Caller{}, &scope.UnreachableError{Reference: reference}
+		return scope.Workspace{}, &scope.UnreachableError{Reference: reference}
 	}
-	return p.Enter(ws)
+	return ws, nil
 }

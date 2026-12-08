@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 	modelsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
@@ -167,6 +169,17 @@ type ToolImage struct {
 	Pages int
 }
 
+// ToolFile is a file a tool returned; it is kept among the task's files, and
+// an image among them is also shown to the model. Name is the tool's name for
+// it, empty when it gave none.
+type ToolFile struct {
+	Name     string
+	MimeType string
+	Data     []byte
+	// Open streams a file the tool linked to instead of returning it; Data is then nil.
+	Open func(ctx context.Context) (io.ReadCloser, string, error)
+}
+
 // ToolInvocation is one tool call for a binding.
 type ToolInvocation struct {
 	Principal   Principal
@@ -206,6 +219,7 @@ type ToolOutput struct {
 	StructuredContentDropped bool
 	MCPAppTool               string
 	Images                   []ToolImage
+	Files                    []ToolFile
 	Replayed                 bool
 	MeteredBody              any
 	MeteredMeta              map[string]any
@@ -257,8 +271,31 @@ type EntitlementGate interface {
 	CheckLLMCall(ctx context.Context, c LLMGateCall) (GateResult, error)
 }
 
+// TaskAdmission lets a task start or refuses it with an *api.TaskRefusal
+// (ext.TaskAdmission); running counts the tasks that run now in the given
+// workspaces.
+type TaskAdmission interface {
+	Admit(ctx context.Context, workspaceID string, running func(ctx context.Context, workspaceIDs []string) (int, error)) error
+}
+
+// admit asks a, when there is one, whether a task of ws may start now.
+func admit(ctx context.Context, a TaskAdmission, d db.Database, ws scope.Workspace) error {
+	if a == nil {
+		return nil
+	}
+	return a.Admit(ctx, ws.ID(), func(ctx context.Context, workspaceIDs []string) (int, error) {
+		q, release, err := d.Global().Read(ctx)
+		if err != nil {
+			return 0, err
+		}
+		defer release()
+		return store.CountRunning(ctx, q, workspaceIDs)
+	})
+}
+
 // Deps are what the run's activities need. Billing nil holds and charges
-// nothing; Entitlement nil gates no model call; Telemetry nil records nothing.
+// nothing; Entitlement nil gates no model call; Admission nil admits every
+// delegation; Telemetry nil records nothing.
 type Deps struct {
 	DB      db.Database
 	Blob    blob.Store
@@ -275,9 +312,11 @@ type Deps struct {
 	Policies    governanceapi.RunPolicies
 	Runtime     sandboxapi.Runtime
 	Workspace   sandboxapi.TaskWorkspace
-	Skills      SkillPackages
-	Runner      RunnerSocket
-	Models      modelsapi.Caller
+	// OrgWrites serves save_org_files; nil refuses it.
+	OrgWrites sandboxapi.OrgWrites
+	Skills    SkillPackages
+	Runner    RunnerSocket
+	Models    modelsapi.Caller
 	// CatalogAgents runs a catalog agent the workspace has not installed from its definition.
 	CatalogAgents agentsapi.CatalogRuns
 	// Describer and Decider serve the model calls made outside a run (OneShotModels).
@@ -295,6 +334,7 @@ type Deps struct {
 	Web         WebClients
 	Settings    RunSettings
 	Entitlement EntitlementGate
+	Admission   TaskAdmission
 	Telemetry   RunTelemetry
 	// ToolMetrics records the run's tool calls; nil records none.
 	ToolMetrics *ToolTelemetry

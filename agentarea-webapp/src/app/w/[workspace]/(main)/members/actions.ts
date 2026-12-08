@@ -2,6 +2,7 @@
 
 import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
+import type { CreateInvitationBody } from "@/api/client/types.gen";
 import {
   createWorkspaceInvitation,
   removeWorkspaceMember,
@@ -14,8 +15,18 @@ import { getAuthContext } from "@/lib/getAuthContext";
 export async function createInvitationAction(input: {
   email?: string;
   expiresInDays?: number;
+  wholeWorkspace: boolean;
+  grants: { projectId: string; role: "viewer" | "editor" }[];
 }) {
-  const body: { email?: string; expires_in_days?: number } = {};
+  const body: CreateInvitationBody = {
+    whole_workspace: input.wholeWorkspace,
+    grants: input.wholeWorkspace
+      ? []
+      : input.grants.map((grant) => ({
+          project_id: grant.projectId,
+          role: grant.role,
+        })),
+  };
   if (input.email && input.email.trim()) body.email = input.email.trim();
   if (input.expiresInDays != null) body.expires_in_days = input.expiresInDays;
 

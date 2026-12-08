@@ -145,6 +145,9 @@ func (r *agentRun) queueMessage(ctx workflow.Context, payload map[string]any) er
 			return errors.New("sender must name a user, an agent or a stream monitor")
 		}
 		q.Sender = map[string]string{"type": m["type"].(string), "id": fmt.Sprint(m["id"])}
+		if name, isStr := m["name"].(string); isStr && name != "" {
+			q.Sender["name"] = name
+		}
 	}
 	r.messageQueue = append(r.messageQueue, q)
 	r.wakeWait = true

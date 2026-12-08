@@ -197,11 +197,13 @@ SELECT provider_spec_id, model_name FROM model_specs WHERE workspace_id = @works
 INSERT INTO model_specs (id, created_at, updated_at, workspace_id, created_by, provider_spec_id, model_name,
     display_name, description, kind, context_window, max_output_tokens, input_cost_per_token,
     output_cost_per_token, cached_input_cost_per_token, cache_creation_input_cost_per_token,
+    output_cost_per_image, output_cost_per_video_per_second,
     supports_function_calling, supports_vision, supports_reasoning, default_context_strategy, is_active)
 VALUES (@id, @now, @now, @workspace_id, @created_by, @provider_spec_id, @model_name,
     @display_name, sqlc.narg(description), @kind, sqlc.narg(context_window), sqlc.narg(max_output_tokens),
     sqlc.narg(input_cost)::text::numeric, sqlc.narg(output_cost)::text::numeric, sqlc.narg(cached_input_cost)::text::numeric,
-    sqlc.narg(cache_creation_input_cost)::text::numeric, FALSE, FALSE, FALSE,
+    sqlc.narg(cache_creation_input_cost)::text::numeric,
+    sqlc.narg(image_cost)::text::numeric, sqlc.narg(video_cost)::text::numeric, FALSE, FALSE, FALSE,
     sqlc.narg(default_context_strategy), @is_active);
 
 -- UpdateModelSpec writes the fields that are not null; updated_at moves
@@ -217,6 +219,8 @@ UPDATE model_specs SET
     output_cost_per_token = COALESCE(sqlc.narg(output_cost)::text::numeric, output_cost_per_token),
     cached_input_cost_per_token = COALESCE(sqlc.narg(cached_input_cost)::text::numeric, cached_input_cost_per_token),
     cache_creation_input_cost_per_token = COALESCE(sqlc.narg(cache_creation_input_cost)::text::numeric, cache_creation_input_cost_per_token),
+    output_cost_per_image = COALESCE(sqlc.narg(image_cost)::text::numeric, output_cost_per_image),
+    output_cost_per_video_per_second = COALESCE(sqlc.narg(video_cost)::text::numeric, output_cost_per_video_per_second),
     default_context_strategy = COALESCE(sqlc.narg(default_context_strategy), default_context_strategy),
     is_active = COALESCE(sqlc.narg(is_active), is_active),
     updated_at = CASE WHEN @touch::bool THEN @now ELSE updated_at END

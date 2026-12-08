@@ -53,7 +53,7 @@ func mcpHandle(r chi.Router, pattern string, h http.Handler) {
 // auth middleware that lets a turn's token in.
 func mcpClientEndpoint(g group, platform *mcpserver.Platform) func(prefix string) http.Handler {
 	svc := g.s.svc
-	info := mcpserver.Identity(svc.APIURL(), "AgentArea Client", "Scoped tool bundle for a registered client (agent-proxy).")
+	info := mcpserver.Identity(svc.APIURL(), "AgentArea Client", mcpserver.ClientInstructions)
 	info.Resources = true
 	info.Extensions = map[string]map[string]any{mcpserver.AppsExtension: {}}
 	endpoint := &mcpserver.Endpoint{Info: info, Log: svc.Log(), Backend: func(r *http.Request) (mcpserver.Backend, error) {

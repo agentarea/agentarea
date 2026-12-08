@@ -42,6 +42,7 @@ vi.mock("next-intl", () => ({
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
+  usePathname: () => "/",
   useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
 }));
 
@@ -84,6 +85,7 @@ const task = {
   agent_id: "agent-1",
   agent_name: "Agent",
   status: "running",
+  created_by: null,
 };
 
 function selectFile(container: HTMLElement) {

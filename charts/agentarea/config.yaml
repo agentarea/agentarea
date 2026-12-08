@@ -114,12 +114,12 @@ groups:
       AGENTAREA_SANDBOX_MAX_FILES: '{{ .Values.sandboxRuntime.workspace.maxFiles }}'
       AGENTAREA_SANDBOX_MAX_FILE_SIZE: '{{ .Values.sandboxRuntime.workspace.maxFileBytes }}'
       AGENTAREA_SANDBOX_MAX_TOTAL_SIZE: '{{ .Values.sandboxRuntime.workspace.maxBytes }}'
-      # SANDBOX_{MAX,DEFAULT}_EXECUTION_TIMEOUT_SECONDS,
-      # AGENTAREA_SANDBOX_QUEUE_TIMEOUT and AGENTAREA_SANDBOX_COMPLETION_GRACE
-      # are deliberately absent here. agentarea.sandboxRuntime.envs emits them
-      # from the same sandboxRuntime values to both mcp-manager and
-      # sandbox-runner; declaring them again produced two env entries with one
-      # name, which makes server-side apply reject the Deployment.
+      # AGENTAREA_SANDBOX_{MAX_,}EXEC_SECONDS, AGENTAREA_SANDBOX_QUEUE_TIMEOUT
+      # and AGENTAREA_SANDBOX_COMPLETION_GRACE are deliberately absent here.
+      # agentarea.sandboxRuntime.envs emits them from the sandboxRuntime values;
+      # declaring them again produced two env entries with one name, which makes
+      # server-side apply reject the Deployment.
+      AGENTAREA_SANDBOX_EXEC_CONCURRENCY: '{{ .Values.mcpManager.execConcurrency }}'
       AGENTAREA_SANDBOX_S3_URL_TTL: '{{ .Values.sandboxRuntime.workspace.signedUrlTTL }}'
       AGENTAREA_SANDBOX_S3_PATH_STYLE: '{{ .Values.sandboxRuntime.workspace.forcePathStyle }}'
 

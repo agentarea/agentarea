@@ -1,6 +1,6 @@
 import React from "react";
-import Link from "@/components/WorkspaceLink";
 import Table from "@/components/Table/Table";
+import Link from "@/components/WorkspaceLink";
 import { CARD_GRID_LOOSE } from "@/lib/collectionGrids";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +10,7 @@ type GridItem = {
 };
 
 type Column<T> = {
-  header: string;
+  header: React.ReactNode;
   accessor: string;
   render?(value: unknown, item?: T): React.ReactNode;
   headerClassName?: string;

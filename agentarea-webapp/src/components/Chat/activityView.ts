@@ -209,7 +209,8 @@ export function buildActivitySegments(
         part.kind === "artifact" ||
         part.kind === "a2ui" ||
         part.kind === "notice" ||
-        part.kind === "message"
+        part.kind === "message" ||
+        part.kind === "delegation"
       ) {
         flush();
         segments.push({ kind: "visible", part });
@@ -229,4 +230,17 @@ export function buildActivitySegments(
     if (answerPart) segments.push({ kind: "answer", part: answerPart });
   }
   return segments;
+}
+
+/** How long a stretch of work took, from its parts' timestamps; null without two. */
+export function workDuration(parts: Part[]): number | null {
+  const times = parts
+    .map((part) =>
+      typeof part.data.timestamp === "string"
+        ? Date.parse(part.data.timestamp)
+        : NaN
+    )
+    .filter((time) => !Number.isNaN(time));
+  if (times.length < 2) return null;
+  return Math.max(...times) - Math.min(...times);
 }

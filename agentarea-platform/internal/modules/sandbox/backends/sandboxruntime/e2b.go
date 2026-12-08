@@ -203,6 +203,9 @@ func (p *E2BProvider) Create(ctx context.Context, req CreateRequest) (*Session, 
 	}
 	var created e2bCreateResponse
 	if err := p.lifecycleJSON(ctx, http.MethodPost, "/sandboxes", body, &created); err != nil {
+		if errors.Is(err, errE2BTooManyRequests) {
+			return nil, fmt.Errorf("%w: %w", ErrProviderAtCapacity, err)
+		}
 		return nil, err
 	}
 	session := &Session{
@@ -692,6 +695,41 @@ func (p *E2BProvider) Delete(ctx context.Context, session *Session) error {
 	return p.lifecycleJSON(ctx, http.MethodDelete, "/sandboxes/"+url.PathEscape(session.ID), nil, nil)
 }
 
+// Pause snapshots the sandbox. E2B keeps a paused sandbox until it is killed, so keep asks
+// nothing more of it. A 409 is a sandbox already paused, as E2B's own SDKs read it; a 503 is
+// one that cannot pause right now and stays running, an error the reaper retries.
+func (p *E2BProvider) Pause(ctx context.Context, session *Session, _ time.Duration) error {
+	err := p.lifecycleJSON(ctx, http.MethodPost, "/sandboxes/"+url.PathEscape(session.ID)+"/pause", nil, nil)
+	if errors.Is(err, errE2BAlreadyExists) {
+		return nil
+	}
+	return err
+}
+
+// Resume connects to the sandbox, which E2B resumes when it is paused, with ttl as its
+// timeout. The envd tokens the connect returns replace the session's.
+func (p *E2BProvider) Resume(ctx context.Context, session *Session, ttl time.Duration) error {
+	var connected e2bCreateResponse
+	if err := p.lifecycleJSON(ctx, http.MethodPost, "/sandboxes/"+url.PathEscape(session.ID)+"/connect", map[string]int{
+		"timeout": int(ttl.Seconds()),
+	}, &connected); err != nil {
+		return err
+	}
+	if connected.SandboxID != session.ID {
+		return fmt.Errorf("%s connected sandbox %q when %s was resumed", p.Name(), connected.SandboxID, session.ID)
+	}
+	if session.Data == nil {
+		session.Data = make(map[string]string)
+	}
+	if connected.EnvdAccessToken != "" {
+		session.Data["envd_access_token"] = connected.EnvdAccessToken
+	}
+	if connected.TrafficAccessToken != "" {
+		session.Data["traffic_access_token"] = connected.TrafficAccessToken
+	}
+	return nil
+}
+
 func (p *E2BProvider) runProcess(
 	ctx context.Context,
 	session *Session,
@@ -838,6 +876,10 @@ func (p *E2BProvider) cleanupE2BStaging(session *Session, tempPath string, opera
 
 // errE2BAlreadyExists is envd refusing to create a path that exists.
 var errE2BAlreadyExists = errors.New("already exists")
+
+// errE2BTooManyRequests is a 429. Only a create answered with it is the concurrent sandbox
+// limit; any other call answered with it is rate limited.
+var errE2BTooManyRequests = errors.New("too many requests")
 
 func (p *E2BProvider) makeDirectory(ctx context.Context, session *Session, directory string) error {
 	err := p.filesystemJSON(ctx, session, "MakeDir", map[string]string{"path": directory}, nil)
@@ -1095,6 +1137,12 @@ func mapE2BResponse(resp *http.Response, operation string) error {
 	}
 	if resp.StatusCode == http.StatusConflict {
 		return fmt.Errorf("%s returned 409: %s: %w", operation, message, errE2BAlreadyExists)
+	}
+	switch resp.StatusCode {
+	case http.StatusTooManyRequests:
+		return fmt.Errorf("%s returned 429: %s: %w: %w", operation, message, errE2BTooManyRequests, ErrProviderRefused)
+	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity:
+		return fmt.Errorf("%s returned %d: %s: %w", operation, resp.StatusCode, message, ErrProviderRefused)
 	}
 	return fmt.Errorf("%s returned %d: %s", operation, resp.StatusCode, message)
 }

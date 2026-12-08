@@ -44,6 +44,7 @@ import {
   FileTree,
   sortedChildren,
   type BrowsedFile,
+  type FolderLabels,
   type TreeNode,
 } from "./file-tree";
 import {
@@ -107,10 +108,13 @@ export function FileBrowser({
   onBrowseFiles,
   onBrowseFolder,
   rootLabel,
+  folderLabels,
   className,
 }: {
   files: BrowsedFile[];
   directories?: string[];
+  /** Names for folders whose path segment is an id, e.g. a project's. */
+  folderLabels?: FolderLabels;
   state: FileBrowserState;
   onChange: (state: FileBrowserState) => void;
   fetchUrl: FetchUrlFn;
@@ -149,8 +153,8 @@ export function FileBrowser({
   const dnd = useFolderDnd({ folder, onUploadFiles, onMove });
 
   const root = useMemo(
-    () => buildTree(files, directories),
-    [files, directories]
+    () => buildTree(files, directories, folderLabels),
+    [files, directories, folderLabels]
   );
   const current = folder
     .split("/")
@@ -164,7 +168,10 @@ export function FileBrowser({
       node.name.toLocaleLowerCase().includes(search.toLocaleLowerCase())
     )
     .map((node) => ({ ...node, id: node.path }));
-  const folderName = folder.split("/").filter(Boolean).at(-1) || t("allFiles");
+  const folderName =
+    folderLabels?.[folder] ||
+    folder.split("/").filter(Boolean).at(-1) ||
+    t("allFiles");
   // Decided over the whole listing rather than the folder on screen, so the
   // table keeps its columns while moving between folders.
   const hasDates = files.some((file) => Boolean(file.last_modified));
@@ -227,31 +234,33 @@ export function FileBrowser({
             aria-label={t("fileTree")}
             className="h-full overflow-auto p-2"
           >
-            <div className="flex items-center justify-between gap-1 pb-1 pl-2 pr-1 pt-1">
-              <span className="text-xs text-muted-foreground">
-                {rootLabel ?? t("workspace")}
-              </span>
-              {canCreate && (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-6 w-6 text-muted-foreground"
-                        aria-label={t("newFolder")}
-                        onClick={onNewFolder}
-                      >
-                        <FolderPlus className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                      {t("newFolder")}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              )}
-            </div>
+            {(rootLabel || canCreate) && (
+              <div className="flex items-center justify-between gap-1 pb-1 pl-2 pr-1 pt-1">
+                <span className="text-xs text-muted-foreground">
+                  {rootLabel}
+                </span>
+                {canCreate && (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6 text-muted-foreground"
+                          aria-label={t("newFolder")}
+                          onClick={onNewFolder}
+                        >
+                          <FolderPlus className="h-4 w-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="right">
+                        {t("newFolder")}
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
+              </div>
+            )}
             <button
               type="button"
               onClick={() => navigate("")}
@@ -276,6 +285,7 @@ export function FileBrowser({
               selectedFolder={folder}
               onSelectFolder={navigate}
               nodeProps={dnd.entryProps}
+              folderLabels={folderLabels}
               className="border-0"
             />
           </aside>

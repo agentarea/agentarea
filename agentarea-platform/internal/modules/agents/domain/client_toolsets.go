@@ -128,7 +128,7 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "stop_monitor", DisplayName: "Stop monitoring a stream", Description: "Remove a monitor this run set up.", Effect: "write"},
 		}},
 		{Namespace: "agentarea/workspace_files", Name: "workspace_files", DisplayName: "Workspace Files", Description: "List, read, upload, fetch download URLs for, and delete workspace files.", Methods: []ClientPlatformToolsetMethod{
-			{Name: "delete", DisplayName: "Delete workspace file", Description: "Delete a workspace file.", Effect: "destructive"},
+			{Name: "delete", DisplayName: "Delete workspace file", Description: "Delete a workspace file: it moves to the workspace trash (`.trash/`), where it can be restored.", Effect: "destructive"},
 			{Name: "get_url", DisplayName: "Get workspace file URL", Description: "Get an AgentArea API download URL for a workspace file.", Effect: "read"},
 			{Name: "list", DisplayName: "List workspace files", Description: "List files in the current workspace's storage.", Effect: "read"},
 			{Name: "read", DisplayName: "Read workspace file", Description: "Read a workspace text file (UTF-8, up to 512 KB); use `get_url` for anything else.", Effect: "read"},

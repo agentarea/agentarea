@@ -38,9 +38,14 @@ export interface TreeNode {
  * The tree only spreads what it is given; it knows nothing about dragging. */
 export type NodeProps = (node: TreeNode) => React.HTMLAttributes<HTMLElement>;
 
+/** A folder's name to show instead of its path segment, by folder path
+ * (e.g. "projects/<id>" → the project's name). */
+export type FolderLabels = Record<string, string>;
+
 export function buildTree(
   files: BrowsedFile[],
-  directories: string[] = []
+  directories: string[] = [],
+  folderLabels: FolderLabels = {}
 ): TreeNode {
   const root: TreeNode = {
     name: "",
@@ -55,9 +60,10 @@ export function buildTree(
       const isLeaf = idx === parts.length - 1;
       let child = node.children.get(part);
       if (!child) {
+        const path = parts.slice(0, idx + 1).join("/");
         child = {
-          name: part,
-          path: parts.slice(0, idx + 1).join("/"),
+          name: isLeaf ? part : (folderLabels[path] ?? part),
+          path,
           isFile: isLeaf,
           children: new Map(),
         };
@@ -79,9 +85,10 @@ export function buildTree(
     parts.forEach((part, idx) => {
       let child = node.children.get(part);
       if (!child) {
+        const path = parts.slice(0, idx + 1).join("/");
         child = {
-          name: part,
-          path: parts.slice(0, idx + 1).join("/"),
+          name: folderLabels[path] ?? part,
+          path,
           isFile: false,
           children: new Map(),
         };
@@ -365,9 +372,11 @@ export function FileTree({
   checkedPaths,
   expandAll,
   onCheckFolder,
+  folderLabels,
 }: {
   files: BrowsedFile[];
   directories?: string[];
+  folderLabels?: FolderLabels;
   onSelect: (file: BrowsedFile) => void;
   selectedPath: string | null;
   onDelete?: (file: BrowsedFile) => void;
@@ -376,7 +385,7 @@ export function FileTree({
   className?: string;
   nodeProps?: NodeProps;
 } & PickProps) {
-  const root = buildTree(files, directories);
+  const root = buildTree(files, directories, folderLabels);
   const top = sortedChildren(root);
   return (
     <div className={cn("rounded border py-1", className)}>

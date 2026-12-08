@@ -6,11 +6,54 @@ import {logger} from '../utils/logger.js';
 import {ConfigError} from '../utils/error.js';
 import {normalizeApiUrl} from '../utils/apiUrl.js';
 
+/** Where the run's token came from: `--token`, AGENTAREA_TOKEN or the stored sign-in. */
+export type TokenSource = 'flag' | 'env' | 'sign-in';
+
 let overrideToken: string | undefined;
+let overrideSource: TokenSource | undefined;
 let overrideWorkspace: string | undefined;
 
-export function setRuntimeToken(token: string | undefined): void {
+export function setRuntimeToken(
+	token: string | undefined,
+	source: TokenSource = 'flag',
+): void {
 	overrideToken = token;
+	overrideSource = token ? source : undefined;
+}
+
+async function hasSignInFor(host: string): Promise<boolean> {
+	try {
+		return Boolean(await tokenStorage.getTokenFor(host));
+	} catch (error) {
+		logger.warn('Could not read the stored token:', error);
+		return false;
+	}
+}
+
+/**
+ * Wrap *fetchImpl* so the first 401 on a token taken from AGENTAREA_TOKEN says
+ * so on stderr. The variable outranks the sign-in, so its rejection otherwise
+ * reads as an expired sign-in that `agentarea login` does not fix.
+ */
+export function explainingRejectedEnvToken(
+	fetchImpl: typeof globalThis.fetch,
+): typeof globalThis.fetch {
+	let explained = false;
+	return async (input, init) => {
+		const response = await fetchImpl(input, init);
+		if (response.status === 401 && overrideSource === 'env' && !explained) {
+			explained = true;
+			const host = getApiBaseUrl();
+			const next = (await hasSignInFor(host))
+				? 'Unset AGENTAREA_TOKEN to use your saved sign-in for this host.'
+				: `Unset AGENTAREA_TOKEN and run \`agentarea login --api-url=${host}\`.`;
+			console.error(
+				`${host} rejected the token in AGENTAREA_TOKEN, which the CLI sends instead of your sign-in. ${next}`,
+			);
+		}
+
+		return response;
+	};
 }
 
 export async function resolveToken(): Promise<string | undefined> {
@@ -77,7 +120,7 @@ export function initApiClient(): void {
 	configureApiClient({
 		baseUrl: getApiBaseUrl(),
 		token: () => resolveToken(),
-		fetch: globalThis.fetch,
+		fetch: explainingRejectedEnvToken(globalThis.fetch),
 		workspace: requireWorkspace,
 	});
 	logger.debug('Shared API client configured');

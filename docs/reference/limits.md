@@ -49,9 +49,9 @@ A limit comes from one of three places, and that decides how you change it.
 | `budget.service_budget_usd` | not seeded | USD per task |
 | `tokens.max_tokens` | `20000000` | tokens per task |
 | `tokens.max_tokens_per_call` | `100000` | maximum output tokens for one LLM call |
-| `execution.max_model_turns` | `100` | model turns per task |
-| `execution.max_tool_calls_per_turn` | `10` | tool calls per model turn |
-| `execution.max_tool_calls_total` | `1000` | tool calls per task |
+| `execution.max_model_turns` | `300` | model turns per task |
+| `execution.max_tool_calls_per_turn` | `50` | tool calls per model turn |
+| `execution.max_tool_calls_total` | `3000` | tool calls per task |
 
 The `_usd` spend ceilings are in the deployment's billing currency, which is USD
 unless a `customer_pricing` extension says otherwise; `GET /v1/pricing/currency`

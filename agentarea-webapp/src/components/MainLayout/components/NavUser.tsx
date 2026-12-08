@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { CreditCard, LogOut, Settings } from "lucide-react";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +12,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -22,7 +22,6 @@ import Link from "@/components/WorkspaceLink";
 import { useAuth } from "@/hooks/useAuth";
 import { useBalance } from "@/hooks/useBalance";
 import { APP_VERSION } from "@/lib/app-version";
-import { deterministicHue } from "@/lib/avatar-hue";
 import { formatMoney } from "@/lib/money";
 import { useWorkspaceBillingUrl } from "@/lib/use-billing-url";
 import { cn } from "@/lib/utils";
@@ -49,6 +48,7 @@ export function NavUser() {
   const { user: authUser, isLoaded, signOut } = useAuth();
   const user = authUser
     ? {
+        id: authUser.id,
         name: authUser.name || "User",
         email: authUser.email || "",
         avatar: authUser.image || "",
@@ -67,9 +67,6 @@ export function NavUser() {
     return null;
   }
 
-  // Email over name: two people called "User" would otherwise share a colour.
-  const hue = deterministicHue(user.email || user.name);
-
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -79,13 +76,11 @@ export function NavUser() {
               size="lg"
               className="!h-auto gap-2.5 py-1.5 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground transition-colors duration-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
-              <EntityAvatar
+              <PersonAvatar
+                id={user.id}
+                name={user.name}
+                src={user.avatar}
                 size={28}
-                variant="pigment"
-                hue={hue}
-                src={user.avatar || undefined}
-                alt={user.name}
-                text={nameInitials(user.name)}
               />
               <div className="grid flex-1 text-left leading-tight">
                 <span className="truncate text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
@@ -106,13 +101,11 @@ export function NavUser() {
           >
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                <EntityAvatar
+                <PersonAvatar
+                  id={user.id}
+                  name={user.name}
+                  src={user.avatar}
                   size={32}
-                  variant="pigment"
-                  hue={hue}
-                  src={user.avatar || undefined}
-                  alt={user.name}
-                  text={nameInitials(user.name)}
                 />
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{user.name}</span>

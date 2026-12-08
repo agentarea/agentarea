@@ -4,9 +4,12 @@ import { GitFork, Zap } from "lucide-react";
 import type { TaskProvenance } from "@/api/client/types.gen";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { InfoPanelRow } from "@/components/InfoPanel";
+import { PersonAvatar } from "@/components/PersonAvatar";
+import { useTaskStatusLabel } from "@/components/TaskStatus";
 import { BlueprintBadge } from "@/components/ui/blueprint-badge";
-import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
+import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { deterministicHue } from "@/lib/avatar-hue";
+import type { Delegation } from "@/lib/events/delegation";
 import type { TaskRequester } from "../types";
 import Section from "./Section";
 
@@ -16,6 +19,8 @@ interface ParticipantsProps {
   agentId: string;
   agentName?: string | null;
   delegatedAgents?: string[];
+  /** Subtasks this task handed to other agents, from its delegation events. */
+  subtasks?: Delegation[];
   /** Who or what started this task — a trigger, a delegating task, or (the
    * default) a person. */
   provenance?: TaskProvenance | null;
@@ -79,21 +84,8 @@ function personFrom(
   }
 
   const name = requester.name;
-  // Only the local part of an email carries a name — the domain would turn
-  // alice@example.com into "AE".
-  const initials = nameInitials(
-    name.includes("@") ? name.slice(0, name.indexOf("@")) : name
-  );
   return {
-    avatar: (
-      <EntityAvatar
-        size={AVATAR_SIZE}
-        variant="pigment"
-        hue={deterministicHue(requester.id)}
-        text={initials}
-        aria-hidden
-      />
-    ),
+    avatar: <PersonAvatar id={requester.id} name={name} size={AVATAR_SIZE} />,
     name,
     badge,
     role: t("roleRequester"),
@@ -153,10 +145,38 @@ function requesterFrom(
   return requester ? personFrom(requester, t, tTasks) : null;
 }
 
+/** A subtask's row: the agent it went to, how it ended, a link to it. */
+function SubtaskRow({ subtask }: { subtask: Delegation }) {
+  const t = useTranslations("TaskInfoPanel");
+  const status = useTaskStatusLabel(subtask.status);
+  return (
+    <ParticipantRow
+      participant={{
+        avatar: (
+          <AgentAvatar
+            agent={{
+              id: subtask.agentId ?? subtask.agentName,
+              name: subtask.agentName,
+            }}
+            size="xs"
+          />
+        ),
+        name: subtask.agentName,
+        role: `${t("roleSubtask")} · ${status}`,
+        href:
+          subtask.childTaskId && !subtask.remote
+            ? `/tasks/${subtask.childTaskId}`
+            : undefined,
+      }}
+    />
+  );
+}
+
 export default function Participants({
   agentId,
   agentName,
   delegatedAgents,
+  subtasks = [],
   provenance,
   requester,
 }: ParticipantsProps) {
@@ -177,23 +197,32 @@ export default function Participants({
     // The agent's page is a detour from the run: the task stays open.
     newTab: true,
   };
-  const delegated: Participant[] = (delegatedAgents || []).map((name) => ({
-    avatar: (
-      <EntityAvatar
-        size={AVATAR_SIZE}
-        variant="soft"
-        icon={<GitFork strokeWidth={1.85} />}
-        aria-hidden
-      />
-    ),
-    name,
-    role: t("roleDelegated"),
-  }));
+  const named = new Set(subtasks.map((s) => s.agentName));
+  const delegated: Participant[] = (delegatedAgents || [])
+    .filter((name) => !named.has(name))
+    .map((name) => ({
+      avatar: (
+        <EntityAvatar
+          size={AVATAR_SIZE}
+          variant="soft"
+          icon={<GitFork strokeWidth={1.85} />}
+          aria-hidden
+        />
+      ),
+      name,
+      role: t("roleDelegated"),
+    }));
 
   return (
     <Section title={t("participants")} contentClassName="space-y-0.5 text-xs">
       {started && <ParticipantRow participant={started} />}
       <ParticipantRow participant={agent} />
+      {subtasks.map((subtask, index) => (
+        <SubtaskRow
+          key={`${subtask.childTaskId ?? subtask.agentName}-${index}`}
+          subtask={subtask}
+        />
+      ))}
       {delegated.map((participant, index) => (
         <ParticipantRow
           key={`${participant.name}-${index}`}

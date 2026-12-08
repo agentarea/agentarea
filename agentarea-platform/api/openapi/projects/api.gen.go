@@ -16,6 +16,27 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for FolderAppResponseAccess.
+const (
+	FolderAppResponseAccessFull     FolderAppResponseAccess = "full"
+	FolderAppResponseAccessNone     FolderAppResponseAccess = "none"
+	FolderAppResponseAccessReadOnly FolderAppResponseAccess = "read_only"
+)
+
+// Valid indicates whether the value is a known member of the FolderAppResponseAccess enum.
+func (e FolderAppResponseAccess) Valid() bool {
+	switch e {
+	case FolderAppResponseAccessFull:
+		return true
+	case FolderAppResponseAccessNone:
+		return true
+	case FolderAppResponseAccessReadOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlannedUploadStatus.
 const (
 	Error     PlannedUploadStatus = "error"
@@ -37,9 +58,48 @@ func (e PlannedUploadStatus) Valid() bool {
 	}
 }
 
+// Defines values for ProjectMcpInstanceRefAccess.
+const (
+	ProjectMcpInstanceRefAccessFull     ProjectMcpInstanceRefAccess = "full"
+	ProjectMcpInstanceRefAccessNone     ProjectMcpInstanceRefAccess = "none"
+	ProjectMcpInstanceRefAccessReadOnly ProjectMcpInstanceRefAccess = "read_only"
+)
+
+// Valid indicates whether the value is a known member of the ProjectMcpInstanceRefAccess enum.
+func (e ProjectMcpInstanceRefAccess) Valid() bool {
+	switch e {
+	case ProjectMcpInstanceRefAccessFull:
+		return true
+	case ProjectMcpInstanceRefAccessNone:
+		return true
+	case ProjectMcpInstanceRefAccessReadOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // AssociationBody defines model for AssociationBody.
 type AssociationBody struct {
 	Id string `json:"id"`
+}
+
+// FolderAppResponse An MCP instance linked to a folder, as its app page renders it.
+type FolderAppResponse struct {
+	Access       FolderAppResponseAccess  `json:"access"`
+	Id           openapi_types.UUID       `json:"id"`
+	Name         string                   `json:"name"`
+	Tools        []map[string]interface{} `json:"tools"`
+	Transport    string                   `json:"transport"`
+	Verification FolderAppVerification    `json:"verification"`
+}
+
+// FolderAppResponseAccess defines model for FolderAppResponse.Access.
+type FolderAppResponseAccess string
+
+// FolderAppVerification defines model for FolderAppVerification.
+type FolderAppVerification struct {
+	Status string `json:"status"`
 }
 
 // HTTPValidationError defines model for HTTPValidationError.
@@ -106,13 +166,23 @@ type ProjectFileListResponse struct {
 
 // ProjectMcpInstanceRef defines model for ProjectMcpInstanceRef.
 type ProjectMcpInstanceRef struct {
-	Id   openapi_types.UUID `json:"id"`
-	Name string             `json:"name"`
+	// Access What the caller may do with it: none, read-only tools, or every tool. Set on GET of one project.
+	Access *ProjectMcpInstanceRefAccess `json:"access,omitempty"`
+	Id     openapi_types.UUID           `json:"id"`
+	Name   string                       `json:"name"`
+
+	// Shared Shared into this folder: whoever holds an app role here may open it. Set on GET of one project.
+	Shared *bool `json:"shared,omitempty"`
 }
+
+// ProjectMcpInstanceRefAccess What the caller may do with it: none, read-only tools, or every tool. Set on GET of one project.
+type ProjectMcpInstanceRefAccess string
 
 // ProjectResponse defines model for ProjectResponse.
 type ProjectResponse struct {
 	Agents          *[]ProjectAgentRef       `json:"agents,omitempty"`
+	CanManage       *bool                    `json:"can_manage,omitempty"`
+	CanWrite        *bool                    `json:"can_write,omitempty"`
 	CreatedBy       string                   `json:"created_by"`
 	Description     *string                  `json:"description"`
 	Id              openapi_types.UUID       `json:"id"`
@@ -291,6 +361,9 @@ type ServerInterface interface {
 	// RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete Remove Agent From Project
 	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/agents/{agent_id})
 	RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, agentId openapi_types.UUID)
+	// GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet Get Project App
+	// (GET /v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id})
+	GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, instanceId openapi_types.UUID)
 	// ListProjectFilesV1ProjectsProjectIdFilesGet List Project Files
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/files)
 	ListProjectFilesV1ProjectsProjectIdFilesGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
@@ -312,6 +385,12 @@ type ServerInterface interface {
 	// RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete Remove Mcp Instance From Project
 	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/mcp-instances/{mcp_instance_id})
 	RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, mcpInstanceId openapi_types.UUID)
+	// UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete Unshare Mcp Instance From Project
+	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id})
+	UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, instanceId openapi_types.UUID)
+	// ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut Share Mcp Instance Into Project
+	// (PUT /v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id})
+	ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, instanceId openapi_types.UUID)
 	// AddSkillToProjectV1ProjectsProjectIdSkillsPost Add Skill To Project
 	// (POST /v1/workspaces/{workspace}/projects/{project_id}/skills)
 	AddSkillToProjectV1ProjectsProjectIdSkillsPost(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
@@ -366,6 +445,12 @@ func (_ Unimplemented) RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDel
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet Get Project App
+// (GET /v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id})
+func (_ Unimplemented) GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, instanceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListProjectFilesV1ProjectsProjectIdFilesGet List Project Files
 // (GET /v1/workspaces/{workspace}/projects/{project_id}/files)
 func (_ Unimplemented) ListProjectFilesV1ProjectsProjectIdFilesGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
@@ -405,6 +490,18 @@ func (_ Unimplemented) AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPos
 // RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete Remove Mcp Instance From Project
 // (DELETE /v1/workspaces/{workspace}/projects/{project_id}/mcp-instances/{mcp_instance_id})
 func (_ Unimplemented) RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, mcpInstanceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete Unshare Mcp Instance From Project
+// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id})
+func (_ Unimplemented) UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, instanceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut Share Mcp Instance Into Project
+// (PUT /v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id})
+func (_ Unimplemented) ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, instanceId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -685,6 +782,50 @@ func (siw *ServerInterfaceWrapper) RemoveAgentFromProjectV1ProjectsProjectIdAgen
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete(w, r, workspace, projectId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instance_id" -------------
+	var instanceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instance_id", chi.URLParam(r, "instance_id"), &instanceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instance_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(w, r, workspace, projectId, instanceId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -975,6 +1116,94 @@ func (siw *ServerInterfaceWrapper) RemoveMcpInstanceFromProjectV1ProjectsProject
 	handler.ServeHTTP(w, r)
 }
 
+// UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete operation middleware
+func (siw *ServerInterfaceWrapper) UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instance_id" -------------
+	var instanceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instance_id", chi.URLParam(r, "instance_id"), &instanceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instance_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(w, r, workspace, projectId, instanceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut operation middleware
+func (siw *ServerInterfaceWrapper) ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instance_id" -------------
+	var instanceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instance_id", chi.URLParam(r, "instance_id"), &instanceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instance_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(w, r, workspace, projectId, instanceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddSkillToProjectV1ProjectsProjectIdSkillsPost operation middleware
 func (siw *ServerInterfaceWrapper) AddSkillToProjectV1ProjectsProjectIdSkillsPost(w http.ResponseWriter, r *http.Request) {
 
@@ -1189,6 +1418,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/agents/{agent_id}", wrapper.RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id}", wrapper.GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/files", wrapper.ListProjectFilesV1ProjectsProjectIdFilesGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -1208,6 +1440,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/mcp-instances/{mcp_instance_id}", wrapper.RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}", wrapper.UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}", wrapper.ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/skills", wrapper.AddSkillToProjectV1ProjectsProjectIdSkillsPost)
@@ -1452,6 +1690,52 @@ func (response RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete204Re
 type RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete422JSONResponse HTTPValidationError
 
 func (response RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete422JSONResponse) VisitRemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetRequestObject struct {
+	Workspace  string             `json:"workspace"`
+	ProjectId  openapi_types.UUID `json:"project_id"`
+	InstanceId openapi_types.UUID `json:"instance_id"`
+}
+
+type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponseObject interface {
+	VisitGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse(w http.ResponseWriter) error
+}
+
+type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet200JSONResponse FolderAppResponse
+
+func (response GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet200JSONResponse) VisitGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet404Response struct {
+}
+
+func (response GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet404Response) VisitGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet422JSONResponse HTTPValidationError
+
+func (response GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet422JSONResponse) VisitGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1710,6 +1994,110 @@ func (response RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpIns
 	return err
 }
 
+type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteRequestObject struct {
+	Workspace  string             `json:"workspace"`
+	ProjectId  openapi_types.UUID `json:"project_id"`
+	InstanceId openapi_types.UUID `json:"instance_id"`
+}
+
+type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponseObject interface {
+	VisitUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse(w http.ResponseWriter) error
+}
+
+type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete204Response struct {
+}
+
+func (response UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete204Response) VisitUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete403Response struct {
+}
+
+func (response UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete403Response) VisitUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete404Response struct {
+}
+
+func (response UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete404Response) VisitUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete422JSONResponse HTTPValidationError
+
+func (response UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete422JSONResponse) VisitUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutRequestObject struct {
+	Workspace  string             `json:"workspace"`
+	ProjectId  openapi_types.UUID `json:"project_id"`
+	InstanceId openapi_types.UUID `json:"instance_id"`
+}
+
+type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponseObject interface {
+	VisitShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse(w http.ResponseWriter) error
+}
+
+type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut204Response struct {
+}
+
+func (response ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut204Response) VisitShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut403Response struct {
+}
+
+func (response ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut403Response) VisitShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut404Response struct {
+}
+
+func (response ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut404Response) VisitShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut409Response struct {
+}
+
+func (response ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut409Response) VisitShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut422JSONResponse HTTPValidationError
+
+func (response ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut422JSONResponse) VisitShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AddSkillToProjectV1ProjectsProjectIdSkillsPostRequestObject struct {
 	Workspace string             `json:"workspace"`
 	ProjectId openapi_types.UUID `json:"project_id"`
@@ -1797,6 +2185,9 @@ type StrictServerInterface interface {
 	// RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete Remove Agent From Project
 	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/agents/{agent_id})
 	RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete(ctx context.Context, request RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteRequestObject) (RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteResponseObject, error)
+	// GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet Get Project App
+	// (GET /v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id})
+	GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(ctx context.Context, request GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetRequestObject) (GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponseObject, error)
 	// ListProjectFilesV1ProjectsProjectIdFilesGet List Project Files
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/files)
 	ListProjectFilesV1ProjectsProjectIdFilesGet(ctx context.Context, request ListProjectFilesV1ProjectsProjectIdFilesGetRequestObject) (ListProjectFilesV1ProjectsProjectIdFilesGetResponseObject, error)
@@ -1818,6 +2209,12 @@ type StrictServerInterface interface {
 	// RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete Remove Mcp Instance From Project
 	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/mcp-instances/{mcp_instance_id})
 	RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete(ctx context.Context, request RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteRequestObject) (RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponseObject, error)
+	// UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete Unshare Mcp Instance From Project
+	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id})
+	UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(ctx context.Context, request UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteRequestObject) (UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponseObject, error)
+	// ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut Share Mcp Instance Into Project
+	// (PUT /v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id})
+	ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(ctx context.Context, request ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutRequestObject) (ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponseObject, error)
 	// AddSkillToProjectV1ProjectsProjectIdSkillsPost Add Skill To Project
 	// (POST /v1/workspaces/{workspace}/projects/{project_id}/skills)
 	AddSkillToProjectV1ProjectsProjectIdSkillsPost(ctx context.Context, request AddSkillToProjectV1ProjectsProjectIdSkillsPostRequestObject) (AddSkillToProjectV1ProjectsProjectIdSkillsPostResponseObject, error)
@@ -2075,6 +2472,34 @@ func (sh *strictHandler) RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdD
 	}
 }
 
+// GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet operation middleware
+func (sh *strictHandler) GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, instanceId openapi_types.UUID) {
+	var request GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+	request.InstanceId = instanceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(ctx, request.(GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponseObject); ok {
+		if err := validResponse.VisitGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListProjectFilesV1ProjectsProjectIdFilesGet operation middleware
 func (sh *strictHandler) ListProjectFilesV1ProjectsProjectIdFilesGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
 	var request ListProjectFilesV1ProjectsProjectIdFilesGetRequestObject
@@ -2275,6 +2700,62 @@ func (sh *strictHandler) RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInsta
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponseObject); ok {
 		if err := validResponse.VisitRemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete operation middleware
+func (sh *strictHandler) UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, instanceId openapi_types.UUID) {
+	var request UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+	request.InstanceId = instanceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(ctx, request.(UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponseObject); ok {
+		if err := validResponse.VisitUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut operation middleware
+func (sh *strictHandler) ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, instanceId openapi_types.UUID) {
+	var request ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+	request.InstanceId = instanceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(ctx, request.(ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponseObject); ok {
+		if err := validResponse.VisitShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

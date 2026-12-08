@@ -108,11 +108,11 @@
   "router_file": "external_identities"
  },
  {
-  "operation_id": "preview_telegram_link_offer_v1_me_external_identities_telegram_offer_preview_post",
+  "operation_id": "preview_link_offer_v1_me_external_identities__provider__offer_preview_post",
   "router_file": "external_identities"
  },
  {
-  "operation_id": "accept_telegram_link_offer_v1_me_external_identities_telegram_offer_accept_post",
+  "operation_id": "accept_link_offer_v1_me_external_identities__provider__offer_accept_post",
   "router_file": "external_identities"
  },
  {
@@ -309,6 +309,10 @@
  },
  {
   "operation_id": "get_task_summary_v1_agents__agent_id__tasks__task_id__summary_get",
+  "router_file": "agents_tasks"
+ },
+ {
+  "operation_id": "get_task_cost_v1_agents__agent_id__tasks__task_id__cost_get",
   "router_file": "agents_tasks"
  },
  {
@@ -912,6 +916,18 @@
   "router_file": "projects"
  },
  {
+  "operation_id": "share_mcp_instance_into_project_v1_projects__project_id__shares_mcp_instances__instance_id__put",
+  "router_file": "projects"
+ },
+ {
+  "operation_id": "unshare_mcp_instance_from_project_v1_projects__project_id__shares_mcp_instances__instance_id__delete",
+  "router_file": "projects"
+ },
+ {
+  "operation_id": "get_project_app_v1_projects__project_id__apps__instance_id__get",
+  "router_file": "projects"
+ },
+ {
   "operation_id": "add_skill_to_project_v1_projects__project_id__skills_post",
   "router_file": "projects"
  },
@@ -1414,5 +1430,21 @@
  {
   "operation_id": "oauth_consent_decide_v1_oauth_consent_post",
   "router_file": "mcp_oauth_as"
+ },
+ {
+  "operation_id": "list_folder_permissions_v1_projects__project_id__permissions_get",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "grant_folder_permission_v1_projects__project_id__permissions_post",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "revoke_folder_permission_v1_projects__project_id__permissions__permission_id__delete",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "update_folder_permission_v1_projects__project_id__permissions__permission_id__patch",
+  "router_file": "workspace_invitations"
  }
 ]

@@ -10,6 +10,7 @@ import (
 
 	gen "github.com/agentarea/agentarea/agentarea-platform/api/openapi/projects"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
@@ -45,6 +46,7 @@ func workspace(ctx context.Context) (scope.Workspace, error) {
 // MapError renders the module's errors as Python raises them.
 func MapError(err error) (*httpx.Error, bool) {
 	var nf *domain.NotFoundError
+	var own *authz.OwnershipError
 	switch {
 	case errors.Is(err, domain.ErrProjectNotFound):
 		return httpx.HTTPError(http.StatusNotFound, "Project not found"), true
@@ -54,6 +56,16 @@ func MapError(err error) (*httpx.Error, bool) {
 		return httpx.NotFound(nf.Error()), true
 	case errors.Is(err, domain.ErrCycle):
 		return httpx.BadRequest(domain.CycleDetail), true
+	case errors.Is(err, domain.ErrNotWritable):
+		return httpx.Forbidden("You may view this folder but not change it"), true
+	case errors.As(err, &own):
+		return httpx.NewError(http.StatusServiceUnavailable, "resource_ownership_unavailable", own.Error()), true
+	case errors.Is(err, domain.ErrCannotManageFolder):
+		return httpx.Forbidden("Only a manager of this folder can share apps into it"), true
+	case errors.Is(err, domain.ErrCannotShareApp):
+		return httpx.Forbidden("Only whoever manages this connection can share it, and only whoever added a personal one"), true
+	case errors.Is(err, domain.ErrAppNotLinked):
+		return httpx.HTTPError(http.StatusConflict, "Link this connection to the folder before sharing it"), true
 	}
 	return nil, false
 }
@@ -61,13 +73,17 @@ func MapError(err error) (*httpx.Error, bool) {
 func refs(rs []domain.Ref) []any {
 	out := make([]any, len(rs))
 	for i, r := range rs {
-		out[i] = wirejson.Object{{Key: "id", Value: r.ID}, {Key: "name", Value: r.Name}}
+		o := wirejson.Object{{Key: "id", Value: r.ID}, {Key: "name", Value: r.Name}}
+		if r.App != nil {
+			o = append(o, wirejson.Member{Key: "shared", Value: r.App.Shared}, wirejson.Member{Key: "access", Value: r.App.Access})
+		}
+		out[i] = o
 	}
 	return out
 }
 
 // projectJSON is ProjectResponse in its field order.
-func projectJSON(p domain.Project) wirejson.Object {
+func projectJSON(p domain.Project, r domain.Rights) wirejson.Object {
 	return wirejson.Object{
 		{Key: "id", Value: p.ID},
 		{Key: "workspace_id", Value: p.WorkspaceID},
@@ -79,6 +95,8 @@ func projectJSON(p domain.Project) wirejson.Object {
 		{Key: "skills", Value: refs(p.Skills)},
 		{Key: "mcp_instances", Value: refs(p.MCPInstances)},
 		{Key: "agents", Value: refs(p.Agents)},
+		{Key: "can_write", Value: r.CanWrite},
+		{Key: "can_manage", Value: r.CanManage},
 	}
 }
 
@@ -137,6 +155,15 @@ func (x response) VisitAddAgentToProjectV1ProjectsProjectIdAgentsPostResponse(w 
 func (x response) VisitRemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
+func (x response) VisitShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
+func (x response) VisitUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
+func (x response) VisitGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
 func (x response) VisitPlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPostResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
@@ -153,18 +180,22 @@ func (x response) VisitDeleteProjectFileV1ProjectsProjectIdFilesFilePathDeleteRe
 func noContent() response { return response{status: http.StatusNoContent} }
 
 func (s *Server) ListProjectsV1ProjectsGet(ctx context.Context, _ gen.ListProjectsV1ProjectsGetRequestObject) (gen.ListProjectsV1ProjectsGetResponseObject, error) {
-	ws, err := workspace(ctx)
+	c, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
 	in := inputFrom(ctx)
-	ps, err := s.svc.List(ctx, ws, in.limit, in.offset)
+	ps, err := s.svc.ListFor(ctx, c, in.limit, in.offset)
+	if err != nil {
+		return nil, err
+	}
+	rights, err := s.svc.Rights(ctx, c, ps)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]any, len(ps))
 	for i, p := range ps {
-		out[i] = projectJSON(p)
+		out[i] = projectJSON(p, rights[i])
 	}
 	return response{status: http.StatusOK, body: out}, nil
 }
@@ -179,31 +210,45 @@ func (s *Server) CreateProjectV1ProjectsPost(ctx context.Context, _ gen.CreatePr
 		return nil, err
 	}
 	p.Skills, p.MCPInstances, p.Agents = []domain.Ref{}, []domain.Ref{}, []domain.Ref{}
-	return response{status: http.StatusCreated, body: projectJSON(p)}, nil
+	return response{status: http.StatusCreated, body: projectJSON(p, domain.Rights{CanWrite: true, CanManage: true})}, nil
 }
 
 func (s *Server) GetProjectV1ProjectsProjectIdGet(ctx context.Context, rq gen.GetProjectV1ProjectsProjectIdGetRequestObject) (gen.GetProjectV1ProjectsProjectIdGetResponseObject, error) {
-	ws, err := workspace(ctx)
+	c, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.svc.Get(ctx, ws, rq.ProjectId)
+	if err := s.svc.Authorize(ctx, c, rq.ProjectId, false); err != nil {
+		return nil, err
+	}
+	p, err := s.svc.Get(ctx, c.Workspace, rq.ProjectId)
 	if err != nil {
 		return nil, err
 	}
-	return response{status: http.StatusOK, body: projectJSON(p)}, nil
+	if err := s.svc.WithAppAccess(ctx, c, &p); err != nil {
+		return nil, err
+	}
+	rights, err := s.svc.Rights(ctx, c, []domain.Project{p})
+	if err != nil {
+		return nil, err
+	}
+	return response{status: http.StatusOK, body: projectJSON(p, rights[0])}, nil
 }
 
 func (s *Server) UpdateProjectV1ProjectsProjectIdPatch(ctx context.Context, rq gen.UpdateProjectV1ProjectsProjectIdPatchRequestObject) (gen.UpdateProjectV1ProjectsProjectIdPatchResponseObject, error) {
-	ws, err := workspace(ctx)
+	c, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.svc.Update(ctx, ws, rq.ProjectId, inputFrom(ctx).patch)
+	p, err := s.svc.Update(ctx, c.Workspace, rq.ProjectId, inputFrom(ctx).patch)
 	if err != nil {
 		return nil, err
 	}
-	return response{status: http.StatusOK, body: projectJSON(p)}, nil
+	rights, err := s.svc.Rights(ctx, c, []domain.Project{p})
+	if err != nil {
+		return nil, err
+	}
+	return response{status: http.StatusOK, body: projectJSON(p, rights[0])}, nil
 }
 
 func (s *Server) DeleteProjectV1ProjectsProjectIdDelete(ctx context.Context, rq gen.DeleteProjectV1ProjectsProjectIdDeleteRequestObject) (gen.DeleteProjectV1ProjectsProjectIdDeleteResponseObject, error) {
@@ -261,4 +306,43 @@ func (s *Server) AddAgentToProjectV1ProjectsProjectIdAgentsPost(ctx context.Cont
 
 func (s *Server) RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete(ctx context.Context, rq gen.RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteRequestObject) (gen.RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteResponseObject, error) {
 	return s.unlink(ctx, domain.LinkAgent, rq.ProjectId, rq.AgentId)
+}
+
+func (s *Server) share(ctx context.Context, project, instance uuid.UUID, shared bool) (response, error) {
+	c, err := caller(ctx)
+	if err != nil {
+		return response{}, err
+	}
+	if err := s.svc.ShareApp(ctx, c, project, instance, shared); err != nil {
+		return response{}, err
+	}
+	return noContent(), nil
+}
+
+func (s *Server) ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(ctx context.Context, rq gen.ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutRequestObject) (gen.ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponseObject, error) {
+	return s.share(ctx, rq.ProjectId, rq.InstanceId, true)
+}
+
+func (s *Server) UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(ctx context.Context, rq gen.UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteRequestObject) (gen.UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponseObject, error) {
+	return s.share(ctx, rq.ProjectId, rq.InstanceId, false)
+}
+
+// GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet is FolderAppResponse.
+func (s *Server) GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(ctx context.Context, rq gen.GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetRequestObject) (gen.GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponseObject, error) {
+	c, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	app, access, err := s.svc.FolderApp(ctx, c, rq.ProjectId, rq.InstanceId)
+	if err != nil {
+		return nil, err
+	}
+	return response{status: http.StatusOK, body: wirejson.Object{
+		{Key: "id", Value: app.ID},
+		{Key: "name", Value: app.Name},
+		{Key: "transport", Value: app.Transport},
+		{Key: "verification", Value: wirejson.Object{{Key: "status", Value: app.VerificationStatus}}},
+		{Key: "tools", Value: app.Tools},
+		{Key: "access", Value: access},
+	}}, nil
 }

@@ -32,10 +32,12 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/insights"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/models"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects"
+	projectsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs"
 	runsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/polling"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/replies"
 	streamsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/wallet"
@@ -81,6 +83,8 @@ type coreDeps struct {
 	// MCPRuntime starts and retires MCP workloads in process; nil in a role
 	// that calls no MCP tool (events).
 	MCPRuntime *runtime.Runtime
+	// MCPGateway is where a role without the runtime (events) sends its tool calls: the MCP manager.
+	MCPGateway *managerGateway
 	// RunSettings, Telemetry and ToolMetrics are the run activities' settings and metrics.
 	RunSettings runsservice.RunSettings
 	Telemetry   runsservice.RunTelemetry
@@ -171,6 +175,8 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		}
 		if d.MCPRuntime != nil {
 			cd.Runtime = d.MCPRuntime
+		} else if d.MCPGateway != nil {
+			cd.Runtime = d.MCPGateway
 		}
 		if d.Redis != nil {
 			cd.RateLimit = clusterhttpx.NewRateLimiter(d.Redis)
@@ -201,7 +207,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		OnWorkspaceCreated: m.governance.ProvisionDefaults, Directory: d.Directory, Audit: m.governance.Audit(),
 		Resources: explorerResources{lookup: m.agents.Lookup(), inventory: m.agents.Inventory(), mcp: lateMCPInventory{m: m}},
 		Workspace: e.Workspace, Principal: e.Principal, Admin: e.Admin, Log: d.Log,
-		Mailer: d.Mailer, AppURL: d.AppURL, Work: lateMemberWork{m: m},
+		Mailer: d.Mailer, AppURL: d.AppURL, Work: lateMemberWork{m: m}, Folders: lateFolders{m: m},
 	}
 	if artifacts != nil {
 		id.Logos = artifacts
@@ -219,7 +225,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		return sd
 	}())
 	m.projects = projects.New(projects.Deps{
-		DB: d.DB, Agents: m.agents.Lookup(), Connections: m.connections.Lookup(),
+		DB: d.DB, Agents: m.agents.Lookup(), Connections: m.connections.Lookup(), Apps: m.connections.Apps(), Graph: d.Graph, Log: d.Log,
 		Files: m.sandbox.Files(), APIURL: d.APIURL, Workspace: e.Workspace,
 	})
 	m.catalog = catalog.New(catalogDeps(e, d, m))
@@ -338,7 +344,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		Agents:    m.agents.Definitions(), CatalogAgents: m.agents.CatalogRuns(), Resolver: m.models.Resolver(), Models: m.models.Caller(),
 		Describer: m.models.Describer(), Decider: m.models.Decider(), Media: m.models.Media(), VideoJobs: m.models.VideoJobs(),
 		ModelNames: m.models.ModelKinds(),
-		Runtime:    m.sandbox.Runtime(), Workspace: m.sandbox.TaskWorkspace(),
+		Runtime:    m.sandbox.Runtime(), Workspace: m.sandbox.TaskWorkspace(), OrgWrites: m.sandbox.OrgWrites(),
 		Tools: map[string]runsservice.ToolCaller{
 			"mcp":          mcpCaller{t: m.connections.MCPTools()},
 			"openapi":      openAPICaller{t: m.connections.OpenAPITools()},
@@ -366,6 +372,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		if d.Extensions.EntitlementGuard != nil {
 			svc.Entitlement = entitlementGate{g: d.Extensions.EntitlementGuard}
 		}
+		svc.Admission = d.Extensions.admission()
 	}
 	scheduling := m.streams.Scheduling()
 	rd := runs.Deps{Service: svc, Scheduling: runsservice.SchedulingDeps{
@@ -438,5 +445,32 @@ type mcpEventSources struct {
 
 func (a mcpEventSources) MCPEventSource(ctx context.Context, ws kscope.Workspace, id string) (streamsservice.MCPEventInstance, bool, error) {
 	inst, ok, err := a.s.MCPEventSource(ctx, ws, id)
-	return streamsservice.MCPEventInstance{AuthConfigID: inst.AuthConfigID, ManagedBy: inst.ManagedBy, Events: inst.Events}, ok, err
+	return streamsservice.MCPEventInstance{AuthConfigID: inst.AuthConfigID, ManagedBy: inst.ManagedBy, Events: inst.Events, Tools: inst.Tools}, ok, err
+}
+
+// pollerTools runs an mcp_tool source's tool through connections, as the member who added it.
+type pollerTools struct{ t connectionsapi.MCPTools }
+
+func (p pollerTools) CallTool(ctx context.Context, call polling.MCPToolCall) (polling.MCPToolAnswer, error) {
+	r, err := p.t.Call(ctx, connectionsapi.MCPCall{
+		WorkspaceID: call.WorkspaceID, UserID: call.UserID, InstanceID: call.InstanceID, Tool: call.Tool, Args: call.Arguments,
+	})
+	if err != nil {
+		return polling.MCPToolAnswer{}, err
+	}
+	if !r.Success {
+		return polling.MCPToolAnswer{Failed: r.Error}, nil
+	}
+	return polling.MCPToolAnswer{Structured: r.StructuredContent, Text: r.Result}, nil
+}
+
+// lateFolders is projects' folders for identity, which is built first.
+type lateFolders struct{ m *moduleSet }
+
+func (f lateFolders) Named(ctx context.Context, ws kscope.Workspace, ids []string) (map[string]projectsapi.Folder, error) {
+	return f.m.projects.Folders().Named(ctx, ws, ids)
+}
+
+func (f lateFolders) Ancestors(ctx context.Context, ws kscope.Workspace, id string) ([]projectsapi.Folder, error) {
+	return f.m.projects.Folders().Ancestors(ctx, ws, id)
 }

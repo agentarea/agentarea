@@ -23,7 +23,6 @@ import {
 } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 import { parseUtcTimestamp } from "@/utils/dateUtils";
-import { formatFileSize } from "@/utils/fileUtils";
 import {
   concatBytes,
   looksTextual,
@@ -383,12 +382,7 @@ export function FileViewerContent({
   const extension = fileName.includes(".")
     ? fileName.split(".").pop()?.toUpperCase()
     : undefined;
-  const meta = [
-    typeof file.size === "number" ? formatFileSize(file.size) : null,
-    extension,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const meta = extension;
 
   const handleDownload = () => {
     if (!url) return;

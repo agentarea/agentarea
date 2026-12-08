@@ -699,6 +699,17 @@ platformNetworkPolicy:
 mcpManager:
   enabled: true
   replicaCount: 1
+  # -- Seconds a stopping manager lets the sandbox commands it runs (the agent's
+  # shell calls, SandboxExec on the Temporal `sandbox` queue) finish before it
+  # cancels them. A command cut off is answered as interrupted, never run again.
+  # The rest of the role gets 10 s on top to stop.
+  shutdownTimeout: 120
+  # -- Total budget the kubelet allows the manager before SIGKILL. Keep it above
+  # shutdownTimeout + 10, or the drain is cut short.
+  terminationGracePeriodSeconds: 150
+  # -- How many sandbox commands (SandboxExec on the Temporal `sandbox` queue) one
+  # manager runs at once; replicas multiply it.
+  execConcurrency: 16
   # Where MCP instance containers reach the MCP role (instance storage). Empty is
   # the in-cluster service, right when instances run in this cluster. With a data
   # plane in another cluster, set the address that cluster reaches, e.g. the
@@ -786,9 +797,7 @@ mcpManager:
     # Plain HTTP to the data plane, for a hop that is already private -- a VPC or
     # a tunnel. Every call still carries the shared token; this only waives the
     # transport requirement, and the manager refuses to start without it rather
-    # than downgrading silently. Both the manager and the sandbox runner read it,
-    # because both talk to the data plane and either one failing closed takes MCP
-    # down.
+    # than downgrading silently.
     allowInsecure: false
     # Base URL of the data plane, e.g. https://mcp-dp.example.com. Must be https
     # unless the hop is already private, since the token travels on it.
@@ -1014,18 +1023,28 @@ sandboxRuntime:
   # Once the workflow explicitly retires a completed task, keep the sandbox for
   # this short grace period before the provider releases it.
   idleTTL: "15m"
+  # How long the provider keeps a sandbox after the manager's lease ends. The
+  # manager uses this time to save the sandbox's files into the task's files
+  # before it deletes the sandbox.
+  saveGrace: "5m"
+  # How long a task waiting for a follow-up keeps its sandbox, so a quick
+  # follow-up finds the same one. The manager learns of the wait from the
+  # task's events; without them the idleTTL lease applies.
+  followUpGrace: "2m"
+  # How long a sandbox whose lease ended is kept paused, its files saved first,
+  # before the manager deletes it. A task back within it finds its sandbox as it
+  # left it, installed packages included. "0s" deletes the sandbox when its
+  # lease ends. Needs a provider that can pause (E2B, OpenSandbox), and
+  # sessionRecordTTL must outlive it plus saveGrace.
+  pauseTTL: "0s"
   sessionRecordTTL: "24h"
-  # How long finished sandbox execution records stay queryable. Required: the
-  # API and the runner both read this one value, so retention cannot drift.
-  executionRecordTTL: "24h"
-  # One admission limit shared by the API/runner and every executor. Requests
+  # One admission limit shared by the manager and every executor. Requests
   # above it are rejected rather than silently shortened by a data plane.
   maxExecutionTimeoutSeconds: 1800
-  # Applied by the manager only when a caller omits timeout_seconds. The
-  # resolved value is persisted in the execution aggregate before scheduling.
+  # Applied by the manager only when a caller omits timeout_seconds.
   defaultExecutionTimeoutSeconds: 120
-  # Separate server-owned queue/startup window; command runtime begins only
-  # after the runner records the started transition.
+  # How long a command waits for a free sandbox slot at the provider before
+  # it is answered as not started.
   executionQueueTimeout: "5m"
   # Bounded allowance for provider shutdown, workspace commit, and durable
   # output publication after the command deadline.
@@ -1090,6 +1109,9 @@ sandboxRuntime:
       key: ""
     image: ""
     entrypoint: []
+    # -- Environment set in every sandbox, such as the proxy the sandbox host
+    # lets sandboxes leave through (HTTPS_PROXY, NO_PROXY).
+    env: {}
 
   # E2B Cloud, BYOC, and self-hosted E2B all use this one adapter; apiUrl and
   # sandboxUrl select the deployment.
@@ -1123,40 +1145,6 @@ sandboxRuntime:
       name: ""
       key: ""
     template: ""
-
-# Sandbox runner data plane. This process consumes sandbox execution requests
-# from Redis Streams and executes them in the selected sandbox backend.
-mcpSandboxRunner:
-  enabled: true
-  replicaCount: 1
-
-  # Dedicated service account, separate from mcp-manager's. The runner drives
-  # the same Kubernetes backend/warm-pool client and so is bound to the same
-  # namespaced Role, but as its own identity: revocable, auditable and
-  # rotatable independently of the manager control plane.
-  serviceAccount:
-    create: true
-    name: ""
-    annotations: {}
-
-  # Scratch /tmp for sandbox file upload spool files under
-  # readOnlyRootFilesystem (os.CreateTemp("", ...) in
-  # internal/sandboxruntime/manager.go SandboxFileUpload). Smaller than
-  # mcp-manager's: the runner only ever spools one sandbox file at a time,
-  # bounded by sandboxRuntime.workspace.maxFileBytes (1 GiB), plus headroom.
-  tmpVolume:
-    sizeLimit: 1536Mi
-
-  consumerGroup: agentarea-sandbox-runners
-  batchSize: 1
-  resources:
-    requests:
-      cpu: 50m
-      memory: 96Mi
-    limits:
-      cpu: 500m
-      memory: 512Mi
-  extraEnv: []
 
 # Temporal Workflow Engine
 temporal:

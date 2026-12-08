@@ -128,6 +128,23 @@ describe("app store", () => {
     expect(storage.stats.conflicts).toBe(a.conflicts + b.conflicts);
   });
 
+  // The incident of 2026-11-28: storage briefly answered 404 for a database
+  // that existed, and a running app started over on an empty one.
+  test("a database this process has read is never recreated when storage stops finding it", async () => {
+    const store = await openAppStore({ file: "app.sqlite", migrations: counterSchema, env: env() });
+    await store.transact((db) => db.run("UPDATE counter SET n = 7"));
+    const client = new StorageClient(storage.url, TOKEN);
+    const gone = await fetch(`${storage.url}/objects/app.sqlite`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${TOKEN}`, "If-Match": (await client.head("app.sqlite"))! },
+    });
+    expect(gone.status).toBe(204);
+
+    await expect(store.read(count)).rejects.toThrow(/app\.sqlite is gone from storage/);
+    await expect(store.transact((db) => db.run("UPDATE counter SET n = 8"))).rejects.toThrow(/app\.sqlite is gone from storage/);
+    expect(await client.head("app.sqlite")).toBeNull();
+  });
+
   test("a read sees another process's write", async () => {
     const a = await openAppStore({ file: "app.sqlite", migrations: counterSchema, env: env() });
     const b = await openAppStore({ file: "app.sqlite", migrations: counterSchema, env: env() });

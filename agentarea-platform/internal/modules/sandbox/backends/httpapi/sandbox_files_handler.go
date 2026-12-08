@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontrolauth"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxauth"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxruntime"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 )
@@ -32,7 +32,7 @@ func (h *Handler) sandboxFiles(c *reqctx) {
 			c.JSON(http.StatusBadRequest, jsonObject{"error": "invalid_request", "message": err.Error()})
 			return
 		}
-		if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeFilesWrite, req.WorkspaceID, req.TaskID, body) {
+		if !h.requireSandboxFileAuthorization(c, sandboxauth.ScopeFilesWrite, req.WorkspaceID, req.TaskID, body) {
 			return
 		}
 		if req.WorkspaceID == "" || req.TaskID == "" {
@@ -51,7 +51,7 @@ func (h *Handler) sandboxFiles(c *reqctx) {
 		workspaceID := c.Query("workspace_id")
 		taskID := c.Query("task_id")
 		ensure := c.Query("ensure") != "false"
-		if !h.requireSandboxFileAuthorization(c, sandboxcontrolauth.ScopeFilesRead, workspaceID, taskID, nil) {
+		if !h.requireSandboxFileAuthorization(c, sandboxauth.ScopeFilesRead, workspaceID, taskID, nil) {
 			return
 		}
 		if workspaceID == "" || taskID == "" {
@@ -112,9 +112,9 @@ func (h *Handler) sandboxFiles(c *reqctx) {
 // used by current clients for file bodies while the JSON endpoint remains only
 // as a bounded compatibility surface.
 func (h *Handler) sandboxFileContent(c *reqctx) {
-	scope := sandboxcontrolauth.ScopeFilesRead
+	scope := sandboxauth.ScopeFilesRead
 	if c.Request.Method == http.MethodPut {
-		scope = sandboxcontrolauth.ScopeFilesWrite
+		scope = sandboxauth.ScopeFilesWrite
 	}
 	if !h.requireSandboxFileAuthorization(c, scope, c.Query("workspace_id"), c.Query("task_id"), nil) {
 		return
@@ -194,11 +194,11 @@ func (h *Handler) sandboxFileContent(c *reqctx) {
 // for this scope, workspace and task, over this request's method, query and
 // body (nil for a streamed body).
 func (h *Handler) requireSandboxFileAuthorization(c *reqctx, scope, workspaceID, taskID string, body []byte) bool {
-	token, err := sandboxcontrolauth.BearerToken(c.GetHeader("Authorization"))
+	token, err := sandboxauth.BearerToken(c.GetHeader("Authorization"))
 	if err == nil {
-		err = sandboxcontrolauth.Verify(token, []byte(h.secrets.File), scope,
-			sandboxcontrolauth.Identity{WorkspaceID: workspaceID, TaskID: taskID},
-			sandboxcontrolauth.RequestSHA256(c.Request.Method, c.Request.URL.Query(), body), time.Now().UTC())
+		err = sandboxauth.Verify(token, []byte(h.secrets.File), scope,
+			sandboxauth.Identity{WorkspaceID: workspaceID, TaskID: taskID},
+			sandboxauth.RequestSHA256(c.Request.Method, c.Request.URL.Query(), body), time.Now().UTC())
 	}
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, jsonObject{

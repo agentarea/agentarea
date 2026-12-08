@@ -193,7 +193,9 @@ instance `json_spec`), progress notifications included, then fails as
 | Field | Goes to |
 |---|---|
 | `content` (text) | The model. Text over 8000 characters is offloaded and the model sees a pointer and a preview |
-| `content` (image), or an embedded resource with an `image/*` blob | Stored with the task's offloaded context. A vision model sees the image after the tool result; another model reads `[image <id> not shown …]`. The `tool.result` event carries `images: [{id, mime_type, size}]`, never the bytes. PNG, JPEG, GIF and WebP up to 5 MB, at most 8 per result; the newest 8 of the run go with each model call |
+| A file in `content`: an image or audio block, or an embedded resource with a `blob` | Saved among the task's files as `inputs/tool-outputs/<call>/<name>`, where `<call>` is the tool call and `<name>` is the resource's name or the last segment of its URI with every character but letters, digits, `.`, `-` and `_` replaced by `_`, else `file_<n>` with an extension for its type. Each file is written on its own, so one that fails names its reason without losing the rest. The model reads `[file <n> saved to <path> (<type>, <bytes> bytes)]` and works on the file in the shell, or saves it into the workspace's files or a project with `save_org_files` (toolset `agentarea/context`): server-side, any size, a new path created, an existing one replaced only with the `base_version` the agent was given, so a file changed since is refused rather than overwritten. An image up to 5 MB is also shown to a vision model after the tool result, scaled to the model's edge, at most 8 per result; another model reads `[image <id> not shown …]`. The `tool.result` event carries `images: [{id, mime_type, size}]`, never the bytes. The newest 8 images of the run go with each model call |
+| `resource_link` to an `http(s)` URL | Fetched as a stream and saved among the task's files like an inline file, with no size limit but the task's file quota and nothing held in memory. A container instance's link on its own loopback origin (the address it is called under) is fetched through the gateway like its MCP calls; a remote server's link on its own origin carries the connection's headers; any other URL is fetched as an outbound request without them. This is how a server hands over a large file |
+| `resource_link` to any other URI | Read with `resources/read` from the same server, with the call's headers, when it declares resources: at most 8 links and 32 MB per result, within 2 minutes. Kept as a file like an embedded resource. A link the server cannot read becomes `[resource link <uri> could not be read: <reason>]`; a server without resources leaves `[resource link <uri>]` |
 | Embedded text resource | The model, as `[resource <uri>]` followed by its text |
 | `structuredContent` | The `tool.result` event as `structured_content`. The model does not read it. Over 16000 characters of JSON it is left out and the event carries `structured_content_dropped: true` |
 | `isError: true` | A failed `tool.result`; `content` is the error the model reads |
@@ -201,6 +203,11 @@ instance `json_spec`), progress notifications included, then fails as
 | `_meta["agentarea/replayed"]: true` | The `tool.result` event as `replayed: true`: the server answered from what it stored for this idempotency key rather than running the tool again |
 
 When `content` is empty, the model reads `structuredContent` as text instead.
+
+A client calling a connection through `tools_call` gets the JSON answer as the
+first block, and each image, audio or embedded `blob` block after it as the
+server sent it, not as base64 inside the JSON. A registered client's own MCP
+endpoint passes every block on unchanged.
 
 ## Tool names the model sees
 

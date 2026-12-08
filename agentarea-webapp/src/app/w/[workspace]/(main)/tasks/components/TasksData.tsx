@@ -4,6 +4,7 @@ import EmptyState from "@/components/EmptyState";
 import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
 import TasksScene from "@/components/illustrations/TasksScene";
 import { listStreamSourceTypes } from "@/lib/api";
+import { ATTENTION_FILTER, statusesForFilter } from "@/lib/taskStatusFilter";
 import { fetchTasksPage, type TasksQuery } from "../actions";
 import TasksInfiniteList from "./TasksInfiniteList";
 
@@ -70,6 +71,22 @@ export async function TasksData({
         // the agent picker -- which carries its own "create an agent" empty
         // state when the workspace has none.
         action={{ label: t("startTaskAction"), href: "/agents" }}
+      />
+    );
+  }
+
+  const attention = statusesForFilter(ATTENTION_FILTER) ?? [];
+  const onlyAttention =
+    !searchQuery &&
+    !query.creator.trim() &&
+    query.statuses.length === attention.length &&
+    query.statuses.every((status) => attention.includes(status));
+  if (firstPage.tasks.length === 0 && onlyAttention) {
+    return (
+      <EmptyState
+        title={t("nothingNeedsAttention")}
+        description={t("nothingNeedsAttentionDescription")}
+        iconsType="tasks"
       />
     );
   }

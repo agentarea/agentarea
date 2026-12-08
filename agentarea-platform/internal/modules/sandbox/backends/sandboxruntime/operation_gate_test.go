@@ -504,3 +504,57 @@ func TestReleasedFenceMarkerStopsCounting(t *testing.T) {
 		t.Fatalf("RetireSandboxTask() error = %v", err)
 	}
 }
+
+func TestOperationsOnOneTaskRunSideBySide(t *testing.T) {
+	managers, _ := newFencingManagers(t, 15*time.Minute, 2)
+	ctx := context.Background()
+	_, releaseFirst, err := managers[0].BeginOperation(ctx, "workspace-1", "task-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer releaseFirst()
+
+	for i, m := range managers {
+		waitCtx, cancel := context.WithTimeout(ctx, time.Second)
+		_, release, err := m.BeginOperation(waitCtx, "workspace-1", "task-1")
+		cancel()
+		if err != nil {
+			t.Fatalf("manager %d: a second operation on the task waited for the first: %v", i, err)
+		}
+		release()
+	}
+}
+
+func TestRetirementWaitsForEveryOperationRunningSideBySide(t *testing.T) {
+	managers, _ := newFencingManagers(t, 15*time.Minute, 2)
+	ctx := context.Background()
+	_, releaseFirst, err := managers[0].BeginOperation(ctx, "workspace-1", "task-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	beginCtx, cancelBegin := context.WithTimeout(ctx, time.Second)
+	_, releaseSecond, err := managers[1].BeginOperation(beginCtx, "workspace-1", "task-1")
+	cancelBegin()
+	if err != nil {
+		releaseFirst()
+		t.Fatalf("a second operation on the task waited for the first: %v", err)
+	}
+
+	retired := make(chan error, 1)
+	go func() { retired <- managers[1].RetireSandboxTask(ctx, "workspace-1", "task-1", 0) }()
+	releaseFirst()
+	select {
+	case err := <-retired:
+		t.Fatalf("retirement completed while an operation was still running (err = %v)", err)
+	case <-time.After(fenceObservationWindow):
+	}
+	waitCtx, cancel := context.WithTimeout(ctx, fenceObservationWindow)
+	if _, _, err := managers[0].BeginOperation(waitCtx, "workspace-1", "task-1"); err == nil {
+		t.Fatal("a new operation started while retirement was waiting")
+	}
+	cancel()
+	releaseSecond()
+	if err := <-retired; err != nil {
+		t.Fatalf("RetireSandboxTask() error = %v", err)
+	}
+}

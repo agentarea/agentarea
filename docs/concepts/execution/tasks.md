@@ -64,7 +64,7 @@ written by some path today:
 | `running` | `TemporalTaskManager.submit_task`, once the workflow has started, together with `execution_id`. |
 | `waiting_for_input` | The workflow, when the agent calls `request_user_input`. It waits 30 minutes for an answer. |
 | `waiting_for_continuation` | The workflow, on the iteration limit or the budget ceiling. It waits up to 24 hours. |
-| `waiting_for_infrastructure` | The workflow, while a service it needs (skill storage) is unreachable. It retries on its own and goes back to `running`. |
+| `waiting_for_infrastructure` | The workflow, while a service it needs (skill storage) is unreachable, or until the model provider's usage limit resets. It retries on its own and goes back to `running`. |
 | `completed` | The workflow, as soon as the completion gate passes — not at workflow exit. |
 | `failed` | The workflow, on an unsuccessful termination or an unhandled error. |
 | `blocked` | The workflow, when a required capability is unavailable, a governance gate refuses, a requested input is never answered, or the agent completes with `outcome: blocked` in a task that takes no follow-up. |
@@ -172,6 +172,19 @@ message naming the service; a retry continues it from there. Only an
 unreachable service is waited out (object storage, the database, GitHub); any
 other error is final at once. A 24-hour wait adds about 1,700 events to the
 run's history. Skill activation is the one call that waits this way today.
+
+### Waiting out a usage limit
+
+A model provider on a plan, such as a ChatGPT subscription, refuses calls once
+the plan's usage limit is reached, and says when the limit resets. The call is
+not retried then. The workflow writes `waiting_for_infrastructure`, emits
+`task.awaiting_infrastructure` with `reason` `usage_limit` and the reset time
+in `resume_at`, sleeps until that time and calls the model again; the wait
+ends with `task.infrastructure_recovered` as above. Resuming the task calls
+again at once; pausing and cancelling work as above. A limit that resets past
+the same 24-hour deadline, or past the run's execution timeout, is not waited
+for: the task ends `failed` at once with failure reason `usage_limit`. A
+limit that does not say when it resets is an ordinary rate limit.
 
 ## Why not derive status from Temporal
 

@@ -10,6 +10,7 @@ import ActivitySummary, {
   TaskActivitySummary,
 } from "./components/ActivitySummary";
 import BudgetInfo from "./components/BudgetInfo";
+import Details from "./components/Details";
 import Documents from "./components/Documents";
 import Files from "./components/Files";
 import KeyMetrics from "./components/KeyMetrics";
@@ -19,6 +20,7 @@ import Participants from "./components/Participants";
 import PolicyInfo from "./components/PolicyInfo";
 import TaskInfoHeader from "./components/TaskInfoHeader";
 import TaskInfoTabs from "./components/TaskInfoTabs";
+import type { CostBreakdown } from "./costBreakdown";
 import { Task } from "./types";
 
 interface TaskInfoPanelProps {
@@ -33,6 +35,7 @@ interface TaskInfoPanelProps {
   activitySummary?: TaskActivitySummary;
   artifacts?: unknown[];
   totalCost?: number | null;
+  costBreakdown?: CostBreakdown | null;
   budgetLimit?: number | null;
   policy?: EffectivePolicy | null;
   policyError?: string | null;
@@ -51,6 +54,7 @@ export default function TaskInfoPanel({
   activitySummary,
   artifacts,
   totalCost,
+  costBreakdown,
   budgetLimit,
   policy,
   policyError,
@@ -88,6 +92,7 @@ export default function TaskInfoPanel({
         {activeTab === "overview" && (
           <>
             {statusError && <FormError>{statusError}</FormError>}
+            <Documents artifacts={artifacts} />
             <KeyMetrics
               currentStatus={currentStatus}
               executionStatus={executionStatus}
@@ -97,37 +102,42 @@ export default function TaskInfoPanel({
               formattedEnd={formattedEnd}
             />
 
-            {(totalCost != null || budgetLimit != null) && (
+            {(totalCost != null || budgetLimit != null || costBreakdown) && (
               <BudgetInfo
                 totalCost={totalCost ?? 0}
                 budgetLimit={budgetLimit ?? null}
-                currency={currency}
+                subtasks={activitySummary?.subtasks}
+                breakdown={costBreakdown}
+                agentId={task.agent_id}
+                agentName={task.agent_name}
+                currency={costBreakdown?.currency ?? currency}
                 locale={locale}
               />
             )}
 
-            <PolicyInfo
-              policy={policy}
-              error={policyError}
-              currency={currency}
-              locale={locale}
+            <Participants
+              agentId={task.agent_id}
+              agentName={task.agent_name}
+              delegatedAgents={activitySummary?.delegatedAgents}
+              subtasks={activitySummary?.subtasks}
+              provenance={task.provenance}
+              requester={task.requester}
             />
-
+            <Files files={activitySummary?.files} />
             <ActivitySummary
               summary={activitySummary}
               currency={currency}
               locale={locale}
             />
-            <Participants
-              agentId={task.agent_id}
-              agentName={task.agent_name}
-              delegatedAgents={activitySummary?.delegatedAgents}
-              provenance={task.provenance}
-              requester={task.requester}
-            />
-            <Files files={activitySummary?.files} />
-            <Documents artifacts={artifacts} />
-            <Metadata task={task} />
+            <Details>
+              <PolicyInfo
+                policy={policy}
+                error={policyError}
+                currency={currency}
+                locale={locale}
+              />
+              <Metadata task={task} />
+            </Details>
           </>
         )}
 

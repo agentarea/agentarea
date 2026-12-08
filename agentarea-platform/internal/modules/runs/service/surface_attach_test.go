@@ -112,6 +112,10 @@ func (f *stagedUploads) Delete(_ context.Context, _ scope.Workspace, _, path str
 	return nil
 }
 
+func (f *stagedUploads) Archive(context.Context, scope.Workspace, string, string) (string, error) {
+	panic("staged uploads are deleted, never archived")
+}
+
 func TestQueueMessageAttachesUploadedFilesToTheRunningTask(t *testing.T) {
 	s, p, _, _, _, ctx := createSurface(t)
 	files := &attachStore{files: map[string]map[string][]byte{}}

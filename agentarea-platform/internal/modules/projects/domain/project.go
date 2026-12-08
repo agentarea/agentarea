@@ -17,11 +17,37 @@ type Project struct {
 	Agents          []Ref
 }
 
-// Ref is a linked child the project's workspace can see.
+// Ref is a linked child the project's workspace can see. App is set on an
+// MCP instance of one project read on its own.
 type Ref struct {
 	ID   string
 	Name string
+	App  *AppAccess
 }
+
+// What a caller may do with an app (an MCP instance linked to a folder).
+const (
+	AppNone     = "none"
+	AppReadOnly = "read_only"
+	AppFull     = "full"
+)
+
+// AppAccess is whether an app is shared into the folder, and what the caller
+// may do with it: AppNone, AppReadOnly or AppFull.
+type AppAccess struct {
+	Shared bool
+	Access string
+}
+
+// ErrCannotManageFolder refuses sharing into a folder its caller reads but does not manage.
+var ErrCannotManageFolder = errors.New("folder is not managed by the caller")
+
+// ErrCannotShareApp refuses sharing a connection its caller does not manage,
+// or a personal one they did not add.
+var ErrCannotShareApp = errors.New("connection may not be shared by the caller")
+
+// ErrAppNotLinked refuses sharing a connection the folder does not link.
+var ErrAppNotLinked = errors.New("connection is not linked to the folder")
 
 // Links are the child ids linked to one project, before visibility.
 type Links struct {
@@ -63,6 +89,16 @@ type Node struct {
 // ErrProjectNotFound is the route's HTTPException(404, "Project not found").
 var ErrProjectNotFound = errors.New("Project not found")
 
+// ErrNotWritable refuses a change to a folder its caller reads but may not
+// change.
+var ErrNotWritable = errors.New("folder is not writable by the caller")
+
+// Rights are what the caller may do with a project beyond reading it.
+type Rights struct {
+	CanWrite  bool
+	CanManage bool
+}
+
 // NotFoundError is the service's NotFoundError(f"{label} not found").
 type NotFoundError struct{ Label string }
 
@@ -94,4 +130,12 @@ func (k LinkKind) Label() string {
 		return "Agent"
 	}
 	return "Agent"
+}
+
+// GraphProject is what the graph records of a project.
+type GraphProject struct {
+	ID          string
+	WorkspaceID string
+	CreatedBy   string
+	ParentID    *string
 }

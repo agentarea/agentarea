@@ -112,3 +112,94 @@ func TestSpanFormatsWholeUnits(t *testing.T) {
 		}
 	}
 }
+
+// sandboxDown answers a tool call with SandboxUnavailable for the first `down` attempts of each call.
+func sandboxDown(down int) func(ToolCallRequest) (ToolCallResult, error) {
+	var mu sync.Mutex
+	seen := map[string]int{}
+	return func(req ToolCallRequest) (ToolCallResult, error) {
+		mu.Lock()
+		seen[req.ToolCallID]++
+		n := seen[req.ToolCallID]
+		mu.Unlock()
+		if n <= down {
+			return ToolCallResult{}, temporal.NewApplicationError("the sandbox is unavailable right now, so the command did not run",
+				ErrSandboxUnavailable, map[string]any{"service": "Sandbox"})
+		}
+		return ToolCallResult{Success: true, Result: "found " + req.ToolCallID, Source: "mcp"}, nil
+	}
+}
+
+func sandboxRun(t *testing.T, down int, deadline time.Duration, cs ...ToolCall) (*fakeRun, error) {
+	t.Helper()
+	f := newFakeRun()
+	f.cfg.OutageWait = api.OutageWait{RetryWindow: time.Minute, Backoff: []time.Duration{time.Minute}, Deadline: deadline}
+	f.llm[parentTask] = turns(calls(cs...), text("Done."))
+	f.tool = sandboxDown(down)
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+	if !env.IsWorkflowCompleted() {
+		t.Fatal("workflow did not complete")
+	}
+	return f, env.GetWorkflowError()
+}
+
+func TestAToolWhoseSandboxNeverStartedWaitsItOutAndTheModelNeverHears(t *testing.T) {
+	f, err := sandboxRun(t, 4, time.Hour, ToolCall{ID: "c1", Name: "search", Arguments: `{}`})
+	if err != nil {
+		t.Fatalf("workflow failed: %v", err)
+	}
+	contains(t, f.events(parentTask), domain.EventTaskAwaitingInfra, domain.EventTaskInfraRecovered)
+	if awaiting := f.eventData(parentTask, domain.EventTaskAwaitingInfra); awaiting[0]["service"] != "Sandbox" {
+		t.Fatalf("awaiting = %+v", awaiting[0])
+	}
+	contains(t, statusesOf(f, parentTask), StatusWaitingForInfra, "running", StatusCompleted)
+	tools := f.messages(parentTask, "tool")
+	if len(tools) != 1 || tools[0].Content != "found c1" {
+		t.Fatalf("tool messages = %+v, want only the result", tools)
+	}
+}
+
+func TestCallsSideBySideShareOneWaitForTheSandbox(t *testing.T) {
+	f, err := sandboxRun(t, 4, time.Hour,
+		ToolCall{ID: "c1", Name: "search", Arguments: `{"q":"a"}`},
+		ToolCall{ID: "c2", Name: "search", Arguments: `{"q":"b"}`},
+	)
+	if err != nil {
+		t.Fatalf("workflow failed: %v", err)
+	}
+	count := func(typ string) int {
+		n := 0
+		for _, e := range f.events(parentTask) {
+			if e == typ {
+				n++
+			}
+		}
+		return n
+	}
+	if a, r := count(domain.EventTaskAwaitingInfra), count(domain.EventTaskInfraRecovered); a != 1 || r != 1 {
+		t.Fatalf("awaiting %d, recovered %d: want one wait for both calls", a, r)
+	}
+	var got []string
+	for _, m := range f.messages(parentTask, "tool") {
+		got = append(got, m.ToolCallID+"="+m.Content)
+	}
+	if strings.Join(got, " ") != "c1=found c1 c2=found c2" {
+		t.Fatalf("tool messages = %q", got)
+	}
+}
+
+func TestARunGivesUpOnASandboxThatNeverComes(t *testing.T) {
+	f, err := sandboxRun(t, 1000, 10*time.Minute, ToolCall{ID: "c1", Name: "search", Arguments: `{}`})
+	if appErrorType(err) != ErrDependencyUnavailable || !strings.Contains(causeText(err), "Sandbox stayed unreachable for ") {
+		t.Fatalf("workflow error = %v, want DependencyUnavailable naming the sandbox", err)
+	}
+	if st := f.lastStatus(parentTask); st.Status != StatusFailed {
+		t.Fatalf("final status = %+v", st)
+	}
+	for _, m := range f.messages(parentTask, "tool") {
+		if strings.Contains(m.Content, "sandbox") || strings.Contains(m.Content, "Tool execution failed") {
+			t.Fatalf("the model was told: %+v", m)
+		}
+	}
+}

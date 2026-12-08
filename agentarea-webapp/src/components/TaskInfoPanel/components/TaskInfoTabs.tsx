@@ -6,7 +6,10 @@ interface TaskInfoTabsProps {
   setActiveTab: (tab: "overview" | "model") => void;
 }
 
-export default function TaskInfoTabs({ activeTab, setActiveTab }: TaskInfoTabsProps) {
+export default function TaskInfoTabs({
+  activeTab,
+  setActiveTab,
+}: TaskInfoTabsProps) {
   const t = useTranslations("TaskInfoPanel");
 
   const tabs = [

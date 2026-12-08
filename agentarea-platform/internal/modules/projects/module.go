@@ -2,9 +2,11 @@
 package projects
 
 import (
+	"log/slog"
 	"net/http"
 	"time"
 
+	kauthz "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
@@ -20,6 +22,10 @@ type Deps struct {
 	DB          db.Database
 	Agents      service.Agents
 	Connections service.Connections
+	Apps        service.Apps
+	// Graph holds the folders' tuples: required.
+	Graph service.Graph
+	Log   *slog.Logger
 	// Files is the sandbox's store; nil leaves the five file routes unmounted.
 	Files service.Files
 	// APIURL is AGENTAREA_API_URL.
@@ -40,7 +46,7 @@ type Module struct {
 // New constructs the module.
 func New(d Deps) *Module {
 	return &Module{d: d, svc: service.New(service.Deps{
-		DB: d.DB, Store: store.Projects{}, Agents: d.Agents, Connections: d.Connections,
+		DB: d.DB, Store: store.Projects{}, Agents: d.Agents, Connections: d.Connections, Apps: d.Apps, Graph: d.Graph, Log: d.Log,
 		Files: d.Files, APIURL: d.APIURL, Now: d.Now,
 	})}
 }
@@ -50,6 +56,14 @@ func (m *Module) Lookup() api.Lookup { return m.svc }
 
 // Bundles is what a bundle deploy reads and writes of projects.
 func (m *Module) Bundles() catalogapi.BundleProjects { return service.BundleProjects{S: m.svc} }
+
+// FolderObjects is the graph migration that records the projects that exist.
+func FolderObjects(log *slog.Logger) kauthz.GraphMigration {
+	return service.FolderObjectsMigration(store.Projects{}, log)
+}
+
+// Folders is what the access routes read of the workspace's projects.
+func (m *Module) Folders() api.Folders { return service.Folders{S: m.svc} }
 
 // RunInstructions is what a run reads of its project's instructions.
 func (m *Module) RunInstructions() api.RunInstructions { return m.svc }

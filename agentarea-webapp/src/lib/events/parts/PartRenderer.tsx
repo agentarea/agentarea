@@ -6,6 +6,7 @@ import type {
 import type { Part } from "../contract";
 import { A2uiPart } from "./A2uiPart";
 import { ArtifactPart } from "./ArtifactPart";
+import { DelegationPart } from "./DelegationPart";
 import { FormPart } from "./FormPart";
 import { MessagePart } from "./MessagePart";
 import { NoticePart } from "./NoticePart";
@@ -62,6 +63,8 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
       return <NoticePart part={part} />;
     case "message":
       return <MessagePart part={part} />;
+    case "delegation":
+      return <DelegationPart part={part} />;
     case "app":
       return (
         <Suspense fallback={null}>

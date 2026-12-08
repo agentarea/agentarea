@@ -201,6 +201,9 @@ func (m *Module) Lookup() api.Lookup { return m.lookup }
 // Attachable is what attaching a connection to a client reads.
 func (m *Module) Attachable() api.Attachable { return m.lookup }
 
+// Apps is what a folder reads of the MCP instances it opens as apps.
+func (m *Module) Apps() api.Apps { return m.svc }
+
 // Loans binds agents' MCP tool names and lends connections to agents; nil
 // when Deps.Graph cannot write.
 func (m *Module) Loans() api.Loans {

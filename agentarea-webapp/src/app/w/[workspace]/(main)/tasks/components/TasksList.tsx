@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { AgentLink } from "@/components/AgentIdentity";
 import GridAndTableViews from "@/components/GridAndTableViews/GridAndTableViews";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
@@ -9,6 +9,7 @@ import { TaskSourceBadge } from "@/components/TaskSourceBadge";
 import { TaskStatus } from "@/components/TaskStatus";
 import type { TaskWithAgent } from "@/lib/api";
 import { CARD_GRID_WIDE } from "@/lib/collectionGrids";
+import { relativeTime } from "@/lib/relativeTime";
 import type { SourceType } from "@/lib/sourceTypes";
 import TaskCostDisplay, { TaskCostProvider } from "./TaskCostDisplay";
 
@@ -31,6 +32,23 @@ interface TasksListProps {
   showAgent?: boolean;
 }
 
+/** When a task started, as a list reads it: "5 min. ago"; the exact time on hover. */
+function CreatedAgo({ iso }: { iso: string }) {
+  const locale = useLocale();
+  const label = relativeTime(iso, new Date(), locale);
+  if (!label) return <span className="text-xs text-muted-foreground">—</span>;
+  return (
+    <time
+      dateTime={iso}
+      title={new Date(iso).toLocaleString(locale)}
+      suppressHydrationWarning
+      className="text-xs text-muted-foreground"
+    >
+      {label}
+    </time>
+  );
+}
+
 export default function TasksList({
   initialTasks,
   viewMode = "table",
@@ -43,7 +61,8 @@ export default function TasksList({
   const taskColumns = [
     {
       accessor: "status",
-      header: t("statusLabel"),
+      // The glyph says it; a caption would only widen the column.
+      header: <span className="sr-only">{t("statusLabel")}</span>,
       headerClassName: "w-0 whitespace-nowrap",
       cellClassName: "w-0 whitespace-nowrap",
       render: (value: string, row: TaskWithAgent) => (
@@ -78,7 +97,7 @@ export default function TasksList({
               <AgentLink
                 agent={{ id: row.agent_id, name: value || "Unknown Agent" }}
                 size="xs"
-                nameClassName="text-xs"
+                nameClassName="text-xs font-normal"
               />
             ),
           },
@@ -102,6 +121,24 @@ export default function TasksList({
         />
       ),
     },
+    ...(initialTasks.some((task) => task.end_user_id)
+      ? [
+          {
+            accessor: "end_user_id",
+            header: t("endUser"),
+            headerClassName: "hidden w-[140px] md:table-cell",
+            cellClassName: "hidden w-[140px] max-w-[140px] md:table-cell",
+            render: (value: string | null | undefined) => (
+              <span
+                className="block truncate text-xs text-foreground"
+                title={value ?? undefined}
+              >
+                {value || "—"}
+              </span>
+            ),
+          },
+        ]
+      : []),
     {
       accessor: "total_cost",
       header: t("cost"),
@@ -125,7 +162,7 @@ export default function TasksList({
       header: t("created"),
       headerClassName: "hidden w-[150px] md:table-cell",
       cellClassName: "hidden whitespace-nowrap md:table-cell",
-      render: (value: string) => <TableDateDisplay dateString={value} />,
+      render: (value: string) => <CreatedAgo iso={value} />,
     },
   ];
 

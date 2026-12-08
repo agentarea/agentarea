@@ -34,6 +34,10 @@ func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.H
 	on(request{pathUUIDs: []string{"project_id", "skill_id"}}).Delete(p+"/{project_id}/skills/{skill_id}", w.RemoveSkillFromProjectV1ProjectsProjectIdSkillsSkillIdDelete)
 	on(request{pathUUIDs: id, body: associationBody}).Post(p+"/{project_id}/mcp-instances", w.AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPost)
 	on(request{pathUUIDs: []string{"project_id", "mcp_instance_id"}}).Delete(p+"/{project_id}/mcp-instances/{mcp_instance_id}", w.RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete)
+	app := []string{"project_id", "instance_id"}
+	on(request{pathUUIDs: app}).Put(p+"/{project_id}/shares/mcp-instances/{instance_id}", w.ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut)
+	on(request{pathUUIDs: app}).Delete(p+"/{project_id}/shares/mcp-instances/{instance_id}", w.UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete)
+	on(request{pathUUIDs: app}).Get(p+"/{project_id}/apps/{instance_id}", w.GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet)
 	on(request{pathUUIDs: id, body: associationBody}).Post(p+"/{project_id}/agents", w.AddAgentToProjectV1ProjectsProjectIdAgentsPost)
 	on(request{pathUUIDs: []string{"project_id", "agent_id"}}).Delete(p+"/{project_id}/agents/{agent_id}", w.RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDelete)
 

@@ -44,8 +44,8 @@ Check the Job explicitly.
     `agentarea/agentarea-<component>` for components `agentarea-platform`,
     `agentarea-frontend`, `agentarea-mcp-runner` and `agentarea-mcp-base`.
     `agentarea-platform` is one binary whose roles are the API, worker, event
-    service, MCP manager, sandbox runner, operator and migration Job
-    (`agentarea serve`, `worker`, `events`, `mcp`, `sandbox`, `operator`, `migrate`);
+    service, MCP manager, operator and migration Job
+    (`agentarea serve`, `worker`, `events`, `mcp`, `operator`, `migrate`);
     it replaces the `agentarea-api`, `agentarea-worker`, `agentarea-events`,
     `agentarea-mcp-manager` and `agentarea-operator` images.
 

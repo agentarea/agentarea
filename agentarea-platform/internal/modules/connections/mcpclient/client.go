@@ -38,7 +38,7 @@ func modernVersions() []string { return []string{ModernVersion} }
 // Wire keys of the modern per-request envelope.
 const (
 	metaProtocolVersion = "io.modelcontextprotocol/protocolVersion"
-	metaClientInfo      = "io.modelcontextprotocol/clientInfo()"
+	metaClientInfo      = "io.modelcontextprotocol/clientInfo"
 	metaCapabilities    = "io.modelcontextprotocol/clientCapabilities"
 	headerVersion       = "Mcp-Protocol-Version"
 	headerMethod        = "Mcp-Method"
@@ -48,8 +48,10 @@ const (
 // Timeouts the Python client used.
 const (
 	DefaultReadTimeout = 300 * time.Second
-	discoverTimeout    = 10 * time.Second
-	maxListPages       = 100
+	// DefaultDiscoverTimeout is how long the server/discover probe waits; a
+	// server that leaves it unanswered is taken through initialize instead.
+	DefaultDiscoverTimeout = 10 * time.Second
+	maxListPages           = 100
 )
 
 func clientInfo() map[string]any { return map[string]any{"name": "agentarea", "version": "1.0.0"} }
@@ -66,6 +68,8 @@ type Options struct {
 	Headers      http.Header
 	// ReadTimeout is how long a response may stay silent; 0 is 300 s.
 	ReadTimeout time.Duration
+	// DiscoverTimeout bounds the server/discover probe; 0 is 10 s.
+	DiscoverTimeout time.Duration
 	// Verdicts caches the negotiated era under VerdictKey; nil negotiates every time.
 	Verdicts   *Verdicts
 	VerdictKey string
@@ -175,6 +179,9 @@ func Connect(ctx context.Context, o Options) (*Client, error) {
 	if o.ReadTimeout <= 0 {
 		o.ReadTimeout = DefaultReadTimeout
 	}
+	if o.DiscoverTimeout <= 0 {
+		o.DiscoverTimeout = DefaultDiscoverTimeout
+	}
 	x := newExchange(o.RoundTripper, o.Headers, o.ReadTimeout)
 	streamURLs, sseURL := Candidates(o.URL, o.Transport)
 	var lastErr error
@@ -275,10 +282,11 @@ func (c *Client) negotiate(ctx context.Context) error {
 		raw, err := c.discoverAt(ctx, version)
 		if err != nil {
 			var rpc *RPCError
-			if !errors.As(err, &rpc) {
+			unanswered := errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil
+			if !errors.As(err, &rpc) && !unanswered {
 				return err
 			}
-			if rpc.Code == CodeUnsupportedVersion {
+			if rpc != nil && rpc.Code == CodeUnsupportedVersion {
 				supported, listed := supportedOf(rpc.Data)
 				mutual := intersect(modernVersions(), supported)
 				if len(mutual) > 0 && attempt == 0 {
@@ -361,7 +369,7 @@ func modernMeta(version string) map[string]any {
 }
 
 func (c *Client) discoverAt(ctx context.Context, version string) (json.RawMessage, error) {
-	ctx, cancel := context.WithTimeout(ctx, discoverTimeout)
+	ctx, cancel := context.WithTimeout(ctx, c.o.DiscoverTimeout)
 	defer cancel()
 	req := outbound{JSONRPC: "2.0", ID: c.id(), Method: "server/discover",
 		Params: map[string]any{"_meta": modernMeta(version)}}
@@ -396,7 +404,7 @@ func (c *Client) initialize(ctx context.Context) error {
 	req := outbound{JSONRPC: "2.0", ID: c.id(), Method: "initialize", Params: map[string]any{
 		"protocolVersion": HandshakeVersion,
 		"capabilities":    map[string]any{},
-		"clientInfo()":    clientInfo(),
+		"clientInfo":      clientInfo(),
 	}}
 	m, err := c.w.roundTrip(ctx, req, nil, nil)
 	if err != nil {
@@ -686,4 +694,80 @@ func (c *Client) callTool(ctx context.Context, call Call, retry bool) (*CallResu
 		return nil, &RPCError{Code: CodeParseError, Message: "invalid tools/call result: " + err.Error()}
 	}
 	return &res, nil
+}
+
+// MaxLinkReads is how many resource links of one result ReadLinks reads,
+// MaxLinkBytes how much of them in all, and LinkReadTimeout how long all
+// the reads of one result may take.
+const (
+	MaxLinkReads    = 8
+	MaxLinkBytes    = maxJSONBody
+	LinkReadTimeout = 2 * time.Minute
+)
+
+// ReadLinks replaces each resource link of the result that names no http(s)
+// URL (a URL is fetched as a file, see File) with the resource,
+// read from the server that sent it with the call's headers, so a file it
+// returns by reference arrives as one it returns inline; the resource keeps
+// the link's name. A link the server cannot read, or one past the limits,
+// becomes a note naming it; a server without resources keeps its links as
+// they came.
+func (c *Client) ReadLinks(ctx context.Context, res *CallResult, headers http.Header) {
+	if _, ok := c.capabilities["resources"]; !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, LinkReadTimeout)
+	defer cancel()
+	var out []map[string]any
+	reads, size := 0, 0
+	for _, b := range res.Content {
+		uri, _ := b["uri"].(string)
+		if b["type"] != "resource_link" || uri == "" || IsFetchable(uri) {
+			out = append(out, b)
+			continue
+		}
+		var raw json.RawMessage
+		err := fmt.Errorf("a result reads at most %d links, %d bytes in all", MaxLinkReads, MaxLinkBytes)
+		if reads < MaxLinkReads && size < MaxLinkBytes {
+			reads++
+			raw, err = c.invoke(ctx, func() (json.RawMessage, error) {
+				return c.call(ctx, "resources/read", map[string]any{"uri": uri}, headers, nil)
+			})
+			size += len(raw)
+		}
+		contents, err := linkContents(raw, err, size)
+		if err != nil {
+			out = append(out, map[string]any{"type": "text", "text": fmt.Sprintf("[resource link %s could not be read: %v]", uri, err)})
+			continue
+		}
+		for _, r := range contents {
+			if _, has := r["uri"]; !has {
+				r["uri"] = uri
+			}
+			if name, _ := b["name"].(string); name != "" && len(contents) == 1 {
+				r["name"] = name
+			}
+			out = append(out, map[string]any{"type": "resource", "resource": r})
+		}
+	}
+	res.Content = out
+}
+
+func linkContents(raw json.RawMessage, err error, size int) ([]map[string]any, error) {
+	if err != nil {
+		return nil, err
+	}
+	if size > MaxLinkBytes {
+		return nil, fmt.Errorf("the links of one result come to more than %d bytes", MaxLinkBytes)
+	}
+	var got struct {
+		Contents []map[string]any `json:"contents"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		return nil, fmt.Errorf("resources/read answered %w", err)
+	}
+	if len(got.Contents) == 0 {
+		return nil, errors.New("resources/read answered no contents")
+	}
+	return got.Contents, nil
 }

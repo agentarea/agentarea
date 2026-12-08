@@ -84,6 +84,7 @@ jobs:
               - 'mcp-servers/mcp-apps-kit/**'
               - 'mcp-servers/mcp-apps-tasks/**'
               - 'mcp-servers/mcp-apps-crm/**'
+              - 'mcp-servers/mcp-apps-projects/**'
               - 'VERSION'
 
   version-check:
@@ -332,7 +333,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [tasks, crm]
+        app: [tasks, crm, projects]
     permissions:
       packages: write
       contents: read
@@ -560,6 +561,7 @@ jobs:
           - 5432:5432
     env:
       AGENTAREA_DB_TEST_URL: postgres://postgres:postgres@localhost:5432/agentarea_test?sslmode=disable
+      AGENTAREA_AUTHZ_TEST_URL: http://localhost:18080
     steps:
       - uses: actions/checkout@v7
 
@@ -580,6 +582,18 @@ jobs:
             go-db-${{ runner.os }}-${{ hashFiles('agentarea-platform/go.sum') }}-
             go-db-${{ runner.os }}-
 
+      # A service container cannot pass `run`, so the graph starts here: in-memory, as the
+      # suites bootstrap their own store and model.
+      - name: Start OpenFGA
+        run: |
+          docker run -d --name openfga -p 18080:8080 openfga/openfga:v1.22.0 run
+          for _ in $(seq 1 30); do
+            curl -fsS http://localhost:18080/healthz >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          docker logs openfga
+          exit 1
+
       - name: Migrations + schema-backed suites
         run: make -C agentarea-platform check-db
 
@@ -599,7 +613,7 @@ jobs:
     needs: [docker-platform]
     if: |
       always() && github.ref == 'refs/heads/main' && !inputs.skip-docker &&
-      contains(needs.*.result, 'success')
+      needs.docker-platform.result == 'success'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -618,18 +632,16 @@ jobs:
       - name: Dispatch oss-images-published
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-          PLATFORM: ${{ needs.docker-platform.result }}
         run: |
           set -euo pipefail
-          components=""
-          [ "$PLATFORM" != "success" ] || components="$components platform"
+          components="platform"
           version="$(tr -d '\n' < VERSION)"
-          echo "dispatching ${version}-${GITHUB_SHA:0:7}:${components}"
+          echo "dispatching ${version}-${GITHUB_SHA:0:7}: ${components}"
           gh api "repos/${{ github.repository_owner }}/agentarea-enterprise/dispatches" \
             -f event_type=oss-images-published \
             -f "client_payload[version]=${version}" \
             -f "client_payload[sha]=${GITHUB_SHA:0:7}" \
-            -f "client_payload[components]=${components# }"
+            -f "client_payload[components]=${components}"
 
   # Single required status check for branch protection. Monorepo path filters
   # skip irrelevant jobs (they report "skipped", not "failure"), so a per-job

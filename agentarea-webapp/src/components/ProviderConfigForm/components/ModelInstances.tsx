@@ -325,7 +325,12 @@ export default function ModelInstances({
             <Brain className="mx-auto mb-2 h-6 w-6 text-muted-foreground/60" />
             <p className="text-sm font-medium">{t("noModelsLoaded")}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {t("noModelsLoadedHint", { action: t("testAndDiscover") })}
+              {t(
+                selectedProvider.auth === "chatgpt"
+                  ? "noModelsLoadedSignInHint"
+                  : "noModelsLoadedHint",
+                { action: t("testAndDiscover") }
+              )}
             </p>
           </div>
         ) : visibleModels.length === 0 ? (

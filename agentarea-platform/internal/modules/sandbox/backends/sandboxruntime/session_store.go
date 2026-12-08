@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -96,8 +98,43 @@ func (s *SessionStore) Put(ctx context.Context, session *Session) error {
 	if err != nil {
 		return fmt.Errorf("encode sandbox session: %w", err)
 	}
-	if err := s.client.Set(ctx, s.sessionKey(session.Provider, session.WorkspaceID, session.TaskID), data, s.ttl).Err(); err != nil {
+	pipe := s.client.TxPipeline()
+	pipe.Set(ctx, s.sessionKey(session.Provider, session.WorkspaceID, session.TaskID), data, s.ttl)
+	pipe.ZAdd(ctx, s.leasesKey(session.Provider), redis.Z{Score: float64(session.ExpiresAt.UnixMilli()), Member: leaseMember(session.WorkspaceID, session.TaskID)})
+	if _, err := pipe.Exec(ctx); err != nil {
 		return fmt.Errorf("store sandbox session: %w", err)
+	}
+	return nil
+}
+
+// leaseRef names a session whose lease the reaper watches.
+type leaseRef struct{ WorkspaceID, TaskID string }
+
+func leaseMember(workspaceID, taskID string) string { return workspaceID + "/" + taskID }
+
+// dueLeases are the sessions whose recorded lease ended by now.
+func (s *SessionStore) dueLeases(ctx context.Context, provider string, now time.Time) ([]leaseRef, error) {
+	members, err := s.client.ZRangeByScore(ctx, s.leasesKey(provider), &redis.ZRangeBy{
+		Min: "-inf", Max: strconv.FormatInt(now.UnixMilli(), 10),
+	}).Result()
+	if err != nil {
+		return nil, fmt.Errorf("list ended sandbox leases: %w", err)
+	}
+	out := make([]leaseRef, 0, len(members))
+	for _, member := range members {
+		workspaceID, taskID, ok := strings.Cut(member, "/")
+		if !ok || workspaceID == "" || taskID == "" {
+			continue
+		}
+		out = append(out, leaseRef{WorkspaceID: workspaceID, TaskID: taskID})
+	}
+	return out, nil
+}
+
+// forgetLease stops watching a lease whose session is gone.
+func (s *SessionStore) forgetLease(ctx context.Context, provider, workspaceID, taskID string) error {
+	if err := s.client.ZRem(ctx, s.leasesKey(provider), leaseMember(workspaceID, taskID)).Err(); err != nil {
+		return fmt.Errorf("forget sandbox lease: %w", err)
 	}
 	return nil
 }
@@ -330,7 +367,10 @@ func (s *SessionStore) Touch(ctx context.Context, provider, workspaceID, taskID 
 }
 
 func (s *SessionStore) Delete(ctx context.Context, provider, workspaceID, taskID string) error {
-	if err := s.client.Del(ctx, s.sessionKey(provider, workspaceID, taskID), s.hydrationKey(provider, workspaceID, taskID)).Err(); err != nil {
+	pipe := s.client.TxPipeline()
+	pipe.Del(ctx, s.sessionKey(provider, workspaceID, taskID), s.hydrationKey(provider, workspaceID, taskID))
+	pipe.ZRem(ctx, s.leasesKey(provider), leaseMember(workspaceID, taskID))
+	if _, err := pipe.Exec(ctx); err != nil {
 		return fmt.Errorf("delete sandbox session: %w", err)
 	}
 	return nil
@@ -346,8 +386,11 @@ func (s *SessionStore) DeleteIfSession(ctx context.Context, session *Session) er
 	if err != nil {
 		return fmt.Errorf("encode sandbox session for compare-and-delete: %w", err)
 	}
-	const script = `if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1], KEYS[2]) else return 0 end`
-	if err := s.client.Eval(ctx, script, []string{s.sessionKey(session.Provider, session.WorkspaceID, session.TaskID), s.hydrationKey(session.Provider, session.WorkspaceID, session.TaskID)}, data).Err(); err != nil {
+	const script = `if redis.call("GET", KEYS[1]) == ARGV[1] then redis.call("ZREM", KEYS[3], ARGV[2]); return redis.call("DEL", KEYS[1], KEYS[2]) else return 0 end`
+	if err := s.client.Eval(ctx, script, []string{
+		s.sessionKey(session.Provider, session.WorkspaceID, session.TaskID), s.hydrationKey(session.Provider, session.WorkspaceID, session.TaskID),
+		s.leasesKey(session.Provider),
+	}, data, leaseMember(session.WorkspaceID, session.TaskID)).Err(); err != nil {
 		return fmt.Errorf("compare-and-delete sandbox session: %w", err)
 	}
 	return nil
@@ -365,7 +408,7 @@ func (s *SessionStore) QuarantineIfSession(ctx context.Context, session *Session
 	if err != nil {
 		return false, fmt.Errorf("encode sandbox session for quarantine: %w", err)
 	}
-	const script = `local quarantined = redis.call("GET", KEYS[3]); if quarantined == ARGV[1] then return 1 end; if redis.call("GET", KEYS[1]) == ARGV[1] then redis.call("SET", KEYS[3], ARGV[1], "PX", ARGV[2]); redis.call("DEL", KEYS[1], KEYS[2]); return 1 else return 0 end`
+	const script = `local quarantined = redis.call("GET", KEYS[3]); if quarantined == ARGV[1] then return 1 end; if redis.call("GET", KEYS[1]) == ARGV[1] then redis.call("SET", KEYS[3], ARGV[1], "PX", ARGV[2]); redis.call("DEL", KEYS[1], KEYS[2]); redis.call("ZREM", KEYS[4], ARGV[3]); return 1 else return 0 end`
 	quarantined, err := s.client.Eval(
 		ctx,
 		script,
@@ -373,9 +416,11 @@ func (s *SessionStore) QuarantineIfSession(ctx context.Context, session *Session
 			s.sessionKey(session.Provider, session.WorkspaceID, session.TaskID),
 			s.hydrationKey(session.Provider, session.WorkspaceID, session.TaskID),
 			s.quarantineKey(session.Provider, session.WorkspaceID, session.TaskID),
+			s.leasesKey(session.Provider),
 		},
 		data,
 		s.ttl.Milliseconds(),
+		leaseMember(session.WorkspaceID, session.TaskID),
 	).Int64()
 	if err != nil {
 		return false, fmt.Errorf("quarantine sandbox session: %w", err)
@@ -413,31 +458,39 @@ func (s *SessionStore) WithCreationLock(
 	return s.withTaskLock(ctx, provider, workspaceID, taskID, "binding", fn)
 }
 
-// acquireOperationFence serializes one provider binding across every manager
-// and runner process that shares this store. A retirement intent blocks new
-// operations before it waits for the current holder, preserving writer
-// priority instead of letting a polling operation starve cleanup indefinitely.
+// acquireOperationFence enters one operation on a provider binding, across every
+// manager and runner process that shares this store. Operations on one binding
+// run side by side: each is a member of the binding's operations set, scored
+// by when its lease ends. A retirement intent keeps new operations out, so
+// cleanup is never starved, and retirement waits until the set is empty.
 func (s *SessionStore) acquireOperationFence(
 	ctx context.Context,
 	provider, workspaceID, taskID string,
 ) (context.Context, func(), error) {
-	operationKey := s.lockKey(provider, workspaceID, taskID, "operation")
+	holdersKey := s.lockKey(provider, workspaceID, taskID, "operations")
 	retirementKey := s.lockKey(provider, workspaceID, taskID, "retirement-intent")
 	token := uuid.NewString()
-	const acquireScript = `if redis.call("EXISTS", KEYS[2]) == 0 and redis.call("EXISTS", KEYS[1]) == 0 then redis.call("SET", KEYS[1], ARGV[1], "PX", ARGV[2]); return 1 else return 0 end`
+	const enterScript = `if redis.call("EXISTS", KEYS[2]) == 1 then return 0 end
+redis.call("ZREMRANGEBYSCORE", KEYS[1], "-inf", ARGV[3])
+redis.call("ZADD", KEYS[1], tonumber(ARGV[3]) + tonumber(ARGV[2]), ARGV[1])
+redis.call("PEXPIRE", KEYS[1], ARGV[2])
+return 1`
 	for {
-		acquired, err := s.client.Eval(
+		entered, err := s.client.Eval(
 			ctx,
-			acquireScript,
-			[]string{operationKey, retirementKey},
+			enterScript,
+			[]string{holdersKey, retirementKey},
 			token,
 			distributedFenceTTL.Milliseconds(),
+			time.Now().UnixMilli(),
 		).Int64()
 		if err != nil {
-			return nil, nil, fmt.Errorf("acquire sandbox operation fence: %w", err)
+			return nil, nil, fmt.Errorf("enter sandbox operation: %w", err)
 		}
-		if acquired == 1 {
-			return s.startFenceLease(ctx, token, operationKey)
+		if entered == 1 {
+			return s.startFenceLease(ctx,
+				func(ctx context.Context) error { return s.renewHolder(ctx, holdersKey, token) },
+				func() { s.client.ZRem(context.Background(), holdersKey, token) })
 		}
 		if err := waitForFenceRetry(ctx); err != nil {
 			return nil, nil, err
@@ -445,15 +498,15 @@ func (s *SessionStore) acquireOperationFence(
 	}
 }
 
-// acquireRetirementFence publishes intent before waiting for the active
-// operation. New operations observe that marker atomically and cannot overtake
-// cleanup. Both keys are renewable and token-owned, so a stale process cannot
-// release a successor's fence.
+// acquireRetirementFence publishes intent before waiting for the operations in
+// flight. New operations observe that marker atomically and cannot overtake
+// cleanup. The intent is renewable and token-owned, so a stale process cannot
+// release a successor's.
 func (s *SessionStore) acquireRetirementFence(
 	ctx context.Context,
 	provider, workspaceID, taskID string,
 ) (context.Context, func(), error) {
-	operationKey := s.lockKey(provider, workspaceID, taskID, "operation")
+	holdersKey := s.lockKey(provider, workspaceID, taskID, "operations")
 	retirementKey := s.lockKey(provider, workspaceID, taskID, "retirement-intent")
 	token := uuid.NewString()
 	for {
@@ -471,21 +524,30 @@ func (s *SessionStore) acquireRetirementFence(
 
 	releaseIntent := func() { s.releaseFenceKeys(context.Background(), token, retirementKey) }
 	nextRenewal := time.Now().Add(distributedFenceTTL / 3)
-	const acquireOperationScript = `if redis.call("GET", KEYS[2]) == ARGV[1] and redis.call("EXISTS", KEYS[1]) == 0 then redis.call("SET", KEYS[1], ARGV[1], "PX", ARGV[2]); return 1 else return 0 end`
+	const drainedScript = `if redis.call("GET", KEYS[2]) ~= ARGV[1] then return -1 end
+redis.call("ZREMRANGEBYSCORE", KEYS[1], "-inf", ARGV[2])
+return redis.call("ZCARD", KEYS[1])`
 	for {
-		acquired, err := s.client.Eval(
+		inFlight, err := s.client.Eval(
 			ctx,
-			acquireOperationScript,
-			[]string{operationKey, retirementKey},
+			drainedScript,
+			[]string{holdersKey, retirementKey},
 			token,
-			distributedFenceTTL.Milliseconds(),
+			time.Now().UnixMilli(),
 		).Int64()
 		if err != nil {
 			releaseIntent()
 			return nil, nil, fmt.Errorf("acquire sandbox retirement fence: %w", err)
 		}
-		if acquired == 1 {
-			return s.startFenceLease(ctx, token, retirementKey, operationKey)
+		if inFlight < 0 {
+			return nil, nil, fmt.Errorf("sandbox retirement intent was lost")
+		}
+		if inFlight == 0 {
+			return s.startFenceLease(ctx,
+				func(ctx context.Context) error {
+					return s.renewFenceKeys(ctx, token, distributedFenceTTL, retirementKey)
+				},
+				releaseIntent)
 		}
 		if !time.Now().Before(nextRenewal) {
 			if err := s.renewFenceKeys(ctx, token, distributedFenceTTL, retirementKey); err != nil {
@@ -501,6 +563,24 @@ func (s *SessionStore) acquireRetirementFence(
 	}
 }
 
+// renewHolder moves token's lease end forward, failing when its membership
+// lapsed and retirement may already have run.
+func (s *SessionStore) renewHolder(ctx context.Context, holdersKey, token string) error {
+	const script = `if not redis.call("ZSCORE", KEYS[1], ARGV[1]) then return 0 end
+redis.call("ZADD", KEYS[1], "XX", tonumber(ARGV[3]) + tonumber(ARGV[2]), ARGV[1])
+redis.call("PEXPIRE", KEYS[1], ARGV[2])
+return 1`
+	renewed, err := s.client.Eval(ctx, script, []string{holdersKey}, token,
+		distributedFenceTTL.Milliseconds(), time.Now().UnixMilli()).Int64()
+	if err != nil {
+		return fmt.Errorf("renew sandbox operation: %w", err)
+	}
+	if renewed == 0 {
+		return fmt.Errorf("sandbox operation lease was lost")
+	}
+	return nil
+}
+
 func waitForFenceRetry(ctx context.Context) error {
 	timer := time.NewTimer(distributedFencePollInterval)
 	defer timer.Stop()
@@ -514,12 +594,9 @@ func waitForFenceRetry(ctx context.Context) error {
 
 func (s *SessionStore) startFenceLease(
 	ctx context.Context,
-	token string,
-	keys ...string,
+	renew func(context.Context) error,
+	releaseFence func(),
 ) (context.Context, func(), error) {
-	if len(keys) == 0 {
-		return nil, nil, fmt.Errorf("sandbox distributed fence requires at least one key")
-	}
 	fencedCtx, cancel := context.WithCancelCause(ctx)
 	stop := make(chan struct{})
 	done := make(chan struct{})
@@ -534,7 +611,7 @@ func (s *SessionStore) startFenceLease(
 			case <-fencedCtx.Done():
 				return
 			case <-ticker.C:
-				if err := s.renewFenceKeys(fencedCtx, token, distributedFenceTTL, keys...); err != nil {
+				if err := renew(fencedCtx); err != nil {
 					cancel(err)
 					return
 				}
@@ -546,7 +623,7 @@ func (s *SessionStore) startFenceLease(
 		once.Do(func() {
 			close(stop)
 			<-done
-			s.releaseFenceKeys(context.Background(), token, keys...)
+			releaseFence()
 		})
 	}
 	return fencedCtx, release, nil
@@ -692,6 +769,11 @@ func (s *SessionStore) releaseLock(ctx context.Context, key, token string) {
 
 func (s *SessionStore) sessionKey(provider, workspaceID, taskID string) string {
 	return s.prefix + ":provider-session:" + provider + ":" + workspaceID + ":" + taskID
+}
+
+// leasesKey is a sorted set of the provider's sessions by when their lease ends.
+func (s *SessionStore) leasesKey(provider string) string {
+	return s.prefix + ":provider-leases:" + provider
 }
 
 func (s *SessionStore) hydrationKey(provider, workspaceID, taskID string) string {

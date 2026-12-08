@@ -1,6 +1,7 @@
-import type { Part } from "@/lib/events/contract";
 import { describeToolCall } from "@/components/Chat/utils/describeToolCall";
 import { fileBasename, isFileLike } from "@/components/Chat/utils/fileIcon";
+import type { Part } from "@/lib/events/contract";
+import { delegationsOf } from "@/lib/events/delegation";
 import type {
   ServiceGroup,
   TaskActivitySummary,
@@ -34,13 +35,20 @@ function skillNameFromArgs(args?: Record<string, unknown>): string {
   return (firstString as string) || SKILL_TOOL;
 }
 
-function delegationTarget(name: string, args?: Record<string, unknown>): string | null {
+function delegationTarget(
+  name: string,
+  args?: Record<string, unknown>
+): string | null {
   const n = name.toLowerCase();
   if (n.startsWith("delegate_to_")) {
     const raw = name.slice("delegate_to_".length).replace(/[_-]+/g, " ").trim();
     return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : "another agent";
   }
-  if (n.includes("delegate") || n.includes("call_agent") || n.includes("sub_agent")) {
+  if (
+    n.includes("delegate") ||
+    n.includes("call_agent") ||
+    n.includes("sub_agent")
+  ) {
     const t = args?.agent || args?.agent_name || args?.target;
     return typeof t === "string" && t ? t : "another agent";
   }
@@ -76,7 +84,9 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
  * self-describing, so the server info (name / icon / instance id) rides on the
  * tool.call / tool.result part data.
  */
-function serverInfoFromPart(data: Record<string, unknown>): ServerInfo | undefined {
+function serverInfoFromPart(
+  data: Record<string, unknown>
+): ServerInfo | undefined {
   const name = asString(data.server_name) ?? asString(data.mcp_server_name);
   const icon = asString(data.server_icon) ?? asString(data.mcp_server_icon);
   const id = asString(data.server_instance_id) ?? asString(data.server_id);
@@ -95,12 +105,10 @@ function collectToolUses(parts: Part[]): ToolUse[] {
   for (const part of parts) {
     if (part.kind !== "tool") continue;
     const data = part.data;
-    const name =
-      asString(data.tool_name) ?? asString(data.name) ?? "";
+    const name = asString(data.tool_name) ?? asString(data.name) ?? "";
     if (!name) continue;
     const isResult = part.eventType === "tool.result";
-    const exitCode =
-      typeof data.exit_code === "number" ? data.exit_code : null;
+    const exitCode = typeof data.exit_code === "number" ? data.exit_code : null;
     const success = isResult
       ? exitCode != null
         ? exitCode === 0
@@ -128,7 +136,8 @@ function addToolToGroup(group: ServiceGroup, use: ToolUse) {
   if (existing) {
     existing.count += 1;
     if (!use.success) existing.failed += 1;
-    if (detail.code && existing.uses.length < 4) existing.uses.push(detail.code);
+    if (detail.code && existing.uses.length < 4)
+      existing.uses.push(detail.code);
     if (use.toolCallId) existing.callIds.push(use.toolCallId);
   } else {
     group.tools.push({
@@ -174,7 +183,8 @@ export function buildActivitySummary(
 
     if (use.name === SKILL_TOOL) {
       const skillName = skillNameFromArgs(use.args);
-      if (!learnedSkills.has(skillName)) learnedSkills.set(skillName, use.toolCallId);
+      if (!learnedSkills.has(skillName))
+        learnedSkills.set(skillName, use.toolCallId);
       continue;
     }
 
@@ -246,7 +256,11 @@ export function buildActivitySummary(
     uniqueTools: services.flatMap((s) => s.tools.map((t) => t.name)),
     services,
     files: [...files].slice(0, 12),
-    learnedSkills: [...learnedSkills].map(([name, callId]) => ({ name, callId })),
+    learnedSkills: [...learnedSkills].map(([name, callId]) => ({
+      name,
+      callId,
+    })),
     delegatedAgents: [...delegatedAgents],
+    subtasks: delegationsOf(parts),
   };
 }

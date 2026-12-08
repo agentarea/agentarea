@@ -190,6 +190,10 @@ func (h *Server) GetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGet(ctx context.
 	return ok(h.s.Summary(ctx, rq.AgentId.String(), rq.TaskId.String()))
 }
 
+func (h *Server) GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet(ctx context.Context, rq gen.GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetRequestObject) (gen.GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponseObject, error) {
+	return ok(h.s.TaskCost(ctx, rq.AgentId.String(), rq.TaskId.String()))
+}
+
 func (h *Server) GetInboxItemsV1InboxGet(ctx context.Context, _ gen.GetInboxItemsV1InboxGetRequestObject) (gen.GetInboxItemsV1InboxGetResponseObject, error) {
 	in := inputFrom(ctx)
 	return ok(h.s.Inbox(ctx, in.status, in.agentID, in.page, in.size))
@@ -204,6 +208,7 @@ func (h *Server) GetAllTasksV1TasksGet(ctx context.Context, _ gen.GetAllTasksV1T
 	in := inputFrom(ctx)
 	return listOf(h.s.ListTasks(ctx, service.TaskQuery{
 		Statuses: in.statuses, CreatedBy: in.createdBy, Search: in.search, Limit: in.limit, Offset: in.offset,
+		TopLevel: in.topLevel,
 	}))
 }
 

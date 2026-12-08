@@ -402,6 +402,11 @@ func (s *Surface) start(ctx context.Context, ws scope.Workspace, sp runSpec) err
 	if def.ClientID == "" && !truthy(sp.Parameters[api.ParamModelOverride]) && def.ModelID == "" {
 		return refused(http.StatusUnprocessableEntity, "http_error", "Agent model is not configured", "model_not_configured", api.ErrModelNotConfigured)
 	}
+	if sp.ScheduledAt == nil || !sp.ScheduledAt.After(s.d.Now()) {
+		if err := s.admit(ctx, ws); err != nil {
+			return err
+		}
+	}
 	meta := map[string]any{}
 	for k, v := range sp.Metadata {
 		meta[k] = v
@@ -436,6 +441,18 @@ func (s *Surface) start(ctx context.Context, ws scope.Workspace, sp runSpec) err
 		return err
 	}
 	return s.launch(ctx, ws, stored)
+}
+
+// admit is the deployment's admission of a task of ws that starts running
+// now; its refusal is a 429 with the admission's code and detail.
+func (s *Surface) admit(ctx context.Context, ws scope.Workspace) error {
+	err := admit(ctx, s.d.Admission, s.d.DB, ws)
+	var r *api.TaskRefusal
+	if errors.As(err, &r) {
+		analytics.Count(s.d.Counter, "run_refused", map[string]string{"reason": r.Code})
+		return refused(http.StatusTooManyRequests, r.Code, r.Detail, r.Code, err)
+	}
+	return err
 }
 
 // taskCreated is @audited("task.create") on create_task_with_policy: the

@@ -13,48 +13,11 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/agentarea/agentarea/agentarea-platform/ext"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
 	knetguard "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/builtin"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/workspace"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/plane"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/events"
 )
-
-// runSandbox is the sandbox role (sandbox-runner): it consumes sandbox
-// executions on the configured provider, the warm pool unless
-// AGENTAREA_SANDBOX_PROVIDER names an external one. It holds no database; the
-// workload hooks' sandbox observers attach to the runtime it runs.
-func (b *Build) runSandbox(ctx context.Context) (err error) {
-	l := config.New(b.lookup)
-	sc := plane.LoadConfig(l)
-	rb, err := b.bootstrap(ctx, l, "sandbox")
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, rb.close()) }()
-	exts, err := b.resolveWorkloadHooks(ctx, rb.ext)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, exts.Close()) }()
-	rdb, err := events.NewClient(sc.RedisURL)
-	if err != nil {
-		return fmt.Errorf("sandbox redis: %w", err)
-	}
-	defer func() { err = errors.Join(err, rdb.Close()) }()
-	sb, err := openSandbox(ctx, sc, rdb, plane.BuiltinKubernetes, rb.outbound, sandboxHooks(exts.WorkloadHooks, true), rb.log)
-	if err != nil {
-		return err
-	}
-	if err := attachWorkloads(ctx, exts.WorkloadHooks, ext.Workloads{Redis: rdb, SandboxProvider: sb.Provider}); err != nil {
-		return err
-	}
-	g := rb.group()
-	g.Add(&runComponent{name: "sandbox runner", run: sb.Run, log: rb.log})
-	return g.Run(ctx)
-}
 
 // openSandbox builds the plane's infrastructure over the process's Redis (the
 // workspace object store, the warm pool's cluster client when it runs) and

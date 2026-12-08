@@ -78,9 +78,9 @@ If release name contains chart name it will be used as a full name.
 {{- end -}}
 
 {{/*
-Provider-neutral sandbox runtime configuration shared by the HTTP control plane
-and the asynchronous runner. Credentials are referenced from Secrets and never
-rendered into values-backed ConfigMaps.
+Provider-neutral sandbox runtime configuration of the sandbox control plane and
+the sandbox queue, both in mcp-manager. Credentials are referenced from Secrets
+and never rendered into values-backed ConfigMaps.
 */}}
 {{- define "agentarea.sandboxRuntime.envs" -}}
 {{- $runtime := .Values.sandboxRuntime -}}
@@ -106,12 +106,16 @@ rendered into values-backed ConfigMaps.
   value: {{ $runtime.idleTTL | quote }}
 - name: AGENTAREA_SANDBOX_LEASE_TTL
   value: {{ $runtime.leaseTTL | quote }}
+- name: AGENTAREA_SANDBOX_SAVE_GRACE
+  value: {{ required "sandboxRuntime.saveGrace is required; a sandbox needs time to save its files before the provider deletes it" $runtime.saveGrace | quote }}
+- name: AGENTAREA_SANDBOX_FOLLOWUP_GRACE
+  value: {{ required "sandboxRuntime.followUpGrace is required" $runtime.followUpGrace | quote }}
+- name: AGENTAREA_SANDBOX_PAUSE_TTL
+  value: {{ required "sandboxRuntime.pauseTTL is required; \"0s\" deletes a sandbox when its lease ends" $runtime.pauseTTL | quote }}
 - name: AGENTAREA_SANDBOX_PROVISION_TIMEOUT
   value: {{ required "sandboxRuntime.provisioningTimeout is required; ambiguous creates must have a bounded reconciliation window" $runtime.provisioningTimeout | quote }}
 - name: AGENTAREA_SANDBOX_SESSION_TTL
   value: {{ $runtime.sessionRecordTTL | quote }}
-- name: AGENTAREA_SANDBOX_RECORD_TTL
-  value: {{ required "sandboxRuntime.executionRecordTTL is required; execution-record retention has no application default" $runtime.executionRecordTTL | quote }}
 - name: AGENTAREA_SANDBOX_MAX_EXEC_SECONDS
   value: {{ required "sandboxRuntime.maxExecutionTimeoutSeconds is required; execution admission has no application default" $runtime.maxExecutionTimeoutSeconds | quote }}
 - name: AGENTAREA_SANDBOX_EXEC_SECONDS
@@ -205,6 +209,10 @@ rendered into values-backed ConfigMaps.
 {{- if $runtime.opensandbox.entrypoint }}
 - name: AGENTAREA_SANDBOX_OSB_ENTRYPOINT
   value: {{ $runtime.opensandbox.entrypoint | toJson | quote }}
+{{- end }}
+{{- with $runtime.opensandbox.env }}
+- name: AGENTAREA_SANDBOX_OSB_ENV
+  value: {{ . | toJson | quote }}
 {{- end }}
 {{- with $runtime.opensandbox.apiKeySecretRef }}
 {{- if and .name .key }}
@@ -372,20 +380,6 @@ not to the manager itself).
 {{- end }}
 
 {{/*
-Create the name of the sandbox-runner service account. Kept separate from
-mcp-manager's so the two Kubernetes-API-driving components can be scoped,
-audited and rotated independently even though they are bound to the same
-namespaced Role today.
-*/}}
-{{- define "agentarea.sandboxRunnerServiceAccountName" -}}
-{{- if .Values.mcpSandboxRunner.serviceAccount.create }}
-{{- default (printf "%s-sandbox-runner" (include "agentarea.fullname" .)) .Values.mcpSandboxRunner.serviceAccount.name | trunc 63 | trimSuffix "-" }}
-{{- else }}
-{{- default "default" .Values.mcpSandboxRunner.serviceAccount.name }}
-{{- end }}
-{{- end }}
-
-{{/*
 Create the name of the operator service account, the only one bound to the
 operator ClusterRole and its per-namespace Secrets reader.
 */}}
@@ -463,10 +457,9 @@ Mount and volume for the execution cluster kubeconfig; both render empty when
 no execution cluster is configured.
 
 Every workload that builds a Kubernetes backend from the mcpManager env block
-needs these, and that is not only the manager: the sandbox runner builds the
-same backend from the same KUBECONFIG and exits if the file it names
-is absent. Keeping the pair here is what stops one deployment from getting the
-path without the file.
+needs these: each builds the backend from KUBECONFIG and exits if the file it
+names is absent. Keeping the pair here is what stops one deployment from
+getting the path without the file.
 */}}
 {{- define "agentarea.mcpManager.executionKubeconfigMount" }}
 {{- if include "agentarea.mcpManager.executionKubeconfigPath" . }}

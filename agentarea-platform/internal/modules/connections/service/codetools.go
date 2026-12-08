@@ -88,14 +88,25 @@ func sandboxToolsets() []CodeToolset {
 // sandbox (context_toolset.py, web_toolset.py, media_toolset.py).
 func runtimeToolsets() []CodeToolset {
 	return []CodeToolset{
-		{Namespace: "agentarea/context", Description: "Read the organization library: shared reference files the organization keeps " +
-			"for every task (read-only).", Methods: []CodeMethod{
-			{Method: "list_org_files", Description: "List files in the organization library (shared, read-only). These are the " +
-				"organization's durable shared files, distinct from your own task files (the files tool).",
+		{Namespace: "agentarea/context", Description: "The workspace's files: the organization library and the projects' " +
+			"folders (projects/<project id>/). Read them, and save files of this task into them.", Methods: []CodeMethod{
+			{Method: "list_org_files", Description: "List the workspace's files. These are the organization's durable " +
+				"shared files and the projects' folders, distinct from your own task files (the files tool).",
 				Parameters: obj(map[string]any{"prefix": map[string]any{"type": "string", "default": "",
 					"description": "Only paths starting with this; empty lists all."}})},
-			{Method: "read_org_file", Description: "Read a text file from the organization library (shared, read-only).",
+			{Method: "read_org_file", Description: "Read a text file of the workspace.",
 				Parameters: obj(map[string]any{"path": str("Path as list_org_files returns it.")}, "path")},
+			{Method: "save_org_files", Description: "Save files of this task into the workspace's files, any size or " +
+				"type: a file the shell made, a file a tool returned (inputs/tool-outputs/...). A run in a project saves " +
+				"into the project under projects/<project id>/. A new path needs no base_version. To replace a file, " +
+				"pass the version the last save or a refusal gave as base_version; a file changed since is refused, " +
+				"not overwritten.",
+				Parameters: obj(map[string]any{"files": map[string]any{"type": "array", "maxItems": 100,
+					"items": obj(map[string]any{
+						"from":         str("Path of the file in this task's working directory."),
+						"path":         str("Path in the workspace's files, e.g. projects/<project id>/wiki/index.md."),
+						"base_version": str("Version of the file being replaced; omit for a new file."),
+					}, "from", "path")}}, "files")},
 		}},
 		{Namespace: "agentarea/web", Description: "Search the web and read web pages into the conversation.", Methods: []CodeMethod{
 			{Method: "fetch_webpage", Description: "Read a public web page (HTML, text or JSON) and return its text and links. " +

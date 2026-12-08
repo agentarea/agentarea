@@ -167,6 +167,20 @@ func TestImportMirrorsTheProjectAndRereadsOnlyWhatChanged(t *testing.T) {
 	}
 }
 
+func TestAnImportedFileKeepsItsBytesAndDigest(t *testing.T) {
+	f, tw := timewebLike(t)
+	ctx := context.Background()
+	body := strings.Repeat("project bytes ", 1000)
+	f.object(t, "workspaces/"+wsID+"/projects/p1/big.txt", body)
+	if err := tw.ImportPrefix(ctx, wsID, taskID, "projects/p1", "inputs/project", api.WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := f.store.Stat(ctx, "workspaces/"+wsID+"/tasks/"+taskID+"/files/inputs/project/big.txt")
+	if err != nil || info.SHA256 != sha(body) || info.Size != int64(len(body)) {
+		t.Fatalf("imported %+v, %v", info, err)
+	}
+}
+
 func TestTaskFileQuotasCountWhatIsAlreadyThere(t *testing.T) {
 	f, _ := timewebLike(t)
 	ctx := context.Background()
@@ -185,5 +199,31 @@ func TestTaskFileQuotasCountWhatIsAlreadyThere(t *testing.T) {
 	}
 	if err := put("c", "12345678901"); !errors.Is(err, api.ErrWorkspaceQuota) {
 		t.Fatalf("over the file size = %v", err)
+	}
+}
+
+// A file written from a stream is spooled, not held: its size and sha256
+// are known before the store sees it, and one past the file limit is
+// refused without being stored.
+func TestATaskFileIsWrittenFromAStream(t *testing.T) {
+	f, _ := timewebLike(t)
+	ctx := context.Background()
+	tw := &Workspaces{Blob: f.store, Bucket: "artifacts", Limits: Limits{MaxFiles: 5, MaxFileBytes: 10, MaxTotalBytes: 100}}
+	n, err := tw.PutStream(ctx, wsID, taskID, "inputs/tool-outputs/c1/a.zip", strings.NewReader("PK-zip"), "application/zip", api.WriteOptions{})
+	if err != nil || n != 6 {
+		t.Fatalf("PutStream = %d, %v", n, err)
+	}
+	data, ct, err := tw.Get(ctx, wsID, taskID, "inputs/tool-outputs/c1/a.zip")
+	if err != nil || string(data) != "PK-zip" || ct != "application/zip" {
+		t.Fatalf("stored %q %q %v", data, ct, err)
+	}
+	if d, err := tw.Digest(ctx, wsID, taskID, "inputs/tool-outputs/c1/a.zip"); err != nil || d != sha("PK-zip") {
+		t.Fatalf("digest %q %v", d, err)
+	}
+	if _, err := tw.PutStream(ctx, wsID, taskID, "inputs/big.bin", strings.NewReader("12345678901"), "", api.WriteOptions{}); !errors.Is(err, api.ErrWorkspaceQuota) {
+		t.Fatalf("over the file size = %v", err)
+	}
+	if ok, _ := tw.Exists(ctx, wsID, taskID, "inputs/big.bin"); ok {
+		t.Fatal("a refused file was stored")
 	}
 }

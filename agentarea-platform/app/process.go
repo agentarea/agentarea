@@ -22,6 +22,7 @@ import (
 	kevents "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/lifecycle"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
+	knetguard "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
 	kobs "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/obs"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
@@ -194,6 +195,11 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 			return err
 		}
 	}
+	if p.events && !callsTools {
+		if d.MCPGateway, err = newManagerGateway(pollCfg.ManagerURL, pcfg.Authn.GatewaySecret, outbound.Transport(knetguard.Internal)); err != nil {
+			return fmt.Errorf("mcp manager gateway: %w", err)
+		}
+	}
 	e := newEdge(profile.Gate, authz.Admins{})
 	m := buildModules(e, d)
 
@@ -318,7 +324,7 @@ func addEvents(g *lifecycle.Group, profile *cluster.Profile, pcfg cluster.Config
 		return err
 	}
 	pollers, err := m.streams.Pollers(streams.PollerDeps{
-		Config: pollCfg, Redis: profile.Redis, Instances: m.connections.Lookup(), GatewaySecret: pcfg.Authn.GatewaySecret,
+		Config: pollCfg, Redis: profile.Redis, Instances: m.connections.Lookup(), Tools: pollerTools{t: m.connections.MCPTools()}, GatewaySecret: pcfg.Authn.GatewaySecret,
 		Meter: otel.Meter(kobs.MeterScope), Tracer: otel.Tracer(kobs.MeterScope),
 	})
 	if err != nil {

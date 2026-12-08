@@ -5,6 +5,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"path"
+	"strings"
 )
 
 func decodeNumbers(raw []byte, v any) error {
@@ -58,86 +61,91 @@ func SerializeTool(t map[string]any) map[string]any {
 	return out
 }
 
-// Image is an image a tool result carried, decoded from the base64 the server sent.
-type Image struct {
+// File is a file a tool result carried: inline (an image or audio block, an
+// embedded resource's blob), decoded from the base64 the server sent, or
+// Linked: a resource_link to an http(s) URL, which the caller fetches as a
+// stream and Data stays nil. Name is the resource's name, else the last
+// segment of its URI; empty when neither names it.
+type File struct {
+	Name     string
+	URI      string
 	MimeType string
 	Data     []byte
+	Linked   bool
 }
 
-// Image limits of split_tool_content.
-const (
-	MaxToolImageBytes = 5 * 1024 * 1024
-	MaxToolImages     = 8
-)
+// IsFetchable reports a URI a linked file is fetched from over HTTP.
+func IsFetchable(uri string) bool {
+	u, err := url.Parse(uri)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
 
-func supportedImageType(mime string) bool {
-	switch mime {
-	case "image/png", "image/jpeg", "image/gif", "image/webp":
-		return true
+// fileName is the last path segment of uri, unescaped; "" when it has none.
+func fileName(uri string) string {
+	u, err := url.Parse(uri)
+	if err != nil || u.Path == "" || strings.HasSuffix(u.Path, "/") {
+		return ""
 	}
-	return false
+	return path.Base(u.Path)
 }
 
-// SplitContent is split_tool_content: the result's text, and its images.
-// Every image is named in the text where it appeared.
-func SplitContent(blocks []map[string]any) (string, []Image) {
+// SplitContent is the result's text and the files it carried inline. Every
+// file is named in the text where it appeared.
+func SplitContent(blocks []map[string]any) (string, []File) {
 	var parts []string
-	var images []Image
-	image := func(mime, encoded, uri string) {
-		data, decodeErr := base64.StdEncoding.DecodeString(encoded)
-		switch {
-		case !supportedImageType(mime):
-			parts = append(parts, fmt.Sprintf("[image omitted: %s is not a supported image type]", mime))
-		case decodeErr != nil:
-			parts = append(parts, fmt.Sprintf("[image omitted: %s data is not base64]", mime))
-		case len(data) > MaxToolImageBytes:
-			parts = append(parts, fmt.Sprintf("[image omitted: %s is larger than %d bytes]", mime, MaxToolImageBytes))
-		case len(images) >= MaxToolImages:
-			parts = append(parts, fmt.Sprintf("[image omitted: more than %d images in one result]", MaxToolImages))
-		default:
-			images = append(images, Image{MimeType: mime, Data: data})
-			label := mime
-			if uri != "" {
-				label = mime + " " + uri
-			}
-			parts = append(parts, fmt.Sprintf("[image %d: %s]", len(images), label))
+	var files []File
+	file := func(mime, encoded, uri, name string) {
+		if mime == "" {
+			mime = "application/octet-stream"
 		}
+		data, err := base64.StdEncoding.DecodeString(encoded)
+		if err != nil {
+			parts = append(parts, fmt.Sprintf("[file omitted: %s data is not base64]", mime))
+			return
+		}
+		if name == "" {
+			name = fileName(uri)
+		}
+		files = append(files, File{Name: name, URI: uri, MimeType: mime, Data: data})
+		label := mime
+		if uri != "" {
+			label = mime + " " + uri
+		}
+		parts = append(parts, fmt.Sprintf("[file %d: %s]", len(files), label))
 	}
 	str := func(m map[string]any, k string) string { s, _ := m[k].(string); return s }
 	for _, b := range blocks {
 		switch str(b, "type") {
 		case "text":
 			parts = append(parts, str(b, "text"))
-		case "image":
-			image(str(b, "mimeType"), str(b, "data"), "")
+		case "image", "audio":
+			file(str(b, "mimeType"), str(b, "data"), "", "")
 		case "resource":
 			r, _ := b["resource"].(map[string]any)
-			mime := str(r, "mimeType")
-			blob, hasBlob := r["blob"].(string)
-			switch {
-			case hasBlob && len(mime) >= 6 && mime[:6] == "image/":
-				image(mime, blob, str(r, "uri"))
-			case hasBlob:
-				if mime == "" {
-					mime = "binary"
-				}
-				parts = append(parts, fmt.Sprintf("[resource %s: %s, not shown]", str(r, "uri"), mime))
-			default:
-				parts = append(parts, fmt.Sprintf("[resource %s]\n%s", str(r, "uri"), str(r, "text")))
+			if blob, ok := r["blob"].(string); ok {
+				file(str(r, "mimeType"), blob, str(r, "uri"), str(r, "name"))
+				continue
 			}
+			parts = append(parts, fmt.Sprintf("[resource %s]\n%s", str(r, "uri"), str(r, "text")))
 		case "resource_link":
-			parts = append(parts, fmt.Sprintf("[resource link %s]", str(b, "uri")))
+			uri := str(b, "uri")
+			if !IsFetchable(uri) {
+				parts = append(parts, fmt.Sprintf("[resource link %s]", uri))
+				continue
+			}
+			mime, name := str(b, "mimeType"), str(b, "name")
+			if mime == "" {
+				mime = "application/octet-stream"
+			}
+			if name == "" {
+				name = fileName(uri)
+			}
+			files = append(files, File{Name: name, URI: uri, MimeType: mime, Linked: true})
+			parts = append(parts, fmt.Sprintf("[file %d: %s %s]", len(files), mime, uri))
 		default:
 			raw, _ := json.Marshal(b)
 			parts = append(parts, string(raw))
 		}
 	}
-	out := ""
-	for i, p := range parts {
-		if i > 0 {
-			out += "\n"
-		}
-		out += p
-	}
-	return out, images
+	return strings.Join(parts, "\n"), files
 }

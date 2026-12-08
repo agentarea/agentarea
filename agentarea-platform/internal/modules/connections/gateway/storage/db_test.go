@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -10,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -98,9 +100,8 @@ func TestImportIndexesObjectsWrittenBeforeTheIndex(t *testing.T) {
 		}
 	}
 	legacyETag := objects.objects[prefix+"app.sqlite"].etag
-	open := func(context.Context) (ObjectStore, string, error) { return objects, "artifacts", nil }
 	if err := p.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
-		return ImportObjects(ctx, q, open, slog.New(slog.DiscardHandler))
+		return importObjects(ctx, q, objects, "artifacts", slog.New(slog.DiscardHandler))
 	}); err != nil {
 		t.Fatalf("ImportObjects: %v", err)
 	}
@@ -119,7 +120,8 @@ func TestImportIndexesObjectsWrittenBeforeTheIndex(t *testing.T) {
 
 	h := &harness{t: t, store: objects, index: index, ws: ws}
 	handler, err := NewHandler(testSecret(), "artifacts", objects, index,
-		fakeInstances{instanceID: {WorkspaceID: ws, Spec: map[string]any{"storage": map[string]any{"enabled": true}}}}, slog.New(slog.DiscardHandler))
+		fakeInstances{instanceID: {WorkspaceID: ws, Spec: map[string]any{"storage": map[string]any{"enabled": true}}}},
+		func() bool { return true }, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,12 +139,160 @@ func TestImportIndexesObjectsWrittenBeforeTheIndex(t *testing.T) {
 	}
 
 	if err := p.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
-		return ImportObjects(ctx, q, open, slog.New(slog.DiscardHandler))
+		return importObjects(ctx, q, objects, "artifacts", slog.New(slog.DiscardHandler))
 	}); err != nil {
 		t.Fatalf("ImportObjects again: %v", err)
 	}
 	again, err := index.List(ctx, ws, instanceID, "")
 	if err != nil || len(again) != 3 || again[0].Version != unquoteETag(replaced.Header.Get("ETag")) {
 		t.Fatalf("a second import changed the index: %+v, %v", again, err)
+	}
+}
+
+// legacyInstance is an MCP instance of a fresh workspace in the database, with
+// the objects written before the index under its prefix in objects.
+func legacyInstance(t *testing.T, p *db.Pools, objects *fakeStore, paths ...string) (ws, instanceID, prefix string) {
+	t.Helper()
+	ctx := context.Background()
+	ws, instanceID = randomID(t, "ws-"), uuid.NewString()
+	dropWorkspaceObjects(t, p, ws)
+	err := p.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+		_, err := q.Exec(ctx, `INSERT INTO mcp_server_instances (id, server_spec_id, name, workspace_id, created_by, transport, json_spec)
+			VALUES ($1, 'spec', 'app', $2, 'user-1', 'docker', '{"storage": {"enabled": true}}')`, instanceID, ws)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = p.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+			_, err := q.Exec(ctx, `DELETE FROM mcp_server_instances WHERE id = $1`, instanceID)
+			return err
+		})
+	})
+	prefix = "workspaces/" + ws + "/apps/" + instanceID + "/"
+	for _, path := range paths {
+		if _, err := objects.PutObject(ctx, putInput(prefix+path, []byte(path))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return ws, instanceID, prefix
+}
+
+// forgetImport drops the record of the import, so the test's importer runs it.
+func forgetImport(t *testing.T, p *db.Pools) {
+	t.Helper()
+	forget := func() error {
+		return p.Global().Write(context.Background(), func(ctx context.Context, q db.Querier) error {
+			_, err := q.Exec(ctx, `DELETE FROM mcp_storage_import`)
+			return err
+		})
+	}
+	if err := forget(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = forget() })
+}
+
+// startImporter starts i as the mcp role runs it; the test's end stops it.
+func startImporter(t *testing.T, i *Importer) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- i.Run(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("Importer.Run: %v", err)
+		}
+	})
+}
+
+// awaitGate waits until i reports the import done.
+func awaitGate(t *testing.T, i *Importer) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !i.Imported() {
+		if time.Now().After(deadline) {
+			t.Fatal("the importer never opened the gate")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func runImporter(t *testing.T, i *Importer) {
+	t.Helper()
+	startImporter(t, i)
+	awaitGate(t, i)
+}
+
+func TestTheImporterOpensTheGateOnceTheObjectsAreIndexed(t *testing.T) {
+	p := testPools(t)
+	forgetImport(t, p)
+	objects := newFakeStore()
+	versioned := "app.sqlite@" + strings.Repeat("ab", 16)
+	ws, instanceID, prefix := legacyInstance(t, p, objects, "app.sqlite", versioned)
+
+	importer := NewImporter(p, objects, "artifacts", slog.New(slog.DiscardHandler))
+	if importer.Imported() {
+		t.Fatal("the gate is open before the import ran")
+	}
+	runImporter(t, importer)
+
+	listed, err := NewIndex(p).List(context.Background(), ws, instanceID, "")
+	if err != nil || len(listed) != 1 || listed[0].Path != "app.sqlite" || listed[0].BodyKey != prefix+"app.sqlite" {
+		t.Fatalf("indexed %+v, %v; want app.sqlite alone, the body the API wrote left out", listed, err)
+	}
+
+	if _, err := objects.PutObject(context.Background(), putInput(prefix+"later.sqlite", []byte("later"))); err != nil {
+		t.Fatal(err)
+	}
+	runImporter(t, NewImporter(p, objects, "artifacts", slog.New(slog.DiscardHandler)))
+	if _, found, err := NewIndex(p).Get(context.Background(), ws, instanceID, "later.sqlite"); err != nil || found {
+		t.Fatalf("a second process ran the recorded import again: found %v, %v", found, err)
+	}
+}
+
+func TestImportersOfSeveralProcessesIndexOnce(t *testing.T) {
+	p := testPools(t)
+	forgetImport(t, p)
+	objects := newFakeStore()
+	ws, instanceID, _ := legacyInstance(t, p, objects, "app.sqlite")
+
+	importers := make([]*Importer, 4)
+	for n := range importers {
+		importers[n] = NewImporter(p, objects, "artifacts", slog.New(slog.DiscardHandler))
+		startImporter(t, importers[n])
+	}
+	for _, i := range importers {
+		awaitGate(t, i)
+	}
+	listed, err := NewIndex(p).List(context.Background(), ws, instanceID, "")
+	if err != nil || len(listed) != 1 {
+		t.Fatalf("indexed %+v, %v; want one row", listed, err)
+	}
+}
+
+func TestAnObjectShadowedByANewerRowIsReported(t *testing.T) {
+	p := testPools(t)
+	forgetImport(t, p)
+	objects := newFakeStore()
+	ws, instanceID, prefix := legacyInstance(t, p, objects, "app.sqlite")
+	newer := prefix + "app.sqlite@" + strings.Repeat("cd", 16)
+	if created, err := NewIndex(p).Create(context.Background(), ws, Object{
+		InstanceID: instanceID, Path: "app.sqlite", Version: strings.Repeat("cd", 16), Size: 5,
+		SHA256: strings.Repeat("0", 64), ContentType: "application/vnd.sqlite3", BodyKey: newer,
+	}); err != nil || !created {
+		t.Fatalf("create the newer row: %v %v", created, err)
+	}
+
+	var logged bytes.Buffer
+	runImporter(t, NewImporter(p, objects, "artifacts", slog.New(slog.NewTextHandler(&logged, nil))))
+
+	if o, _, err := NewIndex(p).Get(context.Background(), ws, instanceID, "app.sqlite"); err != nil || o.BodyKey != newer {
+		t.Fatalf("row = %+v, %v; want the newer row kept", o, err)
+	}
+	if !strings.Contains(logged.String(), "level=WARN") || !strings.Contains(logged.String(), prefix+"app.sqlite") {
+		t.Fatalf("the shadowed object was not reported:\n%s", logged.String())
 	}
 }

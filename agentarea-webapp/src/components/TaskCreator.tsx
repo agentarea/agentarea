@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "@/components/WorkspaceLink";
 import { useTranslations } from "next-intl";
-import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
-import { deterministicHue } from "@/lib/avatar-hue";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import Link from "@/components/WorkspaceLink";
 
 interface TaskCreatorProps {
   /** tasks.created_by — the principal that started the task. */
@@ -46,7 +45,7 @@ export function TaskCreator({ userId, name }: TaskCreatorProps) {
         <Tooltip>
           <TooltipTrigger asChild>
             <span className="inline-flex min-w-0 items-center gap-2">
-              <EntityAvatar size={20} text="?" variant="soft" />
+              <PersonAvatar id={null} size={20} />
               <span className="truncate text-xs italic text-muted-foreground">
                 {t("unknownCreator")}
               </span>
@@ -60,12 +59,6 @@ export function TaskCreator({ userId, name }: TaskCreatorProps) {
     );
   }
 
-  // Only the local part of an email carries a name — the domain would turn
-  // alice@example.com into "AE".
-  const initials = nameInitials(
-    name.includes("@") ? name.slice(0, name.indexOf("@")) : name
-  );
-
   return (
     <Link
       href={`/tasks?creator=${encodeURIComponent(userId)}`}
@@ -74,14 +67,8 @@ export function TaskCreator({ userId, name }: TaskCreatorProps) {
       title={t("showTasksBy", { name })}
       className="group/creator inline-flex min-w-0 items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
-      <EntityAvatar
-        size={20}
-        variant="pigment"
-        hue={deterministicHue(userId)}
-        text={initials}
-        aria-hidden
-      />
-      <span className="truncate text-xs text-muted-foreground transition-colors group-hover/creator:text-primary group-hover/creator:underline group-hover/creator:underline-offset-2">
+      <PersonAvatar id={userId} name={name} size={20} />
+      <span className="truncate text-xs text-foreground transition-colors group-hover/creator:text-primary group-hover/creator:underline group-hover/creator:underline-offset-2">
         {name}
       </span>
     </Link>

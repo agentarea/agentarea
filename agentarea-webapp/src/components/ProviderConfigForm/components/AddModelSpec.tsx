@@ -2,32 +2,85 @@ import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import type { AgentareaApiApiV1ModelSpecsModelSpecResponse as ModelSpecResponse } from "@/api/client/types.gen";
 import FormLabel from "@/components/FormLabel/FormLabel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { upsertModelSpecAction } from "@/lib/server-actions";
 import {
+  MANUAL_MODEL_KINDS,
+  ManualModelKind,
   ManualModelSpec,
   manualModelSpecSchema,
   toModelSpecCreate,
 } from "./manualModelSpec";
 
 const EMPTY: ManualModelSpec = {
+  kind: "chat",
   model_name: "",
   context_window: "",
   input_per_million: "",
   output_per_million: "",
+  price_per_image: "",
+  price_per_second: "",
 };
 
-const FIELDS = [
-  { name: "model_name", label: "manualModelName", placeholder: "llama3.1:8b" },
-  { name: "context_window", label: "manualContextWindow", placeholder: "131072" },
-  { name: "input_per_million", label: "manualInputPrice", placeholder: "0.15", optional: true },
-  { name: "output_per_million", label: "manualOutputPrice", placeholder: "0.60", optional: true },
-] as const;
+type Field = {
+  name: Exclude<keyof ManualModelSpec, "kind">;
+  label: string;
+  placeholder: string;
+  optional?: true;
+};
+
+const MODEL_NAME: Field = {
+  name: "model_name",
+  label: "manualModelName",
+  placeholder: "llama3.1:8b",
+};
+
+const FIELDS: Record<ManualModelKind, Field[]> = {
+  chat: [
+    MODEL_NAME,
+    {
+      name: "context_window",
+      label: "manualContextWindow",
+      placeholder: "131072",
+    },
+    {
+      name: "input_per_million",
+      label: "manualInputPrice",
+      placeholder: "0.15",
+      optional: true,
+    },
+    {
+      name: "output_per_million",
+      label: "manualOutputPrice",
+      placeholder: "0.60",
+      optional: true,
+    },
+  ],
+  image: [
+    MODEL_NAME,
+    {
+      name: "price_per_image",
+      label: "manualImagePrice",
+      placeholder: "0.04",
+      optional: true,
+    },
+  ],
+  video: [
+    MODEL_NAME,
+    {
+      name: "price_per_second",
+      label: "manualVideoPrice",
+      placeholder: "0.10",
+      optional: true,
+    },
+  ],
+};
 
 type AddModelSpecProps = {
   providerSpecId: string;
@@ -42,6 +95,7 @@ export default function AddModelSpec({
   onPendingChange,
 }: AddModelSpecProps) {
   const t = useTranslations("ProviderConfigForm");
+  const tKind = useTranslations("ModelKind");
   const tCommon = useTranslations("Common");
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +110,7 @@ export default function AddModelSpec({
     defaultValues: EMPTY,
     mode: "onChange",
   });
+  const kind = useWatch({ control, name: "kind" });
 
   useEffect(() => {
     onPendingChange?.(pending);
@@ -79,7 +134,9 @@ export default function AddModelSpec({
   const add = (values: ManualModelSpec) => {
     setError(null);
     startTransition(async () => {
-      const result = await upsertModelSpecAction(toModelSpecCreate(providerSpecId, values));
+      const result = await upsertModelSpecAction(
+        toModelSpecCreate(providerSpecId, values)
+      );
       if (result.error || !result.data) {
         setError(apiErrorMessage(result, t("failedToAddModel")));
         return;
@@ -100,13 +157,28 @@ export default function AddModelSpec({
         if (isValid && !pending) void handleSubmit(add)();
       }}
     >
+      <Controller
+        name="kind"
+        control={control}
+        render={({ field }) => (
+          <SegmentedControl<ManualModelKind>
+            layoutId="manual-model-kind"
+            value={field.value}
+            onChange={field.onChange}
+            items={MANUAL_MODEL_KINDS.map((value) => ({
+              value,
+              label: tKind(value),
+            }))}
+          />
+        )}
+      />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {FIELDS.map((field) => (
+        {FIELDS[kind].map((field) => (
           <div key={field.name} className="space-y-1">
             <FormLabel
               htmlFor={`manual-${field.name}`}
-              optional={"optional" in field}
-              required={!("optional" in field)}
+              optional={field.optional}
+              required={!field.optional}
             >
               {t(field.label)}
             </FormLabel>
@@ -116,7 +188,9 @@ export default function AddModelSpec({
               render={({ field: input }) => (
                 <Input
                   id={`manual-${field.name}`}
-                  inputMode={field.name === "model_name" ? undefined : "decimal"}
+                  inputMode={
+                    field.name === "model_name" ? undefined : "decimal"
+                  }
                   value={input.value}
                   onChange={input.onChange}
                   onBlur={input.onBlur}

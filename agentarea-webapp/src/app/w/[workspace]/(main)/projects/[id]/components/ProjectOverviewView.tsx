@@ -42,7 +42,7 @@ const TILE = 24;
 
 /**
  * A project's overview, drawn from data the page has loaded: the hero, then
- * instructions + agents on the left, skills, connections and files on the
+ * files, instructions and agents on the left, skills and connections on the
  * right. Every list card adds and removes through the project's own endpoints.
  */
 export default function ProjectOverviewView({
@@ -57,6 +57,9 @@ export default function ProjectOverviewView({
   filesError,
   onRetry,
   onChanged,
+  canWrite,
+  canAttach,
+  folderGuest,
 }: {
   project: ProjectResponse;
   allAgents: AgentResponse[];
@@ -69,10 +72,18 @@ export default function ProjectOverviewView({
   filesError: string | null;
   onRetry: () => void;
   onChanged: () => Promise<void>;
+  canWrite: boolean;
+  /** Attaching needs the workspace's agents, skills and connections. */
+  canAttach: boolean;
+  /** Reaches the workspace by folders only: opens connections as this folder's apps. */
+  folderGuest: boolean;
 }) {
   const t = useTranslations("ProjectOverviewPage");
   const tCommon = useTranslations("Common");
   const projectId = project.id;
+  const appAccess = new Map(
+    (project.mcp_instances ?? []).map((ref) => [ref.id, ref.access ?? "none"])
+  );
 
   return (
     // The hero stays put; only the body below it scrolls, as on the agent page.
@@ -121,11 +132,18 @@ export default function ProjectOverviewView({
         )}
 
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-          {/* left: how the project works, and who works in it */}
+          {/* left: the project's files, how it works, and who works in it */}
           <div className="flex min-w-0 flex-col gap-4">
+            <ProjectFilesCard
+              projectId={project.id}
+              files={files}
+              error={filesError}
+              canUpload={canWrite}
+            />
             <ProjectInstructionsCard
               projectId={project.id}
               instructions={project.instructions}
+              canEdit={canWrite}
             />
 
             <AttachmentCard
@@ -145,6 +163,7 @@ export default function ProjectOverviewView({
                 removeAgentFromProjectAction(projectId, item.id)
               }
               onChanged={onChanged}
+              readOnly={!canAttach}
               renderTile={(agent) => (
                 <AgentAvatar
                   agent={{ id: agent.id, name: agent.name }}
@@ -155,7 +174,7 @@ export default function ProjectOverviewView({
             />
           </div>
 
-          {/* right rail: what the agents may use, and the shared files */}
+          {/* right rail: what the agents may use */}
           <div className="flex min-w-0 flex-col gap-4">
             <AttachmentCard
               id="project-skills"
@@ -175,6 +194,7 @@ export default function ProjectOverviewView({
                 removeSkillFromProjectAction(projectId, item.id)
               }
               onChanged={onChanged}
+              readOnly={!canAttach}
               renderTile={(skill) => (
                 <EntityAvatar
                   size={TILE}
@@ -210,6 +230,7 @@ export default function ProjectOverviewView({
                 removeMcpInstanceFromProjectAction(projectId, item.id)
               }
               onChanged={onChanged}
+              readOnly={!canAttach}
               renderMark={(instance) => (
                 <EntityMark
                   identity={mcpIdentity(instance)}
@@ -222,13 +243,25 @@ export default function ProjectOverviewView({
                   className="h-6 w-6 shrink-0 rounded-[7px]"
                 />
               )}
-              itemHref={(instance) => `/connections/${instance.id}`}
-            />
-
-            <ProjectFilesCard
-              projectId={project.id}
-              files={files}
-              error={filesError}
+              itemHref={(instance) => {
+                if (!folderGuest) return `/connections/${instance.id}`;
+                return appAccess.get(instance.id) === "none"
+                  ? undefined
+                  : `/projects/${projectId}/apps/${instance.id}`;
+              }}
+              renderSub={(instance) =>
+                appAccess.get(instance.id) === "read_only" ? (
+                  <Badge
+                    size="sm"
+                    variant="outline"
+                    className="h-5 border-transparent bg-secondary/50 px-1.5 font-normal text-muted-foreground"
+                  >
+                    {t("readOnly")}
+                  </Badge>
+                ) : (
+                  instance.description
+                )
+              }
             />
           </div>
         </div>

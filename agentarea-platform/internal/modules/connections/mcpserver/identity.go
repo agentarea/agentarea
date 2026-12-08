@@ -8,9 +8,28 @@ import (
 // Platform identity (platform_mcp.server_identity).
 const (
 	PlatformName         = "AgentArea"
-	PlatformInstructions = "AgentArea platform — agents, runs, MCP servers, providers, models, secrets"
-	platformTitle        = "AgentArea"
-	platformDescription  = "Build, run and govern AI agents on AgentArea: create agents and skills, start and " +
+	PlatformInstructions = `AgentArea runs the user's organization of AI agents and holds the apps and APIs it has connected: MCP servers and OpenAPI connections, with credentials kept by AgentArea and every call checked against the organization's policies.
+
+Finding a tool
+- Before you tell the user a tool or an integration is missing, or ask them to install or connect one, call tools_search. It searches every app connected to AgentArea that is ready to use.
+- Query with the action in two or three words, such as "create issue", "refund" or "send message". Words are matched against tool names and descriptions, not app names, and filler words only add noise. To search one app, pass connector: the exact connector name or connector_id from an earlier result. searched_connectors: 0 means no connector has that name, so search again without it.
+- Each result has connector_id, connector, tool and inputSchema. Run it with tools_call(connector, tool, arguments), passing the connector_id as connector; no separate schema lookup is needed.
+- Apps that still wait for sign-in are not searched. If nothing matches, look at mcp_servers_list and openapi_connections_list before you say the app is not connected.
+- tools_call may return action_required: the user has to connect or sign in to that app. Give the user its url and call again after they say it is done. confirmation_required means the tool is destructive: ask the user, then call again with confirm=true.
+- A result with is_error whose text starts "Tool call refused:" was stopped by the organization's policy or by the person asked to approve it. Tell the user the reason. Do not look for another tool to get around it. A call that needs approval waits until a person decides.
+
+Handing work to agents
+- runs_start gives a task to one of the organization's agents (agents_list shows them). A run works in the background for minutes or hours: follow it with runs_get and runs_get_events, steer it with runs_send_command, answer its questions with runs_send_input.
+- Runs held for a person's approval: runs_list_pending_escalations, then runs_resolve_escalation. inbox_list shows everything waiting on a person.
+
+Workspaces
+- When a tool has a workspace argument, pass a slug or id from workspaces_list; if there are several and the task does not say which, ask the user.
+- Agents, skills, MCP servers, triggers, streams and policies can be created and changed here. Change policies, members and secrets only when the user asks.`
+	ClientInstructions = `These are the tools an organization gave this client on AgentArea: MCP servers, APIs and skills, with credentials kept by AgentArea and every call checked against the organization's policies.
+
+If tools_search is listed, call it before you tell the user a tool is missing or ask them to connect one. Query with the action in two or three words, such as "create issue" or "refund"; words match tool names and descriptions, not app names. Run a result with tools_call(connector, tool, arguments), passing the result's connector_id as connector; the result carries the inputSchema. action_required means the user has to connect or sign in through the url it returns; confirmation_required means ask the user, then call again with confirm=true. A result whose text starts "Tool call refused:" was stopped by policy: tell the user the reason instead of working around it.`
+	platformTitle       = "AgentArea"
+	platformDescription = "Build, run and govern AI agents on AgentArea: create agents and skills, start and " +
 		"steer runs, connect MCP servers and OpenAPI tools, wire triggers and event streams, " +
 		"and manage providers, models, secrets, members and policies across your workspaces."
 	platformWebsite = "https://docs.agentarea.ai"

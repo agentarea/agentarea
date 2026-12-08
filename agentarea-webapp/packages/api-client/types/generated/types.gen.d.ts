@@ -2227,6 +2227,14 @@ export type BundleToolsetModel = {
  */
 export type BundleTriggerOn = {
     /**
+     * Conditions
+     *
+     * The trigger's conditions an event must meet (rule, llm or combined); strings may hold ${setup.<key>}, and an LLM condition's model_id may name a chat or decision model instance by name.
+     */
+    conditions?: {
+        [key: string]: unknown;
+    };
+    /**
      * Filter
      *
      * EventFilter: kinds and fields; empty takes every event.
@@ -3022,6 +3030,16 @@ export type CreateInvitationBody = {
      * Expires In Days
      */
     expires_in_days?: number | null;
+    /**
+     * Grants
+     */
+    grants?: Array<InvitationGrant>;
+    /**
+     * Whole Workspace
+     *
+     * False shares only the folders in grants.
+     */
+    whole_workspace?: boolean;
 };
 /**
  * CreateWalletRequest
@@ -4459,6 +4477,10 @@ export type InvitationCreatedResponse = {
      */
     expires_at: string;
     /**
+     * Grants
+     */
+    grants?: Array<InvitationGrant>;
+    /**
      * Id
      */
     id: string;
@@ -4478,6 +4500,12 @@ export type InvitationCreatedResponse = {
      * Token
      */
     token: string;
+    /**
+     * Whole Workspace
+     *
+     * False shares only the folders in grants.
+     */
+    whole_workspace?: boolean;
     /**
      * Workspace Id
      */
@@ -4548,6 +4576,10 @@ export type InvitationResponse = {
      */
     expires_at: string;
     /**
+     * Grants
+     */
+    grants?: Array<InvitationGrant>;
+    /**
      * Id
      */
     id: string;
@@ -4563,6 +4595,12 @@ export type InvitationResponse = {
      * Status
      */
     status: string;
+    /**
+     * Whole Workspace
+     *
+     * False shares only the folders in grants.
+     */
+    whole_workspace?: boolean;
     /**
      * Workspace Id
      */
@@ -5399,6 +5437,12 @@ export type MemberRemovalPendingResponse = {
  */
 export type MemberResponse = {
     /**
+     * Access
+     *
+     * all: the person reads every folder of the workspace; selected: only the folders shared with them.
+     */
+    access?: 'all' | 'selected';
+    /**
      * Display Name
      */
     display_name: string | null;
@@ -5691,9 +5735,17 @@ export type ModelSpecCreate = {
      */
     model_name: string;
     /**
+     * Output Cost Per Image
+     */
+    output_cost_per_image?: number | string | null;
+    /**
      * Output Cost Per Token
      */
     output_cost_per_token?: number | string | null;
+    /**
+     * Output Cost Per Video Per Second
+     */
+    output_cost_per_video_per_second?: number | string | null;
     /**
      * Provider Spec Id
      */
@@ -5740,9 +5792,17 @@ export type ModelSpecUpdate = {
      */
     max_output_tokens?: number | null;
     /**
+     * Output Cost Per Image
+     */
+    output_cost_per_image?: number | string | null;
+    /**
      * Output Cost Per Token
      */
     output_cost_per_token?: number | string | null;
+    /**
+     * Output Cost Per Video Per Second
+     */
+    output_cost_per_video_per_second?: number | string | null;
 };
 /**
  * MoveWorkspaceFileRequest
@@ -7352,6 +7412,18 @@ export type ProjectMcpInstanceRef = {
      * Name
      */
     name: string;
+    /**
+     * Shared
+     *
+     * Shared into this folder: whoever holds an app role here may open it. Set on GET of one project.
+     */
+    shared?: boolean;
+    /**
+     * Access
+     *
+     * What the caller may do with it: none, read-only tools, or every tool. Set on GET of one project.
+     */
+    access?: 'none' | 'read_only' | 'full';
 };
 /**
  * ProjectResponse
@@ -7361,6 +7433,14 @@ export type ProjectResponse = {
      * Agents
      */
     agents?: Array<ProjectAgentRef>;
+    /**
+     * Can Manage
+     */
+    can_manage?: boolean;
+    /**
+     * Can Write
+     */
+    can_write?: boolean;
     /**
      * Created By
      */
@@ -7507,6 +7587,12 @@ export type ProviderConfigResponse = {
      * Endpoint Url
      */
     endpoint_url: string | null;
+    /**
+     * Has Credential
+     *
+     * The configuration holds a stored key or sign-in. Never the credential itself.
+     */
+    has_credential: boolean;
     /**
      * Id
      */
@@ -8728,12 +8814,15 @@ export type SecretValueUpdate = {
  * ``members``: anyone linked whom the graph lets run the agent.
  * ``ids``: exactly these accounts at the provider, linked or not; the owner
  * answers for them, so their runs are the owner's.
+ * ``anyone``: anyone who can write to the bot, linked or not.
+ *
+ * Outside a private chat a run is always the agent's, never the sender's own.
  */
 export type Senders = {
     /**
      * Allow
      */
-    allow: 'owner' | 'members' | 'ids';
+    allow: 'owner' | 'members' | 'ids' | 'anyone';
     /**
      * Ids
      */
@@ -10009,6 +10098,176 @@ export type TaskCommandPayload = {
     model_instance_id?: string | null;
 };
 /**
+ * TaskCost
+ *
+ * What a task cost, from the spend ledger and its tool calls: its own models and tools, and each direct subtask. Totals include the subtasks.
+ */
+export type TaskCost = {
+    /**
+     * Task Id
+     */
+    task_id: string;
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Total
+     *
+     * Everything, whoever paid.
+     */
+    total: number;
+    /**
+     * Charged
+     *
+     * Charged to the workspace balance (payer platform).
+     */
+    charged: number;
+    /**
+     * Own Keys
+     *
+     * Billed to the workspace's own provider keys (payer workspace).
+     */
+    own_keys: number;
+    /**
+     * Models
+     */
+    models: Array<TaskCostModel>;
+    /**
+     * Tools
+     */
+    tools: Array<TaskCostTool>;
+    /**
+     * Subtasks
+     */
+    subtasks: Array<TaskCostSubtask>;
+};
+/**
+ * TaskCostModel
+ *
+ * What one model cost, by who paid.
+ */
+export type TaskCostModel = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Model Instance Id
+     *
+     * The model instance the calls went to.
+     */
+    model_instance_id: string | null;
+    /**
+     * Payer
+     *
+     * platform: charged to the balance; workspace: the workspace's own key, billed by its provider.
+     */
+    payer: string;
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Tokens
+     */
+    tokens: number;
+    /**
+     * Amount
+     *
+     * In the task cost's currency.
+     */
+    amount: number;
+};
+/**
+ * TaskCostSubtask
+ *
+ * A direct subtask with everything under it.
+ */
+export type TaskCostSubtask = {
+    /**
+     * Task Id
+     */
+    task_id: string;
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Agent Name
+     *
+     * Null when the agent is gone.
+     */
+    agent_name: string | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Total
+     *
+     * Everything, whoever paid.
+     */
+    total: number;
+    /**
+     * Charged
+     *
+     * Charged to the workspace balance (payer platform).
+     */
+    charged: number;
+    /**
+     * Own Keys
+     *
+     * Billed to the workspace's own provider keys (payer workspace).
+     */
+    own_keys: number;
+    /**
+     * Models
+     */
+    models: Array<TaskCostModel>;
+    /**
+     * Tools
+     */
+    tools: Array<TaskCostTool>;
+};
+/**
+ * TaskCostTool
+ *
+ * A tool the task called: every call from its events, and what the paid ones cost from the ledger.
+ */
+export type TaskCostTool = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Server
+     *
+     * The MCP server or connection the tool belongs to.
+     */
+    server: string | null;
+    /**
+     * Connection Id
+     *
+     * The connection the calls went through.
+     */
+    connection_id: string | null;
+    /**
+     * Calls
+     */
+    calls: number;
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Amount
+     *
+     * 0 for a free tool.
+     */
+    amount: number;
+};
+/**
  * TaskCreate
  */
 export type TaskCreate = {
@@ -10569,22 +10828,22 @@ export type TelegramLinkRequest = {
     bot: string;
 };
 /**
- * TelegramLinkOfferRequest
+ * LinkOfferRequest
  */
-export type TelegramLinkOfferRequest = {
+export type LinkOfferRequest = {
     /**
      * Code
      */
     code: string;
 };
 /**
- * TelegramLinkOfferResponse
+ * LinkOfferResponse
  *
- * The Telegram account a bot offered a link for, as Telegram named it when the bot
+ * The messenger account a bot offered a link for, as the messenger named it when the bot
  * answered, and the workspace whose bot offered it; only a member of that workspace
  * sees or accepts it. linked_to is who already holds it: "you", "another_account", or null.
  */
-export type TelegramLinkOfferResponse = {
+export type LinkOfferResponse = {
     /**
      * Bot
      */
@@ -11923,6 +12182,12 @@ export type WorkspaceRegistryUpdate = {
  */
 export type WorkspaceResponse = {
     /**
+     * Access
+     *
+     * all: the person reads every folder of the workspace; selected: only the folders shared with them.
+     */
+    access?: 'all' | 'selected';
+    /**
      * Can Administer
      */
     can_administer: boolean;
@@ -12053,9 +12318,17 @@ export type AgentareaApiApiV1ModelSpecsModelSpecResponse = {
      */
     model_name: string;
     /**
+     * Output Cost Per Image
+     */
+    output_cost_per_image?: string | null;
+    /**
      * Output Cost Per Token
      */
     output_cost_per_token?: string | null;
+    /**
+     * Output Cost Per Video Per Second
+     */
+    output_cost_per_video_per_second?: string | null;
     /**
      * Provider Key
      */
@@ -12135,9 +12408,17 @@ export type AgentareaApiApiV1ProviderSpecsModelSpecResponse = {
      */
     model_name: string;
     /**
+     * Output Cost Per Image
+     */
+    output_cost_per_image?: string | null;
+    /**
      * Output Cost Per Token
      */
     output_cost_per_token?: string | null;
+    /**
+     * Output Cost Per Video Per Second
+     */
+    output_cost_per_video_per_second?: string | null;
     /**
      * Provider Spec Id
      */
@@ -12301,6 +12582,178 @@ export type MemberWorkResponse = {
      * User Id
      */
     user_id: string;
+};
+/**
+ * InvitationGrant
+ */
+export type InvitationGrant = {
+    /**
+     * Project Id
+     */
+    project_id: string;
+    /**
+     * Role
+     */
+    role: 'viewer' | 'editor';
+};
+/**
+ * FolderPermissionSubject
+ */
+export type FolderPermissionSubject = {
+    /**
+     * Email
+     */
+    email: string | null;
+    /**
+     * Id
+     */
+    id: string | null;
+    /**
+     * Name
+     */
+    name: string | null;
+};
+/**
+ * FolderPermissionSource
+ */
+export type FolderPermissionSource = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Type
+     */
+    type: 'folder' | 'workspace';
+};
+/**
+ * FolderPermissionResponse
+ */
+export type FolderPermissionResponse = {
+    /**
+     * Id
+     *
+     * u_<user id> for a person in the workspace, i_<invitation id> for one invited.
+     */
+    id: string;
+    /**
+     * Inherited
+     *
+     * Inherited permissions come from a folder above or from the workspace and are read-only here.
+     */
+    inherited: boolean;
+    /**
+     * Inherited From
+     */
+    inherited_from: FolderPermissionSource | null;
+    /**
+     * Role
+     */
+    role: 'viewer' | 'editor' | 'manager';
+    /**
+     * Status
+     */
+    status: 'active' | 'pending';
+    subject: FolderPermissionSubject;
+    /**
+     * Type
+     */
+    type: 'user';
+    /**
+     * App Role
+     *
+     * Role over the apps shared into the folder; null for none.
+     */
+    app_role: 'apps.viewer' | 'apps.operator' | null;
+};
+/**
+ * FolderPermissionSubjectInput
+ *
+ * A member by id, or a person by email (an invitation is made when they are not in the workspace).
+ */
+export type FolderPermissionSubjectInput = {
+    /**
+     * Email
+     */
+    email?: string | null;
+    /**
+     * Id
+     */
+    id?: string | null;
+};
+/**
+ * FolderPermissionCreate
+ */
+export type FolderPermissionCreate = {
+    /**
+     * Role
+     */
+    role: 'viewer' | 'editor' | 'manager';
+    subject: FolderPermissionSubjectInput;
+    /**
+     * App Role
+     *
+     * Role over the apps shared into the folder; null takes it, absent keeps it. Given to members only.
+     */
+    app_role?: 'apps.viewer' | 'apps.operator' | null;
+};
+/**
+ * FolderPermissionUpdate
+ */
+export type FolderPermissionUpdate = {
+    /**
+     * Role
+     */
+    role: 'viewer' | 'editor' | 'manager';
+    /**
+     * App Role
+     *
+     * Role over the apps shared into the folder; null takes it, absent keeps it. Given to members only.
+     */
+    app_role?: 'apps.viewer' | 'apps.operator' | null;
+};
+/**
+ * FolderAppVerification
+ */
+export type FolderAppVerification = {
+    /**
+     * Status
+     */
+    status: string;
+};
+/**
+ * FolderAppResponse
+ *
+ * An MCP instance linked to a folder, as its app page renders it.
+ */
+export type FolderAppResponse = {
+    /**
+     * Access
+     */
+    access: 'none' | 'read_only' | 'full';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Tools
+     */
+    tools: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Transport
+     */
+    transport: string;
+    verification: FolderAppVerification;
 };
 export type HydraJwksProxyWellKnownJwksJsonGetData = {
     body?: never;
@@ -12808,46 +13261,60 @@ export type StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostResponses = {
     200: TelegramLinkResponse;
 };
 export type StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostResponse = StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostResponses[keyof StartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostResponses];
-export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostData = {
-    body: TelegramLinkOfferRequest;
-    path?: never;
+export type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostData = {
+    body: LinkOfferRequest;
+    path: {
+        /**
+         * Provider
+         *
+         * The messenger the account is at (telegram, slack)
+         */
+        provider: string;
+    };
     query?: never;
-    url: '/v1/me/external-identities/telegram/offer/accept';
+    url: '/v1/me/external-identities/{provider}/offer/accept';
 };
-export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostErrors = {
+export type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostErrors = {
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
-export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostError = AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostErrors[keyof AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostErrors];
-export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponses = {
+export type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostError = AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostErrors[keyof AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostErrors];
+export type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponses = {
     /**
      * Successful Response
      */
     200: ExternalIdentityResponse;
 };
-export type AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponse = AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponses[keyof AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponses];
-export type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostData = {
-    body: TelegramLinkOfferRequest;
-    path?: never;
+export type AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponse = AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponses[keyof AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponses];
+export type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostData = {
+    body: LinkOfferRequest;
+    path: {
+        /**
+         * Provider
+         *
+         * The messenger the account is at (telegram, slack)
+         */
+        provider: string;
+    };
     query?: never;
-    url: '/v1/me/external-identities/telegram/offer/preview';
+    url: '/v1/me/external-identities/{provider}/offer/preview';
 };
-export type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostErrors = {
+export type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostErrors = {
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
-export type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostError = PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostErrors[keyof PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostErrors];
-export type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponses = {
+export type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostError = PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostErrors[keyof PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostErrors];
+export type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponses = {
     /**
      * Successful Response
      */
-    200: TelegramLinkOfferResponse;
+    200: LinkOfferResponse;
 };
-export type PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponse = PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponses[keyof PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponses];
+export type PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponse = PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponses[keyof PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponses];
 export type UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteData = {
     body?: never;
     path: {
@@ -14143,6 +14610,35 @@ export type GetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetResponses = {
     200: TaskSummary;
 };
 export type GetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetResponse = GetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetResponses[keyof GetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetResponses];
+export type GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+        /**
+         * Task Id
+         */
+        task_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/cost';
+};
+export type GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetError = GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors[keyof GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors];
+export type GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskCost;
+};
+export type GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponse = GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses[keyof GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses];
 export type DeleteWalletV1AgentsAgentIdWalletDeleteData = {
     body?: never;
     path: {
@@ -17986,6 +18482,117 @@ export type RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstan
     204: void;
 };
 export type RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponse = RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponses[keyof RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponses];
+export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Instance Id
+         */
+        instance_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}';
+};
+export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors = {
+    /**
+     * The caller does not manage the folder, or may not share the connection
+     */
+    403: unknown;
+    /**
+     * Folder or MCP instance not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteError = UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors[keyof UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors];
+export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse = UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses[keyof UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses];
+export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Instance Id
+         */
+        instance_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}';
+};
+export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors = {
+    /**
+     * The caller does not manage the folder, or may not share the connection
+     */
+    403: unknown;
+    /**
+     * Folder or MCP instance not found
+     */
+    404: unknown;
+    /**
+     * The MCP instance is not linked to the folder
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutError = ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors[keyof ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors];
+export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse = ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses[keyof ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses];
+export type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Instance Id
+         */
+        instance_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id}';
+};
+export type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors = {
+    /**
+     * Folder or app not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetError = GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors[keyof GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors];
+export type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: FolderAppResponse;
+};
+export type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse = GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses[keyof GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses];
 export type AddSkillToProjectV1ProjectsProjectIdSkillsPostData = {
     body: AssociationBody;
     path: {
@@ -20670,6 +21277,12 @@ export type GetAllTasksV1TasksGetData = {
          */
         search?: string | null;
         /**
+         * Top Level
+         *
+         * Only tasks nobody delegated: a subtask shows inside the task that handed it off.
+         */
+        top_level?: boolean;
+        /**
          * Limit
          *
          * Maximum number of tasks to return
@@ -21532,3 +22145,149 @@ export type OauthConsentDecideV1OauthConsentPostResponses = {
     200: OAuthConsentRedirect;
 };
 export type OauthConsentDecideV1OauthConsentPostResponse = OauthConsentDecideV1OauthConsentPostResponses[keyof OauthConsentDecideV1OauthConsentPostResponses];
+export type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/permissions';
+};
+export type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors = {
+    /**
+     * The caller reads the folder but does not manage it
+     */
+    403: unknown;
+    /**
+     * Folder not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetError = ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors[keyof ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors];
+export type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses = {
+    /**
+     * Response List Folder Permissions V1 Projects  Project Id  Permissions Get
+     *
+     * Successful Response
+     */
+    200: Array<FolderPermissionResponse>;
+};
+export type ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponse = ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses[keyof ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses];
+export type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostData = {
+    body: FolderPermissionCreate;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/permissions';
+};
+export type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors = {
+    /**
+     * The caller does not manage the folder
+     */
+    403: unknown;
+    /**
+     * Folder, or the person, not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostError = GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors[keyof GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors];
+export type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: FolderPermissionResponse;
+    /**
+     * An invitation was made; the permission is pending
+     */
+    202: unknown;
+};
+export type GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponse = GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses[keyof GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses];
+export type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Permission Id
+         */
+        permission_id: string;
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}';
+};
+export type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors = {
+    /**
+     * The caller does not manage the folder
+     */
+    403: unknown;
+    /**
+     * Folder or permission not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteError = RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors[keyof RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors];
+export type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponse = RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses[keyof RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses];
+export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchData = {
+    body: FolderPermissionUpdate;
+    path: {
+        /**
+         * Permission Id
+         */
+        permission_id: string;
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}';
+};
+export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors = {
+    /**
+     * The caller does not manage the folder
+     */
+    403: unknown;
+    /**
+     * Folder or permission not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchError = UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors[keyof UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors];
+export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: FolderPermissionResponse;
+};
+export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse = UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses[keyof UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses];

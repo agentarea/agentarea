@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"os"
 	"path"
 	"regexp"
 	"slices"
@@ -108,6 +110,18 @@ func (w *Workspaces) stored(ctx context.Context, workspaceID, taskID, under stri
 	return out, nil
 }
 
+// List is api.TaskWorkspace.List.
+func (w *Workspaces) List(ctx context.Context, workspaceID, taskID, prefix string) ([]string, error) {
+	if _, err := w.taskPrefix(workspaceID, taskID); err != nil {
+		return nil, err
+	}
+	files, err := w.stored(ctx, workspaceID, taskID, prefix)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(files)), nil
+}
+
 // checkQuotas refuses a write that would leave the task over its limits;
 // sizes maps each path written to its new size.
 func (w *Workspaces) checkQuotas(ctx context.Context, workspaceID, taskID string, sizes map[string]int64) error {
@@ -199,6 +213,52 @@ func (w *Workspaces) PutFiles(ctx context.Context, workspaceID, taskID string, f
 		w.record(ctx, workspaceID, taskID, p, action(statErr == nil), opts.Actor)
 	}
 	return nil
+}
+
+// PutStream is PutFiles for one file read from body, spooled to local disk.
+func (w *Workspaces) PutStream(ctx context.Context, workspaceID, taskID, filePath string, body io.Reader, contentType string, opts api.WriteOptions) (int64, error) {
+	p, err := writable(filePath)
+	if err != nil {
+		return 0, err
+	}
+	key, err := w.fileKey(workspaceID, taskID, p)
+	if err != nil {
+		return 0, err
+	}
+	spool, err := os.CreateTemp("", "agentarea-task-file-*")
+	if err != nil {
+		return 0, fmt.Errorf("spooling %s: %w", p, err)
+	}
+	defer func() {
+		_ = spool.Close()
+		_ = os.Remove(spool.Name())
+	}()
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(spool, h), io.LimitReader(body, w.Limits.MaxFileBytes+1))
+	if err != nil {
+		return 0, fmt.Errorf("reading %s: %w", p, err)
+	}
+	if err := w.checkQuotas(ctx, workspaceID, taskID, map[string]int64{p: n}); err != nil {
+		return 0, err
+	}
+	if _, err := spool.Seek(0, io.SeekStart); err != nil {
+		return 0, err
+	}
+	_, statErr := w.Blob.Stat(ctx, key)
+	if statErr != nil && !errors.Is(statErr, blob.ErrNotFound) {
+		return 0, statErr
+	}
+	if contentType == "" {
+		contentType = domain.ContentTypeOf(p)
+	}
+	digest := hex.EncodeToString(h.Sum(nil))
+	if err := w.Blob.Put(ctx, key, spool, n, blob.PutOptions{
+		ContentType: contentType, Metadata: map[string]string{"sha256": digest}, SHA256: digest,
+	}); err != nil {
+		return 0, err
+	}
+	w.record(ctx, workspaceID, taskID, p, action(statErr == nil), opts.Actor)
+	return n, nil
 }
 
 // AttachObject is attach_object.
@@ -346,29 +406,44 @@ func (w *Workspaces) ImportPrefix(ctx context.Context, workspaceID, taskID, sour
 	return w.put(ctx, indexKey, body, "application/json")
 }
 
-// copyHashed copies one source object to key with its sha256 recorded.
+// copyHashed copies one source object to key with its sha256 recorded, streaming it through
+// a temporary file so a large file is never held in memory.
 func (w *Workspaces) copyHashed(ctx context.Context, src blob.Info, key, relative string) (string, error) {
 	rc, info, err := w.Blob.Get(ctx, src.Key)
 	if err != nil {
 		return "", err
 	}
-	data, err := io.ReadAll(io.LimitReader(rc, w.Limits.MaxFileBytes+1))
-	_ = rc.Close()
+	defer func() { _ = rc.Close() }()
+	spool, err := os.CreateTemp("", "agentarea-task-import-*")
+	if err != nil {
+		return "", fmt.Errorf("spooling %s: %w", relative, err)
+	}
+	defer func() {
+		_ = spool.Close()
+		_ = os.Remove(spool.Name())
+	}()
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(spool, h), io.LimitReader(rc, w.Limits.MaxFileBytes+1))
 	if err != nil {
 		return "", err
 	}
-	if int64(len(data)) != src.Size {
+	if n != src.Size {
 		return "", wsInvalid("source object size changed during import: %s", domain.PyRepr(relative))
+	}
+	if _, err := spool.Seek(0, io.SeekStart); err != nil {
+		return "", err
 	}
 	ct := info.ContentType
 	if ct == "" {
 		ct = domain.ContentTypeOf(relative)
 	}
-	if err := w.put(ctx, key, data, ct); err != nil {
+	digest := hex.EncodeToString(h.Sum(nil))
+	if err := w.Blob.Put(ctx, key, spool, n, blob.PutOptions{
+		ContentType: ct, Metadata: map[string]string{"sha256": digest}, SHA256: digest,
+	}); err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:]), nil
+	return digest, nil
 }
 
 // ReferenceSkill writes the reference that shows pkg at inputs/skills/{dir}.
@@ -622,47 +697,6 @@ func (w *Workspaces) Digest(ctx context.Context, workspaceID, taskID, path strin
 		return "", err
 	}
 	return at.sha, nil
-}
-
-// GetObjectRef is get_object_ref: a verified task object read by its
-// reference, the content-addressed objects/{sha256} an execution's stdout or
-// stderr is kept at.
-func (w *Workspaces) GetObjectRef(ctx context.Context, workspaceID, taskID string, ref map[string]any) ([]byte, error) {
-	prefix, err := w.taskPrefix(workspaceID, taskID)
-	if err != nil {
-		return nil, err
-	}
-	rel := strOf(ref["relative_path"])
-	digest := strOf(ref["sha256"])
-	size, isNum := ref["size"].(json.Number)
-	n, nerr := size.Int64()
-	if rel == "" || !isNum || nerr != nil || n < 0 || n > w.Limits.MaxFileBytes || !isSHA256(digest) {
-		return nil, wsInvalid("workspace object reference identity is invalid")
-	}
-	if _, err := normalize(rel); err != nil {
-		return nil, err
-	}
-	key := prefix + "/objects/" + digest
-	if strOf(ref["object_uri"]) != "s3://"+w.Bucket+"/"+key {
-		return nil, wsInvalid("workspace object URI does not match its sha256")
-	}
-	rc, _, err := w.Blob.Get(ctx, key)
-	if errors.Is(err, blob.ErrNotFound) {
-		return nil, wsInvalid("workspace object identity is unavailable for %s", domain.PyRepr(rel))
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rc.Close() }()
-	data, err := io.ReadAll(io.LimitReader(rc, n+1))
-	if err != nil {
-		return nil, err
-	}
-	sum := sha256.Sum256(data)
-	if int64(len(data)) != n || hex.EncodeToString(sum[:]) != digest {
-		return nil, wsInvalid("workspace object verification failed for %s", domain.PyRepr(rel))
-	}
-	return data, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

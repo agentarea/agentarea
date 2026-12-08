@@ -67,7 +67,7 @@ export function SidebarBalance() {
                   aria-hidden
                   className={cn(
                     "absolute -right-0.5 -top-0.5 size-1.5 rounded-full ring-2 ring-sidebar",
-                    balance.exhausted ? "bg-red-600" : "bg-amber-500"
+                    balance.exhausted ? "bg-red-600" : "bg-primary"
                   )}
                 />
               )}

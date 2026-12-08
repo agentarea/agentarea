@@ -80,8 +80,11 @@ export interface AgentIdentityInput {
 export function resolveAgentIdentity(agent: AgentIdentityInput): {
   hue: AvatarHue;
   iconKey: string;
+  /** The agent picked its icon; one that did not is told apart by its initials. */
+  iconChosen: boolean;
 } {
   return {
+    iconChosen: Boolean(agent.icon && ICON_BY_KEY[agent.icon]),
     hue: isAvatarHue(agent.hue)
       ? agent.hue
       : deterministicHue(agent.id || agent.name || "agent"),

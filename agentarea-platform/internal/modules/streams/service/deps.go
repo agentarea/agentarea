@@ -144,12 +144,14 @@ type Deps struct {
 	Log *slog.Logger
 }
 
-// MCPEventInstance is what an MCP Events source reads of an MCP server instance.
+// MCPEventInstance is what an MCP Events or MCP tool source reads of an MCP server instance.
 type MCPEventInstance struct {
 	AuthConfigID *string
 	ManagedBy    *string
 	// Events is the instance's stored events record (MCPServerInstance.events).
 	Events map[string]any
+	// Tools are the instance's tools as stored.
+	Tools []any
 }
 
 // MCPEventSources is connections' MCP server instances of a workspace (app adapts its store).

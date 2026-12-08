@@ -640,6 +640,7 @@ export const zBundleAgent = z.object({
  * The stream an automation runs on and the events it takes.
  */
 export const zBundleTriggerOn = z.object({
+  conditions: z.record(z.string(), z.unknown()).optional(),
   filter: z.record(z.string(), z.unknown()).optional(),
   stream: z.string().min(1),
 });
@@ -1025,18 +1026,6 @@ export const zContinueTaskPayload = z.object({
   additional_iterations: z.int().gte(0).lte(1000).optional().default(0),
   additional_tokens: z.int().gte(0).lte(10000000).optional().default(0),
   additional_tool_calls: z.int().gte(0).lte(10000).optional().default(0),
-});
-
-/**
- * CreateInvitationBody
- */
-export const zCreateInvitationBody = z.object({
-  email: z
-    .string()
-    .max(320)
-    .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)
-    .nullish(),
-  expires_in_days: z.int().gte(1).lte(365).nullish(),
 });
 
 /**
@@ -1514,26 +1503,6 @@ export const zInvitationEmailDelivery = z.enum([
 ]);
 
 /**
- * InvitationCreatedResponse
- *
- * Same as InvitationResponse plus the plaintext token, returned ONCE.
- */
-export const zInvitationCreatedResponse = z.object({
-  accepted_at: z.iso.datetime().nullable(),
-  accepted_by_user_id: z.string().nullable(),
-  created_at: z.iso.datetime(),
-  email: z.string().nullable(),
-  email_delivery: zInvitationEmailDelivery,
-  expires_at: z.iso.datetime(),
-  id: z.uuid(),
-  invited_by: z.string(),
-  invited_by_display_name: z.string().nullable(),
-  status: z.string(),
-  token: z.string(),
-  workspace_id: z.string(),
-});
-
-/**
  * InvitationPreviewBody
  */
 export const zInvitationPreviewBody = z.object({
@@ -1554,22 +1523,6 @@ export const zInvitationPreviewResponse = z.object({
   inviter_display_name: z.string().nullable(),
   inviter_email: z.string().nullable(),
   workspace_name: z.string(),
-});
-
-/**
- * InvitationResponse
- */
-export const zInvitationResponse = z.object({
-  accepted_at: z.iso.datetime().nullable(),
-  accepted_by_user_id: z.string().nullable(),
-  created_at: z.iso.datetime(),
-  email: z.string().nullable(),
-  expires_at: z.iso.datetime(),
-  id: z.uuid(),
-  invited_by: z.string(),
-  invited_by_display_name: z.string().nullable(),
-  status: z.string(),
-  workspace_id: z.string(),
 });
 
 /**
@@ -1937,6 +1890,7 @@ export const zMemberRemovalPendingResponse = z.object({
  * MemberResponse
  */
 export const zMemberResponse = z.object({
+  access: z.enum(["all", "selected"]).optional().default("all"),
   display_name: z.string().nullable(),
   email: z.string().nullable(),
   id: z.uuid(),
@@ -2111,7 +2065,13 @@ export const zModelSpecCreate = z.object({
   kind: zModelKind.optional().default("chat"),
   max_output_tokens: z.int().gt(0).lte(2147483647).nullish(),
   model_name: z.string(),
+  output_cost_per_image: z
+    .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
+    .nullish(),
   output_cost_per_token: z
+    .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
+    .nullish(),
+  output_cost_per_video_per_second: z
     .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
     .nullish(),
   provider_spec_id: z.uuid(),
@@ -2136,7 +2096,13 @@ export const zModelSpecUpdate = z.object({
     .nullish(),
   is_active: z.boolean().nullish(),
   max_output_tokens: z.int().gt(0).lte(2147483647).nullish(),
+  output_cost_per_image: z
+    .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
+    .nullish(),
   output_cost_per_token: z
+    .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
+    .nullish(),
+  output_cost_per_video_per_second: z
     .union([z.number(), z.string().regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)])
     .nullish(),
 });
@@ -2913,6 +2879,8 @@ export const zProjectFileListResponse = z.object({
 export const zProjectMcpInstanceRef = z.object({
   id: z.uuid(),
   name: z.string(),
+  shared: z.boolean().optional(),
+  access: z.enum(["none", "read_only", "full"]).optional(),
 });
 
 /**
@@ -2928,6 +2896,8 @@ export const zProjectSkillRef = z.object({
  */
 export const zProjectResponse = z.object({
   agents: z.array(zProjectAgentRef).optional().default([]),
+  can_manage: z.boolean().optional().default(false),
+  can_write: z.boolean().optional().default(false),
   created_by: z.string(),
   description: z.string().nullable(),
   id: z.uuid(),
@@ -2973,6 +2943,7 @@ export const zProviderConfigResponse = z.object({
   created_at: z.iso.datetime(),
   created_by: z.string(),
   endpoint_url: z.string().nullable(),
+  has_credential: z.boolean(),
   id: z.string(),
   is_active: z.boolean(),
   is_public: z.boolean(),
@@ -3537,9 +3508,12 @@ export const zSecretValueUpdate = z.object({
  * ``members``: anyone linked whom the graph lets run the agent.
  * ``ids``: exactly these accounts at the provider, linked or not; the owner
  * answers for them, so their runs are the owner's.
+ * ``anyone``: anyone who can write to the bot, linked or not.
+ *
+ * Outside a private chat a run is always the agent's, never the sender's own.
  */
 export const zSenders = z.object({
-  allow: z.enum(["owner", "members", "ids"]),
+  allow: z.enum(["owner", "members", "ids", "anyone"]),
   ids: z.array(z.string()).max(100).optional().default([]),
 });
 
@@ -4199,6 +4173,67 @@ export const zTaskCommandPayload = z.object({
 });
 
 /**
+ * TaskCostModel
+ *
+ * What one model cost, by who paid.
+ */
+export const zTaskCostModel = z.object({
+  name: z.string(),
+  model_instance_id: z.string().nullable(),
+  payer: z.string(),
+  calls: z.int(),
+  tokens: z.int(),
+  amount: z.number(),
+});
+
+/**
+ * TaskCostTool
+ *
+ * A tool the task called: every call from its events, and what the paid ones cost from the ledger.
+ */
+export const zTaskCostTool = z.object({
+  name: z.string(),
+  server: z.string().nullable(),
+  connection_id: z.string().nullable(),
+  calls: z.int(),
+  failed: z.int(),
+  amount: z.number(),
+});
+
+/**
+ * TaskCostSubtask
+ *
+ * A direct subtask with everything under it.
+ */
+export const zTaskCostSubtask = z.object({
+  task_id: z.uuid(),
+  agent_id: z.uuid(),
+  agent_name: z.string().nullable(),
+  status: z.string(),
+  total: z.number(),
+  charged: z.number(),
+  own_keys: z.number(),
+  models: z.array(zTaskCostModel),
+  tools: z.array(zTaskCostTool),
+});
+
+/**
+ * TaskCost
+ *
+ * What a task cost, from the spend ledger and its tool calls: its own models and tools, and each direct subtask. Totals include the subtasks.
+ */
+export const zTaskCost = z.object({
+  task_id: z.uuid(),
+  currency: z.string(),
+  total: z.number(),
+  charged: z.number(),
+  own_keys: z.number(),
+  models: z.array(zTaskCostModel),
+  tools: z.array(zTaskCostTool),
+  subtasks: z.array(zTaskCostSubtask),
+});
+
+/**
  * TaskDefinitionCreate
  *
  * A saved task: the agent, what to ask it, and the parameters to ask with.
@@ -4428,20 +4463,20 @@ export const zTelegramLinkRequest = z.object({
 });
 
 /**
- * TelegramLinkOfferRequest
+ * LinkOfferRequest
  */
-export const zTelegramLinkOfferRequest = z.object({
+export const zLinkOfferRequest = z.object({
   code: z.string().min(1),
 });
 
 /**
- * TelegramLinkOfferResponse
+ * LinkOfferResponse
  *
- * The Telegram account a bot offered a link for, as Telegram named it when the bot
+ * The messenger account a bot offered a link for, as the messenger named it when the bot
  * answered, and the workspace whose bot offered it; only a member of that workspace
  * sees or accepts it. linked_to is who already holds it: "you", "another_account", or null.
  */
-export const zTelegramLinkOfferResponse = z.object({
+export const zLinkOfferResponse = z.object({
   bot: z.string().nullable(),
   display_name: z.string().nullable(),
   external_id: z.string(),
@@ -5226,6 +5261,7 @@ export const zWorkspaceRegistryUpdate = z.object({
  * WorkspaceResponse
  */
 export const zWorkspaceResponse = z.object({
+  access: z.enum(["all", "selected"]).optional().default("all"),
   can_administer: z.boolean(),
   id: z.string(),
   logo_url: z.string().nullish(),
@@ -5321,7 +5357,9 @@ export const zAgentareaApiApiV1ModelSpecsModelSpecResponse = z.object({
   kind: zModelKind.optional().default("chat"),
   max_output_tokens: z.int().nullish(),
   model_name: z.string(),
+  output_cost_per_image: z.string().nullish(),
   output_cost_per_token: z.string().nullish(),
+  output_cost_per_video_per_second: z.string().nullish(),
   provider_key: z.string().nullish(),
   provider_name: z.string().nullish(),
   provider_spec_id: z.string(),
@@ -5347,7 +5385,9 @@ export const zAgentareaApiApiV1ProviderSpecsModelSpecResponse = z.object({
   kind: zModelKind.optional().default("chat"),
   max_output_tokens: z.int().nullish(),
   model_name: z.string(),
+  output_cost_per_image: z.string().nullish(),
   output_cost_per_token: z.string().nullish(),
+  output_cost_per_video_per_second: z.string().nullish(),
   provider_spec_id: z.string(),
   supports_function_calling: z.boolean().nullish().default(false),
   supports_reasoning: z.boolean().nullish().default(false),
@@ -5437,6 +5477,148 @@ export const zMemberWorkResponse = z.object({
   stream_sources: z.int(),
   triggers: z.int(),
   user_id: z.string(),
+});
+
+/**
+ * InvitationGrant
+ */
+export const zInvitationGrant = z.object({
+  project_id: z.uuid(),
+  role: z.enum(["viewer", "editor"]),
+});
+
+/**
+ * CreateInvitationBody
+ */
+export const zCreateInvitationBody = z.object({
+  email: z
+    .string()
+    .max(320)
+    .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)
+    .nullish(),
+  expires_in_days: z.int().gte(1).lte(365).nullish(),
+  grants: z.array(zInvitationGrant).optional().default([]),
+  whole_workspace: z.boolean().optional().default(true),
+});
+
+/**
+ * InvitationCreatedResponse
+ *
+ * Same as InvitationResponse plus the plaintext token, returned ONCE.
+ */
+export const zInvitationCreatedResponse = z.object({
+  accepted_at: z.iso.datetime().nullable(),
+  accepted_by_user_id: z.string().nullable(),
+  created_at: z.iso.datetime(),
+  email: z.string().nullable(),
+  email_delivery: zInvitationEmailDelivery,
+  expires_at: z.iso.datetime(),
+  grants: z.array(zInvitationGrant).optional().default([]),
+  id: z.uuid(),
+  invited_by: z.string(),
+  invited_by_display_name: z.string().nullable(),
+  status: z.string(),
+  token: z.string(),
+  whole_workspace: z.boolean().optional().default(true),
+  workspace_id: z.string(),
+});
+
+/**
+ * InvitationResponse
+ */
+export const zInvitationResponse = z.object({
+  accepted_at: z.iso.datetime().nullable(),
+  accepted_by_user_id: z.string().nullable(),
+  created_at: z.iso.datetime(),
+  email: z.string().nullable(),
+  expires_at: z.iso.datetime(),
+  grants: z.array(zInvitationGrant).optional().default([]),
+  id: z.uuid(),
+  invited_by: z.string(),
+  invited_by_display_name: z.string().nullable(),
+  status: z.string(),
+  whole_workspace: z.boolean().optional().default(true),
+  workspace_id: z.string(),
+});
+
+/**
+ * FolderPermissionSubject
+ */
+export const zFolderPermissionSubject = z.object({
+  email: z.string().nullable(),
+  id: z.string().nullable(),
+  name: z.string().nullable(),
+});
+
+/**
+ * FolderPermissionSource
+ */
+export const zFolderPermissionSource = z.object({
+  id: z.string(),
+  name: z.string().nullish(),
+  type: z.enum(["folder", "workspace"]),
+});
+
+/**
+ * FolderPermissionResponse
+ */
+export const zFolderPermissionResponse = z.object({
+  id: z.string(),
+  inherited: z.boolean(),
+  inherited_from: zFolderPermissionSource.nullable(),
+  role: z.enum(["viewer", "editor", "manager"]),
+  status: z.enum(["active", "pending"]),
+  subject: zFolderPermissionSubject,
+  type: z.literal("user"),
+  app_role: z.enum(["apps.viewer", "apps.operator"]).nullable(),
+});
+
+/**
+ * FolderPermissionSubjectInput
+ *
+ * A member by id, or a person by email (an invitation is made when they are not in the workspace).
+ */
+export const zFolderPermissionSubjectInput = z.object({
+  email: z.string().min(1).max(320).nullish(),
+  id: z.string().min(1).max(255).nullish(),
+});
+
+/**
+ * FolderPermissionCreate
+ */
+export const zFolderPermissionCreate = z.object({
+  role: z.enum(["viewer", "editor", "manager"]),
+  subject: zFolderPermissionSubjectInput,
+  app_role: z.enum(["apps.viewer", "apps.operator"]).nullish(),
+});
+
+/**
+ * FolderPermissionUpdate
+ */
+export const zFolderPermissionUpdate = z.object({
+  role: z.enum(["viewer", "editor", "manager"]),
+  app_role: z.enum(["apps.viewer", "apps.operator"]).nullish(),
+});
+
+/**
+ * FolderAppVerification
+ */
+export const zFolderAppVerification = z.object({
+  status: z.string(),
+});
+
+/**
+ * FolderAppResponse
+ *
+ * An MCP instance linked to a folder, as its app page renders it.
+ */
+export const zFolderAppResponse = z.object({
+  access: z.enum(["none", "read_only", "full"]),
+  id: z.uuid(),
+  name: z.string(),
+  tools: z.array(z.record(z.string(), z.unknown())),
+  transport: z.string(),
+  verification: zFolderAppVerification,
 });
 
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
@@ -5555,23 +5737,33 @@ export const zStartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostBody =
 export const zStartTelegramLinkV1MeExternalIdentitiesTelegramLinkPostResponse =
   zTelegramLinkResponse;
 
-export const zAcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostBody =
-  zTelegramLinkOfferRequest;
+export const zAcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostBody =
+  zLinkOfferRequest;
+
+export const zAcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostPath =
+  z.object({
+    provider: z.string().regex(/^[a-z][a-z0-9_]*$/),
+  });
 
 /**
  * Successful Response
  */
-export const zAcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponse =
+export const zAcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponse =
   zExternalIdentityResponse;
 
-export const zPreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostBody =
-  zTelegramLinkOfferRequest;
+export const zPreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostBody =
+  zLinkOfferRequest;
+
+export const zPreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostPath =
+  z.object({
+    provider: z.string().regex(/^[a-z][a-z0-9_]*$/),
+  });
 
 /**
  * Successful Response
  */
-export const zPreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponse =
-  zTelegramLinkOfferResponse;
+export const zPreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponse =
+  zLinkOfferResponse;
 
 export const zUnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeletePath =
   z.object({
@@ -6029,6 +6221,16 @@ export const zGetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetPath = z.object(
  */
 export const zGetTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGetResponse =
   zTaskSummary;
+
+export const zGetTaskCostV1AgentsAgentIdTasksTaskIdCostGetPath = z.object({
+  agent_id: z.uuid(),
+  task_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zGetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponse = zTaskCost;
 
 export const zDeleteWalletV1AgentsAgentIdWalletDeletePath = z.object({
   agent_id: z.string(),
@@ -7499,6 +7701,41 @@ export const zRemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInst
 export const zRemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponse =
   z.void();
 
+export const zUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeletePath =
+  z.object({
+    project_id: z.uuid(),
+    instance_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse =
+  z.void();
+
+export const zShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutPath =
+  z.object({
+    project_id: z.uuid(),
+    instance_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse =
+  z.void();
+
+export const zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetPath = z.object({
+  project_id: z.uuid(),
+  instance_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse =
+  zFolderAppResponse;
+
 export const zAddSkillToProjectV1ProjectsProjectIdSkillsPostBody =
   zAssociationBody;
 
@@ -8582,6 +8819,7 @@ export const zGetAllTasksV1TasksGetQuery = z.object({
     .nullish(),
   created_by: z.string().nullish(),
   search: z.string().nullish(),
+  top_level: z.boolean().optional().default(false),
   limit: z.int().gte(1).lte(1000).optional().default(100),
   offset: z.int().gte(0).lte(1000000000).optional().default(0),
 });
@@ -8939,3 +9177,54 @@ export const zOauthConsentDecideV1OauthConsentPostBody = zOAuthConsentDecision;
  */
 export const zOauthConsentDecideV1OauthConsentPostResponse =
   zOAuthConsentRedirect;
+
+export const zListFolderPermissionsV1ProjectsProjectIdPermissionsGetPath =
+  z.object({
+    project_id: z.uuid(),
+  });
+
+/**
+ * Response List Folder Permissions V1 Projects  Project Id  Permissions Get
+ *
+ * Successful Response
+ */
+export const zListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponse =
+  z.array(zFolderPermissionResponse);
+
+export const zGrantFolderPermissionV1ProjectsProjectIdPermissionsPostBody =
+  zFolderPermissionCreate;
+
+export const zGrantFolderPermissionV1ProjectsProjectIdPermissionsPostPath =
+  z.object({
+    project_id: z.uuid(),
+  });
+
+export const zGrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponse =
+  z.union([zFolderPermissionResponse, z.unknown()]);
+
+export const zRevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeletePath =
+  z.object({
+    permission_id: z.string(),
+    project_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zRevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponse =
+  z.void();
+
+export const zUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchBody =
+  zFolderPermissionUpdate;
+
+export const zUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchPath =
+  z.object({
+    permission_id: z.string(),
+    project_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse =
+  zFolderPermissionResponse;

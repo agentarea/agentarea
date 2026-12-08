@@ -2,10 +2,12 @@ package service
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
@@ -18,6 +20,8 @@ type Store interface {
 	Create(ctx context.Context, s db.Session, id uuid.UUID, createdBy string, n domain.New, now time.Time) (domain.Project, error)
 	Get(ctx context.Context, s db.Session, id uuid.UUID) (domain.Project, bool, error)
 	List(ctx context.Context, s db.Session, limit, offset int32) ([]domain.Project, error)
+	// ListByIDs is the workspace's projects among ids, oldest first.
+	ListByIDs(ctx context.Context, s db.Session, ids []uuid.UUID, limit, offset int32) ([]domain.Project, error)
 	Node(ctx context.Context, s db.Session, id uuid.UUID) (domain.Node, bool, error)
 	Update(ctx context.Context, s db.Session, id uuid.UUID, p domain.Patch, now time.Time) (bool, error)
 	Delete(ctx context.Context, s db.Session, id uuid.UUID) (bool, error)
@@ -27,11 +31,24 @@ type Store interface {
 	AgentProjects(ctx context.Context, s db.Session, agentID uuid.UUID) ([]uuid.UUID, error)
 }
 
+// Graph is what projects asks of the authorization graph: it writes a
+// folder's tuples and answers who reaches it.
+type Graph interface {
+	authz.Checker
+	authz.BatchChecker
+	authz.Lister
+	authz.Reader
+	authz.Writer
+}
+
 // Agents reads agents and skills (agents module).
 type Agents = agentsapi.Lookup
 
 // Connections reads MCP server instances (connections module).
 type Connections = connectionsapi.Lookup
+
+// Apps reads the MCP instances a folder opens as apps (connections module).
+type Apps = connectionsapi.Apps
 
 // Files is the workspace file store (sandbox module).
 type Files = sandboxapi.Files
@@ -42,6 +59,12 @@ type Deps struct {
 	Store       Store
 	Agents      Agents
 	Connections Connections
+	// Apps is required by the folder app route.
+	Apps Apps
+	// Graph is required: a folder is an object of it.
+	Graph Graph
+	// Log is where a failure after a commit is reported; nil is slog.Default.
+	Log *slog.Logger
 	// Files is nil until sandbox implements it; the file routes are not
 	// mounted without it.
 	Files Files

@@ -18,13 +18,13 @@ import (
 // The shell and file toolsets run in the task's sandbox (shell_toolset,
 // file_toolset over SandboxFileStore), so code a run saves is what its
 // commands see; the built-in read_file reads a task input from the task
-// workspace without one.
+// workspace without one. The shell runs as SandboxExec, not here.
 const (
-	shellToolset = "agentarea/shell"
+	shellToolset = domain.ShellToolset
 	filesToolset = domain.FilesToolset
 )
 
-// sandboxTools is the code binding of the shell and file toolsets.
+// sandboxTools is the code binding of the file toolset.
 type sandboxTools struct {
 	rt sandboxapi.Runtime
 	ws sandboxapi.TaskWorkspace
@@ -32,10 +32,7 @@ type sandboxTools struct {
 
 func (s *Service) sandboxCaller(in ToolCall) ToolCaller {
 	b := in.Binding
-	if b.Source != "code" || b.Code == nil || s.d.Runtime == nil {
-		return nil
-	}
-	if b.Code.Namespace != shellToolset && b.Code.Namespace != filesToolset {
+	if b.Source != "code" || b.Code == nil || s.d.Runtime == nil || b.Code.Namespace != filesToolset {
 		return nil
 	}
 	return sandboxTools{rt: s.d.Runtime, ws: s.d.Workspace}
@@ -54,54 +51,31 @@ func filesTask(inv ToolInvocation) string {
 }
 
 func (t sandboxTools) Call(ctx context.Context, inv ToolInvocation) (ToolOutput, error) {
-	ns, method := inv.Binding.Code.Namespace, inv.Binding.Code.Method
-	if ns == shellToolset && method == "bash" {
-		return t.bash(ctx, inv)
+	method := inv.Binding.Code.Method
+	ws, task := inv.Principal.WorkspaceID, filesTask(inv)
+	if method == "read_file" {
+		return t.readFile(ctx, ws, task, inv.Args)
 	}
-	if ns == filesToolset {
-		ws, task := inv.Principal.WorkspaceID, filesTask(inv)
-		if method == "read_file" {
-			return t.readFile(ctx, ws, task, inv.Args)
-		}
-		var text string
-		var err error
-		switch method {
-		case "save_file":
-			text, err = t.saveFile(ctx, ws, task, inv.Args)
-		case "list_files":
-			text, err = t.listFiles(ctx, ws, task, inv.Args, false)
-		case "search_files":
-			text, err = t.listFiles(ctx, ws, task, inv.Args, true)
-		default:
-			return unknownTool(inv.ToolName), nil
-		}
-		if err != nil {
-			return ToolOutput{}, err
-		}
-		return ToolOutput{Success: true, Result: text, Source: "builtin"}, nil
+	var text string
+	var err error
+	switch method {
+	case "save_file":
+		text, err = t.saveFile(ctx, ws, task, inv.Args)
+	case "list_files":
+		text, err = t.listFiles(ctx, ws, task, inv.Args, false)
+	case "search_files":
+		text, err = t.listFiles(ctx, ws, task, inv.Args, true)
+	default:
+		return unknownTool(inv.ToolName), nil
 	}
-	return unknownTool(inv.ToolName), nil
+	if err != nil {
+		return ToolOutput{}, err
+	}
+	return ToolOutput{Success: true, Result: text, Source: "builtin"}, nil
 }
 
 func unknownTool(name string) ToolOutput {
 	return ToolOutput{Result: "MCP tool error: Unknown tool: " + name, Error: "Unknown tool: " + name, Source: "builtin"}
-}
-
-func (t sandboxTools) bash(ctx context.Context, inv ToolInvocation) (ToolOutput, error) {
-	call := sandboxapi.BashCall{WorkspaceID: inv.Principal.WorkspaceID, TaskID: filesTask(inv), WorkflowID: inv.WorkflowID}
-	call.Command, _ = inv.Args["command"].(string)
-	if v, ok := inv.Args["timeout_seconds"].(float64); ok {
-		n := int(v)
-		call.TimeoutSeconds = &n
-	}
-	if v, ok := inv.RunMetadata["project_id"]; ok && v != nil {
-		call.ProjectID = fmt.Sprint(v)
-	}
-	out, err := t.rt.Bash(ctx, call)
-	if err != nil {
-		return ToolOutput{}, err
-	}
-	return ToolOutput{Success: out.Success, Result: out.Result, Error: out.Error, ExitCode: out.ExitCode, Outcome: out.Outcome, Source: "builtin"}, nil
 }
 
 func stringArg(args map[string]any, name string) (string, error) {

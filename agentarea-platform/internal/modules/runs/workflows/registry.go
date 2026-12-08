@@ -5,6 +5,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
 // Queue is the worker an activity runs on.
@@ -17,7 +18,12 @@ const (
 	QueueTrigger Queue = "trigger"
 	// QueueRunner is api.RunnerTaskQueue(client), polled by the serve process holding the client's runner.
 	QueueRunner Queue = "runner"
+	// QueueSandbox is polled by the mcp role, which registers SandboxExec (ADR-0067).
+	QueueSandbox Queue = sandboxapi.QueueSandbox
 )
+
+// subtaskFilesWindow is how long copying a subtask's files waits out its sandbox.
+const subtaskFilesWindow = 10 * time.Minute
 
 // Retry is an activity's retry policy; MaxAttempts 0 retries until ScheduleToClose.
 // Backoff coefficient is 2 everywhere.
@@ -96,10 +102,14 @@ func ActivitySpecs() []ActivitySpec {
 			In: CreateDelegationTaskRequest{}, Out: CreateDelegationTaskResult{}, StartToClose: activity, Retry: retry(3), Step: 9},
 		{Name: api.ActivityContinueDelegationTask, Kind: durable.KindControl, Queue: QueueAgent,
 			In: ContinueDelegationTaskRequest{}, Out: ContinueDelegationTaskResult{}, StartToClose: activity, Retry: retry(3), Step: 9},
+		// A new subtask's sandbox may still be provisioning ("remains fenced until the allocation
+		// visibility window closes", about a minute): copying files waits it out, up to subtaskFilesWindow.
 		{Name: api.ActivityHandOverFiles, Kind: durable.KindData, Queue: QueueAgent,
-			In: HandOverFilesRequest{}, Out: HandOverFilesResult{}, StartToClose: 10 * time.Minute, Heartbeat: heartbeat, Retry: retry(3), Step: 9},
+			In: HandOverFilesRequest{}, Out: HandOverFilesResult{}, StartToClose: 10 * time.Minute, ScheduleToClose: subtaskFilesWindow,
+			Heartbeat: heartbeat, Retry: Retry{MaxAttempts: 0, Initial: 2 * time.Second, Max: 30 * time.Second}, Step: 9},
 		{Name: api.ActivityDeliverFiles, Kind: durable.KindData, Queue: QueueAgent,
-			In: DeliverFilesRequest{}, Out: DeliverFilesResult{}, StartToClose: 10 * time.Minute, Heartbeat: heartbeat, Retry: retry(3), Step: 9},
+			In: DeliverFilesRequest{}, Out: DeliverFilesResult{}, StartToClose: 10 * time.Minute, ScheduleToClose: subtaskFilesWindow,
+			Heartbeat: heartbeat, Retry: Retry{MaxAttempts: 0, Initial: 2 * time.Second, Max: 30 * time.Second}, Step: 9},
 		{Name: api.ActivityRunRunnerTurn, Kind: durable.KindData, Queue: QueueRunner,
 			In: RunnerTurnRequest{}, Out: RunnerTurnResult{}, StartToClose: 12 * time.Hour, ScheduleToStart: 10 * time.Minute,
 			Heartbeat: heartbeat, Retry: retry(1), WaitCancellation: true, Step: 10},
@@ -112,6 +122,12 @@ func ActivitySpecs() []ActivitySpec {
 		{Name: api.ActivityExecuteTool, Kind: durable.KindData, Queue: QueueAgent,
 			In: ToolCallRequest{}, Out: ToolCallResult{}, StartToClose: 40 * time.Minute, Heartbeat: heartbeat,
 			Retry: retry(3), WaitCancellation: true, Step: 12},
+		// The longest command (AGENTAREA_SANDBOX_MAX_EXEC_SECONDS, 30 min) with its completion
+		// grace, staging and capacity wait fits ExecuteTool's 40 min. A command no worker took
+		// in 5 min is waited out as a sandbox outage.
+		{Name: sandboxapi.ActivitySandboxExec, Kind: durable.KindData, Queue: QueueSandbox,
+			In: sandboxapi.ExecRequest{}, Out: sandboxapi.ExecResult{}, StartToClose: 40 * time.Minute,
+			ScheduleToStart: 5 * time.Minute, Heartbeat: heartbeat, Retry: retry(3), WaitCancellation: true, Step: 12},
 		{Name: api.ActivityGetRemoteTask, Kind: durable.KindData, Queue: QueueAgent,
 			In: RemoteTaskRequest{}, Out: ToolCallResult{}, StartToClose: activity, Retry: retry(3), Step: 12},
 		{Name: api.ActivityCancelRemoteTask, Kind: durable.KindData, Queue: QueueAgent,

@@ -246,6 +246,7 @@ export async function TriggerOverviewView({
       {model.needsOwner && (
         <NoticeBanner
           title={t("needsOwnerTitle")}
+          tone="attention"
           className="mx-4 mt-3 md:shrink-0"
         >
           {t("needsOwnerBody")}

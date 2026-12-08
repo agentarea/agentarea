@@ -48,9 +48,7 @@ function WorkspaceVerdictChip({ verdict }: { verdict: WorkspaceToolVerdict }) {
     <span
       className={cn(
         "flex shrink-0 cursor-default items-center gap-1 rounded-full px-2 py-0.5 text-[10px]",
-        denied
-          ? "bg-muted text-muted-foreground"
-          : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+        denied ? "bg-muted text-muted-foreground" : "bg-muted text-foreground"
       )}
       title={[
         denied ? t("workspaceDeniedHint") : t("workspaceApprovalHint"),
@@ -170,7 +168,7 @@ export const MethodsList: React.FC<MethodsListProps> = ({
                     className={cn(
                       "flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] transition-colors",
                       needsApproval
-                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                        ? "bg-muted text-foreground"
                         : "bg-muted/40 text-muted-foreground hover:bg-primary/10 hover:text-primary"
                     )}
                     onClick={() =>

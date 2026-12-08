@@ -21,10 +21,16 @@ type Tasks interface {
 // SenderStream marks a queued message a stream monitor wrote, not a person.
 const SenderStream = "stream"
 
+// SenderPlatform marks a message the run itself wrote to steer the model
+// (an empty or cut-off reply); nobody sent it.
+const SenderPlatform = "platform"
+
 // RunNotice is what a monitor tells its run: Message, from the monitor MonitorID.
 // Claim, when set, makes it go out at most once per event.
 type RunNotice struct {
 	TaskID, MonitorID, Message string
+	// Stream is the name of the stream the event came from, for the transcript.
+	Stream string
 	Claim                      FollowUpClaim
 }
 
@@ -95,4 +101,17 @@ var (
 	ErrTaskPolicyRejected = errors.New("task policy rejected")
 	ErrSpendCapReached    = errors.New("monthly spend cap reached")
 	ErrTaskDispatchFailed = errors.New("task dispatch failed")
+	// ErrTaskRefused is every *TaskRefusal.
+	ErrTaskRefused = errors.New("task start refused")
 )
+
+// TaskRefusal is why the deployment's admission refused to start a task:
+// Code is the answer's stable code, Detail what the caller reads.
+type TaskRefusal struct {
+	Code   string
+	Detail string
+}
+
+func (r *TaskRefusal) Error() string { return r.Detail }
+
+func (r *TaskRefusal) Is(target error) bool { return target == ErrTaskRefused }

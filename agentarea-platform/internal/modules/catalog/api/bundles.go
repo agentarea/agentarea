@@ -178,15 +178,18 @@ type BundleTrigger struct {
 }
 
 // BundleSchedule is the trigger an automation creates: on Cron in Timezone,
-// or, when StreamID is set, on that stream's events matching Filter. It asks
-// AgentID Text, or, when TaskDefinitionID is set, runs that saved task with Parameters.
+// or, when StreamID is set, on that stream's events matching Filter and meeting
+// Conditions. It asks AgentID Text, or, when TaskDefinitionID is set, runs that
+// saved task with Parameters.
 type BundleSchedule struct {
 	Name, Description, AgentID, Cron, Timezone, Text string
 	StreamID                                         *string
 	Filter                                           map[string]any
-	TaskDefinitionID                                 *string
-	Parameters                                       map[string]any
-	Enabled                                          bool
+	// Conditions are the trigger's conditions (rule, llm, combined), nil for none.
+	Conditions       map[string]any
+	TaskDefinitionID *string
+	Parameters       map[string]any
+	Enabled          bool
 }
 
 // BundleChannelNew is a channel: a stream named Name, its webhook source of
@@ -208,9 +211,11 @@ type BundleTriggerUpdate struct {
 	Description, AgentID, Text string
 	Cron, Timezone             *string
 	Filter                     map[string]any
-	TaskDefinitionSet          bool
-	TaskDefinitionID           *string
-	Parameters                 map[string]any
+	// Conditions replace the trigger's; nil keeps them, empty clears them.
+	Conditions        map[string]any
+	TaskDefinitionSet bool
+	TaskDefinitionID  *string
+	Parameters        map[string]any
 }
 
 // BundleChannelCredentials are the credentials stored for a channel's webhook source.

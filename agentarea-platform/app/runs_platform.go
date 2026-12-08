@@ -37,5 +37,8 @@ func (c platformCaller) Call(ctx context.Context, inv runsservice.ToolInvocation
 	if r.IsError {
 		out.Error, out.StructuredContent = r.Text, nil
 	}
+	for _, f := range r.Files {
+		out.Files = append(out.Files, runsservice.ToolFile{Name: f.Name, MimeType: f.MimeType, Data: f.Data, Open: f.Open})
+	}
 	return out, nil
 }

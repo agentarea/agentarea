@@ -214,6 +214,8 @@ func modelCreateBody(v any, in *input, errs fieldErrs) {
 	f.OutputCostPerToken = moneyField(o, "output_cost_per_token", errs)
 	f.CachedInputCostPerToken = moneyField(o, "cached_input_cost_per_token", errs)
 	f.CacheCreationInputCostPerToken = moneyField(o, "cache_creation_input_cost_per_token", errs)
+	f.OutputCostPerImage = moneyField(o, "output_cost_per_image", errs)
+	f.OutputCostPerVideoPerSecond = moneyField(o, "output_cost_per_video_per_second", errs)
 	f.DefaultContextStrategy, _ = str(o, "default_context_strategy", 0, 0, true, errs)
 	active := true
 	if b := strictBool(o, "is_active", errs); b != nil {
@@ -239,6 +241,8 @@ func modelUpdateBody(v any, in *input, errs fieldErrs) {
 	f.OutputCostPerToken = moneyField(o, "output_cost_per_token", errs)
 	f.CachedInputCostPerToken = moneyField(o, "cached_input_cost_per_token", errs)
 	f.CacheCreationInputCostPerToken = moneyField(o, "cache_creation_input_cost_per_token", errs)
+	f.OutputCostPerImage = moneyField(o, "output_cost_per_image", errs)
+	f.OutputCostPerVideoPerSecond = moneyField(o, "output_cost_per_video_per_second", errs)
 	f.DefaultContextStrategy, _ = str(o, "default_context_strategy", 0, 0, true, errs)
 	f.IsActive, _ = boolField(o, "is_active", errs)
 }

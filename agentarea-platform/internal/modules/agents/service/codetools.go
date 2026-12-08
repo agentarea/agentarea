@@ -49,11 +49,12 @@ func sandboxCodeToolsets() []CodeToolset {
 				method("bash", "destructive", "Run a bash command and return stdout, stderr, and the exit code."),
 			}},
 		{Name: "agentarea/context", DisplayName: "Organization Context", Category: "utility", Plane: ref("runtime"),
-			Description: "Read the organization library: shared reference files the organization keeps " +
-				"for every task (read-only).",
+			Description: "The workspace's files: the organization library and the projects' folders. " +
+				"Read them, and save files of the task into them.",
 			Methods: []CodeToolMethod{
-				method("list_org_files", "read", "List files in the organization library (shared, read-only)."),
-				method("read_org_file", "read", "Read a text file from the organization library (shared, read-only)."),
+				method("list_org_files", "read", "List the workspace's files."),
+				method("read_org_file", "read", "Read a text file of the workspace."),
+				method("save_org_files", "write", "Save files of this task into the workspace's files or a project's folder."),
 			}},
 		{Name: webNamespace, DisplayName: "Web Tools", Category: "information", Plane: ref("runtime"),
 			Description:              "Search the web and read web pages into the conversation.",

@@ -69,7 +69,7 @@ Five Docker images are released:
 
 `platform`, `frontend`, `mcp-runner`, `mcp-runner-locked`, `mcp-base`
 
-`platform` is the one backend image (`agentarea-platform/Dockerfile`): API, worker, event service, MCP manager, sandbox runner, operator and the migration job are its roles (`agentarea serve`, `agentarea worker`, `agentarea events`, `agentarea mcp`, `agentarea sandbox`, `agentarea operator`, `agentarea migrate`). It replaces the `api`, `worker`, `events`, `mcp-manager` and `operator` images, which are no longer built.
+`platform` is the one backend image (`agentarea-platform/Dockerfile`): API, worker, event service, MCP manager, operator and the migration job are its roles (`agentarea serve`, `agentarea worker`, `agentarea events`, `agentarea mcp`, `agentarea operator`, `agentarea migrate`). It replaces the `api`, `worker`, `events`, `mcp-manager` and `operator` images, which are no longer built.
 
 ### Registry
 

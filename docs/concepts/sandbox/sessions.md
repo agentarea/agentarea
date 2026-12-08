@@ -67,7 +67,47 @@ file operation renews the deployment-configured active lease, and long commands
 heartbeat it while they run. Once an operation reaches quiescence, the Go
 manager changes the binding to its configured idle lease. The next HTTP request
 rehydrates or renews the same task workspace; an expired provider session is
-recreated on demand. Python and Temporal do not schedule sandbox cleanup.
+recreated on demand. The platform and its workflows never command a sandbox's
+lifecycle; the manager owns it.
+
+**An external provider's sandbox is saved before it is deleted.** For E2B and
+OpenSandbox the manager's lease is the one that counts. The provider is given
+that lease plus `AGENTAREA_SANDBOX_SAVE_GRACE`. Every
+`AGENTAREA_SANDBOX_TASK_GC_INTERVAL` the manager reaps the sandboxes whose lease
+has ended:
+
+1. It asks the sandbox for the sha256 of each file, with one command run on the
+   live session.
+2. It reads and saves into the task's files only the files that changed. It
+   skips package caches (`node_modules`, `.venv`, `__pycache__` and the like),
+   but keeps build output and `.git`.
+3. It writes a marker saying the files were saved.
+4. It deletes the sandbox.
+
+With `AGENTAREA_SANDBOX_PAUSE_TTL` set, the last step pauses the sandbox instead
+of deleting it. The next command, file operation or hydration for the task
+resumes the same sandbox, with its installed packages, and renews its lease. A
+paused sandbox whose pause TTL ends is deleted as it is: its files were saved
+when it paused. A sandbox the provider lost while paused is replaced by a fresh
+one hydrated from the task's files. Inventory lists a paused sandbox in state
+`paused`, and the lease observer sees a `paused` lease, which holds no compute.
+
+A file that can never be saved, because it is over the file size limit or the
+task's quota, is logged and left behind. Any other failure keeps the sandbox for
+the next pass. An explicit retirement (`DELETE /sandbox/task/:id?force=true`)
+saves the same way. A sandbox started for the task later is hydrated with every
+saved file. A sandbox that is still live is kept in step with `inputs/` only.
+
+**Task events end a lease early.** The manager reads the platform's task events
+in its own group:
+
+- A task that completed, failed or was cancelled, and a subtask whose files were
+  delivered to its parent: the lease ends at once.
+- A task waiting for a follow-up: the lease is shortened to
+  `AGENTAREA_SANDBOX_FOLLOWUP_GRACE`.
+
+Correctness never depends on these events. Without them the lease simply runs
+out, and the sandbox is saved and deleted all the same.
 
 ### The lifecycle of a session
 
@@ -84,24 +124,19 @@ The durable task workspace and published artifacts are separate from compute
 retirement. Reclaiming a provider session must not make one task's files visible
 to another, and the next session materializes only that workspace's manifest.
 
-### Execution is a durable record, not an HTTP call
+### Execution is a durable activity, not an HTTP call
 
-A command is not a synchronous request that a workflow waits on. Creating an
-execution persists a record and publishes a CloudEvent onto a Redis stream. A
-runner consumes that stream through a consumer group, claims the execution, runs
-it, and publishes lifecycle events back. The execution record carries a status
-drawn from `queued`, `claimed`, `running`, `completed`, `failed`, and
-`cancelled`.
+A command is not a synchronous request that a workflow waits on. The agent
+workflow schedules it as the `SandboxExec` activity on the `sandbox` task queue,
+which the MCP manager polls. The manager runs it in the task's session and
+heartbeats while it runs. If the manager dies mid-command, Temporal notices the
+missing heartbeat; a command that never started is run again, and one that
+started is answered as interrupted rather than run twice.
 
-The runner acknowledges the request message only after the terminal state is
-stored. If a runner dies mid-execution, the message is redelivered rather than
-lost.
-
-This is also why command bodies and results are constrained. The execution API
-rejects inline `args`, `env`, `script`, `input_files`, and `content_base64`
-outright, and refuses to persist a result carrying inline `stdout` or `stderr` —
-those must be references to stored objects. Large payloads stay out of workflow
-history and out of control-plane events.
+Command bodies and results are bounded. The manager refuses a body over its
+size limit or a timeout above `AGENTAREA_SANDBOX_MAX_EXEC_SECONDS`, and the
+activity answers bounded output: what does not fit stays in the task's files,
+so large payloads stay out of workflow history and out of control-plane events.
 
 ### Where a session may run
 
@@ -155,12 +190,21 @@ approval, or finished thinking — keeps its pod for as long as two hours by
 default. This is capacity held, not a correctness problem, but on a small pool it
 is capacity that is not available to other tasks.
 
-**Nothing in the working directory survives the pod.** When the sandbox is
-deleted, its filesystem goes with it. Files the agent wrote through the file tool
-are written through to durable storage and survive; anything created only by a
-shell command in the sandbox does not, unless it was collected as an artifact.
+**Only an external provider's sandbox is saved before it goes.** The manager
+saves an E2B or OpenSandbox sandbox's files before it deletes the sandbox. The
+built-in warm pool's pods are still collected without a save. A save covers
+file contents only: a file comes back with mode 0644, and a file deleted in the
+sandbox after it was saved comes back on the next hydration. If the manager is
+down for longer than the save grace, the provider deletes the sandbox unsaved.
 See [the file model](/concepts/sandbox/the-file-model) for which writes are
 durable.
+
+**At the provider's concurrent sandbox limit, demand waits.** When E2B answers a
+create with 429, the manager tries again with backoff for up to
+`AGENTAREA_SANDBOX_QUEUE_TIMEOUT`, then fails with an error that names the
+limit. Other refusals (400, 401, 403, 422) fail at once. A 429 on any other call
+is rate limiting, not the limit, and is not retried. The wait holds the
+command's slot on the manager and counts against the command's execution deadline.
 
 **Writeback must reach the same pod that ran the command.** Committing workspace
 changes looks up the existing pod for the task rather than allocating one. If

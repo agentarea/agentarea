@@ -16,6 +16,9 @@ import type {
   CreateWorkspaceDirectoryRequest,
   EgressExitCreate,
   EgressExitUpdate,
+  FolderPermissionCreate,
+  FolderPermissionResponse,
+  FolderPermissionUpdate,
   FundWalletRequest,
   GetAllTasksV1TasksGetData,
   GetInboxItemsV1InboxGetData,
@@ -1924,6 +1927,80 @@ export const getProject = async (projectId: string) => {
   return withStatus(result);
 };
 
+export const listFolderPermissions = async (projectId: string) => {
+  const result = await sdk.listFolderPermissionsV1ProjectsProjectIdPermissionsGet(
+    { client: serverClient, path: { project_id: projectId } }
+  );
+  return withStatus(result);
+};
+
+export const grantFolderPermission = async (
+  projectId: string,
+  body: FolderPermissionCreate
+) => {
+  const result = await sdk.grantFolderPermissionV1ProjectsProjectIdPermissionsPost(
+    { client: serverClient, path: { project_id: projectId }, body }
+  );
+  return withStatus(result);
+};
+
+export const updateFolderPermission = async (
+  projectId: string,
+  permissionId: string,
+  body: FolderPermissionUpdate
+) => {
+  const result =
+    await sdk.updateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(
+      {
+        client: serverClient,
+        path: { project_id: projectId, permission_id: permissionId },
+        body,
+      }
+    );
+  return withStatus(result);
+};
+
+export const revokeFolderPermission = async (
+  projectId: string,
+  permissionId: string
+) => {
+  const result =
+    await sdk.revokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete(
+      {
+        client: serverClient,
+        path: { project_id: projectId, permission_id: permissionId },
+      }
+    );
+  return withStatus(result);
+};
+
+export const shareAppIntoFolder = async (
+  projectId: string,
+  instanceId: string,
+  shared: boolean
+) => {
+  const options = {
+    client: serverClient,
+    path: { project_id: projectId, instance_id: instanceId },
+  };
+  const result = shared
+    ? await sdk.shareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(
+        options
+      )
+    : await sdk.unshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(
+        options
+      );
+  return withStatus(result);
+};
+
+export const getFolderApp = async (projectId: string, instanceId: string) => {
+  const result = await sdk.getProjectAppV1ProjectsProjectIdAppsInstanceIdGet({
+    client: serverClient,
+    path: { project_id: projectId, instance_id: instanceId },
+  });
+  return withStatus(result);
+};
+
 export const createProject = async (project: ProjectCreate) => {
   const { data, error } = await sdk.createProjectV1ProjectsPost({
     client: serverClient,
@@ -2385,6 +2462,14 @@ export const getTask = async (taskId: string) => {
   return withStatus(result);
 };
 
+export const getTaskCost = async (agentId: string, taskId: string) => {
+  const result = await sdk.getTaskCostV1AgentsAgentIdTasksTaskIdCostGet({
+    client: serverClient,
+    path: { agent_id: agentId, task_id: taskId },
+  });
+  return withStatus(result);
+};
+
 export const listPolicies = async (
   params?: ListPolicyRulesV1PoliciesGetData["query"]
 ) => {
@@ -2642,6 +2727,7 @@ export type SkillFile = SkillFileResponse;
 export type { SkillCreateRequest, SkillUpdateRequest };
 
 export type Project = ProjectResponse;
+export type FolderPermission = FolderPermissionResponse;
 
 export type WorkspaceMember = MemberResponse;
 export type MemberWork = MemberWorkResponse;
@@ -2723,20 +2809,24 @@ export const startTelegramLink = async (bot: string) => {
   return withStatus(result);
 };
 
-// A code a bot handed an unlinked Telegram sender: what it links, then linking it.
-export const previewTelegramLinkOffer = async (code: string) => {
+// A code a bot handed an unlinked sender of provider: what it links, then linking it.
+export const previewLinkOffer = async (provider: string, code: string) => {
   const result =
-    await sdk.previewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost(
-      { client: serverClient, body: { code } }
-    );
+    await sdk.previewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost({
+      client: serverClient,
+      path: { provider },
+      body: { code },
+    });
   return withStatus(result);
 };
 
-export const acceptTelegramLinkOffer = async (code: string) => {
+export const acceptLinkOffer = async (provider: string, code: string) => {
   const result =
-    await sdk.acceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost(
-      { client: serverClient, body: { code } }
-    );
+    await sdk.acceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost({
+      client: serverClient,
+      path: { provider },
+      body: { code },
+    });
   return withStatus(result);
 };
 

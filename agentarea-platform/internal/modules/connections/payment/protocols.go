@@ -27,7 +27,7 @@ func (p Protocols) Quote(_ context.Context, protocol string, w Wallet, ch Challe
 
 // Receipt is the settlement reference a retried answer carries: x402
 // PAYMENT-RESPONSE / X-PAYMENT-RESPONSE (base64 JSON: "transaction", then
-// "txHash", then "transaction_hash"), MPP X-MPP-Receipt (pympp
+// "txHash", then "transaction_hash"), MPP Payment-Receipt / X-MPP-Receipt (pympp
 // parse_payment_receipt: externalId or reference; else JSON txHash /
 // transactionHash). "" when none.
 func Receipt(protocol string, h http.Header) string {
@@ -64,7 +64,10 @@ func x402Receipt(h http.Header) string {
 }
 
 func mppReceipt(h http.Header) string {
-	raw := h.Get("X-MPP-Receipt")
+	raw := h.Get("Payment-Receipt")
+	if raw == "" {
+		raw = h.Get("X-MPP-Receipt")
+	}
 	if raw == "" {
 		return ""
 	}

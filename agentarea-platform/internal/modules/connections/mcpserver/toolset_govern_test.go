@@ -206,12 +206,12 @@ func (f fakeWorkspaceFiles) PlanUploads(_ context.Context, _ scope.Workspace, ac
 	f.saw("plan %s %d %s", actor, len(entries), entries[0].SHA256)
 	return []sandboxapi.PlannedUpload{{Path: entries[0].Path, Status: "unchanged"}}, nil
 }
-func (f fakeWorkspaceFiles) DeleteFile(_ context.Context, _ scope.Workspace, p string) error {
+func (f fakeWorkspaceFiles) ArchiveFile(_ context.Context, _ scope.Workspace, p string) (string, error) {
 	f.saw("delete %s", p)
 	if p == "apps/x" {
-		return &sandboxapi.ReadOnlyError{Msg: "'apps/x' belongs to an MCP app and is read-only; only the app itself can change it"}
+		return "", &sandboxapi.ReadOnlyError{Msg: "'apps/x' belongs to an MCP app and is read-only; only the app itself can change it"}
 	}
-	return nil
+	return ".trash/20261204T000000Z/" + p, nil
 }
 func (f fakeWorkspaceFiles) DownloadURL(ws scope.Workspace, p string) string {
 	return "https://api.example/v1/workspaces/" + ws.Slug() + "/files/download/" + p
@@ -236,7 +236,7 @@ func TestWorkspaceFilesToolset(t *testing.T) {
 		{"workspace_files_upload_urls", `{"files":[]}`, "", "files must not be empty", true},
 		{"workspace_files_upload_urls", `{"files":[{"path":"a.txt","sha256":"ab"}]}`, "plan u1 1 ab", `"status":"unchanged"`, false},
 		{"workspace_files_delete", `{"path":"apps/x"}`, "delete apps/x", "belongs to an MCP app", true},
-		{"workspace_files_delete", `{"path":"a.txt"}`, "delete a.txt", `{"deleted":true,"path":"a.txt"}`, false},
+		{"workspace_files_delete", `{"path":"a.txt"}`, "delete a.txt", `{"deleted":true,"path":"a.txt","trash_path":".trash/20261204T000000Z/a.txt"}`, false},
 	})
 }
 

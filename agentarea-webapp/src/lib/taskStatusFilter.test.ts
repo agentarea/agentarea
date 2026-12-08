@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getTaskStatusPresentation } from "./status";
 import {
+  ATTENTION_FILTER,
   filterValueFor,
   statusesForFilter,
   TASK_STATUS_FILTER_GROUPS,
@@ -54,8 +55,9 @@ describe("TASK_STATUS_FILTER_OPTIONS", () => {
     );
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(
-      TASK_STATUS_FILTER_OPTIONS.filter((option) => option.group === "finished")
-        .map((option) => option.value)
+      TASK_STATUS_FILTER_OPTIONS.filter(
+        (option) => option.group === "finished"
+      ).map((option) => option.value)
     ).toEqual(["completed", "failed", "cancelled"]);
   });
 
@@ -99,5 +101,18 @@ describe("filterValueFor", () => {
     expect(filterValueFor("working")).toBe("running");
     expect(filterValueFor("failed")).toBe("failed");
     expect(filterValueFor("bogus")).toBeNull();
+  });
+});
+
+describe("the needs-attention filter", () => {
+  it("covers every status that waits on a person, and only those", () => {
+    expect(new Set(statusesForFilter(ATTENTION_FILTER))).toEqual(
+      new Set([
+        "waiting_for_input",
+        "waiting_for_approval",
+        "waiting_for_continuation",
+        "blocked",
+      ])
+    );
   });
 });

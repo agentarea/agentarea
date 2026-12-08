@@ -41,7 +41,7 @@ func TestUnknownRoleIsUsage(t *testing.T) {
 }
 
 func TestEveryUnportedRoleSaysNotImplemented(t *testing.T) {
-	want := []string{"serve", "worker", "events", "mcp", "sandbox", "operator", "runner", "all", "migrate", "openapi"}
+	want := []string{"serve", "worker", "events", "mcp", "operator", "runner", "all", "migrate", "openapi"}
 	var names []string
 	for _, r := range roles() {
 		names = append(names, r.name)
@@ -50,7 +50,7 @@ func TestEveryUnportedRoleSaysNotImplemented(t *testing.T) {
 		t.Fatalf("role table %v", names)
 	}
 	for _, name := range want {
-		if name == "serve" || name == "migrate" || name == "worker" || name == "mcp" || name == "sandbox" || name == "events" || name == "all" || name == "operator" {
+		if name == "serve" || name == "migrate" || name == "worker" || name == "mcp" || name == "events" || name == "all" || name == "operator" {
 			continue
 		}
 		b, _ := quiet()

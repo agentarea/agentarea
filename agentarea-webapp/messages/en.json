@@ -23,7 +23,6 @@
     "fileManager": "File manager",
     "fileTree": "File tree",
     "folderContents": "Folder contents",
-    "workspace": "Workspace",
     "allFiles": "All files",
     "newFolder": "New folder",
     "createFolder": "Create folder",
@@ -310,6 +309,24 @@
     "accessMember": "Member",
     "accessOwnerHint": "Can remove anyone from the workspace, and is the one member who cannot leave it.",
     "accessMemberHint": "Full use of the workspace. Can leave it, but cannot remove anyone else.",
+    "scopeColumn": "Scope",
+    "scopeWhole": "Whole workspace",
+    "scopeSelected": "Selected folders",
+    "scopeFolders": "{count, plural, one {# folder} other {# folders}}",
+    "inviteAccessLabel": "Access",
+    "inviteAccessWholeHint": "Everything in the workspace, as every member has it.",
+    "inviteAccessSelectedHint": "Only the folders you choose, each to view or to edit.",
+    "inviteFoldersLabel": "Folders",
+    "inviteFolderPlaceholder": "Choose a folder",
+    "inviteRoleLabel": "Role",
+    "inviteAddFolder": "Add folder",
+    "inviteRemoveFolder": "Remove folder",
+    "inviteNoFolders": "This workspace has no folders to share yet.",
+    "foldersRequired": "Choose at least one folder, or give access to the whole workspace.",
+    "role": {
+      "viewer": "Can view",
+      "editor": "Can edit"
+    },
     "noProfileDetails": "No profile details available",
     "rowActions": "Actions for {member}",
     "copyUserId": "Copy user ID",
@@ -658,6 +675,10 @@
     "createTask": "Create Task",
     "activeTasks": "Active Tasks",
     "currentTasks": "Tasks",
+    "policies": "Policies",
+    "policiesEmptyTitle": "No policies apply to this agent",
+    "policiesEmptyDescription": "Workspace policies and the ones aimed at this agent appear here: which tools it may call, what it spends, what needs approval.",
+    "policiesLoadFailed": "Couldn't load the agent's policies",
     "payments": "Payments",
     "a2ui": "A2UI",
     "wallet": "Wallet & Payments",
@@ -788,9 +809,6 @@
       "loadModeHint": "All at once: on every step the model gets the full description of every tool of this connection. It never misses a tool, but each call spends more tokens.\n\nOn demand: the model sees only tool names with a short description and loads the full description of a tool when it needs it. Use it for connections with many tools.",
       "llmModel": "LLM Model",
       "runsOn": "Runs on",
-      "runsOnPlatform": "AgentArea",
-      "runsOnOffline": "offline",
-      "runsOnHint": "AgentArea runs the agent on a platform model. A Codex or Claude Code client runs it on that CLI's own subscription, through the client's runner, with the client's tools.",
       "runnerModel": "Model",
       "runnerModelsPending": "The client's runner has not reported its models yet",
       "runnerModelHint": "Every agent on this client runs with this model unless a task names another.",
@@ -1587,6 +1605,10 @@
     "manualInputPriceInvalid": "Enter a price like 0.15, or leave it empty",
     "manualOutputPrice": "Output, $ per 1M tokens",
     "manualOutputPriceInvalid": "Enter a price like 0.60, or leave it empty",
+    "manualImagePrice": "$ per image",
+    "manualImagePriceInvalid": "Enter a price like 0.04, or leave it empty",
+    "manualVideoPrice": "$ per second of video",
+    "manualVideoPriceInvalid": "Enter a price like 0.10, or leave it empty",
     "manualPriceHint": "Leave the price empty for a self-hosted model: its runs are not counted in spend. Enter 0 for a free one.",
     "failedToDiscover": "Failed to discover models",
     "failedToDiscoverCheckKey": "Failed to discover models. Check API key.",
@@ -1594,6 +1616,7 @@
     "enterApiKeyToDiscover": "Enter an API key to discover models",
     "noModelsLoaded": "No models loaded yet",
     "noModelsLoadedHint": "Click {action} above to validate your API key and pull the model list directly from the provider.",
+    "noModelsLoadedSignInHint": "Click {action} above to pull the model list of your ChatGPT subscription.",
     "loading": {
       "updating": "Updating...",
       "creating": "Creating..."
@@ -1610,7 +1633,6 @@
     "chatgpt": {
       "title": "ChatGPT sign-in",
       "description": "This provider runs on your ChatGPT plan, no API key. Sign in with the ChatGPT account whose plan should pay.",
-      "afterCreate": "Create the configuration, then sign in with ChatGPT on its page.",
       "signIn": "Sign in with ChatGPT",
       "signInAgain": "Sign in again",
       "openAndEnter": "Open {url} in a browser, sign in to ChatGPT and enter this code:",
@@ -1668,9 +1690,6 @@
       "sendFailed": "Couldn't send the message",
       "actionRejected": "The task did not accept the action",
       "pauseFailed": "Couldn't pause the task",
-      "resumeFailed": "Couldn't resume the task",
-      "stopFailed": "Couldn't stop the task",
-      "retryFailed": "Couldn't retry the task",
       "scheduleFailed": "Could not schedule the task",
       "errorLoadingConversation": "Error Loading Conversation"
     },
@@ -1680,7 +1699,6 @@
       "workStopped": "Work stopped",
       "workFailed": "Work failed",
       "paused": "Paused",
-      "actions": "{count, plural, one {# action} other {# actions}}",
       "failed": "{count} failed",
       "toolGroup": {
         "read": "read {count, plural, one {# file} other {# files}}",
@@ -1695,7 +1713,13 @@
         "skill": "used {count, plural, one {# skill} other {# skills}}",
         "delegated": "delegated to {count, plural, one {# agent} other {# agents}}",
         "other": "ran {count, plural, one {# tool} other {# tools}}"
-      }
+      },
+      "workedFor": "Worked for {duration}",
+      "failedAfter": "Failed after {duration}",
+      "stoppedAfter": "Stopped after {duration}",
+      "minutesSeconds": "{minutes}m {seconds}s",
+      "seconds": "{seconds}s",
+      "hoursMinutes": "{hours}h {minutes}m"
     },
     "continuation": {
       "title": {
@@ -1736,9 +1760,18 @@
       "agentFallback": "agent",
       "compacted": "Context compacted: {count, plural, one {# earlier message was} other {# earlier messages were}} summarized",
       "messageStoredSeparately": "The message is stored separately and is not shown here.",
-      "publishedFiles": "{count, plural, one {Published # file} other {Published # files}}"
+      "publishedFiles": "{count, plural, one {Published # file} other {Published # files}}",
+      "streamEvent": "Event from stream {stream}",
+      "streamEventUnnamed": "Event from a stream"
     },
-    "runnerOffline": "{name} is offline: the task waits up to 10 minutes for it to come back."
+    "runnerOffline": "{name} is offline: the task waits up to 10 minutes for it to come back.",
+    "delegation": {
+      "title": "Subtask for {agent}",
+      "open": "Open",
+      "spentOfReserved": "Spent {spent} of {reserved} set aside",
+      "spent": "Spent {spent}",
+      "reserved": "Up to {reserved} set aside"
+    }
   },
   "TasksPage": {
     "sectionExpected": "Expected",
@@ -1839,7 +1872,12 @@
       "schedule": "Scheduled",
       "event": "Event",
       "trigger": "Trigger"
-    }
+    },
+    "delegatedBy": "Delegated by {agent}",
+    "sectionAttention": "Needs attention",
+    "endUser": "End user",
+    "nothingNeedsAttention": "Nothing waits on you",
+    "nothingNeedsAttentionDescription": "No task is waiting for your input, approval or a go-ahead."
   },
   "SkillsPage": {
     "title": "Skills",
@@ -2058,7 +2096,6 @@
   "TaskArtifactsPage": {
     "treeLabel": "Artifacts",
     "count": "{count, plural, one {# artifact} other {# artifacts}}",
-    "durable": "Files the agent published from its sandbox; they outlive it",
     "unavailable": "Artifacts unavailable",
     "loadFailed": "Couldn't load artifacts",
     "empty": "No artifacts yet",
@@ -2202,7 +2239,6 @@
     "taskActive": "Task is currently active",
     "taskNotRunning": "Task is not running",
     "executionTime": "Execution Time",
-    "executionTimeDesc": "Measured from start to completion",
     "started": "Started",
     "ended": "Ended",
     "activitySummary": "Activity summary",
@@ -2218,7 +2254,7 @@
     "files": "Files",
     "learnedSkills": "Learned skills",
     "downloadFile": "Download {name}",
-    "documents": "Documents",
+    "documents": "Outputs",
     "participants": "Participants",
     "you": "You",
     "roleRequester": "Requester",
@@ -2280,7 +2316,19 @@
     "builtinTools": "Built-in tools",
     "toolFailed": "{count} failed",
     "ranOn": "Ran on",
-    "runsOn": "Runs on"
+    "runsOn": "Runs on",
+    "roleSubtask": "Subtask",
+    "details": "Details",
+    "costSplit": "The agent itself {own} · subtasks {subtasks}",
+    "subtasksReserved": "Up to {reserved} set aside for running subtasks",
+    "costCalls": "{count, plural, one {# call} other {# calls}}",
+    "costTokens": "{tokens} tokens",
+    "costSpentOn": "Spent on",
+    "costSubtasks": "Subtasks",
+    "costFailed": "{count} failed",
+    "costFree": "free",
+    "costFromBalance": "From balance",
+    "costOnOwnKeys": "Your provider keys"
   },
   "Workplace": {
     "hero": {
@@ -2844,19 +2892,21 @@
         "choices": {
           "owner": "Only me",
           "ownerOther": "Only whoever set it",
-          "ids": "Telegram IDs",
-          "members": "Members with access"
+          "members": "Members with access",
+          "ids": "{messenger} IDs",
+          "anyone": "Anyone"
         },
         "hints": {
-          "owner": "The bot answers only you. Write to it once: it sends a link that ties your Telegram to your account.",
+          "owner": "The bot answers only you. Write to it once: it sends a link that ties your {messenger} to your account.",
           "ownerOther": "The bot answers only the person who chose this. Choose it yourself to make it you.",
-          "ids": "The bot answers only these Telegram accounts; they need no AgentArea account. Their runs count as yours, checked against what you may run.",
-          "idsOther": "The bot answers only these Telegram accounts; their runs count as whoever made the list. Save the list yourself to answer for it.",
-          "members": "The bot answers anyone who linked their Telegram and may run the agent."
+          "members": "The bot answers anyone who linked their {messenger} and may run the agent. In a private chat they run it as themselves; anywhere else the run is the agent's.",
+          "ids": "The bot answers only these {messenger} accounts; they need no AgentArea account. In a private chat their runs count as yours, checked against what you may run; anywhere else the run is the agent's.",
+          "idsOther": "The bot answers only these {messenger} accounts; their runs count as whoever made the list. Save the list yourself to answer for it.",
+          "anyone": "The bot answers anyone who writes to it; nobody needs to link. The run is the agent's, except in a private chat with a linked member who may run the agent: then it is theirs."
         },
-        "idsLabel": "Telegram IDs",
-        "idsPlaceholder": "123456789, 987654321",
-        "invalidIds": "Not a numeric Telegram ID: {ids}",
+        "idsLabel": "{messenger} IDs",
+        "idsPlaceholder": "123456789, T0123ABC:U0456DEF",
+        "invalidIds": "Not a {messenger} account ID: {ids}",
         "save": "Save",
         "saveFailed": "Could not change who may write to the bot"
       },
@@ -3144,25 +3194,21 @@
         "overview": {
           "tab": "Overview",
           "title": "Agent network",
-          "description": "Every agent, trigger and resource, placed by how they connect.",
           "empty": "Nothing to map yet."
         },
         "delegation": {
           "tab": "Delegation",
           "title": "Delegation",
-          "description": "Who hands work to whom, and what starts it.",
           "empty": "No agents to map."
         },
         "access": {
           "tab": "Access",
           "title": "Access",
-          "description": "From the people and triggers that send requests, through agents, to the resources they reach.",
           "empty": "No agents or resources to map."
         },
         "flow": {
           "tab": "Data flow",
           "title": "Data flow",
-          "description": "What crosses the workspace perimeter: where data comes in from, which agents and stores keep it inside, and where it is sent out.",
           "empty": "No agents to trace.",
           "zones": {
             "inbound": "Outside sources",
@@ -3505,27 +3551,27 @@
       "approval": "Approvals"
     }
   },
-  "LinkTelegram": {
-    "title": "Link Telegram {account}?",
+  "LinkMessenger": {
+    "title": "Link {messenger} {account}?",
     "subtitle": "To your AgentArea account {you}",
-    "titleUnknown": "Link Telegram",
+    "titleUnknown": "Link {messenger}",
     "subtitleUnknown": "To your AgentArea account",
     "theBot": "the bot",
-    "confirm": "Link Telegram",
+    "confirm": "Link {messenger}",
     "bot": "Bot",
     "workspace": "Workspace",
-    "warningTitle": "Link only a Telegram account you own",
-    "warningDetail": "Whoever writes from {account} will act as you with your agents, in every workspace. If someone sent you this link, or this is not your Telegram account, close this page.",
+    "warningTitle": "Link only a {messenger} account you own",
+    "warningDetail": "Whoever writes from {account} will act as you with your agents, in every workspace. If someone sent you this link, or this is not your {messenger} account, close this page.",
     "foreignTitle": "This link is not for you",
-    "foreignDetail": "It came from a bot of a workspace you are not a member of. Write to the bot from your own Telegram account for your own link.",
+    "foreignDetail": "It came from a bot of a workspace you are not a member of. Write to the bot from your own {messenger} account for your own link.",
     "linkedTitle": "Linked",
     "alreadyYoursTitle": "Already linked to your account",
-    "linkedDetail": "Go back to Telegram and write to {bot} again.",
+    "linkedDetail": "Go back to {messenger} and write to {bot} again.",
     "openSettings": "Open messenger settings",
     "goneTitle": "This link has expired or was already used",
-    "goneDetail": "Write to {bot} in Telegram again: it replies with a new link.",
+    "goneDetail": "Write to {bot} in {messenger} again: it replies with a new link.",
     "takenTitle": "Linked to another AgentArea account",
-    "takenDetail": "This Telegram account is already linked to another AgentArea account. Unlink it there first, then write to the bot again.",
+    "takenDetail": "This {messenger} account is already linked to another AgentArea account. Unlink it there first, then write to the bot again.",
     "failed": "Could not link the account"
   },
   "AuthConsent": {
@@ -3645,10 +3691,7 @@
       "monthToDate": "This month",
       "now": "Now",
       "cpuUnit": "vCPU·h",
-      "memoryUnit": "GiB·h",
-      "computeSub": "CPU reserved for sandboxes and MCP servers",
-      "memorySub": "Memory reserved for sandboxes and MCP servers",
-      "storageSub": "Files and artifacts the workspace keeps"
+      "memoryUnit": "GiB·h"
     },
     "todayAmount": "Today {amount}",
     "edit": "Edit",
@@ -3909,7 +3952,10 @@
     "toolError": "The app tool call failed.",
     "iframeTitle": "MCP App",
     "closePanel": "Close panel",
-    "openAppError": "Could not open this app."
+    "openAppError": "Could not open this app.",
+    "readOnlyNotice": "Read-only: the app can only call tools that change nothing.",
+    "folderAppEmptyTitle": "No app to open",
+    "folderAppEmptyDescription": "This connection has no interactive app, or it has not been verified yet."
   },
   "AdminOnly": {
     "membersLink": "See who administers this workspace",
@@ -4134,6 +4180,7 @@
       "label": "Project sections",
       "overview": "Overview",
       "files": "Files",
+      "access": "Access",
       "settings": "Settings"
     },
     "agentsCount": "{count, plural, one {# agent} other {# agents}}",
@@ -4173,6 +4220,46 @@
       "title": "New project",
       "submit": "Create project"
     }
+  },
+  "ProjectAccess": {
+    "addPeople": "Add people",
+    "addPlaceholder": "Name or email",
+    "addHint": "Pick a workspace member, or type an email: someone outside the workspace is invited to this folder only.",
+    "add": "Add",
+    "addFailed": "Could not add access.",
+    "invitedNotice": "Invitation sent. They get access to this folder once they accept.",
+    "person": "Person",
+    "roleColumn": "Role",
+    "roleLabel": "Role in this folder",
+    "source": "Access from",
+    "direct": "This folder",
+    "fromWorkspace": "The whole workspace",
+    "fromFolder": "Folder {name}",
+    "pending": "Invited",
+    "remove": "Remove",
+    "updateFailed": "Could not change the role.",
+    "removeFailed": "Could not remove access.",
+    "emptyTitle": "Nobody has access yet",
+    "emptyDescription": "Add people above to share this folder.",
+    "role": {
+      "viewer": "Can view",
+      "editor": "Can edit",
+      "manager": "Manager"
+    },
+    "appsColumn": "Apps",
+    "appsLabel": "Access to the apps shared into this folder",
+    "appRole": {
+      "none": "No access",
+      "apps": {
+        "viewer": "Read-only",
+        "operator": "Full"
+      }
+    },
+    "sharedApps": "Shared in this folder",
+    "sharedAppsHint": "People with an app role on this folder may open the apps shared here. Read-only lets them call only the tools that change nothing.",
+    "noApps": "Link a connection to this folder to share it here.",
+    "shareToggle": "Share {name} in this folder",
+    "shareFailed": "Could not change the share."
   },
   "ProjectSettingsPage": {
     "deleteTitle": "Delete project"
@@ -4536,7 +4623,8 @@
     "connectionsSheetDescription": "Add MCP connections to this project",
     "availableConnections": "Active MCP connections",
     "noConnections": "No connections in this project yet.",
-    "noAvailableConnections": "No MCP connections yet. Create one under Connections first."
+    "noAvailableConnections": "No MCP connections yet. Create one under Connections first.",
+    "readOnly": "Read-only"
   },
   "Approvals": {
     "cardLabel": "Pending approval",

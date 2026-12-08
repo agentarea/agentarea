@@ -75,6 +75,13 @@ func (s *Surface) continueClosed(ctx context.Context, c authn.Caller, t Task, me
 	if err == nil && def.Archived {
 		return false, httpx.HTTPError(http.StatusConflict, fmt.Sprintf("Agent %s is archived; restore it first", t.AgentID))
 	}
+	if err := s.admit(ctx, c.Workspace); err != nil {
+		var r *Refusal
+		if errors.As(err, &r) {
+			return false, r.HTTP()
+		}
+		return false, err
+	}
 	if err := s.refreshGovernance(ctx, c.Workspace, t); err != nil {
 		return false, err
 	}

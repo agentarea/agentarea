@@ -43,7 +43,7 @@ func (q *Queries) EmailsJoinedThrough(ctx context.Context, arg EmailsJoinedThrou
 }
 
 const getInvitation = `-- name: GetInvitation :one
-SELECT id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at
+SELECT id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at, grants, whole_workspace
 FROM workspace_invitations WHERE id = $1
 `
 
@@ -58,6 +58,8 @@ type GetInvitationRow struct {
 	AcceptedAt          pgtype.Timestamp
 	AcceptedByUserID    pgtype.Text
 	MembershipGrantedAt pgtype.Timestamp
+	Grants              []byte
+	WholeWorkspace      bool
 }
 
 func (q *Queries) GetInvitation(ctx context.Context, id uuid.UUID) (GetInvitationRow, error) {
@@ -74,24 +76,28 @@ func (q *Queries) GetInvitation(ctx context.Context, id uuid.UUID) (GetInvitatio
 		&i.AcceptedAt,
 		&i.AcceptedByUserID,
 		&i.MembershipGrantedAt,
+		&i.Grants,
+		&i.WholeWorkspace,
 	)
 	return i, err
 }
 
 const insertInvitation = `-- name: InsertInvitation :one
-INSERT INTO workspace_invitations (id, created_at, updated_at, workspace_id, email, token_hash, invited_by, status, expires_at)
-VALUES ($1, $2, $2, $3, $4, $5, $6, 'pending', $7)
-RETURNING id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at
+INSERT INTO workspace_invitations (id, created_at, updated_at, workspace_id, email, token_hash, invited_by, status, expires_at, grants, whole_workspace)
+VALUES ($1, $2, $2, $3, $4, $5, $6, 'pending', $7, $8::jsonb, $9)
+RETURNING id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at, grants, whole_workspace
 `
 
 type InsertInvitationParams struct {
-	ID          uuid.UUID
-	Now         pgtype.Timestamp
-	WorkspaceID string
-	Email       pgtype.Text
-	TokenHash   string
-	InvitedBy   string
-	ExpiresAt   pgtype.Timestamp
+	ID             uuid.UUID
+	Now            pgtype.Timestamp
+	WorkspaceID    string
+	Email          pgtype.Text
+	TokenHash      string
+	InvitedBy      string
+	ExpiresAt      pgtype.Timestamp
+	Grants         []byte
+	WholeWorkspace bool
 }
 
 type InsertInvitationRow struct {
@@ -105,6 +111,8 @@ type InsertInvitationRow struct {
 	AcceptedAt          pgtype.Timestamp
 	AcceptedByUserID    pgtype.Text
 	MembershipGrantedAt pgtype.Timestamp
+	Grants              []byte
+	WholeWorkspace      bool
 }
 
 func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationParams) (InsertInvitationRow, error) {
@@ -116,6 +124,8 @@ func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationPara
 		arg.TokenHash,
 		arg.InvitedBy,
 		arg.ExpiresAt,
+		arg.Grants,
+		arg.WholeWorkspace,
 	)
 	var i InsertInvitationRow
 	err := row.Scan(
@@ -129,12 +139,14 @@ func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationPara
 		&i.AcceptedAt,
 		&i.AcceptedByUserID,
 		&i.MembershipGrantedAt,
+		&i.Grants,
+		&i.WholeWorkspace,
 	)
 	return i, err
 }
 
 const invitationByTokenHash = `-- name: InvitationByTokenHash :one
-SELECT id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at
+SELECT id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at, grants, whole_workspace
 FROM workspace_invitations WHERE token_hash = $1
 `
 
@@ -149,6 +161,8 @@ type InvitationByTokenHashRow struct {
 	AcceptedAt          pgtype.Timestamp
 	AcceptedByUserID    pgtype.Text
 	MembershipGrantedAt pgtype.Timestamp
+	Grants              []byte
+	WholeWorkspace      bool
 }
 
 func (q *Queries) InvitationByTokenHash(ctx context.Context, tokenHash string) (InvitationByTokenHashRow, error) {
@@ -165,12 +179,14 @@ func (q *Queries) InvitationByTokenHash(ctx context.Context, tokenHash string) (
 		&i.AcceptedAt,
 		&i.AcceptedByUserID,
 		&i.MembershipGrantedAt,
+		&i.Grants,
+		&i.WholeWorkspace,
 	)
 	return i, err
 }
 
 const listPendingInvitations = `-- name: ListPendingInvitations :many
-SELECT id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at
+SELECT id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at, grants, whole_workspace
 FROM workspace_invitations WHERE workspace_id = $1 AND status = 'pending'
 ORDER BY created_at DESC
 `
@@ -186,6 +202,8 @@ type ListPendingInvitationsRow struct {
 	AcceptedAt          pgtype.Timestamp
 	AcceptedByUserID    pgtype.Text
 	MembershipGrantedAt pgtype.Timestamp
+	Grants              []byte
+	WholeWorkspace      bool
 }
 
 func (q *Queries) ListPendingInvitations(ctx context.Context, workspaceID string) ([]ListPendingInvitationsRow, error) {
@@ -208,6 +226,8 @@ func (q *Queries) ListPendingInvitations(ctx context.Context, workspaceID string
 			&i.AcceptedAt,
 			&i.AcceptedByUserID,
 			&i.MembershipGrantedAt,
+			&i.Grants,
+			&i.WholeWorkspace,
 		); err != nil {
 			return nil, err
 		}
@@ -290,6 +310,61 @@ func (q *Queries) PendingAddressedInvitations(ctx context.Context, workspaceID s
 	return items, nil
 }
 
+const pendingInvitationsWithGrants = `-- name: PendingInvitationsWithGrants :many
+SELECT id, created_at, workspace_id, email, invited_by, status, expires_at, accepted_at, accepted_by_user_id, membership_granted_at, grants, whole_workspace
+FROM workspace_invitations
+WHERE workspace_id = $1 AND status = 'pending' AND grants <> '[]'::jsonb
+ORDER BY created_at DESC
+`
+
+type PendingInvitationsWithGrantsRow struct {
+	ID                  uuid.UUID
+	CreatedAt           pgtype.Timestamp
+	WorkspaceID         string
+	Email               pgtype.Text
+	InvitedBy           string
+	Status              string
+	ExpiresAt           pgtype.Timestamp
+	AcceptedAt          pgtype.Timestamp
+	AcceptedByUserID    pgtype.Text
+	MembershipGrantedAt pgtype.Timestamp
+	Grants              []byte
+	WholeWorkspace      bool
+}
+
+func (q *Queries) PendingInvitationsWithGrants(ctx context.Context, workspaceID string) ([]PendingInvitationsWithGrantsRow, error) {
+	rows, err := q.db.Query(ctx, pendingInvitationsWithGrants, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PendingInvitationsWithGrantsRow
+	for rows.Next() {
+		var i PendingInvitationsWithGrantsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.WorkspaceID,
+			&i.Email,
+			&i.InvitedBy,
+			&i.Status,
+			&i.ExpiresAt,
+			&i.AcceptedAt,
+			&i.AcceptedByUserID,
+			&i.MembershipGrantedAt,
+			&i.Grants,
+			&i.WholeWorkspace,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const revokeInvitation = `-- name: RevokeInvitation :exec
 UPDATE workspace_invitations SET status = 'revoked', updated_at = $1 WHERE id = $2 AND workspace_id = $3
 `
@@ -318,6 +393,27 @@ type RevokeInvitationsAcceptedByParams struct {
 
 func (q *Queries) RevokeInvitationsAcceptedBy(ctx context.Context, arg RevokeInvitationsAcceptedByParams) error {
 	_, err := q.db.Exec(ctx, revokeInvitationsAcceptedBy, arg.Now, arg.WorkspaceID, arg.UserID)
+	return err
+}
+
+const setInvitationGrants = `-- name: SetInvitationGrants :exec
+UPDATE workspace_invitations SET grants = $1::jsonb, updated_at = $2 WHERE id = $3 AND workspace_id = $4
+`
+
+type SetInvitationGrantsParams struct {
+	Grants      []byte
+	Now         pgtype.Timestamp
+	ID          uuid.UUID
+	WorkspaceID string
+}
+
+func (q *Queries) SetInvitationGrants(ctx context.Context, arg SetInvitationGrantsParams) error {
+	_, err := q.db.Exec(ctx, setInvitationGrants,
+		arg.Grants,
+		arg.Now,
+		arg.ID,
+		arg.WorkspaceID,
+	)
 	return err
 }
 

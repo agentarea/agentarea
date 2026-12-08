@@ -316,6 +316,9 @@ services:
         condition: service_healthy
       app_migrations:
         condition: service_completed_successfully
+      # Ready once its sandbox worker polls the Temporal sandbox queue.
+      temporal-namespace:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:80/readyz"]
       interval: 10s
@@ -326,9 +329,7 @@ services:
       # The rest of the stack addresses the manager as
       # http://agentarea-mcp-manager:80, and the published port maps to 80.
       PORT: "80"
-      # Run the sandbox execution consumer in-process (no standalone runner in
-      # compose) and route code-execution to the sandbox-executor container.
-      AGENTAREA_SANDBOX_EMBEDDED_RUNNER: "true"
+      # Route code-execution to the sandbox-executor container.
       AGENTAREA_SANDBOX_EXECUTOR_URL: http://sandbox-executor:8080
       # Explicit acknowledgement: the compose executor shares this host's
       # kernel and is not an isolation boundary for hostile multi-tenant code.
@@ -342,9 +343,11 @@ services:
       # defaults. Helm emits the same set from .Values.sandboxRuntime.
       AGENTAREA_SANDBOX_LEASE_TTL: "2h"
       AGENTAREA_SANDBOX_IDLE_TTL: "15m"
+      AGENTAREA_SANDBOX_SAVE_GRACE: "5m"
+      AGENTAREA_SANDBOX_FOLLOWUP_GRACE: "2m"
+      AGENTAREA_SANDBOX_PAUSE_TTL: "0s"
       AGENTAREA_SANDBOX_PROVISION_TIMEOUT: "30s"
       AGENTAREA_SANDBOX_SESSION_TTL: "24h"
-      AGENTAREA_SANDBOX_RECORD_TTL: "24h"
       AGENTAREA_SANDBOX_MAX_EXEC_SECONDS: "1800"
       AGENTAREA_SANDBOX_EXEC_SECONDS: "120"
       AGENTAREA_SANDBOX_QUEUE_TIMEOUT: "5m"

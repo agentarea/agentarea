@@ -5,15 +5,12 @@ import (
 	"errors"
 )
 
-// Runtime is the platform's side of the sandbox runtime contract: the shell
-// and file tools, the completion barrier and the image manifest, all over the
-// sandbox manager (AGENTAREA_MCP_MANAGER_URL). Python neither creates nor
-// deletes a sandbox; the manager provisions one per task on demand.
+// Runtime is the platform's side of the sandbox runtime contract: the file
+// tools, the completion barrier and the image manifest, all over the sandbox
+// manager (AGENTAREA_MCP_MANAGER_URL). The shell tool is SandboxExec. Python
+// neither creates nor deletes a sandbox; the manager provisions one per task
+// on demand.
 type Runtime interface {
-	// Bash is shell_toolset.bash: project inputs copied in, the command
-	// executed in place, stdout/stderr read back by reference. Every failure
-	// is a tool outcome; error is only the context ending.
-	Bash(ctx context.Context, call BashCall) (ToolOutcome, error)
 	// PutFile writes into the live sandbox /workspace (SandboxFileStore.put).
 	PutFile(ctx context.Context, workspaceID, taskID, path string, data []byte) (StoredFile, error)
 	// ReadFile is SandboxFileStore.get; ErrFileNotFound on 404.
@@ -22,6 +19,8 @@ type Runtime interface {
 	ListFiles(ctx context.Context, workspaceID, taskID, prefix string) ([]string, error)
 	// ListLiveFiles is ListFiles without starting a sandbox: live is false when the task has none.
 	ListLiveFiles(ctx context.Context, workspaceID, taskID, prefix string) (paths []string, live bool, err error)
+	// ReadLiveFile is ReadFile without starting a sandbox: live is false when the task has none.
+	ReadLiveFile(ctx context.Context, workspaceID, taskID, path string) (data []byte, live bool, err error)
 	// FileExists is SandboxFileStore.exists: list(prefix=path) then equality.
 	FileExists(ctx context.Context, workspaceID, taskID, path string) (bool, error)
 	// ValidateArtifacts is validate_published_artifacts, the completion barrier.
@@ -34,15 +33,9 @@ type Runtime interface {
 // its message is RuntimeDiscoveryResult.error.
 var ErrRuntimeUnavailable = errors.New("runtime manifest unavailable")
 
-// BashCall is one bash(command, timeout_seconds) call of a run.
-type BashCall struct {
-	WorkspaceID, TaskID, WorkflowID string
-	Command                         string
-	TimeoutSeconds                  *int
-	// ProjectID is the run metadata's project_id: its files are copied to
-	// inputs/project before the command runs.
-	ProjectID string
-}
+// ErrSandboxUnavailable is a command that did not run because its sandbox could not be
+// started; running it again is safe. Its text is what a model may read.
+var ErrSandboxUnavailable = errors.New("the sandbox is unavailable right now, so the command did not run")
 
 // ToolOutcome is _tool_error or _shell_outcome. Outcome is "error" or "exit".
 type ToolOutcome struct {

@@ -107,7 +107,11 @@ export default function ModelPicker({
               </SelectTrigger>
               <SelectContent>
                 {models.map((model) => (
-                  <SelectItem key={model.id} value={model.id} className="text-xs">
+                  <SelectItem
+                    key={model.id}
+                    value={model.id}
+                    className="text-xs"
+                  >
                     <ModelBadge
                       size="sm"
                       className="bg-transparent px-0 py-0"
@@ -142,11 +146,7 @@ export default function ModelPicker({
             onClick={handleOpen}
             disabled={loading}
           >
-            {loading ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              t("changeModel")
-            )}
+            {loading ? <Loader2 className="animate-spin" /> : t("changeModel")}
           </Button>
         )}
       </div>

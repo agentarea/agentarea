@@ -13,9 +13,9 @@ import type {
   AcceptInvitationV1InvitationsAcceptPostData,
   AcceptInvitationV1InvitationsAcceptPostErrors,
   AcceptInvitationV1InvitationsAcceptPostResponses,
-  AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostData,
-  AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostErrors,
-  AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponses,
+  AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostData,
+  AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostErrors,
+  AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponses,
   AddAgentToProjectV1ProjectsProjectIdAgentsPostData,
   AddAgentToProjectV1ProjectsProjectIdAgentsPostErrors,
   AddAgentToProjectV1ProjectsProjectIdAgentsPostResponses,
@@ -440,6 +440,9 @@ import type {
   GetPolicyRuleV1PoliciesRuleIdGetResponses,
   GetPricingCurrencyV1PricingCurrencyGetData,
   GetPricingCurrencyV1PricingCurrencyGetResponses,
+  GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetData,
+  GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors,
+  GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses,
   GetProjectV1ProjectsProjectIdGetData,
   GetProjectV1ProjectsProjectIdGetErrors,
   GetProjectV1ProjectsProjectIdGetResponses,
@@ -476,6 +479,9 @@ import type {
   GetTaskByIdV1TasksTaskIdGetData,
   GetTaskByIdV1TasksTaskIdGetErrors,
   GetTaskByIdV1TasksTaskIdGetResponses,
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetData,
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors,
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses,
   GetTaskDefinitionV1TaskDefinitionsDefinitionIdGetData,
   GetTaskDefinitionV1TaskDefinitionsDefinitionIdGetErrors,
   GetTaskDefinitionV1TaskDefinitionsDefinitionIdGetResponses,
@@ -509,6 +515,9 @@ import type {
   GetWorkspaceSettingsV1SettingsGetData,
   GetWorkspaceSettingsV1SettingsGetErrors,
   GetWorkspaceSettingsV1SettingsGetResponses,
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostData,
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors,
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses,
   HandleAgentJsonrpcV1AgentsAgentIdA2aRpcPostData,
   HandleAgentJsonrpcV1AgentsAgentIdA2aRpcPostErrors,
   HandleAgentJsonrpcV1AgentsAgentIdA2aRpcPostResponses,
@@ -591,6 +600,9 @@ import type {
   ListEventsV1StreamsStreamIdEventsGetResponses,
   ListExternalIdentitiesV1MeExternalIdentitiesGetData,
   ListExternalIdentitiesV1MeExternalIdentitiesGetResponses,
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetData,
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors,
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses,
   ListInvitationsV1InvitationsGetData,
   ListInvitationsV1InvitationsGetErrors,
   ListInvitationsV1InvitationsGetResponses,
@@ -786,12 +798,12 @@ import type {
   PreviewInvitationV1InvitationsPreviewPostData,
   PreviewInvitationV1InvitationsPreviewPostErrors,
   PreviewInvitationV1InvitationsPreviewPostResponses,
+  PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostData,
+  PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostErrors,
+  PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponses,
   PreviewSpecV1OpenapiConnectionsPreviewSpecPostData,
   PreviewSpecV1OpenapiConnectionsPreviewSpecPostErrors,
   PreviewSpecV1OpenapiConnectionsPreviewSpecPostResponses,
-  PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostData,
-  PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostErrors,
-  PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponses,
   ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostData,
   ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostErrors,
   ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostResponses,
@@ -867,6 +879,9 @@ import type {
   RevokeApiKeyV1ApiKeysTokenIdDeleteData,
   RevokeApiKeyV1ApiKeysTokenIdDeleteErrors,
   RevokeApiKeyV1ApiKeysTokenIdDeleteResponses,
+  RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteData,
+  RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors,
+  RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses,
   RevokeInvitationV1InvitationsInvitationIdDeleteData,
   RevokeInvitationV1InvitationsInvitationIdDeleteErrors,
   RevokeInvitationV1InvitationsInvitationIdDeleteResponses,
@@ -911,6 +926,9 @@ import type {
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutData,
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutErrors,
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponses,
+  ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutData,
+  ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors,
+  ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses,
   StartChatgptSignInV1ProviderConfigsConfigIdChatgptSignInPostData,
   StartChatgptSignInV1ProviderConfigsConfigIdChatgptSignInPostErrors,
   StartChatgptSignInV1ProviderConfigsConfigIdChatgptSignInPostResponses,
@@ -947,6 +965,9 @@ import type {
   UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteData,
   UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteErrors,
   UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteResponses,
+  UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteData,
+  UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors,
+  UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses,
   UpdateAgentV1AgentsAgentIdPatchData,
   UpdateAgentV1AgentsAgentIdPatchErrors,
   UpdateAgentV1AgentsAgentIdPatchResponses,
@@ -971,6 +992,9 @@ import type {
   UpdateEgressExitV1EgressExitsExitIdPatchData,
   UpdateEgressExitV1EgressExitsExitIdPatchErrors,
   UpdateEgressExitV1EgressExitsExitIdPatchResponses,
+  UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchData,
+  UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors,
+  UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses,
   UpdateInstalledSkillV1SkillsSkillIdUpdatePostData,
   UpdateInstalledSkillV1SkillsSkillIdUpdatePostErrors,
   UpdateInstalledSkillV1SkillsSkillIdUpdatePostResponses,
@@ -1892,77 +1916,79 @@ export const startTelegramLinkV1MeExternalIdentitiesTelegramLinkPost = <
   });
 
 /**
- * Accept Telegram Link Offer
+ * Accept Link Offer
  *
- * Links the Telegram account a bot offered the code to to the caller, a member of the bot's workspace, who confirmed it.
- * The code is spent; 404 when it expired or was used, 409 when another account holds the Telegram account. 403 for a caller outside the bot's workspace.
+ * Links the messenger account a bot offered the code to to the caller, a member of the bot's workspace, who confirmed it.
+ * The code is spent; 404 when it expired, was used or is of another provider, 409 when another account holds the messenger account. 403 for a caller outside the bot's workspace.
  */
-export const acceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPost =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponses,
-    AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostErrors,
+export const acceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostData,
     ThrowOnError
-  > =>
-    (options.client ?? client).post<
-      AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostResponses,
-      AcceptTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferAcceptPostErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/me/external-identities/telegram/offer/accept",
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
+  >
+): RequestResult<
+  AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponses,
+  AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostResponses,
+    AcceptLinkOfferV1MeExternalIdentitiesProviderOfferAcceptPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
       },
-    });
+    ],
+    url: "/v1/me/external-identities/{provider}/offer/accept",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
 
 /**
- * Preview Telegram Link Offer
+ * Preview Link Offer
  *
- * The Telegram account a bot offered the code to, shown before the caller, a member of the bot's workspace, confirms; the code stays unspent. 403 for a caller outside the bot's workspace.
+ * The messenger account a bot offered the code to, shown before the caller, a member of the bot's workspace, confirms; the code stays unspent. 403 for a caller outside the bot's workspace; 404 for a code of another provider.
  */
-export const previewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPost =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponses,
-    PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostErrors,
+export const previewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostData,
     ThrowOnError
-  > =>
-    (options.client ?? client).post<
-      PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostResponses,
-      PreviewTelegramLinkOfferV1MeExternalIdentitiesTelegramOfferPreviewPostErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/me/external-identities/telegram/offer/preview",
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
+  >
+): RequestResult<
+  PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponses,
+  PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponses,
+    PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
       },
-    });
+    ],
+    url: "/v1/me/external-identities/{provider}/offer/preview",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
 
 /**
  * Unlink External Identity
@@ -3655,6 +3681,41 @@ export const getTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGet = <
       },
     ],
     url: "/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/summary",
+    ...options,
+  });
+
+/**
+ * Get Task Cost
+ *
+ * What the task and its subtasks cost, from the spend ledger: by model or tool and by who paid.
+ *
+ * Workspace-scoped: the task must belong to the caller's workspace and the agent must match, or 404.
+ */
+export const getTaskCostV1AgentsAgentIdTasksTaskIdCostGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses,
+  GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponses,
+    GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/cost",
     ...options,
   });
 
@@ -8655,6 +8716,103 @@ export const removeMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInsta
     });
 
 /**
+ * Unshare Mcp Instance From Project
+ *
+ * Take back the share of an MCP instance into the folder. Needs what sharing it needs.
+ */
+export const unshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses,
+    UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).delete<
+      UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses,
+      UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}",
+      ...options,
+    });
+
+/**
+ * Share Mcp Instance Into Project
+ *
+ * Share an MCP instance linked to the folder into it: whoever holds an app role on the folder may open it. Needs manage on the folder and on the instance; a personal connection only by whoever added it.
+ */
+export const shareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses,
+    ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).put<
+      ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses,
+      ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}",
+      ...options,
+    });
+
+/**
+ * Get Project App
+ *
+ * An MCP instance linked to the folder, as its app page renders it, with what the caller may do with it. Needs read on the folder and connections.get on the instance, which a folder guest holds through an app role once it is shared into a folder.
+ */
+export const getProjectAppV1ProjectsProjectIdAppsInstanceIdGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses,
+  GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponses,
+    GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id}",
+    ...options,
+  });
+
+/**
  * Add Skill To Project
  *
  * Add a skill to a project.
@@ -12921,3 +13079,141 @@ export const oauthConsentDecideV1OauthConsentPost = <
       ...options.headers,
     },
   });
+
+/**
+ * List Folder Permissions
+ *
+ * Who reaches the folder: direct, inherited from a folder above or the workspace, and pending invitations. Needs manage on the folder.
+ */
+export const listFolderPermissionsV1ProjectsProjectIdPermissionsGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ListFolderPermissionsV1ProjectsProjectIdPermissionsGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses,
+  ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListFolderPermissionsV1ProjectsProjectIdPermissionsGetResponses,
+    ListFolderPermissionsV1ProjectsProjectIdPermissionsGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions",
+    ...options,
+  });
+
+/**
+ * Grant Folder Permission
+ *
+ * Share the folder with a member (201) or, by email, with someone not yet in the workspace by an invitation that carries the grant (202, pending). Needs manage on the folder.
+ */
+export const grantFolderPermissionV1ProjectsProjectIdPermissionsPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    GrantFolderPermissionV1ProjectsProjectIdPermissionsPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses,
+  GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    GrantFolderPermissionV1ProjectsProjectIdPermissionsPostResponses,
+    GrantFolderPermissionV1ProjectsProjectIdPermissionsPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Revoke Folder Permission
+ *
+ * Take a permission set on this folder away. Needs manage on the folder.
+ */
+export const revokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDelete =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses,
+    RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).delete<
+      RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteResponses,
+      RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdDeleteErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}",
+      ...options,
+    });
+
+/**
+ * Update Folder Permission
+ *
+ * Change the role of a permission set on this folder. Needs manage on the folder.
+ */
+export const updateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses,
+    UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).patch<
+      UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses,
+      UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });

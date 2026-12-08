@@ -107,6 +107,19 @@ func (Projects) List(ctx context.Context, s db.Session, limit, offset int32) ([]
 	return out, nil
 }
 
+// ListByIDs is the workspace's projects among ids, oldest first.
+func (Projects) ListByIDs(ctx context.Context, s db.Session, ids []uuid.UUID, limit, offset int32) ([]domain.Project, error) {
+	rows, err := New(s.Q()).ListProjectsByID(ctx, ListProjectsByIDParams{WorkspaceID: s.Workspace().ID(), Ids: ids, Lim: limit, Off: offset})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Project, len(rows))
+	for i, r := range rows {
+		out[i] = project(r.ID, r.WorkspaceID, r.CreatedBy, r.Name, r.Description, r.Instructions, r.ParentProjectID)
+	}
+	return out, nil
+}
+
 // Node is the project's name, instructions and parent, false when absent.
 func (Projects) Node(ctx context.Context, s db.Session, id uuid.UUID) (domain.Node, bool, error) {
 	r, err := New(s.Q()).GetInstructions(ctx, GetInstructionsParams{WorkspaceID: s.Workspace().ID(), ID: id})
@@ -153,4 +166,17 @@ func (Projects) Update(ctx context.Context, s db.Session, id uuid.UUID, p domain
 func (Projects) Delete(ctx context.Context, s db.Session, id uuid.UUID) (bool, error) {
 	n, err := New(s.Q()).DeleteProject(ctx, DeleteProjectParams{WorkspaceID: s.Workspace().ID(), ID: id})
 	return n > 0, err
+}
+
+// AllForGraph is every workspace's projects with the parent and creator the graph records.
+func (Projects) AllForGraph(ctx context.Context, q db.Querier) ([]domain.GraphProject, error) {
+	rows, err := New(q).AllProjectsForGraph(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.GraphProject, len(rows))
+	for i, r := range rows {
+		out[i] = domain.GraphProject{ID: r.ID.String(), WorkspaceID: r.WorkspaceID, CreatedBy: r.CreatedBy, ParentID: fromNullUUID(r.ParentProjectID)}
+	}
+	return out, nil
 }

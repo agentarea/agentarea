@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { EntityAvatar } from "@/components/ui/entity-avatar";
+import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
 import {
   StatusIndicator,
   type StatusKind,
@@ -49,7 +49,15 @@ export function AgentAvatar({
   className,
   status,
 }: AgentAvatarProps) {
-  const { hue, iconKey } = resolveAgentIdentity(agent);
+  const { hue, iconKey, iconChosen } = resolveAgentIdentity(agent);
+  // An agent's name is a phrase, not a first and last name: its first two words.
+  const initials = nameInitials(
+    (agent.name ?? "")
+      .split(/\s+/)
+      .filter((word) => /^\p{L}/u.test(word))
+      .slice(0, 2)
+      .join(" ")
+  );
   const px = SIZE_PX[size];
 
   return (
@@ -57,9 +65,14 @@ export function AgentAvatar({
       <EntityAvatar
         size={px}
         hue={hue}
-        icon={createElement(getAgentIconComponent(iconKey), {
-          strokeWidth: 1.85,
-        })}
+        text={iconChosen || !initials ? undefined : initials}
+        icon={
+          iconChosen || !initials
+            ? createElement(getAgentIconComponent(iconKey), {
+                strokeWidth: 1.85,
+              })
+            : undefined
+        }
       />
       {status && (
         <span className="absolute -right-1 -bottom-1 rounded-full bg-background p-0.5">

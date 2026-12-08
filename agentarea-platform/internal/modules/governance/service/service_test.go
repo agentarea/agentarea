@@ -209,8 +209,8 @@ func TestRuleWritesRefuseLooseningACeilingAbove(t *testing.T) {
 		rule domain.Rule
 		want string
 	}{
-		{capOn("agent", "a1", 20), "agent policy: max_tool_calls_per_turn 20 exceeds the workspace ceiling 10"},
-		{capOn("user", "u1", 11), "user policy: max_tool_calls_per_turn 11 exceeds the workspace ceiling 10"},
+		{capOn("agent", "a1", 60), "agent policy: max_tool_calls_per_turn 60 exceeds the workspace ceiling 50"},
+		{capOn("user", "u1", 51), "user policy: max_tool_calls_per_turn 51 exceeds the workspace ceiling 50"},
 	} {
 		if _, err := f.sv.CreateRule(ctx, f.caller, c.rule); !errors.Is(err, api.ErrPolicyRefused) || err.Error() != c.want {
 			t.Errorf("want %q, got %v", c.want, err)
@@ -219,7 +219,7 @@ func TestRuleWritesRefuseLooseningACeilingAbove(t *testing.T) {
 	if len(f.rules.rows) != seeded {
 		t.Fatalf("a refused rule was written: %d rows, seeded %d", len(f.rules.rows), seeded)
 	}
-	disabled := capOn("agent", "a1", 20)
+	disabled := capOn("agent", "a1", 60)
 	disabled.Enabled = false
 	if _, err := f.sv.CreateRule(ctx, f.caller, disabled); err != nil {
 		t.Fatalf("a disabled rule binds nothing: %v", err)
@@ -228,12 +228,12 @@ func TestRuleWritesRefuseLooseningACeilingAbove(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a tightening agent cap was refused: %v", err)
 	}
-	loose := obj("max_tool_calls_per_turn", json.Number("20"))
+	loose := obj("max_tool_calls_per_turn", json.Number("60"))
 	_, err = f.sv.UpdateRule(ctx, f.caller, uuid.MustParse(tight.ID), func(x domain.Rule) domain.Rule { x.Params = loose; return x }, RulePatch{Params: loose})
-	if !errors.Is(err, api.ErrPolicyRefused) || err.Error() != "agent policy: max_tool_calls_per_turn 20 exceeds the workspace ceiling 10" {
+	if !errors.Is(err, api.ErrPolicyRefused) || err.Error() != "agent policy: max_tool_calls_per_turn 60 exceeds the workspace ceiling 50" {
 		t.Fatalf("update loosened the ceiling: %v", err)
 	}
-	if _, err := f.sv.CreateRule(ctx, f.caller, capOn("workspace", f.ws.ID(), 20)); err != nil {
+	if _, err := f.sv.CreateRule(ctx, f.caller, capOn("workspace", f.ws.ID(), 60)); err != nil {
 		t.Fatalf("the workspace raised its own ceiling: %v", err)
 	}
 }
@@ -470,7 +470,7 @@ func TestTaskMergesTheCallersRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *pol.Execution.MaxModelTurns != 100 || snap.RequestedExecution != nil || len(snap.RequestedPolicy.DocumentStored()) != 0 || snap.Revision != 1 {
+	if *pol.Execution.MaxModelTurns != 300 || snap.RequestedExecution != nil || len(snap.RequestedPolicy.DocumentStored()) != 0 || snap.Revision != 1 {
 		t.Fatalf("plain run: %+v %+v", pol.Execution, snap)
 	}
 	turns := int64(7)
@@ -481,13 +481,13 @@ func TestTaskMergesTheCallersRequests(t *testing.T) {
 	if *pol.Execution.MaxModelTurns != 7 || *snap.RequestedExecution.MaxModelTurns != 7 || !*pol.Approval.RequiresHumanApproval {
 		t.Fatalf("requested: %+v %+v", pol, snap)
 	}
-	if len(snap.LimitCeilings) == 0 || snap.LimitCeilings[0].Value != "100" {
+	if len(snap.LimitCeilings) == 0 || snap.LimitCeilings[0].Value != "300" {
 		t.Fatalf("ceilings come from the layers alone: %+v", snap.LimitCeilings)
 	}
 	for name, req := range map[string]api.TaskRequest{
 		"execution.max_model_turns conflicts with parameters.max_iterations": {ExecutionTurns: &turns, MaxIterations: json.Number("8")},
 		"parameters.max_iterations must be a positive integer":               {MaxIterations: wirejson.Float(7)},
-		"task policy: max_model_turns 500 exceeds the workspace ceiling 100": {MaxIterations: json.Number("500")},
+		"task policy: max_model_turns 500 exceeds the workspace ceiling 300": {MaxIterations: json.Number("500")},
 	} {
 		if _, _, err := f.sv.Task(ctx, p, req); !errors.Is(err, api.ErrPolicyRefused) || err.Error() != name {
 			t.Fatalf("%s: %v", name, err)

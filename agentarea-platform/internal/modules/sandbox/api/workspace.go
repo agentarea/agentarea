@@ -3,15 +3,22 @@ package api
 import (
 	"context"
 	"errors"
+	"io"
 	"time"
 )
 
 // TaskWorkspace is a task's files under workspaces/{ws}/tasks/{task}/: one
 // object per file, and each activated skill a reference to its immutable
-// package. The sandbox manager hydrates a sandbox's inputs/ from it.
+// package. The sandbox manager hydrates a sandbox from it: the platform's inputs/ and
+// the files a released sandbox saved.
 type TaskWorkspace interface {
 	// PutFiles writes the files; a path written again is replaced.
 	PutFiles(ctx context.Context, workspaceID, taskID string, files []WorkspaceFile, opts WriteOptions) error
+	// PutStream writes one file from body, read to its end, and returns its
+	// size. The bytes are spooled to local disk to learn their size and
+	// sha256, so a file of any size passes without being held in memory; one
+	// over the file limit is refused (ErrWorkspaceQuota) and not stored.
+	PutStream(ctx context.Context, workspaceID, taskID, path string, body io.Reader, contentType string, opts WriteOptions) (int64, error)
 	// AttachObject copies a workspace object (a staging upload) into the
 	// task by server-side copy, verified against src's sha256 and size.
 	AttachObject(ctx context.Context, workspaceID, taskID, path string, src AttachSource, opts WriteOptions) error
@@ -22,6 +29,9 @@ type TaskWorkspace interface {
 	// ReferenceSkill shows a skill's package at inputs/skills/{dir}/ without
 	// copying it; activating the skill again repoints it.
 	ReferenceSkill(ctx context.Context, workspaceID, taskID, dir string, pkg SkillPackage) error
+	// List is the paths of the task's files under prefix ("" for all), sorted; activated
+	// skills, which are references, are not among them.
+	List(ctx context.Context, workspaceID, taskID, prefix string) ([]string, error)
 	// Get reads a file, verified; ErrFileNotFound when absent.
 	Get(ctx context.Context, workspaceID, taskID, path string) ([]byte, string, error)
 	// Exists reports a file.

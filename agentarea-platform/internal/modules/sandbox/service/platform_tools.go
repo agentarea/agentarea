@@ -66,21 +66,22 @@ func (f platformFiles) PlanUploads(ctx context.Context, ws scope.Workspace, acto
 	return f.s.PlanUploads(ctx, ws, actorUserID, entries)
 }
 
-func (f platformFiles) DeleteFile(ctx context.Context, ws scope.Workspace, path string) error {
+func (f platformFiles) ArchiveFile(ctx context.Context, ws scope.Workspace, path string) (string, error) {
 	if domain.IsReservedPath(path) {
-		return api.ErrFileNotFound
+		return "", api.ErrFileNotFound
 	}
 	if err := domain.EnsureNotReadOnly(path); err != nil {
-		return &api.ReadOnlyError{Msg: err.Error()}
+		return "", &api.ReadOnlyError{Msg: err.Error()}
 	}
 	ok, err := f.FileExists(ctx, ws, path)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !ok {
-		return api.ErrFileNotFound
+		return "", api.ErrFileNotFound
 	}
-	return apiErr(f.s.art.Delete(ctx, ws.ID(), path, nil))
+	archived, err := f.s.art.Archive(ctx, ws.ID(), path, nil)
+	return archived, apiErr(err)
 }
 
 func (f platformFiles) DownloadURL(ws scope.Workspace, path string) string {

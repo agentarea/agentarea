@@ -22,6 +22,7 @@ import {
   withoutRunInput,
 } from "@/components/Chat/activityView";
 import { ChatInputArea } from "@/components/Chat/componets/ChatInputArea";
+import { ScrollToBottomButton } from "@/components/Chat/componets/ScrollToBottomButton";
 import { UserMessage as UserMessageComponent } from "@/components/Chat/componets/UserMessage";
 import { ContinuationGrantForm } from "@/components/Chat/ContinuationGrantForm";
 import { useA2UIActions } from "@/components/Chat/hooks/useA2UIActions";
@@ -44,6 +45,7 @@ import EmptyState from "@/components/EmptyState";
 import FormError from "@/components/FormError";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { buildActivitySummary } from "@/components/TaskInfoPanel/buildActivitySummary";
+import { TaskRunControls } from "@/components/TaskRunControls";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusIndicator } from "@/components/ui/status-indicator";
@@ -82,7 +84,10 @@ const QUEUEABLE_STATUSES = [
 export type TaskConversationTask = Pick<TaskWithAgent, "id" | "agent_id"> &
   Partial<
     Pick<TaskWithAgent, "description" | "agent_name" | "status" | "created_at">
-  >;
+  > & {
+    /** Who gave the task; its first message carries their avatar. */
+    created_by: string | null;
+  };
 
 export interface TaskConversationActivity {
   parts: Part[];
@@ -114,6 +119,8 @@ interface TaskConversationProps {
   /** Open a file of the task beside the conversation; without it a file link
    * goes to the task's Files tab. */
   onOpenFile?: (path: string) => void;
+  /** Stop, pause and retry beside the composer, for a host with no header to hold them. */
+  withControls?: boolean;
 }
 
 export function TaskConversation({
@@ -125,6 +132,7 @@ export function TaskConversation({
   onA2UIAction,
   onDecideApproval,
   onOpenFile,
+  withControls = false,
 }: TaskConversationProps) {
   const router = useWorkspaceRouter();
   const workspaceSlug = useWorkspaceSlug();
@@ -245,10 +253,16 @@ export function TaskConversation({
     streamStatus !== "completed" &&
     !!terminalMessage &&
     !transcriptShowsTerminalMessage(activitySegments, terminalMessage);
-  const { messagesContainerRef, messagesEndRef, handleScroll } =
-    useScrollManagement({
-      messagesCount: parts.length + (terminalMessage ? 1 : 0),
-    });
+  const {
+    messagesContainerRef,
+    messagesEndRef,
+    handleScroll,
+    isAtBottom,
+    scrollToBottom,
+    checkIfAtBottom,
+  } = useScrollManagement({
+    messagesCount: parts.length + (terminalMessage ? 1 : 0),
+  });
 
   useEffect(() => {
     onActivityChange?.({
@@ -358,106 +372,120 @@ export function TaskConversation({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
-      <div
-        ref={messagesContainerRef}
-        onScroll={handleScroll}
-        className="relative min-h-0 flex-1 overflow-auto"
-      >
-        <div className="pointer-events-none absolute inset-0 bg-[url('/lines.png')] bg-[size:450px_450px] bg-center bg-repeat opacity-[0.025] dark:bg-[url('/lines-dark.png')]" />
-        <div className="relative z-10 mx-auto w-full max-w-3xl space-y-4 px-4 py-6 md:px-6">
-          {task.description && (
-            <UserMessageComponent
-              id={`task-${task.id}-desc`}
-              content={task.description}
-              timestamp={task.created_at || ""}
-            />
-          )}
-          {eventsError && !parts.length ? (
-            <div className="py-6">
-              <EmptyState
-                title={t("errorLoadingConversation")}
-                description={eventsError}
-                variant="error"
-                additionAction={{
-                  label: tc("tryAgain"),
-                  onClick: refreshEvents,
-                }}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={messagesContainerRef}
+          onScroll={handleScroll}
+          className="relative min-h-0 flex-1 overflow-auto"
+        >
+          <div className="pointer-events-none absolute inset-0 bg-[url('/lines.png')] bg-[size:450px_450px] bg-center bg-repeat opacity-[0.025] dark:bg-[url('/lines-dark.png')]" />
+          <div className="relative z-10 mx-auto w-full max-w-3xl space-y-4 px-4 py-6 md:px-6">
+            {task.description && (
+              <UserMessageComponent
+                id={`task-${task.id}-desc`}
+                content={task.description}
+                timestamp={task.created_at || ""}
+                authorId={task.created_by}
               />
-            </div>
-          ) : eventsLoading && !parts.length ? (
-            <div
-              className="space-y-4 py-2"
-              aria-label={tc("loadingHistory")}
-              role="status"
-            >
-              {Array.from({ length: 5 }).map((_, index) => (
-                <div
-                  key={index}
-                  className={`flex ${index % 2 ? "justify-end" : "justify-start"}`}
-                >
-                  <Skeleton
-                    className={`h-16 rounded-lg ${index % 2 ? "w-1/2" : "w-2/3"}`}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : eventsLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <LoadingSpinner />
-            </div>
-          ) : null}
-          {eventsError && parts.length > 0 && (
-            <div
-              role="alert"
-              className="flex items-center justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive"
-            >
-              <span>{eventsError}</span>
-              <Button size="xs" variant="ghost" onClick={refreshEvents}>
-                {tc("tryAgain")}
-              </Button>
-            </div>
-          )}
-          <TaskFileUrlContext.Provider value={taskFileUrl}>
-            <TaskFileLinkContext.Provider value={taskFileLink}>
-              <TaskFileOpenContext.Provider value={onOpenFile ?? null}>
-                <TaskPublishedFileUrlContext.Provider value={publishedFileUrl}>
-                  {activitySegments.map((segment, index) => {
-                    const run = segmentOwners[index];
-                    const linked =
-                      segment.kind === "answer" &&
-                      typeof segment.part.data.content === "string"
-                        ? linkedTaskFiles(segment.part.data.content)
-                        : null;
-                    // A file the message links to shows there already.
-                    const files =
-                      run && runEndIndexes.has(index)
-                        ? (filesByRun.get(run.id) ?? []).filter(
-                            (file) => !linked?.has(file.path)
-                          )
-                        : [];
-                    return (
-                      <Fragment
-                        key={
-                          segment.kind === "work"
-                            ? segment.run.id
-                            : segment.part.partId
-                        }
-                      >
-                        {segment.kind === "work" ? (
-                          <ActivityGroup
-                            run={segment.run}
-                            onFormSubmit={handleFormSubmit}
-                            isInteractionClosed={isInteractionClosed}
-                            onA2UIAction={dispatchA2UIAction}
-                            paused={streamStatus === "paused"}
-                          />
-                        ) : segment.kind === "answer" && run ? (
-                          // The answer's links open the files as its run left them.
-                          <TaskPublishedFileUrlContext.Provider
-                            value={(path) =>
-                              publishedFileUrl(path, run.endedAt)
-                            }
-                          >
+            )}
+            {eventsError && !parts.length ? (
+              <div className="py-6">
+                <EmptyState
+                  title={t("errorLoadingConversation")}
+                  description={eventsError}
+                  variant="error"
+                  additionAction={{
+                    label: tc("tryAgain"),
+                    onClick: refreshEvents,
+                  }}
+                />
+              </div>
+            ) : eventsLoading && !parts.length ? (
+              <div
+                className="space-y-4 py-2"
+                aria-label={tc("loadingHistory")}
+                role="status"
+              >
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className={`flex ${index % 2 ? "justify-end" : "justify-start"}`}
+                  >
+                    <Skeleton
+                      className={`h-16 rounded-lg ${index % 2 ? "w-1/2" : "w-2/3"}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : eventsLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <LoadingSpinner />
+              </div>
+            ) : null}
+            {eventsError && parts.length > 0 && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+              >
+                <span>{eventsError}</span>
+                <Button size="xs" variant="ghost" onClick={refreshEvents}>
+                  {tc("tryAgain")}
+                </Button>
+              </div>
+            )}
+            <TaskFileUrlContext.Provider value={taskFileUrl}>
+              <TaskFileLinkContext.Provider value={taskFileLink}>
+                <TaskFileOpenContext.Provider value={onOpenFile ?? null}>
+                  <TaskPublishedFileUrlContext.Provider
+                    value={publishedFileUrl}
+                  >
+                    {activitySegments.map((segment, index) => {
+                      const run = segmentOwners[index];
+                      const linked =
+                        segment.kind === "answer" &&
+                        typeof segment.part.data.content === "string"
+                          ? linkedTaskFiles(segment.part.data.content)
+                          : null;
+                      // A file the message links to shows there already.
+                      const files =
+                        run && runEndIndexes.has(index)
+                          ? (filesByRun.get(run.id) ?? []).filter(
+                              (file) => !linked?.has(file.path)
+                            )
+                          : [];
+                      return (
+                        <Fragment
+                          key={
+                            segment.kind === "work"
+                              ? segment.run.id
+                              : segment.part.partId
+                          }
+                        >
+                          {segment.kind === "work" ? (
+                            <ActivityGroup
+                              run={segment.run}
+                              onFormSubmit={handleFormSubmit}
+                              isInteractionClosed={isInteractionClosed}
+                              onA2UIAction={dispatchA2UIAction}
+                              paused={streamStatus === "paused"}
+                            />
+                          ) : segment.kind === "answer" && run ? (
+                            // The answer's links open the files as its run left them.
+                            <TaskPublishedFileUrlContext.Provider
+                              value={(path) =>
+                                publishedFileUrl(path, run.endedAt)
+                              }
+                            >
+                              <PartRenderer
+                                part={segment.part}
+                                interactionClosed={isInteractionClosed(
+                                  segment.part
+                                )}
+                                onFormSubmit={handleFormSubmit}
+                                onA2UIAction={dispatchA2UIAction}
+                              />
+                            </TaskPublishedFileUrlContext.Provider>
+                          ) : (
                             <PartRenderer
                               part={segment.part}
                               interactionClosed={isInteractionClosed(
@@ -466,59 +494,72 @@ export function TaskConversation({
                               onFormSubmit={handleFormSubmit}
                               onA2UIAction={dispatchA2UIAction}
                             />
-                          </TaskPublishedFileUrlContext.Provider>
-                        ) : (
-                          <PartRenderer
-                            part={segment.part}
-                            interactionClosed={isInteractionClosed(
-                              segment.part
-                            )}
-                            onFormSubmit={handleFormSubmit}
-                            onA2UIAction={dispatchA2UIAction}
-                          />
-                        )}
-                        {files.length > 0 && (
-                          <ArtifactFileList
-                            className="px-2"
-                            label={tc("publishedFiles", {
-                              count: files.length,
-                            })}
-                            files={files.map((file) => ({
-                              path: file.path,
-                              href: apiProxyUrl(file.download_url),
-                              mimeType: file.content_type,
-                            }))}
-                          />
-                        )}
-                      </Fragment>
-                    );
-                  })}
-                </TaskPublishedFileUrlContext.Provider>
-              </TaskFileOpenContext.Provider>
-            </TaskFileLinkContext.Provider>
-          </TaskFileUrlContext.Provider>
-          {showTerminalMessage && (
-            <StatusIndicator kind={terminalKind}>
-              {terminalMessage}
-            </StatusIndicator>
-          )}
-          {!eventsLoading &&
-            parts.length === 0 &&
-            !terminalMessage &&
-            !fallback && (
-              <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-                {tc("noExecutionEvents")}
-              </div>
+                          )}
+                          {files.length > 0 && (
+                            <ArtifactFileList
+                              className="px-2"
+                              label={tc("publishedFiles", {
+                                count: files.length,
+                              })}
+                              files={files.map((file) => ({
+                                path: file.path,
+                                href: apiProxyUrl(file.download_url),
+                                mimeType: file.content_type,
+                              }))}
+                            />
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </TaskPublishedFileUrlContext.Provider>
+                </TaskFileOpenContext.Provider>
+              </TaskFileLinkContext.Provider>
+            </TaskFileUrlContext.Provider>
+            {showTerminalMessage && (
+              <StatusIndicator kind={terminalKind}>
+                {terminalMessage}
+              </StatusIndicator>
             )}
-          {!eventsError &&
-            shouldRenderConversationFallback(eventsLoading, activitySegments) &&
-            fallback}
-          <div ref={messagesEndRef} />
+            {!eventsLoading &&
+              parts.length === 0 &&
+              !terminalMessage &&
+              !fallback && (
+                <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+                  {tc("noExecutionEvents")}
+                </div>
+              )}
+            {!eventsError &&
+              shouldRenderConversationFallback(
+                eventsLoading,
+                activitySegments
+              ) &&
+              fallback}
+            <div ref={messagesEndRef} />
+          </div>
         </div>
+        <ScrollToBottomButton
+          visible={!isAtBottom}
+          onScrollToBottom={() => {
+            scrollToBottom();
+            requestAnimationFrame(checkIfAtBottom);
+          }}
+        />
       </div>
 
       <div className="shrink-0 bg-background">
         <div className="mx-auto w-full max-w-3xl px-4 py-3 md:px-6">
+          {withControls && historyReady && (
+            <div className="mb-2 flex justify-end empty:hidden">
+              <TaskRunControls
+                agentId={task.agent_id}
+                taskId={task.id}
+                status={status}
+                onChanged={(control) => {
+                  if (control === "retry" || control === "resume") follow();
+                }}
+              />
+            </div>
+          )}
           {pendingApproval && (
             <div className="mb-3">
               <ApprovalDecisionCard

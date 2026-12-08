@@ -48,7 +48,7 @@ func (h *MonitorHandler) Prepare(ctx context.Context, sub domain.Subscription, e
 	if err != nil {
 		return nil, err
 	}
-	res, err := svc.NotifyRun(ctx, ws, runsapi.RunNotice{TaskID: *sub.TaskID, MonitorID: sub.ID, Message: text, Claim: claim})
+	res, err := svc.NotifyRun(ctx, ws, runsapi.RunNotice{TaskID: *sub.TaskID, MonitorID: sub.ID, Stream: name, Message: text, Claim: claim})
 	if err != nil {
 		return nil, err
 	}

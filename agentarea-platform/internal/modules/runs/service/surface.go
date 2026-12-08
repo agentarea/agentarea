@@ -69,8 +69,10 @@ type SurfaceDeps struct {
 	ToolHints ToolHints
 	// Counter counts runs a spend cap refused for usage analytics; nil counts nothing.
 	Counter analytics.Counter
-	Now     func() time.Time
-	Log     *slog.Logger
+	// Admission lets a task start or reopen; nil admits every one.
+	Admission TaskAdmission
+	Now       func() time.Time
+	Log       *slog.Logger
 }
 
 // Surface serves the runs routes.

@@ -22,6 +22,8 @@ func policyEnv(vars map[string]string) map[string]string {
 		"AGENTAREA_SANDBOX_PROVISION_TIMEOUT": "30s",
 		"AGENTAREA_SANDBOX_SESSION_TTL":       "24h",
 		"AGENTAREA_SANDBOX_STORAGE":           "s3",
+		"AGENTAREA_SANDBOX_SAVE_GRACE":        "5m",
+		"AGENTAREA_SANDBOX_FOLLOWUP_GRACE":    "2m",
 	}
 	for k, v := range vars {
 		out[k] = v
@@ -270,5 +272,72 @@ func TestLoadWorkspaceProviderIsRequiredAndClosed(t *testing.T) {
 func TestWorkspaceRuntimeFactoryRefusesAnUnresolvedProvider(t *testing.T) {
 	if _, err := NewWorkspaceRuntimeForProvider(nil, WorkspaceProvider(""), nil, http.DefaultTransport); err == nil {
 		t.Fatal("unresolved workspace provider unexpectedly built a runtime")
+	}
+}
+
+func TestLoadConfigReadsTheEnvironmentEverySandboxGets(t *testing.T) {
+	osb := map[string]string{
+		"AGENTAREA_SANDBOX_OSB_URL":        "http://127.0.0.1:8080",
+		"AGENTAREA_SANDBOX_OSB_INSECURE":   "true",
+		"AGENTAREA_SANDBOX_MANIFEST_PATH":  writeManifest(t, testManifest()),
+		"AGENTAREA_SANDBOX_ALLOW_INTERNET": "true",
+		"AGENTAREA_SANDBOX_OSB_ENV":        `{"HTTPS_PROXY":"http://proxy.example:3129","NO_PROXY":"localhost"}`,
+	}
+	cfg, err := loadRuntimeConfig(t, "opensandbox", osb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.External.OpenSandbox.Env; got["HTTPS_PROXY"] != "http://proxy.example:3129" || got["NO_PROXY"] != "localhost" || len(got) != 2 {
+		t.Fatalf("Env = %v", got)
+	}
+
+	osb["AGENTAREA_SANDBOX_OSB_ENV"] = `["HTTPS_PROXY=http://proxy.example:3129"]`
+	if _, err := loadRuntimeConfig(t, "opensandbox", osb); err == nil || !strings.Contains(err.Error(), "AGENTAREA_SANDBOX_OSB_ENV") {
+		t.Fatalf("a non-object environment was accepted: %v", err)
+	}
+}
+
+func TestThePauseTTLIsOffUnlessSet(t *testing.T) {
+	osb := map[string]string{
+		"AGENTAREA_SANDBOX_OSB_URL":        "http://127.0.0.1:8080",
+		"AGENTAREA_SANDBOX_OSB_INSECURE":   "true",
+		"AGENTAREA_SANDBOX_MANIFEST_PATH":  writeManifest(t, testManifest()),
+		"AGENTAREA_SANDBOX_ALLOW_INTERNET": "true",
+	}
+	cfg, err := loadRuntimeConfig(t, "opensandbox", osb)
+	if err != nil || cfg.PauseTTL != 0 {
+		t.Fatalf("pause TTL %s (%v), want off", cfg.PauseTTL, err)
+	}
+	osb["AGENTAREA_SANDBOX_PAUSE_TTL"] = "6h"
+	if cfg, err = loadRuntimeConfig(t, "opensandbox", osb); err != nil || cfg.PauseTTL != 6*time.Hour {
+		t.Fatalf("pause TTL %s (%v)", cfg.PauseTTL, err)
+	}
+	osb["AGENTAREA_SANDBOX_PAUSE_TTL"] = "-1h"
+	if _, err := loadRuntimeConfig(t, "opensandbox", osb); err == nil || !strings.Contains(err.Error(), "AGENTAREA_SANDBOX_PAUSE_TTL") {
+		t.Fatalf("a negative pause TTL was accepted: %v", err)
+	}
+}
+
+func TestNewPausesOnlyWhatTheSessionRecordOutlives(t *testing.T) {
+	vars := map[string]string{
+		"AGENTAREA_SANDBOX_OSB_URL":        "http://127.0.0.1:8080",
+		"AGENTAREA_SANDBOX_OSB_INSECURE":   "true",
+		"AGENTAREA_SANDBOX_OSB_ISOLATION":  "gvisor",
+		"AGENTAREA_SANDBOX_OSB_IDENTITY":   "runsc-release",
+		"AGENTAREA_SANDBOX_OSB_EGRESS":     "host-public",
+		"AGENTAREA_SANDBOX_MANIFEST_PATH":  writeManifest(t, testManifest()),
+		"AGENTAREA_SANDBOX_ALLOW_INTERNET": "true",
+		"AGENTAREA_SANDBOX_PAUSE_TTL":      "6h",
+	}
+	runtime, _, err := newTestRuntime(t, "opensandbox", vars)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manager := runtime.(*managerWithInventory).Manager; manager.pauseTTL != 6*time.Hour {
+		t.Fatalf("manager pause TTL %s", manager.pauseTTL)
+	}
+	vars["AGENTAREA_SANDBOX_PAUSE_TTL"] = "24h"
+	if _, _, err := newTestRuntime(t, "opensandbox", vars); err == nil || !strings.Contains(err.Error(), "AGENTAREA_SANDBOX_SESSION_TTL") {
+		t.Fatalf("a pause TTL the session record cannot outlive was accepted: %v", err)
 	}
 }

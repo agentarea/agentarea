@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -59,7 +60,11 @@ func (Store) ListPendingInvitations(ctx context.Context, s db.Session) ([]domain
 	}
 	out := make([]domain.Invitation, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, invitation(r.ID, r.CreatedAt, r.WorkspaceID, r.Email, r.InvitedBy, r.Status, r.ExpiresAt, r.AcceptedAt, r.AcceptedByUserID, r.MembershipGrantedAt))
+		inv, err := invitation(r.ID, r.CreatedAt, r.WorkspaceID, r.Email, r.InvitedBy, r.Status, r.ExpiresAt, r.AcceptedAt, r.AcceptedByUserID, r.MembershipGrantedAt, r.Grants, r.WholeWorkspace)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, inv)
 	}
 	return out, nil
 }
@@ -73,7 +78,8 @@ func (Store) InvitationByID(ctx context.Context, q db.Querier, id uuid.UUID) (do
 	if err != nil {
 		return domain.Invitation{}, false, err
 	}
-	return invitation(r.ID, r.CreatedAt, r.WorkspaceID, r.Email, r.InvitedBy, r.Status, r.ExpiresAt, r.AcceptedAt, r.AcceptedByUserID, r.MembershipGrantedAt), true, nil
+	inv, err := invitation(r.ID, r.CreatedAt, r.WorkspaceID, r.Email, r.InvitedBy, r.Status, r.ExpiresAt, r.AcceptedAt, r.AcceptedByUserID, r.MembershipGrantedAt, r.Grants, r.WholeWorkspace)
+	return inv, err == nil, err
 }
 
 // RevokeInvitation marks one of the session workspace's invitations revoked.
@@ -287,4 +293,33 @@ func (Store) RenameExternalIdentity(ctx context.Context, q db.Querier, userID st
 		return domain.ExternalIdentity{}, err
 	}
 	return externalIdentity(r.ID, r.Provider, r.ExternalID, r.Username, r.DisplayName, r.CreatedAt), nil
+}
+
+// SetInvitationGrants replaces the folders one of the session workspace's invitations shares.
+func (Store) SetInvitationGrants(ctx context.Context, s db.Session, id uuid.UUID, grants []domain.InvitationGrant, now time.Time) error {
+	if grants == nil {
+		grants = []domain.InvitationGrant{}
+	}
+	raw, err := json.Marshal(grants)
+	if err != nil {
+		return err
+	}
+	return New(s.Q()).SetInvitationGrants(ctx, SetInvitationGrantsParams{Grants: raw, Now: naive(now), ID: id, WorkspaceID: s.Workspace().ID()})
+}
+
+// PendingInvitationsSharing is the session workspace's pending invitations that share a folder, newest first.
+func (Store) PendingInvitationsSharing(ctx context.Context, s db.Session) ([]domain.Invitation, error) {
+	rows, err := New(s.Q()).PendingInvitationsWithGrants(ctx, s.Workspace().ID())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Invitation, 0, len(rows))
+	for _, r := range rows {
+		inv, err := invitation(r.ID, r.CreatedAt, r.WorkspaceID, r.Email, r.InvitedBy, r.Status, r.ExpiresAt, r.AcceptedAt, r.AcceptedByUserID, r.MembershipGrantedAt, r.Grants, r.WholeWorkspace)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, inv)
+	}
+	return out, nil
 }

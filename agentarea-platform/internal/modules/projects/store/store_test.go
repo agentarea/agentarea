@@ -210,3 +210,47 @@ func TestLinksAreIdempotentAndWorkspaceScoped(t *testing.T) {
 		t.Fatalf("skill not unlinked: %+v", l)
 	}
 }
+
+func TestListByIDsStaysInTheWorkspaceAndPages(t *testing.T) {
+	ctx := context.Background()
+	pool := openPool(t)
+	s, other := workspace(t, pool), workspace(t, pool)
+	var p Projects
+	now := time.Date(2026, 11, 12, 1, 2, 3, 0, time.Local)
+	var mine []uuid.UUID
+	for i, name := range []string{"A", "B", "C"} {
+		id := uuid.New()
+		if _, err := p.Create(ctx, s, id, "u", domain.New{Name: name}, now.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		mine = append(mine, id)
+	}
+	foreign := uuid.New()
+	if _, err := p.Create(ctx, other, foreign, "u", domain.New{Name: "F"}, now); err != nil {
+		t.Fatal(err)
+	}
+	ids := []uuid.UUID{mine[2], mine[0], foreign, uuid.New()}
+	got, err := p.ListByIDs(ctx, s, ids, 10, 0)
+	if err != nil || len(got) != 2 || got[0].Name != "A" || got[1].Name != "C" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	if page, err := p.ListByIDs(ctx, s, ids, 1, 1); err != nil || len(page) != 1 || page[0].Name != "C" {
+		t.Fatalf("page %+v %v", page, err)
+	}
+	if none, err := p.ListByIDs(ctx, s, nil, 10, 0); err != nil || len(none) != 0 {
+		t.Fatalf("none %+v %v", none, err)
+	}
+	all, err := p.AllForGraph(ctx, pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen int
+	for _, g := range all {
+		if g.ID == foreign.String() && g.WorkspaceID == other.Workspace().ID() {
+			seen++
+		}
+	}
+	if seen != 1 {
+		t.Fatalf("AllForGraph misses the project of another workspace: %d", seen)
+	}
+}

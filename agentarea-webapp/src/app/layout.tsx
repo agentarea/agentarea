@@ -92,7 +92,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const inter = Inter({
-  subsets: ["latin"],
+  subsets: ["latin", "cyrillic"],
   weight: ["300", "400", "500", "600", "700"],
   display: "swap",
   variable: "--font-inter",
@@ -139,9 +139,11 @@ export default async function RootLayout({
   const { workspaces, active } = session
     ? await getWorkspaceContext()
     : { workspaces: [], active: null };
-  const [balance, egressExits]: [BalanceState, EgressExitsState] = active
-    ? await Promise.all([getBalance(), getEgressExits()])
-    : [{ status: "none" }, { status: "none" }];
+  // A person with selected-folder access is refused both calls.
+  const [balance, egressExits]: [BalanceState, EgressExitsState] =
+    active && active.access !== "selected"
+      ? await Promise.all([getBalance(), getEgressExits()])
+      : [{ status: "none" }, { status: "none" }];
 
   return (
     <html lang={locale} suppressHydrationWarning className={inter.variable}>

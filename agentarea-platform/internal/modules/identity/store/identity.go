@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -74,24 +76,38 @@ func (Store) OwnedWorkspaceIDs(ctx context.Context, q db.Querier, userID string)
 }
 
 func invitation(id uuid.UUID, created pgtype.Timestamp, ws string, email pgtype.Text, by, status string,
-	expires, accepted pgtype.Timestamp, acceptedBy pgtype.Text, granted pgtype.Timestamp) domain.Invitation {
+	expires, accepted pgtype.Timestamp, acceptedBy pgtype.Text, granted pgtype.Timestamp, grants []byte, whole bool) (domain.Invitation, error) {
+	var access []domain.InvitationGrant
+	if len(grants) > 0 {
+		if err := json.Unmarshal(grants, &access); err != nil {
+			return domain.Invitation{}, fmt.Errorf("invitation %s holds grants that are not a list of grants: %w", id, err)
+		}
+	}
 	return domain.Invitation{
+		WholeWorkspace: whole, Grants: access,
 		ID: id.String(), CreatedAt: created.Time, WorkspaceID: ws, Email: textPtr(email), InvitedBy: by,
 		Status: status, ExpiresAt: expires.Time, AcceptedAt: timePtr(accepted),
 		AcceptedByUserID: textPtr(acceptedBy), MembershipGrantedAt: timePtr(granted),
-	}
+	}, nil
 }
 
 // InsertInvitation adds a pending invitation to the session's workspace.
-func (Store) InsertInvitation(ctx context.Context, s db.Session, id uuid.UUID, email *string, tokenHash, invitedBy string, expiresAt, now time.Time) (domain.Invitation, error) {
+func (Store) InsertInvitation(ctx context.Context, s db.Session, id uuid.UUID, email *string, tokenHash, invitedBy string, expiresAt, now time.Time, whole bool, grants []domain.InvitationGrant) (domain.Invitation, error) {
+	if grants == nil {
+		grants = []domain.InvitationGrant{}
+	}
+	raw, err := json.Marshal(grants)
+	if err != nil {
+		return domain.Invitation{}, err
+	}
 	r, err := New(s.Q()).InsertInvitation(ctx, InsertInvitationParams{
 		ID: id, Now: naive(now), WorkspaceID: s.Workspace().ID(), Email: text(email),
-		TokenHash: tokenHash, InvitedBy: invitedBy, ExpiresAt: naive(expiresAt),
+		TokenHash: tokenHash, InvitedBy: invitedBy, ExpiresAt: naive(expiresAt), Grants: raw, WholeWorkspace: whole,
 	})
 	if err != nil {
 		return domain.Invitation{}, err
 	}
-	return invitation(r.ID, r.CreatedAt, r.WorkspaceID, r.Email, r.InvitedBy, r.Status, r.ExpiresAt, r.AcceptedAt, r.AcceptedByUserID, r.MembershipGrantedAt), nil
+	return invitation(r.ID, r.CreatedAt, r.WorkspaceID, r.Email, r.InvitedBy, r.Status, r.ExpiresAt, r.AcceptedAt, r.AcceptedByUserID, r.MembershipGrantedAt, r.Grants, r.WholeWorkspace)
 }
 
 // InvitationByTokenHash finds an invitation of any workspace.
@@ -103,7 +119,8 @@ func (Store) InvitationByTokenHash(ctx context.Context, q db.Querier, tokenHash 
 	if err != nil {
 		return domain.Invitation{}, false, err
 	}
-	return invitation(r.ID, r.CreatedAt, r.WorkspaceID, r.Email, r.InvitedBy, r.Status, r.ExpiresAt, r.AcceptedAt, r.AcceptedByUserID, r.MembershipGrantedAt), true, nil
+	inv, err := invitation(r.ID, r.CreatedAt, r.WorkspaceID, r.Email, r.InvitedBy, r.Status, r.ExpiresAt, r.AcceptedAt, r.AcceptedByUserID, r.MembershipGrantedAt, r.Grants, r.WholeWorkspace)
+	return inv, err == nil, err
 }
 
 // MarkAccepted stamps the invitation accepted by userID.

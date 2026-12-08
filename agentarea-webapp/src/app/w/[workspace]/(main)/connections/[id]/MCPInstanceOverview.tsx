@@ -5,8 +5,8 @@ import { useLocale, useNow, useTranslations } from "next-intl";
 import {
   Activity,
   ExternalLink,
-  Github,
   GitBranch,
+  Github,
   Globe,
   Link2,
   ShieldCheck,
@@ -17,7 +17,6 @@ import {
 import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
 import { DetailsCard } from "@/components/Overview/DetailsCard";
-import { OverviewHero } from "@/components/Overview/OverviewHero";
 import {
   CardField,
   EmptyRow,
@@ -29,6 +28,7 @@ import {
   Stat,
   StatStrip,
 } from "@/components/Overview/OverviewCard";
+import { OverviewHero } from "@/components/Overview/OverviewHero";
 import SectionLoadError from "@/components/SectionLoadError";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { mcpIdentity } from "@/lib/entity-identity";
 import { useClientApiUrl } from "@/lib/use-client-api-url";
+import { relativeParts } from "../relative-parts";
 import { getMcpConnectionState } from "../state";
 import { MCPInstance, MCPServer } from "../types";
 import { readLastDispatch } from "../usage";
@@ -48,7 +49,6 @@ import {
   getMCPInstanceToolCount,
   TRANSPORT_LABEL,
 } from "../utils";
-import { relativeParts } from "../relative-parts";
 import { verifyInstance } from "./actions";
 
 interface Props {
@@ -76,7 +76,9 @@ type VerificationKey = keyof typeof VERIFICATION_KINDS;
 
 /** An unknown status reads as "not verified" rather than a missing label. */
 function verificationKey(status: string): VerificationKey {
-  return status in VERIFICATION_KINDS ? (status as VerificationKey) : "never_attempted";
+  return status in VERIFICATION_KINDS
+    ? (status as VerificationKey)
+    : "never_attempted";
 }
 
 const externalLinkClass =
@@ -182,7 +184,6 @@ export default function MCPInstanceOverview({
   });
   const lastDispatch = readLastDispatch(instance.last_dispatch);
 
-
   const unrestrictedCount =
     consumers?.filter((consumer) => consumer.enabled_tools == null).length ?? 0;
   const lastCallAt = relativeParts(lastDispatch?.at, now, locale);
@@ -230,7 +231,9 @@ export default function MCPInstanceOverview({
                   rel="noopener noreferrer"
                   className={externalLinkClass}
                 >
-                  {repoSource === "github" ? t("meta.github") : t("meta.repository")}
+                  {repoSource === "github"
+                    ? t("meta.github")
+                    : t("meta.repository")}
                 </a>
               </HeroMeta>
             )}
@@ -259,7 +262,7 @@ export default function MCPInstanceOverview({
           {isStuck && (
             <Alert className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
-                <TriangleAlert className="h-4 w-4 shrink-0 text-amber-500" />
+                <TriangleAlert className="h-4 w-4 shrink-0 text-muted-foreground" />
                 {t("verify.stuck")}
               </span>
               <Button
@@ -306,7 +309,9 @@ export default function MCPInstanceOverview({
             label={t("stats.tools")}
             value={toolCount}
             bar={null}
-            sub={toolCount > 0 ? t("stats.toolsSub") : t("tools.noneDiscovered")}
+            sub={
+              toolCount > 0 ? t("stats.toolsSub") : t("tools.noneDiscovered")
+            }
           />
           <Stat
             icon={<Users />}
@@ -332,7 +337,9 @@ export default function MCPInstanceOverview({
             sub={
               lastDispatch ? (
                 <StatusIndicator
-                  kind={lastDispatch.status === "succeeded" ? "active" : "failed"}
+                  kind={
+                    lastDispatch.status === "succeeded" ? "active" : "failed"
+                  }
                   size="sm"
                 >
                   {lastDispatch.status === "succeeded"
@@ -364,10 +371,7 @@ export default function MCPInstanceOverview({
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-4">
             <SectionCard>
-              <SectionCardHead
-                icon={<Link2 />}
-                title={t("connection.title")}
-              />
+              <SectionCardHead icon={<Link2 />} title={t("connection.title")} />
               <CardField label={t("connection.connectUrl")}>
                 <CopyableText text={agentareaProxyUrl} />
                 <p className="note">{t("connection.connectUrlHint")}</p>
@@ -386,13 +390,17 @@ export default function MCPInstanceOverview({
               )}
               {!isCommandType && !isUrlType && containerPort && (
                 <CardField label={t("container.port")}>
-                  <span className="font-mono text-[12.5px]">{containerPort}</span>
+                  <span className="font-mono text-[12.5px]">
+                    {containerPort}
+                  </span>
                 </CardField>
               )}
 
               {isCommandType && commandStr && (
                 <CardField label={t("connection.command")}>
-                  <CopyableText text={`${commandStr} ${commandArgs.join(" ")}`.trim()} />
+                  <CopyableText
+                    text={`${commandStr} ${commandArgs.join(" ")}`.trim()}
+                  />
                   <p className="note">{t("command.note")}</p>
                 </CardField>
               )}

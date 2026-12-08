@@ -44,6 +44,18 @@ type Config struct {
 	Workspace   WorkspaceProvider
 	RedisPrefix string
 	External    ExternalConfig
+	// CapacityWait is how long demand waits for a slot at the provider's concurrent
+	// sandbox limit: the execution queue timeout, the bound on work waiting to start.
+	CapacityWait time.Duration
+	// SaveGrace is how long the provider keeps a sandbox past the manager's lease, for the
+	// reaper to save its files before deleting it (AGENTAREA_SANDBOX_SAVE_GRACE).
+	SaveGrace time.Duration
+	// FollowUpGrace is how long a task awaiting a follow-up keeps its sandbox
+	// (AGENTAREA_SANDBOX_FOLLOWUP_GRACE).
+	FollowUpGrace time.Duration
+	// PauseTTL is how long a sandbox whose lease ended is kept paused before it is deleted;
+	// zero deletes it when its lease ends (AGENTAREA_SANDBOX_PAUSE_TTL).
+	PauseTTL time.Duration
 }
 
 // ExternalConfig is read only when the provider is opensandbox, e2b or cube.
@@ -64,11 +76,25 @@ func LoadConfig(l *config.Loader, provider string) Config {
 		Workspace:   LoadWorkspaceProvider(l),
 		RedisPrefix: l.StringEnv("AGENTAREA_SANDBOX_REDIS_PREFIX", ""),
 	}
-	switch provider {
-	case "opensandbox", "e2b", "cube":
+	if External(provider) {
 		c.External = loadExternalConfig(l, provider)
+		c.SaveGrace, _ = requiredDuration(l, "AGENTAREA_SANDBOX_SAVE_GRACE", false)
+		c.FollowUpGrace, _ = requiredDuration(l, "AGENTAREA_SANDBOX_FOLLOWUP_GRACE", true)
+		if c.PauseTTL = l.DurationEnv("AGENTAREA_SANDBOX_PAUSE_TTL", 0); c.PauseTTL < 0 {
+			l.Fail("AGENTAREA_SANDBOX_PAUSE_TTL", errors.New("must be a non-negative duration"))
+		}
 	}
 	return c
+}
+
+// External reports whether provider is one whose sandboxes the manager leases, saves and
+// deletes, rather than a built-in one.
+func External(provider string) bool {
+	switch provider {
+	case "opensandbox", "e2b", "cube":
+		return true
+	}
+	return false
 }
 
 // LoadControlPolicy reads the lease and record policy; none has a default.
@@ -166,6 +192,7 @@ func loadExternalConfig(l *config.Loader, provider string) ExternalConfig {
 			AllowInsecure:         allowInsecure,
 			SecureAccess:          &secureAccess,
 			EgressMode:            l.StringEnv("AGENTAREA_SANDBOX_OSB_EGRESS", ""),
+			Env:                   stringMapJSON(l, "AGENTAREA_SANDBOX_OSB_ENV"),
 		}
 	case "e2b", "cube":
 		prefix := "AGENTAREA_SANDBOX_" + strings.ToUpper(provider) + "_"
@@ -207,6 +234,9 @@ func New(builtin ManagedRuntime, redisClient *redis.Client, providerName string,
 	if transport == nil {
 		return nil, "", fmt.Errorf("sandbox provider %s needs an outbound transport", providerName)
 	}
+	if cfg.SaveGrace < 0 || policy.SessionRecordTTL <= max(policy.TaskLeaseTTL+policy.ProviderProvisioningTimeout, policy.TaskIdleTTL)+cfg.SaveGrace {
+		return nil, "", fmt.Errorf("AGENTAREA_SANDBOX_SESSION_TTL must outlive the longest lease plus AGENTAREA_SANDBOX_SAVE_GRACE, or the reaper loses a sandbox before it saves its files")
+	}
 
 	store, err := NewSessionStore(redisClient, cfg.RedisPrefix, policy.SessionRecordTTL)
 	if err != nil {
@@ -228,7 +258,7 @@ func New(builtin ManagedRuntime, redisClient *redis.Client, providerName string,
 		}
 		osb.Connection.HTTPClient = &http.Client{Transport: guarded, Timeout: policy.ProviderProvisioningTimeout}
 		osb.ResourceStorage = strconv.FormatInt(workspaceLimits.MaxBytes, 10)
-		osb.LeaseTTL = policy.TaskLeaseTTL
+		osb.LeaseTTL = policy.TaskLeaseTTL + cfg.SaveGrace
 		osb.AllowInternetAccess = external.AllowInternet
 		provider, err = NewOpenSandboxProvider(osb)
 		if err != nil {
@@ -236,7 +266,7 @@ func New(builtin ManagedRuntime, redisClient *redis.Client, providerName string,
 		}
 	case "e2b", "cube":
 		e2b := external.E2B
-		e2b.LeaseTTL = policy.TaskLeaseTTL
+		e2b.LeaseTTL = policy.TaskLeaseTTL + cfg.SaveGrace
 		e2b.RequestTimeout = policy.ProviderProvisioningTimeout
 		e2b.AllowInternetAccess = external.AllowInternet
 		provider, err = NewE2BProvider(e2b, transport)
@@ -247,6 +277,11 @@ func New(builtin ManagedRuntime, redisClient *redis.Client, providerName string,
 
 	manager, err := NewManager(provider, store, policy.TaskLeaseTTL, policy.TaskIdleTTL, external.Manifest, workspaceLimits)
 	if err != nil {
+		return nil, "", err
+	}
+	manager.SetCapacityWait(cfg.CapacityWait)
+	manager.SetSaveGrace(cfg.SaveGrace)
+	if err := manager.SetPauseTTL(cfg.PauseTTL); err != nil {
 		return nil, "", err
 	}
 	if lister, ok := provider.(ExternalSandboxLister); ok {
@@ -338,6 +373,18 @@ func requiredBool(l *config.Loader, name string) bool {
 		return false
 	}
 	return strictBool(l, name, false)
+}
+
+func stringMapJSON(l *config.Loader, name string) map[string]string {
+	value, ok := l.OptionalEnv(name)
+	if !ok {
+		return nil
+	}
+	var result map[string]string
+	if err := json.Unmarshal([]byte(value), &result); err != nil {
+		l.Fail(name, fmt.Errorf("must be a JSON object of strings: %w", err))
+	}
+	return result
 }
 
 func stringSliceJSON(l *config.Loader, name string) []string {

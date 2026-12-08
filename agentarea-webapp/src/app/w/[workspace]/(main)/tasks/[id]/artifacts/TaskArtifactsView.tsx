@@ -45,12 +45,9 @@ function ArtifactsSummary({ listing }: { listing: ArtifactListing }) {
       {listing.kind === "error" ? (
         <span className="text-foreground">{t("unavailable")}</span>
       ) : (
-        <>
-          <span className="shrink-0 tabular-nums text-foreground">
-            {t("count", { count: listing.files.length })}
-          </span>
-          <span className="truncate max-lg:hidden">· {t("durable")}</span>
-        </>
+        <span className="shrink-0 tabular-nums text-foreground">
+          {t("count", { count: listing.files.length })}
+        </span>
       )}
     </div>
   );

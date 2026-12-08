@@ -31,6 +31,9 @@ type WorkspaceView struct {
 	domain.Workspace
 	CanAdminister bool
 	LogoURL       *string
+	// Access is AccessAll, or AccessSelected for a member who reaches only
+	// the folders shared with them.
+	Access string
 }
 
 // errPersonalUnnamed is PersonalWorkspaceIdentityError.
@@ -69,7 +72,9 @@ func (s *Service) ListWorkspaces(ctx context.Context, p authn.Principal) ([]Work
 		return nil, err
 	}
 	if !provision {
-		rows = slices.DeleteFunc(rows, func(w domain.Workspace) bool { return !slices.Contains(p.AccessibleWorkspaces, w.ID) })
+		rows = slices.DeleteFunc(rows, func(w domain.Workspace) bool {
+			return !slices.Contains(p.AccessibleWorkspaces, w.ID) && !slices.Contains(p.FolderWorkspaces, w.ID)
+		})
 	}
 	admin := p.AdminWorkspaces
 	if admin == nil {
@@ -91,7 +96,10 @@ func (s *Service) ListWorkspaces(ctx context.Context, p authn.Principal) ([]Work
 
 // describe is describe_workspace for a caller administering admin.
 func (s *Service) describe(ctx context.Context, p authn.Principal, admin []string, w domain.Workspace) (WorkspaceView, error) {
-	v := WorkspaceView{Workspace: w, CanAdminister: !p.ActsAsAgent() && (w.ID == p.UserID || slices.Contains(admin, w.ID))}
+	v := WorkspaceView{Workspace: w, Access: AccessAll, CanAdminister: !p.ActsAsAgent() && (w.ID == p.UserID || slices.Contains(admin, w.ID))}
+	if slices.Contains(p.FolderWorkspaces, w.ID) && !slices.Contains(p.AccessibleWorkspaces, w.ID) {
+		v.Access = AccessSelected
+	}
 	if w.LogoKey == nil {
 		return v, nil
 	}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -10,7 +10,12 @@ import { AppSidebarContent } from "@/components/MainLayout/components/AppSidebar
 import QuickTaskDialog from "@/components/QuickTask/QuickTaskDialog";
 import { SettingsSidebarContent } from "@/components/SettingsLayout/SettingsSidebar";
 import { Sidebar, SidebarProvider, SidebarRail } from "@/components/ui/sidebar";
+import {
+  useWorkspacePathname,
+  useWorkspaceRouter,
+} from "@/hooks/useWorkspaceNavigation";
 import { navData } from "@/lib/nav-data";
+import { workspaceAccessRedirect } from "@/lib/workspace-access";
 import {
   stripWorkspacePrefix,
   workspaceSection,
@@ -53,6 +58,17 @@ export default function ConditionalLayout({
 }: ConditionalLayoutProps) {
   const shouldReduceMotion = useReducedMotion();
   const pathname = usePathname();
+  const workspacePathname = useWorkspacePathname();
+  const router = useWorkspaceRouter();
+  const slug = workspaceSlugFromPath(pathname);
+  const access = workspaces.find(
+    (workspace) => workspace.slug === slug
+  )?.access;
+  const away = workspaceAccessRedirect(access, workspacePathname);
+
+  useEffect(() => {
+    if (slug !== null && away) router.replace(away);
+  }, [slug, away, router]);
 
   // The layout shell is chosen purely from the route, never from auth state.
   // This keeps SidebarProvider (and the sidebar's open/collapsed state) mounted
@@ -104,7 +120,11 @@ export default function ConditionalLayout({
                 {isSettings ? (
                   <SettingsSidebarContent />
                 ) : (
-                  <AppSidebarContent data={navData} workspaces={workspaces} />
+                  <AppSidebarContent
+                    data={navData}
+                    workspaces={workspaces}
+                    access={access}
+                  />
                 )}
               </motion.div>
             </AnimatePresence>
@@ -123,7 +143,7 @@ export default function ConditionalLayout({
           </div>
         </main>
       </div>
-      <QuickTaskDialog />
+      {access !== "selected" && <QuickTaskDialog />}
       <Suspense fallback={null}>
         <InvitationDialog />
       </Suspense>

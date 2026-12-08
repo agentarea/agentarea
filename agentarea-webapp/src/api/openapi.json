@@ -3987,6 +3987,12 @@
         "additionalProperties": false,
         "description": "The stream an automation runs on and the events it takes.",
         "properties": {
+          "conditions": {
+            "additionalProperties": true,
+            "description": "The trigger's conditions an event must meet (rule, llm or combined); strings may hold ${setup.<key>}, and an LLM condition's model_id may name a chat or decision model instance by name.",
+            "title": "Conditions",
+            "type": "object"
+          },
           "filter": {
             "additionalProperties": true,
             "description": "EventFilter: kinds and fields; empty takes every event.",
@@ -5399,6 +5405,20 @@
               }
             ],
             "title": "Expires In Days"
+          },
+          "grants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InvitationGrant"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "whole_workspace": {
+            "default": true,
+            "description": "False shares only the folders in grants.",
+            "title": "Whole Workspace",
+            "type": "boolean"
           }
         },
         "title": "CreateInvitationBody",
@@ -8028,6 +8048,14 @@
             "title": "Expires At",
             "type": "string"
           },
+          "grants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InvitationGrant"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -8055,6 +8083,12 @@
           "token": {
             "title": "Token",
             "type": "string"
+          },
+          "whole_workspace": {
+            "default": true,
+            "description": "False shares only the folders in grants.",
+            "title": "Whole Workspace",
+            "type": "boolean"
           },
           "workspace_id": {
             "title": "Workspace Id",
@@ -8191,6 +8225,14 @@
             "title": "Expires At",
             "type": "string"
           },
+          "grants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InvitationGrant"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -8214,6 +8256,12 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "whole_workspace": {
+            "default": true,
+            "description": "False shares only the folders in grants.",
+            "title": "Whole Workspace",
+            "type": "boolean"
           },
           "workspace_id": {
             "title": "Workspace Id",
@@ -9649,6 +9697,16 @@
       },
       "MemberResponse": {
         "properties": {
+          "access": {
+            "default": "all",
+            "description": "all: the person reads every folder of the workspace; selected: only the folders shared with them.",
+            "enum": [
+              "all",
+              "selected"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -10262,6 +10320,27 @@
             "title": "Model Name",
             "type": "string"
           },
+          "output_cost_per_image": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                    "type": "string"
+                  }
+                ],
+                "ge": "0",
+                "lt": "100000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Image"
+          },
           "output_cost_per_token": {
             "anyOf": [
               {
@@ -10282,6 +10361,27 @@
               }
             ],
             "title": "Output Cost Per Token"
+          },
+          "output_cost_per_video_per_second": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                    "type": "string"
+                  }
+                ],
+                "ge": "0",
+                "lt": "100000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Video Per Second"
           },
           "provider_spec_id": {
             "format": "uuid",
@@ -10432,6 +10532,27 @@
             ],
             "title": "Max Output Tokens"
           },
+          "output_cost_per_image": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                    "type": "string"
+                  }
+                ],
+                "ge": "0",
+                "lt": "100000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Image"
+          },
           "output_cost_per_token": {
             "anyOf": [
               {
@@ -10452,6 +10573,27 @@
               }
             ],
             "title": "Output Cost Per Token"
+          },
+          "output_cost_per_video_per_second": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                    "type": "string"
+                  }
+                ],
+                "ge": "0",
+                "lt": "100000000"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Video Per Second"
           }
         },
         "title": "ModelSpecUpdate",
@@ -13355,6 +13497,21 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "shared": {
+            "description": "Shared into this folder: whoever holds an app role here may open it. Set on GET of one project.",
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "access": {
+            "description": "What the caller may do with it: none, read-only tools, or every tool. Set on GET of one project.",
+            "enum": [
+              "none",
+              "read_only",
+              "full"
+            ],
+            "title": "Access",
+            "type": "string"
           }
         },
         "required": [
@@ -13373,6 +13530,16 @@
             },
             "title": "Agents",
             "type": "array"
+          },
+          "can_manage": {
+            "default": false,
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "can_write": {
+            "default": false,
+            "title": "Can Write",
+            "type": "boolean"
           },
           "created_by": {
             "title": "Created By",
@@ -13629,6 +13796,11 @@
             ],
             "title": "Endpoint Url"
           },
+          "has_credential": {
+            "description": "The configuration holds a stored key or sign-in. Never the credential itself.",
+            "title": "Has Credential",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -13715,7 +13887,8 @@
           "is_active",
           "is_public",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "has_credential"
         ],
         "title": "ProviderConfigResponse",
         "type": "object"
@@ -15842,13 +16015,14 @@
       },
       "Senders": {
         "additionalProperties": false,
-        "description": "Which senders a source with an ``admission`` lets through to its agent.\n\n``owner``: only whoever added the source, once their account is linked.\n``members``: anyone linked whom the graph lets run the agent.\n``ids``: exactly these accounts at the provider, linked or not; the owner\nanswers for them, so their runs are the owner's.",
+        "description": "Which senders a source with an ``admission`` lets through to its agent.\n\n``owner``: only whoever added the source, once their account is linked.\n``members``: anyone linked whom the graph lets run the agent.\n``ids``: exactly these accounts at the provider, linked or not; the owner\nanswers for them, so their runs are the owner's.\n``anyone``: anyone who can write to the bot, linked or not.\n\nOutside a private chat a run is always the agent's, never the sender's own.",
         "properties": {
           "allow": {
             "enum": [
               "owner",
               "members",
-              "ids"
+              "ids",
+              "anyone"
             ],
             "title": "Allow",
             "type": "string"
@@ -18167,6 +18341,250 @@
         "title": "TaskCommandPayload",
         "type": "object"
       },
+      "TaskCost": {
+        "additionalProperties": false,
+        "description": "What a task cost, from the spend ledger and its tool calls: its own models and tools, and each direct subtask. Totals include the subtasks.",
+        "properties": {
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number",
+            "description": "Everything, whoever paid."
+          },
+          "charged": {
+            "title": "Charged",
+            "type": "number",
+            "description": "Charged to the workspace balance (payer platform)."
+          },
+          "own_keys": {
+            "title": "Own Keys",
+            "type": "number",
+            "description": "Billed to the workspace's own provider keys (payer workspace)."
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCostModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCostTool"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "subtasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCostSubtask"
+            },
+            "title": "Subtasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "task_id",
+          "currency",
+          "total",
+          "charged",
+          "own_keys",
+          "models",
+          "tools",
+          "subtasks"
+        ],
+        "title": "TaskCost",
+        "type": "object"
+      },
+      "TaskCostModel": {
+        "additionalProperties": false,
+        "description": "What one model cost, by who paid.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "model_instance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Instance Id",
+            "description": "The model instance the calls went to."
+          },
+          "payer": {
+            "title": "Payer",
+            "type": "string",
+            "description": "platform: charged to the balance; workspace: the workspace's own key, billed by its provider."
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "number",
+            "description": "In the task cost's currency."
+          }
+        },
+        "required": [
+          "name",
+          "model_instance_id",
+          "payer",
+          "calls",
+          "tokens",
+          "amount"
+        ],
+        "title": "TaskCostModel",
+        "type": "object"
+      },
+      "TaskCostSubtask": {
+        "additionalProperties": false,
+        "description": "A direct subtask with everything under it.",
+        "properties": {
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name",
+            "description": "Null when the agent is gone."
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number",
+            "description": "Everything, whoever paid."
+          },
+          "charged": {
+            "title": "Charged",
+            "type": "number",
+            "description": "Charged to the workspace balance (payer platform)."
+          },
+          "own_keys": {
+            "title": "Own Keys",
+            "type": "number",
+            "description": "Billed to the workspace's own provider keys (payer workspace)."
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCostModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCostTool"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "task_id",
+          "agent_id",
+          "agent_name",
+          "status",
+          "total",
+          "charged",
+          "own_keys",
+          "models",
+          "tools"
+        ],
+        "title": "TaskCostSubtask",
+        "type": "object"
+      },
+      "TaskCostTool": {
+        "additionalProperties": false,
+        "description": "A tool the task called: every call from its events, and what the paid ones cost from the ledger.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server",
+            "description": "The MCP server or connection the tool belongs to."
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id",
+            "description": "The connection the calls went through."
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "number",
+            "description": "0 for a free tool."
+          }
+        },
+        "required": [
+          "name",
+          "server",
+          "connection_id",
+          "calls",
+          "failed",
+          "amount"
+        ],
+        "title": "TaskCostTool",
+        "type": "object"
+      },
       "TaskCreate": {
         "properties": {
           "attachments": {
@@ -19261,7 +19679,7 @@
         "title": "TelegramLinkRequest",
         "type": "object"
       },
-      "TelegramLinkOfferRequest": {
+      "LinkOfferRequest": {
         "properties": {
           "code": {
             "minLength": 1,
@@ -19272,11 +19690,11 @@
         "required": [
           "code"
         ],
-        "title": "TelegramLinkOfferRequest",
+        "title": "LinkOfferRequest",
         "type": "object"
       },
-      "TelegramLinkOfferResponse": {
-        "description": "The Telegram account a bot offered a link for, as Telegram named it when the bot\nanswered, and the workspace whose bot offered it; only a member of that workspace\nsees or accepts it. linked_to is who already holds it: \"you\", \"another_account\", or null.",
+      "LinkOfferResponse": {
+        "description": "The messenger account a bot offered a link for, as the messenger named it when the bot\nanswered, and the workspace whose bot offered it; only a member of that workspace\nsees or accepts it. linked_to is who already holds it: \"you\", \"another_account\", or null.",
         "properties": {
           "bot": {
             "anyOf": [
@@ -19348,7 +19766,7 @@
           "workspace_name",
           "linked_to"
         ],
-        "title": "TelegramLinkOfferResponse",
+        "title": "LinkOfferResponse",
         "type": "object"
       },
       "TelegramLinkResponse": {
@@ -21730,6 +22148,16 @@
       },
       "WorkspaceResponse": {
         "properties": {
+          "access": {
+            "default": "all",
+            "description": "all: the person reads every folder of the workspace; selected: only the folders shared with them.",
+            "enum": [
+              "all",
+              "selected"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
           "can_administer": {
             "title": "Can Administer",
             "type": "boolean"
@@ -21969,6 +22397,17 @@
             "title": "Model Name",
             "type": "string"
           },
+          "output_cost_per_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Image"
+          },
           "output_cost_per_token": {
             "anyOf": [
               {
@@ -21979,6 +22418,17 @@
               }
             ],
             "title": "Output Cost Per Token"
+          },
+          "output_cost_per_video_per_second": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Video Per Second"
           },
           "provider_key": {
             "anyOf": [
@@ -22156,6 +22606,17 @@
             "title": "Model Name",
             "type": "string"
           },
+          "output_cost_per_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Image"
+          },
           "output_cost_per_token": {
             "anyOf": [
               {
@@ -22166,6 +22627,17 @@
               }
             ],
             "title": "Output Cost Per Token"
+          },
+          "output_cost_per_video_per_second": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Cost Per Video Per Second"
           },
           "provider_spec_id": {
             "title": "Provider Spec Id",
@@ -22432,6 +22904,350 @@
         ],
         "title": "MemberWorkResponse",
         "type": "object"
+      },
+      "InvitationGrant": {
+        "properties": {
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "role"
+        ],
+        "title": "InvitationGrant",
+        "type": "object"
+      },
+      "FolderPermissionSubject": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "title": "FolderPermissionSubject",
+        "type": "object"
+      },
+      "FolderPermissionSource": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "enum": [
+              "folder",
+              "workspace"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "FolderPermissionSource",
+        "type": "object"
+      },
+      "FolderPermissionResponse": {
+        "properties": {
+          "id": {
+            "description": "u_<user id> for a person in the workspace, i_<invitation id> for one invited.",
+            "title": "Id",
+            "type": "string"
+          },
+          "inherited": {
+            "description": "Inherited permissions come from a folder above or from the workspace and are read-only here.",
+            "title": "Inherited",
+            "type": "boolean"
+          },
+          "inherited_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FolderPermissionSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inherited From"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "editor",
+              "manager"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/FolderPermissionSubject"
+          },
+          "type": {
+            "const": "user",
+            "title": "Type",
+            "type": "string"
+          },
+          "app_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "apps.viewer",
+                  "apps.operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Role over the apps shared into the folder; null for none.",
+            "title": "App Role"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "subject",
+          "role",
+          "app_role",
+          "inherited",
+          "inherited_from",
+          "status"
+        ],
+        "title": "FolderPermissionResponse",
+        "type": "object"
+      },
+      "FolderPermissionSubjectInput": {
+        "description": "A member by id, or a person by email (an invitation is made when they are not in the workspace).",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          }
+        },
+        "title": "FolderPermissionSubjectInput",
+        "type": "object"
+      },
+      "FolderPermissionCreate": {
+        "properties": {
+          "role": {
+            "enum": [
+              "viewer",
+              "editor",
+              "manager"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/FolderPermissionSubjectInput"
+          },
+          "app_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "apps.viewer",
+                  "apps.operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Role over the apps shared into the folder; null takes it, absent keeps it. Given to members only.",
+            "title": "App Role"
+          }
+        },
+        "required": [
+          "subject",
+          "role"
+        ],
+        "title": "FolderPermissionCreate",
+        "type": "object"
+      },
+      "FolderPermissionUpdate": {
+        "properties": {
+          "role": {
+            "enum": [
+              "viewer",
+              "editor",
+              "manager"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "app_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "apps.viewer",
+                  "apps.operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Role over the apps shared into the folder; null takes it, absent keeps it. Given to members only.",
+            "title": "App Role"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "FolderPermissionUpdate",
+        "type": "object"
+      },
+      "FolderAppVerification": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "FolderAppVerification",
+        "type": "object"
+      },
+      "FolderAppResponse": {
+        "description": "An MCP instance linked to a folder, as its app page renders it.",
+        "properties": {
+          "access": {
+            "enum": [
+              "none",
+              "read_only",
+              "full"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "transport": {
+            "title": "Transport",
+            "type": "string"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/FolderAppVerification"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "transport",
+          "verification",
+          "tools",
+          "access"
+        ],
+        "title": "FolderAppResponse",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -22450,7 +23266,7 @@
   "info": {
     "description": "Modular and extensible framework for building AI agents. This API requires JWT Bearer token authentication for most endpoints. Include your JWT token in the Authorization header. Public endpoints include /, /health, /docs, /redoc, and /openapi.json.",
     "title": "AgentArea API",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -23464,15 +24280,15 @@
         ]
       }
     },
-    "/v1/me/external-identities/telegram/offer/accept": {
+    "/v1/me/external-identities/{provider}/offer/accept": {
       "post": {
-        "description": "Links the Telegram account a bot offered the code to to the caller, a member of the bot's workspace, who confirmed it.\nThe code is spent; 404 when it expired or was used, 409 when another account holds the Telegram account. 403 for a caller outside the bot's workspace.",
-        "operationId": "accept_telegram_link_offer_v1_me_external_identities_telegram_offer_accept_post",
+        "description": "Links the messenger account a bot offered the code to to the caller, a member of the bot's workspace, who confirmed it.\nThe code is spent; 404 when it expired, was used or is of another provider, 409 when another account holds the messenger account. 403 for a caller outside the bot's workspace.",
+        "operationId": "accept_link_offer_v1_me_external_identities__provider__offer_accept_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TelegramLinkOfferRequest"
+                "$ref": "#/components/schemas/LinkOfferRequest"
               }
             }
           },
@@ -23505,23 +24321,36 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Accept Telegram Link Offer",
+        "summary": "Accept Link Offer",
         "tags": [
           "v1",
           "protected",
           "external-identities"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "title": "Provider",
+              "type": "string"
+            },
+            "description": "The messenger the account is at (telegram, slack)"
+          }
         ]
       }
     },
-    "/v1/me/external-identities/telegram/offer/preview": {
+    "/v1/me/external-identities/{provider}/offer/preview": {
       "post": {
-        "description": "The Telegram account a bot offered the code to, shown before the caller, a member of the bot's workspace, confirms; the code stays unspent. 403 for a caller outside the bot's workspace.",
-        "operationId": "preview_telegram_link_offer_v1_me_external_identities_telegram_offer_preview_post",
+        "description": "The messenger account a bot offered the code to, shown before the caller, a member of the bot's workspace, confirms; the code stays unspent. 403 for a caller outside the bot's workspace; 404 for a code of another provider.",
+        "operationId": "preview_link_offer_v1_me_external_identities__provider__offer_preview_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TelegramLinkOfferRequest"
+                "$ref": "#/components/schemas/LinkOfferRequest"
               }
             }
           },
@@ -23532,7 +24361,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TelegramLinkOfferResponse"
+                  "$ref": "#/components/schemas/LinkOfferResponse"
                 }
               }
             },
@@ -23554,11 +24383,24 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Preview Telegram Link Offer",
+        "summary": "Preview Link Offer",
         "tags": [
           "v1",
           "protected",
           "external-identities"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "title": "Provider",
+              "type": "string"
+            },
+            "description": "The messenger the account is at (telegram, slack)"
+          }
         ]
       }
     },
@@ -26934,6 +27776,80 @@
           }
         ],
         "summary": "Get Task Summary",
+        "tags": [
+          "v1",
+          "protected",
+          "agent-tasks"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/cost": {
+      "get": {
+        "description": "What the task and its subtasks cost, from the spend ledger: by model or tool and by who paid.\n\nWorkspace-scoped: the task must belong to the caller's workspace and the agent must match, or 404.",
+        "operationId": "get_task_cost_v1_agents__agent_id__tasks__task_id__cost_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCost"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Task Cost",
         "tags": [
           "v1",
           "protected",
@@ -37299,6 +38215,230 @@
         ]
       }
     },
+    "/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}": {
+      "put": {
+        "description": "Share an MCP instance linked to the folder into it: whoever holds an app role on the folder may open it. Needs manage on the folder and on the instance; a personal connection only by whoever added it.",
+        "operationId": "share_mcp_instance_into_project_v1_projects__project_id__shares_mcp_instances__instance_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller does not manage the folder, or may not share the connection"
+          },
+          "404": {
+            "description": "Folder or MCP instance not found"
+          },
+          "409": {
+            "description": "The MCP instance is not linked to the folder"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Share Mcp Instance Into Project",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      },
+      "delete": {
+        "description": "Take back the share of an MCP instance into the folder. Needs what sharing it needs.",
+        "operationId": "unshare_mcp_instance_from_project_v1_projects__project_id__shares_mcp_instances__instance_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller does not manage the folder, or may not share the connection"
+          },
+          "404": {
+            "description": "Folder or MCP instance not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unshare Mcp Instance From Project",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id}": {
+      "get": {
+        "description": "An MCP instance linked to the folder, as its app page renders it, with what the caller may do with it. Needs read on the folder and connections.get on the instance, which a folder guest holds through an app role once it is shared into a folder.",
+        "operationId": "get_project_app_v1_projects__project_id__apps__instance_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderAppResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Folder or app not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Project App",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      }
+    },
     "/v1/workspaces/{workspace}/projects/{project_id}/skills": {
       "post": {
         "description": "Add a skill to a project.",
@@ -44551,6 +45691,18 @@
             }
           },
           {
+            "description": "Only tasks nobody delegated: a subtask shows inside the task that handed it off.",
+            "in": "query",
+            "name": "top_level",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only tasks nobody delegated: a subtask shows inside the task that handed it off.",
+              "title": "Top Level",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Maximum number of tasks to return",
             "in": "query",
             "name": "limit",
@@ -46724,6 +47876,320 @@
           "v1",
           "protected",
           "oauth-consent"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/projects/{project_id}/permissions": {
+      "get": {
+        "description": "Who reaches the folder: direct, inherited from a folder above or the workspace, and pending invitations. Needs manage on the folder.",
+        "operationId": "list_folder_permissions_v1_projects__project_id__permissions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FolderPermissionResponse"
+                  },
+                  "title": "Response List Folder Permissions V1 Projects  Project Id  Permissions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller reads the folder but does not manage it"
+          },
+          "404": {
+            "description": "Folder not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Folder Permissions",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      },
+      "post": {
+        "description": "Share the folder with a member (201) or, by email, with someone not yet in the workspace by an invitation that carries the grant (202, pending). Needs manage on the folder.",
+        "operationId": "grant_folder_permission_v1_projects__project_id__permissions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderPermissionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderPermissionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "description": "An invitation was made; the permission is pending"
+          },
+          "403": {
+            "description": "The caller does not manage the folder"
+          },
+          "404": {
+            "description": "Folder, or the person, not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Grant Folder Permission",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}": {
+      "delete": {
+        "description": "Take a permission set on this folder away. Needs manage on the folder.",
+        "operationId": "revoke_folder_permission_v1_projects__project_id__permissions__permission_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "permission_id",
+            "required": true,
+            "schema": {
+              "title": "Permission Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller does not manage the folder"
+          },
+          "404": {
+            "description": "Folder or permission not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke Folder Permission",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      },
+      "patch": {
+        "description": "Change the role of a permission set on this folder. Needs manage on the folder.",
+        "operationId": "update_folder_permission_v1_projects__project_id__permissions__permission_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "permission_id",
+            "required": true,
+            "schema": {
+              "title": "Permission Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderPermissionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderPermissionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The caller does not manage the folder"
+          },
+          "404": {
+            "description": "Folder or permission not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Folder Permission",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
         ]
       }
     }

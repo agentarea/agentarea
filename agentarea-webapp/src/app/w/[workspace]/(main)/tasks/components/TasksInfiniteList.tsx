@@ -2,9 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import type { SourceType } from "@/lib/sourceTypes";
 import LoadMoreSentinel from "@/components/LoadMoreSentinel";
-import { fetchTasksPage, type TasksPageResult, type TasksQuery } from "../actions";
+import type { SourceType } from "@/lib/sourceTypes";
+import {
+  fetchTasksPage,
+  type TasksPageResult,
+  type TasksQuery,
+} from "../actions";
 import TasksList from "./TasksList";
 
 interface TasksInfiniteListProps {

@@ -15,7 +15,10 @@ interface TasksSkeletonProps {
   columns: SkeletonColumn[];
 }
 
-export default function TasksSkeleton({ viewMode, columns }: TasksSkeletonProps) {
+export default function TasksSkeleton({
+  viewMode,
+  columns,
+}: TasksSkeletonProps) {
   return (
     <CollectionSkeleton
       viewMode={viewMode}

@@ -27,6 +27,8 @@ const (
 	TriggerOutcomeGroup = "trigger-outcomes"
 	MonitorsGroup       = "monitors"
 	IngestGroup         = "ingest"
+	// SandboxesGroup is the sandbox manager reading when a task no longer needs its sandbox.
+	SandboxesGroup = "sandboxes"
 )
 
 // BusRetention is how long a topic keeps its entries; DeadLetterRetention

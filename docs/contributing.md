@@ -155,7 +155,7 @@ make test-go
 # or
 cd agentarea-platform && go test ./...
 
-# Schema-backed suites (a disposable Postgres)
+# Schema-backed and graph suites (a disposable Postgres and OpenFGA; db-test-up prints both exports)
 make db-test-up && make check-db && make db-test-down
 
 # Schemathesis fuzz of a running stack

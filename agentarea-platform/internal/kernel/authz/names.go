@@ -30,6 +30,10 @@ const (
 	RelSecretUser     = "secret_user"
 	RelPersonal       = "personal"
 	RelConnectionUser = "connection_user"
+	// App roles on a folder, and the folders a connection is shared into.
+	RelAppsViewer   = "apps_viewer"
+	RelAppsOperator = "apps_operator"
+	RelSharedIn     = "shared_in"
 
 	CanRead          = "can_read"
 	CanWrite         = "can_write"
@@ -37,6 +41,10 @@ const (
 	CanInvoke        = "can_invoke"
 	CanUseSecret     = "can_use_secret"
 	CanUseConnection = "can_use_connection"
+
+	ConnectionsGet               = "connections_get"
+	ConnectionsToolsCallReadOnly = "connections_tools_call_read_only"
+	ConnectionsToolsCall         = "connections_tools_call"
 )
 
 // Wildcard subjects: every user, every agent.

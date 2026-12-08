@@ -4,6 +4,7 @@ import { Clock, Sparkles } from "lucide-react";
 import { describeToolCall } from "@/components/Chat/utils/describeToolCall";
 import { scrollToToolCall } from "@/components/Chat/utils/scrollToToolCall";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
+import type { Delegation } from "@/lib/events/delegation";
 import { formatMoney } from "@/lib/money";
 import Section from "./Section";
 
@@ -46,6 +47,7 @@ export interface TaskActivitySummary {
   files: string[];
   learnedSkills: LearnedSkill[];
   delegatedAgents: string[];
+  subtasks: Delegation[];
 }
 
 interface ActivitySummaryProps {

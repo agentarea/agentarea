@@ -57,59 +57,48 @@ Separating the planes lets the two halves be hosted differently.
 
 Two constraints keep the boundary honest:
 
-- The control plane **must not depend on pod names, runner URLs, or
+- The control plane **must not depend on pod names, executor URLs, or
   provider-specific sandbox paths**. Depending on any of these would couple it to
-  one data-plane implementation and make a customer-hosted runner impossible.
+  one data-plane implementation and make a customer-hosted data plane impossible.
 - Raw stdout, large logs, files, and artifacts **must not enter workflow history
   or control-plane event payloads**. They are written to data-plane storage and
   referenced by handle.
 
 ### The request path across the boundary
 
-Execution is a durable job hand-off, not a synchronous call:
+An agent's shell command is one Temporal activity, `SandboxExec`, scheduled on
+the `sandbox` task queue. Only the MCP manager polls that queue:
 
 ```mermaid
 sequenceDiagram
-    participant W as Workflow (control plane)
-    participant C as Sandbox control API
-    participant S as Request stream
-    participant R as Runner (data plane)
+    participant W as Agent workflow (control plane)
+    participant T as Temporal (sandbox queue)
+    participant M as MCP manager
+    participant P as Sandbox provider (data plane)
     participant O as Data-plane storage
 
-    W->>C: POST /sandbox/executions
-    C->>C: persist sandbox_execution record
-    C->>S: publish execution.requested
-    R->>S: claim (consumer group)
-    R->>R: run the command
-    R->>O: write logs and artifacts
-    R->>C: POST /sandbox/executions/{id}/events
-    W->>C: GET /sandbox/executions/{id}
+    W->>T: schedule SandboxExec
+    M->>T: poll the sandbox queue
+    M->>P: place the task's sandbox and run the command
+    P->>O: write files and output
+    M->>T: complete with exit code and bounded output
+    T->>W: activity result
 ```
 
-The control-plane API is served by the Go MCP manager, which registers:
+The manager admits the command against the execution policy, places it on the
+task's sandbox and heartbeats while it runs. A command that never started,
+because its sandbox could not be placed or provisioned, fails retryably and
+Temporal runs it again; a command cut off after it started is answered as
+interrupted and never run twice. Long output stays in the task's files, and
+the model reads a summary that names them.
 
-```go
-router.POST("/sandbox/executions", h.createSandboxExecution)
-router.GET("/sandbox/executions/:id", h.getSandboxExecution)
-router.POST("/sandbox/executions/:id/events", h.applySandboxExecutionEvent)
-```
+A stream processor's command, which runs outside any workflow, goes to the
+manager's synchronous `POST /sandbox/exec`, signed with a workspace-, task- and
+body-scoped HMAC token. The manager runs it within the request and answers its
+exit code and output, bounded by the byte limits the caller sent.
 
-`POST /sandbox/executions` only creates a pending record and publishes a request
-event. It does not run anything. A data-plane runner claims the work from a Redis
-Streams consumer group, executes it, and acknowledges the request message only
-after terminal state is stored — so a runner that dies mid-command leaves the
-message unacknowledged and the work reclaimable.
-
-Events are CloudEvents-compatible JSON envelopes on two streams, named in
-`internal/sandboxcontrol/models.go`:
-
-- `agentarea.sandbox.execution.requests`
-- `agentarea.sandbox.execution.events`
-
-Lifecycle events include `claimed`, `started`, `completed`, `failed`, and output
-artifact references. Agent shell and skill execution clients go through
-`/sandbox/executions` and read completion from the execution record; they never
-call a runner URL.
+Neither path calls a pod address: the control plane names a queue or the
+manager, and the manager names the sandbox.
 
 ### The contract is a protocol, not a URL
 
@@ -121,7 +110,8 @@ logs by reference · collect artifacts by reference · cancel an execution ·
 snapshot and restore a workspace · pause or terminate a session
 
 Any runtime implementing those can be substituted: the AgentArea Kubernetes
-runner, a customer-hosted runner claiming jobs outbound, or a provider adapter.
+warm pool, a customer-hosted manager polling the sandbox queue outbound, or a
+provider adapter.
 The portable unit is a workspace snapshot, an artifact manifest, and session
 metadata. Live process memory is not portable, so a session cannot be migrated
 mid-command between runtimes.
@@ -131,10 +121,10 @@ mid-command between runtimes.
 | Mode | Control plane | Data plane | Plaintext task data |
 |---|---|---|---|
 | Hosted | AgentArea | AgentArea | Visible to AgentArea systems |
-| Hybrid | AgentArea SaaS: account, billing, project metadata, policy | Customer VPC: workers, sandbox runners, MCP connectors, object storage, secrets, LLM access | Stays in the customer network |
+| Hybrid | AgentArea SaaS: account, billing, project metadata, policy | Customer VPC: workers, the MCP manager and its sandboxes, MCP connectors, object storage, secrets, LLM access | Stays in the customer network |
 | Fully self-hosted | Customer | Customer | Customer only |
 
-In hybrid mode the customer runner connects **outbound** to claim work. There is
+In hybrid mode the customer's manager connects **outbound** to poll for work. There is
 no inbound path from AgentArea into the customer network, which is what makes the
 mode deployable behind a firewall without an ingress exception.
 
@@ -151,44 +141,44 @@ their network is usually content for the record "task 91f3 ran and failed policy
 check X" to live in a managed control plane. Separating the planes lets that
 customer buy an operated platform and still keep the bytes.
 
-## Why not one synchronous execute call?
+## Why a task queue and not a synchronous execute call?
 
-A synchronous `/sandbox/execute` is simpler and does exist as a compatibility
-path for the AgentArea-managed Kubernetes warm pool. It is not the production
-contract, for three reasons.
+An agent's command is a Temporal activity rather than an HTTP call to the
+manager, for three reasons.
 
 **Long work outlives HTTP.** An agent command can run for many minutes. A
 synchronous call ties completion to a socket surviving that long, through every
-proxy and load balancer between the two planes.
+proxy and load balancer between the two planes. An activity heartbeats instead,
+and Temporal notices a manager that died.
 
-**It puts payload in the wrong place.** Returning stdout in the response body
-pulls output through the control plane, which is the thing the boundary exists to
-prevent, and lands large blobs in workflow history.
+**It puts payload in the wrong place.** Returning full stdout pulls output through
+the control plane, which is the thing the boundary exists to prevent, and lands
+large blobs in workflow history. The activity answers bounded output; the rest
+stays in the task's files.
 
-**It requires an inbound route.** Calling a runner means addressing it, which
+**It requires an inbound route.** Calling a manager means addressing it, which
 means the control plane knows a URL and the customer network accepts inbound
-connections. The claim model inverts this: the runner reaches out, and the
-control plane never learns where it is.
+connections. A task queue inverts this: the manager polls, and the control plane
+never learns where it is.
 
-The cost is that the asynchronous path is harder to debug — a failure is
-distributed across a record, a stream, and a runner log, rather than visible in
-one response. `AGENTAREA_SANDBOX_EXECUTOR_URL` and other direct runner URLs are explicitly
-not production extension points, precisely because they are the tempting shortcut
-back to the synchronous model.
+Stream processors are the exception: their commands are short, bounded by the
+processor's own timeout, and run through the manager's synchronous
+`POST /sandbox/exec`. `AGENTAREA_SANDBOX_EXECUTOR_URL` is not a production
+extension point; it is the compose stack's shared executor.
 
 ## Limits
 
-- **Hosted mode is not data residency.** If hosted workers, hosted sandbox
-  runners, or a hosted LLM proxy receive plaintext task data, residency claims do
+- **Hosted mode is not data residency.** If hosted workers, hosted sandboxes,
+  or a hosted LLM proxy receive plaintext task data, residency claims do
   not hold. The boundary only helps when the data-plane components are genuinely
   in your environment.
 - **Metadata is not nothing.** Task names, file names, artifact paths, policy
   decisions, and audit records live in the control plane by design. If your
   sensitivity extends to identifiers and filenames, the hybrid split is
   insufficient.
-- **The synchronous path still exists.** Deployments using the compatibility
-  `/sandbox/execute` route do not get the durability or the payload separation
-  described here.
+- **Processor commands are synchronous.** A stream processor's command runs in
+  one `POST /sandbox/exec` request: it is not retried by Temporal, and its
+  bounded output passes through the event service.
 - **Snapshots bound portability.** Moving between runtimes means restoring a
   workspace snapshot. Anything not captured in the snapshot — running processes,
   in-memory state, unflushed buffers — does not survive.

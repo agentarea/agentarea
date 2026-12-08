@@ -1277,6 +1277,9 @@ type BundleToolsetModel struct {
 
 // BundleTriggerOn The stream an automation runs on and the events it takes.
 type BundleTriggerOn struct {
+	// Conditions The trigger's conditions an event must meet (rule, llm or combined); strings may hold ${setup.<key>}, and an LLM condition's model_id may name a chat or decision model instance by name.
+	Conditions *map[string]interface{} `json:"conditions,omitempty"`
+
 	// Filter EventFilter: kinds and fields; empty takes every event.
 	Filter *map[string]interface{} `json:"filter,omitempty"`
 
@@ -1596,9 +1599,15 @@ type ModelSpecCreate struct {
 	Kind               *ModelKind `json:"kind,omitempty"`
 	MaxOutputTokens    *int       `json:"max_output_tokens"`
 	ModelName          string     `json:"model_name"`
+	OutputCostPerImage *struct {
+		union json.RawMessage
+	} `json:"output_cost_per_image"`
 	OutputCostPerToken *struct {
 		union json.RawMessage
 	} `json:"output_cost_per_token"`
+	OutputCostPerVideoPerSecond *struct {
+		union json.RawMessage
+	} `json:"output_cost_per_video_per_second"`
 	ProviderSpecId openapi_types.UUID `json:"provider_spec_id"`
 }
 
@@ -1620,11 +1629,23 @@ type ModelSpecCreateInputCostPerToken0 = float32
 // ModelSpecCreateInputCostPerToken1 defines model for ModelSpecCreate.InputCostPerToken.1.
 type ModelSpecCreateInputCostPerToken1 = string
 
+// ModelSpecCreateOutputCostPerImage0 defines model for ModelSpecCreate.OutputCostPerImage.0.
+type ModelSpecCreateOutputCostPerImage0 = float32
+
+// ModelSpecCreateOutputCostPerImage1 defines model for ModelSpecCreate.OutputCostPerImage.1.
+type ModelSpecCreateOutputCostPerImage1 = string
+
 // ModelSpecCreateOutputCostPerToken0 defines model for ModelSpecCreate.OutputCostPerToken.0.
 type ModelSpecCreateOutputCostPerToken0 = float32
 
 // ModelSpecCreateOutputCostPerToken1 defines model for ModelSpecCreate.OutputCostPerToken.1.
 type ModelSpecCreateOutputCostPerToken1 = string
+
+// ModelSpecCreateOutputCostPerVideoPerSecond0 defines model for ModelSpecCreate.OutputCostPerVideoPerSecond.0.
+type ModelSpecCreateOutputCostPerVideoPerSecond0 = float32
+
+// ModelSpecCreateOutputCostPerVideoPerSecond1 defines model for ModelSpecCreate.OutputCostPerVideoPerSecond.1.
+type ModelSpecCreateOutputCostPerVideoPerSecond1 = string
 
 // ModelSpecUpdate defines model for ModelSpecUpdate.
 type ModelSpecUpdate struct {
@@ -1643,9 +1664,15 @@ type ModelSpecUpdate struct {
 	} `json:"input_cost_per_token"`
 	IsActive           *bool `json:"is_active"`
 	MaxOutputTokens    *int  `json:"max_output_tokens"`
+	OutputCostPerImage *struct {
+		union json.RawMessage
+	} `json:"output_cost_per_image"`
 	OutputCostPerToken *struct {
 		union json.RawMessage
 	} `json:"output_cost_per_token"`
+	OutputCostPerVideoPerSecond *struct {
+		union json.RawMessage
+	} `json:"output_cost_per_video_per_second"`
 }
 
 // ModelSpecUpdateCacheCreationInputCostPerToken0 defines model for ModelSpecUpdate.CacheCreationInputCostPerToken.0.
@@ -1666,11 +1693,23 @@ type ModelSpecUpdateInputCostPerToken0 = float32
 // ModelSpecUpdateInputCostPerToken1 defines model for ModelSpecUpdate.InputCostPerToken.1.
 type ModelSpecUpdateInputCostPerToken1 = string
 
+// ModelSpecUpdateOutputCostPerImage0 defines model for ModelSpecUpdate.OutputCostPerImage.0.
+type ModelSpecUpdateOutputCostPerImage0 = float32
+
+// ModelSpecUpdateOutputCostPerImage1 defines model for ModelSpecUpdate.OutputCostPerImage.1.
+type ModelSpecUpdateOutputCostPerImage1 = string
+
 // ModelSpecUpdateOutputCostPerToken0 defines model for ModelSpecUpdate.OutputCostPerToken.0.
 type ModelSpecUpdateOutputCostPerToken0 = float32
 
 // ModelSpecUpdateOutputCostPerToken1 defines model for ModelSpecUpdate.OutputCostPerToken.1.
 type ModelSpecUpdateOutputCostPerToken1 = string
+
+// ModelSpecUpdateOutputCostPerVideoPerSecond0 defines model for ModelSpecUpdate.OutputCostPerVideoPerSecond.0.
+type ModelSpecUpdateOutputCostPerVideoPerSecond0 = float32
+
+// ModelSpecUpdateOutputCostPerVideoPerSecond1 defines model for ModelSpecUpdate.OutputCostPerVideoPerSecond.1.
+type ModelSpecUpdateOutputCostPerVideoPerSecond1 = string
 
 // PaginatedResponseMCPServerResponse defines model for PaginatedResponse_MCPServerResponse_.
 type PaginatedResponseMCPServerResponse struct {
@@ -2018,17 +2057,19 @@ type AgentareaApiApiV1ModelSpecsModelSpecResponse struct {
 	// An agent's main model is ``chat``; the media toolset takes ``image`` and
 	// ``video``; the decide toolset and decision-backed trigger conditions take
 	// ``decision``. A model has exactly one kind.
-	Kind                    *ModelKind `json:"kind,omitempty"`
-	MaxOutputTokens         *int       `json:"max_output_tokens"`
-	ModelName               string     `json:"model_name"`
-	OutputCostPerToken      *string    `json:"output_cost_per_token"`
-	ProviderKey             *string    `json:"provider_key"`
-	ProviderName            *string    `json:"provider_name"`
-	ProviderSpecId          string     `json:"provider_spec_id"`
-	SupportsFunctionCalling *bool      `json:"supports_function_calling"`
-	SupportsReasoning       *bool      `json:"supports_reasoning"`
-	SupportsVision          *bool      `json:"supports_vision"`
-	UpdatedAt               time.Time  `json:"updated_at"`
+	Kind                        *ModelKind `json:"kind,omitempty"`
+	MaxOutputTokens             *int       `json:"max_output_tokens"`
+	ModelName                   string     `json:"model_name"`
+	OutputCostPerImage          *string    `json:"output_cost_per_image"`
+	OutputCostPerToken          *string    `json:"output_cost_per_token"`
+	OutputCostPerVideoPerSecond *string    `json:"output_cost_per_video_per_second"`
+	ProviderKey                 *string    `json:"provider_key"`
+	ProviderName                *string    `json:"provider_name"`
+	ProviderSpecId              string     `json:"provider_spec_id"`
+	SupportsFunctionCalling     *bool      `json:"supports_function_calling"`
+	SupportsReasoning           *bool      `json:"supports_reasoning"`
+	SupportsVision              *bool      `json:"supports_vision"`
+	UpdatedAt                   time.Time  `json:"updated_at"`
 }
 
 // AgentareaApiApiV1ProviderSpecsModelSpecResponse defines model for agentarea_api__api__v1__provider_specs__ModelSpecResponse.
@@ -2048,15 +2089,17 @@ type AgentareaApiApiV1ProviderSpecsModelSpecResponse struct {
 	// An agent's main model is ``chat``; the media toolset takes ``image`` and
 	// ``video``; the decide toolset and decision-backed trigger conditions take
 	// ``decision``. A model has exactly one kind.
-	Kind                    *ModelKind `json:"kind,omitempty"`
-	MaxOutputTokens         *int       `json:"max_output_tokens"`
-	ModelName               string     `json:"model_name"`
-	OutputCostPerToken      *string    `json:"output_cost_per_token"`
-	ProviderSpecId          string     `json:"provider_spec_id"`
-	SupportsFunctionCalling *bool      `json:"supports_function_calling"`
-	SupportsReasoning       *bool      `json:"supports_reasoning"`
-	SupportsVision          *bool      `json:"supports_vision"`
-	UpdatedAt               time.Time  `json:"updated_at"`
+	Kind                        *ModelKind `json:"kind,omitempty"`
+	MaxOutputTokens             *int       `json:"max_output_tokens"`
+	ModelName                   string     `json:"model_name"`
+	OutputCostPerImage          *string    `json:"output_cost_per_image"`
+	OutputCostPerToken          *string    `json:"output_cost_per_token"`
+	OutputCostPerVideoPerSecond *string    `json:"output_cost_per_video_per_second"`
+	ProviderSpecId              string     `json:"provider_spec_id"`
+	SupportsFunctionCalling     *bool      `json:"supports_function_calling"`
+	SupportsReasoning           *bool      `json:"supports_reasoning"`
+	SupportsVision              *bool      `json:"supports_vision"`
+	UpdatedAt                   time.Time  `json:"updated_at"`
 }
 
 // AgentareaApiApiV1RegistriesSyncResponse defines model for agentarea_api__api__v1__registries__SyncResponse.

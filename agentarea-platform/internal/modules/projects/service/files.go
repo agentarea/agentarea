@@ -111,13 +111,14 @@ func (s *Service) FileURL(ctx context.Context, ws scope.Workspace, id uuid.UUID,
 	return strings.TrimRight(s.d.APIURL, "/") + "/v1/workspaces/" + ws.Slug() + "/projects/" + id.String() + "/files/download/" + encoded, nil
 }
 
-// DeleteFile is delete_project_file: an invalid path is "File not found".
+// DeleteFile moves the file into the workspace's .trash/, where it can be
+// restored; a missing file or an invalid path is "File not found".
 func (s *Service) DeleteFile(ctx context.Context, ws scope.Workspace, userID string, id uuid.UUID, filePath string) error {
 	if err := s.exists(ctx, ws, id); err != nil {
 		return err
 	}
-	err := s.d.Files.Delete(ctx, ws, userID, projectPath(id, filePath))
-	if errors.Is(err, sandboxapi.ErrInvalidPath) {
+	_, err := s.d.Files.Archive(ctx, ws, userID, projectPath(id, filePath))
+	if errors.Is(err, sandboxapi.ErrInvalidPath) || errors.Is(err, sandboxapi.ErrFileNotFound) {
 		return ErrFileNotFound
 	}
 	return err

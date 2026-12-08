@@ -35,6 +35,18 @@ type Tool struct {
 type Content struct {
 	Type string `json:"type"`
 	Text string `json:"text,omitempty"`
+	// Block is a block another MCP server sent (an image, audio, an embedded
+	// resource), passed on whole: when set, it is the block.
+	Block map[string]any `json:"-"`
+}
+
+// MarshalJSON is the block: Block when set, else its type and text.
+func (c Content) MarshalJSON() ([]byte, error) {
+	if c.Block != nil {
+		return json.Marshal(c.Block)
+	}
+	type plain Content
+	return json.Marshal(plain(c))
 }
 
 // Result is a tools/call result.

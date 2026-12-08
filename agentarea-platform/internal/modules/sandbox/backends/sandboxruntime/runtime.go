@@ -39,10 +39,15 @@ var (
 	ErrExecutionHeartbeatFailed = errors.New("sandbox execution heartbeat failed")
 	ErrLeaseHeartbeatFailed     = errors.New("sandbox lease heartbeat failed")
 	ErrInventoryUnavailable     = errors.New("sandbox inventory unavailable")
+	// ErrProviderRefused is a request the provider turned down without acting on it.
+	ErrProviderRefused = errors.New("sandbox provider refused the request")
+	// ErrProviderAtCapacity is a refusal because the provider's concurrent sandbox limit is
+	// reached; a slot frees once another sandbox is released, so a create waits for it.
+	ErrProviderAtCapacity = errors.New("sandbox provider is at its concurrent sandbox limit")
 )
 
 // Runtime is the provider-neutral surface consumed by the HTTP control plane
-// and the asynchronous sandbox runner.
+// and the sandbox queue.
 type Runtime interface {
 	ExecuteSandbox(context.Context, sandboxcontract.ExecuteRequest) (*sandboxcontract.ExecuteResponse, error)
 	SandboxFilePut(context.Context, sandboxcontract.FilePutRequest) (*sandboxcontract.FilePutResponse, error)
@@ -154,6 +159,19 @@ type Session struct {
 	CreatedAt   time.Time         `json:"created_at"`
 	LastUsedAt  time.Time         `json:"last_used_at"`
 	ExpiresAt   time.Time         `json:"expires_at"`
+	// Paused is a sandbox the reaper paused when its lease ended; ExpiresAt is then when the
+	// reaper deletes it, unless demand resumes it first.
+	Paused bool `json:"paused,omitempty"`
+}
+
+// Pauser is the optional provider capability a deployment with a pause TTL needs: a paused
+// sandbox keeps its disk and memory, so a task that comes back finds its installed packages,
+// without paying for compute in between.
+type Pauser interface {
+	// Pause stops the sandbox and has the provider keep it, paused, for at least keep.
+	Pause(ctx context.Context, session *Session, keep time.Duration) error
+	// Resume starts a paused sandbox again, leased for ttl; a running one is left running.
+	Resume(ctx context.Context, session *Session, ttl time.Duration) error
 }
 
 type SandboxStatus struct {

@@ -28,5 +28,5 @@ func (s *Service) MCPEventSource(ctx context.Context, ws scope.Workspace, id str
 	if err != nil || !ok {
 		return api.MCPEventSource{}, false, err
 	}
-	return api.MCPEventSource{AuthConfigID: inst.AuthConfigID, ManagedBy: inst.ManagedBy, Events: inst.Events}, true, nil
+	return api.MCPEventSource{AuthConfigID: inst.AuthConfigID, ManagedBy: inst.ManagedBy, Events: inst.Events, Tools: inst.AvailableTools()}, true, nil
 }

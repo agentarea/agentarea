@@ -19,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/schema"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
 )
@@ -218,5 +219,36 @@ func TestMigrateAppliesCoreThenExtensions(t *testing.T) {
 	}
 	if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM graph_migrations WHERE id = '20261109_2300_secret_owners'").Scan(&n); err != nil || n != 1 {
 		t.Fatalf("graph migration not recorded: %d %v", n, err)
+	}
+}
+
+type refuseAll struct{ counted []string }
+
+func (r *refuseAll) Admit(ctx context.Context, workspaceID string, running func(context.Context, []string) (int, error)) error {
+	if _, err := running(ctx, []string{workspaceID}); err != nil {
+		return err
+	}
+	r.counted = append(r.counted, workspaceID)
+	return &ext.TaskRefusal{Code: "parallel_tasks_limit", Detail: "limit"}
+}
+
+func TestTaskAdmissionRefusesAsRuns(t *testing.T) {
+	gate := &refuseAll{}
+	b, _ := quiet(ext.WithTaskAdmission(func(context.Context, ext.Deps) (ext.TaskAdmission, error) { return gate, nil }))
+	e, err := b.resolveExtensions(context.Background(), ext.Deps{}, "USD")
+	if err != nil || e.TaskAdmission == nil {
+		t.Fatalf("built %+v %v", e, err)
+	}
+	err = taskAdmission{a: e.TaskAdmission}.Admit(context.Background(), "ws-1", func(context.Context, []string) (int, error) { return 3, nil })
+	var r *runsapi.TaskRefusal
+	if !errors.As(err, &r) || r.Code != "parallel_tasks_limit" || r.Detail != "limit" || !errors.Is(err, runsapi.ErrTaskRefused) {
+		t.Fatalf("refusal %v", err)
+	}
+	if len(gate.counted) != 1 || gate.counted[0] != "ws-1" {
+		t.Fatalf("counted %v", gate.counted)
+	}
+	none, _ := quiet()
+	if e, err := none.resolveExtensions(context.Background(), ext.Deps{}, "USD"); err != nil || e.TaskAdmission != nil {
+		t.Fatalf("an admission without one registered: %+v %v", e, err)
 	}
 }

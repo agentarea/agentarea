@@ -19,6 +19,7 @@ import {
   FileBrowser,
   type FileBrowserState,
 } from "@/components/files/file-browser";
+import type { FolderLabels } from "@/components/files/file-tree";
 import type { BrowsedFile } from "@/components/files/file-tree";
 import { useFileTabs } from "@/components/files/use-file-tabs";
 import FormError from "@/components/FormError";
@@ -61,9 +62,11 @@ import {
 export default function WorkspaceFilesClient({
   initialData,
   initialLoadError = null,
+  folderLabels,
 }: {
   initialData: WorkspaceFileListResponse;
   initialLoadError?: string | null;
+  folderLabels?: FolderLabels;
 }) {
   const t = useTranslations("FilesPage");
   const router = useWorkspaceRouter();
@@ -408,6 +411,7 @@ export default function WorkspaceFilesClient({
         onBrowseFolder={() => chooseUpload(true)}
         onNewFolder={openNewFolder}
         busy={uploading || moving}
+        folderLabels={folderLabels}
       />
       <input
         ref={fileInputRef}

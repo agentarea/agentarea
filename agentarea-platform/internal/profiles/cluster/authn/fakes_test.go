@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -88,7 +89,10 @@ func (s *fakeStore) OwnedOrNamed(_ context.Context, userID, slug, id string) ([]
 // fakeGraph holds Workspace#members tuples as "ws|User:id".
 type fakeGraph struct {
 	members map[string]bool
+	// noRoot is a member ("ws|User:id") who does not read the workspace's root project.
+	noRoot  map[string]bool
 	err     error
+	rootErr error
 	checks  int
 }
 
@@ -97,10 +101,29 @@ func (g *fakeGraph) Check(_ context.Context, subject, relation, objectType, obje
 	if g.err != nil {
 		return false, g.err
 	}
+	if relation == "can_read" && objectType == "project" {
+		if g.rootErr != nil {
+			return false, g.rootErr
+		}
+		ws := strings.TrimSuffix(objectID, "-root")
+		return g.members[ws+"|"+subject] && !g.noRoot[ws+"|"+subject], nil
+	}
 	if relation != "members" || objectType != "Workspace" {
 		return false, errors.New("unexpected check")
 	}
 	return g.members[objectID+"|"+subject], nil
+}
+
+func (g *fakeGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		ok, err := g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = ok
+	}
+	return out, nil
 }
 
 func (g *fakeGraph) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {

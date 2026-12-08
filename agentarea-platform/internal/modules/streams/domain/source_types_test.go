@@ -126,11 +126,16 @@ func TestSendersAreValidatedAsPydanticDoes(t *testing.T) {
 		t.Fatalf("got %+v %v", s, err)
 	}
 	for _, bad := range []map[string]any{
-		{"allow": "ids"}, {"allow": "owner", "ids": []any{"1"}}, {"allow": "ids", "ids": []any{"x1"}}, {"allow": "all"},
+		{"allow": "ids"}, {"allow": "owner", "ids": []any{"1"}}, {"allow": "ids", "ids": []any{"@alice"}}, {"allow": "ids", "ids": []any{"a b"}}, {"allow": "all"},
 		{"allow": "owner", "by": "u"},
 	} {
 		if _, err := ParseSenders(bad); err == nil {
 			t.Errorf("accepted %v", bad)
+		}
+	}
+	for _, good := range []map[string]any{{"allow": "anyone"}, {"allow": "ids", "ids": []any{"T77C8PEDD:U77C8PF9V"}}} {
+		if _, err := ParseSenders(good); err != nil {
+			t.Errorf("refused %v: %v", good, err)
 		}
 	}
 	stored := SendersToStore(true, nil, "u1")

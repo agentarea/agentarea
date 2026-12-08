@@ -344,15 +344,18 @@ func TestHarnessAgentMadeOnceUnderConcurrentFirstUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := v.ID
-	ids := make([]string, 4)
-	errs := make([]error, 4)
+	ids := make([]string, 16)
+	errs := make([]error, 16)
+	start := make(chan struct{})
 	var wg sync.WaitGroup
 	for i := range ids {
 		wg.Go(func() {
+			<-start
 			a, err := x.HarnessAgent(ctx, c, id)
 			ids[i], errs[i] = a.Agent.ID, err
 		})
 	}
+	close(start)
 	wg.Wait()
 	for i := range ids {
 		if errs[i] != nil || ids[i] != ids[0] {

@@ -322,6 +322,9 @@ The following table lists configurable parameters of the chart and their default
 | platformNetworkPolicy.extraEgress | list | `[]` |  |
 | mcpManager.enabled | bool | `true` |  |
 | mcpManager.replicaCount | int | `1` |  |
+| mcpManager.shutdownTimeout | int | `120` | Seconds a stopping manager lets the sandbox commands it runs (the agent's shell calls, SandboxExec on the Temporal `sandbox` queue) finish before it cancels them. A command cut off is answered as interrupted, never run again. The rest of the role gets 10 s on top to stop. |
+| mcpManager.terminationGracePeriodSeconds | int | `150` | Total budget the kubelet allows the manager before SIGKILL. Keep it above shutdownTimeout + 10, or the drain is cut short. |
+| mcpManager.execConcurrency | int | `16` | How many sandbox commands (SandboxExec on the Temporal `sandbox` queue) one manager runs at once; replicas multiply it. |
 | mcpManager.workloadUrl | string | `""` |  |
 | mcpManager.service.type | string | `"ClusterIP"` |  |
 | mcpManager.service.port | int | `80` |  |
@@ -398,8 +401,10 @@ The following table lists configurable parameters of the chart and their default
 | sandboxRuntime.leaseTTL | string | `"2h"` |  |
 | sandboxRuntime.provisioningTimeout | string | `"30s"` |  |
 | sandboxRuntime.idleTTL | string | `"15m"` |  |
+| sandboxRuntime.saveGrace | string | `"5m"` |  |
+| sandboxRuntime.followUpGrace | string | `"2m"` |  |
+| sandboxRuntime.pauseTTL | string | `"0s"` |  |
 | sandboxRuntime.sessionRecordTTL | string | `"24h"` |  |
-| sandboxRuntime.executionRecordTTL | string | `"24h"` |  |
 | sandboxRuntime.maxExecutionTimeoutSeconds | int | `1800` |  |
 | sandboxRuntime.defaultExecutionTimeoutSeconds | int | `120` |  |
 | sandboxRuntime.executionQueueTimeout | string | `"5m"` |  |
@@ -429,6 +434,7 @@ The following table lists configurable parameters of the chart and their default
 | sandboxRuntime.opensandbox.apiKeySecretRef.key | string | `""` |  |
 | sandboxRuntime.opensandbox.image | string | `""` |  |
 | sandboxRuntime.opensandbox.entrypoint | list | `[]` |  |
+| sandboxRuntime.opensandbox.env | object | `{}` | Environment set in every sandbox, such as the proxy the sandbox host lets sandboxes leave through (HTTPS_PROXY, NO_PROXY). |
 | sandboxRuntime.e2b.apiUrl | string | `""` |  |
 | sandboxRuntime.e2b.sandboxUrl | string | `""` |  |
 | sandboxRuntime.e2b.allowInsecure | bool | `false` |  |
@@ -447,19 +453,6 @@ The following table lists configurable parameters of the chart and their default
 | sandboxRuntime.cube.apiKeySecretRef.name | string | `""` |  |
 | sandboxRuntime.cube.apiKeySecretRef.key | string | `""` |  |
 | sandboxRuntime.cube.template | string | `""` |  |
-| mcpSandboxRunner.enabled | bool | `true` |  |
-| mcpSandboxRunner.replicaCount | int | `1` |  |
-| mcpSandboxRunner.serviceAccount.create | bool | `true` |  |
-| mcpSandboxRunner.serviceAccount.name | string | `""` |  |
-| mcpSandboxRunner.serviceAccount.annotations | object | `{}` |  |
-| mcpSandboxRunner.tmpVolume.sizeLimit | string | `"1536Mi"` |  |
-| mcpSandboxRunner.consumerGroup | string | `"agentarea-sandbox-runners"` |  |
-| mcpSandboxRunner.batchSize | int | `1` |  |
-| mcpSandboxRunner.resources.requests.cpu | string | `"50m"` |  |
-| mcpSandboxRunner.resources.requests.memory | string | `"96Mi"` |  |
-| mcpSandboxRunner.resources.limits.cpu | string | `"500m"` |  |
-| mcpSandboxRunner.resources.limits.memory | string | `"512Mi"` |  |
-| mcpSandboxRunner.extraEnv | list | `[]` |  |
 | temporal.enabled | bool | `true` |  |
 | temporal.replicaCount | int | `1` |  |
 | temporal.image.repository | string | `"temporalio/server"` |  |

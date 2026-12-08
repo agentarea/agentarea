@@ -148,11 +148,12 @@ export default function StreamSourcesTableView({
           accessor: "id",
           headerClassName: "w-[220px]",
           cellClassName: "w-[220px] text-right",
-          render: (_value, source) =>
-            source && (
+          render: (_value, source) => {
+            if (!source) return null;
+            const type = sourceTypeBySlug(types, source.source_type);
+            return (
               <span className="inline-flex items-center justify-end gap-1">
-                {sourceTypeBySlug(types, source.source_type)
-                  ?.admits_senders && (
+                {type?.admits_senders && (
                   <Popover>
                     <PopoverTrigger asChild>
                       <TableRowAction
@@ -169,6 +170,7 @@ export default function StreamSourcesTableView({
                       <SourceSenders
                         streamId={streamId}
                         sourceId={source.id}
+                        messenger={type.name}
                         senders={source.senders}
                         chosenByOther={
                           !!source.senders_set_by &&
@@ -192,7 +194,8 @@ export default function StreamSourcesTableView({
                   />
                 )}
               </span>
-            ),
+            );
+          },
         },
       ]}
     />

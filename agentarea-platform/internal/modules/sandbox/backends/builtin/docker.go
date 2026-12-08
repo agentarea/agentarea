@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxruntime"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/workspace"
@@ -171,24 +172,27 @@ func (d *Docker) observeExecutorIncarnation(ctx context.Context) (string, bool, 
 // ExecuteSandbox runs a sandbox script against the configured sandbox-executor
 // container (dev/compose data plane). The manager is the trusted control plane
 // and never runs untrusted code itself — it delegates to the executor jail over
-// HTTP. Implements sandboxrunner.SandboxExecutor.
+// HTTP.
 func (d *Docker) ExecuteSandbox(ctx context.Context, req warmpool.ExecuteRequest) (*warmpool.ExecuteResponse, error) {
 	base, err := d.sharedExecutorBase()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	incarnation, changed, err := d.observeExecutorIncarnation(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	} else if changed {
 		return nil, sandboxruntime.ErrWorkspaceRehydration
 	}
 	req.ExecutorIncarnation = incarnation
 	finish, err := d.beginTaskOperation(req.WorkspaceID, req.TaskID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	defer finish()
+	if err := sandboxcontract.Start(ctx); err != nil {
+		return nil, err
+	}
 	result, err := d.executor.PostExecute(ctx, base+"/execute", req, 30*time.Second)
 	return result, mapDockerExecutorError(err)
 }

@@ -1,8 +1,10 @@
 import React from "react";
 import { AttachmentCard } from "@/components/ui/attachment-card";
 import Link from "@/components/WorkspaceLink";
+import { useAuth } from "@/hooks/useAuth";
 import { renderTextWithMentions } from "@/utils/mentions";
 import { useFormatTimestamp } from "../../../utils/dateUtils";
+import { AuthorAvatar, usePrincipalName } from "./MessageAuthor";
 import MessageWrapper from "./MessageWrapper";
 
 interface UserMessageProps {
@@ -10,6 +12,8 @@ interface UserMessageProps {
   content: string;
   timestamp: string;
   files?: File[];
+  /** The person who wrote it; their avatar and name head the message. */
+  authorId: string | null;
 }
 
 export const UserMessage: React.FC<UserMessageProps> = ({
@@ -17,8 +21,13 @@ export const UserMessage: React.FC<UserMessageProps> = ({
   content,
   timestamp,
   files,
+  authorId,
 }) => {
   const formatTimestamp = useFormatTimestamp();
+  const authorName = usePrincipalName(authorId);
+  const { user } = useAuth();
+  // Like a group chat: a name heads other people's messages, never your own.
+  const showName = Boolean(authorName && authorId !== user?.id);
   const handleFileDownload = (file: File) => {
     const url = URL.createObjectURL(
       new Blob([file], { type: "application/octet-stream" })
@@ -33,13 +42,19 @@ export const UserMessage: React.FC<UserMessageProps> = ({
   };
 
   return (
-    <MessageWrapper type="user">
+    <MessageWrapper
+      type="user"
+      avatar={
+        authorId ? <AuthorAvatar id={authorId} name={authorName} /> : undefined
+      }
+    >
       <div className="min-w-0 max-w-[calc(100%-2.125rem)] sm:max-w-[76%]">
-        <div className="mb-1 flex items-center justify-end gap-2 px-1 text-[11px] leading-4 text-muted-foreground">
-          <span>User</span>
-          {timestamp && <span>{formatTimestamp(timestamp)}</span>}
-        </div>
-        <div className="rounded-xl border border-border/40 bg-muted/70 px-4 py-2.5 text-[15px] leading-6 text-foreground/85 sm:text-[13px] sm:leading-[21px]">
+        <div className="rounded-2xl bg-zinc-900 px-4 py-2.5 text-[15px] leading-6 text-zinc-50 dark:bg-zinc-800 sm:text-[13px] sm:leading-[21px]">
+          {showName && (
+            <div className="mb-0.5 text-xs font-medium leading-5 text-zinc-400">
+              {authorName}
+            </div>
+          )}
           {content && (
             <div className="whitespace-pre-wrap break-words">
               {renderTextWithMentions(content).map((part, index) => {
@@ -51,7 +66,7 @@ export const UserMessage: React.FC<UserMessageProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-block rounded bg-foreground/5 px-1 leading-[17px] text-foreground underline decoration-border underline-offset-2 hover:bg-foreground/10"
+                      className="inline-block rounded bg-white/10 px-1 leading-[17px] text-zinc-50 underline decoration-white/30 underline-offset-2 hover:bg-white/20"
                     >
                       {part.text}
                     </Link>
@@ -74,6 +89,11 @@ export const UserMessage: React.FC<UserMessageProps> = ({
             </div>
           )}
         </div>
+        {timestamp && (
+          <div className="mt-1 px-1 text-right text-[11px] leading-4 text-muted-foreground">
+            {formatTimestamp(timestamp)}
+          </div>
+        )}
       </div>
     </MessageWrapper>
   );

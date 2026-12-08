@@ -40,8 +40,8 @@ func MountRest(r chi.Router, errs *httpx.Errors, edge Edge, svc *service.Service
 	p.Post("/v1/invitations/preview", h(s.previewInvitation))
 	p.Get("/v1/me/external-identities", h(s.listLinks))
 	p.Post("/v1/me/external-identities/telegram/link", h(s.startTelegramLink))
-	p.Post("/v1/me/external-identities/telegram/offer/preview", h(s.previewTelegramOffer))
-	p.Post("/v1/me/external-identities/telegram/offer/accept", h(s.acceptTelegramOffer))
+	p.Post("/v1/me/external-identities/{provider}/offer/preview", h(s.previewOffer))
+	p.Post("/v1/me/external-identities/{provider}/offer/accept", h(s.acceptOffer))
 	p.Delete("/v1/me/external-identities/{identity_id}", h(s.unlink))
 
 	w := r.With(edge.Workspace)
@@ -122,7 +122,7 @@ func workspaceObject(v service.WorkspaceView) wirejson.Object {
 	return wirejson.Object{
 		{Key: "id", Value: v.ID}, {Key: "slug", Value: v.Slug}, {Key: "name", Value: v.Name},
 		{Key: "owner_user_id", Value: v.OwnerUserID}, {Key: "can_administer", Value: v.CanAdminister},
-		{Key: "logo_url", Value: strOrNil(v.LogoURL)},
+		{Key: "logo_url", Value: strOrNil(v.LogoURL)}, {Key: "access", Value: v.Access},
 	}
 }
 
@@ -244,6 +244,8 @@ func invitationObject(inv domain.Invitation, inviter *string) wirejson.Object {
 		{Key: "accepted_at", Value: utcISOPtr(inv.AcceptedAt)},
 		{Key: "accepted_by_user_id", Value: strOrNil(inv.AcceptedByUserID)},
 		{Key: "created_at", Value: utcISO(inv.CreatedAt)},
+		{Key: "whole_workspace", Value: inv.WholeWorkspace},
+		{Key: "grants", Value: grantsJSON(inv.Grants)},
 	}
 }
 
@@ -336,6 +338,7 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request) error {
 			{Key: "joined_at", Value: utcISOPtr(m.JoinedAt)},
 			{Key: "invitation_id", Value: strOrNil(m.InvitationID)},
 			{Key: "is_owner", Value: m.IsOwner},
+			{Key: "access", Value: m.Access},
 		})
 	}
 	return writeList(w, out)
@@ -574,12 +577,12 @@ func offerCode(r *http.Request) (authn.Principal, string, error) {
 	return p, code, err
 }
 
-func (s *Server) previewTelegramOffer(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) previewOffer(w http.ResponseWriter, r *http.Request) error {
 	p, code, err := offerCode(r)
 	if err != nil {
 		return err
 	}
-	v, err := s.svc.TelegramOffer(r.Context(), p, code)
+	v, err := s.svc.LinkOffer(r.Context(), p, chi.URLParam(r, "provider"), code)
 	if err != nil {
 		return err
 	}
@@ -592,12 +595,12 @@ func (s *Server) previewTelegramOffer(w http.ResponseWriter, r *http.Request) er
 	})
 }
 
-func (s *Server) acceptTelegramOffer(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) acceptOffer(w http.ResponseWriter, r *http.Request) error {
 	p, code, err := offerCode(r)
 	if err != nil {
 		return err
 	}
-	l, err := s.svc.AcceptTelegramOffer(r.Context(), p, code)
+	l, err := s.svc.AcceptLinkOffer(r.Context(), p, chi.URLParam(r, "provider"), code)
 	if err != nil {
 		return err
 	}

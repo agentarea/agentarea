@@ -89,7 +89,7 @@ export function ContinuationGrantForm({
   return (
     <div
       className={cn(
-        "space-y-3 rounded-2xl border border-orange-200 bg-orange-50/60 p-4 dark:border-orange-900/60 dark:bg-orange-950/20",
+        "space-y-3 rounded-2xl border border-border bg-muted/40 p-4",
         className
       )}
     >

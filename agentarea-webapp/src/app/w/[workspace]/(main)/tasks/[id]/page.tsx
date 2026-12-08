@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   TaskConversation,
   type TaskConversationActivity,
@@ -9,9 +9,12 @@ import {
 import { TaskFilePane } from "@/components/Chat/TaskFilePane";
 import EmptyState from "@/components/EmptyState";
 import NotFoundScene from "@/components/illustrations/NotFoundScene";
+import { costBreakdown } from "@/components/TaskInfoPanel/costBreakdown";
 import TaskInfoPanel from "@/components/TaskInfoPanel/TaskInfoPanel";
 import TaskInfoPanelDock from "@/components/TaskInfoPanel/TaskInfoPanelDock";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatElapsed, parseSeconds } from "@/lib/elapsed";
+import { listTaskArtifactsAction } from "@/lib/server-actions";
 import { ScheduledRunNotice } from "./components/ScheduledRunNotice";
 import { useTaskContext } from "./TaskContext";
 
@@ -21,6 +24,7 @@ export default function TaskDetailsPage() {
     requester,
     taskStatus,
     taskSummary,
+    taskCost,
     policy,
     policyError,
     statusError,
@@ -32,6 +36,7 @@ export default function TaskDetailsPage() {
   const t = useTranslations("TaskInfoPanel");
   const tTasks = useTranslations("TasksPage");
   const tCommon = useTranslations("Common");
+  const locale = useLocale();
   const [, setRefreshing] = useState(false);
   // A file the conversation linked to, open beside it in place of the info panel.
   const [openFile, setOpenFile] = useState<string | null>(null);
@@ -49,6 +54,31 @@ export default function TaskDetailsPage() {
     setLiveStatus(streamStatus);
   }, [setLiveStatus, streamStatus]);
   useEffect(() => () => setLiveStatus(null), [setLiveStatus]);
+
+  // What the task published, for the panel's list. Read again when the run
+  // settles, since that is when an agent hands its files over.
+  const [artifacts, setArtifacts] = useState<unknown[] | undefined>();
+  const settled = streamStatus ?? task?.status;
+  useEffect(() => {
+    if (!task) return;
+    let live = true;
+    listTaskArtifactsAction(task.agent_id, task.id)
+      .then((result) => {
+        if (!live) return;
+        // 404 is a task with nowhere artifacts were ever kept: none published.
+        if (result.error && result.status !== 404) {
+          console.error("Failed to list task artifacts", result.error);
+          return;
+        }
+        setArtifacts(result.error ? [] : (result.data ?? []));
+      })
+      .catch((err: unknown) =>
+        console.error("Failed to list task artifacts", err)
+      );
+    return () => {
+      live = false;
+    };
+  }, [task, settled]);
 
   const handleActivityChange = useCallback(
     (activity: TaskConversationActivity) => setConversationActivity(activity),
@@ -113,16 +143,12 @@ export default function TaskDetailsPage() {
   const executionStatus =
     conversationActivity?.executionStatus ?? taskStatus?.execution_status;
   const durationMs = taskSummary?.duration_ms;
-  const summaryExecutionTime =
+  const elapsedMs =
     typeof durationMs === "number" && Number.isFinite(durationMs)
-      ? `${(durationMs / 1000).toFixed(1)}s`
-      : null;
-  const reportedExecutionTime = taskStatus?.execution_time;
+      ? durationMs
+      : parseSeconds(taskStatus?.execution_time);
   let executionTime =
-    summaryExecutionTime ??
-    (reportedExecutionTime && reportedExecutionTime !== "N/A"
-      ? reportedExecutionTime
-      : "N/A");
+    elapsedMs != null ? formatElapsed(elapsedMs, locale) : "N/A";
   if (executionTime === "N/A" && currentStatus === "running") {
     executionTime = t("executionInProgress");
   } else if (
@@ -148,6 +174,13 @@ export default function TaskDetailsPage() {
     rawBudget != null && !Number.isNaN(Number(rawBudget))
       ? Number(rawBudget)
       : null;
+
+  const breakdown = taskCost
+    ? costBreakdown(
+        taskCost,
+        conversationActivity?.activitySummary?.subtasks ?? []
+      )
+    : null;
 
   return (
     <>
@@ -197,8 +230,9 @@ export default function TaskDetailsPage() {
                 endTime={endTime}
                 executionTime={executionTime}
                 activitySummary={conversationActivity?.activitySummary}
-                artifacts={taskStatus?.artifacts}
+                artifacts={artifacts ?? taskStatus?.artifacts}
                 totalCost={totalCost}
+                costBreakdown={breakdown}
                 budgetLimit={budgetLimit}
                 policy={policy}
                 policyError={policyError}

@@ -11,7 +11,6 @@ import {
   SectionCardHead,
   SoftTile,
 } from "@/components/Overview/OverviewCard";
-import { formatFileSize } from "@/utils/fileUtils";
 
 /** How many of the newest files the overview lists; the rest are a tab away. */
 const MAX_FILES = 5;
@@ -21,10 +20,12 @@ export default function ProjectFilesCard({
   projectId,
   files,
   error,
+  canUpload,
 }: {
   projectId: string;
   files: ProjectFileInfo[];
   error: string | null;
+  canUpload: boolean;
 }) {
   const t = useTranslations("ProjectOverviewPage");
   const format = useFormatter();
@@ -60,15 +61,14 @@ export default function ProjectFilesCard({
                   })
                 : undefined
             }
-            trailing={
-              <span className="tabular-nums">{formatFileSize(file.size)}</span>
-            }
           />
         ))
       ) : (
         <EmptyRow
           text={t("noFiles")}
-          action={{ label: t("uploadFiles"), href: filesHref }}
+          action={
+            canUpload ? { label: t("uploadFiles"), href: filesHref } : undefined
+          }
         />
       )}
     </SectionCard>

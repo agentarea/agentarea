@@ -544,11 +544,8 @@ func (x *Clients) HarnessAgent(ctx context.Context, c authn.Caller, id uuid.UUID
 		return View{}, err
 	}
 	var a domain.Agent
-	if err := retrySlug(func() error {
+	if err := retryWhen(func(err error) bool { return store.SlugTaken(err) || store.HarnessTaken(err) }, func() error {
 		return s.write(ctx, c.Workspace, func(sess db.Session) error {
-			if err := db.XactLock(ctx, sess.Q(), db.TextKey("harness-agent:"+id.String())); err != nil {
-				return err
-			}
 			existing, err := s.store.ByHarnessClient(ctx, sess, id)
 			if err != nil || len(existing) > 0 {
 				if err == nil {

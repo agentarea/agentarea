@@ -175,7 +175,7 @@ const subcommand = cli.input[1];
 // If a command is provided, handle it directly
 if (command) {
 	handleCliCommand(command, subcommand, {
-		token,
+		token: cli.flags.token,
 		apiUrl: cli.flags.apiUrl,
 		scope: cli.flags.scope,
 		name: cli.flags.name,

@@ -6,14 +6,14 @@ import { Bar, Glyph, Lifted, Loop, Scene, useScene } from "./kit";
 const D = 5;
 
 const ITEMS: { icon: LucideIcon; x: number; tint: string; at: number }[] = [
-  { icon: Bot, x: 222, tint: "text-primary", at: 0.05 },
-  { icon: Sparkles, x: 268, tint: "text-amber-500", at: 0.25 },
-  { icon: Server, x: 314, tint: "text-emerald-600", at: 0.45 },
+  { icon: Bot, x: 246, tint: "text-primary", at: 0.05 },
+  { icon: Sparkles, x: 292, tint: "text-primary", at: 0.25 },
+  { icon: Server, x: 338, tint: "text-muted-foreground", at: 0.45 },
 ];
 
 function Item({ icon, x, tint, at }: (typeof ITEMS)[number]) {
   const { moving } = useScene();
-  const rest = 84;
+  const rest = 78;
   return (
     <g opacity={moving ? 0 : 1}>
       <Loop
@@ -59,7 +59,7 @@ export default function ProjectsScene() {
     <Scene>
       <Lifted>
         <path
-          d="M196 98 Q196 88 206 88 H246 Q252 88 256 94 L262 102 H374 Q384 102 384 112 V196 H196 Z"
+          d="M196 98 Q196 88 206 88 H222 Q228 88 231 93 L236 102 H374 Q384 102 384 112 V196 H196 Z"
           className="fill-primary"
           opacity="0.35"
         />

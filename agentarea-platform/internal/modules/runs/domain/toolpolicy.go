@@ -34,6 +34,14 @@ const (
 // FilesToolset is the code toolset of the task's files; read_file runs on its caller.
 const FilesToolset = "agentarea/files"
 
+// ShellToolset is the code toolset of the task's sandbox shell.
+const ShellToolset = "agentarea/shell"
+
+// IsShellCommand reports a binding that runs a shell command in the task's sandbox.
+func IsShellCommand(b api.ToolBinding) bool {
+	return b.Source == "code" && b.Code != nil && b.Code.Namespace == ShellToolset && b.Code.Method == "bash"
+}
+
 // Unmetered reports a call that does not consume the tool-call quota.
 func Unmetered(name string) bool { return name == ToolCompletion || name == ToolTaskComplete }
 

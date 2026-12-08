@@ -77,13 +77,17 @@ type Broker struct {
 
 var _ kernel.Broker = (*Broker)(nil)
 
-// NewClient connects to url with RESP2, the protocol redis-py speaks.
-func NewClient(url string) (*redis.Client, error) {
+// NewClient connects to url with RESP2, the protocol redis-py speaks. tune
+// adjusts the options the URL parsed into.
+func NewClient(url string, tune ...func(*redis.Options)) (*redis.Client, error) {
 	opts, err := redis.ParseURL(url)
 	if err != nil {
 		return nil, fmt.Errorf("AGENTAREA_REDIS_URL: %w", err)
 	}
 	opts.Protocol = 2
+	for _, t := range tune {
+		t(opts)
+	}
 	return redis.NewClient(opts), nil
 }
 

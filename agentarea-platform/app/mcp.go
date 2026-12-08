@@ -19,6 +19,7 @@ import (
 	kblob "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	kevents "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	knetguard "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
@@ -36,6 +37,8 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/plane"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/durable"
+	clusterevents "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/netguard"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/secrets"
 )
@@ -183,6 +186,8 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	spend := money.LoadSpendCurrency(l)
 	mc := loadMCPConfig(l)
 	sc := plane.LoadConfig(l)
+	ec := kevents.LoadConfig(l)
+	durCfg := durable.LoadConfig(l)
 	rb, err := b.bootstrap(ctx, l, "mcp")
 	if err != nil {
 		return err
@@ -211,7 +216,7 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	}
 	mux := http.NewServeMux()
 	gw.Routes(mux)
-	sb, err := openSandbox(ctx, sc, stores.Redis, sandboxBuiltin(mc.Runtime.Backend), rb.outbound, sandboxHooks(exts.WorkloadHooks, false), log.With("component", "sandbox"))
+	sb, err := openSandbox(ctx, sc, stores.Redis, sandboxBuiltin(mc.Runtime.Backend), rb.outbound, sandboxHooks(exts.WorkloadHooks), log.With("component", "sandbox"))
 	if err != nil {
 		return err
 	}
@@ -219,13 +224,29 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	if err := sb.Routes(mux, artifactHooks(exts.WorkloadHooks, &artifacts)...); err != nil {
 		return err
 	}
+	dur, err := durable.OpenLazy(durCfg, log)
+	if err != nil {
+		return fmt.Errorf("temporal: %w", err)
+	}
+	defer dur.Close()
+	sandboxW, err := sandboxExecWorker(dur.NewWorker, sandboxExecDeps{
+		Plane: sb, DB: stores.DB, Blob: mc.Blob, Out: rb.outbound, Slots: sc.ExecConcurrency,
+		Pollers: durCfg.Limits.ActivityPollers, HeartbeatThrottle: durCfg.HeartbeatThrottle,
+		Log: log.With("component", "sandbox-exec"),
+	})
+	if err != nil {
+		return err
+	}
+	var importer *storage.Importer
 	if mc.Storage.ManagerURL != "" {
 		store, err := storage.NewObjectStore(mc.Blob)
 		if err != nil {
 			return fmt.Errorf("MCP storage: %w", err)
 		}
+		storageLog := log.With("component", "mcp-storage")
+		importer = storage.NewImporter(stores.DB, store, mc.Blob.ArtifactsBucket, storageLog)
 		h, err := storage.NewHandler([]byte(mc.Runtime.GatewaySecret), mc.Blob.ArtifactsBucket, store,
-			storage.NewIndex(stores.DB), storageInstances{rt: rt}, log.With("component", "mcp-storage"))
+			storage.NewIndex(stores.DB), storageInstances{rt: rt}, importer.Imported, storageLog)
 		if err != nil {
 			return fmt.Errorf("MCP storage: %w", err)
 		}
@@ -238,6 +259,14 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
 			return
 		}
+		if importer != nil && !importer.Imported() {
+			http.Error(w, "MCP storage is indexing the objects written before its index", http.StatusServiceUnavailable)
+			return
+		}
+		if !sandboxW.Polling() {
+			http.Error(w, "the sandbox worker is not polling its Temporal queue", http.StatusServiceUnavailable)
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 	})
 	if err := attachWorkloads(ctx, exts.WorkloadHooks, ext.Workloads{Redis: stores.Redis, Backend: mc.Runtime.Backend,
@@ -246,10 +275,20 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	}
 	g := rb.group()
 	g.Add(newHTTPComponent("mcp", addr, mux, log), &runComponent{name: "mcp-reaper", run: rt.Run, log: log})
-	g.Add(&runComponent{name: "sandbox task GC", run: sb.GC, log: log})
-	if sb.EmbeddedRunner() {
-		g.Add(&runComponent{name: "sandbox runner", run: sb.Run, log: log})
+	if importer != nil {
+		g.Add(&runComponent{name: "mcp storage import", run: importer.Run, log: log})
 	}
+	g.Add(&runComponent{name: "sandbox task GC", run: sb.GC, log: log})
+	broker, err := clusterevents.NewBroker(stores.Redis, ec.Namespace, log)
+	if err != nil {
+		return fmt.Errorf("sandbox task events: %w", err)
+	}
+	bus, err := kevents.NewBus(broker, log, kevents.BusOptions{Retention: kevents.BusRetention})
+	if err != nil {
+		return fmt.Errorf("sandbox task events: %w", err)
+	}
+	g.Add(sandboxTaskFacts(bus, sb.TaskEvent, log))
+	g.Add(durable.Worker("sandbox worker", dur, sandboxW))
 	runWorkloadHooks(g, exts.WorkloadHooks, log)
 	return g.Run(ctx)
 }

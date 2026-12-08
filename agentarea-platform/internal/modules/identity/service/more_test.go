@@ -797,11 +797,11 @@ func TestCreationsAreAudited(t *testing.T) {
 	svc.d.Audit = a
 	c := caller(t, "owner", ws, ws)
 	ctx := context.Background()
-	inv, err := svc.CreateInvitation(ctx, c, ptr("a@b.co"), nil)
+	inv, err := svc.CreateInvitation(ctx, c, ptr("a@b.co"), nil, WholeWorkspace())
 	if err != nil {
 		t.Fatal(err)
 	}
-	open, err := svc.CreateInvitation(ctx, c, nil, nil)
+	open, err := svc.CreateInvitation(ctx, c, nil, nil, WholeWorkspace())
 	if err != nil {
 		t.Fatal(err)
 	}

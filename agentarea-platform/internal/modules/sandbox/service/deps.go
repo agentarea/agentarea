@@ -20,6 +20,7 @@ type Events interface {
 	Insert(ctx context.Context, s db.Session, e domain.ArtifactEvent) error
 	History(ctx context.Context, s db.Session, path string) ([]domain.ArtifactEvent, error)
 	Rename(ctx context.Context, s db.Session, source, destination string, now time.Time) error
+	LockPath(ctx context.Context, s db.Session, path string) error
 }
 
 // Projects lists the workspace's project ids (projects module).
@@ -56,9 +57,7 @@ type Deps struct {
 	Now func() time.Time
 	// NewHex is uuid4().hex; nil draws a random one.
 	NewHex func() string
-	// PollInterval is how often an execution is polled; zero is 2 s.
-	PollInterval time.Duration
-	Log          *slog.Logger
+	Log    *slog.Logger
 }
 
 // Service is the sandbox module's use cases.
@@ -73,9 +72,6 @@ type Service struct {
 func New(d Deps) *Service {
 	if d.Now == nil {
 		d.Now = time.Now
-	}
-	if d.PollInterval == 0 {
-		d.PollInterval = 2 * time.Second
 	}
 	if d.Log == nil {
 		d.Log = slog.Default()

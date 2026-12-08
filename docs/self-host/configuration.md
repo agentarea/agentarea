@@ -266,7 +266,8 @@ MCP Manager group below.
 
 ### Temporal client (group `temporal`)
 
-Consumed by the backend and the worker.
+Consumed by the backend, the worker and the MCP manager. The manager polls the
+`sandbox` task queue and runs the agents' shell commands on it.
 
 | Variable | Helm value | Default |
 |---|---|---|
@@ -461,8 +462,8 @@ It also reads, from the groups above:
 - `AGENTAREA_API_URL`: the public base of `/webhooks/{webhook_id}`, the URL it
   registers with a provider. Required; the chart sets the backend's own value.
 - `AGENTAREA_APP_URL`: the webapp's public base, derived like the backend's.
-  The Telegram bot's reply to a sender who has not linked an account links to
-  `<app>/link/telegram?code=...`.
+  A messenger bot's reply to a sender who has not linked an account links to
+  `<app>/link/<messenger>?code=...` (`telegram`, `slack`).
 - `AGENTAREA_SECRET_ENCRYPTION_KEY`: source credentials are read from the
   `database` secret backend. Required; the event service refuses to start with
   any other `AGENTAREA_SECRET_BACKEND`.
@@ -474,19 +475,73 @@ It also reads, from the groups above:
   adds the MCP server's credentials. Required; the chart sets both, the secret
   from the same Secret the backend reads.
 
-### Sandbox runner (`mcpSandboxRunner`)
+### Sandbox commands on the MCP manager (`mcpManager`)
+
+An agent's shell command runs as one Temporal activity on the `sandbox` task
+queue, which only the MCP manager polls. The manager runs the command in its own
+sandbox runtime, so it needs the Temporal client settings above. Its `/readyz`
+fails until that worker polls the queue.
 
 | Setting | Helm value | Default |
 |---|---|---|
-| Consumer group | `mcpSandboxRunner.consumerGroup` | `agentarea-sandbox-runners` |
-| Batch size | `mcpSandboxRunner.batchSize` | `1` |
-| Image | `global.image` (the platform image, `agentarea sandbox`) | `agentarea/agentarea-platform` |
-| Max command duration | `mcpManager.warmPool.maxExecutionTimeoutSeconds` | `1800` |
+| Commands at once per manager (`AGENTAREA_SANDBOX_EXEC_CONCURRENCY`) | `mcpManager.execConcurrency` | `16` |
+| Max command duration (`AGENTAREA_SANDBOX_MAX_EXEC_SECONDS`) | `sandboxRuntime.maxExecutionTimeoutSeconds` | `1800` |
+| Drain on stop (`AGENTAREA_TEMPORAL_SHUTDOWN_GRACE`) | `mcpManager.shutdownTimeout` | `120` s |
+| Role stop budget (`AGENTAREA_SHUTDOWN_TIMEOUT`) | `mcpManager.shutdownTimeout` + 10 s | `130` s |
+| Pod termination grace | `mcpManager.terminationGracePeriodSeconds` | `150` |
 
-The runner consumes sandbox execution requests from Redis Streams. In Docker
-Compose there is no separate runner: the manager runs it in-process
-(`AGENTAREA_SANDBOX_EMBEDDED_RUNNER=true`) and delegates execution to the
-`sandbox-executor` container over `AGENTAREA_SANDBOX_EXECUTOR_URL`.
+A stopping manager lets its running commands finish for `shutdownTimeout`, then
+cancels them. A command that never started is retried, and the run waits out a
+sandbox outage. A command cut off after it started is not run again: the agent
+gets a result saying it was interrupted and may have partly run.
+
+A stream processor's command does not go through Temporal: the event service
+sends it to the manager's `POST /sandbox/exec`, signed with
+`AGENTAREA_SANDBOX_CONTROL_SECRET`, and the manager answers with its exit code
+and output once it finished. In Docker Compose the manager delegates execution
+to the `sandbox-executor` container over `AGENTAREA_SANDBOX_EXECUTOR_URL`.
+
+### Sandbox leases (mcp-manager)
+
+The sandbox manager leases each task's sandbox from an external provider (E2B,
+OpenSandbox). When a lease ends, the manager saves the sandbox's changed files
+into the task's files and then deletes it, so the next sandbox for the task
+starts with them.
+
+| Variable | Helm value | Default |
+|---|---|---|
+| `AGENTAREA_SANDBOX_SAVE_GRACE` | `sandboxRuntime.saveGrace` | required with an external provider; `5m` in the chart and compose |
+| `AGENTAREA_SANDBOX_FOLLOWUP_GRACE` | `sandboxRuntime.followUpGrace` | required with an external provider; `2m` in the chart and compose |
+| `AGENTAREA_SANDBOX_PAUSE_TTL` | `sandboxRuntime.pauseTTL` | `0s` (off) |
+
+- `AGENTAREA_SANDBOX_SAVE_GRACE`: how long the provider keeps a sandbox after
+  the manager's lease ends. This is the time the manager has to save the files
+  before the provider deletes the sandbox. It must be positive, and
+  `AGENTAREA_SANDBOX_SESSION_TTL` must outlive the longest lease plus this grace,
+  and `AGENTAREA_SANDBOX_TASK_GC_INTERVAL` must be positive and shorter than it.
+- `AGENTAREA_SANDBOX_FOLLOWUP_GRACE`: how long a task waiting for a follow-up
+  keeps its sandbox. A follow-up within this time finds the same sandbox; zero
+  releases the sandbox as soon as the wait starts.
+- `AGENTAREA_SANDBOX_PAUSE_TTL`: how long a sandbox whose lease ended is kept
+  paused instead of deleted. The manager saves its files first, as before a
+  delete, then pauses it; the task's next command resumes it with its installed
+  packages and running state, and once this time passes the manager deletes it.
+  Zero or unset deletes the sandbox when its lease ends. It needs a provider
+  that can pause (E2B, or an OpenSandbox server whose runtime supports pause);
+  the manager refuses to start when the provider cannot, and
+  `AGENTAREA_SANDBOX_SESSION_TTL` must outlive it plus the save grace. A paused
+  sandbox holds no compute, but the provider may bill for keeping it.
+
+Both are read only when `AGENTAREA_SANDBOX_PROVIDER` is `opensandbox`, `e2b` or
+`cube`. A built-in sandbox (`kubernetes`, `docker`) is not leased and ignores them.
+
+The manager reads the platform's task events (`tasks.events`, group
+`sandboxes`). It ends the lease of a task that ended and of a subtask whose
+files reached its parent, and shortens the lease of a task waiting for a
+follow-up. Without these events a lease still ends after
+`AGENTAREA_SANDBOX_IDLE_TTL`, and the sandbox is still saved before it is
+deleted. `AGENTAREA_SANDBOX_TASK_GC_INTERVAL` sets how often the manager looks
+for leases that have ended.
 
 ### Telemetry (every first-party Deployment)
 

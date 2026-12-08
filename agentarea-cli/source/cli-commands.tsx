@@ -4,6 +4,7 @@ import {
 	getApiBaseUrl,
 	initApiClient,
 	setRuntimeToken,
+	type TokenSource,
 } from './services/apiRuntime.js';
 import {configManager} from './utils/config.js';
 import {logger} from './utils/logger.js';
@@ -183,8 +184,11 @@ export async function handleCliCommand(
 
 	// Load token from CLI flag, environment, or the stored OAuth session
 	// (refreshed on the spot when it is about to expire).
-	let loadedToken = options.token || process.env['AGENTAREA_TOKEN'];
+	const envToken = process.env['AGENTAREA_TOKEN'];
+	let loadedToken = options.token || envToken;
+	let tokenSource: TokenSource = options.token ? 'flag' : 'env';
 	if (!loadedToken) {
+		tokenSource = 'sign-in';
 		try {
 			loadedToken = (await loadAccessToken(apiUrl)) ?? undefined;
 		} catch (error) {
@@ -200,7 +204,7 @@ export async function handleCliCommand(
 
 	if (loadedToken) {
 		apiClient.setToken(authToken);
-		setRuntimeToken(loadedToken);
+		setRuntimeToken(loadedToken, tokenSource);
 	}
 
 	const args = options.args ?? [];

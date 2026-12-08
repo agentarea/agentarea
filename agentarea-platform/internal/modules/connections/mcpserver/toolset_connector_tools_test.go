@@ -39,6 +39,12 @@ func (f fakeConnectorTools) Call(_ context.Context, _ authn.Caller, connector, t
 		return connectionsapi.ConnectorCall{ConnectorID: "i1", Connector: "Jira", ActionRequired: &connectionsapi.ConnectAction{URL: "https://app/connect", Message: "Open this link"}}, nil
 	case "careful":
 		return connectionsapi.ConnectorCall{Connector: "Jira", Tool: tool, ConfirmationRequired: true}, nil
+	case "media":
+		return connectionsapi.ConnectorCall{ConnectorID: "t1", Connector: "Telegram", Tool: tool, Content: []map[string]any{
+			{"type": "text", "text": "caption"},
+			{"type": "image", "mimeType": "image/jpeg", "data": "/9j/"},
+			{"type": "resource", "resource": map[string]any{"uri": "file:///m/a.pdf", "mimeType": "application/pdf", "blob": "JVBERg=="}},
+		}}, nil
 	}
 	return connectionsapi.ConnectorCall{ConnectorID: "i1", Connector: "Jira", Tool: tool,
 		Content: []map[string]any{{"type": "text", "text": "done"}}, IsError: true}, nil
@@ -69,6 +75,31 @@ func TestConnectorToolsToolset(t *testing.T) {
 		{"tools_call", `{"connector":"careful","tool":"drop"}`, "",
 			`{"confirmation_required":true,"connector":"Jira","message":"This tool is marked destructive. Ask the user to confirm, then call again with confirm=true.","tool":"drop"}`, false},
 	})
+}
+
+func TestAConnectorsFilesReachTheCallerAsBlocksNotText(t *testing.T) {
+	ts := toolsetNamed(t, Providers{ConnectorTools: fakeConnectorTools{&recorder{}}}, "tools")
+	c, err := gate().EnterWorkspace(context.Background(), authn.Principal{UserID: "u1"}, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := ts.Call(authn.WithCaller(context.Background(), c), c.Principal, "tools_call", json.RawMessage(`{"connector":"media","tool":"open_photo"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Content) != 3 {
+		t.Fatalf("content %+v", res.Content)
+	}
+	if want := `{"connector":"Telegram","connector_id":"t1","content":[{"text":"caption","type":"text"}],"tool":"open_photo"}`; res.Content[0].Text != want {
+		t.Fatalf("envelope %s, want %s", res.Content[0].Text, want)
+	}
+	raw, err := json.Marshal(res.Content[1:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `[{"data":"/9j/","mimeType":"image/jpeg","type":"image"},{"resource":{"blob":"JVBERg==","mimeType":"application/pdf","uri":"file:///m/a.pdf"},"type":"resource"}]`; string(raw) != want {
+		t.Fatalf("blocks %s, want %s", raw, want)
+	}
 }
 
 func TestCloseMatchesIsDifflibs(t *testing.T) {

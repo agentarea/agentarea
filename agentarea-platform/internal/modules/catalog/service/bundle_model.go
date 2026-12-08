@@ -173,10 +173,13 @@ type BundleAutomation struct {
 }
 
 // BundleTriggerOn is the stream an automation runs on: a stream key of the
-// bundle or the name of a workspace stream, and the events it takes.
+// bundle or the name of a workspace stream, and the events it takes: those
+// Filter matches and that meet Conditions, the trigger's conditions document
+// whose strings may hold ${setup.<key>} and whose model_id may name a model instance.
 type BundleTriggerOn struct {
-	Stream string
-	Filter wirejson.Object
+	Stream     string
+	Filter     wirejson.Object
+	Conditions wirejson.Object
 }
 
 // BundleStreamSource is a source feeding a bundle stream; its credentials are
@@ -1033,7 +1036,10 @@ func (c *checker) triggerOn(v any, loc []any) *BundleTriggerOn {
 	if v, ok := f.get("filter"); ok && v != nil {
 		out.Filter, _ = c.anyDict(v, f.at("filter"))
 	}
-	c.extra(o, []string{"stream", "filter"}, loc)
+	if v, ok := f.get("conditions"); ok && v != nil {
+		out.Conditions, _ = c.anyDict(v, f.at("conditions"))
+	}
+	c.extra(o, []string{"stream", "filter", "conditions"}, loc)
 	return out
 }
 
@@ -1552,8 +1558,11 @@ func (a BundleAutomation) dump() wirejson.Object {
 	out := wirejson.Object{{Key: "key", Value: a.Key}, {Key: "type", Value: a.Type}, {Key: "cron", Value: a.Cron},
 		{Key: "timezone", Value: a.Timezone}, {Key: "agent", Value: a.Agent}, {Key: "prompt", Value: a.Prompt}, {Key: "enabled", Value: a.Enabled}}
 	if a.On != nil {
-		out = append(omit(out, "cron"), wirejson.Member{Key: "on", Value: wirejson.Object{{Key: "stream", Value: a.On.Stream},
-			{Key: "filter", Value: nonNilObject(a.On.Filter)}}})
+		on := wirejson.Object{{Key: "stream", Value: a.On.Stream}, {Key: "filter", Value: nonNilObject(a.On.Filter)}}
+		if len(a.On.Conditions) > 0 {
+			on = append(on, wirejson.Member{Key: "conditions", Value: a.On.Conditions})
+		}
+		out = append(omit(out, "cron"), wirejson.Member{Key: "on", Value: on})
 	}
 	if a.Task != nil {
 		out = append(out, wirejson.Member{Key: "task", Value: *a.Task}, wirejson.Member{Key: "parameters", Value: nonNilObject(a.Parameters)})

@@ -2,8 +2,11 @@
 
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { z } from "zod";
-import { zGetMcpServerInstanceV1McpServerInstancesInstanceIdGetPath } from "@/api/client/zod.gen";
-import { getMCPServerInstance } from "@/lib/api";
+import {
+  zGetMcpServerInstanceV1McpServerInstancesInstanceIdGetPath,
+  zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetPath,
+} from "@/api/client/zod.gen";
+import { getFolderApp, getMCPServerInstance } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import {
   callMcpAppTool,
@@ -24,6 +27,9 @@ import {
 const zInstanceId =
   zGetMcpServerInstanceV1McpServerInstancesInstanceIdGetPath.shape.instance_id;
 
+const zProjectId =
+  zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetPath.shape.project_id.optional();
+
 const zToolArguments = z.record(z.string(), z.unknown());
 
 const zAppToolCall = z.object({
@@ -38,8 +44,12 @@ const zAppLink = z.object({
   params: z.record(z.string(), z.string()),
 });
 
-async function loadInstance(instanceId: string) {
-  const result = await getMCPServerInstance(instanceId);
+// An app opened in a folder (projectId) is read through the folder, which a
+// folder guest reaches; the workspace's own connection routes refuse them.
+async function loadInstance(instanceId: string, projectId?: string) {
+  const result = projectId
+    ? await getFolderApp(projectId, instanceId)
+    : await getMCPServerInstance(instanceId);
   if (!result.data) {
     throw new Error(
       apiErrorMessage(result, "MCP connection could not be loaded")
@@ -57,9 +67,10 @@ async function callAllowedTool(
   instanceId: string,
   name: string,
   args: Record<string, unknown>,
-  caller: McpAppCaller
+  caller: McpAppCaller,
+  projectId?: string
 ): Promise<CallToolResult> {
-  resolveMcpAppTool(await loadInstance(instanceId), name, caller);
+  resolveMcpAppTool(await loadInstance(instanceId, projectId), name, caller);
   return callMcpAppTool(instanceId, name, args);
 }
 
@@ -67,7 +78,8 @@ async function callAllowedTool(
 export async function startMcpAppAction(
   instanceId: string,
   toolName: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  projectId?: string
 ): Promise<
   { ok: true; result: CallToolResult } | { ok: false; error: string }
 > {
@@ -79,7 +91,8 @@ export async function startMcpAppAction(
         id,
         toolName,
         zToolArguments.parse(args),
-        "host"
+        "host",
+        zProjectId.parse(projectId)
       ),
     };
   } catch (error) {
@@ -105,11 +118,15 @@ export type OpenedMcpApp = {
 export async function openMcpAppLinkAction(
   instanceId: string,
   toolName: string,
-  params: Record<string, string>
+  params: Record<string, string>,
+  projectId?: string
 ): Promise<{ ok: true; app: OpenedMcpApp } | { ok: false; error: string }> {
   try {
     const link = zAppLink.parse({ instanceId, toolName, params });
-    const instance = await loadInstance(link.instanceId);
+    const instance = await loadInstance(
+      link.instanceId,
+      zProjectId.parse(projectId)
+    );
     const tool = resolveMcpAppTool(instance, link.toolName, "link");
     const entry = mcpAppEntries([instance]).find(
       (candidate) => candidate.toolName === link.toolName
@@ -144,7 +161,8 @@ export async function openMcpAppLinkAction(
 export async function callMcpAppToolAction(
   instanceId: string,
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  projectId?: string
 ): Promise<CallToolResult> {
   try {
     const call = zAppToolCall.parse({ instanceId, name, arguments: args });
@@ -152,7 +170,8 @@ export async function callMcpAppToolAction(
       call.instanceId,
       call.name,
       call.arguments,
-      "app"
+      "app",
+      zProjectId.parse(projectId)
     );
   } catch (error) {
     return {

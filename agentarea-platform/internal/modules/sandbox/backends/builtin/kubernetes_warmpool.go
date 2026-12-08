@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxcontract"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/sandboxruntime"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/warmpool"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/backends/workspace"
@@ -41,14 +42,14 @@ func (k *Kubernetes) GetWarmPoolClient() *warmpool.Client {
 
 // ExecuteSandbox runs a sandbox script on the warm-pool data plane. TaskID
 // selects a sticky session pod so state persists across calls; execution runs
-// in place on that pod. Implements sandboxrunner.SandboxExecutor.
+// in place on that pod.
 func (k *Kubernetes) ExecuteSandbox(ctx context.Context, req warmpool.ExecuteRequest) (*warmpool.ExecuteResponse, error) {
 	if req.TaskID == "" {
 		return nil, fmt.Errorf("task_id is required for sandbox execution")
 	}
 	wp := k.GetWarmPoolClient()
 	if wp == nil {
-		return nil, fmt.Errorf("warm pool client unavailable")
+		return nil, fmt.Errorf("%w: warm pool client unavailable", sandboxcontract.ErrNotStarted)
 	}
 	scope, ok := operationScope(ctx)
 	if !ok {
@@ -56,13 +57,16 @@ func (k *Kubernetes) ExecuteSandbox(ctx context.Context, req warmpool.ExecuteReq
 	}
 	pod, operationCtx, err := scope.pod(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	incarnation, err := scope.incarnation()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, err)
 	}
 	req.ExecutorIncarnation = incarnation
+	if err := sandboxcontract.Start(operationCtx); err != nil {
+		return nil, err
+	}
 	result, executeErr := wp.ExecuteInPod(operationCtx, pod, req)
 	return result, k.invalidateUnsafePod(ctx, wp, pod, executeErr)
 }

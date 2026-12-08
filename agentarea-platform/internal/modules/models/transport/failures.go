@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 )
@@ -142,12 +143,13 @@ func Classify(err error) (Failure, bool) {
 	errs := chain(err)
 	parts := make([]string, len(errs))
 	status := 0
+	var resetsAt int64
 	timeout, transport := false, false
 	for i, e := range errs {
 		parts[i] = typeName(e) + " " + e.Error()
 		var h *ProviderHTTPError
 		if status == 0 && errors.As(e, &h) {
-			status = h.StatusCode
+			status, resetsAt = h.StatusCode, h.ResetsAt
 		}
 		if typeName(e) == "TimeoutError" {
 			timeout = true
@@ -181,6 +183,8 @@ func Classify(err error) (Failure, bool) {
 		return Failure{"provider_out_of_credits", outOfCredits, "ProviderQuotaExceeded", false}, true
 	case status == 401 || status == 403 || strings.Contains(text, "invalid api key") || strings.Contains(text, "incorrect api key") || strings.Contains(text, "unauthorized"):
 		return Failure{"provider_auth", "The model provider rejected the API key. Check the key in the provider settings.", "AuthenticationError", false}, true
+	case resetsAt != 0:
+		return Failure{"usage_limit", "The model provider account's usage limit is reached until it resets.", "UsageLimitReached", false}, true
 	case status == 429 || strings.Contains(text, "rate limit") || strings.Contains(text, "too many requests"):
 		return Failure{"rate_limited", "The model provider is rate-limiting requests. Please try again in a moment.", "RateLimitError", true}, true
 	case strings.Contains(text, "quota exceeded"):
@@ -232,7 +236,13 @@ func CallFailure(err error) error {
 		return &durable.ApplicationError{Type: typ, Message: err.Error(), NonRetryable: true, Cause: err}
 	}
 	if f, ok := Classify(err); ok {
-		return &durable.ApplicationError{Type: typ, Message: err.Error(), NonRetryable: !f.Retryable, Details: []any{f.Detail()}, Cause: err}
+		detail := f.Detail()
+		if h, isHTTP := errors.AsType[*ProviderHTTPError](err); isHTTP && f.Cause == "usage_limit" {
+			limit := detail["llm_failure"].(map[string]any)
+			limit["resets_at"] = h.ResetsAt
+			limit["message"] = "The model provider account's usage limit is reached until " + time.Unix(h.ResetsAt, 0).UTC().Format("2006-01-02 15:04") + " UTC."
+		}
+		return &durable.ApplicationError{Type: typ, Message: err.Error(), NonRetryable: !f.Retryable, Details: []any{detail}, Cause: err}
 	}
 	return &durable.ApplicationError{Type: typ, Message: err.Error(), NonRetryable: nonRetryable(err), Cause: err}
 }

@@ -45,6 +45,9 @@ type noGraph struct{}
 func (noGraph) Check(context.Context, string, string, string, string) (bool, error) {
 	return false, nil
 }
+func (noGraph) BatchCheck(_ context.Context, items []authz.CheckItem) ([]bool, error) {
+	return make([]bool, len(items)), nil
+}
 func (noGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error) { return nil, nil }
 
 // pythonKey is an API key minted by agentarea_mcp's access_token_service.

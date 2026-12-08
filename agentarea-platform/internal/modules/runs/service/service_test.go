@@ -9,6 +9,7 @@ import (
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 	"image"
 	"image/png"
+	"io"
 	"strings"
 	"testing"
 
@@ -248,6 +249,65 @@ func TestExecuteToolOffloadsLargeOutputStoresImagesAndRelaysProgress(t *testing.
 	if tool.calls[0].CallRef != "t1:c1" {
 		t.Fatalf("call ref %q", tool.calls[0].CallRef)
 	}
+}
+
+func TestExecuteToolKeepsTheFilesAToolReturnedAmongTheTasksFiles(t *testing.T) {
+	shot := pngBytes(t, 6, 4)
+	tool := &fakeTool{out: ToolOutput{Success: true, Result: "[file 1: image/png]\n[file 2: application/pdf]\n[file 3: application/pdf]", Files: []ToolFile{
+		{Data: shot, MimeType: "image/png"},
+		{Name: "report.pdf", Data: []byte("%PDF-1"), MimeType: "application/pdf"},
+		{Name: "report.pdf", Data: []byte("%PDF-2"), MimeType: "application/pdf"},
+		{Name: "$(rm -rf ~); x.zip", Data: []byte("PK"), MimeType: "application/zip"},
+		{Name: "big.mp4", MimeType: "application/octet-stream", Open: func(context.Context) (io.ReadCloser, string, error) {
+			return io.NopCloser(strings.NewReader("streamed")), "video/mp4", nil
+		}},
+	}}}
+	ws := &taskFiles{}
+	s := New(Deps{Blob: newMemBlob(), Workspace: ws, Events: &fakeEvents{}, Pricing: eurPricing{}, Tools: map[string]ToolCaller{"mcp": tool}, Log: quiet()})
+	p := testPrincipal()
+	call := ToolCall{TaskID: "t1", ToolCallID: "c1", ToolName: "download", ActivityID: "7", RunMetadata: map[string]any{WorkspaceTaskKey: "parent"},
+		Binding: api.ToolBinding{Source: "mcp", MCP: &api.MCPBinding{InstanceID: "i1", RawName: "download"}}}
+	out, err := s.ExecuteTool(context.Background(), p, call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := p.WorkspaceID + "/parent/inputs/tool-outputs/mcp_tool_c1/"
+	for name, want := range map[string]string{"file_1.png": string(shot), "report.pdf": "%PDF-1", "3_report.pdf": "%PDF-2", "__rm_-rf_____x.zip": "PK", "big.mp4": "streamed"} {
+		if got, ok := ws.files[dir+name]; !ok || string(got) != want {
+			t.Fatalf("%s not kept with its bytes: %v", name, keys(ws.files))
+		}
+	}
+	if ws.types[dir+"big.mp4"] != "video/mp4" || !strings.Contains(out.Out.Result, "[file 5 saved to inputs/tool-outputs/mcp_tool_c1/big.mp4 (video/mp4, 8 bytes)]") {
+		t.Fatalf("the linked file was not streamed in: %q %q", ws.types[dir+"big.mp4"], out.Out.Result)
+	}
+	if ws.types[dir+"report.pdf"] != "application/pdf" {
+		t.Fatalf("content type %q", ws.types[dir+"report.pdf"])
+	}
+	for _, note := range []string{"[file 1 saved to inputs/tool-outputs/mcp_tool_c1/file_1.png", "[file 2 saved to inputs/tool-outputs/mcp_tool_c1/report.pdf", "[file 3 saved to inputs/tool-outputs/mcp_tool_c1/3_report.pdf"} {
+		if !strings.Contains(out.Out.Result, note) {
+			t.Fatalf("result %q lacks %q", out.Out.Result, note)
+		}
+	}
+	if len(out.Images) != 1 || out.Images[0].MimeType != "image/png" || out.Images[0].Width != 6 {
+		t.Fatalf("the image was not shown to the model: %+v", out.Images)
+	}
+
+	call.TaskID, call.RunMetadata = "", nil
+	out, err = s.ExecuteTool(context.Background(), p, call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.Out.Result, "[5 file(s) not kept: the call belongs to no task]") {
+		t.Fatalf("result %q", out.Out.Result)
+	}
+}
+
+func keys(m map[string][]byte) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
 }
 
 func TestExecuteToolOnThePlatformsKeyIsRefusedWithoutAHold(t *testing.T) {
@@ -499,25 +559,20 @@ func TestReadFileReadsPDFPages(t *testing.T) {
 	}
 }
 
-func TestASubtasksShellAndFilesAreItsParentsSandbox(t *testing.T) {
+func TestASubtasksFilesAreItsParentsSandbox(t *testing.T) {
 	rt := &shareRuntime{}
 	s := New(Deps{Runtime: rt, Log: quiet()})
-	shared := map[string]any{WorkspaceTaskKey: "parent"}
-	bash := ToolCall{TaskID: "child", WorkflowID: "wf", ToolName: "bash", Args: map[string]any{"command": "ls"}, RunMetadata: shared,
-		Binding: api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: "agentarea/shell", Method: "bash"}}}
 	save := ToolCall{TaskID: "child", WorkflowID: "wf", ToolName: "save_file", Args: map[string]any{"file_name": "outputs/x.md", "contents": "x"},
-		RunMetadata: shared, Binding: api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: "agentarea/files", Method: "save_file"}}}
-	for _, in := range []ToolCall{bash, save} {
-		if _, err := s.dispatch(context.Background(), testPrincipal(), in, nil); err != nil {
-			t.Fatal(err)
-		}
+		RunMetadata: map[string]any{WorkspaceTaskKey: "parent"}, Binding: api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: "agentarea/files", Method: "save_file"}}}
+	if _, err := s.dispatch(context.Background(), testPrincipal(), save, nil); err != nil {
+		t.Fatal(err)
 	}
-	if len(rt.tasks) != 2 || rt.tasks[0] != "parent" || rt.tasks[1] != "parent" {
+	if len(rt.tasks) != 1 || rt.tasks[0] != "parent" {
 		t.Fatalf("sandbox tasks = %v", rt.tasks)
 	}
 	own := save
 	own.RunMetadata = map[string]any{}
-	if _, err := s.dispatch(context.Background(), testPrincipal(), own, nil); err != nil || rt.tasks[2] != "child" {
+	if _, err := s.dispatch(context.Background(), testPrincipal(), own, nil); err != nil || rt.tasks[1] != "child" {
 		t.Fatalf("a run on its own wrote to %v: %v", rt.tasks, err)
 	}
 }
@@ -528,27 +583,18 @@ type shareRuntime struct {
 	tasks []string
 }
 
-func (r *shareRuntime) Bash(_ context.Context, c sandboxapi.BashCall) (sandboxapi.ToolOutcome, error) {
-	r.tasks = append(r.tasks, c.TaskID)
-	return sandboxapi.ToolOutcome{Success: true, Outcome: "exit"}, nil
-}
-
 func (r *shareRuntime) PutFile(_ context.Context, _, task, path string, data []byte) (sandboxapi.StoredFile, error) {
 	r.tasks = append(r.tasks, task)
 	return sandboxapi.StoredFile{Path: path, Size: int64(len(data))}, nil
 }
 
-func TestBashGoesToTheSandboxWithTheRunsProject(t *testing.T) {
-	rt := &fakeRuntime{}
-	s := New(Deps{Runtime: rt, Log: quiet()})
-	in := ToolCall{TaskID: "t1", WorkflowID: "wf", ToolName: "bash", Args: map[string]any{"command": "ls", "timeout_seconds": float64(5)},
-		RunMetadata: map[string]any{"project_id": "p1"}, Binding: api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: "agentarea/shell", Method: "bash"}}}
-	out, err := s.dispatch(context.Background(), testPrincipal(), in, nil)
-	if err != nil || out.Result != "ran ls" || out.Source != "builtin" {
-		t.Fatalf("%+v %v", out, err)
-	}
-	b := rt.bash[0]
-	if b.WorkflowID != "wf" || b.ProjectID != "p1" || *b.TimeoutSeconds != 5 || b.TaskID != "t1" {
-		t.Fatalf("call %+v", b)
+func TestAShellCommandNeverRunsThroughExecuteTool(t *testing.T) {
+	s := New(Deps{Runtime: &fakeRuntime{}, Log: quiet()})
+	in := ToolCall{TaskID: "t1", WorkflowID: "wf", ToolName: "bash", Args: map[string]any{"command": "ls"},
+		Binding: api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: "agentarea/shell", Method: "bash"}}}
+	_, err := s.dispatch(context.Background(), testPrincipal(), in, nil)
+	var appErr *durable.ApplicationError
+	if !errors.As(err, &appErr) || !appErr.NonRetryable || appErr.Type != "ShellCommandMisrouted" {
+		t.Fatalf("a shell command through ExecuteTool = %v", err)
 	}
 }

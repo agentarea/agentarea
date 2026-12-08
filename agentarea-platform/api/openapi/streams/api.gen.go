@@ -50,6 +50,7 @@ func (e ProcessingStatus) Valid() bool {
 
 // Defines values for SendersAllow.
 const (
+	Anyone  SendersAllow = "anyone"
 	Ids     SendersAllow = "ids"
 	Members SendersAllow = "members"
 	Owner   SendersAllow = "owner"
@@ -58,6 +59,8 @@ const (
 // Valid indicates whether the value is a known member of the SendersAllow enum.
 func (e SendersAllow) Valid() bool {
 	switch e {
+	case Anyone:
+		return true
 	case Ids:
 		return true
 	case Members:
@@ -443,6 +446,9 @@ type SecretRef struct {
 // “members“: anyone linked whom the graph lets run the agent.
 // “ids“: exactly these accounts at the provider, linked or not; the owner
 // answers for them, so their runs are the owner's.
+// “anyone“: anyone who can write to the bot, linked or not.
+//
+// Outside a private chat a run is always the agent's, never the sender's own.
 type Senders struct {
 	Allow SendersAllow `json:"allow"`
 	Ids   *[]string    `json:"ids,omitempty"`
@@ -637,6 +643,9 @@ type SourceUpdate struct {
 	// ``members``: anyone linked whom the graph lets run the agent.
 	// ``ids``: exactly these accounts at the provider, linked or not; the owner
 	// answers for them, so their runs are the owner's.
+	// ``anyone``: anyone who can write to the bot, linked or not.
+	//
+	// Outside a private chat a run is always the agent's, never the sender's own.
 	Senders Senders `json:"senders"`
 }
 

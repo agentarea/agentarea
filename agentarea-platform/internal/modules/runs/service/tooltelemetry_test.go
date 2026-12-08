@@ -140,6 +140,23 @@ type timeoutErr struct{}
 func (timeoutErr) Error() string { return "i/o timeout" }
 func (timeoutErr) Timeout() bool { return true }
 
+func TestASandboxCommandIsABuiltinCallOnTheSandboxPath(t *testing.T) {
+	tel, reader, _ := newToolMetrics(t)
+	ctx := context.Background()
+	tel.SandboxCall(ctx)(ctx, true, nil)
+	tel.SandboxCall(ctx)(ctx, false, nil)
+	tel.SandboxCall(ctx)(ctx, false, context.Canceled)
+	got := toolPoints(t, reader)
+	for _, outcome := range []string{"ok", "tool_error", "cancelled"} {
+		if got[kobs.ToolCalls+" builtin/sandbox/"+outcome] != 1 {
+			t.Fatalf("%s: %v", outcome, got)
+		}
+	}
+	if got[kobs.ToolInFlight+" builtin/sandbox"] != 0 {
+		t.Fatalf("in flight %v", got)
+	}
+}
+
 func TestFailureOutcome(t *testing.T) {
 	for err, want := range map[error]string{
 		context.Canceled:                         toolOutcomeCancelled,

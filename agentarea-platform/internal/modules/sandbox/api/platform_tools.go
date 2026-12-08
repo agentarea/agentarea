@@ -30,9 +30,10 @@ type PlatformFiles interface {
 	// ReadFile is the object's bytes: ErrFileNotFound or ErrInvalidPath when it cannot.
 	ReadFile(ctx context.Context, ws scope.Workspace, path string) ([]byte, error)
 	PlanUploads(ctx context.Context, ws scope.Workspace, actorUserID string, entries []UploadEntry) ([]PlannedUpload, error)
-	// DeleteFile removes the object for good: *ReadOnlyError for an app's
-	// path, ErrFileNotFound when it is not stored.
-	DeleteFile(ctx context.Context, ws scope.Workspace, path string) error
+	// ArchiveFile moves the object into .trash/, where it can be restored, and
+	// returns its path there: *ReadOnlyError for an app's path,
+	// ErrFileNotFound when it is not stored.
+	ArchiveFile(ctx context.Context, ws scope.Workspace, path string) (string, error)
 	// DownloadURL is the API URL that downloads path in ws, which carries its slug.
 	DownloadURL(ws scope.Workspace, path string) string
 }

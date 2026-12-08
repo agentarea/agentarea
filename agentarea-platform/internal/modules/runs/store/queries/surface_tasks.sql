@@ -21,6 +21,7 @@ WHERE workspace_id = @workspace_id
   AND (sqlc.narg(search)::text IS NULL
        OR lower(description) LIKE '%' || lower(sqlc.narg(search)::text) || '%' ESCAPE '/'
        OR agent_id = ANY(sqlc.arg(search_agent_ids)::uuid[]))
+  AND (NOT sqlc.arg(top_level)::boolean OR parent_task_id IS NULL)
 ORDER BY created_at DESC, id DESC
 LIMIT @max_rows OFFSET @skip;
 

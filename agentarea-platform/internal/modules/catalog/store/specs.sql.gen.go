@@ -112,12 +112,14 @@ const createModelSpec = `-- name: CreateModelSpec :exec
 INSERT INTO model_specs (id, created_at, updated_at, workspace_id, created_by, provider_spec_id, model_name,
     display_name, description, kind, context_window, max_output_tokens, input_cost_per_token,
     output_cost_per_token, cached_input_cost_per_token, cache_creation_input_cost_per_token,
+    output_cost_per_image, output_cost_per_video_per_second,
     supports_function_calling, supports_vision, supports_reasoning, default_context_strategy, is_active)
 VALUES ($1, $2, $2, $3, $4, $5, $6,
     $7, $8, $9, $10, $11,
     $12::text::numeric, $13::text::numeric, $14::text::numeric,
-    $15::text::numeric, FALSE, FALSE, FALSE,
-    $16, $17)
+    $15::text::numeric,
+    $16::text::numeric, $17::text::numeric, FALSE, FALSE, FALSE,
+    $18, $19)
 `
 
 type CreateModelSpecParams struct {
@@ -136,6 +138,8 @@ type CreateModelSpecParams struct {
 	OutputCost             pgtype.Text
 	CachedInputCost        pgtype.Text
 	CacheCreationInputCost pgtype.Text
+	ImageCost              pgtype.Text
+	VideoCost              pgtype.Text
 	DefaultContextStrategy pgtype.Text
 	IsActive               bool
 }
@@ -158,6 +162,8 @@ func (q *Queries) CreateModelSpec(ctx context.Context, arg CreateModelSpecParams
 		arg.OutputCost,
 		arg.CachedInputCost,
 		arg.CacheCreationInputCost,
+		arg.ImageCost,
+		arg.VideoCost,
 		arg.DefaultContextStrategy,
 		arg.IsActive,
 	)
@@ -1212,10 +1218,12 @@ UPDATE model_specs SET
     output_cost_per_token = COALESCE($7::text::numeric, output_cost_per_token),
     cached_input_cost_per_token = COALESCE($8::text::numeric, cached_input_cost_per_token),
     cache_creation_input_cost_per_token = COALESCE($9::text::numeric, cache_creation_input_cost_per_token),
-    default_context_strategy = COALESCE($10, default_context_strategy),
-    is_active = COALESCE($11, is_active),
-    updated_at = CASE WHEN $12::bool THEN $13 ELSE updated_at END
-WHERE id = $14 AND workspace_id = $15
+    output_cost_per_image = COALESCE($10::text::numeric, output_cost_per_image),
+    output_cost_per_video_per_second = COALESCE($11::text::numeric, output_cost_per_video_per_second),
+    default_context_strategy = COALESCE($12, default_context_strategy),
+    is_active = COALESCE($13, is_active),
+    updated_at = CASE WHEN $14::bool THEN $15 ELSE updated_at END
+WHERE id = $16 AND workspace_id = $17
 `
 
 type UpdateModelSpecParams struct {
@@ -1228,6 +1236,8 @@ type UpdateModelSpecParams struct {
 	OutputCost             pgtype.Text
 	CachedInputCost        pgtype.Text
 	CacheCreationInputCost pgtype.Text
+	ImageCost              pgtype.Text
+	VideoCost              pgtype.Text
 	DefaultContextStrategy pgtype.Text
 	IsActive               pgtype.Bool
 	Touch                  bool
@@ -1249,6 +1259,8 @@ func (q *Queries) UpdateModelSpec(ctx context.Context, arg UpdateModelSpecParams
 		arg.OutputCost,
 		arg.CachedInputCost,
 		arg.CacheCreationInputCost,
+		arg.ImageCost,
+		arg.VideoCost,
 		arg.DefaultContextStrategy,
 		arg.IsActive,
 		arg.Touch,

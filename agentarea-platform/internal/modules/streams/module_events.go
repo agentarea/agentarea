@@ -29,6 +29,8 @@ type PollerDeps struct {
 	Redis *redis.Client
 	// Instances answers whether an MCP server is one of a workspace's (connections' Lookup).
 	Instances polling.MCPInstances
+	// Tools runs the tool an mcp_tool source polls (connections' run-time call path).
+	Tools polling.MCPToolCaller
 	// GatewaySecret authenticates the MCP Events calls at the MCP manager (AGENTAREA_MCP_GATEWAY_SECRET).
 	GatewaySecret string
 	// Meter and Tracer are the OTel providers of the poll manager.
@@ -43,8 +45,8 @@ func (m *Module) Pollers(p PollerDeps) ([]lifecycle.Component, error) {
 	switch {
 	case m.d.SourceTypes == nil, m.d.Secrets == nil, m.d.Out == nil, m.d.Bus == nil, m.d.Dedup == nil:
 		return nil, errors.New("pollers need the catalog's source types, secrets, outbound clients, the bus and dedup")
-	case p.Redis == nil, p.Instances == nil, m.d.Broker == nil:
-		return nil, errors.New("pollers need redis, the broker and connections' MCP instances")
+	case p.Redis == nil, p.Instances == nil, p.Tools == nil, m.d.Broker == nil:
+		return nil, errors.New("pollers need redis, the broker and connections' MCP instances and tool calls")
 	case p.GatewaySecret == "":
 		return nil, errors.New("pollers need AGENTAREA_MCP_GATEWAY_SECRET for MCP Events sources")
 	}
@@ -72,7 +74,7 @@ func (m *Module) pollingDeps(p PollerDeps, log *slog.Logger) polling.Deps {
 		},
 		Credentials: m.svc.SourceCredentials,
 		Intake:      intake{m.svc},
-		Transports:  polling.NewTransports(caller, m.d.Out.Dialer().DialContext, mcp),
+		Transports:  polling.NewTransports(caller, m.d.Out.Dialer().DialContext, mcp, p.Tools),
 		Caller:      caller,
 		MCP:         mcp,
 		Claimer:     polling.NewRedisClaimer(p.Redis, p.Config.WorkerID),

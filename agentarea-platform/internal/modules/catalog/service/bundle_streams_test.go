@@ -362,3 +362,63 @@ func TestAStreamAnotherBundleMadeIsNotTaken(t *testing.T) {
 		t.Fatalf("blocks = %q", got)
 	}
 }
+
+const judgedBundle = `
+name: radar
+setup:
+  - {key: region, label: Region}
+agents:
+  - {key: triage, name: Triage, model: us-model}
+streams:
+  - {key: posts, name: posts}
+automations:
+  - key: react
+    agent: triage
+    on:
+      stream: posts
+      conditions: {type: llm, model_id: s1, description: "A post worth answering from ${setup.region}"}
+    prompt: React to the post
+`
+
+func TestAnAutomationsConditionsReachItsTriggerWithModelAndSetupResolved(t *testing.T) {
+	f := newDeployFixture(t)
+	b := mustParse(t, judgedBundle)
+	if _, _, err := f.install(t, &b, nil); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"type": "llm", "model_id": "model-s1", "description": "A post worth answering from us"}
+	if got := f.triggers.schedules[0].Conditions; !reflect.DeepEqual(got, want) {
+		t.Fatalf("conditions = %v", got)
+	}
+}
+
+func TestAnAutomationsConditionsChangeOnRedeploy(t *testing.T) {
+	f := newDeployFixture(t)
+	first := mustParse(t, judgedBundle)
+	_, res, err := f.install(t, &first, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := mustParse(t, strings.Replace(judgedBundle, "worth answering", "worth reposting", 1))
+	in := &bundleInstaller{w: f.w, approved: map[entityRef]bool{{KindAutomation, "react"}: true}}
+	if _, err := in.install(context.Background(), &b, demoValues(), &priorInstall{bundle: first, result: res}, nil); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"type": "llm", "model_id": "model-s1", "description": "A post worth reposting from us"}
+	if len(f.triggers.updates) != 1 || !reflect.DeepEqual(f.triggers.updates[0].Conditions, want) {
+		t.Fatalf("updates = %+v", f.triggers.updates)
+	}
+}
+
+func TestAnAutomationsConditionsNamingWhatIsNotThereBlock(t *testing.T) {
+	f := newDeployFixture(t)
+	p := analyzeWith(t, f, strings.NewReplacer("model_id: s1", "model_id: llama", "${setup.region}", "${setup.place}").Replace(judgedBundle), nil)
+	want := []string{
+		"automation 'react' conditions reference unknown setup field 'place'",
+		"automation 'react': conditions model_id 'llama' names no active chat or decision model instance in this workspace; " +
+			"the workspace has 'us-model' (us), 'GPT' (gpt-5), 's1' (system-one)",
+	}
+	if got := blockMessages(p); !reflect.DeepEqual(got, want) {
+		t.Fatalf("blocks = %q", got)
+	}
+}

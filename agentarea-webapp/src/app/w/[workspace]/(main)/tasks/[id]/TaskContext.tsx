@@ -8,7 +8,11 @@ import {
   useState,
 } from "react";
 import { useTranslations } from "next-intl";
-import type { TaskProvenance, TaskSummary } from "@/api/client/types.gen";
+import type {
+  TaskCost,
+  TaskProvenance,
+  TaskSummary,
+} from "@/api/client/types.gen";
 import type { TaskRequester } from "@/components/TaskInfoPanel/types";
 import {
   apiErrorMessage,
@@ -34,6 +38,8 @@ interface TaskData {
   description?: string;
   status: string;
   created_at?: string;
+  /** The person the task belongs to. */
+  created_by: string | null;
   /** Set on a one-shot run booked for a later moment. */
   scheduled_at?: string;
   execution_id?: string;
@@ -69,6 +75,8 @@ interface TaskContextType {
   requester: TaskRequester | null;
   taskStatus: TaskStatus | null;
   taskSummary: TaskSummary | null;
+  /** What the task and its subtasks cost, from the ledger; null when unread. */
+  taskCost: TaskCost | null;
   policy: EffectivePolicy | null;
   policyError: string | null;
   statusError: string | null;
@@ -94,6 +102,7 @@ function parseTaskData(raw: unknown): TaskData | null {
     description: r.description as string | undefined,
     status: r.status as string,
     created_at: r.created_at as string | undefined,
+    created_by: typeof r.created_by === "string" ? r.created_by : null,
     scheduled_at: r.scheduled_at ? String(r.scheduled_at) : undefined,
     execution_id: r.execution_id ? String(r.execution_id) : undefined,
     agent_name: r.agent_name as string | undefined,
@@ -120,6 +129,7 @@ interface TaskProviderProps {
   initialTask?: unknown;
   initialError?: string | null;
   requester?: TaskRequester | null;
+  cost?: TaskCost | null;
   children: React.ReactNode;
 }
 
@@ -128,6 +138,7 @@ export function TaskProvider({
   initialTask,
   initialError,
   requester = null,
+  cost = null,
   children,
 }: TaskProviderProps) {
   const [task, setTask] = useState<TaskData | null>(() =>
@@ -264,6 +275,7 @@ export function TaskProvider({
         requester,
         taskStatus,
         taskSummary,
+        taskCost: cost,
         policy,
         policyError,
         statusError,

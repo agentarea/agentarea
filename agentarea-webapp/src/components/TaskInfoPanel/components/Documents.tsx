@@ -29,7 +29,7 @@ function toDocItem(artifact: unknown, index: number): DocItem {
   if (artifact && typeof artifact === "object") {
     const a = artifact as Record<string, unknown>;
     return {
-      name: `${a.name ?? a.filename ?? a.title ?? `Artifact ${index + 1}`}`,
+      name: `${a.name ?? a.filename ?? a.title ?? (typeof a.path === "string" ? a.path.split("/").pop() : undefined) ?? `Artifact ${index + 1}`}`,
       href: toHref((a.url ?? a.uri ?? a.download_url) as string | undefined),
       size: typeof a.size === "number" ? a.size : undefined,
     };

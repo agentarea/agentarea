@@ -53,6 +53,7 @@ configured. Delete them; there is no replacement.
 | `RELOAD` | Was never wired to the `--reload` option. Reload stays a local flag. |
 | `LLM_DOCKER_HOST` | Set for the worker in compose; only integration tests read it. |
 | `TASK__*` (all nine) | The whole task-execution settings class was unread. |
+| `AGENTAREA_SANDBOX_BATCH_SIZE` | The runner handled one command at a time whatever it read. The runner is gone too; how many commands one mcp-manager runs at once is `AGENTAREA_SANDBOX_EXEC_CONCURRENCY`. |
 | `TRIGGER_TRIGGER_*`, `TRIGGER_ENABLE_WEBHOOK_VALIDATION`, `TRIGGER_ENABLE_TRIGGER_*` and the rest (16 of 21) | Unreachable through the double prefix, and unread besides. |
 | `TRIGGER_TEMPORAL_SCHEDULE_NAMESPACE` | Trigger schedules live in the same namespace as everything else, `TEMPORAL_NAMESPACE`. |
 | `WORKFLOW__TEMPORAL_MAX_WORKFLOW_DURATION_DAYS`, `WORKFLOW__AGENT_VALIDATION_TIMEOUT_MINUTES`, `WORKFLOW__AGENT_EXECUTION_TIMEOUT_HOURS`, `WORKFLOW__DYNAMIC_ACTIVITY_TIMEOUT_MINUTES` | Declared but never consumed. |
@@ -75,6 +76,9 @@ configured. Delete them; there is no replacement.
 | `AGENTAREA_K8S_MONITORING`, `AGENTAREA_K8S_PROMETHEUS`, `AGENTAREA_K8S_SERVICE_MONITOR` | They promised Prometheus metrics no MCP workload served; the first only added an unused `metrics` port to each instance Service. The mcp-manager pushes its own metrics over OTLP behind `AGENTAREA_OTEL_ENABLED`. |
 | `AGENTAREA_EGRESS_EXITS` | Enterprise only. Egress exits live in the database (`/v1/egress-exits`); which workspace may bind one is its ownership and the `use` permission, not a JSON map. A pod that requires an exit without naming one gets the platform exit named by `AGENTAREA_EGRESS_DEFAULT_EXIT`. |
 | `AGENTAREA_S3_CONDITIONAL_WRITES` (Helm `global.storage.conditionalWrites`) | MCP app storage checks `If-Match` / `If-None-Match` in Postgres and writes only immutable bodies, so it works on any S3-compatible store, with or without conditional writes, and with any number of mcp-manager replicas. |
+| `AGENTAREA_SANDBOX_EMBEDDED_RUNNER` | There is no sandbox runner to embed. A shell command runs as the `SandboxExec` Temporal activity on the `sandbox` queue, which mcp-manager serves (ADR-0067); the `sandbox` role and the chart's `mcpSandboxRunner` are gone. |
+| `AGENTAREA_SANDBOX_RECORD_TTL` (Helm `sandboxRuntime.executionRecordTTL`) | Commands no longer leave an execution record in Redis: a command runs as a Temporal activity on mcp-manager (ADR-0067), and Temporal holds its result. |
+| `AGENTAREA_SANDBOX_REQUEST_STREAM`, `AGENTAREA_SANDBOX_EVENT_STREAM`, `AGENTAREA_SANDBOX_CONSUMER_GROUP`, `AGENTAREA_SANDBOX_CONSUMER_NAME`, `AGENTAREA_SANDBOX_BLOCK_TIMEOUT`, `AGENTAREA_SANDBOX_PENDING_IDLE`, `AGENTAREA_SANDBOX_PENDING_HEARTBEAT`, `AGENTAREA_SANDBOX_RECLAIM_INTERVAL` (Helm `mcpSandboxRunner.*`) | They tuned the Redis streams the sandbox runner consumed. Commands run as a Temporal activity on mcp-manager (ADR-0067), so there are no execution streams, consumer groups or reclaim loop. |
 
 ## Changed defaults
 
@@ -232,12 +236,12 @@ keep the old behaviour.
 | `SANDBOX_E2B_RUNTIME_IDENTITY` | `AGENTAREA_SANDBOX_E2B_IDENTITY` |
 | `SANDBOX_E2B_SANDBOX_URL` | `AGENTAREA_SANDBOX_E2B_SANDBOX_URL` |
 | `SANDBOX_E2B_TEMPLATE` | `AGENTAREA_SANDBOX_E2B_TEMPLATE` |
-| `SANDBOX_EMBEDDED_RUNNER` | `AGENTAREA_SANDBOX_EMBEDDED_RUNNER` |
+| `SANDBOX_EMBEDDED_RUNNER` | removed: see `AGENTAREA_SANDBOX_EMBEDDED_RUNNER` under Removed |
 | `SANDBOX_EXECUTION_COMPLETION_GRACE` | `AGENTAREA_SANDBOX_COMPLETION_GRACE` |
-| `SANDBOX_EXECUTION_EVENT_STREAM` | `AGENTAREA_SANDBOX_EVENT_STREAM` |
+| `SANDBOX_EXECUTION_EVENT_STREAM` | removed: see `AGENTAREA_SANDBOX_EVENT_STREAM` under Removed |
 | `SANDBOX_EXECUTION_QUEUE_TIMEOUT` | `AGENTAREA_SANDBOX_QUEUE_TIMEOUT` |
-| `SANDBOX_EXECUTION_RECORD_TTL` | `AGENTAREA_SANDBOX_RECORD_TTL` |
-| `SANDBOX_EXECUTION_REQUEST_STREAM` | `AGENTAREA_SANDBOX_REQUEST_STREAM` |
+| `SANDBOX_EXECUTION_RECORD_TTL` | removed: see `AGENTAREA_SANDBOX_RECORD_TTL` under Removed |
+| `SANDBOX_EXECUTION_REQUEST_STREAM` | removed: see `AGENTAREA_SANDBOX_REQUEST_STREAM` under Removed |
 | `SANDBOX_EXECUTOR_URL` | `AGENTAREA_SANDBOX_EXECUTOR_URL` |
 | `SANDBOX_FILE_AUTH_SECRET` | `AGENTAREA_SANDBOX_FILE_SECRET` |
 | `SANDBOX_INSPECTION_AUTH_SECRET` | `AGENTAREA_SANDBOX_INSPECT_SECRET` |
@@ -269,8 +273,9 @@ keep the old behaviour.
 | `STORAGE_BUCKETS` | `AGENTAREA_S3_BUCKETS` |
 | `MCP_PYPI_URL` | `AGENTAREA_MCP_PYPI_URL` |
 | `MCP_NPM_REGISTRY_URL` | `AGENTAREA_MCP_NPM_REGISTRY` |
-| `SANDBOX_RUNNER_BATCH_SIZE` | `AGENTAREA_SANDBOX_BATCH_SIZE` |
-| `SANDBOX_RUNNER_CONSUMER_GROUP` | `AGENTAREA_SANDBOX_CONSUMER_GROUP` |
+| `SANDBOX_RUNNER_BATCH_SIZE` | removed: see `AGENTAREA_SANDBOX_BATCH_SIZE` under Removed |
+| `SANDBOX_RUNNER_CONSUMER_GROUP` | removed: see `AGENTAREA_SANDBOX_CONSUMER_GROUP` under Removed |
+| `AGENTAREA_SANDBOX_RUNNER_CONCURRENCY` | `AGENTAREA_SANDBOX_EXEC_CONCURRENCY` |
 | `SANDBOX_RUNTIME_MANIFEST_JSON` | `AGENTAREA_SANDBOX_MANIFEST_JSON` |
 | `SANDBOX_RUNTIME_MANIFEST_PATH` | `AGENTAREA_SANDBOX_MANIFEST_PATH` |
 | `SANDBOX_SHARED_EXECUTOR_ALLOW_WEAK_ISOLATION_FOR_DEVELOPMENT` | `AGENTAREA_SANDBOX_ALLOW_WEAK_ISOLATION` |
@@ -465,6 +470,7 @@ Read only by the Go test suites that need a real database or broker.
 |---|---|
 | `AGENTAREA_TEST_POSTGRES_URL` | `AGENTAREA_DB_TEST_URL` |
 | `AGENTAREA_TEST_REDIS_URL` | `AGENTAREA_REDIS_TEST_URL` |
+| `AGENTAREA_TEST_OPENFGA_URL` | `AGENTAREA_AUTHZ_TEST_URL` |
 
 ### Listen address
 

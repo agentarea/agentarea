@@ -182,6 +182,7 @@
           "command"
         ],
         "key": [
+          "{body:event.channel}:{body:event.ts}",
           "{body:event_id}",
           "{body:trigger_id}"
         ],
@@ -211,6 +212,150 @@
         "link_shared",
         "command"
       ],
+      "conversation": {
+        "echo": [
+          {
+            "value": "{body:event.app_id|event.bot_profile.app_id}",
+            "equals": "{body:api_app_id}"
+          },
+          {
+            "value": "{body:event.user}",
+            "equals": "{body:authorizations.0.user_id}"
+          },
+          {
+            "value": "{body:event.message.app_id|event.message.bot_profile.app_id}",
+            "equals": "{body:api_app_id}"
+          },
+          {
+            "value": "{body:event.message.user}",
+            "equals": "{body:authorizations.0.user_id}"
+          },
+          {
+            "value": "{body:event.previous_message.app_id|event.previous_message.bot_profile.app_id}",
+            "equals": "{body:api_app_id}"
+          },
+          {
+            "value": "{body:event.previous_message.user}",
+            "equals": "{body:authorizations.0.user_id}"
+          }
+        ],
+        "ignore": [
+          {
+            "value": "{body:event.subtype}",
+            "in": [
+              "channel_join",
+              "channel_leave",
+              "channel_topic",
+              "channel_purpose",
+              "channel_name",
+              "channel_archive",
+              "channel_unarchive",
+              "group_join",
+              "group_leave",
+              "group_topic",
+              "group_purpose",
+              "group_name",
+              "group_archive",
+              "group_unarchive",
+              "message_changed",
+              "message_deleted",
+              "message_replied",
+              "pinned_item",
+              "unpinned_item",
+              "bot_add",
+              "bot_remove",
+              "ekm_access_denied",
+              "reminder_add",
+              "channel_convert_to_private",
+              "channel_convert_to_public"
+            ]
+          }
+        ],
+        "opens": [
+          {
+            "value": "{body:event.type}",
+            "equals": "app_mention"
+          },
+          {
+            "value": "{body:event.channel_type}",
+            "equals": "im"
+          },
+          {
+            "value": "{body:event.text}",
+            "contains": "<@{body:authorizations.0.user_id}>"
+          },
+          {
+            "value": "{body:command}",
+            "present": true
+          }
+        ],
+        "bot": [
+          {
+            "value": "{body:event.bot_id}",
+            "present": true
+          }
+        ],
+        "bot_turns": 3
+      },
+      "admission": {
+        "identity": "slack",
+        "external_id": "{body:team_id}:{body:event.user|event.message.user|event.bot_id|event.message.bot_id|user_id}",
+        "chat": "{body:event.channel|event.item.channel|channel_id}",
+        "text": "{body:event.text|text}",
+        "private": "{body:event.channel_type}",
+        "private_value": "im",
+        "is_bot": "{body:event.bot_id|event.message.bot_id}",
+        "chats": "any",
+        "notice": {
+          "method": "POST",
+          "url": "https://slack.com/api/chat.postEphemeral",
+          "headers": {
+            "Authorization": "Bearer {credentials:bot_token}"
+          },
+          "json": {
+            "channel": "{chat}",
+            "user": "{body:event.user|event.message.user|user_id}",
+            "text": "{message}"
+          }
+        },
+        "bot": {
+          "request": {
+            "method": "POST",
+            "url": "https://slack.com/api/auth.test",
+            "headers": {
+              "Authorization": "Bearer {credentials:bot_token}"
+            }
+          },
+          "name": "{answer:user}"
+        },
+        "proof": {
+          "request": {
+            "method": "GET",
+            "url": "https://slack.com/api/conversations.replies?channel={body:event.channel}&ts={body:event.ts}&oldest={body:event.ts}&latest={body:event.ts}&inclusive=true&limit=1",
+            "headers": {
+              "Authorization": "Bearer {credentials:bot_token}"
+            }
+          },
+          "holds": [
+            {
+              "value": "{body:event.channel}",
+              "starts_with": "D"
+            },
+            {
+              "value": "{answer:messages.0.ts}",
+              "equals": "{body:event.ts}"
+            },
+            {
+              "value": "{answer:messages.0.user}",
+              "equals": "{body:event.user}"
+            },
+            {
+              "value": "{answer:messages.0.text}",
+              "equals": "{body:event.text}"
+            }
+          ]
+        }
+      },
       "reply": {
         "sender": "http",
         "target": {
@@ -240,7 +385,27 @@
           "not_in_channel",
           "account_inactive",
           "is_archived"
-        ]
+        ],
+        "live": {
+          "id": "{answer:ts}",
+          "edit": {
+            "method": "POST",
+            "url": "https://slack.com/api/chat.update",
+            "headers": {
+              "Authorization": "Bearer {credentials.bot_token}"
+            },
+            "json": {
+              "channel": "{target:channel}",
+              "ts": "{live:id}",
+              "text": "{message}"
+            }
+          },
+          "gone": [
+            "message_not_found",
+            "cant_update_message",
+            "edit_window_closed"
+          ]
+        }
       }
     },
     {
@@ -333,7 +498,25 @@
         "chat": "{body:message.chat.id|edited_message.chat.id|channel_post.chat.id|edited_channel_post.chat.id|callback_query.message.chat.id|my_chat_member.chat.id|chat_member.chat.id|chat_join_request.chat.id}",
         "text": "{body:message.text|edited_message.text|message.caption}",
         "private": "{body:message.chat.type|edited_message.chat.type|callback_query.message.chat.type}",
-        "is_bot": "{body:message.from.is_bot|edited_message.from.is_bot|callback_query.from.is_bot}"
+        "is_bot": "{body:message.from.is_bot|edited_message.from.is_bot|callback_query.from.is_bot}",
+        "notice": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot{credentials:bot_token}/sendMessage",
+          "json": {
+            "chat_id": "{chat}",
+            "text": "{message}",
+            "link_preview_options": {
+              "is_disabled": true
+            }
+          }
+        },
+        "bot": {
+          "request": {
+            "method": "GET",
+            "url": "https://api.telegram.org/bot{credentials:bot_token}/getMe"
+          },
+          "name": "{answer:result.username}"
+        }
       },
       "reply": {
         "sender": "telegram_live",
@@ -487,7 +670,23 @@
           "Unknown Channel",
           "Missing Access",
           "401: Unauthorized"
-        ]
+        ],
+        "live": {
+          "id": "{answer:id}",
+          "edit": {
+            "method": "PATCH",
+            "url": "https://discord.com/api/v10/channels/{target:channel_id}/messages/{live:id}",
+            "headers": {
+              "Authorization": "Bot {credentials.bot_token}"
+            },
+            "json": {
+              "content": "{message}"
+            }
+          },
+          "gone": [
+            "Unknown Message"
+          ]
+        }
       }
     },
     {
@@ -973,6 +1172,70 @@
         "causation_id": "{body:data.id}"
       },
       "events": []
+    },
+    {
+      "slug": "mcp_tool",
+      "name": "MCP tool",
+      "description": "Calls a read-only tool of a connected MCP server on an interval; each item of its answer not seen before is an event",
+      "icon": "webhook",
+      "delivery": "poll",
+      "config": [
+        {
+          "key": "mcp_instance_id",
+          "label": "MCP Server",
+          "placeholder": "A connected MCP server",
+          "required": true,
+          "issued": false
+        },
+        {
+          "key": "tool",
+          "label": "Tool",
+          "placeholder": "A read-only tool the server lists",
+          "required": true,
+          "issued": false
+        },
+        {
+          "key": "arguments",
+          "label": "Arguments",
+          "placeholder": "JSON object, by the tool's input schema",
+          "required": false,
+          "issued": false
+        },
+        {
+          "key": "items",
+          "label": "Items",
+          "placeholder": "Path of the list in the answer, e.g. results",
+          "required": false,
+          "issued": false
+        },
+        {
+          "key": "id",
+          "label": "Item ID",
+          "placeholder": "Field that identifies an item (id)",
+          "required": false,
+          "issued": false
+        },
+        {
+          "key": "id_order",
+          "label": "Item ID order",
+          "placeholder": "increasing when a newer item always has a larger integer id (message ids); empty compares with the last answer",
+          "required": false,
+          "issued": false
+        }
+      ],
+      "poll": {
+        "transport": "mcp_tool",
+        "interval": "300s"
+      },
+      "event": {
+        "kind": "item",
+        "key": "{body:key}",
+        "occurred_at": "{body:item.date|item.published|item.created_at}",
+        "summary": "{body:item.text|item.title}"
+      },
+      "events": [
+        "item"
+      ]
     },
     {
       "slug": "platform",

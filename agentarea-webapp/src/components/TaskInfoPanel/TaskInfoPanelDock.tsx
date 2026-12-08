@@ -56,8 +56,8 @@ export default function TaskInfoPanelDock({
     // Initial check
     handleResize();
 
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, [widthPx]);
 
   const panelTransformClosed = useMemo(() => {
@@ -110,7 +110,9 @@ export default function TaskInfoPanelDock({
           isMobile
             ? "transition-transform duration-200 ease-out"
             : "transition-[width] duration-200 ease-out",
-          isMobile ? "fixed inset-y-0 right-0 z-40 w-[95%] max-w-[360px]" : "hidden md:block",
+          isMobile
+            ? "fixed inset-y-0 right-0 z-40 w-[95%] max-w-[360px]"
+            : "hidden md:block",
           className
         )}
         style={

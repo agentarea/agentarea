@@ -233,7 +233,7 @@ func (r *agentRun) traditionalIteration(ctx workflow.Context) error {
 	}
 	r.a2uiQueue = nil
 	for _, q := range r.messageQueue {
-		r.messages = append(r.messages, Message{Role: "user", Content: q.Content})
+		r.messages = append(r.messages, q.message())
 	}
 	r.messageQueue = nil
 	reply, err := r.callLLM(ctx)
@@ -317,7 +317,7 @@ func (r *agentRun) compact(ctx workflow.Context, force bool) (bool, error) {
 		Model: r.cfg.Model, Policy: r.cfg.Policy, Counters: r.counters(),
 	}
 	var res CompactMessagesResult
-	if err := r.modelActivity(ctx, api.ActivityCompactMessages, req, &res); err != nil {
+	if err := r.modelThroughUsageLimit(ctx, api.ActivityCompactMessages, req, &res); err != nil {
 		return false, err
 	}
 	if res.OriginalMessageCount == 0 {
@@ -405,7 +405,7 @@ func (r *agentRun) callLLM(ctx workflow.Context) (llmReply, error) {
 		ReasoningEffort: effort, ReasoningMaxTokens: maxTokens, StreamText: true, Policy: r.cfg.Policy, Counters: r.counters(),
 	}
 	var res LLMCallResult
-	if err := r.modelActivity(ctx, api.ActivityCallLLM, req, &res); err != nil {
+	if err := r.modelThroughUsageLimit(ctx, api.ActivityCallLLM, req, &res); err != nil {
 		return llmReply{}, r.reportLLMFailure(ctx, err)
 	}
 	if res.Currency != "" {
@@ -529,8 +529,8 @@ func (r *agentRun) processResponse(ctx workflow.Context, reply llmReply) error {
 		}
 	}
 	if strings.TrimSpace(content) == "" && len(reply.toolCalls) == 0 && reply.thinking != "" {
-		r.messages = append(r.messages, Message{Role: "user", Content: "Your previous reply contained only reasoning, with no answer " +
-			"and no tool call. Reply with your answer or call a tool."})
+		r.messages = append(r.messages, platformNudge("Your previous reply contained only reasoning, with no answer " +
+			"and no tool call. Reply with your answer or call a tool."))
 	}
 	if strings.TrimSpace(content) != "" || len(reply.toolCalls) > 0 {
 		r.messages = append(r.messages, Message{Role: reply.role, Content: content, ToolCalls: reply.toolCalls, Meta: reply.model})
@@ -547,8 +547,8 @@ func (r *agentRun) processResponse(ctx workflow.Context, reply llmReply) error {
 		return r.executeToolCalls(ctx, reply.toolCalls)
 	case strings.TrimSpace(content) != "" && reply.finishReason == "length":
 		r.truncatedReply += content
-		r.messages = append(r.messages, Message{Role: "user", Content: "Your reply was cut off at the output limit. Continue exactly where " +
-			"it stopped, without repeating anything already written."})
+		r.messages = append(r.messages, platformNudge("Your reply was cut off at the output limit. Continue exactly where " +
+			"it stopped, without repeating anything already written."))
 	case strings.TrimSpace(content) != "":
 		args := domain.PyDumps(domain.Ordered{{Key: "result", Value: strings.TrimSpace(r.truncatedReply + content)}, {Key: "artifacts", Value: []any{}}})
 		call := ToolCall{ID: r.ids.uuid(), Name: domain.ToolCompletion, Arguments: args}
@@ -623,7 +623,7 @@ func (r *agentRun) unfinishedReply(finishReason string, reasoned bool) error {
 			r.emptyReplies), ErrUnfinishedReply)
 	}
 	if !reasoned {
-		r.messages = append(r.messages, Message{Role: "user", Content: "Your previous reply was empty. Reply with your answer or call a tool."})
+		r.messages = append(r.messages, platformNudge("Your previous reply was empty. Reply with your answer or call a tool."))
 	}
 	return nil
 }

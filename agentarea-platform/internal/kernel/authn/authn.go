@@ -153,6 +153,11 @@ type Principal struct {
 	AccessibleWorkspaces []string
 	// AdminWorkspaces is nil until resolved; nil denies rather than allows.
 	AdminWorkspaces []string
+	// FolderWorkspaces are the workspaces the principal belongs to without
+	// reading the workspace's root project: it reaches the folders granted to
+	// it, and only routes that check per object admit it there. Never part of
+	// AccessibleWorkspaces; nil until resolved.
+	FolderWorkspaces []string
 }
 
 // GraphSubject is the subject's graph reference, the user's when none is set.
@@ -183,11 +188,35 @@ func (p Principal) Enter(ws scope.Workspace) (Caller, error) {
 	return Caller{Principal: p, Workspace: ws}, nil
 }
 
-// Caller is a principal acting in one workspace (UserContext).
+// EnterPerObject returns the Caller acting in ws on a route that checks every
+// object it reads: ws may also be one the principal reaches by folders only.
+func (p Principal) EnterPerObject(ws scope.Workspace) (Caller, error) {
+	if !ws.IsZero() && p.UserID != "" && slices.Contains(p.FolderWorkspaces, ws.ID()) && !slices.Contains(p.AccessibleWorkspaces, ws.ID()) {
+		p.AccessibleWorkspaces = slices.Clone(p.AccessibleWorkspaces)
+		p.AdminWorkspaces = slices.Clone(p.AdminWorkspaces)
+		p.FolderWorkspaces = slices.Clone(p.FolderWorkspaces)
+		return Caller{Principal: p, Workspace: ws}, nil
+	}
+	return p.Enter(ws)
+}
+
+// ReachesByFolders reports whether the principal belongs to ws without
+// reading its root project.
+func (p Principal) ReachesByFolders(ws scope.Workspace) bool {
+	return !ws.IsZero() && slices.Contains(p.FolderWorkspaces, ws.ID()) && !slices.Contains(p.AccessibleWorkspaces, ws.ID())
+}
+
+// Caller is a principal acting in one workspace (UserContext). ReadsRoot is
+// true for every caller admitted through AccessibleWorkspaces: it reads the
+// workspace's root project, so every folder under it. A caller admitted by
+// folders only has it false and reaches objects one by one.
 type Caller struct {
 	Principal
 	Workspace scope.Workspace
 }
+
+// ReadsRoot reports whether the caller reads the workspace's root project.
+func (c Caller) ReadsRoot() bool { return !c.ReachesByFolders(c.Workspace) }
 
 // ErrNoPrincipal refuses a principal or caller that names nobody.
 var ErrNoPrincipal = errors.New("user_id is required; refusing to act without a principal")
@@ -221,6 +250,8 @@ type Error struct {
 	Status          int
 	Detail          string
 	WWWAuthenticate string
+	// Code is the problem code when it is not the generic http_error.
+	Code string
 }
 
 func (e *Error) Error() string { return e.Detail }
@@ -243,7 +274,12 @@ const (
 	DetailNotAMember         = "User is not a member of the requested workspace"
 	DetailMalformedWorkspace = "Malformed workspace reference in the path"
 	DetailInsufficientScope  = "This OAuth token was not granted access to this API"
+	DetailWorkspaceScope     = "Your access to this workspace is limited to the folders shared with you"
 )
+
+// CodeWorkspaceScope is the problem code of a person with folder access
+// calling a route that does not check per object.
+const CodeWorkspaceScope = "workspace_scope"
 
 // Challenge is the WWW-Authenticate value of every 401 (RFC 9728), with the
 // API's public URL (AGENTAREA_API_URL).
@@ -406,6 +442,9 @@ type Route struct {
 	// (admits_turn_token); TaskID is its task_id path parameter.
 	AdmitsTurnToken bool
 	TaskID          string
+	// PerObject marks a route that checks access to each object it reads, so
+	// a person who reaches the workspace by folders only may call it.
+	PerObject bool
 }
 
 // Gate authenticates and admits callers (auth/dependencies.py). Every method
@@ -432,6 +471,9 @@ type Gate interface {
 	// EnterWorkspace is p acting in the workspace reference names by slug or
 	// id, for the MCP surfaces (enter_workspace).
 	EnterWorkspace(ctx context.Context, p Principal, reference string) (Caller, error)
+	// EnterWorkspacePerObject is EnterWorkspace for a door that checks every
+	// object it serves: it also admits a workspace p reaches by folders only.
+	EnterWorkspacePerObject(ctx context.Context, p Principal, reference string) (Caller, error)
 }
 
 // TurnClaims is what a turn's token says: who acts, through which client, on

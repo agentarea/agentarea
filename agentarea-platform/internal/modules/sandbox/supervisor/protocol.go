@@ -159,7 +159,7 @@ func RunArgs(
 	if timeoutSeconds <= 0 || maxFileBytes <= 0 || len(command) == 0 || command[0] == "" {
 		return nil, fmt.Errorf("execution supervisor requires a command, timeout, and file-size limit")
 	}
-	args := make([]string, 0, 14+len(command))
+	args := make([]string, 0, 14)
 	args = append(args,
 		"run",
 		"--protocol", strconv.Itoa(attestation.ProtocolVersion),

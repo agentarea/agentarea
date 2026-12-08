@@ -12,6 +12,7 @@ import {
   shouldRenderConversationFallback,
   transcriptShowsTerminalMessage,
   withoutRunInput,
+  workDuration,
 } from "./activityView";
 
 const llm = (id: string, content: string): Part => ({
@@ -454,5 +455,28 @@ describe("withoutRunInput", () => {
         segment.kind === "work" ? segment.run.id : segment.part.partId
       )
     ).toEqual(["e:1", "follow-up"]);
+  });
+});
+
+describe("workDuration", () => {
+  const at = (timestamp?: string): Part => ({
+    partId: timestamp ?? "none",
+    kind: "tool",
+    eventType: "tool.result",
+    data: timestamp ? { timestamp } : {},
+  });
+
+  it("spans the first to the last part that says when it happened", () => {
+    expect(
+      workDuration([
+        at("2026-12-08T10:00:05Z"),
+        at(),
+        at("2026-12-08T10:02:34Z"),
+      ])
+    ).toBe(149_000);
+  });
+
+  it("is unknown with fewer than two times", () => {
+    expect(workDuration([at("2026-12-08T10:00:05Z"), at()])).toBeNull();
   });
 });

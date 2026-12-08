@@ -159,6 +159,17 @@ export function InvitationsTable({
       render: (_, inv) => (inv ? <RecipientCell invitation={inv} /> : null),
     },
     {
+      header: t("scopeColumn"),
+      accessor: "scope",
+      headerClassName: "w-[150px] max-md:hidden",
+      cellClassName:
+        "max-md:hidden whitespace-nowrap text-xs text-muted-foreground",
+      render: (_, inv) =>
+        inv?.whole_workspace === false
+          ? t("scopeFolders", { count: inv.grants?.length ?? 0 })
+          : t("scopeWhole"),
+    },
+    {
       header: t("status"),
       accessor: "status",
       headerClassName: "w-[170px]",

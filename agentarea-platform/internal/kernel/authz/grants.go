@@ -184,6 +184,15 @@ func GrantWorkspaceMembership(ctx context.Context, w Writer, workspaceID, userID
 	return nil
 }
 
+// GrantWorkspaceMember writes membership alone: the person belongs to the
+// workspace and reaches only the folders they are given.
+func GrantWorkspaceMember(ctx context.Context, w Writer, workspaceID, userID string) error {
+	if err := w.Write(ctx, []Tuple{WorkspaceMembership(workspaceID, userID)}, nil); err != nil && !isExistingTupleError(err) {
+		return err
+	}
+	return nil
+}
+
 // RevokeWorkspaceMembership deletes what GrantWorkspaceMembership wrote.
 func RevokeWorkspaceMembership(ctx context.Context, w Writer, workspaceID, userID string) error {
 	for _, t := range []Tuple{WorkspaceMembership(workspaceID, userID), WorkspaceBaselineRole(workspaceID, userID)} {

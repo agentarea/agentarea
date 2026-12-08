@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import FormError from "@/components/FormError";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -9,10 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import FormError from "@/components/FormError";
 import { StatusIndicator } from "@/components/ui/status-indicator";
-import { Button } from "@/components/ui/button";
-import { getMCPServerInstance, deleteMCPServerInstance } from "@/lib/api";
+import { deleteMCPServerInstance, getMCPServerInstance } from "@/lib/api";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 
 const POLL_INTERVAL_MS = 2000;
@@ -33,7 +33,9 @@ export function VerifyingModal({
   onDelete,
   onEditRetry,
 }: VerifyingModalProps) {
-  const [phase, setPhase] = useState<"verifying" | "timeout" | "failed">("verifying");
+  const [phase, setPhase] = useState<"verifying" | "timeout" | "failed">(
+    "verifying"
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -57,10 +59,13 @@ export function VerifyingModal({
         const { data } = await getMCPServerInstance(instanceId);
         if (!data || cancelled) return;
 
-        const verification = data.verification as {
-          status: string;
-          error?: { message: string; code?: string | null } | null;
-        } | null | undefined;
+        const verification = data.verification as
+          | {
+              status: string;
+              error?: { message: string; code?: string | null } | null;
+            }
+          | null
+          | undefined;
 
         if (verification?.status === "succeeded") {
           if (timerRef.current !== null) clearInterval(timerRef.current);
@@ -106,7 +111,10 @@ export function VerifyingModal({
 
   return (
     <Dialog open>
-      <DialogContent className="max-w-md" onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent
+        className="max-w-md"
+        onInteractOutside={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>
             {phase === "verifying" && `Verifying ${instanceName}`}
@@ -115,14 +123,19 @@ export function VerifyingModal({
           </DialogTitle>
           <DialogDescription>
             {phase === "verifying" && "This can take up to 90s on first pull."}
-            {phase === "timeout" && "Taking longer than expected. You can close this and check back later."}
-            {phase === "failed" && "The server could not be reached or configured."}
+            {phase === "timeout" &&
+              "Taking longer than expected. You can close this and check back later."}
+            {phase === "failed" &&
+              "The server could not be reached or configured."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           {phase === "verifying" && (
-            <div aria-live="polite" className="flex items-center gap-3 text-sm text-muted-foreground">
+            <div
+              aria-live="polite"
+              className="flex items-center gap-3 text-sm text-muted-foreground"
+            >
               <StatusIndicator kind="running" size="sm">
                 Connecting to {instanceName}…
               </StatusIndicator>
@@ -130,7 +143,10 @@ export function VerifyingModal({
           )}
 
           {phase === "timeout" && (
-            <div aria-live="polite" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-amber-900/50 dark:bg-amber-950/30">
+            <div
+              aria-live="polite"
+              className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm"
+            >
               <StatusIndicator kind="attention" size="sm">
                 Verification is still running in the background.
               </StatusIndicator>
@@ -138,12 +154,17 @@ export function VerifyingModal({
           )}
 
           {phase === "failed" && (
-            <div role="alert" className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+            <div
+              role="alert"
+              className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2"
+            >
               <StatusIndicator kind="failed" size="sm" iconClassName="h-4 w-4">
                 {errorMessage}
               </StatusIndicator>
               {errorCode && (
-                <p className="font-mono text-xs text-destructive/60">Code: {errorCode}</p>
+                <p className="font-mono text-xs text-destructive/60">
+                  Code: {errorCode}
+                </p>
               )}
             </div>
           )}

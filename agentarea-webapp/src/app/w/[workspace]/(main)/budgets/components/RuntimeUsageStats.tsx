@@ -27,7 +27,6 @@ export function RuntimeUsageStats({ usage }: { usage: RuntimeUsage }) {
           period={t("monthToDate")}
           value={num.format(Number(usage.cpu_core_hours))}
           unit={t("cpuUnit")}
-          sub={t("computeSub")}
         />
         <Stat
           icon={<MemoryStick />}
@@ -35,7 +34,6 @@ export function RuntimeUsageStats({ usage }: { usage: RuntimeUsage }) {
           period={t("monthToDate")}
           value={num.format(Number(usage.memory_gib_hours))}
           unit={t("memoryUnit")}
-          sub={t("memorySub")}
         />
         <Stat
           icon={<HardDrive />}
@@ -43,7 +41,6 @@ export function RuntimeUsageStats({ usage }: { usage: RuntimeUsage }) {
           period={t("now")}
           value={num.format(stored.value)}
           unit={stored.unit}
-          sub={t("storageSub")}
         />
       </StatStrip>
     </div>
