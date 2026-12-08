@@ -58,6 +58,10 @@ type fakeRun struct {
 	resolveErr error
 	// noTurnMark is a record activity from before follow-up turns were marked.
 	noTurnMark bool
+	// resume is what continuing a subtask answers; the zero value is a subtask one turn in.
+	resume *RunResume
+	// spends is what the ledger answers for a delegated task's spend, one per read; 0.02 after.
+	spends []string
 }
 
 func newFakeRun() *fakeRun {
@@ -208,9 +212,13 @@ func (f *fakeRun) createDelegation(_ context.Context, req CreateDelegationTaskRe
 func (f *fakeRun) continueDelegation(_ context.Context, req ContinueDelegationTaskRequest) (ContinueDelegationTaskResult, error) {
 	f.mu.Lock()
 	f.continued = append(f.continued, req)
+	resume := RunResume{Snapshot: ResumeSnapshot{NextSeq: 4, CurrentIteration: 1}}
+	if f.resume != nil {
+		resume = *f.resume
+	}
 	f.mu.Unlock()
-	return ContinueDelegationTaskResult{Created: CreateDelegationTaskResult{Status: "created", TaskID: req.ChildTaskID, Policy: testPolicy()},
-		Resume: RunResume{Snapshot: ResumeSnapshot{NextSeq: 4, CurrentIteration: 1}}}, nil
+	return ContinueDelegationTaskResult{Created: CreateDelegationTaskResult{Status: "created", TaskID: req.ChildTaskID, Policy: testPolicy(), RunnerClientID: f.client},
+		Resume: resume}, nil
 }
 
 func (f *fakeRun) handOver(_ context.Context, req HandOverFilesRequest) (HandOverFilesResult, error) {
@@ -240,7 +248,14 @@ func (f *fakeRun) deliverFiles(_ context.Context, req DeliverFilesRequest) (Deli
 }
 
 func (f *fakeRun) delegatedSpend(_ context.Context, _ DelegatedSpendRequest) (DelegatedSpendResult, error) {
-	return DelegatedSpendResult{Spent: money.MustParse("0.02")}, nil
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.spends) == 0 {
+		return DelegatedSpendResult{Spent: money.MustParse("0.02")}, nil
+	}
+	s := f.spends[0]
+	f.spends = f.spends[1:]
+	return DelegatedSpendResult{Spent: money.MustParse(s)}, nil
 }
 
 func (f *fakeRun) updateSnapshot(_ context.Context, _ UpdateGovernanceSnapshotRequest) error {

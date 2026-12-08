@@ -104,7 +104,7 @@ func (r *agentRun) updateBudget(ctx workflow.Context, payload map[string]any) er
 	if p.Budget == nil || p.Budget.Sign() <= 0 {
 		return errors.New("budget_usd: Input should be greater than 0")
 	}
-	if p.Budget.Cmp(r.cost) < 0 {
+	if p.Budget.Cmp(r.spent()) < 0 {
 		return errors.New("budget_usd cannot be lower than accumulated cost")
 	}
 	if r.cfg.Policy.Budget == nil || r.cfg.Policy.Budget.RunBudget == nil {

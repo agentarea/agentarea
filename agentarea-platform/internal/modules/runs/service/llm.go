@@ -166,6 +166,7 @@ func (s *Service) CallLLM(ctx context.Context, p Principal, in LLMCall) (LLMResu
 	out, err := s.callLLM(ctx, p, in)
 	if err != nil {
 		s.d.Log.ErrorContext(ctx, "LLM call failed", "task_id", in.TaskID, "error", err)
+		reportPlatformRefusal(ctx, s.d.Log, p, in.Model, in.TaskID, err)
 		return LLMResult{}, modelCallFailure("LLM call failed: ", err)
 	}
 	return out, nil
@@ -272,6 +273,7 @@ func (s *Service) CompactMessages(ctx context.Context, p Principal, in Compactio
 	out, err := s.compact(ctx, p, in)
 	if err != nil {
 		s.d.Log.ErrorContext(ctx, "message compaction failed", "task_id", in.TaskID, "error", err)
+		reportPlatformRefusal(ctx, s.d.Log, p, in.Model, in.TaskID, err)
 		return Compacted{}, modelCallFailure("Message compaction failed: ", err)
 	}
 	return out, nil

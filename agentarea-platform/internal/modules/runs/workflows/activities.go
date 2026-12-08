@@ -252,7 +252,7 @@ func statusUpdate(s *TaskStatus) *domain.StatusUpdate {
 	}
 	u := &domain.StatusUpdate{
 		Status: s.Status, Response: s.Response, Artifacts: s.Artifacts, ValidationState: s.ValidationState,
-		ErrorMessage: s.ErrorMessage, FailureReason: s.FailureReason, TotalCost: cost(s.TotalCost),
+		ErrorMessage: s.ErrorMessage, FailureReason: s.FailureReason, Fault: s.Fault, TotalCost: cost(s.TotalCost),
 		OwnCost: cost(s.OwnCost), TokensUsed: s.TokensUsed, RunStartedAt: s.RunStartedAt,
 	}
 	if s.Resume != nil {

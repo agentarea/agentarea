@@ -41,7 +41,9 @@ type ResolvedModel struct {
 	// APIKeySecret names the credential, never its value.
 	APIKeySecret string `json:"api_key_secret"`
 	// ManagedBy is "platform" when the deployment's credentials pay, else empty.
-	ManagedBy              string          `json:"managed_by"`
+	ManagedBy string `json:"managed_by"`
+	// ProviderConfigID is the provider configuration the model calls through.
+	ProviderConfigID       string          `json:"provider_config_id,omitempty"`
 	EndpointURL            string          `json:"endpoint_url"`
 	ContextWindow          int             `json:"context_window"`
 	MaxOutputTokens        *int            `json:"max_output_tokens"`

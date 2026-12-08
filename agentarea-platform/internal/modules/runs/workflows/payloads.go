@@ -305,17 +305,19 @@ type ResumeSnapshot struct {
 
 // TaskStatus is the task row's status and result as a record call stores them.
 type TaskStatus struct {
-	Status          string          `json:"status"`
-	Response        string          `json:"response"`
-	Artifacts       []string        `json:"artifacts"`
-	ValidationState string          `json:"validation_state"`
-	ErrorMessage    string          `json:"error_message"`
-	FailureReason   string          `json:"failure_reason"`
-	TotalCost       *money.Decimal  `json:"total_cost"`
-	OwnCost         *money.Decimal  `json:"own_cost"`
-	TokensUsed      *int64          `json:"tokens_used"`
-	Resume          *ResumeSnapshot `json:"resume"`
-	RunStartedAt    *time.Time      `json:"run_started_at"`
+	Status          string   `json:"status"`
+	Response        string   `json:"response"`
+	Artifacts       []string `json:"artifacts"`
+	ValidationState string   `json:"validation_state"`
+	ErrorMessage    string   `json:"error_message"`
+	FailureReason   string   `json:"failure_reason"`
+	// Fault is whose failure a failed task is: platform, workspace or agent.
+	Fault        string          `json:"fault,omitempty"`
+	TotalCost    *money.Decimal  `json:"total_cost"`
+	OwnCost      *money.Decimal  `json:"own_cost"`
+	TokensUsed   *int64          `json:"tokens_used"`
+	Resume       *ResumeSnapshot `json:"resume"`
+	RunStartedAt *time.Time      `json:"run_started_at"`
 }
 
 // RecordRequest is what a run records at once: rows, status, and the spend

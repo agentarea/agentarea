@@ -149,7 +149,7 @@ func TestOutcomeKeepsResultOrderAndMergesMetadata(t *testing.T) {
 	if status != "completed" || completed == nil {
 		t.Fatalf("status %s completed_at %v", status, completed)
 	}
-	if meta != `{"a": 1, "failure_reason": null, "agent_config_hash": "v2:x"}` {
+	if meta != `{"a": 1, "fault": null, "failure_reason": null, "agent_config_hash": "v2:x"}` {
 		t.Fatalf("metadata %s", meta)
 	}
 }

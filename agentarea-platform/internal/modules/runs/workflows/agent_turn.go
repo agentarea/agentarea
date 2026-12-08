@@ -544,7 +544,11 @@ func (r *agentRun) processResponse(ctx workflow.Context, reply llmReply) error {
 	r.emptyReplies = 0
 	switch {
 	case len(reply.toolCalls) > 0:
-		return r.executeToolCalls(ctx, reply.toolCalls)
+		r.turnResults = map[string]string{}
+		if err := r.executeToolCalls(ctx, reply.toolCalls); err != nil {
+			return err
+		}
+		return r.watchForLoop(ctx, reply.toolCalls)
 	case strings.TrimSpace(content) != "" && reply.finishReason == "length":
 		r.truncatedReply += content
 		r.messages = append(r.messages, platformNudge("Your reply was cut off at the output limit. Continue exactly where " +

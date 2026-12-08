@@ -70,8 +70,11 @@ type AgentRunResult struct {
 	ReasoningIterations int           `json:"reasoning_iterations_used"`
 	TotalToolCalls      int           `json:"total_tool_calls"`
 	TotalCost           money.Decimal `json:"total_cost"`
-	FailureReason       string        `json:"failure_reason"`
-	ErrorMessage        string        `json:"error_message"`
+	// AssignmentCost is what the run's current assignment cost: a continued subtask's
+	// TotalCost holds its earlier assignments too.
+	AssignmentCost *money.Decimal `json:"assignment_cost,omitempty"`
+	FailureReason  string         `json:"failure_reason"`
+	ErrorMessage   string         `json:"error_message"`
 }
 
 // Goal is the run's task (AgentGoal).
@@ -175,6 +178,8 @@ type ContinuedState struct {
 	RecordedTurnCalls    []ToolCall                     `json:"recorded_turn_calls"`
 	RecordedTurnAnswered []string                       `json:"recorded_turn_answered"`
 	ModelOverride        string                         `json:"model_override,omitempty"`
+	Assignment           *Assignment                    `json:"assignment,omitempty"`
+	Loop                 Loop                           `json:"loop,omitzero"`
 }
 
 // Execution statuses of the run.

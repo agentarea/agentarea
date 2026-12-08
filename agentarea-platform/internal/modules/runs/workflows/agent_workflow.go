@@ -331,6 +331,9 @@ func (r *agentRun) finalize(ctx workflow.Context) (AgentRunResult, error) {
 		if settling {
 			data["execution_status"] = "settling"
 		}
+		if eventType == domain.EventTaskFailed {
+			data["fault"] = nullable(faultOfReason(r.failureReason))
+		}
 		r.emit(ctx, eventType, data)
 		if err := r.publish(ctx); err != nil {
 			return AgentRunResult{}, err
@@ -362,7 +365,7 @@ func (r *agentRun) finalize(ctx workflow.Context) (AgentRunResult, error) {
 		st.ErrorMessage = r.blockedReason
 	}
 	if !r.success {
-		st.FailureReason = r.failureReason
+		st.FailureReason, st.Fault = r.failureReason, faultOfReason(r.failureReason)
 	}
 	if err := r.persistStatus(ctx, st); err != nil {
 		return AgentRunResult{}, err
@@ -381,6 +384,7 @@ func (r *agentRun) finalize(ctx workflow.Context) (AgentRunResult, error) {
 		TaskID: r.taskID, AgentID: r.principal.AgentID, Success: r.success, Status: r.status,
 		ValidationState: r.validationState, FinalResponse: r.finalResponse, FailureReason: r.failureReason,
 		ErrorMessage: r.errorMessage, TotalCost: r.cost, ReasoningIterations: r.iteration, TotalToolCalls: r.toolCallsUsed,
+		AssignmentCost: ptr(r.spent()),
 	}, nil
 }
 
@@ -396,7 +400,7 @@ func (r *agentRun) handleWorkflowError(ctx workflow.Context, cause error) {
 		"error": userFacingError(cause), "error_type": userFacingErrorType(cause),
 		"failure_reason": nullable(failureCause(cause)), "error_detail": errorDetail(cause),
 		"iterations_completed": r.iteration, "total_cost": r.cost.String(), "tokens_used": r.tokensUsed,
-		"status": r.status, "blocked_reason": nullable(r.blockedReason),
+		"status": r.status, "blocked_reason": nullable(r.blockedReason), "fault": r.faultOfError(cause),
 	}
 	if blocked {
 		data["blocked"] = true
@@ -423,6 +427,7 @@ func (r *agentRun) handleWorkflowError(ctx workflow.Context, cause error) {
 	st := TaskStatus{
 		Status: status, ErrorMessage: firstNonEmpty(r.blockedReason, extractErrorDetails(cause)),
 		FailureReason: firstNonEmpty(failureCause(cause), r.failureReason), TokensUsed: ptr(r.tokensUsed), Resume: resume,
+		Fault: r.faultOfError(cause),
 	}
 	if r.configuredBudget() {
 		st.TotalCost, st.OwnCost = ptr(r.cost), ptr(r.ownCost())

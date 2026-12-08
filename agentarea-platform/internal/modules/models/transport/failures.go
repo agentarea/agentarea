@@ -237,7 +237,11 @@ func CallFailure(err error) error {
 	}
 	if f, ok := Classify(err); ok {
 		detail := f.Detail()
-		if h, isHTTP := errors.AsType[*ProviderHTTPError](err); isHTTP && f.Cause == "usage_limit" {
+		h, isHTTP := errors.AsType[*ProviderHTTPError](err)
+		if isHTTP {
+			detail["llm_failure"].(map[string]any)["status"] = h.StatusCode
+		}
+		if isHTTP && f.Cause == "usage_limit" {
 			limit := detail["llm_failure"].(map[string]any)
 			limit["resets_at"] = h.ResetsAt
 			limit["message"] = "The model provider account's usage limit is reached until " + time.Unix(h.ResetsAt, 0).UTC().Format("2006-01-02 15:04") + " UTC."

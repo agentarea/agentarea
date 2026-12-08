@@ -59,6 +59,7 @@ type StatusUpdate struct {
 	ValidationState string
 	ErrorMessage    string
 	FailureReason   string
+	Fault           string
 	TotalCost       *string
 	OwnCost         *string
 	TokensUsed      *int64
@@ -118,6 +119,11 @@ func OutcomeOf(u StatusUpdate) Outcome {
 		patch["failure_reason"] = u.FailureReason
 	} else if errorClearing(u.Status) {
 		patch["failure_reason"] = nil
+	}
+	if u.Fault != "" {
+		patch["fault"] = u.Fault
+	} else if errorClearing(u.Status) {
+		patch["fault"] = nil
 	}
 	o := Outcome{Status: u.Status, Result: result}
 	if len(patch) > 0 {
