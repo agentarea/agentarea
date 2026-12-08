@@ -1690,9 +1690,6 @@
       "sendFailed": "Couldn't send the message",
       "actionRejected": "The task did not accept the action",
       "pauseFailed": "Couldn't pause the task",
-      "resumeFailed": "Couldn't resume the task",
-      "stopFailed": "Couldn't stop the task",
-      "retryFailed": "Couldn't retry the task",
       "scheduleFailed": "Could not schedule the task",
       "errorLoadingConversation": "Error Loading Conversation"
     },
@@ -1702,7 +1699,6 @@
       "workStopped": "Work stopped",
       "workFailed": "Work failed",
       "paused": "Paused",
-      "actions": "{count, plural, one {# action} other {# actions}}",
       "failed": "{count} failed",
       "toolGroup": {
         "read": "read {count, plural, one {# file} other {# files}}",
@@ -1717,7 +1713,13 @@
         "skill": "used {count, plural, one {# skill} other {# skills}}",
         "delegated": "delegated to {count, plural, one {# agent} other {# agents}}",
         "other": "ran {count, plural, one {# tool} other {# tools}}"
-      }
+      },
+      "workedFor": "Worked for {duration}",
+      "failedAfter": "Failed after {duration}",
+      "stoppedAfter": "Stopped after {duration}",
+      "minutesSeconds": "{minutes}m {seconds}s",
+      "seconds": "{seconds}s",
+      "hoursMinutes": "{hours}h {minutes}m"
     },
     "continuation": {
       "title": {
@@ -1758,7 +1760,9 @@
       "agentFallback": "agent",
       "compacted": "Context compacted: {count, plural, one {# earlier message was} other {# earlier messages were}} summarized",
       "messageStoredSeparately": "The message is stored separately and is not shown here.",
-      "publishedFiles": "{count, plural, one {Published # file} other {Published # files}}"
+      "publishedFiles": "{count, plural, one {Published # file} other {Published # files}}",
+      "streamEvent": "Event from stream {stream}",
+      "streamEventUnnamed": "Event from a stream"
     },
     "runnerOffline": "{name} is offline: the task waits up to 10 minutes for it to come back.",
     "delegation": {
@@ -2244,7 +2248,7 @@
     "files": "Files",
     "learnedSkills": "Learned skills",
     "downloadFile": "Download {name}",
-    "documents": "Documents",
+    "documents": "Outputs",
     "participants": "Participants",
     "you": "You",
     "roleRequester": "Requester",

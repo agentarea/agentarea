@@ -7,9 +7,10 @@ import type { ProjectMcpInstanceRef } from "@/api/client";
 import EmptyState from "@/components/EmptyState";
 import FormError from "@/components/FormError";
 import Panel from "@/components/Panel";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import Table, { type Column } from "@/components/Table/Table";
 import { TableRowAction } from "@/components/Table/TableRowAction";
-import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
+import { EntityAvatar } from "@/components/ui/entity-avatar";
 import {
   Select,
   SelectContent,
@@ -21,7 +22,6 @@ import { StatusIndicator } from "@/components/ui/status-indicator";
 import { Switch } from "@/components/ui/switch";
 import type { FolderPermission } from "@/lib/api";
 import { formatApiError } from "@/lib/api-errors";
-import { deterministicHue } from "@/lib/avatar-hue";
 import { EntityIcon } from "@/lib/entity-icons";
 import {
   removeFolderPermissionAction,
@@ -63,13 +63,7 @@ function PersonCell({ permission }: { permission: FolderPermission }) {
           icon={<Mail strokeWidth={1.8} />}
         />
       ) : (
-        <EntityAvatar
-          size={28}
-          variant="pigment"
-          hue={deterministicHue(permission.id)}
-          text={nameInitials(label)}
-          aria-hidden
-        />
+        <PersonAvatar id={permission.subject.id} name={label} size={28} />
       )}
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-[13px] font-medium">{label}</span>

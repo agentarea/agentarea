@@ -34,7 +34,7 @@ func (s *Surface) Notify(ctx context.Context, ws scope.Workspace, n api.RunNotic
 	}
 	err = s.d.Executor.Signal(ctx, *t.ExecutionID, api.SignalWorkflowCommand, api.WorkflowCommandSignal{
 		Command: api.CommandQueueMessage,
-		Payload: map[string]any{"message": n.Message, "sender": map[string]any{"type": api.SenderStream, "id": n.MonitorID}},
+		Payload: map[string]any{"message": n.Message, "sender": map[string]any{"type": api.SenderStream, "id": n.MonitorID, "name": n.Stream}},
 	})
 	if err == nil {
 		return api.NoticeResult{Delivered: true}, nil

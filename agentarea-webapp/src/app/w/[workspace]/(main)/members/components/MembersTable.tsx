@@ -4,13 +4,13 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Search, User, Users } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import Table, { type Column } from "@/components/Table/Table";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import { Badge } from "@/components/ui/badge";
 import { BlueprintBadge } from "@/components/ui/blueprint-badge";
-import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
+import { EntityAvatar } from "@/components/ui/entity-avatar";
 import type { MemberWork } from "@/lib/api";
-import { deterministicHue } from "@/lib/avatar-hue";
 import { MemberRemoveButton } from "./MemberRemoveButton";
 import {
   getMemberAccess,
@@ -62,13 +62,7 @@ function MemberCell({
           icon={<User strokeWidth={1.8} />}
         />
       ) : (
-        <EntityAvatar
-          size={28}
-          variant="pigment"
-          hue={deterministicHue(member.user_id || label)}
-          text={nameInitials(label)}
-          aria-hidden
-        />
+        <PersonAvatar id={member.user_id} name={label} size={28} />
       )}
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-2">

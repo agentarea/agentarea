@@ -39,6 +39,26 @@ type RunResume struct {
 	Sender  map[string]string `json:"sender,omitempty"`
 }
 
+// message is q as the conversation keeps it: who sent it rides in Meta, so
+// the transcript can tell a person from a stream monitor.
+func (q QueuedMessage) message() Message {
+	m := Message{Role: "user", Content: q.Content}
+	if len(q.Sender) > 0 {
+		sender := make(map[string]any, len(q.Sender))
+		for k, v := range q.Sender {
+			sender[k] = v
+		}
+		m.Meta = map[string]any{"sender": sender}
+	}
+	return m
+}
+
+// platformNudge is a message the run writes to steer the model; the
+// transcript leaves it out.
+func platformNudge(content string) Message {
+	return Message{Role: "user", Content: content, Meta: map[string]any{"sender": map[string]any{"type": api.SenderPlatform}}}
+}
+
 // AgentRunResult is the workflow's result (AgentExecutionResult).
 type AgentRunResult struct {
 	TaskID              string        `json:"task_id"`

@@ -19,6 +19,8 @@ interface MessageWrapperProps {
   icon?: React.ReactNode;
   /** DOM id for deep-linking (e.g. scroll-to from the side panel). */
   id?: string;
+  /** A mark of its own, such as the author's avatar, in place of the round one. */
+  avatar?: React.ReactNode;
 }
 
 export const MessageWrapper: React.FC<MessageWrapperProps> = ({
@@ -27,6 +29,7 @@ export const MessageWrapper: React.FC<MessageWrapperProps> = ({
   type = "assistant",
   icon,
   id,
+  avatar,
 }) => {
   return (
     <div
@@ -40,38 +43,42 @@ export const MessageWrapper: React.FC<MessageWrapperProps> = ({
         className
       )}
     >
-      <Avatar className="relative z-10 h-6 w-6 shrink-0 border border-border/60 bg-background">
-        <AvatarFallback className="bg-muted/50 text-muted-foreground">
-          {icon ? (
-            icon
-          ) : type === "error" ? (
-            <StatusIndicator
-              kind="failed"
-              size="sm"
-              aria-label="Error"
-              title="Error"
-            />
-          ) : type === "user" ? (
-            <User className="h-3.5 w-3.5" />
-          ) : type === "tool-call" ? (
-            <StatusIndicator
-              kind="running"
-              size="sm"
-              aria-label="Running"
-              title="Running"
-            />
-          ) : type === "tool-result" ? (
-            <StatusIndicator
-              kind="done"
-              size="sm"
-              aria-label="Completed"
-              title="Completed"
-            />
-          ) : (
-            <Bot className="h-3.5 w-3.5" />
-          )}
-        </AvatarFallback>
-      </Avatar>
+      {avatar ? (
+        <span className="relative z-10 shrink-0">{avatar}</span>
+      ) : (
+        <Avatar className="relative z-10 h-6 w-6 shrink-0 border border-border/60 bg-background">
+          <AvatarFallback className="bg-muted/50 text-muted-foreground">
+            {icon ? (
+              icon
+            ) : type === "error" ? (
+              <StatusIndicator
+                kind="failed"
+                size="sm"
+                aria-label="Error"
+                title="Error"
+              />
+            ) : type === "user" ? (
+              <User className="h-3.5 w-3.5" />
+            ) : type === "tool-call" ? (
+              <StatusIndicator
+                kind="running"
+                size="sm"
+                aria-label="Running"
+                title="Running"
+              />
+            ) : type === "tool-result" ? (
+              <StatusIndicator
+                kind="done"
+                size="sm"
+                aria-label="Completed"
+                title="Completed"
+              />
+            ) : (
+              <Bot className="h-3.5 w-3.5" />
+            )}
+          </AvatarFallback>
+        </Avatar>
+      )}
 
       {children}
     </div>

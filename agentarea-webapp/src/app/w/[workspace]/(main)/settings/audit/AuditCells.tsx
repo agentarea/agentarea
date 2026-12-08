@@ -3,8 +3,9 @@
 import { createElement } from "react";
 import { useTranslations } from "next-intl";
 import { Activity } from "lucide-react";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import { BlueprintBadge } from "@/components/ui/blueprint-badge";
-import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
+import { EntityAvatar } from "@/components/ui/entity-avatar";
 import Link from "@/components/WorkspaceLink";
 import { deterministicHue } from "@/lib/avatar-hue";
 import type { AuditEvent } from "./actions";
@@ -51,13 +52,7 @@ export function AuditActor({ event }: { event: AuditEvent }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       {type === "user" ? (
-        <EntityAvatar
-          size={24}
-          variant="pigment"
-          hue={deterministicHue(event.actor_id)}
-          text={nameInitials(name ?? "")}
-          aria-hidden
-        />
+        <PersonAvatar id={event.actor_id} name={name} size={24} />
       ) : type === "agent" ? (
         <EntityAvatar
           size={24}

@@ -162,6 +162,7 @@ export function InboxClientPanel({
             agent_name: task.agent_name,
             status,
             created_at: task.created_at,
+            created_by: task.created_by ?? null,
           }}
           currentStatus={status}
           fallback={resultFallback}

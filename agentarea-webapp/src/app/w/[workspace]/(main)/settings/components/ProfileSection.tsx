@@ -4,10 +4,10 @@ import { useTranslations } from "next-intl";
 import { getNodeId, UiNodeGroupEnum, type UiNode } from "@ory/client-fetch";
 import { Lock } from "lucide-react";
 import { useFormContext, useWatch } from "react-hook-form";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import { Button } from "@/components/ui/button";
-import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
 import { Input } from "@/components/ui/input";
-import { deterministicHue } from "@/lib/avatar-hue";
+import { useAuth } from "@/hooks/useAuth";
 import { displayName } from "@/lib/display-name";
 import {
   FieldErrors,
@@ -132,18 +132,12 @@ function IdentityHead() {
       "traits.picture",
     ],
   }) as (string | undefined)[];
+  const { user } = useAuth();
   const name = displayName({ name: { first, last }, username, email });
 
   return (
     <div className="flex items-center gap-3 border-b border-border/60 bg-muted/20 px-4 py-3.5">
-      <EntityAvatar
-        size={44}
-        variant="pigment"
-        hue={deterministicHue(email || name || "")}
-        text={nameInitials(name)}
-        src={picture || undefined}
-        aria-hidden
-      />
+      <PersonAvatar id={user?.id} name={name} src={picture} size={44} />
       <div className="min-w-0">
         <div className="truncate text-sm font-semibold">{name}</div>
         {username && (

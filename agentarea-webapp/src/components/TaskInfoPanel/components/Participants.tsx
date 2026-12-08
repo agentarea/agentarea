@@ -4,9 +4,10 @@ import { GitFork, Zap } from "lucide-react";
 import type { TaskProvenance } from "@/api/client/types.gen";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { InfoPanelRow } from "@/components/InfoPanel";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import { useTaskStatusLabel } from "@/components/TaskStatus";
 import { BlueprintBadge } from "@/components/ui/blueprint-badge";
-import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
+import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { deterministicHue } from "@/lib/avatar-hue";
 import type { Delegation } from "@/lib/events/delegation";
 import type { TaskRequester } from "../types";
@@ -83,21 +84,8 @@ function personFrom(
   }
 
   const name = requester.name;
-  // Only the local part of an email carries a name — the domain would turn
-  // alice@example.com into "AE".
-  const initials = nameInitials(
-    name.includes("@") ? name.slice(0, name.indexOf("@")) : name
-  );
   return {
-    avatar: (
-      <EntityAvatar
-        size={AVATAR_SIZE}
-        variant="pigment"
-        hue={deterministicHue(requester.id)}
-        text={initials}
-        aria-hidden
-      />
-    ),
+    avatar: <PersonAvatar id={requester.id} name={name} size={AVATAR_SIZE} />,
     name,
     badge,
     role: t("roleRequester"),

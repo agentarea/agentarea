@@ -264,6 +264,9 @@ func FeedEvent(e Entry, bodies *FeedBodies) (string, map[string]any, bool) {
 		if e.BodyRef != "" {
 			data["content_stored_separately"] = true
 		}
+		if sender, ok := e.Meta["sender"]; ok {
+			data["sender"] = sender
+		}
 		return EventMessageReceived, data, true
 	}
 	return "", nil, false
