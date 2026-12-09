@@ -639,6 +639,11 @@ import type {
   ListModelSpecsV1ModelSpecsGetData,
   ListModelSpecsV1ModelSpecsGetErrors,
   ListModelSpecsV1ModelSpecsGetResponses,
+  ListMyInboxV1MeInboxGetData,
+  ListMyInboxV1MeInboxGetResponses,
+  ListMyTasksV1MeTasksGetData,
+  ListMyTasksV1MeTasksGetErrors,
+  ListMyTasksV1MeTasksGetResponses,
   ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetData,
   ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetErrors,
   ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetResponses,
@@ -13387,5 +13392,61 @@ export const joinFolderLinkV1FolderLinksTokenJoinPost = <
       },
     ],
     url: "/v1/folder-links/{token}/join",
+    ...options,
+  });
+
+/**
+ * List My Inbox
+ *
+ * What waits on the caller in every workspace they read: tasks held for a person and tool calls waiting for approval, newest first.
+ *
+ * A workspace the caller reaches only through shared folders is left out, as its own inbox refuses them.
+ */
+export const listMyInboxV1MeInboxGet = <ThrowOnError extends boolean = false>(
+  options?: Options<ListMyInboxV1MeInboxGetData, ThrowOnError>
+): RequestResult<ListMyInboxV1MeInboxGetResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).get<
+    ListMyInboxV1MeInboxGetResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/me/inbox",
+    ...options,
+  });
+
+/**
+ * List My Tasks
+ *
+ * The newest tasks across every workspace the caller reads, each with its workspace.
+ *
+ * A workspace the caller reaches only through shared folders is left out, as its own task list refuses them.
+ */
+export const listMyTasksV1MeTasksGet = <ThrowOnError extends boolean = false>(
+  options?: Options<ListMyTasksV1MeTasksGetData, ThrowOnError>
+): RequestResult<
+  ListMyTasksV1MeTasksGetResponses,
+  ListMyTasksV1MeTasksGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListMyTasksV1MeTasksGetResponses,
+    ListMyTasksV1MeTasksGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/me/tasks",
     ...options,
   });

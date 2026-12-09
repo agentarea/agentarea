@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/oapi-codegen/runtime"
@@ -180,13 +181,16 @@ type ProjectMcpInstanceRefAccess string
 
 // ProjectResponse defines model for ProjectResponse.
 type ProjectResponse struct {
-	Agents          *[]ProjectAgentRef       `json:"agents,omitempty"`
-	CanManage       *bool                    `json:"can_manage,omitempty"`
-	CanWrite        *bool                    `json:"can_write,omitempty"`
-	CreatedBy       string                   `json:"created_by"`
-	Description     *string                  `json:"description"`
-	Id              openapi_types.UUID       `json:"id"`
-	Instructions    *string                  `json:"instructions"`
+	Agents       *[]ProjectAgentRef `json:"agents,omitempty"`
+	CanManage    *bool              `json:"can_manage,omitempty"`
+	CanWrite     *bool              `json:"can_write,omitempty"`
+	CreatedBy    string             `json:"created_by"`
+	Description  *string            `json:"description"`
+	Id           openapi_types.UUID `json:"id"`
+	Instructions *string            `json:"instructions"`
+
+	// LastActivityAt When a file of the folder last changed; null when none has.
+	LastActivityAt  *time.Time               `json:"last_activity_at"`
 	McpInstances    *[]ProjectMcpInstanceRef `json:"mcp_instances,omitempty"`
 	Name            string                   `json:"name"`
 	ParentProjectId *string                  `json:"parent_project_id"`

@@ -13572,6 +13572,19 @@
             ],
             "title": "Instructions"
           },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a file of the folder last changed; null when none has.",
+            "title": "Last Activity At"
+          },
           "mcp_instances": {
             "default": [],
             "items": {
@@ -23475,6 +23488,81 @@
           "email_domain"
         ],
         "title": "FolderLinkJoin",
+        "type": "object"
+      },
+      "WorkspaceTask": {
+        "description": "A task, with the workspace it runs in.",
+        "properties": {
+          "workspace_id": {
+            "description": "Id of the workspace it belongs to",
+            "title": "Workspace Id",
+            "type": "string"
+          },
+          "workspace_slug": {
+            "description": "Slug of the workspace it belongs to",
+            "title": "Workspace Slug",
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TaskWithAgent"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "workspace_slug",
+          "task"
+        ],
+        "title": "WorkspaceTask",
+        "type": "object"
+      },
+      "WorkspaceToolCallApproval": {
+        "description": "A tool call approval, with the workspace it was asked in.",
+        "properties": {
+          "workspace_id": {
+            "description": "Id of the workspace it belongs to",
+            "title": "Workspace Id",
+            "type": "string"
+          },
+          "workspace_slug": {
+            "description": "Slug of the workspace it belongs to",
+            "title": "Workspace Slug",
+            "type": "string"
+          },
+          "approval": {
+            "$ref": "#/components/schemas/ToolCallApprovalResponse"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "workspace_slug",
+          "approval"
+        ],
+        "title": "WorkspaceToolCallApproval",
+        "type": "object"
+      },
+      "MyInboxResponse": {
+        "description": "What waits on the caller across every workspace they read.",
+        "properties": {
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceToolCallApproval"
+            },
+            "title": "Tool Calls",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks",
+          "tool_calls"
+        ],
+        "title": "MyInboxResponse",
         "type": "object"
       }
     },
@@ -48736,6 +48824,143 @@
           "v1",
           "protected",
           "identity"
+        ]
+      }
+    },
+    "/v1/me/inbox": {
+      "get": {
+        "description": "What waits on the caller in every workspace they read: tasks held for a person and tool calls waiting for approval, newest first.\n\nA workspace the caller reaches only through shared folders is left out, as its own inbox refuses them.",
+        "operationId": "list_my_inbox_v1_me_inbox_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyInboxResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List My Inbox",
+        "tags": [
+          "v1",
+          "protected",
+          "inbox"
+        ]
+      }
+    },
+    "/v1/me/tasks": {
+      "get": {
+        "description": "The newest tasks across every workspace the caller reads, each with its workspace.\n\nA workspace the caller reaches only through shared folders is left out, as its own task list refuses them.",
+        "operationId": "list_my_tasks_v1_me_tasks_get",
+        "parameters": [
+          {
+            "description": "Filter to tasks in any of these statuses",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "submitted",
+                      "pending",
+                      "preparing",
+                      "scheduled",
+                      "running",
+                      "working",
+                      "waiting_for_input",
+                      "waiting_for_approval",
+                      "waiting_for_continuation",
+                      "waiting_for_infrastructure",
+                      "blocked",
+                      "completed",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter to tasks in any of these statuses",
+              "title": "Status"
+            }
+          },
+          {
+            "description": "Only tasks nobody delegated: a subtask shows inside the task that handed it off.",
+            "in": "query",
+            "name": "top_level",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only tasks nobody delegated: a subtask shows inside the task that handed it off.",
+              "title": "Top Level",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Maximum number of tasks to return",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Maximum number of tasks to return",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkspaceTask"
+                  },
+                  "title": "Response List My Tasks V1 Me Tasks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List My Tasks",
+        "tags": [
+          "v1",
+          "protected",
+          "inbox"
         ]
       }
     }

@@ -7722,6 +7722,12 @@ export type ProjectResponse = {
      */
     instructions: string | null;
     /**
+     * Last Activity At
+     *
+     * When a file of the folder last changed; null when none has.
+     */
+    last_activity_at?: string | null;
+    /**
      * Mcp Instances
      */
     mcp_instances?: Array<ProjectMcpInstanceRef>;
@@ -12935,6 +12941,12 @@ export type OAuthConsentResponse = {
      * Scopes
      */
     scopes: Array<string>;
+    /**
+     * Resource
+     *
+     * The MCP address the client asked a token for
+     */
+    resource: string | null;
 };
 
 /**
@@ -13182,6 +13194,179 @@ export type FolderAppResponse = {
      */
     transport: string;
     verification: FolderAppVerification;
+};
+
+/**
+ * FolderLinkResponse
+ *
+ * A folder's link: whoever signs in through its MCP address joins the folder with its roles.
+ */
+export type FolderLinkResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Project Id
+     */
+    project_id: string;
+    /**
+     * Mcp Url
+     */
+    mcp_url: string;
+    /**
+     * Role
+     */
+    role: 'viewer' | 'editor';
+    /**
+     * App Role
+     */
+    app_role: string | null;
+    /**
+     * Email Domain
+     */
+    email_domain: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * FolderLinkState
+ */
+export type FolderLinkState = {
+    link: FolderLinkResponse | null;
+};
+
+/**
+ * FolderLinkSet
+ */
+export type FolderLinkSet = {
+    /**
+     * Role
+     */
+    role: 'viewer' | 'editor';
+    /**
+     * App Role
+     */
+    app_role?: 'apps.viewer' | 'apps.operator' | null;
+    /**
+     * Email Domain
+     *
+     * Admit only addresses at this domain that the person verified
+     */
+    email_domain?: string | null;
+    /**
+     * Reset
+     *
+     * Turn the current link off first, so the link gets a new address
+     */
+    reset?: boolean;
+};
+
+/**
+ * FolderLinkJoin
+ *
+ * What joining a folder link gives, and where.
+ */
+export type FolderLinkJoin = {
+    /**
+     * Workspace
+     */
+    workspace: {
+        /**
+         * Slug
+         */
+        slug: string;
+        /**
+         * Name
+         */
+        name: string;
+    };
+    /**
+     * Folder
+     */
+    folder: {
+        /**
+         * Id
+         */
+        id: string;
+        /**
+         * Name
+         */
+        name: string;
+    };
+    /**
+     * Role
+     */
+    role: 'viewer' | 'editor';
+    /**
+     * App Role
+     */
+    app_role: string | null;
+    /**
+     * Email Domain
+     */
+    email_domain: string | null;
+};
+
+/**
+ * WorkspaceTask
+ *
+ * A task, with the workspace it runs in.
+ */
+export type WorkspaceTask = {
+    /**
+     * Workspace Id
+     *
+     * Id of the workspace it belongs to
+     */
+    workspace_id: string;
+    /**
+     * Workspace Slug
+     *
+     * Slug of the workspace it belongs to
+     */
+    workspace_slug: string;
+    task: TaskWithAgent;
+};
+
+/**
+ * WorkspaceToolCallApproval
+ *
+ * A tool call approval, with the workspace it was asked in.
+ */
+export type WorkspaceToolCallApproval = {
+    /**
+     * Workspace Id
+     *
+     * Id of the workspace it belongs to
+     */
+    workspace_id: string;
+    /**
+     * Workspace Slug
+     *
+     * Slug of the workspace it belongs to
+     */
+    workspace_slug: string;
+    approval: ToolCallApprovalResponse;
+};
+
+/**
+ * MyInboxResponse
+ *
+ * What waits on the caller across every workspace they read.
+ */
+export type MyInboxResponse = {
+    /**
+     * Tasks
+     */
+    tasks: Array<WorkspaceTask>;
+    /**
+     * Tool Calls
+     */
+    tool_calls: Array<WorkspaceToolCallApproval>;
 };
 
 export type HydraJwksProxyWellKnownJwksJsonGetData = {
@@ -24434,3 +24619,251 @@ export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatc
 };
 
 export type UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse = UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses[keyof UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponses];
+
+export type RevokeFolderLinkV1ProjectsProjectIdLinkDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/link';
+};
+
+export type RevokeFolderLinkV1ProjectsProjectIdLinkDeleteErrors = {
+    /**
+     * The caller does not manage the folder
+     */
+    403: unknown;
+    /**
+     * Folder or link not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RevokeFolderLinkV1ProjectsProjectIdLinkDeleteError = RevokeFolderLinkV1ProjectsProjectIdLinkDeleteErrors[keyof RevokeFolderLinkV1ProjectsProjectIdLinkDeleteErrors];
+
+export type RevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponse = RevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponses[keyof RevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponses];
+
+export type GetFolderLinkV1ProjectsProjectIdLinkGetData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/link';
+};
+
+export type GetFolderLinkV1ProjectsProjectIdLinkGetErrors = {
+    /**
+     * The caller does not manage the folder
+     */
+    403: unknown;
+    /**
+     * Folder not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetFolderLinkV1ProjectsProjectIdLinkGetError = GetFolderLinkV1ProjectsProjectIdLinkGetErrors[keyof GetFolderLinkV1ProjectsProjectIdLinkGetErrors];
+
+export type GetFolderLinkV1ProjectsProjectIdLinkGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: FolderLinkState;
+};
+
+export type GetFolderLinkV1ProjectsProjectIdLinkGetResponse = GetFolderLinkV1ProjectsProjectIdLinkGetResponses[keyof GetFolderLinkV1ProjectsProjectIdLinkGetResponses];
+
+export type SetFolderLinkV1ProjectsProjectIdLinkPutData = {
+    body: FolderLinkSet;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/link';
+};
+
+export type SetFolderLinkV1ProjectsProjectIdLinkPutErrors = {
+    /**
+     * The caller does not manage the folder
+     */
+    403: unknown;
+    /**
+     * Folder not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetFolderLinkV1ProjectsProjectIdLinkPutError = SetFolderLinkV1ProjectsProjectIdLinkPutErrors[keyof SetFolderLinkV1ProjectsProjectIdLinkPutErrors];
+
+export type SetFolderLinkV1ProjectsProjectIdLinkPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: FolderLinkResponse;
+};
+
+export type SetFolderLinkV1ProjectsProjectIdLinkPutResponse = SetFolderLinkV1ProjectsProjectIdLinkPutResponses[keyof SetFolderLinkV1ProjectsProjectIdLinkPutResponses];
+
+export type PreviewFolderLinkV1FolderLinksTokenGetData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/v1/folder-links/{token}';
+};
+
+export type PreviewFolderLinkV1FolderLinksTokenGetErrors = {
+    /**
+     * The link is turned off or does not exist
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewFolderLinkV1FolderLinksTokenGetError = PreviewFolderLinkV1FolderLinksTokenGetErrors[keyof PreviewFolderLinkV1FolderLinksTokenGetErrors];
+
+export type PreviewFolderLinkV1FolderLinksTokenGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: FolderLinkJoin;
+};
+
+export type PreviewFolderLinkV1FolderLinksTokenGetResponse = PreviewFolderLinkV1FolderLinksTokenGetResponses[keyof PreviewFolderLinkV1FolderLinksTokenGetResponses];
+
+export type JoinFolderLinkV1FolderLinksTokenJoinPostData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/v1/folder-links/{token}/join';
+};
+
+export type JoinFolderLinkV1FolderLinksTokenJoinPostErrors = {
+    /**
+     * Not a browser session, or the address is outside the link's domain
+     */
+    403: unknown;
+    /**
+     * The link is turned off or does not exist
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type JoinFolderLinkV1FolderLinksTokenJoinPostError = JoinFolderLinkV1FolderLinksTokenJoinPostErrors[keyof JoinFolderLinkV1FolderLinksTokenJoinPostErrors];
+
+export type JoinFolderLinkV1FolderLinksTokenJoinPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: FolderLinkJoin;
+};
+
+export type JoinFolderLinkV1FolderLinksTokenJoinPostResponse = JoinFolderLinkV1FolderLinksTokenJoinPostResponses[keyof JoinFolderLinkV1FolderLinksTokenJoinPostResponses];
+
+export type ListMyInboxV1MeInboxGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/me/inbox';
+};
+
+export type ListMyInboxV1MeInboxGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: MyInboxResponse;
+};
+
+export type ListMyInboxV1MeInboxGetResponse = ListMyInboxV1MeInboxGetResponses[keyof ListMyInboxV1MeInboxGetResponses];
+
+export type ListMyTasksV1MeTasksGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Status
+         *
+         * Filter to tasks in any of these statuses
+         */
+        status?: Array<'submitted' | 'pending' | 'preparing' | 'scheduled' | 'running' | 'working' | 'waiting_for_input' | 'waiting_for_approval' | 'waiting_for_continuation' | 'waiting_for_infrastructure' | 'blocked' | 'completed' | 'failed' | 'cancelled'> | null;
+        /**
+         * Top Level
+         *
+         * Only tasks nobody delegated: a subtask shows inside the task that handed it off.
+         */
+        top_level?: boolean;
+        /**
+         * Limit
+         *
+         * Maximum number of tasks to return
+         */
+        limit?: number;
+    };
+    url: '/v1/me/tasks';
+};
+
+export type ListMyTasksV1MeTasksGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListMyTasksV1MeTasksGetError = ListMyTasksV1MeTasksGetErrors[keyof ListMyTasksV1MeTasksGetErrors];
+
+export type ListMyTasksV1MeTasksGetResponses = {
+    /**
+     * Response List My Tasks V1 Me Tasks Get
+     *
+     * Successful Response
+     */
+    200: Array<WorkspaceTask>;
+};
+
+export type ListMyTasksV1MeTasksGetResponse = ListMyTasksV1MeTasksGetResponses[keyof ListMyTasksV1MeTasksGetResponses];

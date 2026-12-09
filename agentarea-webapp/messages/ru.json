@@ -75,7 +75,15 @@
     "csvRows": "{count, plural, one {# строка} few {# строки} many {# строк} other {# строки}}",
     "csvTruncated": "{count, plural, one {Показана первая # строка} few {Показаны первые # строки} many {Показаны первые # строк} other {Показаны первые # строки}}",
     "noPreview": "Для этого типа файлов просмотр недоступен.",
+    "slidesTextOnly": "{count, plural, one {# слайд} few {# слайда} many {# слайдов} other {# слайда}} · только текст, оформление — в скачанном файле",
+    "slide": "Слайд {number}",
+    "slideNoText": "На слайде нет текста",
+    "archiveEntries": "{count, plural, one {# файл в архиве} few {# файла в архиве} many {# файлов в архиве} other {# файла в архиве}}",
+    "folderFiles": "{count, plural, one {# файл} few {# файла} many {# файлов} other {# файла}}",
     "readFileFailed": "Не удалось прочитать содержимое файла",
+    "history": "История",
+    "showSource": "Показать код",
+    "pageFailed": "Не удалось показать страницу",
     "historyLoading": "Загружаем историю…",
     "historyEmpty": "История пока не записана",
     "changeBy": "{actor} — {action}",
@@ -247,7 +255,9 @@
     "logout": "Выйти",
     "support": "Поддержка",
     "workspaceSettings": "Настройки воркспейса",
-    "audit": "Аудит"
+    "audit": "Аудит",
+    "allWorkspaces": "Все воркспейсы",
+    "workspaces": "Воркспейсы"
   },
   "MembersPage": {
     "title": "Участники",
@@ -1323,14 +1333,16 @@
       "toolsGranted": "{granted} инструментов",
       "toolsTotal": "{total} инструментов",
       "version": "Версия",
-      "updated": "Обновлено"
+      "updated": "Обновлено",
+      "inFolder": "папка {name}",
+      "folderCount": "{count, plural, one {# папка} few {# папки} many {# папок} other {# папки}}"
     },
     "state": {
       "verifying": "Проверка",
       "working": "Работает",
       "failing": "Вызовы падают",
       "broken": "Сломан",
-      "ready": "Готов",
+      "ready": "Не вызывался",
       "unconfigured": "Не настроен",
       "neverCalled": "ещё не вызывался"
     },
@@ -3957,7 +3969,6 @@
     "iframeTitle": "MCP-приложение",
     "closePanel": "Закрыть панель",
     "openAppError": "Не удалось открыть приложение.",
-    "readOnlyNotice": "Только чтение: приложение может вызывать только инструменты, которые ничего не меняют.",
     "folderAppEmptyTitle": "Нечего открыть",
     "folderAppEmptyDescription": "У этого подключения нет интерактивного приложения, или оно ещё не проверено."
   },
@@ -4191,13 +4202,9 @@
     "skillsCount": "{count, plural, one {# навык} few {# навыка} many {# навыков} other {# навыка}}",
     "mcpCount": "{count, plural, one {# подключение} few {# подключения} many {# подключений} other {# подключения}}",
     "columns": {
-      "project": "Проект",
-      "agents": "Агенты",
-      "skills": "Навыки",
-      "mcp": "MCP",
-      "instructions": "Инструкции"
+      "project": "Папка",
+      "activity": "Последние изменения"
     },
-    "hasInstructions": "Есть",
     "noMatchTitle": "Нет подходящих проектов",
     "noMatchDescription": "Ни один проект не подходит под «{query}»",
     "clearSearch": "Сбросить поиск",
@@ -4223,7 +4230,10 @@
     "create": {
       "title": "Новый проект",
       "submit": "Создать проект"
-    }
+    },
+    "collapse": "Свернуть {name}",
+    "expand": "Развернуть {name}",
+    "subfolders": "{count, plural, one {# подпапка} few {# подпапки} many {# подпапок} other {# подпапки}}"
   },
   "ProjectAccess": {
     "addPeople": "Добавить людей",
@@ -4666,7 +4676,13 @@
     "availableConnections": "Активные MCP-подключения",
     "noConnections": "В проекте пока нет подключений.",
     "noAvailableConnections": "MCP-подключений пока нет. Создайте их в разделе «Подключения».",
-    "readOnly": "Только чтение"
+    "readOnly": "Только чтение",
+    "keyDocs": "Главное",
+    "recentChanges": "Что нового",
+    "setup": "Настройка папки",
+    "setupAgents": "{count, plural, =0 {нет агентов} one {# агент} few {# агента} many {# агентов} other {# агента}}",
+    "setupSkills": "{count, plural, =0 {нет навыков} one {# навык} few {# навыка} many {# навыков} other {# навыка}}",
+    "setupConnections": "{count, plural, =0 {нет подключений} one {# подключение} few {# подключения} many {# подключений} other {# подключения}}"
   },
   "Approvals": {
     "cardLabel": "Ожидает согласования",
@@ -5004,5 +5020,20 @@
         "done": "Открыть канал"
       }
     }
+  },
+  "AllWorkspacesPage": {
+    "title": "Все воркспейсы",
+    "inbox": "Входящие",
+    "tasks": "Задачи",
+    "loadFailed": "Не удалось загрузить воркспейсы",
+    "untitledTask": "Задача без названия",
+    "wantsTool": "хочет запустить {tool}",
+    "inboxEmpty": "Ничего не ждёт вашего решения",
+    "inboxEmptyDescription": "Ни одна задача и ни один вызов инструмента во всех ваших воркспейсах не ждут вашего решения.",
+    "tasksEmpty": "Задач пока нет",
+    "tasksEmptyDescription": "Ни в одном из ваших воркспейсов ещё не запускали задач.",
+    "needsYou": "Ждут вас",
+    "running": "Выполняются",
+    "finished": "Завершены"
   }
 }
