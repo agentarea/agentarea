@@ -76,7 +76,7 @@ func rpcError(r rpcReply) map[string]any {
 
 func TestEventsAreAdvertisedAndServedOnEveryPlatformMount(t *testing.T) {
 	h := eventsServer(t, &Events{Server: scopeProbe{}, Members: reachable{}})
-	r := call(t, h, "/mcp", "", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`, nil)
+	r := call(t, h, "/mcp", "user", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`, nil)
 	caps := r.body["result"].(map[string]any)["capabilities"].(map[string]any)
 	ext, _ := caps["extensions"].(map[string]any)
 	if got, _ := json.Marshal(ext[EventsExtension]); string(got) != `{"listChanged":false}` {
@@ -123,7 +123,7 @@ func TestEventsAreAdvertisedAndServedOnEveryPlatformMount(t *testing.T) {
 
 func TestWithoutEventsNothingIsAdvertisedOrServed(t *testing.T) {
 	h := eventsServer(t, nil)
-	r := call(t, h, "/mcp", "", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`, nil)
+	r := call(t, h, "/mcp", "user", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`, nil)
 	caps := r.body["result"].(map[string]any)["capabilities"].(map[string]any)
 	if _, ok := caps["events"]; ok {
 		t.Fatalf("advertised %v", caps)
