@@ -12,7 +12,11 @@ import {
   callMcpAppToolAction,
   startMcpAppAction,
 } from "@/app/w/[workspace]/(main)/apps/actions";
-import { parseMcpAppLink, type McpAppLink } from "@/lib/apps/links";
+import {
+  parseMcpAppLink,
+  parseMcpFileLink,
+  type McpAppLink,
+} from "@/lib/apps/links";
 import type { McpAppUiResource } from "@/lib/apps/mcp/tools";
 import {
   MCP_UI_STYLE_TOKEN_NAMES,
@@ -56,6 +60,8 @@ type McpAppFrameProps = {
   displayMode?: "inline" | "fullscreen";
   /** Receives the app's links to other UIs of its connection; without it they are refused. */
   onOpenApp?: (link: McpAppLink) => void;
+  /** Receives the app's links to files of the folder it is opened in; without it they are refused. */
+  onOpenFile?: (path: string) => void;
 };
 
 // next-themes puts the theme class on <html> in its own effect, which runs
@@ -86,10 +92,13 @@ export default function McpAppFrame({
   toolResult,
   displayMode = "fullscreen",
   onOpenApp,
+  onOpenFile,
 }: McpAppFrameProps) {
   const t = useTranslations("AppsPage");
   const onOpenAppRef = useRef(onOpenApp);
   onOpenAppRef.current = onOpenApp;
+  const onOpenFileRef = useRef(onOpenFile);
+  onOpenFileRef.current = onOpenFile;
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const bridgeRef = useRef<AppBridge | null>(null);
   const [status, setStatus] = useState<"loading" | "running" | "error">(
@@ -191,6 +200,12 @@ export default function McpAppFrame({
         if (appLink) {
           if (!onOpenAppRef.current) return { isError: true };
           onOpenAppRef.current(appLink);
+          return {};
+        }
+        const filePath = parseMcpFileLink(url);
+        if (filePath) {
+          if (!onOpenFileRef.current) return { isError: true };
+          onOpenFileRef.current(filePath);
           return {};
         }
         try {

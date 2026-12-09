@@ -9,7 +9,7 @@ const LABEL_W = 232;
 const ROW_H = 30;
 const MIN_DAY_W = 22;
 
-const STATUS_COLOR: Record<string, string> = {
+export const STATUS_COLOR: Record<string, string> = {
   planned: "var(--subtle-foreground)",
   not_started: "var(--subtle-foreground)",
   active: "var(--info)",
@@ -327,7 +327,7 @@ export function Gantt({
   );
 }
 
-function Legend() {
+export function Legend() {
   const { t } = useBoard();
   const item = (swatch: ReactNode, text: string) => (
     <span className="inline-flex items-center gap-1.5">

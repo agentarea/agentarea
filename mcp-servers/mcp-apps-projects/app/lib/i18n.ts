@@ -20,6 +20,7 @@ const en = {
   tabs: {
     overview: "Overview",
     plan: "Plan",
+    calendar: "Calendar",
     meetings: "Meetings",
     artifacts: "Artifacts",
     stakeholders: "Stakeholders",
@@ -29,34 +30,8 @@ const en = {
     raid: "Risks & decisions",
   },
 
-  rag: { green: "On track", amber: "At risk", red: "Off track" },
   ragShort: { green: "Green", amber: "Amber", red: "Red" },
-  overall: "Overall",
-  leadsCall: "Lead's call",
-  derived: "by the rules",
 
-  streams: {
-    schedule: "Schedule",
-    meetings: "Discovery meetings",
-    inputs: "Client inputs",
-    deliverables: "Our deliverables",
-    decisions: "Decisions",
-    risks: "Risks",
-  },
-  streamWhy: {
-    schedule: (c: Record<string, number>) =>
-      c.blocked ? `${c.blocked} blocked, ${c.overdue} overdue` : c.overdue || c.atRisk ? `${c.overdue} overdue, ${c.atRisk} at risk` : "Tasks on schedule",
-    meetings: (c: Record<string, number>) =>
-      `${c.held} of ${c.total} held` +
-      (c.unconfirmed ? ` · ${c.unconfirmed} past, unconfirmed` : "") +
-      (c.pendingProtocol ? ` · ${c.pendingProtocol} without protocol` : ""),
-    inputs: (c: Record<string, number>) => `${c.received} of ${c.total} received · ${c.overdue} overdue`,
-    deliverables: (c: Record<string, number>) =>
-      c.overdue ? `${c.overdue} overdue` : c.soon ? `${c.soon} due within 3 days` : `${c.total} planned, none late`,
-    decisions: (c: Record<string, number>) =>
-      `${c.open} pending` + (c.overdue ? ` · ${c.overdue} overdue` : "") + (c.soon ? ` · ${c.soon} due this week` : ""),
-    risks: (c: Record<string, number>) => `${c.open} open · ${c.critical} critical · ${c.high} high`,
-  },
 
   kpi: {
     meetings: "Meetings held",
@@ -85,6 +60,20 @@ const en = {
     noProtocol: "held, no protocol",
     outstanding: "outstanding",
     legend: "Legend",
+  },
+
+  calendar: {
+    prev: "Previous month",
+    next: "Next month",
+    today: "Today",
+    more: "more",
+    emptyDay: "Nothing planned this day",
+    phases: "Phases",
+    milestones: "Milestones",
+    meetings: "Meetings",
+    deliverables: "Deliverables due",
+    inputs: "Inputs due",
+    phaseSpan: "Phase",
   },
 
   attention: "Needs attention",
@@ -263,6 +252,7 @@ const ru: Strings = {
   tabs: {
     overview: "Обзор",
     plan: "План",
+    calendar: "Календарь",
     meetings: "Встречи",
     artifacts: "Артефакты",
     stakeholders: "Стейкхолдеры",
@@ -272,38 +262,8 @@ const ru: Strings = {
     raid: "Риски и решения",
   },
 
-  rag: { green: "По плану", amber: "Есть риски", red: "Отклонение" },
   ragShort: { green: "Зелёный", amber: "Жёлтый", red: "Красный" },
-  overall: "Общий статус",
-  leadsCall: "оценка руководителя",
-  derived: "по правилам",
 
-  streams: {
-    schedule: "Сроки плана",
-    meetings: "Интервью",
-    inputs: "Материалы заказчика",
-    deliverables: "Наши артефакты",
-    decisions: "Решения",
-    risks: "Риски",
-  },
-  streamWhy: {
-    schedule: (c) =>
-      c.blocked
-        ? `${c.blocked} заблокировано, ${c.overdue} просрочено`
-        : c.overdue || c.atRisk
-          ? `${c.overdue} просрочено, ${c.atRisk} под риском`
-          : "Задачи идут по плану",
-    meetings: (c) =>
-      `Проведено ${c.held} из ${c.total}` +
-      (c.unconfirmed ? ` · ${c.unconfirmed} прошли без подтверждения` : "") +
-      (c.pendingProtocol ? ` · ${c.pendingProtocol} без протокола` : ""),
-    inputs: (c) => `Получено ${c.received} из ${c.total} · просрочено ${c.overdue}`,
-    deliverables: (c) =>
-      c.overdue ? `Просрочено: ${c.overdue}` : c.soon ? `${c.soon} к сдаче в ближайшие 3 дня` : `Запланировано ${c.total}, без просрочек`,
-    decisions: (c) =>
-      `Ждут решения: ${c.open}` + (c.overdue ? ` · просрочено ${c.overdue}` : "") + (c.soon ? ` · ${c.soon} на этой неделе` : ""),
-    risks: (c) => `Открыто ${c.open} · критичных ${c.critical} · высоких ${c.high}`,
-  },
 
   kpi: {
     meetings: "Проведено встреч",
@@ -332,6 +292,20 @@ const ru: Strings = {
     noProtocol: "проведена, нет протокола",
     outstanding: "не получено",
     legend: "Обозначения",
+  },
+
+  calendar: {
+    prev: "Предыдущий месяц",
+    next: "Следующий месяц",
+    today: "Сегодня",
+    more: "ещё",
+    emptyDay: "В этот день ничего не запланировано",
+    phases: "Фазы",
+    milestones: "Вехи",
+    meetings: "Встречи",
+    deliverables: "Наши артефакты к сроку",
+    inputs: "Материалы к сроку",
+    phaseSpan: "Фаза",
   },
 
   attention: "Требует внимания",
