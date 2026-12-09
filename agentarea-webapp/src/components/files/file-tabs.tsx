@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { FileText, Folder, X } from "lucide-react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { Folder, X } from "lucide-react";
+import { FileTypeIcon } from "@/components/Chat/utils/fileIcon";
 import { cn } from "@/lib/utils";
 import { FOLDER_TAB } from "./tab-state";
 
@@ -24,6 +26,10 @@ export function FileTabStrip({
   onClose: (path: string) => void;
 }) {
   const t = useTranslations("FilesPage");
+  const activeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active]);
   return (
     <TabsPrimitive.List
       aria-label={t("openFiles")}
@@ -47,6 +53,7 @@ export function FileTabStrip({
         return (
           <div
             key={path}
+            ref={isActive ? activeRef : undefined}
             className={cn(
               "flex shrink-0 items-center gap-1.5 border-r pl-3 pr-1.5 text-sm",
               isActive ? "bg-background" : "hover:bg-background/60"
@@ -59,7 +66,7 @@ export function FileTabStrip({
                 isActive ? "text-foreground" : "text-muted-foreground"
               )}
             >
-              <FileText className="h-3.5 w-3.5 shrink-0" />
+              <FileTypeIcon name={name} className="h-3.5 w-3.5" />
               <span className="max-w-[180px] truncate" title={path}>
                 {name}
               </span>

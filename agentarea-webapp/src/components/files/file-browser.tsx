@@ -36,6 +36,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  TaskFileLinkContext,
+  TaskFileOpenContext,
+} from "@/lib/events/parts/TaskFileUrl";
 import { type DroppedFile } from "@/lib/file-drop";
 import { cn } from "@/lib/utils";
 import { FileTabStrip } from "./file-tabs";
@@ -75,6 +79,8 @@ export interface FileBrowserState {
   tabs: TabState;
 }
 
+const fileLink = (path: string) => `?file=${encodeURIComponent(path)}`;
+
 export const initialBrowserState: FileBrowserState = {
   folder: "",
   tabs: { open: [], active: null },
@@ -100,6 +106,7 @@ export function FileBrowser({
   busy,
   title,
   actions,
+  toolbar,
   emptyMessage,
   onDelete,
   onUploadFiles,
@@ -128,6 +135,8 @@ export function FileBrowser({
   title?: ReactNode;
   /** Right side of the header row. */
   actions?: ReactNode;
+  /** Controls beside the folder search, such as upload. */
+  toolbar?: ReactNode;
   /** Replaces the stock description when the browser holds no files at all. */
   emptyMessage?: string;
   onDelete?: (file: BrowsedFile) => void;
@@ -268,7 +277,7 @@ export function FileBrowser({
               {...dnd.folderTarget("")}
               className={cn(
                 "flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
-                !folder
+                !folder && !tabs.active
                   ? "bg-primary/10 font-medium text-primary dark:text-primary-foreground"
                   : "hover:bg-muted",
                 dnd.hoveredFolder === "" && "outline outline-2 outline-primary"
@@ -282,7 +291,7 @@ export function FileBrowser({
               directories={directories}
               selectedPath={tabs.active}
               onSelect={(file) => open(file.path)}
-              selectedFolder={folder}
+              selectedFolder={tabs.active ? undefined : folder}
               onSelectFolder={navigate}
               nodeProps={dnd.entryProps}
               folderLabels={folderLabels}
@@ -394,6 +403,7 @@ export function FileBrowser({
                     emptyMessage={folder ? undefined : emptyMessage}
                     showModified={hasDates}
                     showSize={hasSizes}
+                    toolbar={toolbar}
                   />
                 )}
               </section>
@@ -420,12 +430,18 @@ export function FileBrowser({
                   )}
                 >
                   {file && (
-                    <FileViewerContent
-                      file={file}
-                      fetchUrl={fetchUrl}
-                      fetchHistory={fetchHistory}
-                      onDelete={onDelete}
-                    />
+                    // A link in a document to another file of the browser
+                    // opens that file in a tab here.
+                    <TaskFileOpenContext.Provider value={open}>
+                      <TaskFileLinkContext.Provider value={fileLink}>
+                        <FileViewerContent
+                          file={file}
+                          fetchUrl={fetchUrl}
+                          fetchHistory={fetchHistory}
+                          onDelete={onDelete}
+                        />
+                      </TaskFileLinkContext.Provider>
+                    </TaskFileOpenContext.Provider>
                   )}
                 </TabsContent>
               );

@@ -1,13 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ChevronRight,
-  FileText,
-  Folder,
-  FolderOpen,
-  Trash2,
-} from "lucide-react";
+import { ChevronRight, Folder, FolderOpen, Trash2 } from "lucide-react";
+import { FileTypeIcon } from "@/components/Chat/utils/fileIcon";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Collapsible,
@@ -161,7 +156,7 @@ function FileRow({
         className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1 text-left text-sm"
         style={{ paddingLeft: `${depth * 16 + 8}px` }}
       >
-        <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        <FileTypeIcon name={node.name} className="h-3.5 w-3.5" />
         <span className="min-w-0 flex-1 truncate">{node.name}</span>
       </button>
       {checked !== undefined && (
