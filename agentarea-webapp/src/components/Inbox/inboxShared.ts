@@ -1,6 +1,9 @@
 import type { useFormatter } from "next-intl";
 import type { GetInboxItemsV1InboxGetData } from "@/api/client";
-import type { ApprovalDecision } from "@/api/client/types.gen";
+import type {
+  ApprovalDecision,
+  ToolCallApprovalResponse,
+} from "@/api/client/types.gen";
 import type { TaskWithAgent } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import { parseUtcTimestamp } from "@/utils/dateUtils";
@@ -14,8 +17,19 @@ export const FILTER_KEYS = [
 ] as const;
 export type FilterValue = (typeof FILTER_KEYS)[number];
 export type InboxCounts = Record<FilterValue, number>;
+/** The workspace an item of the all-workspaces inbox belongs to. */
+export type InboxWorkspace = { slug: string; name: string };
+
 export type InboxTask = TaskWithAgent & {
   total_cost?: number | null;
+  /** Set on the all-workspaces inbox, where items come from many. */
+  workspace?: InboxWorkspace;
+};
+
+/** A client tool call waiting on its approval link. */
+export type InboxToolCall = ToolCallApprovalResponse & {
+  /** Set on the all-workspaces inbox, where items come from many. */
+  workspace?: InboxWorkspace;
 };
 /** A recorded approval decision with its decider resolved to a name. */
 export type InboxDecision = ApprovalDecision & {

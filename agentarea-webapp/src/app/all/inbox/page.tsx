@@ -1,17 +1,16 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
-import { AllInboxList } from "../components/AllWorkspacesLists";
-import { AllWorkspacesPage } from "../components/AllWorkspacesPage";
+import { InboxPageSkeleton } from "@/components/Inbox/InboxPageSkeleton";
+import { AllInboxData } from "./AllInboxData";
 
 export const metadata: Metadata = {
   title: "Inbox",
 };
 
-export default async function AllInboxPage() {
-  const t = await getTranslations("AllWorkspacesPage");
+export default function AllInboxPage() {
   return (
-    <AllWorkspacesPage title={t("inbox")}>
-      <AllInboxList />
-    </AllWorkspacesPage>
+    <Suspense fallback={<InboxPageSkeleton />}>
+      <AllInboxData />
+    </Suspense>
   );
 }

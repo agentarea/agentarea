@@ -52,6 +52,22 @@ export function isAllWorkspacesPath(pathname: string): boolean {
   );
 }
 
+/**
+ * The workspace an all-workspaces page acts in: the one whose item it has
+ * open, named by `?workspace=`. What that item's pane sends — server actions,
+ * which post to the page URL, and calls to /api routes — goes there; with
+ * nothing open the page acts in none.
+ */
+export function allWorkspacesTarget(
+  pathname: string,
+  search: string
+): string | null {
+  if (!isAllWorkspacesPath(pathname)) return null;
+  return new URLSearchParams(search).get(ALL_WORKSPACES_TARGET_PARAM) || null;
+}
+
+export const ALL_WORKSPACES_TARGET_PARAM = "workspace";
+
 const ROUTE_SET: ReadonlySet<string> = new Set(WORKSPACE_ROUTES);
 
 /**

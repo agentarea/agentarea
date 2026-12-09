@@ -48,6 +48,7 @@ import {
   zUploadPlanRequest,
 } from "@/api/client/zod.gen";
 import { env } from "@/env";
+import { inWorkspace } from "@/lib/action-workspace";
 import {
   addAgentToProject,
   addMcpInstanceToClient,
@@ -506,20 +507,18 @@ export async function deleteSkillAction(skillId: string) {
   return await deleteSkill(skillId);
 }
 
+/** `workspace` names the task's workspace for a page that lists several. */
 export async function resolveEscalationAction(
   agentId: string,
   taskId: string,
   escalationId: string,
   approved: boolean,
-  comment: string = ""
+  comment: string = "",
+  workspace?: string
 ) {
-  return await resolveEscalation(
-    agentId,
-    taskId,
-    escalationId,
-    approved,
-    comment
-  );
+  const resolve = () =>
+    resolveEscalation(agentId, taskId, escalationId, approved, comment);
+  return workspace ? await inWorkspace(workspace, resolve) : await resolve();
 }
 
 export async function listPendingEscalationsAction(

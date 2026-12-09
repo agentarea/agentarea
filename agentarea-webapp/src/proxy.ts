@@ -11,7 +11,10 @@ import {
 } from "@/lib/auth-session";
 import { createOryMiddleware } from "@/lib/ory/middleware";
 import { SETTINGS_RETURN_COOKIE, settingsEntryHop } from "@/lib/settings-entry";
-import { workspaceSlugFromPath } from "@/lib/workspace-routes";
+import {
+  allWorkspacesTarget,
+  workspaceSlugFromPath,
+} from "@/lib/workspace-routes";
 import { WORKSPACE_REFERENCE_HEADER } from "@/lib/workspaces";
 import oryConfig from "@/ory.config";
 
@@ -154,6 +157,13 @@ export const proxy = async (request: Request) => {
       maxAge: 60 * 60,
     });
     return response;
+  }
+
+  // An all-workspaces page with an item open acts in that item's workspace;
+  // the URL stays the only source, and the API still checks membership.
+  const opened = allWorkspacesTarget(pathname, nextReq.nextUrl.search);
+  if (opened) {
+    return scopeToWorkspace(nextReq, opened, identityId);
   }
 
   const response = await createOryMiddleware(oryConfig)(nextReq);

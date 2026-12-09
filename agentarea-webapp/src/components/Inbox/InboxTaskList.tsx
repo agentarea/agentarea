@@ -3,16 +3,17 @@
 import type { MouseEventHandler } from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { Check, X } from "lucide-react";
+import { AgentAvatar } from "@/components/AgentAvatar";
 import {
   formatRelative,
   inboxRowPreview,
   isPending,
   type InboxTask,
-} from "@/app/w/[workspace]/(main)/inbox/components/inboxShared";
-import { AgentAvatar } from "@/components/AgentAvatar";
+} from "@/components/Inbox/inboxShared";
 import { TaskStatus } from "@/components/TaskStatus";
 import { Button } from "@/components/ui/button";
 import { InteractiveListRow } from "@/components/ui/interactive-list-row";
+import { WorkspaceScope } from "@/hooks/useWorkspaceNavigation";
 import { cn } from "@/lib/utils";
 
 interface InboxTaskListProps {
@@ -61,7 +62,7 @@ export function InboxTaskList({
 
         // Same row as the Skills list: the shared InteractiveListRow with its
         // own dividers, hover hatch and indicator, not a restyled card.
-        return (
+        const row = (
           <InteractiveListRow
             key={id}
             onClick={() => onSelect(id)}
@@ -133,6 +134,17 @@ export function InboxTaskList({
                 {task.description || t("row.untitled")}
               </p>
               <div className="mt-0.5 flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground">
+                {task.workspace && (
+                  <>
+                    <span className="shrink-0 text-foreground/75">
+                      {task.workspace.name}
+                    </span>
+                    <span
+                      aria-hidden
+                      className="h-[3px] w-[3px] shrink-0 rounded-full bg-muted-foreground/50"
+                    />
+                  </>
+                )}
                 <span className="truncate text-foreground/75">{agentName}</span>
                 <span
                   aria-hidden
@@ -144,6 +156,13 @@ export function InboxTaskList({
               </div>
             </div>
           </InteractiveListRow>
+        );
+        return task.workspace ? (
+          <WorkspaceScope key={id} slug={task.workspace.slug}>
+            {row}
+          </WorkspaceScope>
+        ) : (
+          row
         );
       })}
     </>

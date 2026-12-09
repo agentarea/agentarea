@@ -48,7 +48,9 @@ async function fetchWorkspaces(): Promise<Workspace[]> {
 function transportFailure(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   const cause = error.cause instanceof Error ? error.cause.message : "";
-  return cause && cause !== error.message ? `${error.message}: ${cause}` : error.message;
+  return cause && cause !== error.message
+    ? `${error.message}: ${cause}`
+    : error.message;
 }
 
 /** The caller's workspaces; throws when the API cannot list them. */
@@ -58,9 +60,13 @@ export const getWorkspaces = cache(fetchWorkspaces);
  * The workspace of the page this request renders or posts to — the one place
  * server code reads it. The proxy sets the header from the `/w/{slug}` URL and
  * overwrites any client value; in a route handler it is what the browser sent.
+ * An action run through inWorkspace acts in the workspace it names instead.
  */
 export async function getRequestWorkspaceSlug(): Promise<string | null> {
-  return (await serverHeaders()).get(WORKSPACE_REFERENCE_HEADER);
+  const { namedWorkspace } = await import("@/lib/action-workspace");
+  return (
+    namedWorkspace() ?? (await serverHeaders()).get(WORKSPACE_REFERENCE_HEADER)
+  );
 }
 
 async function getWorkspaceContextImpl(): Promise<WorkspaceContext> {

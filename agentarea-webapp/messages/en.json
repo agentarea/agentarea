@@ -5025,8 +5025,6 @@
     "loadFailed": "Couldn't load your workspaces",
     "untitledTask": "Untitled task",
     "wantsTool": "wants to run {tool}",
-    "inboxEmpty": "Nothing waits on you",
-    "inboxEmptyDescription": "No task or tool call in any of your workspaces needs your decision.",
     "tasksEmpty": "No tasks yet",
     "tasksEmptyDescription": "None of your workspaces has run a task.",
     "needsYou": "Needs you",

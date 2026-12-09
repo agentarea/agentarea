@@ -6,17 +6,21 @@ import {
   useMemo,
   useState,
   useTransition,
+  type ReactNode,
 } from "react";
 import { useTranslations } from "next-intl";
 import { Check } from "lucide-react";
-import { parseAsStringLiteral, useQueryState } from "nuqs";
-import type { ToolCallApprovalResponse } from "@/api/client/types.gen";
-import { InboxBatchDecisionDialog } from "@/app/w/[workspace]/(main)/inbox/components/InboxBatchDecisionDialog";
-import { InboxClientPanel } from "@/app/w/[workspace]/(main)/inbox/components/InboxClientPanel";
-import { InboxDecisionList } from "@/app/w/[workspace]/(main)/inbox/components/InboxDecisionList";
-import { InboxDetailEmpty } from "@/app/w/[workspace]/(main)/inbox/components/InboxDetailEmpty";
-import { InboxEmptyState } from "@/app/w/[workspace]/(main)/inbox/components/InboxEmptyState";
-import { InboxSelectionBar } from "@/app/w/[workspace]/(main)/inbox/components/InboxSelectionBar";
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
+import type { ApprovalDecisionResult } from "@/components/Approvals/ApprovalDecisionCard";
+import ContentBlock from "@/components/ContentBlock/ContentBlock";
+import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
+import FormError from "@/components/FormError";
+import { InboxBatchDecisionDialog } from "@/components/Inbox/InboxBatchDecisionDialog";
+import { InboxClientPanel } from "@/components/Inbox/InboxClientPanel";
+import { InboxDecisionList } from "@/components/Inbox/InboxDecisionList";
+import { InboxDetailEmpty } from "@/components/Inbox/InboxDetailEmpty";
+import { InboxEmptyState } from "@/components/Inbox/InboxEmptyState";
+import { InboxSelectionBar } from "@/components/Inbox/InboxSelectionBar";
 import {
   countInbox,
   decidedStatus,
@@ -28,14 +32,11 @@ import {
   type FilterValue,
   type InboxDecision,
   type InboxTask,
-} from "@/app/w/[workspace]/(main)/inbox/components/inboxShared";
-import { InboxTaskList } from "@/app/w/[workspace]/(main)/inbox/components/InboxTaskList";
-import { InboxToolbar } from "@/app/w/[workspace]/(main)/inbox/components/InboxToolbar";
-import { InboxToolCallList } from "@/app/w/[workspace]/(main)/inbox/components/InboxToolCallList";
-import type { ApprovalDecisionResult } from "@/components/Approvals/ApprovalDecisionCard";
-import ContentBlock from "@/components/ContentBlock/ContentBlock";
-import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
-import FormError from "@/components/FormError";
+  type InboxToolCall,
+} from "@/components/Inbox/inboxShared";
+import { InboxTaskList } from "@/components/Inbox/InboxTaskList";
+import { InboxToolbar } from "@/components/Inbox/InboxToolbar";
+import { InboxToolCallList } from "@/components/Inbox/InboxToolCallList";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -44,9 +45,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
+import {
+  useWorkspaceRouter,
+  WorkspaceScope,
+} from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { resolveEscalationAction } from "@/lib/server-actions";
+import {
+  ALL_WORKSPACES_TARGET_PARAM,
+  workspacePath,
+} from "@/lib/workspace-routes";
 
 interface InboxClientProps {
   items: InboxTask[];
@@ -55,8 +63,16 @@ interface InboxClientProps {
   decisionsTotal: number;
   decisionsError: string | null;
   /** Client tool calls waiting on an approval link. */
-  toolCalls: ToolCallApprovalResponse[];
+  toolCalls: InboxToolCall[];
   toolCallsError: string | null;
+  /** The page's trail; the inbox's own title when omitted. */
+  breadcrumb?: { label: string; href?: string }[];
+  /**
+   * Items from many workspaces, each carrying its own: each row and the open
+   * pane act in theirs, and the URL names the open one's for its actions. No
+   * decisions tab: decisions are listed per workspace.
+   */
+  allWorkspaces?: boolean;
 }
 
 type BatchDecision = { approved: boolean; tasks: InboxTask[] };
@@ -69,6 +85,8 @@ export function InboxClient({
   decisionsError,
   toolCalls,
   toolCallsError,
+  breadcrumb,
+  allWorkspaces = false,
 }: InboxClientProps) {
   const router = useWorkspaceRouter();
   const t = useTranslations("InboxPage");
@@ -76,6 +94,13 @@ export function InboxClient({
     "filter",
     parseAsStringLiteral(FILTER_KEYS).withDefault("all")
   );
+  const [, setOpenWorkspace] = useQueryState(
+    ALL_WORKSPACES_TARGET_PARAM,
+    parseAsString
+  );
+  // A path in the item's own workspace, or in the page's.
+  const pathOf = (item: { workspace?: { slug: string } }, path: string) =>
+    item.workspace ? workspacePath(item.workspace.slug, path) : path;
   const [isCompactLayout, setIsCompactLayout] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -132,6 +157,13 @@ export function InboxClient({
 
   const selected =
     visible.find((task) => String(task.id) === selectedId) ?? null;
+
+  // The open item's workspace is in the URL: the actions its pane posts go to
+  // the page URL, and the proxy scopes them by it.
+  const openSlug = allWorkspaces ? (selected?.workspace?.slug ?? null) : null;
+  useEffect(() => {
+    if (allWorkspaces) void setOpenWorkspace(openSlug);
+  }, [allWorkspaces, openSlug, setOpenWorkspace]);
   // Keep the reading surface in sync with an optimistic resolve so the action
   // footer never offers controls for a task that has already been handled.
   const selectedWithEffectiveStatus = selected
@@ -155,7 +187,9 @@ export function InboxClient({
   function openNextPending() {
     const next = items.find((task) => isPending(effectiveStatus(task)));
     if (!next) {
-      if (toolCalls[0]) router.push(`/approve/${toolCalls[0].id}`);
+      if (toolCalls[0]) {
+        router.push(pathOf(toolCalls[0], `/approve/${toolCalls[0].id}`));
+      }
       return;
     }
     if (filter !== "all" && filter !== "pending") changeFilter("pending");
@@ -179,7 +213,7 @@ export function InboxClient({
     const id = String(task.id);
 
     if (!escalationId) {
-      router.push(`/tasks/${id}`);
+      router.push(pathOf(task, `/tasks/${id}`));
       return;
     }
 
@@ -214,7 +248,8 @@ export function InboxClient({
         id,
         escalationId,
         approved,
-        comment
+        comment,
+        task.workspace?.slug
       );
       if (result.error) {
         console.error("Failed to resolve escalation:", result.error);
@@ -258,7 +293,8 @@ export function InboxClient({
           String(task.id),
           task.escalation_id as string,
           approved,
-          comment
+          comment,
+          task.workspace?.slug
         )
       )
     );
@@ -317,13 +353,21 @@ export function InboxClient({
 
   return (
     <ContentBlock
-      header={{ breadcrumb: [{ label: t("title") }], controls: approveAll }}
+      header={{
+        breadcrumb: breadcrumb ?? [{ label: t("title") }],
+        controls: approveAll,
+      }}
       subheader={
         error ? undefined : (
           <InboxToolbar
             counts={counts}
             filter={filter}
             onChange={changeFilter}
+            filters={
+              allWorkspaces
+                ? FILTER_KEYS.filter((key) => key !== "decided")
+                : FILTER_KEYS
+            }
           />
         )
       }
@@ -358,11 +402,13 @@ export function InboxClient({
                 <SheetTitle>{t("sheet.title")}</SheetTitle>
                 <SheetDescription>{t("sheet.description")}</SheetDescription>
               </SheetHeader>
-              <InboxClientPanel
-                task={selectedWithEffectiveStatus}
-                onResolve={resolveOne}
-                onClose={() => setSelectedId(null)}
-              />
+              <OpenPane task={selectedWithEffectiveStatus}>
+                <InboxClientPanel
+                  task={selectedWithEffectiveStatus}
+                  onResolve={resolveOne}
+                  onClose={() => setSelectedId(null)}
+                />
+              </OpenPane>
             </SheetContent>
           </Sheet>
 
@@ -416,11 +462,13 @@ export function InboxClient({
           {!isCompactLayout && (
             <aside className="hidden min-h-0 min-w-0 flex-1 overflow-hidden bg-background lg:flex">
               {selectedWithEffectiveStatus ? (
-                <InboxClientPanel
-                  task={selectedWithEffectiveStatus}
-                  onResolve={resolveOne}
-                  onClose={() => setSelectedId(null)}
-                />
+                <OpenPane task={selectedWithEffectiveStatus}>
+                  <InboxClientPanel
+                    task={selectedWithEffectiveStatus}
+                    onResolve={resolveOne}
+                    onClose={() => setSelectedId(null)}
+                  />
+                </OpenPane>
               ) : (
                 <InboxDetailEmpty
                   pendingCount={counts.pending}
@@ -443,5 +491,20 @@ export function InboxClient({
         }}
       />
     </ContentBlock>
+  );
+}
+
+/** The open item's pane, in the item's own workspace when it carries one. */
+function OpenPane({
+  task,
+  children,
+}: {
+  task: InboxTask | null;
+  children: ReactNode;
+}) {
+  return task?.workspace ? (
+    <WorkspaceScope slug={task.workspace.slug}>{children}</WorkspaceScope>
+  ) : (
+    <>{children}</>
   );
 }

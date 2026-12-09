@@ -1,12 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import EmptyState from "@/components/EmptyState";
+import InboxScene from "@/components/illustrations/InboxScene";
 import {
   type FilterValue,
   type InboxCounts,
-} from "@/app/w/[workspace]/(main)/inbox/components/inboxShared";
-import EmptyState from "@/components/EmptyState";
-import InboxScene from "@/components/illustrations/InboxScene";
+} from "@/components/Inbox/inboxShared";
 
 interface InboxEmptyStateProps {
   filter: FilterValue;

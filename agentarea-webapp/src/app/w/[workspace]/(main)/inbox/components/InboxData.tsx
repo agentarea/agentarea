@@ -5,8 +5,8 @@ import type { ToolCallApprovalResponse } from "@/api/client/types.gen";
 import { resolvePrincipalNamesAction } from "@/components/Approvals/actions";
 import { getInbox, listToolCallApprovals, type TaskWithAgent } from "@/lib/api";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
-import { InboxClient } from "./InboxClient";
-import type { InboxDecision } from "./inboxShared";
+import { InboxClient } from "@/components/Inbox/InboxClient";
+import type { InboxDecision } from "@/components/Inbox/inboxShared";
 
 const DECISIONS_PAGE_SIZE = 100;
 const TOOL_CALLS_PAGE_SIZE = 100;

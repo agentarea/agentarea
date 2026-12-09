@@ -102,24 +102,18 @@ export type Row = {
 export function RowGroup({
   label,
   kind,
-  icon,
   rows,
 }: {
   label: string;
+  kind: StatusKind;
   rows: Row[];
-} & ({ kind: StatusKind; icon?: never } | { icon: ReactNode; kind?: never })) {
+}) {
   if (rows.length === 0) return null;
   return (
     <CollapsibleGroup
       label={label}
       count={rows.reduce((n, r) => n + (r.count ?? 1), 0)}
-      icon={
-        kind ? (
-          <StatusIndicator kind={kind} size="sm" aria-label={label} />
-        ) : (
-          icon
-        )
-      }
+      icon={<StatusIndicator kind={kind} size="sm" aria-label={label} />}
       sticky={false}
       headerClassName="px-10 lg:sticky lg:top-0 lg:z-10"
     >
