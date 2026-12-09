@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -33,7 +34,7 @@ func TestAWorkspaceReachedByFoldersOnlyIsNotRead(t *testing.T) {
 	read, folder := uuid.NewString(), uuid.NewString()
 	p := authn.Principal{UserID: "u1", AccessibleWorkspaces: []string{read}, FolderWorkspaces: []string{folder}}
 	var entered []string
-	callers, err := readableWorkspaces(context.Background(), p, enterAll(map[string]string{read: "acme"}, &entered))
+	callers, err := readableWorkspaces(context.Background(), slog.Default(), p, enterAll(map[string]string{read: "acme"}, &entered))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,11 +46,34 @@ func TestAWorkspaceReachedByFoldersOnlyIsNotRead(t *testing.T) {
 func TestAWorkspaceThatRefusesEntryFailsTheWholeRead(t *testing.T) {
 	p := authn.Principal{UserID: "u1", AccessibleWorkspaces: []string{uuid.NewString()}}
 	refused := errors.New("refused")
-	_, err := readableWorkspaces(context.Background(), p, func(context.Context, authn.Principal, string) (authn.Caller, error) {
+	_, err := readableWorkspaces(context.Background(), slog.Default(), p, func(context.Context, authn.Principal, string) (authn.Caller, error) {
 		return authn.Caller{}, refused
 	})
 	if !errors.Is(err, refused) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// The membership graph can name a workspace the database no longer holds;
+// the gate finds it unreachable, so it is not one the caller reads.
+func TestAWorkspaceTheGateCannotReachIsLeftOut(t *testing.T) {
+	gone, kept := uuid.NewString(), uuid.NewString()
+	p := authn.Principal{UserID: "u1", AccessibleWorkspaces: []string{gone, kept}}
+	callers, err := readableWorkspaces(context.Background(), slog.Default(), p, func(_ context.Context, p authn.Principal, id string) (authn.Caller, error) {
+		if id == gone {
+			return authn.Caller{}, &scope.UnreachableError{Reference: id}
+		}
+		ws, err := scope.NewWorkspace(id, "kept")
+		if err != nil {
+			return authn.Caller{}, err
+		}
+		return p.Enter(ws)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(callers) != 1 || callers[0].Workspace.ID() != kept {
+		t.Fatalf("callers = %+v", callers)
 	}
 }
 
