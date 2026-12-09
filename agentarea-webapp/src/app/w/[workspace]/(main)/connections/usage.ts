@@ -12,6 +12,14 @@ export interface ConnectionUsage {
   agents: number;
   /** Distinct tools granted across those agents; `null` when at least one agent is granted every tool. */
   grantedTools: number | null;
+  /** Folders the connection is linked into. */
+  folders: string[];
+}
+
+/** A folder as the projects list returns it, with its linked connections. */
+export interface FolderLinks {
+  name: string;
+  mcp_instances?: { id: string }[] | null;
 }
 
 /**
@@ -20,7 +28,8 @@ export interface ConnectionUsage {
  */
 export function buildConnectionUsage(
   agents: AgentResponse[],
-  connectionKeys: { id: string; name: string }[]
+  connectionKeys: { id: string; name: string }[],
+  folders: FolderLinks[] = []
 ): Record<string, ConnectionUsage> {
   const keyById = new Map<string, string>();
   for (const connection of connectionKeys) {
@@ -64,6 +73,11 @@ export function buildConnectionUsage(
       grantedTools: wildcardConnections.has(connection.id)
         ? null
         : (grantedByConnection.get(connection.id)?.size ?? 0),
+      folders: folders
+        .filter((folder) =>
+          folder.mcp_instances?.some((ref) => ref.id === connection.id)
+        )
+        .map((folder) => folder.name),
     };
   }
   return usage;

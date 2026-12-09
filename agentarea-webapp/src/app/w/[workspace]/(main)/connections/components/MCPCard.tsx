@@ -43,7 +43,6 @@ import {
   getConnectionTypes,
   getMCPConnectionTitle,
   getMCPInstanceToolCount,
-  TRANSPORT_LABEL,
 } from "../utils";
 import { PersonalBadge } from "./ConnectionSharing";
 
@@ -134,36 +133,23 @@ export function MCPInstanceCard({
     last_dispatch: instance.last_dispatch,
     toolCount,
   });
-  // Granted beats available: a card that brags "400 tools" hides whether any
-  // agent holds them, which is the fact worth scanning for.
-  const granted = usage
-    ? usage.grantedTools === null
-      ? t("allTools")
-      : `${usage.grantedTools} / ${toolCount}`
-    : null;
-  const facts: CardFact[] = [
-    {
-      key: "tools",
-      icon: ENTITY_ICONS.tool,
-      value: granted ?? String(toolCount),
-      label: granted
-        ? t("toolsGranted", { granted })
-        : t("toolsTotal", { total: toolCount }),
-    },
-  ];
-  if (usage) {
+  const facts: CardFact[] = [];
+  if (usage && usage.agents > 0) {
     facts.push({
       key: "agents",
       icon: ENTITY_ICONS.agent,
       value: String(usage.agents),
-      label:
-        usage.agents === 0
-          ? t("unused")
-          : t("agentCount", { count: usage.agents }),
+      label: t("agentCount", { count: usage.agents }),
     });
   }
-
-  const typeLabel = TRANSPORT_LABEL[instance.transport];
+  if (usage && usage.folders.length > 0) {
+    facts.push({
+      key: "folders",
+      icon: ENTITY_ICONS.project,
+      value: String(usage.folders.length),
+      label: usage.folders.join(", "),
+    });
+  }
 
   const providerIcon = getMCPConnectionIconSrc(instance, serverSpec);
   const displayTitle = getMCPConnectionTitle(instance, serverSpec);
@@ -182,11 +168,7 @@ export function MCPInstanceCard({
             </StatusIndicator>
           }
           badge={instance.personal ? <PersonalBadge /> : undefined}
-          // The type last: it is the one to drop when the card is narrow.
-          facts={[
-            ...facts,
-            { key: "type", value: typeLabel, label: typeLabel },
-          ]}
+          facts={facts}
         />
       }
     />
@@ -257,7 +239,6 @@ interface OpenAPIConnectionCardProps {
 export function OpenAPIConnectionCard({
   connection,
 }: OpenAPIConnectionCardProps) {
-  const t = useTranslations("MCPServersPage.table");
   const tState = useTranslations("MCPServersPage.state");
   const toolCount = connection.available_tools.length;
   const connectionState = getOpenApiConnectionState(
@@ -279,26 +260,8 @@ export function OpenAPIConnectionCard({
               {tState(connectionState.key)}
             </StatusIndicator>
           }
-          badge={
-            <>
-              <Badge
-                size="sm"
-                variant="outline"
-                className="h-5 px-1.5 font-normal text-foreground border-border"
-              >
-                OpenAPI
-              </Badge>
-              {connection.personal && <PersonalBadge />}
-            </>
-          }
-          facts={[
-            {
-              key: "tools",
-              icon: ENTITY_ICONS.tool,
-              value: String(toolCount),
-              label: t("toolsTotal", { total: toolCount }),
-            },
-          ]}
+          badge={connection.personal ? <PersonalBadge /> : undefined}
+          facts={[]}
         />
       }
     />

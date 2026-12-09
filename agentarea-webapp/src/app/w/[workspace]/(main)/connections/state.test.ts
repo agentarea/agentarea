@@ -101,3 +101,25 @@ describe("getOpenApiConnectionState", () => {
     expect(state.key).toBe("broken");
   });
 });
+
+describe("connection state error", () => {
+  it("carries the reason of a failed call or a failed probe", () => {
+    expect(
+      getMcpConnectionState({
+        verification: { status: "succeeded", at: iso(72 * HOUR) },
+        last_dispatch: { status: "failed", at: iso(HOUR), error: "HTTP 401" },
+        toolCount: 3,
+      }).error
+    ).toBe("HTTP 401");
+    expect(
+      getMcpConnectionState({
+        verification: {
+          status: "failed",
+          at: iso(HOUR),
+          error: { message: "image not found" },
+        },
+        toolCount: 0,
+      }).error
+    ).toBe("image not found");
+  });
+});

@@ -6,14 +6,14 @@ import type { ConnectionUsage } from "./usage";
 function row(
   name: string,
   key: ConnectionStateKey,
-  usage?: ConnectionUsage,
+  usage?: Omit<ConnectionUsage, "folders">,
   type: ConnectionListRow["_type"] = "mcp"
 ): ConnectionListRow {
   return {
     name,
     _type: type,
-    _state: { key, kind: "draft", at: null },
-    _usage: usage,
+    _state: { key, kind: "draft", at: null, error: null },
+    _usage: usage && { ...usage, folders: [] },
   };
 }
 

@@ -28,6 +28,8 @@ export interface ConnectionState {
   kind: StatusKind;
   /** Timestamp of the signal this verdict came from, when known. */
   at: string | null;
+  /** Why it fails, as the last call or the probe reported it. */
+  error: string | null;
 }
 
 const KINDS: Record<ConnectionStateKey, StatusKind> = {
@@ -39,13 +41,24 @@ const KINDS: Record<ConnectionStateKey, StatusKind> = {
   unconfigured: "attention",
 };
 
-function state(key: ConnectionStateKey, at: string | null): ConnectionState {
-  return { key, at, kind: KINDS[key] };
+function state(
+  key: ConnectionStateKey,
+  at: string | null,
+  error: string | null = null
+): ConnectionState {
+  return { key, at, error, kind: KINDS[key] };
 }
 
 interface VerificationLike {
   status?: string;
   at?: string | null;
+  error?: { message?: string } | string | null;
+}
+
+function verificationError(v: VerificationLike | null): string | null {
+  const e = v?.error;
+  if (!e) return null;
+  return typeof e === "string" ? e : (e.message ?? null);
 }
 
 export function getMcpConnectionState(instance: {
@@ -55,7 +68,8 @@ export function getMcpConnectionState(instance: {
   json_spec?: Record<string, unknown> | null;
   toolCount: number;
 }): ConnectionState {
-  const verification = (instance.verification ?? null) as VerificationLike | null;
+  const verification = (instance.verification ??
+    null) as VerificationLike | null;
   const dispatch = readLastDispatch(instance.last_dispatch);
   const verifiedAt = verification?.at ?? null;
 
@@ -64,7 +78,9 @@ export function getMcpConnectionState(instance: {
   }
 
   const dispatchState = dispatch
-    ? state(dispatch.status === "succeeded" ? "working" : "failing", dispatch.at)
+    ? dispatch.status === "succeeded"
+      ? state("working", dispatch.at)
+      : state("failing", dispatch.at, dispatch.error)
     : null;
 
   if (verification?.status === "failed") {
@@ -73,7 +89,9 @@ export function getMcpConnectionState(instance: {
     // a call that succeeded after a failed probe means the probe is stale.
     const dispatchIsNewer =
       dispatchState?.at && verifiedAt && dispatchState.at > verifiedAt;
-    return dispatchIsNewer ? dispatchState : state("broken", verifiedAt);
+    return dispatchIsNewer
+      ? dispatchState
+      : state("broken", verifiedAt, verificationError(verification));
   }
 
   if (dispatchState) return dispatchState;
@@ -102,7 +120,9 @@ export function getOpenApiConnectionState(
   }
   const dispatch = readLastDispatch(lastDispatch);
   if (dispatch) {
-    return state(dispatch.status === "succeeded" ? "working" : "failing", dispatch.at);
+    return dispatch.status === "succeeded"
+      ? state("working", dispatch.at)
+      : state("failing", dispatch.at, dispatch.error);
   }
   return toolCount > 0 ? state("ready", null) : state("unconfigured", null);
 }

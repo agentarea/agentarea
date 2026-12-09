@@ -134,7 +134,7 @@ function matchesFilter(row: ConnectionListRow, filter: ListFilter): boolean {
     case "attention":
       return SECTION_OF[row._state.key] === "attention";
     case "unused":
-      return row._usage?.agents === 0;
+      return row._usage?.agents === 0 && row._usage.folders.length === 0;
     case "unrestricted":
       return row._usage?.grantedTools === null;
     default:
