@@ -48,6 +48,16 @@ func (s *Service) stampDispatch(id string, errMsg *string) {
 	}
 }
 
+// StampProxiedCall records a tool call made through the MCP proxy (an app,
+// an outside MCP client) as a run's call is recorded; failure marks it failed.
+func (s *Service) StampProxiedCall(id, failure string) {
+	if failure == "" {
+		s.stampDispatch(id, nil)
+		return
+	}
+	s.stampDispatch(id, &failure)
+}
+
 // RunDispatchStamps writes queued stamps every half second until ctx ends,
 // then drains the queue once more.
 func (s *Service) RunDispatchStamps(ctx context.Context) error {

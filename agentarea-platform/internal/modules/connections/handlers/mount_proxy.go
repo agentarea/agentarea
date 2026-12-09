@@ -139,6 +139,13 @@ func (p *instanceProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	resp, err := proxySend(ctx, r, up, body)
+	status := 0
+	if resp != nil {
+		status = resp.StatusCode
+	}
+	if called, failure := service.ProxiedCallOutcome(body, status, err); called {
+		svc.StampProxiedCall(inst.ID, failure)
+	}
 	if err != nil {
 		p.g.s.svc.Log().WarnContext(ctx, "Upstream MCP error", "instance_id", inst.ID, "error", err)
 		p.fail(w, r, http.StatusBadGateway, "Upstream MCP error: "+err.Error())
