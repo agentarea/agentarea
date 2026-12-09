@@ -55,6 +55,11 @@ func (b BundleStreams) StreamNamed(ctx context.Context, name string) (string, bo
 	if err != nil {
 		return "", false, err
 	}
+	if name == domain.PlatformStreamName {
+		// Every workspace has one; it is only stored once something needs it.
+		st, _, err := b.S.ensurePlatformStream(ctx, c.Workspace)
+		return st.ID, err == nil, err
+	}
 	var st domain.Stream
 	var ok bool
 	err = b.S.read(ctx, c.Workspace, func(sess db.Session) error {
