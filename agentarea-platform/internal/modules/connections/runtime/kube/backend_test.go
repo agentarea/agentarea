@@ -159,6 +159,26 @@ func TestCreateRepairsAnIncompleteGraph(t *testing.T) {
 	}
 }
 
+func TestCreateReplacesAWorkloadOfAnotherImage(t *testing.T) {
+	b, cs := testBackend(t, testConfig(workload.IsolationStandard))
+	ctx := context.Background()
+	if _, err := b.Create(ctx, testSpec()); err != nil {
+		t.Fatal(err)
+	}
+	next := testSpec()
+	next.Image = "ghcr.io/vendor/mcp:2.0"
+	if _, err := b.Create(ctx, next); err != nil {
+		t.Fatal(err)
+	}
+	d, err := cs.AppsV1().Deployments(testNamespace).Get(ctx, "mcp-"+testInstanceID, metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := d.Spec.Template.Spec.Containers[0].Image; got != next.Image {
+		t.Fatalf("deployment runs %q, want %q", got, next.Image)
+	}
+}
+
 func TestDeleteRemovesTheGraphAndForgetsAnAbsentInstance(t *testing.T) {
 	b, cs := testBackend(t, testConfig(workload.IsolationStandard))
 	ctx := context.Background()

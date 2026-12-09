@@ -107,11 +107,21 @@ func (b *Backend) Create(ctx context.Context, spec workload.Spec) (workload.Stat
 			return workload.Status{}, gerr
 		}
 		if complete {
-			return b.created(name, spec), nil
+			image, ierr := b.runningImage(ctx, name)
+			if ierr != nil {
+				return workload.Status{}, ierr
+			}
+			if image == spec.Image {
+				return b.created(name, spec), nil
+			}
+			// The spec moved to another image: the workload is replaced, never
+			// left serving the image it was created with.
+			b.log.Info("mcp image changed, re-creating", "instance_id", spec.InstanceID, "from", image, "to", spec.Image)
+		} else {
+			b.log.Warn("mcp resource graph is incomplete, re-creating", "instance_id", spec.InstanceID)
 		}
-		b.log.Warn("mcp resource graph is incomplete, re-creating", "instance_id", spec.InstanceID)
 		if cerr := b.cleanup(ctx, name); cerr != nil {
-			return workload.Status{}, fmt.Errorf("clean up partial resources for %s: %w", name, cerr)
+			return workload.Status{}, fmt.Errorf("clean up resources for %s: %w", name, cerr)
 		}
 	case err == nil:
 		b.log.Info("stale resources of another instance, cleaning up",
@@ -238,6 +248,19 @@ func firstQuantity(values ...string) (resource.Quantity, error) {
 		}
 	}
 	return resource.Quantity{}, nil
+}
+
+// runningImage is the image of the instance's server container.
+func (b *Backend) runningImage(ctx context.Context, name string) (string, error) {
+	d, err := b.client.AppsV1().Deployments(b.cfg.Namespace).Get(ctx, resourceName(name), metav1.GetOptions{})
+	if err != nil {
+		return "", fmt.Errorf("read deployment of %s: %w", name, err)
+	}
+	containers := d.Spec.Template.Spec.Containers
+	if len(containers) == 0 {
+		return "", nil
+	}
+	return containers[0].Image, nil
 }
 
 func (b *Backend) graphComplete(ctx context.Context, name string) (bool, error) {
