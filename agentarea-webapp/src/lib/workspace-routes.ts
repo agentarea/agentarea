@@ -39,6 +39,19 @@ export const WORKSPACE_ROUTES = [
 
 export const WORKSPACE_HOME = "/dashboard";
 
+/**
+ * The pages that read every workspace of the caller at once. They sit outside
+ * any `/w/{slug}`: no single workspace scopes them.
+ */
+export const ALL_WORKSPACES_PATH = "/all";
+
+export function isAllWorkspacesPath(pathname: string): boolean {
+  const [path] = splitSuffix(pathname);
+  return (
+    path === ALL_WORKSPACES_PATH || path.startsWith(`${ALL_WORKSPACES_PATH}/`)
+  );
+}
+
 const ROUTE_SET: ReadonlySet<string> = new Set(WORKSPACE_ROUTES);
 
 /**

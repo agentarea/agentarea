@@ -30,10 +30,12 @@ func wildcardPath(r *http.Request) (string, error) {
 }
 
 // Mount registers the runs routes on r behind workspace, the edge's
-// middleware that admits the caller into /v1/workspaces/{workspace}.
-// decide is mounted only with governance's audit writer, decisions only
-// with its audit reader.
-func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.Handler, h *Server) {
+// middleware that admits the caller into /v1/workspaces/{workspace}, and the
+// /v1/me routes behind principal, which admits a caller on a route that acts
+// on no single workspace. decide is mounted only with governance's audit
+// writer, decisions only with its audit reader, the /v1/me routes only with
+// principal and the server's enter.
+func Mount(r chi.Router, errs *httpx.Errors, workspace, principal func(http.Handler) http.Handler, h *Server) {
 	w := &gen.ServerInterfaceWrapper{
 		Handler: gen.NewStrictHandlerWithOptions(h, nil, gen.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc: errs.WriteRequest, ResponseErrorHandlerFunc: errs.Write,
@@ -100,6 +102,12 @@ func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.H
 	}
 	on(request{query: allTasksQuery}).Get(p+"/tasks/", w.GetAllTasksV1TasksGet)
 	on(request{pathUUIDs: []string{"task_id"}}).Get(p+"/tasks/{task_id}", w.GetTaskByIdV1TasksTaskIdGet)
+
+	if principal != nil && h.enter != nil {
+		me := r.With(principal)
+		me.With(request{account: true}.middleware(errs)).Get("/v1/me/inbox", w.ListMyInboxV1MeInboxGet)
+		me.With(request{account: true, query: myTasksQuery}.middleware(errs)).Get("/v1/me/tasks", w.ListMyTasksV1MeTasksGet)
+	}
 
 	on(request{query: approvalsQuery}).Get(p+"/tool-call-approvals", w.ListToolCallApprovalsV1ToolCallApprovalsGet)
 	on(request{}).Get(p+"/tool-call-approvals/{approval_id}", w.GetToolCallApprovalV1ToolCallApprovalsApprovalIdGet)

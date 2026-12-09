@@ -33,6 +33,11 @@ type SurfaceDeps struct {
 	Audit governanceapi.AuditWriter
 	// Workspace admits the caller into /v1/workspaces/{workspace}.
 	Workspace func(http.Handler) http.Handler
+	// Principal admits a caller on a route that acts on no single workspace,
+	// and Enter admits it into one workspace it reaches; the /v1/me routes
+	// need both.
+	Principal func(http.Handler) http.Handler
+	Enter     service.EnterFunc
 	// AgentQueue is AGENTAREA_TEMPORAL_QUEUE, read when a run starts.
 	AgentQueue func() string
 }
@@ -76,7 +81,7 @@ func (m *Surface) Serve() serve.Module {
 		Name:   "runs",
 		Errors: handlers.MapError,
 		Mount: func(rt serve.Routes) error {
-			handlers.Mount(rt.Mux.Chi(), rt.Errors, m.d.Workspace, handlers.New(m.s, m.d.Audit))
+			handlers.Mount(rt.Mux.Chi(), rt.Errors, m.d.Workspace, m.d.Principal, handlers.New(m.s, m.d.Audit, m.d.Enter))
 			return nil
 		},
 	}

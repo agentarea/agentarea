@@ -96,23 +96,30 @@ export type Row = {
 
 /**
  * A collapsible group of dashboard rows; nothing when it has none. The header
- * counts runs, so a folded row counts as many.
+ * counts runs, so a folded row counts as many. Its glyph is the status of
+ * `kind`, or `icon` when the group is not a status (a workspace).
  */
 export function RowGroup({
   label,
   kind,
+  icon,
   rows,
 }: {
   label: string;
-  kind: StatusKind;
   rows: Row[];
-}) {
+} & ({ kind: StatusKind; icon?: never } | { icon: ReactNode; kind?: never })) {
   if (rows.length === 0) return null;
   return (
     <CollapsibleGroup
       label={label}
       count={rows.reduce((n, r) => n + (r.count ?? 1), 0)}
-      icon={<StatusIndicator kind={kind} size="sm" aria-label={label} />}
+      icon={
+        kind ? (
+          <StatusIndicator kind={kind} size="sm" aria-label={label} />
+        ) : (
+          icon
+        )
+      }
       sticky={false}
       headerClassName="px-10 lg:sticky lg:top-0 lg:z-10"
     >

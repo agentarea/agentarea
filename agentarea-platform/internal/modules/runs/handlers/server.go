@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	gen "github.com/agentarea/agentarea/agentarea-platform/api/openapi/runs"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
@@ -21,13 +22,17 @@ type Server struct {
 	audit governanceapi.AuditWriter
 	// authority is requires_task_authority.
 	authority func(ctx context.Context, taskID string) error
+	// enter admits the principal into each workspace the /v1/me routes read;
+	// nil leaves them unmounted.
+	enter service.EnterFunc
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
 
-// New builds the server; audit is governance's writer the approval decision records with.
-func New(s *service.Surface, audit governanceapi.AuditWriter) *Server {
-	return &Server{s: s, audit: audit, authority: s.RequireTaskAuthority}
+// New builds the server; audit is governance's writer the approval decision
+// records with, enter how the /v1/me routes act in each workspace.
+func New(s *service.Surface, audit governanceapi.AuditWriter, enter service.EnterFunc) *Server {
+	return &Server{s: s, audit: audit, authority: s.RequireTaskAuthority, enter: enter}
 }
 
 // errUnmounted answers an operation whose route is not mounted in this process.
@@ -202,6 +207,32 @@ func (h *Server) GetInboxItemsV1InboxGet(ctx context.Context, _ gen.GetInboxItem
 func (h *Server) ListApprovalDecisionsV1InboxDecisionsGet(ctx context.Context, _ gen.ListApprovalDecisionsV1InboxDecisionsGetRequestObject) (gen.ListApprovalDecisionsV1InboxDecisionsGetResponseObject, error) {
 	in := inputFrom(ctx)
 	return ok(h.s.Decisions(ctx, in.page, in.size))
+}
+
+func (h *Server) ListMyInboxV1MeInboxGet(ctx context.Context, _ gen.ListMyInboxV1MeInboxGetRequestObject) (gen.ListMyInboxV1MeInboxGetResponseObject, error) {
+	p, err := principal(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return ok(h.s.MyInbox(ctx, p, h.enter, MaxInboxPageSize))
+}
+
+func (h *Server) ListMyTasksV1MeTasksGet(ctx context.Context, _ gen.ListMyTasksV1MeTasksGetRequestObject) (gen.ListMyTasksV1MeTasksGetResponseObject, error) {
+	p, err := principal(ctx)
+	if err != nil {
+		return nil, err
+	}
+	in := inputFrom(ctx)
+	return listOf(h.s.MyTasks(ctx, p, h.enter, service.TaskQuery{Statuses: in.statuses, Limit: in.limit, TopLevel: in.topLevel}))
+}
+
+// principal is the caller of a route that acts on no single workspace.
+func principal(ctx context.Context) (authn.Principal, error) {
+	p, found := authn.PrincipalFrom(ctx)
+	if !found {
+		return authn.Principal{}, authn.ErrUnauthenticated
+	}
+	return p, nil
 }
 
 func (h *Server) GetAllTasksV1TasksGet(ctx context.Context, _ gen.GetAllTasksV1TasksGetRequestObject) (gen.GetAllTasksV1TasksGetResponseObject, error) {

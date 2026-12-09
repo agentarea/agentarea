@@ -15,7 +15,7 @@ import {
   type StatusKind,
 } from "@/lib/status";
 import { cn } from "@/lib/utils";
-import { RowGroup, type Row } from "./DashboardRow";
+import { RowGroup, type Row } from "@/components/DashboardRow";
 import { formatRelTime } from "./relTime";
 import { firstLine, groupStopped } from "./stopped";
 

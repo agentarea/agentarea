@@ -47,9 +47,9 @@ func routerWith(t *testing.T, authority func(context.Context, string) error) htt
 	}
 	s := service.NewSurface(service.SurfaceDeps{DB: fakeDB{}, AppURL: "http://app", Log: quiet()})
 	r := chi.NewRouter()
-	srv := New(s, nil)
+	srv := New(s, nil, nil)
 	srv.authority = authority
-	Mount(r, httpx.NewErrors("http://api", quiet(), MapError, edgeAdmin), workspace, srv)
+	Mount(r, httpx.NewErrors("http://api", quiet(), MapError, edgeAdmin), workspace, nil, srv)
 	return r
 }
 
@@ -147,4 +147,46 @@ func edgeAdmin(err error) (*httpx.Error, bool) {
 		return httpx.HTTPError(http.StatusForbidden, authz.NotAdminDetail), true
 	}
 	return nil, false
+}
+
+// meRouter mounts the /v1/me routes behind a principal that reads the given workspaces.
+func meRouter(t *testing.T, accessible ...string) http.Handler {
+	t.Helper()
+	principal := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			p := authn.Principal{UserID: "user-1", AccessibleWorkspaces: accessible}
+			next.ServeHTTP(w, r.WithContext(authn.WithPrincipal(r.Context(), p)))
+		})
+	}
+	enter := func(_ context.Context, p authn.Principal, id string) (authn.Caller, error) {
+		ws, err := scope.NewWorkspace(id, "acme")
+		return authn.Caller{Principal: p, Workspace: ws}, err
+	}
+	s := service.NewSurface(service.SurfaceDeps{DB: fakeDB{}, AppURL: "http://app", Log: quiet()})
+	r := chi.NewRouter()
+	workspace := func(next http.Handler) http.Handler { return next }
+	Mount(r, httpx.NewErrors("http://api", quiet(), MapError, edgeAdmin), workspace, principal, New(s, nil, enter))
+	return r
+}
+
+func TestMyRoutesNameNoWorkspaceAndValidateTheirQuery(t *testing.T) {
+	h := meRouter(t)
+	code, body := call(t, h, "GET", "/v1/me/tasks?status=done&limit=1001", "")
+	if code != http.StatusUnprocessableEntity || !strings.Contains(body, `["query","status",0]`) || !strings.Contains(body, `"less_than_equal"`) || strings.Contains(body, `"workspace"`) {
+		t.Fatalf("%d %s", code, body)
+	}
+	if code, body := call(t, h, "GET", "/v1/me/tasks?status=running&top_level=true", ""); code != http.StatusOK || body != "[]" {
+		t.Fatalf("tasks: %d %s", code, body)
+	}
+	if code, body := call(t, h, "GET", "/v1/me/inbox", ""); code != http.StatusOK || body != `{"tasks":[],"tool_calls":[]}` {
+		t.Fatalf("inbox: %d %s", code, body)
+	}
+}
+
+func TestMyRoutesAreUnmountedWithoutThePrincipalEdge(t *testing.T) {
+	for _, path := range []string{"/v1/me/inbox", "/v1/me/tasks"} {
+		if code, _ := call(t, router(t), "GET", path, ""); code != http.StatusNotFound {
+			t.Errorf("%s answered %d", path, code)
+		}
+	}
 }

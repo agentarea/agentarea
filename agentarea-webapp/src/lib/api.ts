@@ -31,6 +31,7 @@ import type {
   InvitationResponse,
   ListPolicyRulesV1PoliciesGetData,
   ListRelationshipsV1AccessControlRelationshipsGetData,
+  ListMyTasksV1MeTasksGetData,
   ListToolCallApprovalsV1ToolCallApprovalsGetData,
   ListWorkspaceEventsV1StreamsEventsGetData,
   McpInstanceConsumer,
@@ -2494,6 +2495,23 @@ export const getInbox = async (
   const result = await sdk.getInboxItemsV1InboxGet({
     client: serverClient,
     query: params,
+  });
+  return withStatus(result);
+};
+
+/** What waits on the caller in every workspace they read; callable outside any workspace. */
+export const getMyInbox = async () => {
+  const result = await sdk.listMyInboxV1MeInboxGet({ client: serverClient });
+  return withStatus(result);
+};
+
+/** The newest tasks across every workspace the caller reads; callable outside any workspace. */
+export const getMyTasks = async (
+  query?: ListMyTasksV1MeTasksGetData["query"]
+) => {
+  const result = await sdk.listMyTasksV1MeTasksGet({
+    client: serverClient,
+    query,
   });
   return withStatus(result);
 };

@@ -41,9 +41,9 @@ func createRouter(t *testing.T, execute error) http.Handler {
 	s := service.NewSurface(service.SurfaceDeps{DB: fakeDB{}, Log: quiet(), Policies: nopPolicies{}, Launcher: nopLauncher{},
 		Permissions: func(context.Context, authn.Caller, string, string, string) error { return execute }})
 	r := chi.NewRouter()
-	srv := New(s, nil)
+	srv := New(s, nil, nil)
 	srv.authority = func(context.Context, string) error { return nil }
-	Mount(r, httpx.NewErrors("http://api", quiet(), MapError, edgeAdmin), workspace, srv)
+	Mount(r, httpx.NewErrors("http://api", quiet(), MapError, edgeAdmin), workspace, nil, srv)
 	return r
 }
 

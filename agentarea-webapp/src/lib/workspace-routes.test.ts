@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  isAllWorkspacesPath,
   isWorkspaceRoute,
   prefixWorkspaceHref,
   rootLandingPath,
@@ -139,5 +140,14 @@ describe("rootLandingPath", () => {
     expect(rootLandingPath(new URLSearchParams("oauth=error"))).toBe(
       "/connections?oauth=error"
     );
+  });
+});
+
+describe("isAllWorkspacesPath", () => {
+  it("matches the all-workspaces pages and nothing that only starts alike", () => {
+    expect(isAllWorkspacesPath("/all")).toBe(true);
+    expect(isAllWorkspacesPath("/all/inbox?x=1")).toBe(true);
+    expect(isAllWorkspacesPath("/allowed")).toBe(false);
+    expect(isAllWorkspacesPath("/w/acme/all")).toBe(false);
   });
 });
