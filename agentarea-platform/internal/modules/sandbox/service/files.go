@@ -469,6 +469,27 @@ func (s *Service) History(ctx context.Context, ws scope.Workspace, path string) 
 	return clean, evs, err
 }
 
+// LastChanges is when a file under each prefix last changed, for the prefixes
+// with any change; the times are UTC.
+func (s *Service) LastChanges(ctx context.Context, ws scope.Workspace, prefixes []string) (map[string]time.Time, error) {
+	if len(prefixes) == 0 {
+		return map[string]time.Time{}, nil
+	}
+	sess, release, err := s.d.DB.Read(ctx, ws)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	changes, err := s.d.Events.LatestChanges(ctx, sess, prefixes)
+	if err != nil {
+		return nil, err
+	}
+	for p, t := range changes {
+		changes[p] = time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), time.UTC)
+	}
+	return changes, nil
+}
+
 // EventTime is utc_isoformat of a naive column value.
 func EventTime(t time.Time) string {
 	return pyISO(time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), time.UTC), true)

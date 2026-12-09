@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -82,8 +83,13 @@ func refs(rs []domain.Ref) []any {
 	return out
 }
 
-// projectJSON is ProjectResponse in its field order.
-func projectJSON(p domain.Project, r domain.Rights) wirejson.Object {
+// projectJSON is ProjectResponse in its field order; activity is when a file
+// of the project last changed, nil when none has.
+func projectJSON(p domain.Project, r domain.Rights, activity map[string]time.Time) wirejson.Object {
+	var lastActivity any
+	if at, ok := activity[p.ID]; ok {
+		lastActivity = at.UTC().Format(time.RFC3339Nano)
+	}
 	return wirejson.Object{
 		{Key: "id", Value: p.ID},
 		{Key: "workspace_id", Value: p.WorkspaceID},
@@ -97,6 +103,7 @@ func projectJSON(p domain.Project, r domain.Rights) wirejson.Object {
 		{Key: "agents", Value: refs(p.Agents)},
 		{Key: "can_write", Value: r.CanWrite},
 		{Key: "can_manage", Value: r.CanManage},
+		{Key: "last_activity_at", Value: lastActivity},
 	}
 }
 
@@ -193,9 +200,13 @@ func (s *Server) ListProjectsV1ProjectsGet(ctx context.Context, _ gen.ListProjec
 	if err != nil {
 		return nil, err
 	}
+	activity, err := s.svc.LastActivity(ctx, c.Workspace, ps)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]any, len(ps))
 	for i, p := range ps {
-		out[i] = projectJSON(p, rights[i])
+		out[i] = projectJSON(p, rights[i], activity)
 	}
 	return response{status: http.StatusOK, body: out}, nil
 }
@@ -210,7 +221,7 @@ func (s *Server) CreateProjectV1ProjectsPost(ctx context.Context, _ gen.CreatePr
 		return nil, err
 	}
 	p.Skills, p.MCPInstances, p.Agents = []domain.Ref{}, []domain.Ref{}, []domain.Ref{}
-	return response{status: http.StatusCreated, body: projectJSON(p, domain.Rights{CanWrite: true, CanManage: true})}, nil
+	return response{status: http.StatusCreated, body: projectJSON(p, domain.Rights{CanWrite: true, CanManage: true}, nil)}, nil
 }
 
 func (s *Server) GetProjectV1ProjectsProjectIdGet(ctx context.Context, rq gen.GetProjectV1ProjectsProjectIdGetRequestObject) (gen.GetProjectV1ProjectsProjectIdGetResponseObject, error) {
@@ -232,7 +243,11 @@ func (s *Server) GetProjectV1ProjectsProjectIdGet(ctx context.Context, rq gen.Ge
 	if err != nil {
 		return nil, err
 	}
-	return response{status: http.StatusOK, body: projectJSON(p, rights[0])}, nil
+	activity, err := s.svc.LastActivity(ctx, c.Workspace, []domain.Project{p})
+	if err != nil {
+		return nil, err
+	}
+	return response{status: http.StatusOK, body: projectJSON(p, rights[0], activity)}, nil
 }
 
 func (s *Server) UpdateProjectV1ProjectsProjectIdPatch(ctx context.Context, rq gen.UpdateProjectV1ProjectsProjectIdPatchRequestObject) (gen.UpdateProjectV1ProjectsProjectIdPatchResponseObject, error) {
@@ -248,7 +263,11 @@ func (s *Server) UpdateProjectV1ProjectsProjectIdPatch(ctx context.Context, rq g
 	if err != nil {
 		return nil, err
 	}
-	return response{status: http.StatusOK, body: projectJSON(p, rights[0])}, nil
+	activity, err := s.svc.LastActivity(ctx, c.Workspace, []domain.Project{p})
+	if err != nil {
+		return nil, err
+	}
+	return response{status: http.StatusOK, body: projectJSON(p, rights[0], activity)}, nil
 }
 
 func (s *Server) DeleteProjectV1ProjectsProjectIdDelete(ctx context.Context, rq gen.DeleteProjectV1ProjectsProjectIdDeleteRequestObject) (gen.DeleteProjectV1ProjectsProjectIdDeleteResponseObject, error) {

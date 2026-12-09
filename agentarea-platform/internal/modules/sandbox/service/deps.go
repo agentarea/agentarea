@@ -19,6 +19,7 @@ import (
 type Events interface {
 	Insert(ctx context.Context, s db.Session, e domain.ArtifactEvent) error
 	History(ctx context.Context, s db.Session, path string) ([]domain.ArtifactEvent, error)
+	LatestChanges(ctx context.Context, s db.Session, prefixes []string) (map[string]time.Time, error)
 	Rename(ctx context.Context, s db.Session, source, destination string, now time.Time) error
 	LockPath(ctx context.Context, s db.Session, path string) error
 }

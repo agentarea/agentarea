@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
@@ -346,5 +347,24 @@ func TestFilesPortForProjects(t *testing.T) {
 	}
 	if _, err := files.Get(ctx, f.ws, "projects/p1/a.txt"); err == nil {
 		t.Fatal("get after delete")
+	}
+}
+
+func TestLastChangesIsTheNewestEventUnderEachPrefix(t *testing.T) {
+	f := newFixture(t, Deps{})
+	old := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	recent := time.Date(2026, 12, 7, 14, 0, 0, 0, time.UTC)
+	f.events.seed(wsID, domain.ArtifactEvent{Path: "projects/a/wiki/x.md", Action: domain.ActionCreated, ActorType: domain.ActorUser, CreatedBy: user1, CreatedAt: old})
+	f.events.seed(wsID, domain.ArtifactEvent{Path: "projects/a/raw/y.txt", Action: domain.ActionCreated, ActorType: domain.ActorUser, CreatedBy: user1, CreatedAt: recent})
+
+	got, err := f.svc.LastChanges(context.Background(), f.ws, []string{"projects/a/", "projects/b/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got["projects/a/"].Equal(recent) {
+		t.Fatalf("projects/a/ = %v, want %v", got["projects/a/"], recent)
+	}
+	if _, ok := got["projects/b/"]; ok {
+		t.Fatalf("a prefix with no events is dated: %v", got)
 	}
 }
