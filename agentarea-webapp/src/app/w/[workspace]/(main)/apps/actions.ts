@@ -185,3 +185,52 @@ export async function callMcpAppToolAction(
     };
   }
 }
+
+export type FolderBoard = {
+  instanceId: string;
+  toolName: string;
+  title: string;
+  resource: McpAppUiResource;
+};
+
+/**
+ * The app a folder's overview shows first: the first of its connections with
+ * an app that opens without input, read through the folder.
+ */
+export async function openFolderBoardAction(
+  projectId: string,
+  instanceIds: string[]
+): Promise<
+  { ok: true; board: FolderBoard | null } | { ok: false; error: string }
+> {
+  try {
+    const folder =
+      zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetPath.shape.project_id.parse(
+        projectId
+      );
+    for (const raw of instanceIds) {
+      const instanceId = zInstanceId.parse(raw);
+      const app = await getFolderApp(folder, instanceId);
+      if (!app.data) continue;
+      const entry = mcpAppEntries([app.data]).find(
+        (candidate) => candidate.standalone
+      );
+      if (!entry) continue;
+      return {
+        ok: true,
+        board: {
+          instanceId,
+          toolName: entry.toolName,
+          title: entry.title || entry.toolName,
+          resource: await readMcpAppUiResource(instanceId, entry.resourceUri),
+        },
+      };
+    }
+    return { ok: true, board: null };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}

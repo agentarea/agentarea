@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { Loader2, Upload } from "lucide-react";
 import {
   FileBrowser,
@@ -12,6 +12,13 @@ import {
 import FormError from "@/components/FormError";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { useViewerCapabilities } from "@/components/ViewerCapabilities";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { apiProxyUrl } from "@/lib/api-proxy-url";
 import { digestFile, putPlanned } from "@/lib/presigned-upload";
@@ -28,6 +35,8 @@ export default function ProjectFilesPage() {
   const projectId = params.id as string;
   const t = useTranslations("ProjectFilesPage");
   const { canWrite } = useProjectAccess();
+  // File history is a workspace route a folder guest cannot read yet.
+  const historyReadable = useViewerCapabilities().access !== "selected";
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [files, setFiles] = useState<BrowsedFile[]>([]);
@@ -35,8 +44,11 @@ export default function ProjectFilesPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // `?file=` is a link to one file, e.g. from the overview or an app.
+  const linkedFile = useSearchParams().get("file");
   const [browserState, setBrowserState] = useFileBrowserState(
-    `project:${projectId}`
+    `project:${projectId}`,
+    linkedFile
   );
 
   const fetchFiles = useCallback(async () => {
@@ -77,7 +89,13 @@ export default function ProjectFilesPage() {
     try {
       const { hex } = await digestFile(file);
       const result = await planProjectUploadsAction(projectId, [
-        { path: file.name, sha256: hex, content_type: file.type || null },
+        {
+          path: browserState.folder
+            ? `${browserState.folder}/${file.name}`
+            : file.name,
+          sha256: hex,
+          content_type: file.type || null,
+        },
       ]);
       if (result.error || !result.data) {
         setUploadError(
@@ -157,31 +175,34 @@ export default function ProjectFilesPage() {
         state={browserState}
         onChange={setBrowserState}
         fetchUrl={fetchUrl}
-        fetchHistory={fetchHistory}
+        fetchHistory={historyReadable ? fetchHistory : undefined}
         error={loadError}
         onRetry={() => void load()}
         emptyMessage={t("empty")}
         className="h-[calc(100vh-8rem)]"
-        title={
-          <h2 className="text-sm font-medium">
-            {t("title", { count: files.length })}
-          </h2>
-        }
-        actions={
+        toolbar={
           canWrite ? (
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading || Boolean(loadError)}
-            >
-              {uploading ? (
-                <Loader2 className="mr-1.5 animate-spin" />
-              ) : (
-                <Upload className="mr-1.5" />
-              )}
-              {t("upload")}
-            </Button>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="h-8 w-8"
+                    aria-label={t("upload")}
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading || Boolean(loadError)}
+                  >
+                    {uploading ? (
+                      <Loader2 className="animate-spin" />
+                    ) : (
+                      <Upload />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("upload")}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           ) : undefined
         }
       />

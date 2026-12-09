@@ -17,10 +17,7 @@ export default function ProjectsSkeleton({ viewMode }: { viewMode?: string }) {
   // The table columns of ProjectsContent.
   const columns: SkeletonColumn[] = [
     { header: t("columns.project"), barClassName: "h-4 w-40" },
-    { header: t("columns.agents"), barClassName: "h-3.5 w-6" },
-    { header: t("columns.skills"), barClassName: "h-3.5 w-6" },
-    { header: t("columns.mcp"), barClassName: "h-3.5 w-6" },
-    { header: t("columns.instructions"), barClassName: "h-3.5 w-8" },
+    { header: t("columns.activity"), barClassName: "h-3.5 w-20" },
   ];
 
   return (
