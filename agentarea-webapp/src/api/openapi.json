@@ -48841,6 +48841,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -48853,6 +48863,26 @@
           "v1",
           "protected",
           "inbox"
+        ],
+        "parameters": [
+          {
+            "description": "Only this workspace, by id or slug; one the caller does not read is refused",
+            "in": "query",
+            "name": "workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this workspace, by id or slug; one the caller does not read is refused",
+              "title": "Workspace"
+            }
+          }
         ]
       }
     },
@@ -48861,6 +48891,24 @@
         "description": "The newest tasks across every workspace the caller reads, each with its workspace.\n\nA workspace the caller reaches only through shared folders is left out, as its own task list refuses them.",
         "operationId": "list_my_tasks_v1_me_tasks_get",
         "parameters": [
+          {
+            "description": "Only this workspace, by id or slug; one the caller does not read is refused",
+            "in": "query",
+            "name": "workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this workspace, by id or slug; one the caller does not read is refused",
+              "title": "Workspace"
+            }
+          },
           {
             "description": "Filter to tasks in any of these statuses",
             "in": "query",

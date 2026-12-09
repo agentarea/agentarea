@@ -640,6 +640,7 @@ import type {
   ListModelSpecsV1ModelSpecsGetErrors,
   ListModelSpecsV1ModelSpecsGetResponses,
   ListMyInboxV1MeInboxGetData,
+  ListMyInboxV1MeInboxGetErrors,
   ListMyInboxV1MeInboxGetResponses,
   ListMyTasksV1MeTasksGetData,
   ListMyTasksV1MeTasksGetErrors,
@@ -13404,10 +13405,14 @@ export const joinFolderLinkV1FolderLinksTokenJoinPost = <
  */
 export const listMyInboxV1MeInboxGet = <ThrowOnError extends boolean = false>(
   options?: Options<ListMyInboxV1MeInboxGetData, ThrowOnError>
-): RequestResult<ListMyInboxV1MeInboxGetResponses, unknown, ThrowOnError> =>
+): RequestResult<
+  ListMyInboxV1MeInboxGetResponses,
+  ListMyInboxV1MeInboxGetErrors,
+  ThrowOnError
+> =>
   (options?.client ?? client).get<
     ListMyInboxV1MeInboxGetResponses,
-    unknown,
+    ListMyInboxV1MeInboxGetErrors,
     ThrowOnError
   >({
     security: [

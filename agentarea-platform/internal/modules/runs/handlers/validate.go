@@ -36,6 +36,7 @@ type input struct {
 	page, size    int
 	includeChunks bool
 	topLevel      bool
+	workspace     string
 
 	a2ui       service.A2UIAction
 	submission service.InputSubmission
@@ -220,13 +221,29 @@ func allTasksQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values
 	return out
 }
 
-// myTasksQuery is list_my_tasks' status, top_level and limit.
+// myInboxQuery is list_my_inbox's workspace.
+func myInboxQuery(q url.Values, in *input, _ *[]httpx.FieldError) url.Values {
+	out := url.Values{}
+	oneWorkspace(q, in, out)
+	return out
+}
+
+// myTasksQuery is list_my_tasks' workspace, status, top_level and limit.
 func myTasksQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values {
 	out := url.Values{}
+	oneWorkspace(q, in, out)
 	statusesAndTopLevel(q, in, errs, out)
 	intParam(q, "limit", DefaultListLimit, bounds(1, MaxListLimit), &in.limit, errs)
 	out.Set("limit", strconv.Itoa(in.limit))
 	return out
+}
+
+// oneWorkspace reads the workspace a /v1/me route is narrowed to, by id or slug.
+func oneWorkspace(q url.Values, in *input, out url.Values) {
+	if v, ok := last(q, "workspace"); ok && v != "" {
+		in.workspace = v
+		out.Set("workspace", v)
+	}
 }
 
 // statusesAndTopLevel reads a task list's status filter and top_level into in and out.

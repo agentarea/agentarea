@@ -1563,6 +1563,8 @@ export type {
   ListModelSpecsV1ModelSpecsGetResponse,
   ListModelSpecsV1ModelSpecsGetResponses,
   ListMyInboxV1MeInboxGetData,
+  ListMyInboxV1MeInboxGetError,
+  ListMyInboxV1MeInboxGetErrors,
   ListMyInboxV1MeInboxGetResponse,
   ListMyInboxV1MeInboxGetResponses,
   ListMyTasksV1MeTasksGetData,

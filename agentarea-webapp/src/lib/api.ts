@@ -29,9 +29,10 @@ import type {
   InvitationCreatedResponse,
   InvitationPreviewResponse,
   InvitationResponse,
+  ListMyInboxV1MeInboxGetData,
+  ListMyTasksV1MeTasksGetData,
   ListPolicyRulesV1PoliciesGetData,
   ListRelationshipsV1AccessControlRelationshipsGetData,
-  ListMyTasksV1MeTasksGetData,
   ListToolCallApprovalsV1ToolCallApprovalsGetData,
   ListWorkspaceEventsV1StreamsEventsGetData,
   McpInstanceConsumer,
@@ -1931,9 +1932,11 @@ export const getProject = async (projectId: string) => {
 };
 
 export const listFolderPermissions = async (projectId: string) => {
-  const result = await sdk.listFolderPermissionsV1ProjectsProjectIdPermissionsGet(
-    { client: serverClient, path: { project_id: projectId } }
-  );
+  const result =
+    await sdk.listFolderPermissionsV1ProjectsProjectIdPermissionsGet({
+      client: serverClient,
+      path: { project_id: projectId },
+    });
   return withStatus(result);
 };
 
@@ -1941,9 +1944,12 @@ export const grantFolderPermission = async (
   projectId: string,
   body: FolderPermissionCreate
 ) => {
-  const result = await sdk.grantFolderPermissionV1ProjectsProjectIdPermissionsPost(
-    { client: serverClient, path: { project_id: projectId }, body }
-  );
+  const result =
+    await sdk.grantFolderPermissionV1ProjectsProjectIdPermissionsPost({
+      client: serverClient,
+      path: { project_id: projectId },
+      body,
+    });
   return withStatus(result);
 };
 
@@ -2500,8 +2506,13 @@ export const getInbox = async (
 };
 
 /** What waits on the caller in every workspace they read; callable outside any workspace. */
-export const getMyInbox = async () => {
-  const result = await sdk.listMyInboxV1MeInboxGet({ client: serverClient });
+export const getMyInbox = async (
+  query?: ListMyInboxV1MeInboxGetData["query"]
+) => {
+  const result = await sdk.listMyInboxV1MeInboxGet({
+    client: serverClient,
+    query,
+  });
   return withStatus(result);
 };
 

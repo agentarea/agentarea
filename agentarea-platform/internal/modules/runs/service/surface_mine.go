@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"sort"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -19,16 +21,27 @@ import (
 type EnterFunc func(ctx context.Context, p authn.Principal, workspaceID string) (authn.Caller, error)
 
 // readableWorkspaces is p acting in each workspace whose inbox and task list
-// it reads. A workspace p reaches through shared folders only is never in
-// AccessibleWorkspaces: those routes refuse it there, so these leave it out.
+// it reads, or in the one workspace names when it names one. A workspace p
+// reaches through shared folders only is never in AccessibleWorkspaces: those
+// routes refuse it there, so these leave it out, and refuse it when named.
 // The membership graph can still name a workspace the database no longer
 // holds; the gate finds it unreachable, so p does not read it and it is left
 // out too. Any other refusal fails the read.
-func readableWorkspaces(ctx context.Context, log *slog.Logger, p authn.Principal, enter EnterFunc) ([]authn.Caller, error) {
+func readableWorkspaces(ctx context.Context, log *slog.Logger, p authn.Principal, workspace string, enter EnterFunc) ([]authn.Caller, error) {
+	var unreachable *scope.UnreachableError
+	if workspace != "" {
+		c, err := enter(ctx, p, workspace)
+		if errors.As(err, &unreachable) {
+			return nil, httpx.HTTPError(http.StatusForbidden, authn.DetailNotAMember)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return []authn.Caller{c}, nil
+	}
 	out := make([]authn.Caller, 0, len(p.AccessibleWorkspaces))
 	for _, id := range p.AccessibleWorkspaces {
 		c, err := enter(ctx, p, id)
-		var unreachable *scope.UnreachableError
 		if errors.As(err, &unreachable) {
 			log.WarnContext(ctx, "A workspace the caller is a member of does not exist; left out of their inbox and tasks", "workspace_id", id, "user_id", p.UserID)
 			continue
@@ -43,9 +56,9 @@ func readableWorkspaces(ctx context.Context, log *slog.Logger, p authn.Principal
 
 // MyInbox is what waits on p in every workspace it reads, newest first: the
 // tasks each inbox lists and the tool calls waiting for approval, at most
-// perWorkspace of each from one workspace.
-func (s *Surface) MyInbox(ctx context.Context, p authn.Principal, enter EnterFunc, perWorkspace int) (wirejson.Object, error) {
-	callers, err := readableWorkspaces(ctx, s.d.Log, p, enter)
+// perWorkspace of each from one workspace; only workspace's when it names one.
+func (s *Surface) MyInbox(ctx context.Context, p authn.Principal, enter EnterFunc, workspace string, perWorkspace int) (wirejson.Object, error) {
+	callers, err := readableWorkspaces(ctx, s.d.Log, p, workspace, enter)
 	if err != nil {
 		return nil, err
 	}
@@ -72,11 +85,12 @@ func (s *Surface) MyInbox(ctx context.Context, p authn.Principal, enter EnterFun
 	return wirejson.Object{{Key: "tasks", Value: tasks}, {Key: "tool_calls", Value: calls}}, nil
 }
 
-// MyTasks is the newest q.Limit tasks across every workspace p reads.
+// MyTasks is the newest q.Limit tasks across every workspace p reads, or in
+// the one workspace names.
 // Offset, CreatedBy and Search are not read: one workspace's page says
 // nothing about where the next starts in the merged list.
-func (s *Surface) MyTasks(ctx context.Context, p authn.Principal, enter EnterFunc, q TaskQuery) ([]wirejson.Object, error) {
-	callers, err := readableWorkspaces(ctx, s.d.Log, p, enter)
+func (s *Surface) MyTasks(ctx context.Context, p authn.Principal, enter EnterFunc, workspace string, q TaskQuery) ([]wirejson.Object, error) {
+	callers, err := readableWorkspaces(ctx, s.d.Log, p, workspace, enter)
 	if err != nil {
 		return nil, err
 	}

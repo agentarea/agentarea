@@ -6,15 +6,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 /** A page that reads every workspace: its header, then its list once it loads. */
 export async function AllWorkspacesPage({
   title,
+  controls,
   children,
 }: {
   title: string;
+  controls?: ReactNode;
   children: ReactNode;
 }) {
   const t = await getTranslations("AllWorkspacesPage");
   return (
     <ContentBlock
-      header={{ breadcrumb: [{ label: t("title") }, { label: title }] }}
+      header={{
+        breadcrumb: [{ label: t("title") }, { label: title }],
+        controls,
+      }}
       className="overflow-y-auto p-0"
     >
       <Suspense fallback={<RowsSkeleton />}>{children}</Suspense>

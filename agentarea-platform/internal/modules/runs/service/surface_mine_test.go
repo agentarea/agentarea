@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"slices"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
@@ -34,7 +36,7 @@ func TestAWorkspaceReachedByFoldersOnlyIsNotRead(t *testing.T) {
 	read, folder := uuid.NewString(), uuid.NewString()
 	p := authn.Principal{UserID: "u1", AccessibleWorkspaces: []string{read}, FolderWorkspaces: []string{folder}}
 	var entered []string
-	callers, err := readableWorkspaces(context.Background(), slog.Default(), p, enterAll(map[string]string{read: "acme"}, &entered))
+	callers, err := readableWorkspaces(context.Background(), slog.Default(), p, "", enterAll(map[string]string{read: "acme"}, &entered))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +48,7 @@ func TestAWorkspaceReachedByFoldersOnlyIsNotRead(t *testing.T) {
 func TestAWorkspaceThatRefusesEntryFailsTheWholeRead(t *testing.T) {
 	p := authn.Principal{UserID: "u1", AccessibleWorkspaces: []string{uuid.NewString()}}
 	refused := errors.New("refused")
-	_, err := readableWorkspaces(context.Background(), slog.Default(), p, func(context.Context, authn.Principal, string) (authn.Caller, error) {
+	_, err := readableWorkspaces(context.Background(), slog.Default(), p, "", func(context.Context, authn.Principal, string) (authn.Caller, error) {
 		return authn.Caller{}, refused
 	})
 	if !errors.Is(err, refused) {
@@ -59,7 +61,7 @@ func TestAWorkspaceThatRefusesEntryFailsTheWholeRead(t *testing.T) {
 func TestAWorkspaceTheGateCannotReachIsLeftOut(t *testing.T) {
 	gone, kept := uuid.NewString(), uuid.NewString()
 	p := authn.Principal{UserID: "u1", AccessibleWorkspaces: []string{gone, kept}}
-	callers, err := readableWorkspaces(context.Background(), slog.Default(), p, func(_ context.Context, p authn.Principal, id string) (authn.Caller, error) {
+	callers, err := readableWorkspaces(context.Background(), slog.Default(), p, "", func(_ context.Context, p authn.Principal, id string) (authn.Caller, error) {
 		if id == gone {
 			return authn.Caller{}, &scope.UnreachableError{Reference: id}
 		}
@@ -74,6 +76,30 @@ func TestAWorkspaceTheGateCannotReachIsLeftOut(t *testing.T) {
 	}
 	if len(callers) != 1 || callers[0].Workspace.ID() != kept {
 		t.Fatalf("callers = %+v", callers)
+	}
+}
+
+func TestANamedWorkspaceIsTheOnlyOneRead(t *testing.T) {
+	a, b := uuid.NewString(), uuid.NewString()
+	p := authn.Principal{UserID: "u1", AccessibleWorkspaces: []string{a, b}}
+	var entered []string
+	callers, err := readableWorkspaces(context.Background(), slog.Default(), p, "acme", enterAll(map[string]string{"acme": "acme"}, &entered))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(callers) != 1 || !slices.Equal(entered, []string{"acme"}) {
+		t.Fatalf("entered %v, callers %d", entered, len(callers))
+	}
+}
+
+func TestANamedWorkspaceTheCallerDoesNotReadIsForbidden(t *testing.T) {
+	p := authn.Principal{UserID: "u1", AccessibleWorkspaces: []string{uuid.NewString()}}
+	_, err := readableWorkspaces(context.Background(), slog.Default(), p, "elsewhere", func(_ context.Context, _ authn.Principal, ref string) (authn.Caller, error) {
+		return authn.Caller{}, &scope.UnreachableError{Reference: ref}
+	})
+	var he *httpx.Error
+	if !errors.As(err, &he) || he.Status != http.StatusForbidden {
+		t.Fatalf("err = %#v", err)
 	}
 }
 
@@ -163,7 +189,7 @@ func TestMyTasksMergesTheWorkspacesNewestFirstUpToTheLimit(t *testing.T) {
 	var entered []string
 	enter := enterAll(map[string]string{acme: acmeSlug, globex: globexSlug, hidden: hiddenSlug}, &entered)
 
-	all, err := s.MyTasks(context.Background(), p, enter, TaskQuery{Limit: 100})
+	all, err := s.MyTasks(context.Background(), p, enter, "", TaskQuery{Limit: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,12 +199,19 @@ func TestMyTasksMergesTheWorkspacesNewestFirstUpToTheLimit(t *testing.T) {
 		t.Fatalf("ids %v slugs %v, want %v", ids, slugs, wantIDs)
 	}
 
-	top, err := s.MyTasks(context.Background(), p, enter, TaskQuery{Limit: 2, Statuses: []string{"running", "failed"}})
+	top, err := s.MyTasks(context.Background(), p, enter, "", TaskQuery{Limit: 2, Statuses: []string{"running", "failed"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ids, _ := taskIDs(t, top); !slices.Equal(ids, []string{globexTasks[1], globexTasks[0]}) {
 		t.Fatalf("limited ids %v", ids)
+	}
+	one, err := s.MyTasks(context.Background(), p, enter, acme, TaskQuery{Limit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids, _ := taskIDs(t, one); !slices.Equal(ids, []string{acmeTasks[1], acmeTasks[0]}) {
+		t.Fatalf("one workspace's ids %v", ids)
 	}
 }
 
@@ -192,7 +225,7 @@ func TestMyInboxListsWhatWaitsOnAPersonInEveryWorkspace(t *testing.T) {
 	p := authn.Principal{UserID: "u1", AccessibleWorkspaces: []string{acme, globex}}
 	var entered []string
 
-	inbox, err := s.MyInbox(context.Background(), p, enterAll(map[string]string{acme: acmeSlug, globex: globexSlug}, &entered), 200)
+	inbox, err := s.MyInbox(context.Background(), p, enterAll(map[string]string{acme: acmeSlug, globex: globexSlug}, &entered), "", 200)
 	if err != nil {
 		t.Fatal(err)
 	}

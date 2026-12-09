@@ -917,8 +917,17 @@ type WorkspaceToolCallApproval struct {
 	WorkspaceSlug string `json:"workspace_slug"`
 }
 
+// ListMyInboxV1MeInboxGetParams defines parameters for ListMyInboxV1MeInboxGet.
+type ListMyInboxV1MeInboxGetParams struct {
+	// Workspace Only this workspace, by id or slug; one the caller does not read is refused
+	Workspace *string `form:"workspace,omitempty" json:"workspace,omitempty"`
+}
+
 // ListMyTasksV1MeTasksGetParams defines parameters for ListMyTasksV1MeTasksGet.
 type ListMyTasksV1MeTasksGetParams struct {
+	// Workspace Only this workspace, by id or slug; one the caller does not read is refused
+	Workspace *string `form:"workspace,omitempty" json:"workspace,omitempty"`
+
 	// Status Filter to tasks in any of these statuses
 	Status *[]ListMyTasksV1MeTasksGetParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 
@@ -1432,7 +1441,7 @@ func (t *ValidationError_Loc_Item) UnmarshalJSON(b []byte) error {
 type ServerInterface interface {
 	// ListMyInboxV1MeInboxGet List My Inbox
 	// (GET /v1/me/inbox)
-	ListMyInboxV1MeInboxGet(w http.ResponseWriter, r *http.Request)
+	ListMyInboxV1MeInboxGet(w http.ResponseWriter, r *http.Request, params ListMyInboxV1MeInboxGetParams)
 	// ListMyTasksV1MeTasksGet List My Tasks
 	// (GET /v1/me/tasks)
 	ListMyTasksV1MeTasksGet(w http.ResponseWriter, r *http.Request, params ListMyTasksV1MeTasksGetParams)
@@ -1543,7 +1552,7 @@ type Unimplemented struct{}
 
 // ListMyInboxV1MeInboxGet List My Inbox
 // (GET /v1/me/inbox)
-func (_ Unimplemented) ListMyInboxV1MeInboxGet(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) ListMyInboxV1MeInboxGet(w http.ResponseWriter, r *http.Request, params ListMyInboxV1MeInboxGetParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1763,8 +1772,27 @@ type MiddlewareFunc func(http.Handler) http.Handler
 // ListMyInboxV1MeInboxGet operation middleware
 func (siw *ServerInterfaceWrapper) ListMyInboxV1MeInboxGet(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyInboxV1MeInboxGetParams
+
+	// ------------- Optional query parameter "workspace" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspace", r.URL.Query(), &params.Workspace, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspace"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListMyInboxV1MeInboxGet(w, r)
+		siw.Handler.ListMyInboxV1MeInboxGet(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1782,6 +1810,19 @@ func (siw *ServerInterfaceWrapper) ListMyTasksV1MeTasksGet(w http.ResponseWriter
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListMyTasksV1MeTasksGetParams
+
+	// ------------- Optional query parameter "workspace" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspace", r.URL.Query(), &params.Workspace, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspace"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "status" -------------
 
@@ -3698,6 +3739,7 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 }
 
 type ListMyInboxV1MeInboxGetRequestObject struct {
+	Params ListMyInboxV1MeInboxGetParams
 }
 
 type ListMyInboxV1MeInboxGetResponseObject interface {
@@ -3714,6 +3756,20 @@ func (response ListMyInboxV1MeInboxGet200JSONResponse) VisitListMyInboxV1MeInbox
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyInboxV1MeInboxGet422JSONResponse HTTPValidationError
+
+func (response ListMyInboxV1MeInboxGet422JSONResponse) VisitListMyInboxV1MeInboxGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5138,8 +5194,10 @@ type strictHandler struct {
 }
 
 // ListMyInboxV1MeInboxGet operation middleware
-func (sh *strictHandler) ListMyInboxV1MeInboxGet(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListMyInboxV1MeInboxGet(w http.ResponseWriter, r *http.Request, params ListMyInboxV1MeInboxGetParams) {
 	var request ListMyInboxV1MeInboxGetRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ListMyInboxV1MeInboxGet(ctx, request.(ListMyInboxV1MeInboxGetRequestObject))

@@ -105,7 +105,7 @@ func Mount(r chi.Router, errs *httpx.Errors, workspace, principal func(http.Hand
 
 	if principal != nil && h.enter != nil {
 		me := r.With(principal)
-		me.With(request{account: true}.middleware(errs)).Get("/v1/me/inbox", w.ListMyInboxV1MeInboxGet)
+		me.With(request{account: true, query: myInboxQuery}.middleware(errs)).Get("/v1/me/inbox", w.ListMyInboxV1MeInboxGet)
 		me.With(request{account: true, query: myTasksQuery}.middleware(errs)).Get("/v1/me/tasks", w.ListMyTasksV1MeTasksGet)
 	}
 

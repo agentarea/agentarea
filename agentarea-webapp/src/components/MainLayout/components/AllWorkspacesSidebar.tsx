@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { usePathname } from "next/navigation";
 import { ClipboardList, Inbox, Layers } from "lucide-react";
 import {
   SidebarGroup,
@@ -13,11 +14,7 @@ import {
 } from "@/components/ui/sidebar";
 import { WorkspaceIcon } from "@/components/WorkspaceIcon";
 import Link from "@/components/WorkspaceLink";
-import {
-  ALL_WORKSPACES_PATH,
-  WORKSPACE_HOME,
-  workspacePath,
-} from "@/lib/workspace-routes";
+import { ALL_WORKSPACES_PATH } from "@/lib/workspace-routes";
 import type { Workspace } from "@/lib/workspaces";
 import { AppSidebarFooter } from "./AppSidebarFooter";
 import { navItemClassName, NavMain } from "./NavMain";
@@ -45,7 +42,7 @@ const sections = [
 
 /**
  * The sidebar of the pages that read every workspace: what they show, then
- * each workspace to step into.
+ * each workspace, whose summary opens here without leaving them.
  */
 export function AllWorkspacesSidebarContent({
   workspaces,
@@ -54,6 +51,7 @@ export function AllWorkspacesSidebarContent({
 }) {
   const t = useTranslations("Sidebar");
   const { open } = useSidebar();
+  const pathname = usePathname();
 
   return (
     <>
@@ -78,20 +76,24 @@ export function AllWorkspacesSidebarContent({
         <SidebarGroup>
           {open && <SidebarGroupLabel>{t("workspaces")}</SidebarGroupLabel>}
           <SidebarMenu>
-            {workspaces.map((workspace) => (
-              <SidebarMenuItem key={workspace.id}>
-                <SidebarMenuButton
-                  asChild
-                  tooltip={workspace.name}
-                  className={navItemClassName}
-                >
-                  <Link href={workspacePath(workspace.slug, WORKSPACE_HOME)}>
-                    <WorkspaceIcon workspace={workspace} size={16} />
-                    <span className="truncate">{workspace.name}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
+            {workspaces.map((workspace) => {
+              const href = `${ALL_WORKSPACES_PATH}/workspaces/${encodeURIComponent(workspace.slug)}`;
+              return (
+                <SidebarMenuItem key={workspace.id}>
+                  <SidebarMenuButton
+                    asChild
+                    tooltip={workspace.name}
+                    isActive={pathname === href}
+                    className={navItemClassName}
+                  >
+                    <Link href={href}>
+                      <WorkspaceIcon workspace={workspace} size={16} />
+                      <span className="truncate">{workspace.name}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              );
+            })}
           </SidebarMenu>
         </SidebarGroup>
       </SidebarNavScroll>

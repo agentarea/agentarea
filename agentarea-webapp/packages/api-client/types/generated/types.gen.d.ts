@@ -22633,9 +22633,23 @@ export type JoinFolderLinkV1FolderLinksTokenJoinPostResponse = JoinFolderLinkV1F
 export type ListMyInboxV1MeInboxGetData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Workspace
+         *
+         * Only this workspace, by id or slug; one the caller does not read is refused
+         */
+        workspace?: string | null;
+    };
     url: '/v1/me/inbox';
 };
+export type ListMyInboxV1MeInboxGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ListMyInboxV1MeInboxGetError = ListMyInboxV1MeInboxGetErrors[keyof ListMyInboxV1MeInboxGetErrors];
 export type ListMyInboxV1MeInboxGetResponses = {
     /**
      * Successful Response
@@ -22647,6 +22661,12 @@ export type ListMyTasksV1MeTasksGetData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Workspace
+         *
+         * Only this workspace, by id or slug; one the caller does not read is refused
+         */
+        workspace?: string | null;
         /**
          * Status
          *

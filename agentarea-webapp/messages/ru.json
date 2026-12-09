@@ -82,8 +82,6 @@
     "folderFiles": "{count, plural, one {# файл} few {# файла} many {# файлов} other {# файла}}",
     "readFileFailed": "Не удалось прочитать содержимое файла",
     "history": "История",
-    "showSource": "Показать код",
-    "pageFailed": "Не удалось показать страницу",
     "historyLoading": "Загружаем историю…",
     "historyEmpty": "История пока не записана",
     "changeBy": "{actor} — {action}",
@@ -5034,6 +5032,8 @@
     "tasksEmptyDescription": "Ни в одном из ваших воркспейсов ещё не запускали задач.",
     "needsYou": "Ждут вас",
     "running": "Выполняются",
-    "finished": "Завершены"
+    "finished": "Завершены",
+    "openWorkspace": "Открыть воркспейс",
+    "workspaceEmptyDescription": "В этом воркспейсе ещё не запускали задач."
   }
 }

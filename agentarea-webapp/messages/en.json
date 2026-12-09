@@ -82,8 +82,6 @@
     "folderFiles": "{count, plural, one {# file} other {# files}}",
     "readFileFailed": "Couldn't read the file contents",
     "history": "History",
-    "showSource": "Show source",
-    "pageFailed": "Couldn't show the page",
     "historyLoading": "Loading history…",
     "historyEmpty": "No history recorded yet",
     "changeBy": "{action} by {actor}",
@@ -5033,6 +5031,8 @@
     "tasksEmptyDescription": "None of your workspaces has run a task.",
     "needsYou": "Needs you",
     "running": "Running",
-    "finished": "Finished"
+    "finished": "Finished",
+    "openWorkspace": "Open workspace",
+    "workspaceEmptyDescription": "This workspace has not run a task."
   }
 }

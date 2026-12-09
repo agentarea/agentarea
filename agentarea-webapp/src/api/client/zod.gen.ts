@@ -9364,12 +9364,17 @@ export const zJoinFolderLinkV1FolderLinksTokenJoinPostPath = z.object({
 export const zJoinFolderLinkV1FolderLinksTokenJoinPostResponse =
   zFolderLinkJoin;
 
+export const zListMyInboxV1MeInboxGetQuery = z.object({
+  workspace: z.string().nullish(),
+});
+
 /**
  * Successful Response
  */
 export const zListMyInboxV1MeInboxGetResponse = zMyInboxResponse;
 
 export const zListMyTasksV1MeTasksGetQuery = z.object({
+  workspace: z.string().nullish(),
   status: z
     .array(
       z.enum([

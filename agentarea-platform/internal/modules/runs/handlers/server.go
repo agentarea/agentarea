@@ -214,7 +214,7 @@ func (h *Server) ListMyInboxV1MeInboxGet(ctx context.Context, _ gen.ListMyInboxV
 	if err != nil {
 		return nil, err
 	}
-	return ok(h.s.MyInbox(ctx, p, h.enter, MaxInboxPageSize))
+	return ok(h.s.MyInbox(ctx, p, h.enter, inputFrom(ctx).workspace, MaxInboxPageSize))
 }
 
 func (h *Server) ListMyTasksV1MeTasksGet(ctx context.Context, _ gen.ListMyTasksV1MeTasksGetRequestObject) (gen.ListMyTasksV1MeTasksGetResponseObject, error) {
@@ -223,7 +223,7 @@ func (h *Server) ListMyTasksV1MeTasksGet(ctx context.Context, _ gen.ListMyTasksV
 		return nil, err
 	}
 	in := inputFrom(ctx)
-	return listOf(h.s.MyTasks(ctx, p, h.enter, service.TaskQuery{Statuses: in.statuses, Limit: in.limit, TopLevel: in.topLevel}))
+	return listOf(h.s.MyTasks(ctx, p, h.enter, in.workspace, service.TaskQuery{Statuses: in.statuses, Limit: in.limit, TopLevel: in.topLevel}))
 }
 
 // principal is the caller of a route that acts on no single workspace.
