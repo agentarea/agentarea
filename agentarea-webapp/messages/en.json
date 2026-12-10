@@ -3045,7 +3045,9 @@
       "delivery": "Delivery",
       "address": "Address",
       "state": "State",
-      "senders": "Senders"
+      "senders": "Senders",
+      "showItsEvents": "Show only this source's events",
+      "showAllEvents": "Show every event"
     },
     "row": {
       "attachments": "Has attachments",

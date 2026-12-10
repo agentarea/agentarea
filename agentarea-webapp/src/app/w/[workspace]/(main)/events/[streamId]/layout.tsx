@@ -2,7 +2,6 @@ import { getTranslations } from "next-intl/server";
 import ContentBlock from "@/components/ContentBlock";
 import {
   getStream,
-  listStreamSources,
   listStreamSourceTypes,
   listStreamSubscriptions,
 } from "@/lib/api";
@@ -14,7 +13,7 @@ import StreamDetailTabs from "./components/StreamDetailTabs";
 /**
  * One stream, as a detail page like a trigger's: its name and what it is for
  * in the header, adding a source on the right, and its sections as tabs —
- * its events, where they come from, and the processors reading it.
+ * its events with the sources they come from, and the processors reading it.
  */
 export default async function StreamLayout({
   params,
@@ -24,22 +23,18 @@ export default async function StreamLayout({
   children: React.ReactNode;
 }) {
   const { streamId } = await params;
-  const [t, streamResult, typesResult, sourcesResult, subscriptionsResult] =
-    await Promise.all([
+  const [t, streamResult, typesResult, subscriptionsResult] = await Promise.all(
+    [
       getTranslations("EventsPage"),
       getStream(streamId),
       listStreamSourceTypes(),
-      listStreamSources(streamId),
       listStreamSubscriptions(streamId),
-    ]);
+    ]
+  );
   const stream = requireApiData(streamResult, "stream");
   const sourceTypes = requireApiData(typesResult, "stream source types");
   const platform = isPlatformStream(stream);
-  // Best-effort counts for the tab pills; a failed lookup just hides one.
-  const sourceCount = sourcesResult.data?.length;
-  const sourcesFailing = Boolean(
-    sourcesResult.data?.some((source) => source.poll_error)
-  );
+  // A best-effort count for the tab pill; a failed lookup just hides it.
   const processorCount = subscriptionsResult.data?.filter(
     (sub) => sub.kind === "processor"
   ).length;
@@ -65,13 +60,7 @@ export default async function StreamLayout({
         ),
       }}
       subheader={
-        <StreamDetailTabs
-          streamId={streamId}
-          platform={platform}
-          sourceCount={sourceCount}
-          sourcesFailing={sourcesFailing}
-          processorCount={processorCount}
-        />
+        <StreamDetailTabs streamId={streamId} processorCount={processorCount} />
       }
     >
       {children}

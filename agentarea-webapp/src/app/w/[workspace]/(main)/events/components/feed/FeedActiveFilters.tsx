@@ -86,7 +86,7 @@ export default function FeedActiveFilters({
       onRemove: () => go({ source_type: undefined }),
     });
   }
-  if (state.source) {
+  if (state.source && !inToolbar.includes("source")) {
     const source = sources[state.source];
     filters.push({
       id: "source",
