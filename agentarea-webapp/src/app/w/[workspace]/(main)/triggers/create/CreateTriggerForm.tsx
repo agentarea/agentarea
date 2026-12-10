@@ -10,6 +10,7 @@ import {
   Globe,
   MessageSquare,
   Paperclip,
+  Plus,
   SlidersHorizontal,
   Tag,
 } from "lucide-react";
@@ -18,11 +19,14 @@ import type {
   TriggerBatchWindow,
   TriggerResponse,
 } from "@/api/client/types.gen";
+import AddSourceDialog from "@/app/w/[workspace]/(main)/events/[streamId]/components/AddSourceDialog";
+import StreamSourcesSummary from "@/app/w/[workspace]/(main)/events/components/StreamSourcesSummary";
 import { AgentSelect } from "@/components/AgentSelect";
 import FormError from "@/components/FormError";
 import FormLabel from "@/components/FormLabel/FormLabel";
 import { FilePickerPanel } from "@/components/ResourcePicker/FilePickerPanel";
 import SectionLoadError from "@/components/SectionLoadError";
+import SourceTypeMark from "@/components/SourceTypeMark";
 import { Button } from "@/components/ui/button";
 import Divider from "@/components/ui/divider";
 import type { GroupedSelectGroup } from "@/components/ui/grouped-select";
@@ -39,7 +43,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAttachableResources } from "@/hooks/use-attachable-resources";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
-import { resolveSession } from "@/lib/sourceTypes";
+import { isPlatformStream } from "@/lib/platformStream";
+import { freeStreamName } from "@/lib/sourceDisplay";
+import { resolveSession, sourceTypeBySlug } from "@/lib/sourceTypes";
 import { BatchSetting } from "../components/BatchSetting";
 import {
   SessionSetting,
@@ -52,6 +58,7 @@ import {
 } from "../components/taskParameters";
 import { LANE_ICON, renderTriggerIcon } from "../components/triggerDisplay";
 import {
+  createSourcedStreamAction,
   createTriggerAction,
   updateTriggerAction,
   type TriggerFormState,
@@ -84,7 +91,8 @@ const INLINE_ERROR_FIELDS = new Set([
 ]);
 /**
  * What a trigger can be, grouped as the trigger list's lanes are: a schedule,
- * or a subscription to a stream.
+ * or a subscription to a stream. A service picked here is a stream trigger
+ * too, on a stream that service feeds.
  */
 const TYPE_KINDS = [
   { lane: "schedule", label: "schedules", types: ["cron"] },
@@ -92,6 +100,8 @@ const TYPE_KINDS = [
 ] as const;
 
 type SelectableResource = TaskParameterRef;
+
+const SERVICE_PREFIX = "service:";
 
 export function CreateTriggerForm({
   agents,
@@ -132,6 +142,10 @@ export function CreateTriggerForm({
   const [streamId, setStreamId] = useState(
     initialData?.stream_id ?? presetStream ?? ""
   );
+  // The service a new stream trigger is made from: its streams are offered,
+  // and a new one it feeds can be made here.
+  const [service, setService] = useState("");
+  const [connectOpen, setConnectOpen] = useState(false);
   // Null until someone changes it: then it follows the chosen stream's default.
   const [session, setSession] = useState<TriggerSession | null>(
     initialData?.session ?? null
@@ -239,17 +253,50 @@ export function CreateTriggerForm({
         id: lane,
         label: tFilter(label),
         icon: <Icon className="h-4 w-4 text-muted-foreground" />,
-        items: types.map((type) => ({
-          id: type,
-          label: tType(type),
-          icon: renderTriggerIcon(
-            { trigger_type: type },
-            "h-4 w-4 text-muted-foreground"
-          ),
-        })),
+        items: [
+          ...types.map((type) => ({
+            id: type,
+            label: tType(type),
+            icon: renderTriggerIcon(
+              { trigger_type: type },
+              "h-4 w-4 text-muted-foreground"
+            ),
+          })),
+          ...(lane === "event"
+            ? streams.services.map((entry) => ({
+                id: `${SERVICE_PREFIX}${entry.slug}`,
+                label: entry.name,
+                icon: <SourceTypeMark type={entry} inline />,
+              }))
+            : []),
+        ],
       };
     }
   );
+  const serviceType = sourceTypeBySlug(streams.services, service);
+  // A service narrows the streams to those it feeds; the platform's stream is
+  // offered only when no service is picked.
+  const streamChoices = streams.items.filter((item) =>
+    service ? item.sourceTypes.includes(service) : true
+  );
+  const pickType = (value: string) => {
+    const picked = value.startsWith(SERVICE_PREFIX)
+      ? value.slice(SERVICE_PREFIX.length)
+      : "";
+    const type = picked ? "stream" : value;
+    const entry = sourceTypeBySlug(streams.services, picked);
+    setTriggerType(type);
+    setService(picked);
+    if (picked) {
+      const fed = streams.items.filter((item) =>
+        item.sourceTypes.includes(picked)
+      );
+      setStreamId(fed.length === 1 ? fed[0].id : "");
+    }
+    if (!nameEdited)
+      setName(t("suggestedName", { type: entry?.name ?? tType(type) }));
+    setTypeMissing(false);
+  };
 
   // A new trigger cannot be saved without a type or an agent; both are
   // checked here, before the post, rather than left to the server's 422.
@@ -419,13 +466,8 @@ export function CreateTriggerForm({
               <TriggerTypeSelect
                 id="trigger_type_select"
                 groups={typeGroups}
-                value={triggerType}
-                onValueChange={(type) => {
-                  setTriggerType(type);
-                  if (!nameEdited)
-                    setName(t("suggestedName", { type: tType(type) }));
-                  setTypeMissing(false);
-                }}
+                value={service ? `${SERVICE_PREFIX}${service}` : triggerType}
+                onValueChange={pickType}
                 placeholder={t("selectType")}
                 // An edit cannot change the type: shown, not offered.
                 disabled={isEditing}
@@ -454,21 +496,72 @@ export function CreateTriggerForm({
                   <SelectTrigger id="stream_id">
                     <SelectValue
                       placeholder={
-                        streams.error === null && streams.items.length === 0
-                          ? t("noStreams")
-                          : undefined
+                        streams.error === null && streamChoices.length === 0
+                          ? serviceType
+                            ? t("noServiceStreams", {
+                                service: serviceType.name,
+                              })
+                            : t("noStreams")
+                          : t("selectStream")
                       }
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {streams.items.map((stream) => (
-                      <SelectItem key={stream.id} value={stream.id}>
-                        {stream.name}
+                    {streamChoices.map((item) => (
+                      <SelectItem
+                        key={item.id}
+                        value={item.id}
+                        textValue={item.name}
+                      >
+                        <span className="flex min-w-0 flex-col items-start text-left">
+                          <span className="truncate">{item.name}</span>
+                          <span className="min-w-0 truncate text-xs text-muted-foreground">
+                            <StreamSourcesSummary
+                              sources={item.sources}
+                              platform={isPlatformStream(item)}
+                            />
+                          </span>
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 {streams.error && <SectionLoadError message={streams.error} />}
+                {!isEditing && streams.error === null && (
+                  <>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      onClick={() => setConnectOpen(true)}
+                    >
+                      <Plus />
+                      {serviceType
+                        ? t("connectService", { service: serviceType.name })
+                        : t("connectSource")}
+                    </Button>
+                    <AddSourceDialog
+                      key={service}
+                      types={streams.services}
+                      initialType={service}
+                      open={connectOpen}
+                      onOpenChange={setConnectOpen}
+                      createStream={(name, request) =>
+                        createSourcedStreamAction(
+                          freeStreamName(
+                            name,
+                            streams.items.map((item) => item.name)
+                          ),
+                          request
+                        )
+                      }
+                      onCreated={(id) => {
+                        setStreamId(id);
+                        router.refresh();
+                      }}
+                    />
+                  </>
+                )}
                 <p className="note">{t("streamHint")}</p>
                 {state.errors?.stream_id && (
                   <p className="form-error">{state.errors.stream_id[0]}</p>

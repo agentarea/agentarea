@@ -100,6 +100,14 @@ func (g *streamRig) event(streamID, kind string, data map[string]any) domain.Eve
 	return e
 }
 
+// setSource marks an event as delivered by a source, as a webhook or a poll records it.
+func (g *streamRig) setSource(eventID, sourceID string) {
+	g.t.Helper()
+	if _, err := g.db.Pool.Exec(context.Background(), "UPDATE stream_events SET source_id = $1 WHERE event_id = $2", sourceID, eventID); err != nil {
+		g.t.Fatalf("set source: %v", err)
+	}
+}
+
 func TestStreamsCRUDAndInUse(t *testing.T) {
 	g := newStreamRig(t)
 	a, b := g.stream("orders"), g.stream("copies")
@@ -238,4 +246,28 @@ func TestEventsReads(t *testing.T) {
 	}
 	g.expect(g.do(http.MethodGet, "/"+a+"/subscriptions/"+uuid.NewString()+"/outcomes", nil), http.StatusNotFound, "Subscription not found in stream")
 	g.expect(g.do(http.MethodGet, "/events/live", nil), http.StatusServiceUnavailable, "")
+}
+
+func TestFeedNarrowsToOneSource(t *testing.T) {
+	g := newStreamRig(t)
+	a := g.stream("news")
+	verge, crunch := uuid.NewString(), uuid.NewString()
+	for _, src := range []string{verge, crunch, verge} {
+		e := g.event(a, "item", map[string]any{"body": map[string]any{}})
+		g.setSource(e.ID, src)
+	}
+	feed := g.expect(g.do(http.MethodGet, "/events?source_id="+verge, nil), http.StatusOK, "")
+	evs := feed["events"].([]any)
+	if len(evs) != 2 {
+		t.Fatalf("events of one source = %v", feed)
+	}
+	for _, e := range evs {
+		if e.(map[string]any)["source_id"] != verge {
+			t.Fatalf("another source's event in the feed: %v", e)
+		}
+	}
+	if counts := feed["facets"].(map[string]any)["streams"].(map[string]any); counts[a] != 2.0 {
+		t.Fatalf("facets count the source's events only: %v", feed["facets"])
+	}
+	g.expect(g.do(http.MethodGet, "/events?source_id=nope", nil), http.StatusUnprocessableEntity, "")
 }

@@ -2,12 +2,20 @@ import { getTranslations } from "next-intl/server";
 import type { StreamResponse } from "@/api/client/types.gen";
 import EmptyState from "@/components/EmptyState";
 import GridAndTableViews from "@/components/GridAndTableViews/GridAndTableViews";
-import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import EventsScene from "@/components/illustrations/EventsScene";
-import { listStreams } from "@/lib/api";
+import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
+import {
+  listMCPServerInstances,
+  listStreams,
+  listStreamSources,
+  listStreamSourceTypes,
+} from "@/lib/api";
 import { isPlatformStream } from "@/lib/platformStream";
-import { requireApiData } from "@/lib/server-resource";
+import { optionalApiData, requireApiData } from "@/lib/server-resource";
+import { sourceDisplay, type SourceDisplay } from "@/lib/sourceDisplay";
+import { sourceTypeBySlug } from "@/lib/sourceTypes";
 import StreamCard, { StreamAvatar } from "./StreamCard";
+import StreamSourcesSummary from "./StreamSourcesSummary";
 
 export default async function StreamsContent({
   search,
@@ -31,6 +39,39 @@ export default async function StreamsContent({
           description: t("streams.platformDescription"),
         }
       : stream
+  );
+  // What feeds each stream, named as its Sources tab names it. A list that
+  // fails to load shows the stream as having none yet.
+  const own = streams.filter((stream) => !isPlatformStream(stream));
+  const [typesResult, serversResult, ...sourcesResults] = await Promise.all([
+    listStreamSourceTypes(),
+    listMCPServerInstances(),
+    ...own.map((stream) => listStreamSources(stream.id)),
+  ]);
+  const types = optionalApiData(typesResult, "stream source types") ?? [];
+  const servers = new Map(
+    (optionalApiData(serversResult, "MCP servers") ?? []).map((server) => [
+      server.id,
+      server,
+    ])
+  );
+  const sourcesOf: Record<string, SourceDisplay[]> = {};
+  own.forEach((stream, i) => {
+    sourcesOf[stream.id] = (
+      optionalApiData(sourcesResults[i], `sources of stream ${stream.id}`) ?? []
+    ).map((source) =>
+      sourceDisplay(
+        source,
+        sourceTypeBySlug(types, source.source_type),
+        servers
+      )
+    );
+  });
+  const summary = (stream: StreamResponse) => (
+    <StreamSourcesSummary
+      sources={sourcesOf[stream.id] ?? []}
+      platform={isPlatformStream(stream)}
+    />
   );
   const query = search.trim().toLowerCase();
   const shown = query
@@ -77,15 +118,13 @@ export default async function StreamsContent({
         ),
     },
     {
-      header: t("streams.writtenBy"),
+      header: t("streams.sources"),
       accessor: "kind",
-      headerClassName: "hidden w-[200px] md:table-cell",
+      headerClassName: "hidden w-[320px] md:table-cell",
       cellClassName: "hidden md:table-cell",
       render: (_value: unknown, stream?: StreamResponse) => (
-        <span className="text-[13px] text-muted-foreground">
-          {stream && isPlatformStream(stream)
-            ? t("streams.platformWriter")
-            : t("streams.sourcesWriter")}
+        <span className="block min-w-0 text-[13px] text-muted-foreground">
+          {stream && summary(stream)}
         </span>
       ),
     },
@@ -114,7 +153,9 @@ export default async function StreamsContent({
       itemLink={(stream: StreamResponse) => `/events/${stream.id}`}
       // StreamCard is a LinkedCard: it owns its surface and its link.
       wrapCardContent={false}
-      cardContent={(stream: StreamResponse) => <StreamCard stream={stream} />}
+      cardContent={(stream: StreamResponse) => (
+        <StreamCard stream={stream} sources={summary(stream)} />
+      )}
       emptyState={
         <EmptyState
           title={t("noMatchingStreams")}

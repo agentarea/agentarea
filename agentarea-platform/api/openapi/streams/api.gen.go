@@ -752,7 +752,9 @@ type StreamResponse struct {
 
 // StreamSourceResponse defines model for StreamSourceResponse.
 type StreamSourceResponse struct {
-	CreatedAt time.Time `json:"created_at"`
+	// Config The source's settings, one per config field of its type (a feed URL, an MCP server, tool and arguments); credentials are not among them.
+	Config    map[string]interface{} `json:"config"`
+	CreatedAt time.Time              `json:"created_at"`
 
 	// EventTemplates This source's own kind / key / session_key templates.
 	EventTemplates *map[string]interface{} `json:"event_templates"`
@@ -868,14 +870,20 @@ type TriggerExecuteRequest struct {
 // TriggerExecutionResponse Response model for trigger execution data.
 type TriggerExecutionResponse struct {
 	// CostUsd What the task this run created has spent so far. Null when the run created no task, or the task has not reported a cost yet.
-	CostUsd         *float32  `json:"cost_usd"`
-	ErrorMessage    *string   `json:"error_message"`
-	ExecutedAt      time.Time `json:"executed_at"`
-	ExecutionTimeMs int       `json:"execution_time_ms"`
+	CostUsd      *float32 `json:"cost_usd"`
+	ErrorMessage *string  `json:"error_message"`
+
+	// EventId The stream event that fired this run; null for a schedule or a manual run.
+	EventId         *openapi_types.UUID `json:"event_id"`
+	ExecutedAt      time.Time           `json:"executed_at"`
+	ExecutionTimeMs int                 `json:"execution_time_ms"`
 
 	// FiredBy Principal who asked for this run, when a person did. Null means the trigger fired itself. Resolve the name through GET /v1/principals.
-	FiredBy     *string                `json:"fired_by"`
-	Id          openapi_types.UUID     `json:"id"`
+	FiredBy *string            `json:"fired_by"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// Reason Why the run created no task, when a trigger's filter or condition decided so.
+	Reason      *string                `json:"reason"`
 	RunId       *string                `json:"run_id"`
 	Status      string                 `json:"status"`
 	TaskId      *openapi_types.UUID    `json:"task_id"`
@@ -1033,9 +1041,12 @@ type ListStreamsV1StreamsGetParams struct {
 // ListWorkspaceEventsV1StreamsEventsGetParams defines parameters for ListWorkspaceEventsV1StreamsEventsGet.
 type ListWorkspaceEventsV1StreamsEventsGetParams struct {
 	// Before Newest first, before this sequence.
-	Before     *int                `form:"before,omitempty" json:"before,omitempty"`
-	Limit      *int                `form:"limit,omitempty" json:"limit,omitempty"`
-	StreamId   *openapi_types.UUID `form:"stream_id,omitempty" json:"stream_id,omitempty"`
+	Before   *int                `form:"before,omitempty" json:"before,omitempty"`
+	Limit    *int                `form:"limit,omitempty" json:"limit,omitempty"`
+	StreamId *openapi_types.UUID `form:"stream_id,omitempty" json:"stream_id,omitempty"`
+
+	// SourceId Only events from this source.
+	SourceId   *openapi_types.UUID `form:"source_id,omitempty" json:"source_id,omitempty"`
 	SourceType *string             `form:"source_type,omitempty" json:"source_type,omitempty"`
 
 	// Kind An event kind, or a prefix ending in .* (order.*).
@@ -1058,7 +1069,10 @@ type ListWorkspaceEventsV1StreamsEventsGetParams struct {
 
 // StreamWorkspaceEventsV1StreamsEventsLiveGetParams defines parameters for StreamWorkspaceEventsV1StreamsEventsLiveGet.
 type StreamWorkspaceEventsV1StreamsEventsLiveGetParams struct {
-	StreamId   *openapi_types.UUID `form:"stream_id,omitempty" json:"stream_id,omitempty"`
+	StreamId *openapi_types.UUID `form:"stream_id,omitempty" json:"stream_id,omitempty"`
+
+	// SourceId Only events from this source.
+	SourceId   *openapi_types.UUID `form:"source_id,omitempty" json:"source_id,omitempty"`
 	SourceType *string             `form:"source_type,omitempty" json:"source_type,omitempty"`
 
 	// Kind An event kind, or a prefix ending in .* (order.*).
@@ -2304,6 +2318,19 @@ func (siw *ServerInterfaceWrapper) ListWorkspaceEventsV1StreamsEventsGet(w http.
 		return
 	}
 
+	// ------------- Optional query parameter "source_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "source_id", r.URL.Query(), &params.SourceId, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "source_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source_id", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "source_type" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "source_type", r.URL.Query(), &params.SourceType, runtime.BindQueryParameterOptions{Type: "", Format: ""})
@@ -2446,6 +2473,19 @@ func (siw *ServerInterfaceWrapper) StreamWorkspaceEventsV1StreamsEventsLiveGet(w
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "stream_id"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stream_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "source_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "source_id", r.URL.Query(), &params.SourceId, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "source_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source_id", Err: err})
 		}
 		return
 	}

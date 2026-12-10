@@ -114,19 +114,23 @@ describe("the feed's URL state", () => {
     expect(streamFeedHref("s 1", "e1")).toBe("/events/s%201?event=e1");
   });
 
-  it("reads the origin it knows, and an old link's platform=0 as outside", () => {
-    expect(parseFeedState({ origin: "outside" })).toEqual({
-      origin: "outside",
-    });
+  it("reads the origin it knows; outside, the default, is no origin at all", () => {
+    expect(parseFeedState({ origin: "outside" })).toEqual({});
     expect(parseFeedState({ origin: "platform" })).toEqual({
       origin: "platform",
     });
-    expect(parseFeedState({ origin: "all" })).toEqual({});
-    expect(parseFeedState({ platform: "0" })).toEqual({ origin: "outside" });
-    expect(parseFeedState({ platform: "1" })).toEqual({});
-    expect(feedHref({ origin: "outside" }, { stream: "s1" })).toBe(
-      "/events?stream=s1&origin=outside"
+    expect(parseFeedState({ origin: "all" })).toEqual({ origin: "all" });
+    expect(parseFeedState({ platform: "0" })).toEqual({});
+    expect(feedHref({ origin: "all" }, { stream: "s1" })).toBe(
+      "/events?stream=s1&origin=all"
     );
+  });
+
+  it("reads a source by its id only", () => {
+    const id = "6f1c2a7e-0b7d-4a43-9d55-3d2b8a1c9e10";
+    expect(parseFeedState({ source: id })).toEqual({ source: id });
+    expect(parseFeedState({ source: "theverge" })).toEqual({});
+    expect(feedApiQuery({ source: id }, false).source_id).toBe(id);
   });
 
   it("writes a link, a patch replacing or removing values", () => {
@@ -177,21 +181,18 @@ describe("the feed's URL state", () => {
 describe("the platform's own events", () => {
   const platformStreams = ["p1"];
 
-  it("are shown unless the origin leaves them out", () => {
-    expect(feedOrigin({}, platformStreams)).toBe("all");
-    expect(showsPlatform({ stream: "s1" }, platformStreams)).toBe(true);
-    expect(feedOrigin({ origin: "outside" }, platformStreams)).toBe("outside");
-    expect(showsPlatform({ origin: "outside" }, platformStreams)).toBe(false);
+  it("are left out unless the origin asks for them", () => {
+    expect(feedOrigin({}, platformStreams)).toBe("outside");
+    expect(showsPlatform({ stream: "s1" }, platformStreams)).toBe(false);
+    expect(feedOrigin({ origin: "all" }, platformStreams)).toBe("all");
+    expect(showsPlatform({ origin: "all" }, platformStreams)).toBe(true);
     expect(feedOrigin({ origin: "platform" }, platformStreams)).toBe(
       "platform"
     );
   });
 
   it("are what the view holds when its filter is the platform's", () => {
-    for (const state of [
-      { stream: "p1", origin: "outside" as const },
-      { source_type: "platform", origin: "outside" as const },
-    ]) {
+    for (const state of [{ stream: "p1" }, { source_type: "platform" }]) {
       expect(feedOrigin(state, platformStreams)).toBe("platform");
       expect(showsPlatform(state, platformStreams)).toBe(true);
     }
@@ -213,13 +214,23 @@ describe("the platform's own events", () => {
         platformStreams,
         "outside"
       )
-    ).toEqual({ origin: "outside", stream: undefined, source_type: undefined });
+    ).toEqual({
+      origin: undefined,
+      stream: undefined,
+      source_type: undefined,
+      source: undefined,
+    });
     expect(
-      originPatch({ source_type: "slack" }, platformStreams, "platform")
+      originPatch(
+        { source_type: "slack", source: "src1" },
+        platformStreams,
+        "platform"
+      )
     ).toEqual({
       origin: "platform",
       stream: undefined,
       source_type: undefined,
+      source: undefined,
     });
     expect(
       originPatch(
@@ -227,7 +238,12 @@ describe("the platform's own events", () => {
         platformStreams,
         "all"
       )
-    ).toEqual({ origin: undefined, stream: "s1", source_type: "slack" });
+    ).toEqual({
+      origin: "all",
+      stream: "s1",
+      source_type: "slack",
+      source: undefined,
+    });
   });
 });
 
@@ -389,6 +405,12 @@ describe("an event's time", () => {
       "10:00"
     );
     expect(formatEventTime("not a time", "en-GB", "UTC", "time")).toBe("—");
+  });
+
+  it("is on the 24-hour clock in English too", () => {
+    expect(formatEventTime("2026-10-19T21:02:00Z", "en", "UTC", "time")).toBe(
+      "21:02"
+    );
   });
 
   it("titles the zone's full time with UTC beside it, once when they are one", () => {

@@ -559,12 +559,16 @@ func (s *Server) GetEventByIdV1StreamsEventsEventIdGet(ctx context.Context, req 
 }
 
 // feedFilter is feed_filter: the feed's query, its strings bounded as the route bounds them.
-func feedFilter(streamID *openapi_types.UUID, sourceType, kind, sender, sessionKey *string, result *gen.ProcessingStatus,
+func feedFilter(streamID, sourceID *openapi_types.UUID, sourceType, kind, sender, sessionKey *string, result *gen.ProcessingStatus,
 	since, until *time.Time, platform *bool) (domain.FeedFilter, error) {
 	f := domain.FeedFilter{SourceType: sourceType, Kind: kind, Sender: sender, SessionKey: sessionKey, Since: since, Until: until, Platform: true}
 	if streamID != nil {
 		id := streamID.String()
 		f.StreamID = &id
+	}
+	if sourceID != nil {
+		id := sourceID.String()
+		f.SourceID = &id
 	}
 	var errs []httpx.FieldError
 	for _, c := range []struct {
@@ -608,7 +612,7 @@ type feedPageJSON struct {
 
 func (s *Server) ListWorkspaceEventsV1StreamsEventsGet(ctx context.Context, req gen.ListWorkspaceEventsV1StreamsEventsGetRequestObject) (gen.ListWorkspaceEventsV1StreamsEventsGetResponseObject, error) {
 	p := req.Params
-	f, err := feedFilter(p.StreamId, p.SourceType, p.Kind, p.Sender, p.SessionKey, p.Result, p.Since, p.Until, p.Platform)
+	f, err := feedFilter(p.StreamId, p.SourceId, p.SourceType, p.Kind, p.Sender, p.SessionKey, p.Result, p.Since, p.Until, p.Platform)
 	if err != nil {
 		return nil, err
 	}
@@ -636,7 +640,7 @@ func (s *Server) ListWorkspaceEventsV1StreamsEventsGet(ctx context.Context, req 
 
 func (s *Server) StreamWorkspaceEventsV1StreamsEventsLiveGet(ctx context.Context, req gen.StreamWorkspaceEventsV1StreamsEventsLiveGetRequestObject) (gen.StreamWorkspaceEventsV1StreamsEventsLiveGetResponseObject, error) {
 	p := req.Params
-	f, err := feedFilter(p.StreamId, p.SourceType, p.Kind, p.Sender, p.SessionKey, p.Result, p.Since, p.Until, p.Platform)
+	f, err := feedFilter(p.StreamId, p.SourceId, p.SourceType, p.Kind, p.Sender, p.SessionKey, p.Result, p.Since, p.Until, p.Platform)
 	if err != nil {
 		return nil, err
 	}

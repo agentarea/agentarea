@@ -12,7 +12,12 @@ export default async function Loading() {
         description: t("description"),
       }}
       subheader={
-        <FeedToolbar streams={[]} platformStreams={[]} sourceTypes={[]} />
+        <FeedToolbar
+          streams={[]}
+          platformStreams={[]}
+          sourceTypes={[]}
+          sources={{}}
+        />
       }
     >
       <FeedSkeleton />

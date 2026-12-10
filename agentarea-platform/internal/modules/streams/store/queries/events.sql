@@ -61,6 +61,7 @@ SELECT * FROM stream_events e
 WHERE e.workspace_id = @workspace_id AND e.stream_id = ANY(@stream_ids::uuid[])
   AND (sqlc.narg(stream_id)::uuid IS NULL OR e.stream_id = sqlc.narg(stream_id)::uuid)
   AND (sqlc.narg(source_type)::varchar IS NULL OR e.source_type = sqlc.narg(source_type)::varchar)
+  AND (sqlc.narg(source_id)::uuid IS NULL OR e.source_id = sqlc.narg(source_id)::uuid)
   AND (@platform::bool OR e.source_type IS DISTINCT FROM 'platform')
   AND (sqlc.narg(exact_kind)::varchar IS NULL OR e.kind = sqlc.narg(exact_kind)::varchar)
   AND (sqlc.narg(kind_prefix)::text IS NULL OR starts_with(e.kind, sqlc.narg(kind_prefix)::text))
@@ -100,6 +101,7 @@ SELECT m.stream_id, m.source_type, count(*)::bigint AS n FROM (
   SELECT e.stream_id, e.source_type FROM stream_events e
   WHERE e.workspace_id = @workspace_id AND e.stream_id = ANY(@stream_ids::uuid[])
     AND (NOT @either::bool OR e.stream_id = sqlc.narg(stream_id)::uuid OR e.source_type = sqlc.narg(source_type)::varchar)
+    AND (sqlc.narg(source_id)::uuid IS NULL OR e.source_id = sqlc.narg(source_id)::uuid)
     AND (sqlc.narg(exact_kind)::varchar IS NULL OR e.kind = sqlc.narg(exact_kind)::varchar)
     AND (sqlc.narg(kind_prefix)::text IS NULL OR starts_with(e.kind, sqlc.narg(kind_prefix)::text))
     AND (sqlc.narg(sender)::varchar IS NULL OR e.sender = sqlc.narg(sender)::varchar)

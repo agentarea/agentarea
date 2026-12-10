@@ -1,13 +1,29 @@
 "use client";
 
-import { useFormatter, useNow } from "next-intl";
-import { Calendar, Clock } from "lucide-react";
+import { useFormatter, useNow, type DateTimeFormatOptions } from "next-intl";
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** One line, 24-hour clock, as the Events feed writes a time. */
+const DATE_TIME: DateTimeFormatOptions = {
+  dateStyle: "medium",
+  timeStyle: "short",
+  hourCycle: "h23",
+};
+const PRECISE: DateTimeFormatOptions = {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  fractionalSecondDigits: 3,
+  hourCycle: "h23",
+};
+const DATE_ONLY: DateTimeFormatOptions = { dateStyle: "medium" };
+
 interface TableDateDisplayProps {
   dateString: string;
-  oneRow?: boolean;
   onlyDate?: boolean;
   /** Within the last week, say how long ago ("4 days ago") instead of the date. */
   relative?: boolean;
@@ -17,10 +33,9 @@ interface TableDateDisplayProps {
   precise?: boolean;
 }
 
-/** A table cell's date and time, with icons, in the UI locale. */
+/** A table cell's date and time on one line, in the UI locale. */
 export function TableDateDisplay({
   dateString,
-  oneRow,
   onlyDate,
   relative,
   relativeDays = 7,
@@ -31,73 +46,24 @@ export function TableDateDisplay({
   if (!dateString) return "-";
 
   const date = new Date(dateString);
-
-  if (relative && now.getTime() - date.getTime() < relativeDays * DAY) {
-    return (
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Clock className="h-3 w-3 shrink-0" />
-        {/* Server and browser count from slightly different moments; the
-            browser's count replaces it on the next tick. */}
-        <time
-          suppressHydrationWarning
-          dateTime={dateString}
-          title={format.dateTime(date, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          })}
-          className="whitespace-nowrap"
-        >
-          {format.relativeTime(date, now)}
-        </time>
-      </div>
-    );
-  }
-
-  const day = (
-    <div className="flex shrink-0 items-center gap-1.5">
-      <Calendar className="h-3 w-3 shrink-0" />
-      <span className="whitespace-nowrap">
-        {format.dateTime(date, {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })}
-      </span>
-    </div>
-  );
-  const time = (
-    <div className="flex shrink-0 items-center gap-1.5">
-      <Clock className="h-3 w-3 shrink-0" />
-      <span className="whitespace-nowrap">
-        {format.dateTime(
-          date,
-          precise
-            ? {
-                hour: "2-digit",
-                minute: "2-digit",
-                second: "2-digit",
-                fractionalSecondDigits: 3,
-              }
-            : { hour: "2-digit", minute: "2-digit" }
-        )}
-      </span>
-    </div>
-  );
-
-  if (onlyDate) {
-    return <div className="text-xs text-muted-foreground">{day}</div>;
-  }
+  const full = format.dateTime(date, precise ? PRECISE : DATE_TIME);
+  const recent =
+    relative && now.getTime() - date.getTime() < relativeDays * DAY;
 
   return (
-    <div
-      className={
-        oneRow
-          ? "flex items-center gap-3 whitespace-nowrap text-xs text-muted-foreground"
-          : "flex flex-col gap-1 text-xs text-muted-foreground"
-      }
+    // Server and browser count "ago" from slightly different moments; the
+    // browser's count replaces it on the next tick.
+    <time
+      suppressHydrationWarning={recent}
+      dateTime={dateString}
+      title={full}
+      className="whitespace-nowrap text-xs text-muted-foreground"
     >
-      {day}
-      {time}
-    </div>
+      {recent
+        ? format.relativeTime(date, now)
+        : onlyDate
+          ? format.dateTime(date, DATE_ONLY)
+          : full}
+    </time>
   );
 }

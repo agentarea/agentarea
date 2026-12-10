@@ -140,6 +140,24 @@ export function mcpAppEntries(
 }
 
 /**
+ * The name an app goes by. A tool's title says what calling it does ("Show
+ * outreach dashboard"); the app a connection opens on its own is the
+ * connection, so it takes the connection's name. A connection that opens
+ * several apps on its own tells them apart by their tools' titles.
+ */
+export function mcpAppName(
+  app: McpAppEntry,
+  connectionTitle: string,
+  entries: readonly McpAppEntry[]
+): string {
+  const ownApps = entries.filter(
+    (entry) => entry.instanceId === app.instanceId && entry.standalone
+  );
+  if (app.standalone && ownApps.length === 1) return connectionTitle;
+  return app.title || app.toolName;
+}
+
+/**
  * The stored tool a caller may invoke, or a thrown reason why not. The host
  * may start only an app's entry tool; an app may call any tool visible to
  * apps; an app link may open only an entry tool that is also visible to apps,

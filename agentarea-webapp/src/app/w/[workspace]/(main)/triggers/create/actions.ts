@@ -1,10 +1,27 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
-import type { TriggerCreate, TriggerUpdate } from "@/api/client/types.gen";
-import { zTriggerCreate, zTriggerUpdate } from "@/api/client/zod.gen";
-import { createTrigger, updateTrigger } from "@/lib/api";
-import { formatApiError } from "@/lib/api-errors";
+import type {
+  SourceCreate,
+  SourceCreated,
+  TriggerCreate,
+  TriggerUpdate,
+} from "@/api/client/types.gen";
+import {
+  zSourceCreate,
+  zStreamCreate,
+  zTriggerCreate,
+  zTriggerUpdate,
+} from "@/api/client/zod.gen";
+import {
+  createStream,
+  createStreamSource,
+  createTrigger,
+  deleteStream,
+  updateTrigger,
+} from "@/lib/api";
+import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { requestWorkspacePath } from "@/lib/workspace-request";
 
 export type TriggerFormState = {
@@ -296,4 +313,39 @@ export async function updateTriggerAction(
     message: "Unknown error occurred",
     errors: { _form: ["Unknown error occurred"] },
   };
+}
+
+export type CreateSourcedStreamResult =
+  | { error: string; source?: undefined; streamId?: undefined }
+  | { error: null; source: SourceCreated; streamId: string };
+
+/**
+ * A new stream fed by one source, for a trigger made from a service. A source
+ * that is refused takes the stream made for it along, so nothing is left
+ * behind.
+ */
+export async function createSourcedStreamAction(
+  name: string,
+  input: SourceCreate
+): Promise<CreateSourcedStreamResult> {
+  const t = await getTranslations("EventsPage.sources");
+  const body = zSourceCreate.parse(input);
+  const stream = await createStream(zStreamCreate.parse({ name }));
+  if (!stream.data) {
+    return { error: apiErrorMessage(stream, t("createFailed")) };
+  }
+  const streamId = stream.data.id;
+  const result = await createStreamSource(streamId, body);
+  if (result.error || !result.data) {
+    const reason = apiErrorMessage(result, t("createFailed"));
+    const removed = await deleteStream(streamId);
+    return {
+      error: removed.error
+        ? `${reason}. ${apiErrorMessage(removed, t("streamLeft", { name }))}`
+        : reason,
+    };
+  }
+  revalidatePath(await requestWorkspacePath("/events"));
+  revalidatePath(await requestWorkspacePath("/triggers/create"));
+  return { error: null, source: result.data, streamId };
 }

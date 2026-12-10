@@ -438,6 +438,21 @@ func (e ResolveRequestResourceKind) Valid() bool {
 	}
 }
 
+// Defines values for SidebarPinKind.
+const (
+	App SidebarPinKind = "app"
+)
+
+// Valid indicates whether the value is a known member of the SidebarPinKind enum.
+func (e SidebarPinKind) Valid() bool {
+	switch e {
+	case App:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkspaceResponseAccess.
 const (
 	WorkspaceResponseAccessAll      WorkspaceResponseAccess = "all"
@@ -952,6 +967,22 @@ type ResolveResponse struct {
 	Verb              string        `json:"verb"`
 }
 
+// SidebarPin Something a person keeps in their sidebar.
+type SidebarPin struct {
+	Kind SidebarPinKind `json:"kind"`
+
+	// Ref For an app: <MCP connection id>/<tool name>.
+	Ref string `json:"ref"`
+}
+
+// SidebarPinKind defines model for SidebarPin.Kind.
+type SidebarPinKind string
+
+// SidebarPins defines model for SidebarPins.
+type SidebarPins struct {
+	Pins []SidebarPin `json:"pins"`
+}
+
 // SubjectSetBody defines model for SubjectSetBody.
 type SubjectSetBody struct {
 	Namespace string `json:"namespace"`
@@ -1076,6 +1107,9 @@ type CreateInvitationV1InvitationsPostJSONRequestBody = CreateInvitationBody
 
 // UploadWorkspaceLogoV1LogoPutMultipartRequestBody defines body for UploadWorkspaceLogoV1LogoPut for multipart/form-data ContentType.
 type UploadWorkspaceLogoV1LogoPutMultipartRequestBody = BodyUploadWorkspaceLogoV1LogoPut
+
+// SetMyPinsV1MePinsPutJSONRequestBody defines body for SetMyPinsV1MePinsPut for application/json ContentType.
+type SetMyPinsV1MePinsPutJSONRequestBody = SidebarPins
 
 // SetFolderLinkV1ProjectsProjectIdLinkPutJSONRequestBody defines body for SetFolderLinkV1ProjectsProjectIdLinkPut for application/json ContentType.
 type SetFolderLinkV1ProjectsProjectIdLinkPutJSONRequestBody = FolderLinkSet
@@ -1231,6 +1265,12 @@ type ServerInterface interface {
 	// UploadWorkspaceLogoV1LogoPut Upload Workspace Logo
 	// (PUT /v1/workspaces/{workspace}/logo)
 	UploadWorkspaceLogoV1LogoPut(w http.ResponseWriter, r *http.Request, workspace string)
+	// ListMyPinsV1MePinsGet List My Pins
+	// (GET /v1/workspaces/{workspace}/me/pins)
+	ListMyPinsV1MePinsGet(w http.ResponseWriter, r *http.Request, workspace string)
+	// SetMyPinsV1MePinsPut Set My Pins
+	// (PUT /v1/workspaces/{workspace}/me/pins)
+	SetMyPinsV1MePinsPut(w http.ResponseWriter, r *http.Request, workspace string)
 	// ListMembersV1MembersGet List Members
 	// (GET /v1/workspaces/{workspace}/members)
 	ListMembersV1MembersGet(w http.ResponseWriter, r *http.Request, workspace string)
@@ -1429,6 +1469,18 @@ func (_ Unimplemented) DeleteWorkspaceLogoV1LogoDelete(w http.ResponseWriter, r 
 // UploadWorkspaceLogoV1LogoPut Upload Workspace Logo
 // (PUT /v1/workspaces/{workspace}/logo)
 func (_ Unimplemented) UploadWorkspaceLogoV1LogoPut(w http.ResponseWriter, r *http.Request, workspace string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyPinsV1MePinsGet List My Pins
+// (GET /v1/workspaces/{workspace}/me/pins)
+func (_ Unimplemented) ListMyPinsV1MePinsGet(w http.ResponseWriter, r *http.Request, workspace string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetMyPinsV1MePinsPut Set My Pins
+// (PUT /v1/workspaces/{workspace}/me/pins)
+func (_ Unimplemented) SetMyPinsV1MePinsPut(w http.ResponseWriter, r *http.Request, workspace string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2196,6 +2248,58 @@ func (siw *ServerInterfaceWrapper) UploadWorkspaceLogoV1LogoPut(w http.ResponseW
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyPinsV1MePinsGet operation middleware
+func (siw *ServerInterfaceWrapper) ListMyPinsV1MePinsGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyPinsV1MePinsGet(w, r, workspace)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetMyPinsV1MePinsPut operation middleware
+func (siw *ServerInterfaceWrapper) SetMyPinsV1MePinsPut(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetMyPinsV1MePinsPut(w, r, workspace)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMembersV1MembersGet operation middleware
 func (siw *ServerInterfaceWrapper) ListMembersV1MembersGet(w http.ResponseWriter, r *http.Request) {
 
@@ -2806,6 +2910,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/workspaces/{workspace}/logo", wrapper.UploadWorkspaceLogoV1LogoPut)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/me/pins", wrapper.ListMyPinsV1MePinsGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/workspaces/{workspace}/me/pins", wrapper.SetMyPinsV1MePinsPut)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/members", wrapper.ListMembersV1MembersGet)
@@ -3800,6 +3910,95 @@ func (response UploadWorkspaceLogoV1LogoPut422JSONResponse) VisitUploadWorkspace
 	return err
 }
 
+type ListMyPinsV1MePinsGetRequestObject struct {
+	Workspace string `json:"workspace"`
+}
+
+type ListMyPinsV1MePinsGetResponseObject interface {
+	VisitListMyPinsV1MePinsGetResponse(w http.ResponseWriter) error
+}
+
+type ListMyPinsV1MePinsGet200JSONResponse SidebarPins
+
+func (response ListMyPinsV1MePinsGet200JSONResponse) VisitListMyPinsV1MePinsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyPinsV1MePinsGet403Response struct {
+}
+
+func (response ListMyPinsV1MePinsGet403Response) VisitListMyPinsV1MePinsGetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListMyPinsV1MePinsGet422JSONResponse HTTPValidationError
+
+func (response ListMyPinsV1MePinsGet422JSONResponse) VisitListMyPinsV1MePinsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMyPinsV1MePinsPutRequestObject struct {
+	Workspace string `json:"workspace"`
+	Body      *SetMyPinsV1MePinsPutJSONRequestBody
+}
+
+type SetMyPinsV1MePinsPutResponseObject interface {
+	VisitSetMyPinsV1MePinsPutResponse(w http.ResponseWriter) error
+}
+
+type SetMyPinsV1MePinsPut200JSONResponse SidebarPins
+
+func (response SetMyPinsV1MePinsPut200JSONResponse) VisitSetMyPinsV1MePinsPutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMyPinsV1MePinsPut403Response struct {
+}
+
+func (response SetMyPinsV1MePinsPut403Response) VisitSetMyPinsV1MePinsPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type SetMyPinsV1MePinsPut422JSONResponse HTTPValidationError
+
+func (response SetMyPinsV1MePinsPut422JSONResponse) VisitSetMyPinsV1MePinsPutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMembersV1MembersGetRequestObject struct {
 	Workspace string `json:"workspace"`
 }
@@ -4411,6 +4610,12 @@ type StrictServerInterface interface {
 	// UploadWorkspaceLogoV1LogoPut Upload Workspace Logo
 	// (PUT /v1/workspaces/{workspace}/logo)
 	UploadWorkspaceLogoV1LogoPut(ctx context.Context, request UploadWorkspaceLogoV1LogoPutRequestObject) (UploadWorkspaceLogoV1LogoPutResponseObject, error)
+	// ListMyPinsV1MePinsGet List My Pins
+	// (GET /v1/workspaces/{workspace}/me/pins)
+	ListMyPinsV1MePinsGet(ctx context.Context, request ListMyPinsV1MePinsGetRequestObject) (ListMyPinsV1MePinsGetResponseObject, error)
+	// SetMyPinsV1MePinsPut Set My Pins
+	// (PUT /v1/workspaces/{workspace}/me/pins)
+	SetMyPinsV1MePinsPut(ctx context.Context, request SetMyPinsV1MePinsPutRequestObject) (SetMyPinsV1MePinsPutResponseObject, error)
 	// ListMembersV1MembersGet List Members
 	// (GET /v1/workspaces/{workspace}/members)
 	ListMembersV1MembersGet(ctx context.Context, request ListMembersV1MembersGetRequestObject) (ListMembersV1MembersGetResponseObject, error)
@@ -5264,6 +5469,65 @@ func (sh *strictHandler) UploadWorkspaceLogoV1LogoPut(w http.ResponseWriter, r *
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UploadWorkspaceLogoV1LogoPutResponseObject); ok {
 		if err := validResponse.VisitUploadWorkspaceLogoV1LogoPutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyPinsV1MePinsGet operation middleware
+func (sh *strictHandler) ListMyPinsV1MePinsGet(w http.ResponseWriter, r *http.Request, workspace string) {
+	var request ListMyPinsV1MePinsGetRequestObject
+
+	request.Workspace = workspace
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMyPinsV1MePinsGet(ctx, request.(ListMyPinsV1MePinsGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyPinsV1MePinsGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyPinsV1MePinsGetResponseObject); ok {
+		if err := validResponse.VisitListMyPinsV1MePinsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetMyPinsV1MePinsPut operation middleware
+func (sh *strictHandler) SetMyPinsV1MePinsPut(w http.ResponseWriter, r *http.Request, workspace string) {
+	var request SetMyPinsV1MePinsPutRequestObject
+
+	request.Workspace = workspace
+
+	var body SetMyPinsV1MePinsPutJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetMyPinsV1MePinsPut(ctx, request.(SetMyPinsV1MePinsPutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetMyPinsV1MePinsPut")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetMyPinsV1MePinsPutResponseObject); ok {
+		if err := validResponse.VisitSetMyPinsV1MePinsPutResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

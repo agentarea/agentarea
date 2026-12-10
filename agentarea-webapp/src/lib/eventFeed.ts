@@ -21,6 +21,8 @@ export interface FeedState {
   stream?: string;
   /** One source type: the API filters by one. */
   source_type?: string;
+  /** One source of a stream, by its id. */
+  source?: string;
   kind?: string;
   result?: ProcessingStatus;
   session?: string;
@@ -29,19 +31,19 @@ export interface FeedState {
   event?: string;
   /** An older page: the sequence it starts before. */
   before?: string;
-  /** Whose events: unset is every one's, the platform's own among them. */
-  origin?: Exclude<FeedOrigin, "all">;
+  /** Whose events: unset is what arrived from outside. */
+  origin?: Exclude<FeedOrigin, "outside">;
 }
 
 /**
- * Whose events the feed shows: every one's (the default), only what arrived
- * from outside, or only the platform's own (its tasks' outcomes).
+ * Whose events the feed shows: only what arrived from outside (the default),
+ * every one's, or only the platform's own (its tasks' outcomes).
  */
 export type FeedOrigin = "outside" | "all" | "platform";
 
 export const FEED_ORIGINS: readonly FeedOrigin[] = [
-  "all",
   "outside",
+  "all",
   "platform",
 ];
 
@@ -51,6 +53,7 @@ export const PLATFORM_SOURCE_TYPE = "platform";
 const KEYS = [
   "stream",
   "source_type",
+  "source",
   "kind",
   "result",
   "session",
@@ -67,8 +70,7 @@ export function parseFeedState(
   params: Record<string, string | string[] | undefined>
 ): FeedState {
   const state: FeedState = {};
-  // A link from before the origin switch left the platform out with `platform=0`.
-  if (params.platform === "0") state.origin = "outside";
+
   for (const key of KEYS) {
     const value = params[key];
     if (typeof value !== "string" || value === "") continue;
@@ -76,11 +78,11 @@ export function parseFeedState(
       const result = PROCESSING_RESULTS.find((r) => r === value);
       if (result) state.result = result;
     } else if (key === "origin") {
-      if (value === "outside" || value === "platform") state.origin = value;
-    } else if (key === "event") {
-      // An event is named by its id; anything else (an old link's sequence)
-      // opens nothing rather than failing the read.
-      if (UUID.test(value)) state.event = value;
+      if (value === "all" || value === "platform") state.origin = value;
+    } else if (key === "event" || key === "source") {
+      // An event or a source is named by its id; anything else (an old
+      // link's sequence) opens nothing rather than failing the read.
+      if (UUID.test(value)) state[key] = value;
     } else {
       state[key] = value;
     }
@@ -170,7 +172,7 @@ export function feedOrigin(
     return "platform";
   }
   if (state.source_type === PLATFORM_SOURCE_TYPE) return "platform";
-  return state.origin ?? "all";
+  return state.origin ?? "outside";
 }
 
 /** Whether the feed shows the platform's own events. */
@@ -199,10 +201,11 @@ export function originPatch(
     origin === "all" ||
     (origin === "platform" ? platformSource : !platformSource);
   return {
-    origin: origin === "all" ? undefined : origin,
+    origin: origin === "outside" ? undefined : origin,
     stream:
       onPlatformStream && origin !== "platform" ? undefined : state.stream,
     source_type: keepsSource ? state.source_type : undefined,
+    source: origin === "platform" ? undefined : state.source,
   };
 }
 
@@ -217,6 +220,7 @@ export function feedApiQuery(state: FeedState, showPlatform: boolean) {
   return {
     stream_id: state.stream,
     source_type: apiSourceType(state),
+    source_id: state.source,
     kind: state.kind,
     result: state.result,
     session_key: state.session,
@@ -460,12 +464,13 @@ export function shortAge(ms: number): string {
 
 export type EventTimeStyle = "time" | "dateTime" | "full";
 
+// On the 24-hour clock whatever the language, as schedules and the calendar.
 const EVENT_TIME_FORMATS: Record<EventTimeStyle, Intl.DateTimeFormatOptions> = {
-  time: { hour: "2-digit", minute: "2-digit" },
-  dateTime: { dateStyle: "medium", timeStyle: "short" },
+  time: { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+  dateTime: { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" },
   // `timeStyle: "long"` carries the zone's name; `timeZoneName` cannot be
   // combined with a style.
-  full: { dateStyle: "medium", timeStyle: "long" },
+  full: { dateStyle: "medium", timeStyle: "long", hourCycle: "h23" },
 };
 
 /** An event's time in `zone`; "—" when it is not a time. */

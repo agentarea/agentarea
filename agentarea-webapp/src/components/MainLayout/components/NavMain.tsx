@@ -515,7 +515,7 @@ export function NavMain({
                 }
                 const count = counts?.[item.url] ?? 0;
                 return (
-                  <SidebarMenuItem key={item.title}>
+                  <SidebarMenuItem key={item.url}>
                     <SidebarMenuButton
                       asChild
                       isActive={isItemActive(item.url)}

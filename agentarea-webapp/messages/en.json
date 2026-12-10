@@ -254,7 +254,8 @@
     "workspaceSettings": "Workspace settings",
     "audit": "Audit",
     "allWorkspaces": "All workspaces",
-    "workspaces": "Workspaces"
+    "workspaces": "Workspaces",
+    "pinned": "Pinned"
   },
   "MembersPage": {
     "title": "Members",
@@ -2601,7 +2602,11 @@
         "runsWeekly": "Runs every {day} at {time}",
         "runsMonthly": "Runs on the {day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} of every month at {time}",
         "runsCustom": "Custom cron expression"
-      }
+      },
+      "selectStream": "Select a stream",
+      "noServiceStreams": "{service} feeds no stream yet",
+      "connectService": "Connect {service}",
+      "connectSource": "New stream from a service"
     },
     "detail": {
       "overview": "Overview",
@@ -2627,7 +2632,6 @@
       "runSkipped": "The trigger's conditions rejected this run.",
       "executionSource": "Source",
       "executionManual": "Manual",
-      "executionAutomatic": "Automatic",
       "showMore": "Show more",
       "showLess": "Show less",
       "never": "never",
@@ -2647,8 +2651,7 @@
       "noneAttached": "None attached",
       "whenToRun": "When to run",
       "timezone": "Timezone",
-      "failureThreshold": "Failures before auto-disable",
-      "failureThresholdHint": "Consecutive failures / threshold",
+      "failureThreshold": "Turns off after {threshold, plural, one {# failure} other {# failures}} in a row",
       "ofRuns": "{successful} of {total} runs succeeded",
       "noRuns": "No runs yet",
       "failedRuns": "{count} failed",
@@ -2682,7 +2685,7 @@
       "session": "Conversation",
       "sessionContinues": "The next event of a session joins the same task, which waits {timeout} for it",
       "sessionEachEvent": "Every event starts its own task",
-      "sessionDefault": "As the stream's sources decide: chat sources continue the conversation, others start a task per event",
+      "sessionDefault": "Chat messages continue one task; other events each start their own",
       "batch": "Batch",
       "batchOff": "Fires on every event",
       "batchWindowOrCount": "One task for the events of {window}, or sooner at {count} events",
@@ -2707,7 +2710,10 @@
         "7d": "Over the last 7 days",
         "30d": "Over the last 30 days",
         "all": "All time"
-      }
+      },
+      "failuresNow": "{count, plural, one {# failed} other {# failed}} so far",
+      "executionEvent": "Event",
+      "executionSchedule": "Schedule"
     },
     "error": {
       "createFailed": "Failed to create trigger",
@@ -2739,7 +2745,9 @@
     "switch": {
       "turnOn": "Turn on “{name}”",
       "turnOff": "Turn off “{name}”"
-    }
+    },
+    "onAgentTasks": "When an agent's task ends",
+    "channelsElsewhere": "{count, plural, one {# more is a channel} other {# more are channels}}: see Channels"
   },
   "EventsPage": {
     "title": "Events",
@@ -2749,11 +2757,11 @@
       "name": "Stream",
       "created": "Created",
       "platformName": "Platform",
-      "platformLabel": "Written by the platform",
       "platformDescription": "What happened to this workspace's tasks: completed, failed, cancelled, or waiting for an approval or an answer. Put a trigger on it to react to another agent's outcome.",
-      "writtenBy": "Written by",
-      "platformWriter": "The platform",
-      "sourcesWriter": "Its sources"
+      "sources": "Sources",
+      "platformSources": "Agents’ tasks",
+      "noSources": "None yet",
+      "moreSources": "+{count}"
     },
     "noStreams": "No streams yet",
     "noStreamsDescription": "A stream collects the events of its sources. Create one, then add a source to it.",
@@ -2885,7 +2893,8 @@
             "integer": "Enter a whole number",
             "json": "Not valid JSON"
           }
-        }
+        },
+        "newStreamDescription": "Connect a service: a new stream, named after it, records its events, and this automation fires on them."
       },
       "created": {
         "title": "Source added",
@@ -2894,7 +2903,8 @@
         "urlLabel": "Webhook URL",
         "secretWarning": "Copy it now: it is not shown again.",
         "mcpWebhook": "AgentArea subscribed to the event on the MCP server; each one it posts is verified and recorded in this stream.",
-        "mcpPoll": "AgentArea polls the MCP server for the event; each new one is recorded in this stream."
+        "mcpPoll": "AgentArea polls the MCP server for the event; each new one is recorded in this stream.",
+        "poll": "AgentArea checks it on a schedule; each new item is recorded in the stream."
       },
       "polledAt": "Polled <time></time>",
       "notPolledYet": "Not polled yet",
@@ -2922,7 +2932,8 @@
         "save": "Save",
         "saveFailed": "Could not change who may write to the bot"
       },
-      "pollFailed": "Last poll failed"
+      "pollFailed": "Last poll failed",
+      "streamLeft": "The stream “{name}” made for it was left behind; remove it on the Streams page"
     },
     "streamsDescription": "Named event streams, their sources and forwards",
     "result": {
@@ -2967,7 +2978,8 @@
       "showPlatformAction": "Show platform events",
       "onlyPlatformTitle": "Nothing from outside yet",
       "onlyPlatform": "Only platform events have arrived, and they are hidden from the feed.",
-      "loadingOlder": "Loading…"
+      "loadingOlder": "Loading…",
+      "unknownSource": "Removed source"
     },
     "panel": {
       "handlers": "Handlers",
@@ -3064,7 +3076,8 @@
         "done": "done",
         "failed": "failed",
         "cancelled": "cancelled"
-      }
+      },
+      "agent": "Agent"
     }
   },
   "NetworkPage": {
@@ -3975,7 +3988,9 @@
     "closePanel": "Close panel",
     "openAppError": "Could not open this app.",
     "folderAppEmptyTitle": "No app to open",
-    "folderAppEmptyDescription": "This connection has no interactive app, or it has not been verified yet."
+    "folderAppEmptyDescription": "This connection has no interactive app, or it has not been verified yet.",
+    "pin": "Pin to sidebar",
+    "unpin": "Unpin"
   },
   "AdminOnly": {
     "membersLink": "See who administers this workspace",

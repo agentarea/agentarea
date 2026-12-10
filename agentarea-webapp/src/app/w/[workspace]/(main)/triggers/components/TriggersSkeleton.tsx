@@ -10,7 +10,10 @@ function TriggerCardSkeleton() {
 // Mirrors a TriggersTable row: icon + when · name · channel · agent · last run · status.
 function TriggersTableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
-    <div className="-mx-4 -mt-5 border-t border-zinc-100 dark:border-zinc-800" aria-hidden="true">
+    <div
+      className="-mx-4 -mt-5 border-t border-zinc-100 dark:border-zinc-800"
+      aria-hidden="true"
+    >
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}
@@ -36,7 +39,9 @@ interface TriggersSkeletonProps {
   viewMode?: "grid" | "table";
 }
 
-export default function TriggersSkeleton({ viewMode = "table" }: TriggersSkeletonProps) {
+export default function TriggersSkeleton({
+  viewMode = "table",
+}: TriggersSkeletonProps) {
   if (viewMode === "table") return <TriggersTableSkeleton />;
   return (
     <div className={CARD_GRID_DENSE} aria-hidden="true">

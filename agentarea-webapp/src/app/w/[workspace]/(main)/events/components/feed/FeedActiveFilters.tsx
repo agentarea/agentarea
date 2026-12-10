@@ -2,11 +2,13 @@
 
 import { useTranslations } from "next-intl";
 import ActiveFilters, { type ActiveFilter } from "@/components/ActiveFilters";
+import SourceMark from "@/components/SourceMark";
 import SourceTypeMark from "@/components/SourceTypeMark";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { EntityIcon } from "@/lib/entity-icons";
 import type { FeedState } from "@/lib/eventFeed";
+import type { FeedSource } from "@/lib/sourceDisplay";
 import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
 import { getEventProcessingStatusPresentation } from "@/lib/status";
 import { useFeedHref } from "./FeedPath";
@@ -24,6 +26,7 @@ export default function FeedActiveFilters({
   streams,
   platformStreams,
   sourceTypes,
+  sources,
   inToolbar = [],
 }: {
   state: FeedState;
@@ -32,6 +35,7 @@ export default function FeedActiveFilters({
   streams: { id: string; name: string }[];
   platformStreams: string[];
   sourceTypes: SourceType[];
+  sources: Record<string, FeedSource>;
 }) {
   const t = useTranslations("EventsPage");
   const router = useWorkspaceRouter();
@@ -80,6 +84,23 @@ export default function FeedActiveFilters({
       value: type?.name ?? slug,
       icon: <SourceTypeMark type={type} slug={slug} inline className={ICON} />,
       onRemove: () => go({ source_type: undefined }),
+    });
+  }
+  if (state.source) {
+    const source = sources[state.source];
+    filters.push({
+      id: "source",
+      label: t("list.provider"),
+      value: source?.name ?? t("list.unknownSource"),
+      icon: source && (
+        <SourceMark
+          identity={source.identity}
+          hueKey={source.name}
+          inline
+          className={ICON}
+        />
+      ),
+      onRemove: () => go({ source: undefined }),
     });
   }
   const mono = [

@@ -5,7 +5,7 @@ import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { deterministicHue } from "@/lib/avatar-hue";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { formatMoney } from "@/lib/money";
-import type { SourceType } from "@/lib/sourceTypes";
+import type { SourceDisplay } from "@/lib/sourceDisplay";
 import { cn } from "@/lib/utils";
 import { getValidTimestamp } from "@/utils/dateUtils";
 import { parseCronSchedule, type CronTime } from "./cronSchedule";
@@ -15,21 +15,34 @@ export type EnrichedTrigger = TriggerResponse & {
   next_run_at?: string | null;
   /** The name of the stream a stream trigger listens to. */
   stream_name?: string;
-  /** The catalog entries of what feeds that stream, the first added first. */
-  source_types?: SourceType[];
+  /** Whether that stream is the platform's own, fed by the agents' tasks. */
+  platform_stream?: boolean;
+  /** What feeds that stream, named by what each source watches. */
+  sources?: SourceDisplay[];
 };
 
-/** What feeds a stream trigger, in words: "Telegram", "Telegram +1"; "" when nothing is known. */
+/**
+ * What feeds a stream trigger, in words: "theverge.com", "theverge.com +1",
+ * "Webhook ×2"; "" when nothing is known.
+ */
 export function describeTriggerSources(trigger: EnrichedTrigger): string {
-  const [first, ...rest] = trigger.source_types ?? [];
+  const counts = new Map<string, number>();
+  for (const s of trigger.sources ?? []) {
+    counts.set(s.name, (counts.get(s.name) ?? 0) + 1);
+  }
+  const [first, ...rest] = [...counts];
   if (!first) return "";
-  return rest.length > 0 ? `${first.name} +${rest.length}` : first.name;
+  const [name, count] = first;
+  const head = count > 1 ? `${name} ×${count}` : name;
+  return rest.length > 0 ? `${head} +${rest.length}` : head;
 }
 
 export interface TriggerLike {
   trigger_type?: string;
   cron_expression?: string | null;
   session?: { continue?: boolean | null } | null;
+  /** Its stream is fed by a channel's source (see isChannelType). */
+  channel?: boolean;
   is_active?: boolean;
   status?: string;
   consecutive_failures?: number;
@@ -56,7 +69,7 @@ export const LANE_ICON: Record<TriggerLane, LucideIcon> = {
 
 export function getTriggerLane(trigger: TriggerLike): TriggerLane {
   if (trigger.trigger_type === "cron") return "schedule";
-  return trigger.session?.continue ? "channel" : "event";
+  return trigger.channel ? "channel" : "event";
 }
 
 /** The glyph of what fires the trigger: the clock, or the stream it listens to. */

@@ -18,8 +18,8 @@ export default function StreamsSkeleton({ viewMode }: { viewMode?: string }) {
   const columns: SkeletonColumn[] = [
     { header: t("name"), barClassName: "h-7 w-56 rounded-md" },
     {
-      header: t("writtenBy"),
-      headerClassName: "hidden w-[200px] md:table-cell",
+      header: t("sources"),
+      headerClassName: "hidden w-[320px] md:table-cell",
       cellClassName: "hidden md:table-cell",
       barClassName: "h-3.5 w-28",
     },

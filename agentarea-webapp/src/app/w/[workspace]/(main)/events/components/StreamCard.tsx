@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import type { StreamResponse } from "@/api/client/types.gen";
 import LinkedCard from "@/components/LinkedCard/LinkedCard";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
@@ -30,9 +30,14 @@ export function StreamAvatar({
 }
 
 /** A stream in the grid: a LinkedCard like a project's, opening its feed. */
-export default function StreamCard({ stream }: { stream: StreamResponse }) {
-  const t = useTranslations("EventsPage.streams");
-
+export default function StreamCard({
+  stream,
+  sources,
+}: {
+  stream: StreamResponse;
+  /** What feeds it, as the table's Sources column shows it. */
+  sources: ReactNode;
+}) {
   return (
     <LinkedCard
       href={`/events/${stream.id}`}
@@ -45,8 +50,8 @@ export default function StreamCard({ stream }: { stream: StreamResponse }) {
         ) : undefined
       }
     >
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        {isPlatformStream(stream) && <span>{t("platformLabel")}</span>}
+      <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
+        <span className="min-w-0 flex-1">{sources}</span>
         <TableDateDisplay
           dateString={stream.created_at}
           onlyDate

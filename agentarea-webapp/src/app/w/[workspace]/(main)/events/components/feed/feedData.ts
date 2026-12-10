@@ -1,15 +1,20 @@
 import "server-only";
 import { cache } from "react";
-import { listWorkspaceEvents } from "@/lib/api";
+import {
+  listMCPServerInstances,
+  listStreamSources,
+  listWorkspaceEvents,
+} from "@/lib/api";
 import { feedApiQuery, type FeedState } from "@/lib/eventFeed";
-import { requireApiData } from "@/lib/server-resource";
+import { optionalApiData, requireApiData } from "@/lib/server-resource";
+import { sourceDisplay, type FeedSource } from "@/lib/sourceDisplay";
+import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
 
 export const FEED_PAGE = 50;
 
 /**
- * Request-memoized read of one page of the feed. The rows and the sources
- * menu in the subheader both read through it, so a view is fetched once per
- * request (React `cache` dedupes within a single render); its key is the
+ * Request-memoized read of one page of the feed, so a view is fetched once
+ * per request (React `cache` dedupes within a single render); its key is the
  * request itself, as a string.
  */
 const readFeedPage = cache(async (request: string) =>
@@ -35,24 +40,40 @@ export function feedPage(state: FeedState, showPlatform: boolean) {
 }
 
 /**
- * Events per source under the view's other filters, as the newest page
- * counts them (only it carries the counts): the same read as the rows unless
- * an older page is open. It never fails: the toolbar is not where a failed
- * read is reported.
+ * Every source of the given streams, named by what it watches. A list that
+ * fails to load leaves its stream's events with their type alone: the feed is
+ * not where a failed read of the sources is reported.
  */
-export async function feedSourceCounts(
-  state: FeedState,
-  showPlatform: boolean
-): Promise<{ counts: Record<string, number>; capped: boolean }> {
-  try {
-    const page = await feedPage({ ...state, before: undefined }, showPlatform);
-    return {
-      counts: page.facets?.source_types ?? {},
-      capped: page.facets?.capped ?? false,
-    };
-  } catch {
-    // The rows report a failed read on their own; the menu then just keeps
-    // the picked sources.
-    return { counts: {}, capped: false };
-  }
+export async function feedSources(
+  streamIds: readonly string[],
+  sourceTypes: SourceType[]
+): Promise<Record<string, FeedSource>> {
+  const [serversResult, ...sourcesResults] = await Promise.all([
+    listMCPServerInstances(),
+    ...streamIds.map((id) => listStreamSources(id)),
+  ]);
+  const servers = new Map(
+    (optionalApiData(serversResult, "MCP servers") ?? []).map((server) => [
+      server.id,
+      server,
+    ])
+  );
+  const out: Record<string, FeedSource> = {};
+  sourcesResults.forEach((result, i) => {
+    const streamId = streamIds[i];
+    for (const source of optionalApiData(
+      result,
+      `sources of stream ${streamId}`
+    ) ?? []) {
+      out[source.id] = {
+        ...sourceDisplay(
+          source,
+          sourceTypeBySlug(sourceTypes, source.source_type),
+          servers
+        ),
+        streamId,
+      };
+    }
+  });
+  return out;
 }

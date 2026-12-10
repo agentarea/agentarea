@@ -6,19 +6,20 @@ describe("which lane an automation belongs to", () => {
     expect(getTriggerLane({ trigger_type: "cron" })).toBe("schedule");
   });
 
-  it("reads a stream trigger that continues sessions as a channel", () => {
-    expect(
-      getTriggerLane({ trigger_type: "stream", session: { continue: true } })
-    ).toBe("channel");
+  it("reads a trigger on a stream a channel source feeds as a channel", () => {
+    expect(getTriggerLane({ trigger_type: "stream", channel: true })).toBe(
+      "channel"
+    );
   });
 
-  it("reads a stream trigger whose every event is its own task as an event", () => {
+  it("keeps a webhook trigger out of the channels even when it continues sessions", () => {
     expect(
-      getTriggerLane({ trigger_type: "stream", session: { continue: false } })
+      getTriggerLane({
+        trigger_type: "stream",
+        channel: false,
+        session: { continue: true },
+      })
     ).toBe("event");
-    expect(getTriggerLane({ trigger_type: "stream", session: null })).toBe(
-      "event"
-    );
   });
 });
 

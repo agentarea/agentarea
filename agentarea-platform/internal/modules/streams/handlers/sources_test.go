@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"mime/multipart"
 	"net/http"
@@ -105,6 +106,9 @@ func TestSourcesOverHTTPAndTheWebhookSink(t *testing.T) {
 	url, _ := src["webhook_url"].(string)
 	if !strings.HasPrefix(url, "https://api.example.test/webhooks/") || src["registered"] != false {
 		t.Fatalf("source %v", src)
+	}
+	if config, ok := src["config"].(map[string]any); !ok || len(config) != 0 || strings.Contains(fmt.Sprint(src), "s3cret") {
+		t.Fatalf("a source shows its settings and never its credentials: %v", src)
 	}
 	hook := strings.TrimPrefix(url, "https://api.example.test")
 

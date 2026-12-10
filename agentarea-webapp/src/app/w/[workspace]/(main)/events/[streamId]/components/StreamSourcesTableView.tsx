@@ -6,7 +6,7 @@ import type { StreamSourceResponse } from "@/api/client/types.gen";
 import DeleteButton from "@/components/DeleteButton";
 import EmptyState from "@/components/EmptyState";
 import EventsScene from "@/components/illustrations/EventsScene";
-import SourceTypeMark from "@/components/SourceTypeMark";
+import SourceMark from "@/components/SourceMark";
 import Table from "@/components/Table/Table";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import { TableRowAction } from "@/components/Table/TableRowAction";
@@ -18,24 +18,28 @@ import {
 } from "@/components/ui/popover";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import type { ApiResultLike } from "@/lib/api-errors";
+import { sourceDisplay, type SourceServer } from "@/lib/sourceDisplay";
 import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
 import SourceSenders from "./SourceSenders";
 
 /**
- * Where the stream's events come from, as the tables elsewhere: the source's
- * tile and name, how its events arrive, the URL a sender posts to, its
- * state, who may write to it (a bot), and delete.
+ * Where the stream's events come from, as the tables elsewhere: what each
+ * source watches (a site, a channel of an MCP server) with its logo and kind,
+ * how its events arrive, where it reads from or is posted to, its state, who
+ * may write to it (a bot), and delete.
  */
 export default function StreamSourcesTableView({
   streamId,
   sources,
   types,
+  servers,
   viewerId,
   onDelete,
 }: {
   streamId: string;
   sources: StreamSourceResponse[];
   types: SourceType[];
+  servers: SourceServer[];
   /** The viewer's identity: whose choice the senders are. */
   viewerId: string | undefined;
   onDelete: (sourceId: string) => Promise<ApiResultLike>;
@@ -54,10 +58,14 @@ export default function StreamSourcesTableView({
     );
   }
 
-  const nameOf = (source: StreamSourceResponse) =>
-    sourceTypeBySlug(types, source.source_type)?.name ??
-    source.source_type ??
-    source.kind;
+  const serversById = new Map(servers.map((server) => [server.id, server]));
+  const displayOf = (source: StreamSourceResponse) =>
+    sourceDisplay(
+      source,
+      sourceTypeBySlug(types, source.source_type),
+      serversById
+    );
+  const nameOf = (source: StreamSourceResponse) => displayOf(source).name;
 
   return (
     <Table<StreamSourceResponse>
@@ -67,19 +75,25 @@ export default function StreamSourcesTableView({
         {
           header: t("streamPage.source"),
           accessor: "source_type",
-          render: (_value, source) =>
-            source && (
+          render: (_value, source) => {
+            if (!source) return null;
+            const display = displayOf(source);
+            return (
               <span className="flex min-w-0 items-center gap-2.5">
-                <SourceTypeMark
-                  type={sourceTypeBySlug(types, source.source_type)}
-                  slug={source.source_type}
-                  size={28}
-                />
-                <span className="truncate text-[13px] font-medium text-foreground">
-                  {nameOf(source)}
+                <SourceMark identity={display.identity} hueKey={display.name} />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-[13px] font-medium text-foreground">
+                    {display.name}
+                  </span>
+                  {display.name !== display.typeName && (
+                    <span className="truncate text-[11.5px] text-muted-foreground">
+                      {display.typeName}
+                    </span>
+                  )}
                 </span>
               </span>
-            ),
+            );
+          },
         },
         {
           header: t("streamPage.delivery"),
@@ -97,12 +111,14 @@ export default function StreamSourcesTableView({
           accessor: "webhook_url",
           headerClassName: "hidden w-[340px] lg:table-cell",
           cellClassName: "hidden w-[340px] lg:table-cell",
-          render: (value) =>
-            value ? (
-              <CopyableText text={String(value)} className="max-w-full" />
+          render: (_value, source) => {
+            const address = source && displayOf(source).address;
+            return address ? (
+              <CopyableText text={address} className="max-w-full" />
             ) : (
               <span className="text-[13px] text-muted-foreground">—</span>
-            ),
+            );
+          },
         },
         {
           header: t("streamPage.state"),
@@ -128,7 +144,6 @@ export default function StreamSourcesTableView({
                   dateString={source.polled_at}
                   relative
                   relativeDays={5}
-                  oneRow
                 />
               ) : (
                 <StatusIndicator size="sm" kind="queued">

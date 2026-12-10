@@ -202,6 +202,10 @@ type Execution struct {
 	WorkflowID      *string
 	RunID           *string
 	FiredBy         *string
+	// EventID is the stream event that fired a stream trigger's run.
+	EventID *string
+	// Reason is why a run created no task, when a filter or condition said so.
+	Reason *string
 }
 
 // ValidExecutionStatus reports whether s names an ExecutionStatus.

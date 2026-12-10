@@ -4,10 +4,16 @@ import { zGetMcpServerInstanceV1McpServerInstancesInstanceIdGetPath } from "@/ap
 import ContentBlock from "@/components/ContentBlock";
 import EntityMark from "@/components/EntityMark";
 import { McpAppWorkspace } from "@/components/McpAppFrame";
+import { PinAppButton } from "@/components/SidebarPins/PinAppButton";
+import { Button } from "@/components/ui/button";
 import WorkspaceLink from "@/components/WorkspaceLink";
 import { getMCPServer, getMCPServerInstance } from "@/lib/api";
 import { readMcpAppUiResource } from "@/lib/apps/mcp/proxy-client";
-import { mcpAppEntries, type McpAppUiResource } from "@/lib/apps/mcp/tools";
+import {
+  mcpAppEntries,
+  mcpAppName,
+  type McpAppUiResource,
+} from "@/lib/apps/mcp/tools";
 import { mcpIdentity } from "@/lib/entity-identity";
 import { optionalApiData, requireApiData } from "@/lib/server-resource";
 import { getMCPConnectionTitle } from "../../../connections/utils";
@@ -29,7 +35,8 @@ export default async function McpAppPage({ params }: Props) {
     "MCP connection"
   );
   const decodedToolName = decodeURIComponent(toolName);
-  const app = mcpAppEntries([instance]).find(
+  const entries = mcpAppEntries([instance]);
+  const app = entries.find(
     (entry) => entry.toolName === toolName || entry.toolName === decodedToolName
   );
   if (!app) notFound();
@@ -62,7 +69,7 @@ export default async function McpAppPage({ params }: Props) {
     typeof instance.json_spec?.endpoint_url === "string"
       ? instance.json_spec.endpoint_url
       : serverSpec?.remote_url;
-  const displayTitle = app.title || app.toolName;
+  const displayTitle = mcpAppName(app, connectionTitle, entries);
 
   return (
     <ContentBlock
@@ -72,23 +79,32 @@ export default async function McpAppPage({ params }: Props) {
           { label: t("title"), href: "/apps" },
           { label: displayTitle },
         ],
+        controls: (
+          <div className="flex shrink-0 items-center gap-2">
+            <Button asChild variant="outline" size="xs">
+              <WorkspaceLink
+                href={`/connections/${encodeURIComponent(app.instanceId)}`}
+                aria-label={`${t("connection")}: ${connectionTitle}`}
+              >
+                <EntityMark
+                  identity={mcpIdentity(instance, serverSpec, endpointUrl)}
+                  className="h-3.5 w-3.5 rounded-[3px]"
+                />
+                {t("connection")}
+              </WorkspaceLink>
+            </Button>
+            <PinAppButton
+              app={{
+                instanceId: app.instanceId,
+                toolName: app.toolName,
+                title: displayTitle,
+              }}
+            />
+          </div>
+        ),
       }}
     >
       <div className="flex h-full min-h-0 flex-col">
-        <div className="shrink-0 border-b border-border/70 bg-muted/20 px-4 py-3">
-          <h2 className="truncate text-base font-semibold">{displayTitle}</h2>
-          <WorkspaceLink
-            href={`/connections/${encodeURIComponent(app.instanceId)}`}
-            aria-label={`${t("connection")}: ${connectionTitle}`}
-            className="mt-1 inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <EntityMark
-              identity={mcpIdentity(instance, serverSpec, endpointUrl)}
-              className="h-4 w-4 shrink-0 rounded-[3px]"
-            />
-            <span className="truncate">{connectionTitle}</span>
-          </WorkspaceLink>
-        </div>
         {app.requiresInput ? (
           <div className="flex flex-1 items-center justify-center p-6">
             <div className="max-w-lg rounded-lg border border-border bg-muted/20 p-6 text-center">

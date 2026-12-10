@@ -44,6 +44,7 @@ func toExecution(r TriggerExecution) (domain.Execution, error) {
 		ID: r.ID.String(), TriggerID: deref(fromNullUUID(r.TriggerID)), ExecutedAt: fromNaive(r.ExecutedAt), Status: r.Status,
 		TaskID: fromNullUUID(r.TaskID), ExecutionTimeMs: int(r.ExecutionTimeMs), ErrorMessage: fromText(r.ErrorMessage),
 		TriggerData: data, WorkflowID: fromText(r.WorkflowID), RunID: fromText(r.RunID), FiredBy: fromText(r.FiredBy),
+		EventID: fromNullUUID(r.EventID), Reason: fromText(r.Reason),
 	}, nil
 }
 

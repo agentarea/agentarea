@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import type { TriggerResponse } from "@/api/client/types.gen";
 import { getTrigger } from "@/lib/api";
 import { requireApiData } from "@/lib/server-resource";

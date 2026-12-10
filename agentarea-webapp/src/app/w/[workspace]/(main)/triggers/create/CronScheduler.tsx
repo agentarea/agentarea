@@ -76,9 +76,14 @@ function parseCron(expr: string): {
 
   // Every N minutes: */N * * * *
   if (hr === "*" && dom === "*" && dow === "*") {
-    const interval = min === "*" ? "1" : min.startsWith("*/") ? min.slice(2) : "";
+    const interval =
+      min === "*" ? "1" : min.startsWith("*/") ? min.slice(2) : "";
     if (MINUTE_INTERVALS.includes(interval)) {
-      return { ...defaults, frequency: "every_minute", minuteInterval: interval };
+      return {
+        ...defaults,
+        frequency: "every_minute",
+        minuteInterval: interval,
+      };
     }
   }
 
@@ -88,7 +93,12 @@ function parseCron(expr: string): {
   if (dom === "*" && dow === "*") {
     const interval = hr === "*" ? "1" : hr.startsWith("*/") ? hr.slice(2) : "";
     if (HOURLY_INTERVALS.includes(interval)) {
-      return { ...defaults, frequency: "hourly", minute: min, hourInterval: interval };
+      return {
+        ...defaults,
+        frequency: "hourly",
+        minute: min,
+        hourInterval: interval,
+      };
     }
   }
 
@@ -96,12 +106,24 @@ function parseCron(expr: string): {
 
   // Weekly: M H * * D
   if (dom === "*" && DAYS_OF_WEEK.includes(dow)) {
-    return { ...defaults, frequency: "weekly", minute: min, hour: hr, dayOfWeek: dow };
+    return {
+      ...defaults,
+      frequency: "weekly",
+      minute: min,
+      hour: hr,
+      dayOfWeek: dow,
+    };
   }
 
   // Monthly: M H D * *
   if (DAYS_OF_MONTH.includes(dom) && dow === "*") {
-    return { ...defaults, frequency: "monthly", minute: min, hour: hr, dayOfMonth: dom };
+    return {
+      ...defaults,
+      frequency: "monthly",
+      minute: min,
+      hour: hr,
+      dayOfMonth: dom,
+    };
   }
 
   // Daily: M H * * *
@@ -123,9 +145,13 @@ function buildCron(
 ): string {
   switch (frequency) {
     case "every_minute":
-      return minuteInterval === "1" ? "* * * * *" : `*/${minuteInterval} * * * *`;
+      return minuteInterval === "1"
+        ? "* * * * *"
+        : `*/${minuteInterval} * * * *`;
     case "hourly":
-      return hourInterval === "1" ? `${minute} * * * *` : `${minute} */${hourInterval} * * *`;
+      return hourInterval === "1"
+        ? `${minute} * * * *`
+        : `${minute} */${hourInterval} * * *`;
     case "daily":
       return `${minute} ${hour} * * *`;
     case "weekly":
@@ -213,7 +239,15 @@ export function CronScheduler({
   const cronExpr =
     frequency === "custom"
       ? customExpr
-      : buildCron(frequency, minute, hour, dayOfMonth, dayOfWeek, hourInterval, minuteInterval);
+      : buildCron(
+          frequency,
+          minute,
+          hour,
+          dayOfMonth,
+          dayOfWeek,
+          hourInterval,
+          minuteInterval
+        );
 
   useEffect(() => {
     onChange?.(cronExpr);

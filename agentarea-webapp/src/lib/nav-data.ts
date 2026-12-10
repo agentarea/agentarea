@@ -45,22 +45,16 @@ export const navData = {
       collapsible: false,
       items: [
         {
-          title: "Dashboard",
-          titleKey: "dashboard",
-          url: "/dashboard",
-          icon: Gauge,
-        },
-        {
           title: "Inbox",
           titleKey: "inbox",
           url: "/inbox",
           icon: Inbox,
         },
         {
-          title: "Apps",
-          titleKey: "apps",
-          url: "/apps",
-          icon: AppWindow,
+          title: "Dashboard",
+          titleKey: "dashboard",
+          url: "/dashboard",
+          icon: Gauge,
         },
         {
           title: "Tasks",
@@ -69,16 +63,22 @@ export const navData = {
           icon: ClipboardList,
         },
         {
+          title: "Events",
+          titleKey: "events",
+          url: "/events",
+          icon: Radio,
+        },
+        {
           title: "Projects",
           titleKey: "projects",
           url: "/projects",
           icon: GalleryVerticalEnd,
         },
         {
-          title: "Catalog",
-          titleKey: "explore",
-          url: "/explore",
-          icon: LayoutGrid,
+          title: "Apps",
+          titleKey: "apps",
+          url: "/apps",
+          icon: AppWindow,
         },
       ],
     },
@@ -93,12 +93,6 @@ export const navData = {
           url: "/files",
           icon: FileText,
         },
-        {
-          title: "Events",
-          titleKey: "events",
-          url: "/events",
-          icon: Radio,
-        },
       ],
     },
     {
@@ -106,6 +100,12 @@ export const navData = {
       labelKey: "build",
       icon: Hammer,
       items: [
+        {
+          title: "Catalog",
+          titleKey: "explore",
+          url: "/explore",
+          icon: LayoutGrid,
+        },
         {
           title: "Agents",
           titleKey: "agents",
@@ -125,12 +125,6 @@ export const navData = {
           icon: Plug,
         },
         {
-          title: "Harnesses",
-          titleKey: "clients",
-          url: "/clients",
-          icon: Terminal,
-        },
-        {
           title: "Automation",
           titleKey: "automation",
           url: "/triggers",
@@ -141,6 +135,12 @@ export const navData = {
           titleKey: "channels",
           url: "/channels",
           icon: MessagesSquare,
+        },
+        {
+          title: "Harnesses",
+          titleKey: "clients",
+          url: "/clients",
+          icon: Terminal,
         },
         {
           title: "Models",

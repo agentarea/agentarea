@@ -2,8 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { Plus } from "lucide-react";
-import Link from "@/components/WorkspaceLink";
 import { Button } from "@/components/ui/button";
+import Link from "@/components/WorkspaceLink";
 
 export default function CreateTriggerButton() {
   const t = useTranslations("TriggersPage");

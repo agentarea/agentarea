@@ -25,18 +25,20 @@ import {
   StatStrip,
 } from "@/components/Overview/OverviewCard";
 import { OverviewHero } from "@/components/Overview/OverviewHero";
+import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import { InteractiveListRow } from "@/components/ui/interactive-list-row";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import Link from "@/components/WorkspaceLink";
 import { getPricingCurrency } from "@/lib/api-dashboard";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
+import type { SourceDisplay } from "@/lib/sourceDisplay";
 import { DEFAULT_SESSION_IDLE_TIMEOUT } from "@/lib/sourceTypes";
 import {
   getTriggerExecutionStatusPresentation,
   type StatusPresentation,
 } from "@/lib/status";
 import { cn } from "@/lib/utils";
-import { formatDate } from "@/utils/dateUtils";
+import StreamSourcesSummary from "../../../events/components/StreamSourcesSummary";
 import type { TaskParameterRef } from "../../components/taskParameters";
 import {
   formatCompactDistance,
@@ -78,6 +80,10 @@ export type TriggerOverviewModel = {
   stream: {
     id: string;
     name: string | null;
+    /** The platform's own stream, fed by the agents' tasks. */
+    platform: boolean;
+    /** What feeds it, named as the Events pages name each source. */
+    sources: SourceDisplay[];
     lastEventAt: string | null;
   } | null;
   lastExecutionAt: string | null;
@@ -418,7 +424,16 @@ export async function TriggerOverviewView({
                 title={t("whenToRun")}
               />
               <FactRow
-                title={model.scheduleText}
+                title={
+                  model.isStream && model.stream ? (
+                    <StreamSourcesSummary
+                      sources={model.stream.sources}
+                      platform={model.stream.platform}
+                    />
+                  ) : (
+                    model.scheduleText
+                  )
+                }
                 sub={
                   model.isStream && model.stream?.name ? (
                     <Link
@@ -451,11 +466,18 @@ export async function TriggerOverviewView({
                   trailing={
                     <Link
                       href={`/events/${model.stream.id}`}
-                      className="text-primary hover:underline"
+                      className="hover:underline"
                     >
-                      {model.stream.lastEventAt
-                        ? formatDate(model.stream.lastEventAt, locale)
-                        : t("noEventsYet")}
+                      {model.stream.lastEventAt ? (
+                        <TableDateDisplay
+                          dateString={model.stream.lastEventAt}
+                          relative
+                        />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {t("noEventsYet")}
+                        </span>
+                      )}
                     </Link>
                   }
                 />
@@ -496,12 +518,13 @@ export async function TriggerOverviewView({
                 />
               )}
               <FactRow
-                title={t("failureThreshold")}
-                sub={t("failureThresholdHint")}
+                title={t("failureThreshold", { threshold: failure.threshold })}
                 trailing={
-                  <span className="tabular-nums">
-                    {failure.consecutive} / {failure.threshold}
-                  </span>
+                  failure.consecutive > 0 ? (
+                    <span className="tabular-nums text-destructive">
+                      {t("failuresNow", { count: failure.consecutive })}
+                    </span>
+                  ) : undefined
                 }
               />
             </SectionCard>
@@ -548,13 +571,15 @@ function ExecutionRow({
     execution.execution_time_ms > 0
       ? `${(execution.execution_time_ms / 1000).toFixed(2)}s`
       : null;
-  const source = execution.fired_by
-    ? t("executionManual")
-    : t("executionAutomatic");
-  // The error is the whole story when there is one; otherwise the second line
-  // carries how the run started and how long it took.
+  // The error, or why no task was made, is the whole story when there is
+  // one; otherwise the second line says who started it by hand and how long
+  // it took. A run the trigger started itself needs no caption.
   const sub =
-    execution.error_message || [source, duration].filter(Boolean).join(" · ");
+    execution.error_message ||
+    execution.reason ||
+    [execution.fired_by ? t("executionManual") : null, duration]
+      .filter(Boolean)
+      .join(" · ");
   const cost = execution.cost_usd;
 
   const row = (

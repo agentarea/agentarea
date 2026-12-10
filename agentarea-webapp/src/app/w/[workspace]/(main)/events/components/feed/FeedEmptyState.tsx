@@ -25,6 +25,7 @@ export default function FeedEmptyState({
   const filtered = Boolean(
     state.stream ||
       state.source_type ||
+      state.source ||
       state.kind ||
       state.result ||
       state.session ||
@@ -33,7 +34,7 @@ export default function FeedEmptyState({
   const showPlatform = {
     label: t("showPlatformAction"),
     href: feedHref(state, {
-      origin: undefined,
+      origin: "all",
       event: undefined,
       before: undefined,
     }),

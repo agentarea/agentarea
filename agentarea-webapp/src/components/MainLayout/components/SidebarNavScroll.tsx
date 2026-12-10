@@ -43,11 +43,7 @@ export function SidebarNavScroll({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <SidebarContent
-        ref={scrollRef}
-        onScroll={update}
-        className={className}
-      >
+      <SidebarContent ref={scrollRef} onScroll={update} className={className}>
         {children}
       </SidebarContent>
       <div

@@ -6,6 +6,7 @@ import { Paperclip } from "lucide-react";
 import type { FeedEventResponse } from "@/api/client/types.gen";
 import { AgentAvatar, type AgentAvatarAgent } from "@/components/AgentAvatar";
 import EventTime from "@/components/EventTime";
+import SourceMark from "@/components/SourceMark";
 import SourceTypeMark from "@/components/SourceTypeMark";
 import { InteractiveListRow } from "@/components/ui/interactive-list-row";
 import { StatusIndicator } from "@/components/ui/status-indicator";
@@ -15,6 +16,7 @@ import {
   platformOutcome,
   type EventFate,
 } from "@/lib/eventFeed";
+import type { SourceDisplay } from "@/lib/sourceDisplay";
 import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
 import type { StatusKind } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -41,6 +43,7 @@ export default function FeedRow({
   event,
   count,
   sourceTypes,
+  source,
   agents,
   streamName,
   selected,
@@ -50,6 +53,8 @@ export default function FeedRow({
   /** How many alike events the row stands for; opening it unfolds them. */
   count: number;
   sourceTypes: SourceType[];
+  /** The source the event came from, when it is one of the workspace's own. */
+  source?: SourceDisplay;
   agents: Map<string, FeedAgent>;
   /** Shown when the feed spans several streams. */
   streamName: string | null;
@@ -71,21 +76,32 @@ export default function FeedRow({
   let result: ReactNode = null;
 
   if (outcome) {
-    glyph = agent ? (
-      <AgentAvatar agent={agent} size="xs" />
-    ) : (
-      <StatusIndicator size="sm" kind={outcome.status} />
+    // An agent no longer listed (removed, or a harness's own) keeps the
+    // same row: a neutral name, its outcome on the right.
+    const name = agent?.name ?? t("agent");
+    glyph = (
+      <AgentAvatar
+        agent={agent ?? { id: event.sender ?? event.event_id, name }}
+        size="xs"
+      />
     );
-    what = agent?.name ?? t(`task.${outcome.key}`);
+    what = name;
     detail = event.summary;
     where = null;
-    result = agent && (
+    result = (
       <StatusIndicator size="sm" kind={outcome.status}>
         {t(`task.${outcome.key}`)}
       </StatusIndicator>
     );
   } else {
-    glyph = (
+    glyph = source ? (
+      <SourceMark
+        identity={source.identity}
+        hueKey={source.name}
+        inline
+        className="h-3.5 w-3.5"
+      />
+    ) : (
       <SourceTypeMark
         type={type}
         slug={event.source_type}
@@ -93,18 +109,25 @@ export default function FeedRow({
         className="h-3.5 w-3.5"
       />
     );
-    what = event.summary ?? event.kind;
-    const source = type?.name ?? event.source_type;
+    const from = source?.name ?? type?.name ?? event.source_type;
+    // A kind the source type only ever emits ("item" of a feed) says nothing.
+    const onlyKind = type?.events.length === 1 && type.events[0] === event.kind;
     const kindSaysMore =
-      event.summary !== null &&
-      event.kind.toLowerCase() !== source?.toLowerCase();
-    detail = [kindSaysMore ? event.kind : null, event.sender]
+      !onlyKind && event.kind.toLowerCase() !== from?.toLowerCase();
+    what = event.summary ?? (kindSaysMore ? event.kind : (from ?? event.kind));
+    detail = [
+      kindSaysMore && event.summary !== null ? event.kind : null,
+      event.sender,
+    ]
       .filter(Boolean)
       .join(" · ");
+    // Where it came from, once: the stream is a filter and the panel away.
     where =
-      [source?.toLowerCase() === what.toLowerCase() ? null : source, streamName]
-        .filter(Boolean)
-        .join(" · ") || null;
+      from && from.toLowerCase() !== what.toLowerCase()
+        ? from
+        : source
+          ? null
+          : streamName;
     const fate = eventFate(event.processing);
     if (fate.key !== "nobody") {
       result = (
@@ -132,7 +155,7 @@ export default function FeedRow({
       showIndicator={false}
       className="gap-3 py-1.5 text-[13px]"
       start={
-        <span className="w-10 font-mono text-[12px] text-muted-foreground tabular-nums">
+        <span className="w-16 whitespace-nowrap font-mono text-[12px] text-muted-foreground tabular-nums">
           <EventTime value={event.received_at} style="time" />
         </span>
       }
@@ -158,7 +181,16 @@ export default function FeedRow({
             </span>
           )}
         </span>
-        <span className="hidden w-40 shrink-0 truncate text-[12px] text-muted-foreground md:block">
+        <span
+          className="hidden w-48 shrink-0 truncate text-[12px] text-muted-foreground md:block"
+          title={
+            source
+              ? [source.name, source.typeName, streamName]
+                  .filter(Boolean)
+                  .join(" · ")
+              : undefined
+          }
+        >
           {where}
         </span>
         <span

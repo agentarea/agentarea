@@ -4,6 +4,7 @@ import type { McpServerInstanceResponse } from "@/api/client/types.gen";
 import {
   mcpAppEntries,
   mcpAppLinkArguments,
+  mcpAppName,
   resolveMcpAppTool,
   uiResourceFromReadResult,
 } from "./tools";
@@ -109,13 +110,11 @@ describe("mcpAppEntries", () => {
         { ...entryTool, name: "show-other" },
       ]),
     ]);
-    expect(entries.map((entry) => [entry.toolName, entry.standalone])).toEqual(
-      [
-        ["show-chart", true],
-        ["show-region", false],
-        ["show-other", false],
-      ]
-    );
+    expect(entries.map((entry) => [entry.toolName, entry.standalone])).toEqual([
+      ["show-chart", true],
+      ["show-region", false],
+      ["show-other", false],
+    ]);
   });
 
   it("skips bundles and connections that are not verified", () => {
@@ -137,6 +136,39 @@ describe("mcpAppEntries", () => {
       ]),
     ]);
     expect(entry.requiresInput).toBe(true);
+  });
+});
+
+describe("mcpAppName", () => {
+  const standalone = (name: string, title: string) => ({
+    ...entryTool,
+    name,
+    title,
+    _meta: { ...entryTool._meta, "ai.agentarea/standalone": true },
+  });
+
+  it("names the one app a connection opens on its own after the connection", () => {
+    const entries = mcpAppEntries([
+      instance([standalone("show-chart", "Show chart"), appOnlyTool]),
+    ]);
+    expect(mcpAppName(entries[0], "Charts", entries)).toBe("Charts");
+  });
+
+  it("tells several apps of one connection apart by their tools' titles", () => {
+    const entries = mcpAppEntries([
+      instance([
+        standalone("show-overview", "Books overview"),
+        standalone("show-ledger", "Transactions"),
+      ]),
+    ]);
+    expect(entries.map((entry) => mcpAppName(entry, "Books", entries))).toEqual(
+      ["Books overview", "Transactions"]
+    );
+  });
+
+  it("names an app opened only from a conversation after its tool", () => {
+    const entries = mcpAppEntries([instance([entryTool])]);
+    expect(mcpAppName(entries[0], "Charts", entries)).toBe("Show chart");
   });
 });
 
