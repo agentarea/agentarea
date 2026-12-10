@@ -147,7 +147,9 @@ export default async function StreamsContent({
       cellClassName: "w-[360px]",
       render: (_value: unknown, stream?: StreamResponse) =>
         stream && (
-          <span className="block min-w-0 text-[13px]">{lastEvent(stream)}</span>
+          <span className="block w-[200px] text-[13px] md:w-[360px]">
+            {lastEvent(stream)}
+          </span>
         ),
     },
   ];
