@@ -3,7 +3,6 @@ import type { StreamResponse } from "@/api/client/types.gen";
 import EmptyState from "@/components/EmptyState";
 import GridAndTableViews from "@/components/GridAndTableViews/GridAndTableViews";
 import EventsScene from "@/components/illustrations/EventsScene";
-import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import {
   listMCPServerInstances,
   listStreams,
@@ -15,6 +14,7 @@ import { optionalApiData, requireApiData } from "@/lib/server-resource";
 import { sourceDisplay, type SourceDisplay } from "@/lib/sourceDisplay";
 import { sourceTypeBySlug } from "@/lib/sourceTypes";
 import StreamCard, { StreamAvatar } from "./StreamCard";
+import StreamLastEvent from "./StreamLastEvent";
 import StreamSourcesSummary from "./StreamSourcesSummary";
 
 export default async function StreamsContent({
@@ -73,14 +73,26 @@ export default async function StreamsContent({
       platform={isPlatformStream(stream)}
     />
   );
+  const lastEvent = (stream: StreamResponse) => (
+    <StreamLastEvent
+      at={stream.last_event_at}
+      summary={stream.last_event_summary}
+      none={t("streams.noEvents")}
+    />
+  );
   const query = search.trim().toLowerCase();
-  const shown = query
-    ? streams.filter(
-        (s) =>
-          s.name.toLowerCase().includes(query) ||
-          s.description.toLowerCase().includes(query)
-      )
-    : streams;
+  // The streams something arrived on lately come first; quiet ones last.
+  const shown = (
+    query
+      ? streams.filter(
+          (s) =>
+            s.name.toLowerCase().includes(query) ||
+            s.description.toLowerCase().includes(query)
+        )
+      : streams
+  ).toSorted((a, b) =>
+    (b.last_event_at ?? "").localeCompare(a.last_event_at ?? "")
+  );
 
   if (streams.length === 0) {
     return (
@@ -129,19 +141,14 @@ export default async function StreamsContent({
       ),
     },
     {
-      header: t("streams.created"),
-      accessor: "created_at",
-      headerClassName: "w-[120px]",
-      // As the tables elsewhere (Tasks): the shared date cell, the day only,
-      // how long ago for the last five days.
-      render: (value: unknown) => (
-        <TableDateDisplay
-          dateString={String(value)}
-          onlyDate
-          relative
-          relativeDays={5}
-        />
-      ),
+      header: t("streams.lastEvent"),
+      accessor: "last_event_at",
+      headerClassName: "w-[360px]",
+      cellClassName: "w-[360px]",
+      render: (_value: unknown, stream?: StreamResponse) =>
+        stream && (
+          <span className="block min-w-0 text-[13px]">{lastEvent(stream)}</span>
+        ),
     },
   ];
 
@@ -154,7 +161,11 @@ export default async function StreamsContent({
       // StreamCard is a LinkedCard: it owns its surface and its link.
       wrapCardContent={false}
       cardContent={(stream: StreamResponse) => (
-        <StreamCard stream={stream} sources={summary(stream)} />
+        <StreamCard
+          stream={stream}
+          sources={summary(stream)}
+          lastEvent={lastEvent(stream)}
+        />
       )}
       emptyState={
         <EmptyState

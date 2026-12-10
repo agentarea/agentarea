@@ -2762,7 +2762,9 @@
       "sources": "Источники",
       "platformSources": "Задачи агентов",
       "noSources": "Пока нет",
-      "moreSources": "+{count}"
+      "moreSources": "+{count}",
+      "lastEvent": "Последнее событие",
+      "noEvents": "Событий ещё не было"
     },
     "noStreams": "Потоков пока нет",
     "noStreamsDescription": "Поток собирает события своих источников. Создайте поток и добавьте в него источник.",

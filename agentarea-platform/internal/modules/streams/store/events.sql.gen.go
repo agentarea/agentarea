@@ -645,32 +645,57 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) (int64
 	return sequence, err
 }
 
-const lastReceivedByStream = `-- name: LastReceivedByStream :many
-SELECT stream_id, max(received_at)::timestamptz AS last_received_at FROM stream_events
-WHERE workspace_id = $1 AND stream_id = ANY($2::uuid[])
-GROUP BY stream_id
+const latestEvents = `-- name: LatestEvents :many
+SELECT sequence, received_at, stream_id, event_id, event_key, kind, source, subject, occurred_at, correlation_id, causation_id, source_id, depth, data, workspace_id, created_by, source_type, session_key, sender, attachments, routed_at, subscribers, reacted, skipped, errors FROM stream_events e
+WHERE e.workspace_id = $1
+  AND e.sequence IN (
+    SELECT (SELECT max(x.sequence) FROM stream_events x
+            WHERE x.workspace_id = $1 AND x.stream_id = ids.id)
+    FROM unnest($2::uuid[]) AS ids(id))
 `
 
-type LastReceivedByStreamParams struct {
+type LatestEventsParams struct {
 	WorkspaceID string
 	StreamIds   []uuid.UUID
 }
 
-type LastReceivedByStreamRow struct {
-	StreamID       uuid.UUID
-	LastReceivedAt pgtype.Timestamptz
-}
-
-func (q *Queries) LastReceivedByStream(ctx context.Context, arg LastReceivedByStreamParams) ([]LastReceivedByStreamRow, error) {
-	rows, err := q.db.Query(ctx, lastReceivedByStream, arg.WorkspaceID, arg.StreamIds)
+// LatestEvents is each stream's newest event, found by the (stream_id, sequence) index.
+func (q *Queries) LatestEvents(ctx context.Context, arg LatestEventsParams) ([]StreamEvent, error) {
+	rows, err := q.db.Query(ctx, latestEvents, arg.WorkspaceID, arg.StreamIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []LastReceivedByStreamRow
+	var items []StreamEvent
 	for rows.Next() {
-		var i LastReceivedByStreamRow
-		if err := rows.Scan(&i.StreamID, &i.LastReceivedAt); err != nil {
+		var i StreamEvent
+		if err := rows.Scan(
+			&i.Sequence,
+			&i.ReceivedAt,
+			&i.StreamID,
+			&i.EventID,
+			&i.EventKey,
+			&i.Kind,
+			&i.Source,
+			&i.Subject,
+			&i.OccurredAt,
+			&i.CorrelationID,
+			&i.CausationID,
+			&i.SourceID,
+			&i.Depth,
+			&i.Data,
+			&i.WorkspaceID,
+			&i.CreatedBy,
+			&i.SourceType,
+			&i.SessionKey,
+			&i.Sender,
+			&i.Attachments,
+			&i.RoutedAt,
+			&i.Subscribers,
+			&i.Reacted,
+			&i.Skipped,
+			&i.Errors,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

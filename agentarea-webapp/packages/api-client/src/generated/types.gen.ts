@@ -10239,6 +10239,18 @@ export type StreamResponse = {
      * The source types of the stream's sources, the first added first.
      */
     source_types: Array<string>;
+    /**
+     * Last Event At
+     *
+     * When the stream's newest event arrived; null when it has none.
+     */
+    last_event_at?: string | null;
+    /**
+     * Last Event Summary
+     *
+     * The newest event's one line, as the feed writes it; null when it has none or its source type gives no line.
+     */
+    last_event_summary?: string | null;
 };
 
 /**

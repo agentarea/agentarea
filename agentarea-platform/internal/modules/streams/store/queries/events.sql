@@ -50,10 +50,14 @@ ORDER BY sequence LIMIT @lim;
 -- name: HeadSequence :one
 SELECT COALESCE(max(sequence), 0)::bigint FROM stream_events WHERE workspace_id = @workspace_id AND stream_id = @stream_id;
 
--- name: LastReceivedByStream :many
-SELECT stream_id, max(received_at)::timestamptz AS last_received_at FROM stream_events
-WHERE workspace_id = @workspace_id AND stream_id = ANY(@stream_ids::uuid[])
-GROUP BY stream_id;
+-- LatestEvents is each stream's newest event, found by the (stream_id, sequence) index.
+-- name: LatestEvents :many
+SELECT * FROM stream_events e
+WHERE e.workspace_id = @workspace_id
+  AND e.sequence IN (
+    SELECT (SELECT max(x.sequence) FROM stream_events x
+            WHERE x.workspace_id = @workspace_id AND x.stream_id = ids.id)
+    FROM unnest(@stream_ids::uuid[]) AS ids(id));
 
 -- FeedEvents is the workspace feed, newest first; facet-less filters are all optional.
 -- name: FeedEvents :many

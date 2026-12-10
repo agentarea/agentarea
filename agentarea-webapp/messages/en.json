@@ -2761,7 +2761,9 @@
       "sources": "Sources",
       "platformSources": "Agents’ tasks",
       "noSources": "None yet",
-      "moreSources": "+{count}"
+      "moreSources": "+{count}",
+      "lastEvent": "Last event",
+      "noEvents": "No events yet"
     },
     "noStreams": "No streams yet",
     "noStreamsDescription": "A stream collects the events of its sources. Create one, then add a source to it.",

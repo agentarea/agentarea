@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { StreamResponse } from "@/api/client/types.gen";
 import LinkedCard from "@/components/LinkedCard/LinkedCard";
-import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { deterministicHue } from "@/lib/avatar-hue";
 import { EntityIcon } from "@/lib/entity-icons";
@@ -33,10 +32,13 @@ export function StreamAvatar({
 export default function StreamCard({
   stream,
   sources,
+  lastEvent,
 }: {
   stream: StreamResponse;
   /** What feeds it, as the table's Sources column shows it. */
   sources: ReactNode;
+  /** What it last received, as the table's Last event column shows it. */
+  lastEvent: ReactNode;
 }) {
   return (
     <LinkedCard
@@ -50,14 +52,9 @@ export default function StreamCard({
         ) : undefined
       }
     >
-      <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
-        <span className="min-w-0 flex-1">{sources}</span>
-        <TableDateDisplay
-          dateString={stream.created_at}
-          onlyDate
-          relative
-          relativeDays={5}
-        />
+      <div className="flex min-w-0 flex-col gap-1.5 text-xs text-muted-foreground">
+        <span className="min-w-0">{sources}</span>
+        <span className="min-w-0">{lastEvent}</span>
       </div>
     </LinkedCard>
   );

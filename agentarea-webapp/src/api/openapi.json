@@ -17958,6 +17958,31 @@
             },
             "title": "Source Types",
             "type": "array"
+          },
+          "last_event_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Event At",
+            "description": "When the stream's newest event arrived; null when it has none."
+          },
+          "last_event_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Event Summary",
+            "description": "The newest event's one line, as the feed writes it; null when it has none or its source type gives no line."
           }
         },
         "required": [
