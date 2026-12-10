@@ -8,12 +8,21 @@ import { listAgents, listTaskDefinitions } from "@/lib/api";
 import { unwrapSoftBreaks } from "@/lib/events/toolText";
 import { RunSavedTaskButton } from "./RunSavedTaskButton";
 
-export default async function SavedTasksContent() {
+/** Saved tasks, narrowed by `query` to those whose name, text or agent has it. */
+export default async function SavedTasksContent({ query }: { query: string }) {
   const t = await getTranslations("TasksPage");
   const [{ data: definitions = [] }, { data: agents = [] }] = await Promise.all(
     [listTaskDefinitions(), listAgents()]
   );
   const agentName = new Map(agents.map((a) => [a.id, a.name]));
+  const needle = query.trim().toLocaleLowerCase();
+  const shown = needle
+    ? definitions.filter((d) =>
+        [d.name, d.description, agentName.get(d.agent_id) ?? ""].some((text) =>
+          text.toLocaleLowerCase().includes(needle)
+        )
+      )
+    : definitions;
 
   const columns = [
     {
@@ -54,7 +63,7 @@ export default async function SavedTasksContent() {
   return (
     <GridAndTableViews
       viewMode="table"
-      data={definitions}
+      data={shown}
       columns={columns}
       rowHref={(d: TaskDefinitionResponse) =>
         `/workplace?${new URLSearchParams({ agent: d.agent_id, prompt: unwrapSoftBreaks(d.description) })}`
@@ -63,11 +72,21 @@ export default async function SavedTasksContent() {
         <div className="font-medium">{d.name}</div>
       )}
       emptyState={
-        <EmptyState
-          title={t("savedEmptyTitle")}
-          description={t("savedEmptyDescription")}
-          visual={<SavedTasksScene />}
-        />
+        needle ? (
+          <EmptyState
+            title={t("noMatchingTasks")}
+            description={t("noMatchingTasksDescription", {
+              query: query.trim(),
+            })}
+            variant="noMatches"
+          />
+        ) : (
+          <EmptyState
+            title={t("savedEmptyTitle")}
+            description={t("savedEmptyDescription")}
+            visual={<SavedTasksScene />}
+          />
+        )
       }
     />
   );
