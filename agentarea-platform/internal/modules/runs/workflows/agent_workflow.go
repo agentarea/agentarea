@@ -395,9 +395,11 @@ func (r *agentRun) handleWorkflowError(ctx workflow.Context, cause error) {
 	}
 	dctx, cancel := workflow.NewDisconnectedContext(ctx)
 	defer cancel()
+	workflow.GetLogger(ctx).Error("run failed", "error", extractErrorDetails(cause))
 	blocked := r.status == StatusBlocked
+	userError := userFacingError(cause)
 	data := map[string]any{
-		"error": userFacingError(cause), "error_type": userFacingErrorType(cause),
+		"error": userError, "error_type": userFacingErrorType(cause),
 		"failure_reason": nullable(failureCause(cause)), "error_detail": errorDetail(cause),
 		"iterations_completed": r.iteration, "total_cost": r.cost.String(), "tokens_used": r.tokensUsed,
 		"status": r.status, "blocked_reason": nullable(r.blockedReason), "fault": r.faultOfError(cause),
@@ -425,7 +427,7 @@ func (r *agentRun) handleWorkflowError(ctx workflow.Context, cause error) {
 		r.keepQueuedMessages()
 	}
 	st := TaskStatus{
-		Status: status, ErrorMessage: firstNonEmpty(r.blockedReason, extractErrorDetails(cause)),
+		Status: status, ErrorMessage: firstNonEmpty(r.blockedReason, userError),
 		FailureReason: firstNonEmpty(failureCause(cause), r.failureReason), TokensUsed: ptr(r.tokensUsed), Resume: resume,
 		Fault: r.faultOfError(cause),
 	}
