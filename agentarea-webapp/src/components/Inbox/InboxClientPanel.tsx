@@ -1,17 +1,11 @@
 "use client";
 
 import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
-import {
-  Archive,
-  ChevronRight,
-  Clock,
-  ExternalLink,
-  Wallet,
-  X,
-} from "lucide-react";
+import { ChevronRight, Clock, ExternalLink, Wallet, X } from "lucide-react";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import type { ApprovalDecisionResult } from "@/components/Approvals/ApprovalDecisionCard";
 import { TaskConversation } from "@/components/Chat/TaskConversation";
+import { InboxDoneButton } from "@/components/Inbox/InboxDoneButton";
 import {
   fmtCost,
   formatRelative,
@@ -119,17 +113,7 @@ export function InboxClientPanel({
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {status === "blocked" && (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => onDismiss(task)}
-                title={t("dismissHint")}
-                className="h-7"
-              >
-                <Archive />
-                {t("dismiss")}
-              </Button>
+              <InboxDoneButton onClick={() => onDismiss(task)} />
             )}
             <Link
               href={`/tasks/${task.id}`}

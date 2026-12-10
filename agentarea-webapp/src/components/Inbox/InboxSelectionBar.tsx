@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Archive, Check, X } from "lucide-react";
+import { Check, X } from "lucide-react";
+import { InboxDoneButton } from "@/components/Inbox/InboxDoneButton";
 import { Button } from "@/components/ui/button";
 
 interface InboxSelectionBarProps {
@@ -45,18 +46,7 @@ export function InboxSelectionBar({
           {t("reject")}
         </Button>
       )}
-      {onDismiss && (
-        <Button
-          size="xs"
-          variant="outline"
-          className="shrink-0"
-          onClick={onDismiss}
-          title={t("dismissHint")}
-        >
-          <Archive />
-          {t("dismiss")}
-        </Button>
-      )}
+      {onDismiss && <InboxDoneButton onClick={onDismiss} />}
       <Button
         size="xs"
         variant="ghost"
