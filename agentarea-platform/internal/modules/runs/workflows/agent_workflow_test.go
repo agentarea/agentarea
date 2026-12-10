@@ -636,7 +636,8 @@ func TestModelCallRetriesThenAFatalErrorFailsTheTask(t *testing.T) {
 		t.Fatalf("llm.call.failed = %+v", failed)
 	}
 	contains(t, f.events(parentTask), domain.EventLLMFailed, domain.EventTurnAborted, domain.EventTaskFailed)
-	if st := f.lastStatus(parentTask); st.Status != StatusFailed || st.Resume == nil {
+	if st := f.lastStatus(parentTask); st.Status != StatusFailed || st.Resume == nil ||
+		st.ErrorMessage != "Authentication failed with the LLM provider. Please check your API key." {
 		t.Fatalf("final status = %+v", st)
 	}
 }
