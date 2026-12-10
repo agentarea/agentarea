@@ -63,18 +63,9 @@ export default async function FolderAppPage({ params, searchParams }: Props) {
           error: error instanceof Error ? error.message : String(error),
         })
       );
-  const title = entry.title || entry.toolName;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 border-b border-border/70 bg-muted/20 px-4 py-3">
-        <h2 className="truncate text-base font-semibold">{title}</h2>
-        <p className="mt-1 truncate text-xs text-muted-foreground">
-          {app.access === "read_only"
-            ? `${app.name} · ${t("readOnlyNotice")}`
-            : app.name}
-        </p>
-      </div>
       {entry.requiresInput ? (
         <div className="flex flex-1 items-center justify-center p-6">
           <div className="max-w-lg rounded-lg border border-border bg-muted/20 p-6 text-center">
@@ -101,7 +92,7 @@ export default async function FolderAppPage({ params, searchParams }: Props) {
           instanceId={entry.instanceId}
           projectId={path.data.project_id}
           toolName={entry.toolName}
-          title={title}
+          title={entry.title || entry.toolName}
           resource={resource.resource}
         />
       ) : null}

@@ -98,6 +98,9 @@ func (*Module) Name() string { return "sandbox" }
 // Files is the workspace file store the projects routes serve.
 func (m *Module) Files() api.Files { return m.svc.Files() }
 
+// FileActivity tells when a folder's files last changed.
+func (m *Module) FileActivity() api.FileActivity { return m.svc }
+
 // Runtime is the sandbox runtime the runs module's tools call.
 func (m *Module) Runtime() api.Runtime { return m.svc.Runtime() }
 

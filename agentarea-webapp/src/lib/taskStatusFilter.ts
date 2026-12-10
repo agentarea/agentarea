@@ -57,6 +57,11 @@ function groupOf(kind: StatusKind): TaskStatusFilterGroup {
   return "active";
 }
 
+/** Where a task in `status` sits: in flight, waiting on a person, over. */
+export function taskStatusGroup(status: string): TaskStatusFilterGroup {
+  return groupOf(getTaskStatusPresentation(status).kind);
+}
+
 export const TASK_STATUS_FILTER_OPTIONS: readonly TaskStatusFilterOption[] =
   (() => {
     const options = new Map<string, TaskStatusFilterOption>();

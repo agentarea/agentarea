@@ -3,8 +3,10 @@
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { Streamdown } from "streamdown";
+import { MessageMarkdown } from "@/components/Chat/MessageMarkdown";
 import Table, { type Column } from "@/components/Table/Table";
 import { cn } from "@/lib/utils";
+import { resolveDocumentLinks } from "./doc-links";
 import { indentJson } from "./indent-json";
 
 const CODE_LANGS: Record<string, string> = {
@@ -92,15 +94,13 @@ function parseDelimited(text: string, delimiter: string): string[][] {
   return rows.filter((r) => !(r.length === 1 && r[0] === ""));
 }
 
-/** One data row of a delimited file; `id` is its line number under the header. */
-type CsvRow = { id: number; cells: string[] };
+/** One data row of a table; `id` is its line number under the header. */
+type GridRow = { id: number; cells: string[] };
 
-function CsvPreview({ text, delimiter }: { text: string; delimiter: string }) {
+/** Rows of cells as a table, the first row its header: a delimited file or
+ * one sheet of a workbook. */
+export function GridPreview({ rows }: { rows: string[][] }) {
   const t = useTranslations("FilesPage");
-  const rows = useMemo(
-    () => parseDelimited(text, delimiter),
-    [text, delimiter]
-  );
 
   if (rows.length === 0) {
     return (
@@ -109,29 +109,30 @@ function CsvPreview({ text, delimiter }: { text: string; delimiter: string }) {
   }
 
   const [header, ...body] = rows;
+  const width = Math.max(...rows.map((row) => row.length));
   const truncated = body.length > MAX_CSV_ROWS;
   const visible = truncated ? body.slice(0, MAX_CSV_ROWS) : body;
-  const data: CsvRow[] = visible.map((cells, i) => ({ id: i + 1, cells }));
+  const data: GridRow[] = visible.map((cells, i) => ({ id: i + 1, cells }));
   // The same table as every list in the app; a row number to find a line by.
-  const columns: Column<CsvRow>[] = [
+  const columns: Column<GridRow>[] = [
     {
       header: "#",
       accessor: "id",
       headerClassName: "w-10",
       cellClassName: "w-10 text-xs tabular-nums text-muted-foreground",
     },
-    ...header.map((name, column) => ({
-      header: name,
+    ...Array.from({ length: width }, (_, column) => ({
+      header: header[column] ?? "",
       accessor: `column-${column}`,
       headerClassName: "whitespace-nowrap",
-      cellClassName: "whitespace-nowrap text-xs",
-      render: (_: unknown, row?: CsvRow) => row?.cells[column] ?? "",
+      cellClassName: "max-w-[360px] truncate whitespace-nowrap text-xs",
+      render: (_: unknown, row?: GridRow) => row?.cells[column] ?? "",
     })),
   ];
 
   return (
     <div className="space-y-2 p-4">
-      <Table<CsvRow> data={data} columns={columns} />
+      <Table<GridRow> data={data} columns={columns} />
       <p className="text-xs text-muted-foreground">
         {truncated
           ? t("csvTruncated", { count: MAX_CSV_ROWS })
@@ -139,6 +140,14 @@ function CsvPreview({ text, delimiter }: { text: string; delimiter: string }) {
       </p>
     </div>
   );
+}
+
+function CsvPreview({ text, delimiter }: { text: string; delimiter: string }) {
+  const rows = useMemo(
+    () => parseDelimited(text, delimiter),
+    [text, delimiter]
+  );
+  return <GridPreview rows={rows} />;
 }
 
 function fenceFor(text: string): string {
@@ -205,9 +214,14 @@ export function TextPreview({
   switch (variant.kind) {
     case "markdown":
       return (
-        <Streamdown className="prose prose-sm max-w-none p-4 dark:prose-invert">
-          {text}
-        </Streamdown>
+        <div className="mx-auto max-w-[760px] px-6 py-6">
+          {/* A document reads at full width: tables wrap instead of scrolling,
+              and the copy and download a chat table offers are the file's own
+              buttons here. */}
+          <MessageMarkdown className="[&_[data-streamdown=inline-code]]:text-[0.9em] [&_[data-streamdown=table-wrapper]>div:first-child]:!hidden [&_table]:!min-w-0 [&_table]:[overflow-wrap:normal] [&_td]:!whitespace-normal">
+            {resolveDocumentLinks(text, path)}
+          </MessageMarkdown>
+        </div>
       );
     case "csv":
       return <CsvPreview text={text} delimiter={variant.delimiter} />;

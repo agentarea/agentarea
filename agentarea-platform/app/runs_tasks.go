@@ -50,6 +50,10 @@ func newRunsSurface(e *edge, d coreDeps, p runsProviders) *runs.Surface {
 		}}
 	if e != nil {
 		sd.Workspace, sd.Service.Admin = e.Workspace, e.Admin
+		sd.Principal = e.Principal
+		sd.Enter = func(ctx context.Context, p authn.Principal, workspaceID string) (authn.Caller, error) {
+			return e.gate.EnterWorkspace(ctx, p, workspaceID)
+		}
 	}
 	if p.Models != nil {
 		sd.Service.Models = p.Models.Resolver()

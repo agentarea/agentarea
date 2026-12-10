@@ -92,6 +92,43 @@ func (q *Queries) InsertArtifactEvent(ctx context.Context, arg InsertArtifactEve
 	return err
 }
 
+const latestArtifactChanges = `-- name: LatestArtifactChanges :many
+SELECT p.prefix::text AS prefix, max(e.created_at)::timestamp AS changed_at
+FROM unnest($1::text[]) AS p(prefix)
+JOIN artifact_events e ON e.workspace_id = $2 AND starts_with(e.path, p.prefix)
+GROUP BY p.prefix
+`
+
+type LatestArtifactChangesParams struct {
+	Prefixes    []string
+	WorkspaceID string
+}
+
+type LatestArtifactChangesRow struct {
+	Prefix    string
+	ChangedAt pgtype.Timestamp
+}
+
+func (q *Queries) LatestArtifactChanges(ctx context.Context, arg LatestArtifactChangesParams) ([]LatestArtifactChangesRow, error) {
+	rows, err := q.db.Query(ctx, latestArtifactChanges, arg.Prefixes, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LatestArtifactChangesRow
+	for rows.Next() {
+		var i LatestArtifactChangesRow
+		if err := rows.Scan(&i.Prefix, &i.ChangedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockArtifactPath = `-- name: LockArtifactPath :exec
 SELECT pg_advisory_xact_lock(hashtext($1::text), hashtext($2::text))
 `

@@ -7769,6 +7769,12 @@ export type ProjectResponse = {
    */
   instructions: string | null;
   /**
+   * Last Activity At
+   *
+   * When a file of the folder last changed; null when none has.
+   */
+  last_activity_at?: string | null;
+  /**
    * Mcp Instances
    */
   mcp_instances?: Array<ProjectMcpInstanceRef>;
@@ -13395,6 +13401,64 @@ export type FolderLinkJoin = {
    * Email Domain
    */
   email_domain: string | null;
+};
+
+/**
+ * WorkspaceTask
+ *
+ * A task, with the workspace it runs in.
+ */
+export type WorkspaceTask = {
+  /**
+   * Workspace Id
+   *
+   * Id of the workspace it belongs to
+   */
+  workspace_id: string;
+  /**
+   * Workspace Slug
+   *
+   * Slug of the workspace it belongs to
+   */
+  workspace_slug: string;
+  task: TaskWithAgent;
+};
+
+/**
+ * WorkspaceToolCallApproval
+ *
+ * A tool call approval, with the workspace it was asked in.
+ */
+export type WorkspaceToolCallApproval = {
+  /**
+   * Workspace Id
+   *
+   * Id of the workspace it belongs to
+   */
+  workspace_id: string;
+  /**
+   * Workspace Slug
+   *
+   * Slug of the workspace it belongs to
+   */
+  workspace_slug: string;
+  approval: ToolCallApprovalResponse;
+};
+
+/**
+ * MyInboxResponse
+ *
+ * What waits on the caller across every workspace they read.
+ */
+export type MyInboxResponse = {
+  /**
+   * Tasks
+   */
+  tasks: Array<WorkspaceTask>;
+  /**
+   * Tool Calls
+   */
+  tool_calls: Array<WorkspaceToolCallApproval>;
 };
 
 export type HydraJwksProxyWellKnownJwksJsonGetData = {
@@ -25681,3 +25745,106 @@ export type JoinFolderLinkV1FolderLinksTokenJoinPostResponses = {
 
 export type JoinFolderLinkV1FolderLinksTokenJoinPostResponse =
   JoinFolderLinkV1FolderLinksTokenJoinPostResponses[keyof JoinFolderLinkV1FolderLinksTokenJoinPostResponses];
+
+export type ListMyInboxV1MeInboxGetData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Workspace
+     *
+     * Only this workspace, by id or slug; one the caller does not read is refused
+     */
+    workspace?: string | null;
+  };
+  url: "/v1/me/inbox";
+};
+
+export type ListMyInboxV1MeInboxGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListMyInboxV1MeInboxGetError =
+  ListMyInboxV1MeInboxGetErrors[keyof ListMyInboxV1MeInboxGetErrors];
+
+export type ListMyInboxV1MeInboxGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: MyInboxResponse;
+};
+
+export type ListMyInboxV1MeInboxGetResponse =
+  ListMyInboxV1MeInboxGetResponses[keyof ListMyInboxV1MeInboxGetResponses];
+
+export type ListMyTasksV1MeTasksGetData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Workspace
+     *
+     * Only this workspace, by id or slug; one the caller does not read is refused
+     */
+    workspace?: string | null;
+    /**
+     * Status
+     *
+     * Filter to tasks in any of these statuses
+     */
+    status?: Array<
+      | "submitted"
+      | "pending"
+      | "preparing"
+      | "scheduled"
+      | "running"
+      | "working"
+      | "waiting_for_input"
+      | "waiting_for_approval"
+      | "waiting_for_continuation"
+      | "waiting_for_infrastructure"
+      | "blocked"
+      | "completed"
+      | "failed"
+      | "cancelled"
+    > | null;
+    /**
+     * Top Level
+     *
+     * Only tasks nobody delegated: a subtask shows inside the task that handed it off.
+     */
+    top_level?: boolean;
+    /**
+     * Limit
+     *
+     * Maximum number of tasks to return
+     */
+    limit?: number;
+  };
+  url: "/v1/me/tasks";
+};
+
+export type ListMyTasksV1MeTasksGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListMyTasksV1MeTasksGetError =
+  ListMyTasksV1MeTasksGetErrors[keyof ListMyTasksV1MeTasksGetErrors];
+
+export type ListMyTasksV1MeTasksGetResponses = {
+  /**
+   * Response List My Tasks V1 Me Tasks Get
+   *
+   * Successful Response
+   */
+  200: Array<WorkspaceTask>;
+};
+
+export type ListMyTasksV1MeTasksGetResponse =
+  ListMyTasksV1MeTasksGetResponses[keyof ListMyTasksV1MeTasksGetResponses];

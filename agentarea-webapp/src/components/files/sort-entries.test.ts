@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TreeNode } from "./file-tree";
-import { isEntrySortKey, sortEntries } from "./sort-entries";
+import { folderStats, isEntrySortKey, sortEntries } from "./sort-entries";
 
 const file = (
   path: string,
@@ -63,6 +63,39 @@ describe("sortEntries", () => {
     const before = names(entries);
     sortEntries(entries, { accessor: "size", direction: "desc" });
     expect(names(entries)).toEqual(before);
+  });
+});
+
+const holding = (path: string, ...children: TreeNode[]): TreeNode => ({
+  ...folder(path),
+  children: new Map(children.map((child) => [child.name, child])),
+});
+
+describe("folderStats", () => {
+  const raw = holding(
+    "raw",
+    file("raw/a.txt", 1, "2026-12-01T10:00:00Z"),
+    holding(
+      "raw/telegram",
+      file("raw/telegram/b.md", 1, "2026-12-06T10:00:00Z")
+    )
+  );
+  const wiki = holding("wiki", file("wiki/c.md", 1, "2026-12-03T10:00:00Z"));
+
+  it("counts files on every level and keeps the newest change", () => {
+    expect(folderStats(raw)).toEqual({
+      files: 2,
+      lastModified: Date.parse("2026-12-06T10:00:00Z"),
+    });
+    expect(folderStats(folder("empty"))).toEqual({ files: 0 });
+  });
+
+  it("orders folders by what changed inside them", () => {
+    expect(
+      names(
+        sortEntries([wiki, raw], { accessor: "modified", direction: "desc" })
+      )
+    ).toEqual(["raw", "wiki"]);
   });
 });
 

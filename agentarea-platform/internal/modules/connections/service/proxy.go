@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 
@@ -136,6 +137,22 @@ func SingleToolCall(body []byte) string {
 		return calls[0]
 	}
 	return ""
+}
+
+// ProxiedCallOutcome is what a request through the proxy says about the
+// instance's last call: whether it called a tool, and why that failed.
+func ProxiedCallOutcome(body []byte, status int, sendErr error) (called bool, failure string) {
+	payload, ok := decodeJSON(body)
+	if !ok || len(toolCalls(payload)) == 0 {
+		return false, ""
+	}
+	switch {
+	case sendErr != nil:
+		return true, sendErr.Error()
+	case status >= http.StatusBadRequest:
+		return true, fmt.Sprintf("HTTP %d", status)
+	}
+	return true, ""
 }
 
 func decodeJSON(body []byte) (any, bool) {

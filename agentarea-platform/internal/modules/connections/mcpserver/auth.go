@@ -18,13 +18,9 @@ var workspaceReference = regexp.MustCompile(`^(?:[a-z0-9-]{1,120}|[0-9a-fA-F]{8}
 // ValidWorkspaceReference is WORKSPACE_REFERENCE_PATTERN: a slug or a workspace id.
 func ValidWorkspaceReference(ref string) bool { return workspaceReference.MatchString(ref) }
 
-// IsHandshake is a method served without a token: initialize, ping and notifications.
-func IsHandshake(method string) bool {
-	return method == "initialize" || method == "ping" || strings.HasPrefix(method, "notifications/")
-}
-
-// Auth is MCPAuthMiddleware: every protected request carries its own bearer
-// token; nothing is kept between requests.
+// Auth is MCPAuthMiddleware: every request, the handshake included, carries
+// its own bearer token (MCP authorization spec), so a client that lacks one is
+// challenged on its first request; nothing is kept between requests.
 type Auth struct {
 	Gate   authn.Gate
 	APIURL string
@@ -68,7 +64,7 @@ func (a Auth) Wrap(next http.Handler, mount func(r *http.Request) Mount) http.Ha
 				}
 			}
 		}
-		if !authenticated && !IsHandshake(method) {
+		if !authenticated {
 			if denied {
 				WriteError(w, http.StatusForbidden, id, &Error{Code: CodeInvalidRequest, Message: "No accessible workspace '" + m.Workspace + "'"})
 				return

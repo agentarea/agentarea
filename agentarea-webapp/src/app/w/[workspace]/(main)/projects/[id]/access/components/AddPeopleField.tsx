@@ -123,9 +123,10 @@ export default function AddPeopleField({
       <div className="flex flex-wrap items-center gap-2">
         <Popover open={open && suggestions.length > 0} onOpenChange={setOpen}>
           <PopoverAnchor asChild>
-            <div className="min-w-[220px] flex-1">
+            <div className="min-w-[220px] max-w-md flex-1">
               <Input
                 id="folder-access-add"
+                className="h-8 text-[13px]"
                 autoComplete="off"
                 placeholder={t("addPlaceholder")}
                 value={query}
@@ -178,7 +179,7 @@ export default function AddPeopleField({
         </Popover>
         <Select value={role} onValueChange={(next) => setRole(next as Role)}>
           <SelectTrigger
-            className="w-[140px] shrink-0 text-[13px]"
+            className="h-8 w-[140px] shrink-0 text-[13px]"
             aria-label={t("roleLabel")}
           >
             <SelectValue />
@@ -191,7 +192,12 @@ export default function AddPeopleField({
             ))}
           </SelectContent>
         </Select>
-        <Button size="sm" onClick={add} disabled={!subject || pending}>
+        <Button
+          size="sm"
+          className="h-8"
+          onClick={add}
+          disabled={!subject || pending}
+        >
           {pending && <Loader2 className="animate-spin" />}
           {t("add")}
         </Button>

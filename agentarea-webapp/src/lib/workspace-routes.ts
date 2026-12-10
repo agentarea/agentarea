@@ -39,6 +39,35 @@ export const WORKSPACE_ROUTES = [
 
 export const WORKSPACE_HOME = "/dashboard";
 
+/**
+ * The pages that read every workspace of the caller at once. They sit outside
+ * any `/w/{slug}`: no single workspace scopes them.
+ */
+export const ALL_WORKSPACES_PATH = "/all";
+
+export function isAllWorkspacesPath(pathname: string): boolean {
+  const [path] = splitSuffix(pathname);
+  return (
+    path === ALL_WORKSPACES_PATH || path.startsWith(`${ALL_WORKSPACES_PATH}/`)
+  );
+}
+
+/**
+ * The workspace an all-workspaces page acts in: the one whose item it has
+ * open, named by `?workspace=`. What that item's pane sends — server actions,
+ * which post to the page URL, and calls to /api routes — goes there; with
+ * nothing open the page acts in none.
+ */
+export function allWorkspacesTarget(
+  pathname: string,
+  search: string
+): string | null {
+  if (!isAllWorkspacesPath(pathname)) return null;
+  return new URLSearchParams(search).get(ALL_WORKSPACES_TARGET_PARAM) || null;
+}
+
+export const ALL_WORKSPACES_TARGET_PARAM = "workspace";
+
 const ROUTE_SET: ReadonlySet<string> = new Set(WORKSPACE_ROUTES);
 
 /**

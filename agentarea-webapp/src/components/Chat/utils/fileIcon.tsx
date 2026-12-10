@@ -29,12 +29,73 @@ function assetIcon(asset: string): FileIconType {
   return FileAssetIcon;
 }
 
+/** A sheet with the file's type written across its foot, as Finder and
+ * Dropbox draw a document no app icon stands for. */
+function LabeledFileIcon({
+  label,
+  color,
+  className,
+}: {
+  label: string;
+  color: string;
+  className?: string;
+}) {
+  const text = label.slice(0, 4).toUpperCase();
+  const width = Math.min(21, 5 * text.length + 5);
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={20}
+      height={20}
+      aria-hidden
+      className={className}
+    >
+      <path
+        d="M6 2.5h8.5L19 7v13.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-17a1 1 0 0 1 1-1z"
+        fill="hsl(var(--background))"
+        stroke="hsl(var(--muted-foreground))"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M14.5 2.5V7H19"
+        fill="none"
+        stroke="hsl(var(--muted-foreground))"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <rect x="1.5" y="11.5" width={width} height="9" rx="1.5" fill={color} />
+      <text
+        x={1.5 + width / 2}
+        y="18.4"
+        textAnchor="middle"
+        fontSize={text.length > 2 ? 6.2 : 7.4}
+        fontWeight="700"
+        fontFamily="ui-sans-serif, system-ui, sans-serif"
+        fill="#fff"
+      >
+        {text}
+      </text>
+    </svg>
+  );
+}
+
+function labeledIcon(label: string, color: string): FileIconType {
+  const Icon: React.FC<{ className?: string }> = ({ className }) => (
+    <LabeledFileIcon label={label} color={color} className={className} />
+  );
+  Icon.displayName = `${label}FileIcon`;
+  return Icon;
+}
+
+const UNKNOWN_TYPE_COLOR = "#64748b";
+
 const ICONS = {
   python: assetIcon("python"),
   typescript: assetIcon("typescript"),
   javascript: assetIcon("javascript"),
   json: assetIcon("json"),
-  markdown: assetIcon("markdown"),
+  markdown: labeledIcon("md", "#2563eb"),
   table: assetIcon("table"),
   pdf: assetIcon("pdf"),
   word: assetIcon("word"),
@@ -173,8 +234,20 @@ export const FileTypeIcon: React.FC<{
   mimeType?: string | null;
   className?: string;
 }> = ({ name, mimeType, className }) => {
-  const { Icon, className: iconClassName } = getFileMeta(name, mimeType);
-  return <Icon className={cn("h-4 w-4 shrink-0", iconClassName, className)} />;
+  const meta = getFileMeta(name, mimeType);
+  const ext = fileExtension(name);
+  if (meta === FALLBACK_META && ext && ext.length <= 4) {
+    return (
+      <LabeledFileIcon
+        label={ext}
+        color={UNKNOWN_TYPE_COLOR}
+        className={cn("h-4 w-4 shrink-0", className)}
+      />
+    );
+  }
+  return (
+    <meta.Icon className={cn("h-4 w-4 shrink-0", meta.className, className)} />
+  );
 };
 
 export const FileChip: React.FC<{

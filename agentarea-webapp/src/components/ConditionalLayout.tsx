@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import AuthGuard from "@/components/auth/AuthGuard";
 import InvitationDialog from "@/components/InvitationDialog/InvitationDialog";
+import { AllWorkspacesSidebarContent } from "@/components/MainLayout/components/AllWorkspacesSidebar";
 import { AppSidebarContent } from "@/components/MainLayout/components/AppSidebar";
 import QuickTaskDialog from "@/components/QuickTask/QuickTaskDialog";
 import { SettingsSidebarContent } from "@/components/SettingsLayout/SettingsSidebar";
@@ -17,6 +18,7 @@ import {
 import { navData } from "@/lib/nav-data";
 import { workspaceAccessRedirect } from "@/lib/workspace-access";
 import {
+  isAllWorkspacesPath,
   stripWorkspacePrefix,
   workspaceSection,
   workspaceSlugFromPath,
@@ -76,9 +78,11 @@ export default function ConditionalLayout({
   // <AuthGuard>. Previously the shell was conditional on useAuth + a hardcoded
   // route list, so a flapping session (or a route missing from the list) could
   // unmount the provider and silently reset/disable the sidebar. Only
-  // `/w/{slug}` pages get it: outside a workspace its links lead nowhere.
+  // `/w/{slug}` pages get it, and the all-workspaces pages their own:
+  // anywhere else its links lead nowhere.
+  const allWorkspaces = isAllWorkspacesPath(pathname);
   const useNoLayout =
-    workspaceSlugFromPath(pathname) === null ||
+    (workspaceSlugFromPath(pathname) === null && !allWorkspaces) ||
     FOCUS_ROUTES.includes(workspaceSection(pathname));
 
   if (useNoLayout) {
@@ -101,7 +105,13 @@ export default function ConditionalLayout({
           <div className="relative h-full w-full overflow-hidden">
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div
-                key={isSettings ? "settings-sidebar" : "main-sidebar"}
+                key={
+                  isSettings
+                    ? "settings-sidebar"
+                    : allWorkspaces
+                      ? "all-workspaces-sidebar"
+                      : "main-sidebar"
+                }
                 initial={{ x: -10, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
                 exit={{ x: -10, opacity: 0 }}
@@ -119,6 +129,8 @@ export default function ConditionalLayout({
               >
                 {isSettings ? (
                   <SettingsSidebarContent />
+                ) : allWorkspaces ? (
+                  <AllWorkspacesSidebarContent workspaces={workspaces} />
                 ) : (
                   <AppSidebarContent
                     data={navData}
@@ -143,7 +155,8 @@ export default function ConditionalLayout({
           </div>
         </main>
       </div>
-      {access !== "selected" && <QuickTaskDialog />}
+      {/* A quick task starts in the page's workspace; the all-workspaces pages have none. */}
+      {!allWorkspaces && access !== "selected" && <QuickTaskDialog />}
       <Suspense fallback={null}>
         <InvitationDialog />
       </Suspense>

@@ -29,6 +29,7 @@ import {
   updateFolderAppRoleAction,
   updateFolderPermissionAction,
 } from "../actions";
+import { accessRows } from "./access-rows";
 import AddPeopleField, { type PersonOption } from "./AddPeopleField";
 
 export type { PersonOption };
@@ -127,12 +128,20 @@ function RoleCell({
     });
   };
 
+  if (permission.inherited) {
+    return (
+      <span className="text-[13px] text-muted-foreground">
+        {t(`role.${permission.role}`)}
+      </span>
+    );
+  }
+
   return (
     <span className="flex flex-col gap-1">
       <Select
         value={permission.role}
         onValueChange={(role) => change(role as Role)}
-        disabled={permission.inherited || pending}
+        disabled={pending}
       >
         <SelectTrigger
           className="h-8 w-[140px] text-[13px]"
@@ -187,14 +196,20 @@ function AppsCell({
     });
   };
 
+  if (permission.inherited) {
+    return (
+      <span className="text-[13px] text-muted-foreground">
+        {t(`appRole.${permission.app_role ?? "none"}`)}
+      </span>
+    );
+  }
+
   return (
     <span className="flex flex-col gap-1">
       <Select
         value={permission.app_role ?? "none"}
         onValueChange={(choice) => change(choice as AppChoice)}
-        disabled={
-          permission.inherited || permission.status === "pending" || pending
-        }
+        disabled={permission.status === "pending" || pending}
       >
         <SelectTrigger
           className="h-8 w-[140px] text-[13px]"
@@ -406,7 +421,7 @@ export default function FolderAccess({
           description={t("emptyDescription")}
         />
       ) : (
-        <Table data={permissions} columns={columns} />
+        <Table data={accessRows(permissions)} columns={columns} />
       )}
       <SharedApps projectId={projectId} apps={apps} />
     </div>

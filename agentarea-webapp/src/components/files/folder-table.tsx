@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type HTMLAttributes } from "react";
+import { useState, type HTMLAttributes, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { FileText, Folder, Search, Trash2, Upload, X } from "lucide-react";
+import { Folder, Search, Trash2, Upload, X } from "lucide-react";
+import { FileTypeIcon } from "@/components/Chat/utils/fileIcon";
 import EmptyState from "@/components/EmptyState/EmptyState";
 import FolderScene from "@/components/illustrations/FolderScene";
 import { TableSkeleton } from "@/components/Skeleton";
@@ -12,7 +13,12 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { formatFileSize } from "@/utils/fileUtils";
 import type { BrowsedFile, TreeNode } from "./file-tree";
-import { isEntrySortKey, sortEntries, type EntrySort } from "./sort-entries";
+import {
+  folderStats,
+  isEntrySortKey,
+  sortEntries,
+  type EntrySort,
+} from "./sort-entries";
 
 export type FolderEntry = TreeNode & { id: string };
 
@@ -34,6 +40,7 @@ export function FolderTable({
   emptyMessage,
   showModified = true,
   showSize = true,
+  toolbar,
 }: {
   entries: FolderEntry[];
   search: string;
@@ -56,6 +63,8 @@ export function FolderTable({
   showModified?: boolean;
   /** Off where no file carries a size, as a live sandbox's listing does. */
   showSize?: boolean;
+  /** Controls beside the search, such as upload. */
+  toolbar?: ReactNode;
 }) {
   const t = useTranslations("FilesPage");
   const tCommon = useTranslations("Common");
@@ -73,7 +82,7 @@ export function FolderTable({
       className="flex w-full min-w-0 items-center gap-3 rounded py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
     >
       {entry.isFile ? (
-        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <FileTypeIcon name={entry.name} />
       ) : (
         <Folder className="h-4 w-4 shrink-0 fill-primary/10 text-primary/80" />
       )}
@@ -100,12 +109,18 @@ export function FolderTable({
       headerClassName: "hidden lg:table-cell",
       cellClassName:
         "hidden whitespace-nowrap text-xs text-muted-foreground lg:table-cell",
-      render: (_, entry) =>
-        entry?.file?.last_modified
-          ? format.dateTime(new Date(entry.file.last_modified), {
-              dateStyle: "medium",
-            })
-          : "—",
+      render: (_, entry) => {
+        if (!entry) return null;
+        // A folder shows when something inside it last changed.
+        const time = entry.isFile
+          ? entry.file?.last_modified
+            ? Date.parse(entry.file.last_modified)
+            : undefined
+          : folderStats(entry).lastModified;
+        return time !== undefined && !Number.isNaN(time)
+          ? format.dateTime(new Date(time), { dateStyle: "medium" })
+          : "—";
+      },
     },
     showSize && {
       header: t("size"),
@@ -115,7 +130,10 @@ export function FolderTable({
       cellClassName:
         "whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground",
       render: (_, entry) => {
-        if (!entry?.file) return t("folder");
+        if (!entry) return null;
+        if (!entry.file) {
+          return t("folderFiles", { count: folderStats(entry).files });
+        }
         const size = entry.file.size;
         // A live sandbox lists names without sizes; saying "0 B" there
         // would read as an empty file rather than an unknown one.
@@ -145,24 +163,29 @@ export function FolderTable({
 
   return (
     <>
-      <div className="relative mb-3 w-full max-w-xs">
-        <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-        <Input
-          aria-label={t("search")}
-          placeholder={t("search")}
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-          className="h-8 pl-8 pr-8 text-xs"
-        />
-        {search && (
-          <button
-            type="button"
-            aria-label={t("clearSearch")}
-            onClick={() => onSearchChange("")}
-            className="absolute right-2 top-2 rounded"
-          >
-            <X className="h-4 w-4 text-muted-foreground" />
-          </button>
+      <div className="mb-3 flex items-center gap-2">
+        <div className="relative w-full max-w-xs">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+          <Input
+            aria-label={t("search")}
+            placeholder={t("search")}
+            value={search}
+            onChange={(event) => onSearchChange(event.target.value)}
+            className="h-8 pl-8 pr-8 text-xs"
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label={t("clearSearch")}
+              onClick={() => onSearchChange("")}
+              className="absolute right-2 top-2 rounded"
+            >
+              <X className="h-4 w-4 text-muted-foreground" />
+            </button>
+          )}
+        </div>
+        {toolbar && (
+          <div className="ml-auto flex items-center gap-1">{toolbar}</div>
         )}
       </div>
       {loading ? (

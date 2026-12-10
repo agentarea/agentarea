@@ -326,9 +326,21 @@ func (s *Surface) Inbox(ctx context.Context, status *string, agentID *string, pa
 		id, _ := parseID(*agentID)
 		agent = uuid.NullUUID{UUID: id, Valid: true}
 	}
+	items, total, err := s.inboxItems(ctx, c, statuses, agent, page, pageSize)
+	if err != nil {
+		return nil, err
+	}
+	return wirejson.Object{
+		{Key: "items", Value: items}, {Key: "total", Value: total},
+		{Key: "page", Value: page}, {Key: "page_size", Value: pageSize},
+	}, nil
+}
+
+// inboxItems is one page of c's workspace's tasks in statuses, as the inbox lists them, and how many there are.
+func (s *Surface) inboxItems(ctx context.Context, c authn.Caller, statuses []string, agent uuid.NullUUID, page, pageSize int) ([]any, int64, error) {
 	sess, release, err := s.d.DB.Read(ctx, c.Workspace)
 	if err != nil {
-		return nil, s.internal(ctx, "Failed to get inbox items", err)
+		return nil, 0, s.internal(ctx, "Failed to get inbox items", err)
 	}
 	defer release()
 	q := store.New(sess.Q())
@@ -337,18 +349,18 @@ func (s *Surface) Inbox(ctx context.Context, status *string, agentID *string, pa
 		Skip: int32((page - 1) * pageSize), MaxRows: int32(pageSize),
 	})
 	if err != nil {
-		return nil, s.internal(ctx, "Failed to get inbox items", err)
+		return nil, 0, s.internal(ctx, "Failed to get inbox items", err)
 	}
 	total, err := q.SurfaceInboxCount(ctx, store.SurfaceInboxCountParams{WorkspaceID: c.Workspace.ID(), Statuses: statuses, AgentID: agent})
 	if err != nil {
-		return nil, s.internal(ctx, "Failed to get inbox items", err)
+		return nil, 0, s.internal(ctx, "Failed to get inbox items", err)
 	}
 	tasks := make([]Task, len(rows))
 	ids := []string{}
 	seen := map[string]bool{}
 	for i, r := range rows {
 		if tasks[i], err = taskOf(store.SurfaceTaskRow(r)); err != nil {
-			return nil, s.internal(ctx, "Failed to get inbox items", err)
+			return nil, 0, s.internal(ctx, "Failed to get inbox items", err)
 		}
 		if !seen[tasks[i].AgentID] {
 			seen[tasks[i].AgentID] = true
@@ -357,7 +369,7 @@ func (s *Surface) Inbox(ctx context.Context, status *string, agentID *string, pa
 	}
 	names, err := s.names(ctx, c.Workspace, ids)
 	if err != nil {
-		return nil, s.internal(ctx, "Failed to get inbox items", err)
+		return nil, 0, s.internal(ctx, "Failed to get inbox items", err)
 	}
 	escalations := s.openEscalations(ctx, tasks)
 	items := make([]any, len(tasks))
@@ -374,10 +386,7 @@ func (s *Surface) Inbox(ctx context.Context, status *string, agentID *string, pa
 		}
 		items[i] = inboxItem(t, nameOf(names, t.AgentID), cost, escID, escTool)
 	}
-	return wirejson.Object{
-		{Key: "items", Value: items}, {Key: "total", Value: total},
-		{Key: "page", Value: page}, {Key: "page_size", Value: pageSize},
-	}, nil
+	return items, total, nil
 }
 
 // inboxItem is the TaskWithAgent the inbox builds: no error, caller fields or creator.

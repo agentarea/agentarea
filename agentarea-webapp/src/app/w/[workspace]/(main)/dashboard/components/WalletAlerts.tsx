@@ -2,7 +2,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { WalletExhaustedBlocker } from "@/api/client";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { formatMoney } from "@/lib/money";
-import { DashboardRow } from "./DashboardRow";
+import { DashboardRow } from "@/components/DashboardRow";
 
 /** Agents whose own budget ran out, one row each; nothing when none did. */
 export function WalletAlerts({

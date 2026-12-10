@@ -2,6 +2,8 @@ import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  allWorkspacesTarget,
+  isAllWorkspacesPath,
   isWorkspaceRoute,
   prefixWorkspaceHref,
   rootLandingPath,
@@ -139,5 +141,30 @@ describe("rootLandingPath", () => {
     expect(rootLandingPath(new URLSearchParams("oauth=error"))).toBe(
       "/connections?oauth=error"
     );
+  });
+});
+
+describe("isAllWorkspacesPath", () => {
+  it("matches the all-workspaces pages and nothing that only starts alike", () => {
+    expect(isAllWorkspacesPath("/all")).toBe(true);
+    expect(isAllWorkspacesPath("/all/inbox?x=1")).toBe(true);
+    expect(isAllWorkspacesPath("/allowed")).toBe(false);
+    expect(isAllWorkspacesPath("/w/acme/all")).toBe(false);
+  });
+});
+
+describe("allWorkspacesTarget", () => {
+  it("is the workspace an all-workspaces page opened an item of", () => {
+    expect(allWorkspacesTarget("/all/inbox", "?workspace=acme")).toBe("acme");
+    expect(
+      allWorkspacesTarget("/all/inbox", "?filter=pending&workspace=a-b")
+    ).toBe("a-b");
+  });
+
+  it("is none without one, or off the all-workspaces pages", () => {
+    expect(allWorkspacesTarget("/all/inbox", "")).toBeNull();
+    expect(allWorkspacesTarget("/all/inbox", "?workspace=")).toBeNull();
+    expect(allWorkspacesTarget("/settings", "?workspace=acme")).toBeNull();
+    expect(allWorkspacesTarget("/w/acme/inbox", "?workspace=other")).toBeNull();
   });
 });

@@ -7,9 +7,12 @@ import {
   openMcpAppLinkAction,
   type OpenedMcpApp,
 } from "@/app/w/[workspace]/(main)/apps/actions";
+import { FileViewerContent } from "@/components/files/file-viewer";
 import { Button } from "@/components/ui/button";
+import { apiProxyUrl } from "@/lib/api-proxy-url";
 import type { McpAppLink } from "@/lib/apps/links";
 import type { McpAppUiResource } from "@/lib/apps/mcp/tools";
+import { downloadProjectFileAction } from "@/lib/server-actions";
 import McpAppFrame from "./McpAppFrame";
 
 type McpAppWorkspaceProps = {
@@ -24,7 +27,8 @@ type McpAppWorkspaceProps = {
 type SidePanel =
   | { state: "opening"; toolName: string }
   | { state: "open"; app: OpenedMcpApp; key: number }
-  | { state: "failed"; toolName: string; error: string };
+  | { state: "failed"; toolName: string; error: string }
+  | { state: "file"; file: { path: string } };
 
 // Stable identity: a fresh `{}` on every render would restart the main app.
 const NO_ARGUMENTS: Record<string, unknown> = {};
@@ -64,12 +68,29 @@ export default function McpAppWorkspace({
     [instanceId, projectId]
   );
 
+  // A file the app links to opens beside it, from the folder the app is in.
+  const openFile = useCallback(
+    (path: string) => setPanel({ state: "file", file: { path } }),
+    []
+  );
+  const fetchFileUrl = useCallback(
+    async (path: string) => {
+      if (!projectId) return { data: null, error: "no folder" };
+      const result = await downloadProjectFileAction(projectId, path);
+      const url = (result.data as { url?: string } | undefined)?.url;
+      return { ...result, data: url ? apiProxyUrl(url) : null };
+    },
+    [projectId]
+  );
+
   const panelTitle =
     panel === null
       ? ""
       : panel.state === "open"
         ? panel.app.title
-        : panel.toolName;
+        : panel.state === "file"
+          ? (panel.file.path.split("/").pop() ?? panel.file.path)
+          : panel.toolName;
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -82,6 +103,7 @@ export default function McpAppWorkspace({
           resource={resource}
           entryArguments={NO_ARGUMENTS}
           onOpenApp={openApp}
+          onOpenFile={projectId ? openFile : undefined}
         />
       </div>
       {panel && (
@@ -127,7 +149,17 @@ export default function McpAppWorkspace({
               resource={panel.app.resource}
               entryArguments={panel.app.arguments}
               onOpenApp={openApp}
+              onOpenFile={projectId ? openFile : undefined}
             />
+          )}
+          {panel.state === "file" && (
+            <div className="min-h-0 flex-1">
+              <FileViewerContent
+                key={panel.file.path}
+                file={panel.file}
+                fetchUrl={fetchFileUrl}
+              />
+            </div>
           )}
         </aside>
       )}

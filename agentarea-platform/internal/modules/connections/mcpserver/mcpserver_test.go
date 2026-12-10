@@ -151,10 +151,10 @@ func errCode(r rpcReply) float64 {
 	return c
 }
 
-func TestInitializeNegotiatesWithoutToken(t *testing.T) {
+func TestInitializeNegotiates(t *testing.T) {
 	h, _ := server(t)
 	for requested, want := range map[string]string{"2025-03-26": "2025-03-26", "1999-01-01": LatestHandshakeVersion} {
-		r := call(t, h, "/mcp", "", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"`+requested+`"}}`, nil)
+		r := call(t, h, "/mcp", "user", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"`+requested+`"}}`, nil)
 		res, _ := r.body["result"].(map[string]any)
 		if r.status != 200 || res["protocolVersion"] != want {
 			t.Fatalf("requested %s: %d %v", requested, r.status, r.body)
@@ -164,7 +164,7 @@ func TestInitializeNegotiatesWithoutToken(t *testing.T) {
 			t.Fatalf("identity: %v", res)
 		}
 	}
-	if r := call(t, h, "/mcp", "", `{"jsonrpc":"2.0","method":"notifications/initialized"}`, nil); r.status != http.StatusAccepted {
+	if r := call(t, h, "/mcp", "user", `{"jsonrpc":"2.0","method":"notifications/initialized"}`, nil); r.status != http.StatusAccepted {
 		t.Fatalf("notification: %d", r.status)
 	}
 }
@@ -177,12 +177,22 @@ func TestUnauthenticatedChallenge(t *testing.T) {
 		{"/mcp", "bound", "https://api.example/.well-known/oauth-protected-resource"},
 		{"/mcp", "turn", "https://api.example/.well-known/oauth-protected-resource"},
 	} {
-		r := call(t, h, tc.path, tc.token, `{"jsonrpc":"2.0","id":7,"method":"tools/list"}`, nil)
-		if r.status != 401 || errCode(r) != CodeInvalidRequest || r.body["id"] != float64(7) {
-			t.Fatalf("%s %s: %d %v", tc.path, tc.token, r.status, r.body)
+		for _, body := range []string{
+			`{"jsonrpc":"2.0","id":7,"method":"tools/list"}`,
+			`{"jsonrpc":"2.0","id":7,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+			`{"jsonrpc":"2.0","id":7,"method":"server/discover"}`,
+			`{"jsonrpc":"2.0","id":7,"method":"ping"}`,
+		} {
+			r := call(t, h, tc.path, tc.token, body, nil)
+			if r.status != 401 || errCode(r) != CodeInvalidRequest || r.body["id"] != float64(7) {
+				t.Fatalf("%s %s %s: %d %v", tc.path, tc.token, body, r.status, r.body)
+			}
+			if got := r.header.Get("WWW-Authenticate"); got != `Bearer resource_metadata="`+tc.metadata+`"` {
+				t.Fatalf("%s: challenge %q", tc.path, got)
+			}
 		}
-		if got := r.header.Get("WWW-Authenticate"); got != `Bearer resource_metadata="`+tc.metadata+`"` {
-			t.Fatalf("%s: challenge %q", tc.path, got)
+		if r := call(t, h, tc.path, tc.token, `{"jsonrpc":"2.0","method":"notifications/initialized"}`, nil); r.status != 401 {
+			t.Fatalf("%s %s notification: %d", tc.path, tc.token, r.status)
 		}
 	}
 }
@@ -317,7 +327,7 @@ func TestModernLadder(t *testing.T) {
 	old := `{"jsonrpc":"2.0","id":1,"method":"ping","params":{"_meta":{"` + MetaProtocolVersion + `":"1999-01-01","` + MetaClientCapabilities + `":{}}}}`
 	hh := modernHeaders("ping", "")
 	hh[HeaderProtocolVersion] = "1999-01-01"
-	r = call(t, h, "/mcp", "", old, hh)
+	r = call(t, h, "/mcp", "user", old, hh)
 	e, _ := r.body["error"].(map[string]any)
 	if r.status != 400 || errCode(r) != CodeUnsupportedProtocolVer || e["data"].(map[string]any)["requested"] != "1999-01-01" {
 		t.Fatalf("version: %d %v", r.status, r.body)

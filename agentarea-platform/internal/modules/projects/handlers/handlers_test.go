@@ -202,7 +202,7 @@ func TestCreateStripsAndRendersInPythonOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	prefix := `{"id":"` + p["id"].(string) + `","workspace_id":"` + p["workspace_id"].(string) +
-		`","created_by":"owner","name":"Roadmap","description":"d","instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"agents":[],"can_write":true,"can_manage":true}`
+		`","created_by":"owner","name":"Roadmap","description":"d","instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"agents":[],"can_write":true,"can_manage":true,"last_activity_at":null}`
 	if body != prefix {
 		t.Fatalf("body %s", body)
 	}

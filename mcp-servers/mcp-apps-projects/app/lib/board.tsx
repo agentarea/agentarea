@@ -1,6 +1,6 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import type { Health } from "@shared/health";
-import type { Collection, Project, Rag, Source } from "@shared/model";
+import type { Collection, Project, Source } from "@shared/model";
 import { TraceIndex, type ItemRef } from "@shared/trace";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { STRINGS, type Strings } from "./i18n";
@@ -44,7 +44,8 @@ export function BoardProvider({
   children: ReactNode;
 }) {
   const value = useMemo<Board>(() => {
-    const canOpen = (source: Source) => Boolean(source.url);
+    // A path is a file of the folder the board is opened in; the host opens it.
+    const canOpen = (source: Source) => Boolean(source.url || source.path);
     return {
       project,
       health,
@@ -62,11 +63,18 @@ export function BoardProvider({
       select: onSelect,
       canOpen,
       openSource: (source) => {
-        if (app && source.url) void app.openLink({ url: source.url });
+        if (!app) return;
+        const url = source.url ?? (source.path ? fileLink(source.path) : undefined);
+        if (url) void app.openLink({ url });
       },
     };
   }, [project, health, app, onSelect]);
   return <BoardContext.Provider value={value}>{children}</BoardContext.Provider>;
+}
+
+/** The host's link to a file of the folder the app is opened in. */
+function fileLink(path: string): string {
+  return `agentarea-file:${path.split("/").filter(Boolean).map(encodeURIComponent).join("/")}`;
 }
 
 export function useBoard(): Board {
@@ -89,18 +97,6 @@ export function dayDate(date: string, locale: string): string {
     timeZone: "UTC",
   });
 }
-
-export const RAG_TONE: Record<Rag, "success" | "warning" | "danger"> = {
-  green: "success",
-  amber: "warning",
-  red: "danger",
-};
-
-export const RAG_VAR: Record<Rag, string> = {
-  green: "var(--success)",
-  amber: "var(--warning)",
-  red: "var(--danger)",
-};
 
 /** A text filter over any of an item's fields. */
 export function matches(query: string, ...fields: (string | undefined)[]): boolean {

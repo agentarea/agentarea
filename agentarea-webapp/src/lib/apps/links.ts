@@ -34,3 +34,34 @@ export function parseMcpAppLink(url: string): McpAppLink | null {
   if (!toolName || toolName.includes("/")) return null;
   return { toolName, params: Object.fromEntries(parsed.searchParams) };
 }
+
+/**
+ * An app opens a file of the folder it is opened in by asking the host to open
+ * `agentarea-file:<path>`, the path relative to that folder, each segment
+ * URL-encoded.
+ */
+export const MCP_FILE_LINK_PROTOCOL = "agentarea-file:";
+
+/** The folder-relative path a file link names, or null when the URL is not
+ * one or the path climbs out of the folder. */
+export function parseMcpFileLink(url: string): string | null {
+  if (!url.startsWith(MCP_FILE_LINK_PROTOCOL)) return null;
+  let segments: string[];
+  try {
+    segments = url
+      .slice(MCP_FILE_LINK_PROTOCOL.length)
+      .split(/[?#]/, 1)[0]
+      .split("/")
+      .filter(Boolean)
+      .map((segment) => decodeURIComponent(segment));
+  } catch {
+    return null;
+  }
+  if (
+    !segments.length ||
+    segments.some((s) => s === "." || s === ".." || s.includes("/"))
+  ) {
+    return null;
+  }
+  return segments.join("/");
+}

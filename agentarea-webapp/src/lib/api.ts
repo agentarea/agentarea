@@ -29,6 +29,8 @@ import type {
   InvitationCreatedResponse,
   InvitationPreviewResponse,
   InvitationResponse,
+  ListMyInboxV1MeInboxGetData,
+  ListMyTasksV1MeTasksGetData,
   ListPolicyRulesV1PoliciesGetData,
   ListRelationshipsV1AccessControlRelationshipsGetData,
   ListToolCallApprovalsV1ToolCallApprovalsGetData,
@@ -490,18 +492,29 @@ export const sendA2UIAction = async (
   return withStatus(result);
 };
 
+/**
+ * `workspace` names the task's workspace when it is not the page's: the
+ * client fills `{workspace}` from the path like any other parameter, so the
+ * page's is not used.
+ */
 export const resolveEscalation = async (
   agentId: string,
   taskId: string,
   escalationId: string,
   approved: boolean,
-  comment: string = ""
+  comment: string = "",
+  workspace?: string
 ) => {
+  const path = {
+    agent_id: agentId,
+    task_id: taskId,
+    ...(workspace ? { workspace } : {}),
+  };
   const { data, error } =
     await sdk.resolveTaskEscalationV1AgentsAgentIdTasksTaskIdResolveEscalationPost(
       {
         client: serverClient,
-        path: { agent_id: agentId, task_id: taskId },
+        path,
         body: { escalation_id: escalationId, approved, comment },
       }
     );
@@ -1930,9 +1943,11 @@ export const getProject = async (projectId: string) => {
 };
 
 export const listFolderPermissions = async (projectId: string) => {
-  const result = await sdk.listFolderPermissionsV1ProjectsProjectIdPermissionsGet(
-    { client: serverClient, path: { project_id: projectId } }
-  );
+  const result =
+    await sdk.listFolderPermissionsV1ProjectsProjectIdPermissionsGet({
+      client: serverClient,
+      path: { project_id: projectId },
+    });
   return withStatus(result);
 };
 
@@ -1940,9 +1955,12 @@ export const grantFolderPermission = async (
   projectId: string,
   body: FolderPermissionCreate
 ) => {
-  const result = await sdk.grantFolderPermissionV1ProjectsProjectIdPermissionsPost(
-    { client: serverClient, path: { project_id: projectId }, body }
-  );
+  const result =
+    await sdk.grantFolderPermissionV1ProjectsProjectIdPermissionsPost({
+      client: serverClient,
+      path: { project_id: projectId },
+      body,
+    });
   return withStatus(result);
 };
 
@@ -2494,6 +2512,28 @@ export const getInbox = async (
   const result = await sdk.getInboxItemsV1InboxGet({
     client: serverClient,
     query: params,
+  });
+  return withStatus(result);
+};
+
+/** What waits on the caller in every workspace they read; callable outside any workspace. */
+export const getMyInbox = async (
+  query?: ListMyInboxV1MeInboxGetData["query"]
+) => {
+  const result = await sdk.listMyInboxV1MeInboxGet({
+    client: serverClient,
+    query,
+  });
+  return withStatus(result);
+};
+
+/** The newest tasks across every workspace the caller reads; callable outside any workspace. */
+export const getMyTasks = async (
+  query?: ListMyTasksV1MeTasksGetData["query"]
+) => {
+  const result = await sdk.listMyTasksV1MeTasksGet({
+    client: serverClient,
+    query,
   });
   return withStatus(result);
 };

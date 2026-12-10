@@ -4,9 +4,17 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 )
+
+// FileActivity tells when the files under a prefix last changed.
+type FileActivity interface {
+	// LastChanges is the time of the newest file event under each prefix, for
+	// the prefixes with any; UTC.
+	LastChanges(ctx context.Context, ws scope.Workspace, prefixes []string) (map[string]time.Time, error)
+}
 
 // Files is the workspace file store other modules read and write through
 // (agentarea_common/artifacts ArtifactService). Paths are workspace-relative.

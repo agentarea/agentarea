@@ -3,7 +3,6 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, X } from "lucide-react";
-import type { InboxTask } from "@/app/w/[workspace]/(main)/inbox/components/inboxShared";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import {
   approveButtonClassName,
@@ -11,6 +10,7 @@ import {
 } from "@/components/Approvals/ApprovalDecisionCard";
 import { EscalationArguments } from "@/components/Approvals/EscalationArguments";
 import { usePendingEscalation } from "@/components/Approvals/usePendingEscalation";
+import type { InboxTask } from "@/components/Inbox/inboxShared";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

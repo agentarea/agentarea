@@ -13,7 +13,7 @@ import {
   FILTER_KEYS,
   type FilterValue,
   type InboxCounts,
-} from "@/app/w/[workspace]/(main)/inbox/components/inboxShared";
+} from "@/components/Inbox/inboxShared";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
 import { CountSegmentedControl } from "@/components/ui/count-segmented-control";
 
@@ -21,6 +21,8 @@ interface InboxToolbarProps {
   counts: InboxCounts;
   filter: FilterValue;
   onChange: (next: FilterValue) => void;
+  /** The filters offered; every one when omitted. */
+  filters?: readonly FilterValue[];
 }
 
 const FILTER_ICON: Record<FilterValue, LucideIcon> = {
@@ -33,14 +35,19 @@ const FILTER_ICON: Record<FilterValue, LucideIcon> = {
 
 // The subtle (grey) pill: this filters the task list rather than navigating
 // the page, so it stays quieter than the selected row beneath it.
-export function InboxToolbar({ counts, filter, onChange }: InboxToolbarProps) {
+export function InboxToolbar({
+  counts,
+  filter,
+  onChange,
+  filters = FILTER_KEYS,
+}: InboxToolbarProps) {
   const t = useTranslations("InboxPage.filters");
 
   return (
     <SubheaderToolbar
       categories={
         <CountSegmentedControl<FilterValue>
-          items={FILTER_KEYS.map((key) => {
+          items={filters.map((key) => {
             const Icon = FILTER_ICON[key];
             return {
               value: key,

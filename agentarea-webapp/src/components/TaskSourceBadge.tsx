@@ -2,8 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import Image from "next/image";
+import { CalendarClock, Play, Radio, Zap, type LucideIcon } from "lucide-react";
 import { TaskCreator } from "@/components/TaskCreator";
 import { Badge } from "@/components/ui/badge";
+import { EntityAvatar } from "@/components/ui/entity-avatar";
 import {
   Tooltip,
   TooltipContent,
@@ -17,6 +19,14 @@ import { getTaskSource, type TaskSourceKind } from "@/lib/taskSource";
 import { cn } from "@/lib/utils";
 
 const AgentIcon = ENTITY_ICONS.agent;
+
+const KIND_ICONS: Partial<Record<TaskSourceKind, LucideIcon>> = {
+  schedule: CalendarClock,
+  event: Radio,
+  trigger: Zap,
+  manual_run: Play,
+  delegation: AgentIcon,
+};
 
 /** Kinds whose label is a word to translate; the rest are product names. */
 const KIND_LABEL_KEYS: Partial<Record<TaskSourceKind, string>> = {
@@ -104,24 +114,37 @@ export function TaskSourceBadge({
     source.sourceType ??
     (kindKey ? t(`sourceKind.${kindKey}`) : source.label);
 
+  // Laid out as a person is in the same column, a mark and a name, so a
+  // schedule reads as one more author rather than as a grey label.
+  const KindIcon = KIND_ICONS[source.kind] ?? Zap;
   const badge = (
-    <Badge variant="zinc" size={size} className={className}>
-      {entry?.icon_url && (
-        <Image
-          src={entry.icon_url}
-          alt=""
-          aria-hidden
-          width={12}
-          height={12}
-          className="h-3 w-3 shrink-0"
-        />
-      )}
-      {/* The chip answers "where from". The specific instance — a trigger's
+    <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
+      <EntityAvatar
+        size={20}
+        variant="soft"
+        icon={
+          entry?.icon_url ? (
+            <Image
+              src={entry.icon_url}
+              alt=""
+              aria-hidden
+              width={12}
+              height={12}
+            />
+          ) : (
+            <KindIcon strokeWidth={1.85} />
+          )
+        }
+        aria-hidden
+      />
+      {/* The name answers "where from". The specific instance — a trigger's
           name, a chat title — is a different question, and trigger names are
           sentences of their own ("PR opened → SEO review"), so they live in
           the tooltip. */}
-      <span className="truncate max-w-[140px]">{label}</span>
-    </Badge>
+      <span className="max-w-[140px] truncate text-xs text-foreground">
+        {label}
+      </span>
+    </span>
   );
 
   if (!detail && !createdByName) {

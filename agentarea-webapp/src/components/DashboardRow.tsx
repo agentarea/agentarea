@@ -96,7 +96,8 @@ export type Row = {
 
 /**
  * A collapsible group of dashboard rows; nothing when it has none. The header
- * counts runs, so a folded row counts as many.
+ * counts runs, so a folded row counts as many. Its glyph is the status of
+ * `kind`, or `icon` when the group is not a status (a workspace).
  */
 export function RowGroup({
   label,

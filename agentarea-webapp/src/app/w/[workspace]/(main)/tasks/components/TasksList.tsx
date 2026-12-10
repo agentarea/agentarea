@@ -81,7 +81,10 @@ export default function TasksList({
       cellClassName: "min-w-0 md:max-w-[460px]",
       rowLink: true,
       render: (value: string) => (
-        <p className="line-clamp-2 break-words text-[13px] font-semibold leading-5 text-foreground">
+        <p
+          className="line-clamp-1 break-words text-[13px] leading-5 text-foreground"
+          title={value || undefined}
+        >
           {value || t("noDescription")}
         </p>
       ),

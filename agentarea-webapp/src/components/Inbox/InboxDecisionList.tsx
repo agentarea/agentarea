@@ -1,12 +1,12 @@
 "use client";
 
 import { useFormatter, useNow, useTranslations } from "next-intl";
+import { AgentAvatar } from "@/components/AgentAvatar";
+import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
 import {
   formatRelative,
   type InboxDecision,
-} from "@/app/w/[workspace]/(main)/inbox/components/inboxShared";
-import { AgentAvatar } from "@/components/AgentAvatar";
-import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
+} from "@/components/Inbox/inboxShared";
 import { InteractiveListRow } from "@/components/ui/interactive-list-row";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import Link from "@/components/WorkspaceLink";

@@ -4,6 +4,7 @@ import {
   listMCPServerInstances,
   listMCPServerSpecs,
   listOpenAPIConnections,
+  listProjects,
 } from "@/lib/api";
 import { fromCatalogItem } from "@/lib/catalog-connections";
 import type { MCPInstance, MCPServer, OpenAPIConnection } from "../types";
@@ -19,11 +20,12 @@ export const getConnectionsCached = cache(async () => {
   // once and inverted locally into per-connection usage — the per-instance
   // consumers endpoint scans every agent, so calling it per row would be a
   // full scan per connection.
-  const [instancesResponse, openApiResponse, agentsResponse] =
+  const [instancesResponse, openApiResponse, agentsResponse, projectsResponse] =
     await Promise.all([
       listMCPServerInstances(),
       listOpenAPIConnections(),
       listAgents(),
+      listProjects(),
     ]);
 
   const instances = (instancesResponse.data || []) as MCPInstance[];
@@ -36,16 +38,21 @@ export const getConnectionsCached = cache(async () => {
         instances.map((instance) => instance.server_spec_id)
       );
 
-  // Without the agents there is no usage to show: no row may read "unused".
+  // Without the agents or the folders there is no usage to show: no row may
+  // read "unused".
   const usage: Record<string, ConnectionUsage> =
-    agentsResponse.error || !agentsResponse.data
+    agentsResponse.error ||
+    !agentsResponse.data ||
+    projectsResponse.error ||
+    !projectsResponse.data
       ? {}
       : buildConnectionUsage(
           agentsResponse.data,
           instances.map((instance) => ({
             id: instance.id,
             name: instance.name,
-          }))
+          })),
+          projectsResponse.data
         );
 
   return {

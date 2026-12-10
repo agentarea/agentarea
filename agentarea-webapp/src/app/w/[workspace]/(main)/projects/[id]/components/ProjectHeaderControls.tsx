@@ -10,8 +10,9 @@ import { deleteProjectAction } from "@/lib/server-actions";
 import { PROJECT_FORM_ID } from "../../shared/ProjectForm";
 
 /**
- * Right-hand controls of the project header: delete, plus "Save changes" for
- * the settings form while it is open — the same place the agent page puts it.
+ * Right-hand controls of the project header on the settings tab: delete and
+ * "Save changes". The other tabs are for the folder's content, not for
+ * removing it.
  */
 export default function ProjectHeaderControls({
   projectName,
@@ -30,6 +31,7 @@ export default function ProjectHeaderControls({
     onSettings ? PROJECT_FORM_ID : ""
   );
 
+  if (!onSettings) return null;
   return (
     <div className="flex items-center gap-2 py-1">
       <DeleteButton
@@ -40,17 +42,15 @@ export default function ProjectHeaderControls({
         redirectPath="/projects"
         title={t("deleteTitle")}
       />
-      {onSettings && (
-        <Button
-          size="xs"
-          type="submit"
-          form={PROJECT_FORM_ID}
-          isLoading={isSubmitting}
-          disabled={isSubmitting}
-        >
-          {tCommon("saveChanges")}
-        </Button>
-      )}
+      <Button
+        size="xs"
+        type="submit"
+        form={PROJECT_FORM_ID}
+        isLoading={isSubmitting}
+        disabled={isSubmitting}
+      >
+        {tCommon("saveChanges")}
+      </Button>
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { Activity } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { BoardProvider, dayDate, useBoard } from "@/lib/board";
 import { STRINGS } from "@/lib/i18n";
-import { RagBadge } from "@/components/bits";
+import { CalendarTab } from "@/components/calendar";
 import { ArtifactsTab, MeetingsTab, PlanTab } from "@/components/delivery";
 import { ProblemsTab, RaidTab, RequirementsTab } from "@/components/findings";
 import { Overview } from "@/components/overview";
@@ -99,7 +99,7 @@ function ConnectedHealth() {
 }
 
 function Header({ loading, onRefresh }: { loading: boolean; onRefresh: () => void }) {
-  const { project, health, t, locale } = useBoard();
+  const { project, t, locale } = useBoard();
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 items-start gap-3">
@@ -116,21 +116,13 @@ function Header({ loading, onRefresh }: { loading: boolean; onRefresh: () => voi
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground text-xs">{t.overall}</span>
-            <RagBadge rag={health.rag} />
-          </div>
+        {project.asOf && (
           <span className="text-subtle-foreground tabular text-[11px]">
-            {project.health ? t.leadsCall : t.derived}
-            {project.asOf ? ` · ${t.asOf} ${dayDate(project.asOf, locale)}` : ""}
+            {t.asOf} {dayDate(project.asOf, locale)}
           </span>
-        </div>
+        )}
         <RefreshButton busy={loading} onClick={onRefresh} label={t.refresh} />
       </div>
-      {project.health?.note && (
-        <p className="text-muted-foreground border-l-2 pl-2 text-xs sm:hidden">{project.health.note}</p>
-      )}
     </header>
   );
 }
@@ -167,14 +159,9 @@ function Body({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
           <SearchField value={query} onChange={setQuery} placeholder={t.search} label={t.search} className="max-w-[260px] flex-none" />
         )}
       </div>
-      {project.health?.note && tab === "overview" && (
-        <div className="bg-muted/50 text-muted-foreground rounded-lg border px-3 py-2 text-xs leading-relaxed">
-          <span className="text-foreground font-medium">{t.leadsCall}: </span>
-          {project.health.note}
-        </div>
-      )}
       {tab === "overview" && <Overview />}
       {tab === "plan" && <PlanTab />}
+      {tab === "calendar" && <CalendarTab />}
       {tab === "meetings" && <MeetingsTab query={query} />}
       {tab === "artifacts" && <ArtifactsTab query={query} />}
       {tab === "stakeholders" && <StakeholdersTab query={query} />}

@@ -1,29 +1,8 @@
-import type { Rag } from "@shared/model";
 import { Chip, type Tone } from "@kit/components/chip";
 import { cn } from "@kit/lib/utils";
 import { FileText, Link2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { RAG_TONE, RAG_VAR, useBoard, type Collection } from "@/lib/board";
-
-export function RagDot({ rag, className }: { rag: Rag; className?: string }) {
-  return (
-    <span
-      className={cn("inline-block size-2.5 shrink-0 rounded-full ring-2 ring-[color-mix(in_srgb,currentColor_18%,transparent)]", className)}
-      style={{ background: RAG_VAR[rag], color: RAG_VAR[rag] }}
-      aria-hidden
-    />
-  );
-}
-
-export function RagBadge({ rag, label }: { rag: Rag; label?: string }) {
-  const { t } = useBoard();
-  return (
-    <Chip tone={RAG_TONE[rag]} className="h-6 gap-1.5 px-2 text-xs font-medium">
-      <RagDot rag={rag} className="size-2 ring-0" />
-      {label ?? t.rag[rag]}
-    </Chip>
-  );
-}
+import { useBoard, type Collection } from "@/lib/board";
 
 const STATUS_TONE: Record<string, Tone> = {
   done: "success",

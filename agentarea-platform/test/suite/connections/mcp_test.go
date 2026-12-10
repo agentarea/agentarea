@@ -49,16 +49,20 @@ func TestPlatformMCPInitializeAndListTools(t *testing.T) {
 	}
 }
 
-func TestPlatformMCPNeedsATokenBeyondTheHandshake(t *testing.T) {
+func TestPlatformMCPNeedsATokenOnEveryRequest(t *testing.T) {
 	w := h.NewWorkspace(t)
-	rpc(t, w.Anonymous, "/mcp", 1, "initialize", initialize()).Expect(http.StatusOK)
-
-	resp := rpc(t, w.Anonymous, "/mcp", 2, "tools/list", nil).Expect(http.StatusUnauthorized)
-	if resp.Header.Get("WWW-Authenticate") == "" {
-		t.Fatal("401 without a WWW-Authenticate challenge")
-	}
-	if e := obj(t, resp.Object(), "error"); e["code"] == nil {
-		t.Fatalf("401 body %s", resp.Body)
+	for i, method := range []string{"initialize", "tools/list"} {
+		var params map[string]any
+		if method == "initialize" {
+			params = initialize()
+		}
+		resp := rpc(t, w.Anonymous, "/mcp", i+1, method, params).Expect(http.StatusUnauthorized)
+		if resp.Header.Get("WWW-Authenticate") == "" {
+			t.Fatalf("%s: 401 without a WWW-Authenticate challenge", method)
+		}
+		if e := obj(t, resp.Object(), "error"); e["code"] == nil {
+			t.Fatalf("%s: 401 body %s", method, resp.Body)
+		}
 	}
 
 	rpc(t, w.APIKey(t), "/mcp/w/"+w.OutsiderSlug, 3, "tools/list", nil).Expect(http.StatusForbidden)

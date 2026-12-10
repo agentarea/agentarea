@@ -28,6 +28,8 @@ type Deps struct {
 	Log   *slog.Logger
 	// Files is the sandbox's store; nil leaves the five file routes unmounted.
 	Files service.Files
+	// Activity dates each folder's last file change; nil leaves it undated.
+	Activity service.FileActivity
 	// APIURL is AGENTAREA_API_URL.
 	APIURL string
 	// Workspace admits the caller into /v1/workspaces/{workspace} and puts
@@ -47,7 +49,7 @@ type Module struct {
 func New(d Deps) *Module {
 	return &Module{d: d, svc: service.New(service.Deps{
 		DB: d.DB, Store: store.Projects{}, Agents: d.Agents, Connections: d.Connections, Apps: d.Apps, Graph: d.Graph, Log: d.Log,
-		Files: d.Files, APIURL: d.APIURL, Now: d.Now,
+		Files: d.Files, Activity: d.Activity, APIURL: d.APIURL, Now: d.Now,
 	})}
 }
 

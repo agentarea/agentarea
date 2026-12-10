@@ -3,6 +3,7 @@ import { COLLECTION_NAMES, refsOf, type Collection, type Project } from "./model
 export const TABS = [
   "overview",
   "plan",
+  "calendar",
   "meetings",
   "artifacts",
   "stakeholders",

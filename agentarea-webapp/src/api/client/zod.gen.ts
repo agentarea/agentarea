@@ -2902,6 +2902,7 @@ export const zProjectResponse = z.object({
   description: z.string().nullable(),
   id: z.uuid(),
   instructions: z.string().nullable(),
+  last_activity_at: z.iso.datetime().nullish(),
   mcp_instances: z.array(zProjectMcpInstanceRef).optional().default([]),
   name: z.string(),
   parent_project_id: z.string().nullable(),
@@ -5671,6 +5672,38 @@ export const zFolderLinkJoin = z.object({
   role: z.enum(["viewer", "editor"]),
   app_role: z.string().nullable(),
   email_domain: z.string().nullable(),
+});
+
+/**
+ * WorkspaceTask
+ *
+ * A task, with the workspace it runs in.
+ */
+export const zWorkspaceTask = z.object({
+  workspace_id: z.string(),
+  workspace_slug: z.string(),
+  task: zTaskWithAgent,
+});
+
+/**
+ * WorkspaceToolCallApproval
+ *
+ * A tool call approval, with the workspace it was asked in.
+ */
+export const zWorkspaceToolCallApproval = z.object({
+  workspace_id: z.string(),
+  workspace_slug: z.string(),
+  approval: zToolCallApprovalResponse,
+});
+
+/**
+ * MyInboxResponse
+ *
+ * What waits on the caller across every workspace they read.
+ */
+export const zMyInboxResponse = z.object({
+  tasks: z.array(zWorkspaceTask),
+  tool_calls: z.array(zWorkspaceToolCallApproval),
 });
 
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
@@ -9330,3 +9363,45 @@ export const zJoinFolderLinkV1FolderLinksTokenJoinPostPath = z.object({
  */
 export const zJoinFolderLinkV1FolderLinksTokenJoinPostResponse =
   zFolderLinkJoin;
+
+export const zListMyInboxV1MeInboxGetQuery = z.object({
+  workspace: z.string().nullish(),
+});
+
+/**
+ * Successful Response
+ */
+export const zListMyInboxV1MeInboxGetResponse = zMyInboxResponse;
+
+export const zListMyTasksV1MeTasksGetQuery = z.object({
+  workspace: z.string().nullish(),
+  status: z
+    .array(
+      z.enum([
+        "submitted",
+        "pending",
+        "preparing",
+        "scheduled",
+        "running",
+        "working",
+        "waiting_for_input",
+        "waiting_for_approval",
+        "waiting_for_continuation",
+        "waiting_for_infrastructure",
+        "blocked",
+        "completed",
+        "failed",
+        "cancelled",
+      ])
+    )
+    .nullish(),
+  top_level: z.boolean().optional().default(false),
+  limit: z.int().gte(1).lte(1000).optional().default(100),
+});
+
+/**
+ * Response List My Tasks V1 Me Tasks Get
+ *
+ * Successful Response
+ */
+export const zListMyTasksV1MeTasksGetResponse = z.array(zWorkspaceTask);

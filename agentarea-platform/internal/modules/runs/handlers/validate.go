@@ -36,6 +36,7 @@ type input struct {
 	page, size    int
 	includeChunks bool
 	topLevel      bool
+	workspace     string
 
 	a2ui       service.A2UIAction
 	submission service.InputSubmission
@@ -68,6 +69,8 @@ type request struct {
 	authority func(ctx context.Context, taskID string) error
 	// execute, when set, is requires("execute", "agent") on agent_id.
 	execute func(ctx context.Context, agentID string) error
+	// account is a route that acts on no single workspace: its path names none.
+	account bool
 }
 
 func (rq request) middleware(errs *httpx.Errors) func(http.Handler) http.Handler {
@@ -75,8 +78,10 @@ func (rq request) middleware(errs *httpx.Errors) func(http.Handler) http.Handler
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			var fes []httpx.FieldError
 			var in input
-			if fe := httpx.ValidateWorkspacePath(chi.URLParam(r, httpx.WorkspaceParam)); fe != nil {
-				fes = append(fes, *fe)
+			if !rq.account {
+				if fe := httpx.ValidateWorkspacePath(chi.URLParam(r, httpx.WorkspaceParam)); fe != nil {
+					fes = append(fes, *fe)
+				}
 			}
 			if rq.authority != nil {
 				if id, fe := httpx.ValidateUUID(chi.URLParam(r, "task_id"), "path", "task_id"); fe == nil && len(fes) == 0 {
@@ -205,6 +210,44 @@ func oneOf(v string, choices []string) bool {
 // allTasksQuery is get_all_tasks' filters.
 func allTasksQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values {
 	out := url.Values{}
+	statusesAndTopLevel(q, in, errs, out)
+	in.createdBy, in.search = strParam(q, "created_by"), strParam(q, "search")
+	intParam(q, "limit", DefaultListLimit, bounds(1, MaxListLimit), &in.limit, errs)
+	intParam(q, "offset", 0, bounds(0, httpx.MaxOffset), &in.offset, errs)
+	out.Set("limit", strconv.Itoa(in.limit))
+	out.Set("offset", strconv.Itoa(in.offset))
+	set(out, "created_by", in.createdBy)
+	set(out, "search", in.search)
+	return out
+}
+
+// myInboxQuery is list_my_inbox's workspace.
+func myInboxQuery(q url.Values, in *input, _ *[]httpx.FieldError) url.Values {
+	out := url.Values{}
+	oneWorkspace(q, in, out)
+	return out
+}
+
+// myTasksQuery is list_my_tasks' workspace, status, top_level and limit.
+func myTasksQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values {
+	out := url.Values{}
+	oneWorkspace(q, in, out)
+	statusesAndTopLevel(q, in, errs, out)
+	intParam(q, "limit", DefaultListLimit, bounds(1, MaxListLimit), &in.limit, errs)
+	out.Set("limit", strconv.Itoa(in.limit))
+	return out
+}
+
+// oneWorkspace reads the workspace a /v1/me route is narrowed to, by id or slug.
+func oneWorkspace(q url.Values, in *input, out url.Values) {
+	if v, ok := last(q, "workspace"); ok && v != "" {
+		in.workspace = v
+		out.Set("workspace", v)
+	}
+}
+
+// statusesAndTopLevel reads a task list's status filter and top_level into in and out.
+func statusesAndTopLevel(q url.Values, in *input, errs *[]httpx.FieldError, out url.Values) {
 	if vs, ok := q["status"]; ok {
 		in.statuses = []string{}
 		for i, v := range vs {
@@ -216,7 +259,6 @@ func allTasksQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values
 			out.Add("status", v)
 		}
 	}
-	in.createdBy, in.search = strParam(q, "created_by"), strParam(q, "search")
 	if v, ok := last(q, "top_level"); ok {
 		b, valid := httpx.ParseBool(v)
 		if !valid {
@@ -225,13 +267,6 @@ func allTasksQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values
 		in.topLevel = b
 		out.Set("top_level", strconv.FormatBool(b))
 	}
-	intParam(q, "limit", DefaultListLimit, bounds(1, MaxListLimit), &in.limit, errs)
-	intParam(q, "offset", 0, bounds(0, httpx.MaxOffset), &in.offset, errs)
-	out.Set("limit", strconv.Itoa(in.limit))
-	out.Set("offset", strconv.Itoa(in.offset))
-	set(out, "created_by", in.createdBy)
-	set(out, "search", in.search)
-	return out
 }
 
 // eventsQuery is get_task_events' page, page_size and event_type.

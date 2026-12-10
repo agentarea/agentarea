@@ -61,6 +61,20 @@ func (Events) History(ctx context.Context, s db.Session, path string) ([]domain.
 	return out, nil
 }
 
+// LatestChanges is, per prefix with any event under it, when the newest one
+// was recorded.
+func (Events) LatestChanges(ctx context.Context, s db.Session, prefixes []string) (map[string]time.Time, error) {
+	rows, err := New(s.Q()).LatestArtifactChanges(ctx, LatestArtifactChangesParams{Prefixes: prefixes, WorkspaceID: s.Workspace().ID()})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]time.Time, len(rows))
+	for _, r := range rows {
+		out[r.Prefix] = r.ChangedAt.Time
+	}
+	return out, nil
+}
+
 // Rename moves every event of source onto destination, so a moved file keeps
 // its history.
 func (Events) Rename(ctx context.Context, s db.Session, source, destination string, now time.Time) error {

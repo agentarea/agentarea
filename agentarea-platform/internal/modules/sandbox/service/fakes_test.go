@@ -59,6 +59,26 @@ func (m *memEvents) History(_ context.Context, s db.Session, path string) ([]dom
 	return out, nil
 }
 
+func (m *memEvents) LatestChanges(_ context.Context, s db.Session, prefixes []string) (map[string]time.Time, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]time.Time{}
+	for _, prefix := range prefixes {
+		for k, evs := range m.evs {
+			path, ok := strings.CutPrefix(k, s.Workspace().ID()+"|")
+			if !ok || !strings.HasPrefix(path, prefix) {
+				continue
+			}
+			for _, e := range evs {
+				if e.CreatedAt.After(out[prefix]) {
+					out[prefix] = e.CreatedAt
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
 func (m *memEvents) Rename(_ context.Context, s db.Session, source, destination string, _ time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

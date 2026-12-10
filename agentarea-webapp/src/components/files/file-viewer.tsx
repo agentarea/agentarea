@@ -2,18 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
+import type JSZip from "jszip";
 import {
   Bot,
-  ChevronDown,
   Code,
   Download,
-  FileText,
   History,
   Loader2,
   Trash2,
   User,
   X,
 } from "lucide-react";
+import { FileTypeIcon } from "@/components/Chat/utils/fileIcon";
 import CopyContentsButton from "@/components/CopyContentsButton";
 import FormError from "@/components/FormError";
 import { Button } from "@/components/ui/button";
@@ -31,11 +31,62 @@ import {
   readProbe,
   type MediaKind,
 } from "./content-sniff";
+import { isZip, packageKind, type PackageKind } from "./file-kind";
 import type { BrowsedFile } from "./file-tree";
 import { HtmlPreview } from "./html-preview";
+import {
+  ArchivePreview,
+  DocxPreview,
+  SheetPreview,
+  SlidesPreview,
+} from "./package-preview";
 import { TextPreview } from "./text-preview";
 
-type ViewerKind = MediaKind | "text" | "binary";
+type ViewerKind = MediaKind | PackageKind | "text" | "binary";
+
+/** An office file or archive bigger than this is offered as a download: it is
+ * opened in the browser's memory, all of it. */
+const MAX_PACKAGE_BYTES = 50 * 1024 * 1024;
+
+type Inspected = {
+  kind: ViewerKind;
+  text: string | null;
+  bytes: Uint8Array | null;
+  zip: JSZip | null;
+};
+
+async function readRest(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  chunks: Uint8Array[]
+): Promise<Uint8Array | null> {
+  let total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return concatBytes(chunks);
+    total += value.length;
+    if (total > MAX_PACKAGE_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+}
+
+/** A ZIP is a Word, Excel or PowerPoint file, or an archive, by what is in it. */
+async function inspectPackage(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  chunks: Uint8Array[],
+  head: Uint8Array
+): Promise<Omit<Inspected, "text"> | null> {
+  if (isZip(head)) {
+    const bytes = await readRest(reader, chunks);
+    if (!bytes) return null;
+    const { default: JSZipLib } = await import("jszip");
+    const zip = await JSZipLib.loadAsync(bytes);
+    return { kind: packageKind(Object.keys(zip.files)), bytes, zip };
+  }
+  return null;
+}
 
 /** Read the opening bytes, then either the rest or nothing more.
  *
@@ -45,24 +96,34 @@ type ViewerKind = MediaKind | "text" | "binary";
 async function inspect(
   response: Response,
   declared: string | null
-): Promise<{ kind: ViewerKind; text: string | null }> {
+): Promise<Inspected> {
+  const none = { text: null, bytes: null, zip: null };
   const body = response.body;
-  if (!body) return { kind: mediaKind(declared) ?? "binary", text: null };
+  if (!body) return { kind: mediaKind(declared) ?? "binary", ...none };
 
   const reader = body.getReader();
   const chunks = await readProbe(reader);
   const head = concatBytes(chunks);
 
   if (!looksTextual(head)) {
+    const media = mediaKind(declared);
+    if (!media) {
+      const found = await inspectPackage(reader, chunks, head);
+      if (found) return { ...found, text: null };
+    }
     await reader.cancel();
-    return { kind: mediaKind(declared) ?? "binary", text: null };
+    return { kind: media ?? "binary", ...none };
   }
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     chunks.push(value);
   }
-  return { kind: "text", text: new TextDecoder().decode(concatBytes(chunks)) };
+  return {
+    kind: "text",
+    ...none,
+    text: new TextDecoder().decode(concatBytes(chunks)),
+  };
 }
 
 /** A picture, a clip or a recording, played by the browser from its URL. */
@@ -163,12 +224,16 @@ function useProvenance(file: BrowsedFile, fetchHistory?: FetchHistoryFn) {
   return { events, error, loading };
 }
 
-function ProvenanceStrip({
+/** Who changed the file and when, newest first: a pane beside the preview,
+ * opened from the header. */
+function HistoryPanel({
   file,
   fetchHistory,
+  onClose,
 }: {
   file: BrowsedFile;
   fetchHistory: FetchHistoryFn;
+  onClose: () => void;
 }) {
   const t = useTranslations("FilesPage");
   const format = useFormatter();
@@ -176,7 +241,6 @@ function ProvenanceStrip({
   // the render's own time and warns; ticking each minute keeps it current.
   const now = useNow({ updateInterval: 60_000 });
   const { events, error, loading } = useProvenance(file, fetchHistory);
-  const [expanded, setExpanded] = useState(false);
 
   const describe = (event: ArtifactEvent) => {
     const actionKey = ACTION_KEYS[event.action];
@@ -197,90 +261,68 @@ function ProvenanceStrip({
         : actorName || t("unknownActor"),
     });
   };
-  const when = (iso: string) => {
-    const date = parseUtcTimestamp(iso);
-    return date ? format.relativeTime(date, now) : iso;
-  };
 
-  if (loading) {
-    return (
-      <div className="flex shrink-0 items-center gap-2 border-b px-3 py-1.5 text-xs text-muted-foreground">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        {t("historyLoading")}
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="shrink-0 border-b p-2">
-        <FormError>{error}</FormError>
-      </div>
-    );
-  }
-
-  const latest = events?.[0];
-  if (!latest) {
-    return (
-      <div className="flex shrink-0 items-center gap-2 border-b px-3 py-1.5 text-xs text-muted-foreground">
-        <History className="h-3.5 w-3.5" />
-        {t("historyEmpty")}
-      </div>
-    );
-  }
-
-  const Icon = latest.actor_type === "agent" ? Bot : User;
   return (
-    <div className="shrink-0 border-b">
-      <button
-        type="button"
-        onClick={() => setExpanded(!expanded)}
-        aria-expanded={expanded}
-        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted/50"
-      >
-        <Icon className="h-3.5 w-3.5 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">
-          {describe(latest)} · {when(latest.created_at)}
-        </span>
-        {events.length > 1 && (
-          <span className="shrink-0 tabular-nums">{events.length}</span>
+    <aside
+      aria-label={t("history")}
+      className="flex w-72 shrink-0 flex-col border-l bg-background max-md:hidden"
+    >
+      <div className="flex h-9 shrink-0 items-center justify-between border-b pl-3 pr-1.5">
+        <span className="text-xs font-medium">{t("history")}</span>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="h-6 w-6 text-muted-foreground"
+          aria-label={t("closePreview")}
+          onClick={onClose}
+        >
+          <X className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto p-3 text-xs">
+        {loading ? (
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            {t("historyLoading")}
+          </div>
+        ) : error ? (
+          <FormError>{error}</FormError>
+        ) : !events?.length ? (
+          <p className="text-muted-foreground">{t("historyEmpty")}</p>
+        ) : (
+          <ol className="space-y-3">
+            {events.map((event, index) => {
+              const Icon = event.actor_type === "agent" ? Bot : User;
+              const date = parseUtcTimestamp(event.created_at);
+              return (
+                <li
+                  key={`${event.created_at}-${index}`}
+                  className="flex items-start gap-2"
+                >
+                  <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
+                    <span className="text-foreground">{describe(event)}</span>
+                    <span
+                      className="text-[11px] text-muted-foreground"
+                      title={
+                        date
+                          ? format.dateTime(date, {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            })
+                          : undefined
+                      }
+                    >
+                      {date ? format.relativeTime(date, now) : event.created_at}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
         )}
-        <ChevronDown
-          className={cn(
-            "h-3.5 w-3.5 shrink-0 transition-transform",
-            expanded && "rotate-180"
-          )}
-        />
-      </button>
-      {expanded && (
-        <ul className="max-h-48 overflow-auto border-t px-3 py-2 text-xs">
-          {events.map((event, index) => (
-            <li
-              key={`${event.created_at}-${index}`}
-              className="flex items-start gap-2 py-1"
-            >
-              {event.actor_type === "agent" ? (
-                <Bot className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              ) : (
-                <User className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              )}
-              <div className="flex min-w-0 flex-col leading-tight">
-                <span className="text-foreground">{describe(event)}</span>
-                <span className="text-[11px] text-muted-foreground">
-                  {format.dateTime(new Date(event.created_at), {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
-                  {event.task_id
-                    ? ` · ${t("fromTask", { id: event.task_id })}`
-                    : ""}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+      </div>
+    </aside>
   );
 }
 
@@ -309,6 +351,10 @@ export function FileViewerContent({
   } | null>(null);
   const [kind, setKind] = useState<ViewerKind | null>(null);
   const [text, setText] = useState<string | null>(null);
+  const [content, setContent] = useState<{
+    bytes: Uint8Array | null;
+    zip: JSZip | null;
+  }>({ bytes: null, zip: null });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -317,6 +363,7 @@ export function FileViewerContent({
     setResolvedUrl(null);
     setKind(null);
     setText(null);
+    setContent({ bytes: null, zip: null });
     setError(null);
     setLoading(true);
 
@@ -363,6 +410,7 @@ export function FileViewerContent({
         if (cancelled) return;
         setKind(seen.kind);
         setText(seen.text);
+        setContent({ bytes: seen.bytes, zip: seen.zip });
       } catch (err) {
         console.error("Failed to read file", err);
         if (!cancelled) {
@@ -378,16 +426,13 @@ export function FileViewerContent({
   }, [file, fetchUrl, t]);
   const url = resolvedUrl?.path === file.path ? resolvedUrl.url : null;
 
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [showSource, setShowSource] = useState(false);
   const fileName = file.path.split("/").pop() || file.path;
   // A page is shown as a page; its markup is one press away.
   const isPage = kind === "text" && /\.html?$/i.test(file.path);
   // The folders above it, for a file opened from deep in the tree.
   const folders = file.path.split("/").slice(0, -1).filter(Boolean);
-  const extension = fileName.includes(".")
-    ? fileName.split(".").pop()?.toUpperCase()
-    : undefined;
-  const meta = extension;
 
   const handleDownload = () => {
     if (!url) return;
@@ -400,20 +445,15 @@ export function FileViewerContent({
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate text-sm" title={file.path}>
+        <FileTypeIcon name={fileName} className="h-3.5 w-3.5" />
+        <span className="min-w-0 flex-1 truncate text-xs" title={file.path}>
           {folders.length > 0 && (
             <span className="text-muted-foreground">
               {folders.join(" / ")} /{" "}
             </span>
           )}
-          {fileName}
+          <span className="font-medium">{fileName}</span>
         </span>
-        {meta && (
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground max-sm:hidden">
-            {meta}
-          </span>
-        )}
         {kind === "text" && text !== null && <CopyContentsButton text={text} />}
         {isPage && (
           <Button
@@ -429,6 +469,22 @@ export function FileViewerContent({
             onClick={() => setShowSource(!showSource)}
           >
             <Code className="h-4 w-4" />
+          </Button>
+        )}
+        {fetchHistory && (
+          <Button
+            size="icon"
+            variant="ghost"
+            className={cn(
+              "h-7 w-7 shrink-0 text-muted-foreground",
+              historyOpen && "bg-muted text-foreground"
+            )}
+            aria-label={t("history")}
+            aria-pressed={historyOpen}
+            title={t("history")}
+            onClick={() => setHistoryOpen(!historyOpen)}
+          >
+            <History className="h-4 w-4" />
           </Button>
         )}
         <Button
@@ -465,82 +521,103 @@ export function FileViewerContent({
         )}
       </div>
 
-      {url && fetchHistory && (
-        <ProvenanceStrip file={file} fetchHistory={fetchHistory} />
-      )}
+      <div className="flex min-h-0 flex-1">
+        <div className="min-h-0 min-w-0 flex-1 overflow-auto bg-muted/20">
+          {loading && (
+            <div className="flex h-full items-center justify-center">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            </div>
+          )}
 
-      <div className="min-h-0 flex-1 overflow-auto bg-muted/20">
-        {loading && (
-          <div className="flex h-full items-center justify-center">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-          </div>
-        )}
+          {!loading && error && (
+            <div className="flex h-full items-center justify-center text-sm text-destructive">
+              {error}
+            </div>
+          )}
 
-        {!loading && error && (
-          <div className="flex h-full items-center justify-center text-sm text-destructive">
-            {error}
-          </div>
-        )}
+          {!loading && !error && url && kind === "image" && (
+            <div className="flex h-full items-center justify-center p-4">
+              <MediaPreview
+                kind="image"
+                url={url}
+                name={fileName}
+                className="max-h-full max-w-full"
+              />
+            </div>
+          )}
 
-        {!loading && !error && url && kind === "image" && (
-          <div className="flex h-full items-center justify-center p-4">
-            <MediaPreview
-              kind="image"
-              url={url}
-              name={fileName}
-              className="max-h-full max-w-full"
+          {!loading && !error && url && kind === "pdf" && (
+            <iframe
+              src={url}
+              title={fileName}
+              className="h-full w-full border-0"
             />
-          </div>
-        )}
+          )}
 
-        {!loading && !error && url && kind === "pdf" && (
-          <iframe
-            src={url}
-            title={fileName}
-            className="h-full w-full border-0"
+          {!loading && !error && url && kind === "video" && (
+            <div className="flex h-full items-center justify-center p-4">
+              <MediaPreview
+                kind="video"
+                url={url}
+                name={fileName}
+                className="max-h-full max-w-full"
+              />
+            </div>
+          )}
+
+          {!loading && !error && url && kind === "audio" && (
+            <div className="flex h-full items-center justify-center p-8">
+              <MediaPreview
+                kind="audio"
+                url={url}
+                name={fileName}
+                className="w-full"
+              />
+            </div>
+          )}
+
+          {!loading &&
+            !error &&
+            kind === "text" &&
+            text !== null &&
+            (isPage && !showSource ? (
+              <HtmlPreview html={text} title={fileName} />
+            ) : (
+              <TextPreview path={file.path} text={text} />
+            ))}
+
+          {!loading && !error && kind === "docx" && content.bytes && (
+            <DocxPreview bytes={content.bytes} />
+          )}
+
+          {!loading && !error && kind === "xlsx" && content.zip && (
+            <SheetPreview zip={content.zip} />
+          )}
+
+          {!loading && !error && kind === "pptx" && content.zip && (
+            <SlidesPreview zip={content.zip} />
+          )}
+
+          {!loading && !error && kind === "archive" && content.zip && (
+            <ArchivePreview zip={content.zip} />
+          )}
+
+          {!loading && !error && kind === "binary" && (
+            <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+              <span>{t("noPreview")}</span>
+              <Button size="sm" variant="outline" onClick={handleDownload}>
+                <Download className="mr-1.5" />
+                {t("download")}
+              </Button>
+            </div>
+          )}
+        </div>
+        {historyOpen && fetchHistory && (
+          <HistoryPanel
+            file={file}
+            fetchHistory={fetchHistory}
+            onClose={() => setHistoryOpen(false)}
           />
-        )}
-
-        {!loading && !error && url && kind === "video" && (
-          <div className="flex h-full items-center justify-center p-4">
-            <MediaPreview
-              kind="video"
-              url={url}
-              name={fileName}
-              className="max-h-full max-w-full"
-            />
-          </div>
-        )}
-
-        {!loading && !error && url && kind === "audio" && (
-          <div className="flex h-full items-center justify-center p-8">
-            <MediaPreview
-              kind="audio"
-              url={url}
-              name={fileName}
-              className="w-full"
-            />
-          </div>
-        )}
-
-        {!loading &&
-          !error &&
-          kind === "text" &&
-          text !== null &&
-          (isPage && !showSource ? (
-            <HtmlPreview html={text} title={fileName} />
-          ) : (
-            <TextPreview path={file.path} text={text} />
-          ))}
-
-        {!loading && !error && kind === "binary" && (
-          <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-            <span>{t("noPreview")}</span>
-            <Button size="sm" variant="outline" onClick={handleDownload}>
-              <Download className="mr-1.5" />
-              {t("download")}
-            </Button>
-          </div>
         )}
       </div>
     </div>

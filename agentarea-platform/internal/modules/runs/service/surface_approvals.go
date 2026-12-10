@@ -126,10 +126,21 @@ func (s *Surface) ListApprovals(ctx context.Context, status *string, page, pageS
 	if err != nil {
 		return nil, err
 	}
+	items, total, err := s.approvalItems(ctx, c, status, page, pageSize)
+	if err != nil {
+		return nil, err
+	}
+	return wirejson.Object{
+		{Key: "items", Value: items}, {Key: "total", Value: total}, {Key: "page", Value: page}, {Key: "page_size", Value: pageSize},
+	}, nil
+}
+
+// approvalItems is one page of c's workspace's tool call approvals in status, and how many there are.
+func (s *Surface) approvalItems(ctx context.Context, c authn.Caller, status *string, page, pageSize int) ([]any, int64, error) {
 	now := s.d.Now().UTC()
 	sess, release, err := s.d.DB.Read(ctx, c.Workspace)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer release()
 	q := store.New(sess.Q())
@@ -138,25 +149,23 @@ func (s *Surface) ListApprovals(ctx context.Context, status *string, page, pageS
 		WorkspaceID: c.Workspace.ID(), Status: st, Now: store.Timestamptz(now), Skip: int32((page - 1) * pageSize), MaxRows: int32(pageSize),
 	})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	total, err := q.SurfaceApprovalCount(ctx, store.SurfaceApprovalCountParams{WorkspaceID: c.Workspace.ID(), Status: st, Now: store.Timestamptz(now)})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	items := make([]any, len(rows))
 	for i, r := range rows {
 		a, err := approvalOf(store.SurfaceApprovalRow(r), now)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if items[i], err = s.approvalJSON(c, a, nil); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
-	return wirejson.Object{
-		{Key: "items", Value: items}, {Key: "total", Value: total}, {Key: "page", Value: page}, {Key: "page_size", Value: pageSize},
-	}, nil
+	return items, total, nil
 }
 
 func (s *Surface) approval(ctx context.Context, sess db.Session, id string, now time.Time) (Approval, bool, error) {

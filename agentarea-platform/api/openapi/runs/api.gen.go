@@ -155,6 +155,60 @@ func (e ToolCallApprovalStatus) Valid() bool {
 	}
 }
 
+// Defines values for ListMyTasksV1MeTasksGetParamsStatus.
+const (
+	ListMyTasksV1MeTasksGetParamsStatusBlocked                  ListMyTasksV1MeTasksGetParamsStatus = "blocked"
+	ListMyTasksV1MeTasksGetParamsStatusCancelled                ListMyTasksV1MeTasksGetParamsStatus = "cancelled"
+	ListMyTasksV1MeTasksGetParamsStatusCompleted                ListMyTasksV1MeTasksGetParamsStatus = "completed"
+	ListMyTasksV1MeTasksGetParamsStatusFailed                   ListMyTasksV1MeTasksGetParamsStatus = "failed"
+	ListMyTasksV1MeTasksGetParamsStatusPending                  ListMyTasksV1MeTasksGetParamsStatus = "pending"
+	ListMyTasksV1MeTasksGetParamsStatusPreparing                ListMyTasksV1MeTasksGetParamsStatus = "preparing"
+	ListMyTasksV1MeTasksGetParamsStatusRunning                  ListMyTasksV1MeTasksGetParamsStatus = "running"
+	ListMyTasksV1MeTasksGetParamsStatusScheduled                ListMyTasksV1MeTasksGetParamsStatus = "scheduled"
+	ListMyTasksV1MeTasksGetParamsStatusSubmitted                ListMyTasksV1MeTasksGetParamsStatus = "submitted"
+	ListMyTasksV1MeTasksGetParamsStatusWaitingForApproval       ListMyTasksV1MeTasksGetParamsStatus = "waiting_for_approval"
+	ListMyTasksV1MeTasksGetParamsStatusWaitingForContinuation   ListMyTasksV1MeTasksGetParamsStatus = "waiting_for_continuation"
+	ListMyTasksV1MeTasksGetParamsStatusWaitingForInfrastructure ListMyTasksV1MeTasksGetParamsStatus = "waiting_for_infrastructure"
+	ListMyTasksV1MeTasksGetParamsStatusWaitingForInput          ListMyTasksV1MeTasksGetParamsStatus = "waiting_for_input"
+	ListMyTasksV1MeTasksGetParamsStatusWorking                  ListMyTasksV1MeTasksGetParamsStatus = "working"
+)
+
+// Valid indicates whether the value is a known member of the ListMyTasksV1MeTasksGetParamsStatus enum.
+func (e ListMyTasksV1MeTasksGetParamsStatus) Valid() bool {
+	switch e {
+	case ListMyTasksV1MeTasksGetParamsStatusBlocked:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusCancelled:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusCompleted:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusFailed:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusPending:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusPreparing:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusRunning:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusScheduled:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusSubmitted:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusWaitingForApproval:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusWaitingForContinuation:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusWaitingForInfrastructure:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusWaitingForInput:
+		return true
+	case ListMyTasksV1MeTasksGetParamsStatusWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetInboxItemsV1InboxGetParamsStatus.
 const (
 	GetInboxItemsV1InboxGetParamsStatusBlocked            GetInboxItemsV1InboxGetParamsStatus = "blocked"
@@ -379,6 +433,12 @@ type InboxResponse struct {
 type InputSecretValue struct {
 	SecretName *string `json:"secret_name"`
 	Value      string  `json:"value"`
+}
+
+// MyInboxResponse What waits on the caller across every workspace they read.
+type MyInboxResponse struct {
+	Tasks     []WorkspaceTask             `json:"tasks"`
+	ToolCalls []WorkspaceToolCallApproval `json:"tool_calls"`
 }
 
 // PendingEscalationResponse defines model for PendingEscalationResponse.
@@ -833,6 +893,53 @@ type ValidationErrorLoc1 = int
 type ValidationError_Loc_Item struct {
 	union json.RawMessage
 }
+
+// WorkspaceTask A task, with the workspace it runs in.
+type WorkspaceTask struct {
+	// Task Task response with agent information for global task listing.
+	Task TaskWithAgent `json:"task"`
+
+	// WorkspaceId Id of the workspace it belongs to
+	WorkspaceId string `json:"workspace_id"`
+
+	// WorkspaceSlug Slug of the workspace it belongs to
+	WorkspaceSlug string `json:"workspace_slug"`
+}
+
+// WorkspaceToolCallApproval A tool call approval, with the workspace it was asked in.
+type WorkspaceToolCallApproval struct {
+	Approval ToolCallApprovalResponse `json:"approval"`
+
+	// WorkspaceId Id of the workspace it belongs to
+	WorkspaceId string `json:"workspace_id"`
+
+	// WorkspaceSlug Slug of the workspace it belongs to
+	WorkspaceSlug string `json:"workspace_slug"`
+}
+
+// ListMyInboxV1MeInboxGetParams defines parameters for ListMyInboxV1MeInboxGet.
+type ListMyInboxV1MeInboxGetParams struct {
+	// Workspace Only this workspace, by id or slug; one the caller does not read is refused
+	Workspace *string `form:"workspace,omitempty" json:"workspace,omitempty"`
+}
+
+// ListMyTasksV1MeTasksGetParams defines parameters for ListMyTasksV1MeTasksGet.
+type ListMyTasksV1MeTasksGetParams struct {
+	// Workspace Only this workspace, by id or slug; one the caller does not read is refused
+	Workspace *string `form:"workspace,omitempty" json:"workspace,omitempty"`
+
+	// Status Filter to tasks in any of these statuses
+	Status *[]ListMyTasksV1MeTasksGetParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// TopLevel Only tasks nobody delegated: a subtask shows inside the task that handed it off.
+	TopLevel *bool `form:"top_level,omitempty" json:"top_level,omitempty"`
+
+	// Limit Maximum number of tasks to return
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListMyTasksV1MeTasksGetParamsStatus defines parameters for ListMyTasksV1MeTasksGet.
+type ListMyTasksV1MeTasksGetParamsStatus string
 
 // ListAgentTasksV1AgentsAgentIdTasksGetParams defines parameters for ListAgentTasksV1AgentsAgentIdTasksGet.
 type ListAgentTasksV1AgentsAgentIdTasksGetParams struct {
@@ -1332,6 +1439,12 @@ func (t *ValidationError_Loc_Item) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListMyInboxV1MeInboxGet List My Inbox
+	// (GET /v1/me/inbox)
+	ListMyInboxV1MeInboxGet(w http.ResponseWriter, r *http.Request, params ListMyInboxV1MeInboxGetParams)
+	// ListMyTasksV1MeTasksGet List My Tasks
+	// (GET /v1/me/tasks)
+	ListMyTasksV1MeTasksGet(w http.ResponseWriter, r *http.Request, params ListMyTasksV1MeTasksGetParams)
 	// UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut Upload Task File
 	// (PUT /v1/runner/tasks/{task_id}/files/{file_path})
 	UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut(w http.ResponseWriter, r *http.Request, taskId openapi_types.UUID, filePath string)
@@ -1436,6 +1549,18 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// ListMyInboxV1MeInboxGet List My Inbox
+// (GET /v1/me/inbox)
+func (_ Unimplemented) ListMyInboxV1MeInboxGet(w http.ResponseWriter, r *http.Request, params ListMyInboxV1MeInboxGetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyTasksV1MeTasksGet List My Tasks
+// (GET /v1/me/tasks)
+func (_ Unimplemented) ListMyTasksV1MeTasksGet(w http.ResponseWriter, r *http.Request, params ListMyTasksV1MeTasksGetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut Upload Task File
 // (PUT /v1/runner/tasks/{task_id}/files/{file_path})
@@ -1643,6 +1768,111 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListMyInboxV1MeInboxGet operation middleware
+func (siw *ServerInterfaceWrapper) ListMyInboxV1MeInboxGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyInboxV1MeInboxGetParams
+
+	// ------------- Optional query parameter "workspace" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspace", r.URL.Query(), &params.Workspace, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspace"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyInboxV1MeInboxGet(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyTasksV1MeTasksGet operation middleware
+func (siw *ServerInterfaceWrapper) ListMyTasksV1MeTasksGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyTasksV1MeTasksGetParams
+
+	// ------------- Optional query parameter "workspace" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspace", r.URL.Query(), &params.Workspace, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspace"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "top_level" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "top_level", r.URL.Query(), &params.TopLevel, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "top_level"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "top_level", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyTasksV1MeTasksGet(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut operation middleware
 func (siw *ServerInterfaceWrapper) UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut(w http.ResponseWriter, r *http.Request) {
@@ -3400,6 +3630,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/inbox", wrapper.ListMyInboxV1MeInboxGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/tasks", wrapper.ListMyTasksV1MeTasksGet)
+	})
+	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/runner/tasks/{task_id}/files/{file_path}", wrapper.UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut)
 	})
 	r.Group(func(r chi.Router) {
@@ -3500,6 +3736,78 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 
 	return r
+}
+
+type ListMyInboxV1MeInboxGetRequestObject struct {
+	Params ListMyInboxV1MeInboxGetParams
+}
+
+type ListMyInboxV1MeInboxGetResponseObject interface {
+	VisitListMyInboxV1MeInboxGetResponse(w http.ResponseWriter) error
+}
+
+type ListMyInboxV1MeInboxGet200JSONResponse MyInboxResponse
+
+func (response ListMyInboxV1MeInboxGet200JSONResponse) VisitListMyInboxV1MeInboxGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyInboxV1MeInboxGet422JSONResponse HTTPValidationError
+
+func (response ListMyInboxV1MeInboxGet422JSONResponse) VisitListMyInboxV1MeInboxGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyTasksV1MeTasksGetRequestObject struct {
+	Params ListMyTasksV1MeTasksGetParams
+}
+
+type ListMyTasksV1MeTasksGetResponseObject interface {
+	VisitListMyTasksV1MeTasksGetResponse(w http.ResponseWriter) error
+}
+
+type ListMyTasksV1MeTasksGet200JSONResponse []WorkspaceTask
+
+func (response ListMyTasksV1MeTasksGet200JSONResponse) VisitListMyTasksV1MeTasksGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyTasksV1MeTasksGet422JSONResponse HTTPValidationError
+
+func (response ListMyTasksV1MeTasksGet422JSONResponse) VisitListMyTasksV1MeTasksGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutRequestObject struct {
@@ -4739,6 +5047,12 @@ func (response DecideToolCallApprovalV1ToolCallApprovalsApprovalIdDecidePost422J
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListMyInboxV1MeInboxGet List My Inbox
+	// (GET /v1/me/inbox)
+	ListMyInboxV1MeInboxGet(ctx context.Context, request ListMyInboxV1MeInboxGetRequestObject) (ListMyInboxV1MeInboxGetResponseObject, error)
+	// ListMyTasksV1MeTasksGet List My Tasks
+	// (GET /v1/me/tasks)
+	ListMyTasksV1MeTasksGet(ctx context.Context, request ListMyTasksV1MeTasksGetRequestObject) (ListMyTasksV1MeTasksGetResponseObject, error)
 	// UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut Upload Task File
 	// (PUT /v1/runner/tasks/{task_id}/files/{file_path})
 	UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut(ctx context.Context, request UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutRequestObject) (UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponseObject, error)
@@ -4877,6 +5191,58 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListMyInboxV1MeInboxGet operation middleware
+func (sh *strictHandler) ListMyInboxV1MeInboxGet(w http.ResponseWriter, r *http.Request, params ListMyInboxV1MeInboxGetParams) {
+	var request ListMyInboxV1MeInboxGetRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMyInboxV1MeInboxGet(ctx, request.(ListMyInboxV1MeInboxGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyInboxV1MeInboxGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyInboxV1MeInboxGetResponseObject); ok {
+		if err := validResponse.VisitListMyInboxV1MeInboxGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyTasksV1MeTasksGet operation middleware
+func (sh *strictHandler) ListMyTasksV1MeTasksGet(w http.ResponseWriter, r *http.Request, params ListMyTasksV1MeTasksGetParams) {
+	var request ListMyTasksV1MeTasksGetRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMyTasksV1MeTasksGet(ctx, request.(ListMyTasksV1MeTasksGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyTasksV1MeTasksGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyTasksV1MeTasksGetResponseObject); ok {
+		if err := validResponse.VisitListMyTasksV1MeTasksGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut operation middleware

@@ -75,7 +75,13 @@
     "csvRows": "{count, plural, one {# row} other {# rows}}",
     "csvTruncated": "Showing the first {count} rows",
     "noPreview": "Preview is not available for this file type.",
+    "slidesTextOnly": "{count, plural, one {# slide} other {# slides}} · text only; download the file to see the layout",
+    "slide": "Slide {number}",
+    "slideNoText": "No text on this slide",
+    "archiveEntries": "{count, plural, one {# file in the archive} other {# files in the archive}}",
+    "folderFiles": "{count, plural, one {# file} other {# files}}",
     "readFileFailed": "Couldn't read the file contents",
+    "history": "History",
     "historyLoading": "Loading history…",
     "historyEmpty": "No history recorded yet",
     "changeBy": "{action} by {actor}",
@@ -246,7 +252,9 @@
     "settings": "Settings",
     "logout": "Logout",
     "workspaceSettings": "Workspace settings",
-    "audit": "Audit"
+    "audit": "Audit",
+    "allWorkspaces": "All workspaces",
+    "workspaces": "Workspaces"
   },
   "MembersPage": {
     "title": "Members",
@@ -1322,14 +1330,16 @@
       "toolsGranted": "{granted} tools",
       "toolsTotal": "{total} tools",
       "version": "Version",
-      "updated": "Updated"
+      "updated": "Updated",
+      "inFolder": "folder {name}",
+      "folderCount": "{count, plural, one {# folder} other {# folders}}"
     },
     "state": {
       "verifying": "Verifying",
       "working": "Working",
       "failing": "Failing",
       "broken": "Broken",
-      "ready": "Ready",
+      "ready": "Never called",
       "unconfigured": "Not set up",
       "neverCalled": "never called"
     },
@@ -3956,7 +3966,6 @@
     "iframeTitle": "MCP App",
     "closePanel": "Close panel",
     "openAppError": "Could not open this app.",
-    "readOnlyNotice": "Read-only: the app can only call tools that change nothing.",
     "folderAppEmptyTitle": "No app to open",
     "folderAppEmptyDescription": "This connection has no interactive app, or it has not been verified yet."
   },
@@ -4190,13 +4199,9 @@
     "skillsCount": "{count, plural, one {# skill} other {# skills}}",
     "mcpCount": "{count, plural, one {# connection} other {# connections}}",
     "columns": {
-      "project": "Project",
-      "agents": "Agents",
-      "skills": "Skills",
-      "mcp": "MCP",
-      "instructions": "Instructions"
+      "project": "Folder",
+      "activity": "Last change"
     },
-    "hasInstructions": "Yes",
     "noMatchTitle": "No matching projects",
     "noMatchDescription": "No projects match “{query}”",
     "clearSearch": "Clear search",
@@ -4222,7 +4227,10 @@
     "create": {
       "title": "New project",
       "submit": "Create project"
-    }
+    },
+    "collapse": "Collapse {name}",
+    "expand": "Expand {name}",
+    "subfolders": "{count, plural, one {# subfolder} other {# subfolders}}"
   },
   "ProjectAccess": {
     "addPeople": "Add people",
@@ -4665,7 +4673,13 @@
     "availableConnections": "Active MCP connections",
     "noConnections": "No connections in this project yet.",
     "noAvailableConnections": "No MCP connections yet. Create one under Connections first.",
-    "readOnly": "Read-only"
+    "readOnly": "Read-only",
+    "keyDocs": "Start here",
+    "recentChanges": "What's new",
+    "setup": "Folder setup",
+    "setupAgents": "{count, plural, =0 {no agents} one {# agent} other {# agents}}",
+    "setupSkills": "{count, plural, =0 {no skills} one {# skill} other {# skills}}",
+    "setupConnections": "{count, plural, =0 {no connections} one {# connection} other {# connections}}"
   },
   "Approvals": {
     "cardLabel": "Pending approval",
@@ -5003,5 +5017,20 @@
         "done": "Open channel"
       }
     }
+  },
+  "AllWorkspacesPage": {
+    "title": "All workspaces",
+    "inbox": "Inbox",
+    "tasks": "Tasks",
+    "loadFailed": "Couldn't load your workspaces",
+    "untitledTask": "Untitled task",
+    "wantsTool": "wants to run {tool}",
+    "tasksEmpty": "No tasks yet",
+    "tasksEmptyDescription": "None of your workspaces has run a task.",
+    "needsYou": "Needs you",
+    "running": "Running",
+    "finished": "Finished",
+    "openWorkspace": "Open workspace",
+    "workspaceEmptyDescription": "This workspace has not run a task."
   }
 }

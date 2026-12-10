@@ -2,15 +2,15 @@
 
 import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
 import { ChevronRight, Clock, ExternalLink, Wallet, X } from "lucide-react";
+import { AgentAvatar } from "@/components/AgentAvatar";
+import type { ApprovalDecisionResult } from "@/components/Approvals/ApprovalDecisionCard";
+import { TaskConversation } from "@/components/Chat/TaskConversation";
 import {
   fmtCost,
   formatRelative,
   isPending,
   type InboxTask,
-} from "@/app/w/[workspace]/(main)/inbox/components/inboxShared";
-import { AgentAvatar } from "@/components/AgentAvatar";
-import type { ApprovalDecisionResult } from "@/components/Approvals/ApprovalDecisionCard";
-import { TaskConversation } from "@/components/Chat/TaskConversation";
+} from "@/components/Inbox/inboxShared";
 import { TaskStatus } from "@/components/TaskStatus";
 import { Button } from "@/components/ui/button";
 import { StatusIndicator } from "@/components/ui/status-indicator";

@@ -1,6 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import {
+  createContext,
+  createElement,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import {
   prefixWorkspaceHref,
@@ -9,16 +15,39 @@ import {
   workspaceSlugFromPath,
 } from "@/lib/workspace-routes";
 
+const WorkspaceScopeContext = createContext<string | null>(null);
+
 /**
- * The slug of the `/w/{slug}` page this renders on, or null off one. Read from
- * the route params, and from the path when there are none: a `/w/{slug}/...`
- * URL that matches no page renders the not-found page with the workspace
- * sidebar but without params, and its links must still stay in the workspace.
+ * Renders children as if on a page of workspace `slug`: their links, router
+ * calls and API calls land there. For a page listing several workspaces' items
+ * (the all-workspaces inbox), around each item and its open pane.
+ */
+export function WorkspaceScope({
+  slug,
+  children,
+}: {
+  slug: string;
+  children: ReactNode;
+}) {
+  return createElement(
+    WorkspaceScopeContext.Provider,
+    { value: slug },
+    children
+  );
+}
+
+/**
+ * The slug of the workspace this renders in: a WorkspaceScope around it, else
+ * the `/w/{slug}` page it is on, else null. Read from the route params, and
+ * from the path when there are none: a `/w/{slug}/...` URL that matches no
+ * page renders the not-found page with the workspace sidebar but without
+ * params, and its links must still stay in the workspace.
  */
 export function useWorkspaceSlug(): string | null {
+  const scoped = useContext(WorkspaceScopeContext);
   const params = useParams<{ workspace?: string }>();
   const pathname = usePathname();
-  return params?.workspace ?? workspaceSlugFromPath(pathname ?? "");
+  return scoped ?? params?.workspace ?? workspaceSlugFromPath(pathname ?? "");
 }
 
 /** Build a link to `path` inside the current workspace. */

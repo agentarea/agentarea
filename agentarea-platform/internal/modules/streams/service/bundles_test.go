@@ -196,3 +196,16 @@ func TestBundleScheduleRunsASavedTaskAndSwitchesToAPrompt(t *testing.T) {
 		t.Fatalf("trigger after = %+v, %v", tr, err)
 	}
 }
+
+func TestBundleFindsThePlatformStreamOfAWorkspaceWithNoTasksYet(t *testing.T) {
+	f := newSources(t, 100)
+	b := service.BundleStreams{S: f.svc}
+	first, ok, err := b.StreamNamed(f.ctx, domain.PlatformStreamName)
+	if err != nil || !ok || first == "" {
+		t.Fatalf("platform stream = %q %v %v", first, ok, err)
+	}
+	again, ok, err := b.StreamNamed(f.ctx, domain.PlatformStreamName)
+	if err != nil || !ok || again != first {
+		t.Fatalf("second lookup = %q %v %v, want %q", again, ok, err, first)
+	}
+}

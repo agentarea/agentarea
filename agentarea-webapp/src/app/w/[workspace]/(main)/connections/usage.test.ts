@@ -45,6 +45,7 @@ describe("buildConnectionUsage", () => {
     expect(usage["11111111-1111-1111-1111-111111111111"]).toEqual({
       agents: 2,
       grantedTools: 2,
+      folders: [],
     });
   });
 
@@ -86,6 +87,7 @@ describe("buildConnectionUsage", () => {
     expect(usage["11111111-1111-1111-1111-111111111111"]).toEqual({
       agents: 1,
       grantedTools: null,
+      folders: [],
     });
   });
 
@@ -98,6 +100,7 @@ describe("buildConnectionUsage", () => {
     expect(usage["22222222-2222-2222-2222-222222222222"]).toEqual({
       agents: 0,
       grantedTools: 0,
+      folders: [],
     });
   });
 
@@ -142,5 +145,18 @@ describe("readLastDispatch", () => {
     expect(
       readLastDispatch({ status: "failed", at: null, error: { message: "boom" } })
     ).toEqual({ status: "failed", at: null, error: "boom" });
+  });
+});
+
+describe("connection folders", () => {
+  it("names the folders a connection is linked into", () => {
+    const usage = buildConnectionUsage([], connections, [
+      { name: "CTRM-BA", mcp_instances: [{ id: connections[0].id }] },
+      { name: "Sales", mcp_instances: [{ id: connections[0].id }] },
+      { name: "Empty", mcp_instances: [] },
+    ]);
+
+    expect(usage[connections[0].id].folders).toEqual(["CTRM-BA", "Sales"]);
+    expect(usage[connections[1].id].folders).toEqual([]);
   });
 });

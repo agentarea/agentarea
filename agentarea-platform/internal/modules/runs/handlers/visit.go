@@ -84,6 +84,12 @@ func (x response) VisitListApprovalDecisionsV1InboxDecisionsGetResponse(w http.R
 	return x.visit(w)
 }
 func (x response) VisitGetAllTasksV1TasksGetResponse(w http.ResponseWriter) error { return x.visit(w) }
+func (x response) VisitListMyInboxV1MeInboxGetResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
+func (x response) VisitListMyTasksV1MeTasksGetResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
 func (x response) VisitGetTaskByIdV1TasksTaskIdGetResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }

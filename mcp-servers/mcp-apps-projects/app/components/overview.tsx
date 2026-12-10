@@ -4,7 +4,7 @@ import { Stat, StatGroup } from "@kit/components/stat";
 import { AlertTriangle, CalendarClock, CalendarDays, Flag, Inbox, MessagesSquare, ListChecks, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { dayDate, shortDate, useBoard, type Collection } from "@/lib/board";
-import { Card, ItemLink, People, RagDot } from "./bits";
+import { Card, ItemLink, People } from "./bits";
 import { Gantt, meetingState } from "./gantt";
 
 export function Overview() {
@@ -12,6 +12,17 @@ export function Overview() {
   const m = health.metrics;
   return (
     <div className="flex flex-col gap-5">
+      <Section title={t.gantt.title} meta={`${t.today}: ${dayDate(health.today, locale)}`}>
+        <Gantt
+          phases={project.phases}
+          tasks={project.tasks}
+          meetings={project.meetings}
+          deliverables={project.deliverables}
+          inputs={project.inputs}
+          compact
+        />
+      </Section>
+
       <StatGroup label="KPI" className="lg:grid-cols-6">
         <Stat
           icon={<MessagesSquare />}
@@ -24,7 +35,6 @@ export function Overview() {
           label={t.kpi.inputs}
           value={`${m.inputs.received} / ${m.inputs.total}`}
           note={`${m.inputs.partial} ${t.kpi.partial}`}
-          tone={m.inputs.overdue > m.inputs.total * 0.3 ? "danger" : undefined}
         />
         <Stat
           icon={<AlertTriangle />}
@@ -46,29 +56,6 @@ export function Overview() {
           note={m.nextMilestone ? `${m.nextMilestone.name} · ${t.inDays(m.nextMilestone.inDays)}` : undefined}
         />
       </StatGroup>
-
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        {health.streams.map((s) => (
-          <Card key={s.key} className="flex items-start gap-3 px-3 py-2.5">
-            <RagDot rag={s.rag} className="mt-1" />
-            <div className="min-w-0">
-              <div className="text-[13px] font-medium">{t.streams[s.key]}</div>
-              <div className="text-muted-foreground text-xs">{t.streamWhy[s.key](s.counts)}</div>
-            </div>
-          </Card>
-        ))}
-      </div>
-
-      <Section title={t.gantt.title} meta={`${t.today}: ${dayDate(health.today, locale)}`}>
-        <Gantt
-          phases={project.phases}
-          tasks={project.tasks}
-          meetings={project.meetings}
-          deliverables={project.deliverables}
-          inputs={project.inputs}
-          compact
-        />
-      </Section>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Attention />

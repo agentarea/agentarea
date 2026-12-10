@@ -53,6 +53,9 @@ type Apps = connectionsapi.Apps
 // Files is the workspace file store (sandbox module).
 type Files = sandboxapi.Files
 
+// FileActivity tells when files last changed (sandbox module).
+type FileActivity = sandboxapi.FileActivity
+
 // Deps are the service's ports.
 type Deps struct {
 	DB          db.Database
@@ -68,6 +71,8 @@ type Deps struct {
 	// Files is nil until sandbox implements it; the file routes are not
 	// mounted without it.
 	Files Files
+	// Activity dates a folder's last file change; nil leaves it undated.
+	Activity FileActivity
 	// APIURL is AGENTAREA_API_URL, the base of file download URLs.
 	APIURL string
 	// Now is the wall clock project timestamps are written in; nil is time.Now.

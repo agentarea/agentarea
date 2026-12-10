@@ -1,16 +1,14 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useNow, useTranslations } from "next-intl";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { formatDistanceToNow } from "date-fns";
 import { Activity, CircleAlert, CircleDashed, Server } from "lucide-react";
 import CatalogSuggestions from "@/components/CatalogSuggestions";
 import EmptyState from "@/components/EmptyState";
 import ConnectionsScene from "@/components/illustrations/ConnectionsScene";
 import Table from "@/components/Table/Table";
-import { Badge } from "@/components/ui/badge";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { CollapsibleGroup } from "@/components/ui/group-header";
 import { StatusIndicator } from "@/components/ui/status-indicator";
@@ -34,7 +32,7 @@ import {
 } from "../state";
 import { MCPInstance, MCPServer, OpenAPIConnection } from "../types";
 import type { ConnectionUsage } from "../usage";
-import { getMCPInstanceToolCount, TRANSPORT_LABEL } from "../utils";
+import { getMCPInstanceToolCount } from "../utils";
 import { PersonalBadge } from "./ConnectionSharing";
 import {
   MCPInstanceCard,
@@ -103,6 +101,8 @@ export function MyMCPsSection({
   hasNoData = false,
 }: MyMCPsSectionProps) {
   const t = useTranslations("MCPServersPage");
+  const format = useFormatter();
+  const now = useNow({ updateInterval: 60_000 });
   const router = useWorkspaceRouter();
   const searchParams = useSearchParams();
 
@@ -157,12 +157,15 @@ export function MyMCPsSection({
     [rows, filter, groupBy]
   );
 
-  // Subtitle under the connection name — transport for MCP, host for OpenAPI.
+  // Under the name, where a remote connection points; a server the platform
+  // runs itself has nothing worth a line.
   const rowSubtitle = (item: TableRow): string => {
     if (item._type === "openapi" && item._connection) {
-      return hostOf(item._connection.base_url) || "OpenAPI";
+      return hostOf(item._connection.base_url);
     }
-    return item._instance ? TRANSPORT_LABEL[item._instance.transport] : "";
+    return item._instance?.transport === "url"
+      ? hostOf(item._serverSpec?.remote_url ?? "")
+      : "";
   };
 
   // Define table columns for instances
@@ -208,82 +211,61 @@ export function MyMCPsSection({
             )}
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1.5">
-                <div className="truncate text-[13px] font-medium text-foreground">
+                <div
+                  className="truncate text-[13px] font-medium text-foreground"
+                  title={cleanDescription(item.description) || undefined}
+                >
                   {value}
                 </div>
                 {(item._instance ?? item._connection)?.personal && (
                   <PersonalBadge />
                 )}
               </div>
-              <div className="truncate text-[11px] text-muted-foreground">
-                {rowSubtitle(item)}
-              </div>
+              {rowSubtitle(item) && (
+                <div className="truncate text-[11px] text-muted-foreground">
+                  {rowSubtitle(item)}
+                </div>
+              )}
             </div>
           </div>
         );
       },
     },
     {
-      accessor: "description",
-      header: t("table.description"),
-      render: (value: string) => (
-        <span className="line-clamp-1 text-[12.5px] text-muted-foreground">
-          {cleanDescription(value) || "—"}
-        </span>
-      ),
-    },
-    {
       accessor: "usedBy",
       header: t("table.usedBy"),
-      headerClassName: "w-[170px]",
-      // Who actually holds this connection, and how much of it. A bare tool
-      // count says nothing: 400 available with 12 granted is a healthy
-      // connection, 400 available with all granted is a blast radius.
       render: (_: unknown, item: TableRow) => {
-        const total =
-          item._type === "openapi" && item._connection
-            ? item._connection.available_tools.length
-            : getMCPInstanceToolCount(item._instance || item);
-        const connectionUsage =
-          item._type === "mcp" ? usage[item.id] : undefined;
-
+        const connectionUsage = item._usage;
         if (!connectionUsage) {
-          return (
-            <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
-              {total > 0 ? t("table.toolsTotal", { total }) : "—"}
-            </span>
-          );
+          return <span className="text-[12px] text-muted-foreground">—</span>;
         }
-
-        const granted =
-          connectionUsage.grantedTools === null
-            ? t("table.allTools")
-            : `${connectionUsage.grantedTools} / ${total}`;
-
+        const { agents, folders } = connectionUsage;
+        const parts = [
+          agents > 0 ? t("table.agentCount", { count: agents }) : null,
+          folders.length === 1
+            ? t("table.inFolder", { name: folders[0] })
+            : folders.length > 1
+              ? t("table.folderCount", { count: folders.length })
+              : null,
+        ].filter(Boolean);
         return (
-          <div className="flex flex-col gap-0.5">
-            <span
-              className={
-                connectionUsage.agents === 0
-                  ? "text-[12px] text-muted-foreground"
-                  : "text-[12px] text-foreground/80"
-              }
-            >
-              {connectionUsage.agents === 0
-                ? t("table.unused")
-                : t("table.agentCount", { count: connectionUsage.agents })}
-            </span>
-            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-              {t("table.toolsGranted", { granted })}
-            </span>
-          </div>
+          <span
+            className={
+              parts.length
+                ? "line-clamp-1 text-[12.5px] text-foreground/80"
+                : "text-[12.5px] text-muted-foreground"
+            }
+            title={folders.length > 1 ? folders.join(", ") : undefined}
+          >
+            {parts.length ? parts.join(" · ") : t("table.unused")}
+          </span>
         );
       },
     },
     {
       accessor: "state",
       header: t("table.state"),
-      headerClassName: "w-[160px]",
+      headerClassName: "w-[240px]",
       // One verdict from the two facts we record: the setup-time verification
       // probe and the outcome of the last real tool call. Never liveness —
       // workloads start on demand and are reaped when idle, so "connected" is
@@ -308,17 +290,13 @@ export function MyMCPsSection({
               : null;
         if (!connectionState) return null;
 
-        // The timestamp means different things per verdict — call time for
-        // working/failing, probe time for broken — so a state that has never
-        // been called says so instead of dating its setup.
+        const when = connectionState.at
+          ? format.relativeTime(new Date(connectionState.at), now)
+          : null;
         const secondary =
           connectionState.key === "ready"
-            ? t("state.neverCalled")
-            : connectionState.at
-              ? formatDistanceToNow(new Date(connectionState.at), {
-                  addSuffix: true,
-                })
-              : null;
+            ? null
+            : [connectionState.error, when].filter(Boolean).join(" · ");
 
         return (
           <div className="flex flex-col gap-0.5">
@@ -326,7 +304,10 @@ export function MyMCPsSection({
               {t(`state.${connectionState.key}`)}
             </StatusIndicator>
             {secondary && (
-              <span className="pl-3.5 text-[11px] text-muted-foreground">
+              <span
+                className="line-clamp-1 pl-3.5 text-[11px] text-muted-foreground"
+                title={connectionState.error ?? undefined}
+              >
                 {secondary}
               </span>
             )}
@@ -377,37 +358,7 @@ export function MyMCPsSection({
     );
   }
 
-  const unifiedColumns = [
-    {
-      accessor: "type",
-      header: t("filters.type"),
-      headerClassName: "w-[130px]",
-      render: (value: string) => (
-        <Badge
-          variant="outline"
-          className={
-            value === "OpenAPI"
-              ? "gap-1.5 border-border text-foreground"
-              : "gap-1.5"
-          }
-        >
-          {value === "OpenAPI" ? (
-            <OpenAPIConnectionMark className="h-3.5 w-3.5 rounded-sm text-[6px]" />
-          ) : (
-            MCP_MARK
-          )}
-          {value}
-        </Badge>
-      ),
-    },
-    ...instanceColumns,
-  ];
-
-  // Grouped by type, the heading already names the protocol of every row.
-  const columns =
-    groupBy === "type" && showSectionHeadings
-      ? instanceColumns
-      : unifiedColumns;
+  const columns = instanceColumns;
 
   const openRow = (row: TableRow) => {
     router.push(

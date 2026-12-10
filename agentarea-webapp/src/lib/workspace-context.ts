@@ -48,7 +48,9 @@ async function fetchWorkspaces(): Promise<Workspace[]> {
 function transportFailure(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   const cause = error.cause instanceof Error ? error.cause.message : "";
-  return cause && cause !== error.message ? `${error.message}: ${cause}` : error.message;
+  return cause && cause !== error.message
+    ? `${error.message}: ${cause}`
+    : error.message;
 }
 
 /** The caller's workspaces; throws when the API cannot list them. */

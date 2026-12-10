@@ -14,3 +14,9 @@ WHERE workspace_id = @workspace_id AND path = @source;
 
 -- name: LockArtifactPath :exec
 SELECT pg_advisory_xact_lock(hashtext(@workspace_id::text), hashtext(@path::text));
+
+-- name: LatestArtifactChanges :many
+SELECT p.prefix::text AS prefix, max(e.created_at)::timestamp AS changed_at
+FROM unnest(@prefixes::text[]) AS p(prefix)
+JOIN artifact_events e ON e.workspace_id = @workspace_id AND starts_with(e.path, p.prefix)
+GROUP BY p.prefix;

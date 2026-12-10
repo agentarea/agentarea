@@ -528,6 +528,14 @@
   "router_file": "inbox"
  },
  {
+  "operation_id": "list_my_inbox_v1_me_inbox_get",
+  "router_file": "inbox"
+ },
+ {
+  "operation_id": "list_my_tasks_v1_me_tasks_get",
+  "router_file": "inbox"
+ },
+ {
   "operation_id": "list_approval_decisions_v1_inbox_decisions_get",
   "router_file": "inbox"
  },
