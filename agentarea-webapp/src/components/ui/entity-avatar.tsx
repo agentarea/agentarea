@@ -58,10 +58,10 @@ export type EntityAvatarProps = IdentityProps | SoftProps;
  * The square tile every generated avatar is drawn on. Renders, in priority
  * order: an image, an icon, or text initials.
  *
- * Identity avatars get their depth from simulated light rather than from
- * saturation — the gradient, lit edge, hairline and shadow all live in
- * `globals.css` under `.avatar-graphite` / `.avatar-pigment`, so this component
- * only decides size, shape and what goes in the middle.
+ * The look of each identity variant lives in `globals.css` under
+ * `.avatar-graphite` (lit, with a hairline and shadow) and `.avatar-pigment`
+ * (a flat fill), so this component only decides size, shape and what goes in
+ * the middle.
  */
 export function EntityAvatar(props: EntityAvatarProps) {
   const {
@@ -125,13 +125,22 @@ export function EntityAvatar(props: EntityAvatarProps) {
       ) : text ? (
         <span
           className="relative z-[2] font-semibold uppercase leading-none tracking-[-0.02em]"
-          style={{ fontSize: Math.round(size * 0.38) }}
+          style={{ fontSize: Math.round(size * textScale(variant, text)) }}
         >
           {text}
         </span>
       ) : null}
     </span>
   );
+}
+
+/**
+ * How much of the tile the initials fill. A filled tile (`pigment`) has no
+ * frame around them, so they can run larger: one letter fills more than two.
+ */
+function textScale(variant: string | null, text: string): number {
+  if (variant !== "pigment") return 0.38;
+  return text.length > 1 ? 0.46 : 0.56;
 }
 
 /** First letters of the first and last words of a name, e.g. "Julia Astapenko" → "JA". */

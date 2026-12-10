@@ -530,33 +530,15 @@
     color: oklch(0.79 0.125 var(--avatar-hue, 252));
   }
 
+  /* Flat: no gradient, lit edge or shadow. At sidebar sizes those read as a
+     glossy sticker, and the hue alone already tells one tile from the next. */
   .avatar-pigment {
-    background-color: oklch(0.6 0.148 var(--avatar-hue, 252));
-    background-image: linear-gradient(
-      180deg,
-      oklch(0.645 0.145 var(--avatar-hue, 252)) 0%,
-      oklch(0.555 0.15 var(--avatar-hue, 252)) 100%
-    );
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.3),
-      inset 0 0 0 0.5px oklch(0.4 0.12 var(--avatar-hue, 252) / 0.55),
-      0 1px 2px rgba(9, 9, 11, 0.16),
-      0 4px 10px -4px oklch(0.52 0.14 var(--avatar-hue, 252) / 0.5);
+    background-color: oklch(0.58 0.12 var(--avatar-hue, 252));
     color: #ffffff;
   }
 
   .dark .avatar-pigment {
-    background-color: oklch(0.615 0.143 var(--avatar-hue, 252));
-    background-image: linear-gradient(
-      180deg,
-      oklch(0.66 0.14 var(--avatar-hue, 252)) 0%,
-      oklch(0.575 0.145 var(--avatar-hue, 252)) 100%
-    );
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      inset 0 0 0 0.5px oklch(0.38 0.1 var(--avatar-hue, 252) / 0.7),
-      0 1px 2px rgba(0, 0, 0, 0.4),
-      0 4px 12px -4px oklch(0.55 0.14 var(--avatar-hue, 252) / 0.45);
+    background-color: oklch(0.56 0.115 var(--avatar-hue, 252));
   }
 
   /* Plate for a real brand logo (LLM providers, MCP channels). Deliberately
@@ -759,7 +741,8 @@
 /* The Ory theme resets its root to the system font; the auth cards use the
    app's Inter like every other screen. */
 .ory-elements {
-  --default-font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --default-font-family:
+    var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -802,7 +785,9 @@
 
 /* Typography & General sizing (15px normal) */
 .ory-elements
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([data-input-otp]),
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not(
+    [data-input-otp]
+  ),
 .ory-elements select,
 .ory-elements textarea,
 .ory-elements button,
@@ -815,7 +800,9 @@
 
 /* Input fields */
 .ory-elements
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([data-input-otp]),
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not(
+    [data-input-otp]
+  ),
 .ory-elements select,
 .ory-elements textarea,
 .ory-elements button,
@@ -923,7 +910,9 @@
 
 /* Inputs Focus & Hover States */
 .ory-elements
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([data-input-otp]):focus,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not(
+    [data-input-otp]
+  ):focus,
 .ory-elements select:focus,
 .ory-elements textarea:focus {
   border-color: #2252b3 !important;
@@ -931,7 +920,9 @@
 }
 
 .ory-elements
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([data-input-otp]):hover,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not(
+    [data-input-otp]
+  ):hover,
 .ory-elements select:hover,
 .ory-elements textarea:hover {
   background-color: hsl(var(--background)) !important;

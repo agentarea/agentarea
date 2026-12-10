@@ -87,7 +87,7 @@ export function AllWorkspacesSidebarContent({
                     className={navItemClassName}
                   >
                     <Link href={href}>
-                      <WorkspaceIcon workspace={workspace} size={16} />
+                      <WorkspaceIcon workspace={workspace} size={20} />
                       <span className="truncate">{workspace.name}</span>
                     </Link>
                   </SidebarMenuButton>
