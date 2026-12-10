@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslations } from "next-intl";
-import { Archive, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import type { ApprovalDecisionResult } from "@/components/Approvals/ApprovalDecisionCard";
 import ContentBlock from "@/components/ContentBlock/ContentBlock";
@@ -19,6 +19,7 @@ import { InboxBatchDecisionDialog } from "@/components/Inbox/InboxBatchDecisionD
 import { InboxClientPanel } from "@/components/Inbox/InboxClientPanel";
 import { InboxDecisionList } from "@/components/Inbox/InboxDecisionList";
 import { InboxDetailEmpty } from "@/components/Inbox/InboxDetailEmpty";
+import { InboxDoneButton } from "@/components/Inbox/InboxDoneButton";
 import { InboxEmptyState } from "@/components/Inbox/InboxEmptyState";
 import { InboxSelectionBar } from "@/components/Inbox/InboxSelectionBar";
 import {
@@ -417,9 +418,9 @@ export function InboxClient({
           <span className="text-xs text-muted-foreground">
             {t("dismissAllConfirm", { count: blockedTasks.length })}
           </span>
-          <Button size="xs" onClick={() => void dismissMany(blockedTasks)}>
+          <InboxDoneButton onClick={() => void dismissMany(blockedTasks)}>
             {t("dismissAllYes")}
-          </Button>
+          </InboxDoneButton>
           <Button
             size="xs"
             variant="ghost"
@@ -429,16 +430,9 @@ export function InboxClient({
           </Button>
         </div>
       ) : (
-        <Button
-          size="xs"
-          variant="outline"
-          className="shrink-0"
-          title={t("dismissHint")}
-          onClick={() => setConfirmDismissAll(true)}
-        >
-          <Archive />
+        <InboxDoneButton onClick={() => setConfirmDismissAll(true)}>
           {t("dismissAll", { count: blockedTasks.length })}
-        </Button>
+        </InboxDoneButton>
       )
     ) : null;
 

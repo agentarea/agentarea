@@ -2,8 +2,9 @@
 
 import type { MouseEventHandler } from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
-import { Archive, Check, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import { InboxDoneButton } from "@/components/Inbox/InboxDoneButton";
 import {
   formatRelative,
   inboxBucket,
@@ -131,17 +132,7 @@ export function InboxTaskList({
                   />
                 </>
               ) : blocked ? (
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  className="motion-reduce:transition-none max-[767px]:h-11"
-                  onClick={() => onDismiss(task)}
-                  title={t("dismissHint")}
-                >
-                  <Archive />
-                  {t("dismiss")}
-                </Button>
+                <InboxDoneButton onClick={() => onDismiss(task)} />
               ) : null
             }
           >
