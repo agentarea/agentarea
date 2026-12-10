@@ -81,6 +81,7 @@ import {
   discoverModels,
   discoverModelsPreview,
   discoverOpenAPITools,
+  dismissTask,
   downloadProjectFile,
   downloadWorkspaceFile,
   getAgent,
@@ -504,6 +505,31 @@ export async function updateAllSkillsAction() {
 
 export async function deleteSkillAction(skillId: string) {
   return await deleteSkill(skillId);
+}
+
+/**
+ * Take blocked tasks off the inbox, each in its own workspace when it names
+ * one. One action for many: the browser runs server actions one at a time.
+ * Returns the ids that failed, each with why.
+ */
+export async function dismissTasksAction(
+  tasks: { agentId: string; taskId: string; workspace?: string }[]
+): Promise<{ taskId: string; error: string }[]> {
+  const outcomes = await Promise.allSettled(
+    tasks.map((task) => dismissTask(task.agentId, task.taskId, task.workspace))
+  );
+  const failed: { taskId: string; error: string }[] = [];
+  outcomes.forEach((outcome, index) => {
+    const { taskId } = tasks[index];
+    if (outcome.status === "rejected") {
+      console.error("Failed to dismiss task", taskId, outcome.reason);
+      failed.push({ taskId, error: formatApiError(outcome.reason) });
+    } else if (outcome.value.error) {
+      console.error("Failed to dismiss task", taskId, outcome.value.error);
+      failed.push({ taskId, error: formatApiError(outcome.value.error) });
+    }
+  });
+  return failed;
 }
 
 /** `workspace` names the task's workspace for a page that lists several. */

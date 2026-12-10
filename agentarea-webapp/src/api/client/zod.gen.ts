@@ -6239,6 +6239,12 @@ export const zSubmitTaskInputV1AgentsAgentIdTasksTaskIdInputPostPath = z.object(
   }
 );
 
+export const zDismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostPath =
+  z.object({
+    agent_id: z.uuid(),
+    task_id: z.uuid(),
+  });
+
 export const zPauseAgentTaskV1AgentsAgentIdTasksTaskIdPausePostPath = z.object({
   agent_id: z.uuid(),
   task_id: z.uuid(),

@@ -3948,7 +3948,15 @@
       "resolved": "Resolved",
       "by": "by {name}",
       "comment": "“{comment}”"
-    }
+    },
+    "dismiss": "Done",
+    "dismissAll": "Mark all {count} done",
+    "dismissAllConfirm": "Mark {count} done?",
+    "dismissAllYes": "Yes",
+    "dismissAllNo": "No",
+    "dismissHint": "Takes it off the inbox; the task stays blocked and comes back if it blocks again",
+    "dismissFailed": "Couldn’t mark “{task}” done",
+    "dismissManyFailed": "Couldn’t mark {failed} of {total} done"
   },
   "AppsPage": {
     "title": "Apps",

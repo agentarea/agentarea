@@ -2,10 +2,11 @@
 
 import type { MouseEventHandler } from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
-import { Check, X } from "lucide-react";
+import { Archive, Check, X } from "lucide-react";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import {
   formatRelative,
+  inboxBucket,
   inboxRowPreview,
   isPending,
   type InboxTask,
@@ -25,6 +26,7 @@ interface InboxTaskListProps {
   onSelect: (id: string) => void;
   onToggleCheck: (id: string) => void;
   onResolve: (task: InboxTask, approved: boolean) => void;
+  onDismiss: (task: InboxTask) => void;
 }
 
 export function InboxTaskList({
@@ -36,6 +38,7 @@ export function InboxTaskList({
   onSelect,
   onToggleCheck,
   onResolve,
+  onDismiss,
 }: InboxTaskListProps) {
   const t = useTranslations("InboxPage");
   const format = useFormatter();
@@ -47,6 +50,7 @@ export function InboxTaskList({
         const id = String(task.id);
         const status = effectiveStatus(task);
         const pending = isPending(status);
+        const blocked = inboxBucket(status) === "blocked";
         const isSelected = id === selectedId;
         const isChecked = checked.has(id);
         const agentName = task.agent_name || t("row.unknownAgent");
@@ -77,7 +81,7 @@ export function InboxTaskList({
               />
             }
             leadingAction={
-              pending ? (
+              pending || blocked ? (
                 <button
                   type="button"
                   onClick={() => onToggleCheck(id)}
@@ -126,6 +130,18 @@ export function InboxTaskList({
                     onClick={() => onResolve(task, false)}
                   />
                 </>
+              ) : blocked ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  className="motion-reduce:transition-none max-[767px]:h-11"
+                  onClick={() => onDismiss(task)}
+                  title={t("dismissHint")}
+                >
+                  <Archive />
+                  {t("dismiss")}
+                </Button>
               ) : null
             }
           >

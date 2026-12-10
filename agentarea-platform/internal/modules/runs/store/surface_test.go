@@ -127,6 +127,66 @@ func TestSurfaceInboxListsWhatWaitsOnAPerson(t *testing.T) {
 	}
 }
 
+func TestSurfaceDismissTakesABlockedTaskOffTheInboxUntilItBlocksAgain(t *testing.T) {
+	ctx := context.Background()
+	pool := openPool(t)
+	s := workspace(t, pool)
+	q := New(s.Q())
+	agent := uuid.New()
+	blocked := makeSurfaceTask(t, s, agent, "b", "blocked")
+	waiting := makeSurfaceTask(t, s, agent, "w", "waiting_for_input")
+	ended := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	if _, err := s.Q().Exec(ctx, `UPDATE tasks SET completed_at = $1 WHERE id = $2`, ended, blocked); err != nil {
+		t.Fatal(err)
+	}
+	inbox := func() map[uuid.UUID]bool {
+		t.Helper()
+		statuses := runsapi.InboxStatuses()
+		rows, err := q.SurfaceInboxPage(ctx, SurfaceInboxPageParams{WorkspaceID: s.Workspace().ID(), Statuses: statuses, MaxRows: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := q.SurfaceInboxCount(ctx, SurfaceInboxCountParams{WorkspaceID: s.Workspace().ID(), Statuses: statuses})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[uuid.UUID]bool{}
+		for _, r := range rows {
+			got[r.ID] = true
+		}
+		if int64(len(got)) != n {
+			t.Fatalf("page %d, count %d", len(got), n)
+		}
+		return got
+	}
+	dismiss := func(id uuid.UUID) int64 {
+		t.Helper()
+		n, err := q.SurfaceDismissBlocked(ctx, SurfaceDismissBlockedParams{
+			Now: Timestamp(ended.Add(time.Hour)), UserID: pgtype.Text{String: "user-1", Valid: true}, ID: id, WorkspaceID: s.Workspace().ID(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	if n := dismiss(waiting); n != 0 {
+		t.Fatalf("a task that is not blocked was dismissed: %d", n)
+	}
+	if n := dismiss(blocked); n != 1 {
+		t.Fatalf("dismissed %d", n)
+	}
+	if got := inbox(); got[blocked] || !got[waiting] {
+		t.Fatalf("after dismiss: %v", got)
+	}
+	if _, err := s.Q().Exec(ctx, `UPDATE tasks SET completed_at = $1 WHERE id = $2`, ended.Add(2*time.Hour), blocked); err != nil {
+		t.Fatal(err)
+	}
+	if got := inbox(); !got[blocked] {
+		t.Fatalf("a task blocked again after its dismissal is not back: %v", got)
+	}
+}
+
 func TestSurfaceFeedReadsEventsAndUserMessages(t *testing.T) {
 	ctx := context.Background()
 	pool := openPool(t)

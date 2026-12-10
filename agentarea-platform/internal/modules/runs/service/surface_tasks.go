@@ -509,6 +509,45 @@ func (s *Surface) cancelScheduled(ctx context.Context, ws scope.Workspace, t Tas
 	return err == nil, err
 }
 
+// Dismiss takes a blocked task off the inbox of whoever reads it there. The
+// task stays blocked and in its history; one that blocks again after a reply
+// ends after it was dismissed and is back in the inbox.
+func (s *Surface) Dismiss(ctx context.Context, agentID, taskID string) (wirejson.Object, error) {
+	c, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := refuseAgentHTTP(c); err != nil {
+		return nil, err
+	}
+	if err := s.requireAgent(ctx, c.Workspace, agentID); err != nil {
+		return nil, err
+	}
+	t, err := s.taskOfAgent(ctx, c.Workspace, agentID, taskID)
+	if err != nil {
+		return nil, err
+	}
+	notBlocked := httpx.HTTPError(http.StatusConflict, "Only a blocked task can be dismissed from the inbox; this one is "+t.Status)
+	if t.Status != "blocked" {
+		return nil, notBlocked
+	}
+	id, _ := parseID(t.ID)
+	var n int64
+	err = s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
+		n, err = store.New(sess.Q()).SurfaceDismissBlocked(ctx, store.SurfaceDismissBlockedParams{
+			Now: store.Timestamp(s.d.Now()), UserID: store.Text(&c.UserID), ID: id, WorkspaceID: c.Workspace.ID(),
+		})
+		return err
+	})
+	if err != nil {
+		return nil, s.internal(ctx, "Failed to dismiss task", err)
+	}
+	if n == 0 {
+		return nil, httpx.HTTPError(http.StatusConflict, "The task is no longer blocked")
+	}
+	return wirejson.Object{{Key: "task_id", Value: t.ID}, {Key: "status", Value: t.Status}, {Key: "dismissed", Value: true}}, nil
+}
+
 // pauseResume is the shared head of pause_agent_task and resume_agent_task.
 func (s *Surface) runningTask(ctx context.Context, agentID, taskID, verb string) (authn.Caller, Task, string, error) {
 	c, err := caller(ctx)

@@ -286,6 +286,9 @@ import type {
   DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostData,
   DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostErrors,
   DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostResponses,
+  DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostData,
+  DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostErrors,
+  DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponses,
   DownloadProjectFileV1ProjectsProjectIdFilesFilePathGetData,
   DownloadProjectFileV1ProjectsProjectIdFilesFilePathGetErrors,
   DownloadProjectFileV1ProjectsProjectIdFilesFilePathGetResponses,
@@ -3429,6 +3432,39 @@ export const submitTaskInputV1AgentsAgentIdTasksTaskIdInputPost = <
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Dismiss Agent Task
+ *
+ * Take a blocked task off the inbox. The task stays blocked and in its history; if it blocks again after a reply, it is back in the inbox.
+ */
+export const dismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponses,
+  DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponses,
+    DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/dismiss",
+    ...options,
   });
 
 /**
