@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslations } from "next-intl";
-import { Check } from "lucide-react";
+import { Archive, Check } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import type { ApprovalDecisionResult } from "@/components/Approvals/ApprovalDecisionCard";
 import ContentBlock from "@/components/ContentBlock/ContentBlock";
@@ -50,7 +50,10 @@ import {
   WorkspaceScope,
 } from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
-import { resolveEscalationAction } from "@/lib/server-actions";
+import {
+  dismissTasksAction,
+  resolveEscalationAction,
+} from "@/lib/server-actions";
 import {
   ALL_WORKSPACES_TARGET_PARAM,
   workspacePath,
@@ -107,11 +110,22 @@ export function InboxClient({
   const [resolved, setResolved] = useState<DecidedEscalations>({});
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [batch, setBatch] = useState<BatchDecision | null>(null);
+  // Blocked tasks marked done here, hidden until the reload drops them.
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const [confirmDismissAll, setConfirmDismissAll] = useState(false);
   const [, startTransition] = useTransition();
+  const listed = useMemo(
+    () => items.filter((task) => !dismissed.has(String(task.id))),
+    [items, dismissed]
+  );
 
   useEffect(() => {
     setResolved((prev) => pruneDecided(prev, items));
     setChecked(new Set());
+    setDismissed((prev) => {
+      const ids = new Set(items.map((task) => String(task.id)));
+      return new Set([...prev].filter((id) => ids.has(id)));
+    });
   }, [items]);
 
   useEffect(() => {
@@ -129,8 +143,8 @@ export function InboxClient({
 
   const { counts, unknown } = useMemo(
     () =>
-      countInbox(items.map(effectiveStatus), decisionsTotal, toolCalls.length),
-    [items, effectiveStatus, decisionsTotal, toolCalls.length]
+      countInbox(listed.map(effectiveStatus), decisionsTotal, toolCalls.length),
+    [listed, effectiveStatus, decisionsTotal, toolCalls.length]
   );
 
   useEffect(() => {
@@ -144,10 +158,10 @@ export function InboxClient({
     (filter === "all" || filter === "pending") && toolCalls.length > 0;
   const visible = useMemo(() => {
     if (filter === "decided") return [];
-    return items.filter((task) =>
+    return listed.filter((task) =>
       filter === "all" ? true : inboxBucket(effectiveStatus(task)) === filter
     );
-  }, [items, filter, effectiveStatus]);
+  }, [listed, filter, effectiveStatus]);
 
   // Nothing to list: no split at all, the empty state takes the whole page.
   // A failed decisions load is not empty — its retry shows in the list.
@@ -171,7 +185,10 @@ export function InboxClient({
     : null;
   const decidable = (task: InboxTask) =>
     isPending(effectiveStatus(task)) && Boolean(task.escalation_id);
-  const pendingTasks = items.filter(decidable);
+  const pendingTasks = listed.filter(decidable);
+  const dismissable = (task: InboxTask) =>
+    inboxBucket(effectiveStatus(task)) === "blocked";
+  const blockedTasks = listed.filter(dismissable);
   const anyChecked = checked.size > 0;
 
   function changeFilter(next: FilterValue) {
@@ -330,6 +347,45 @@ export function InboxClient({
     startTransition(() => router.refresh());
   }
 
+  async function dismissMany(tasks: InboxTask[]) {
+    const targets = tasks.filter(dismissable);
+    if (!targets.length) return;
+    const ids = targets.map((task) => String(task.id));
+    setDismissed((prev) => new Set([...prev, ...ids]));
+    setChecked(new Set());
+    if (selectedId && ids.includes(selectedId)) setSelectedId(null);
+    setResolveError(null);
+    setConfirmDismissAll(false);
+
+    let failed: { taskId: string; error: string }[];
+    try {
+      failed = await dismissTasksAction(
+        targets.map((task) => ({
+          agentId: task.agent_id,
+          taskId: String(task.id),
+          workspace: task.workspace?.slug,
+        }))
+      );
+    } catch (e) {
+      console.error("Failed to dismiss tasks:", e);
+      failed = ids.map((taskId) => ({ taskId, error: formatApiError(e) }));
+    }
+    if (failed.length > 0) {
+      const back = new Set(failed.map(({ taskId }) => taskId));
+      setDismissed((prev) => new Set([...prev].filter((id) => !back.has(id))));
+      const named = failed.map(({ taskId, error }) => {
+        const task = targets.find((item) => String(item.id) === taskId);
+        return `${task?.description || t("row.untitled")} (${error})`;
+      });
+      setResolveError(
+        targets.length === 1
+          ? `${t("dismissFailed", { task: targets[0].description || t("row.untitled") })}: ${failed[0].error}`
+          : `${t("dismissManyFailed", { failed: failed.length, total: targets.length })}: ${named.join(", ")}`
+      );
+    }
+    startTransition(() => router.refresh());
+  }
+
   // Deciding several at once always shows each call first: the batch dialog
   // lists every tool and its arguments before anything is sent.
   function confirmBatch(tasks: InboxTask[], approved: boolean) {
@@ -337,7 +393,9 @@ export function InboxClient({
     if (targets.length) setBatch({ approved, tasks: targets });
   }
 
-  const checkedTasks = items.filter((task) => checked.has(String(task.id)));
+  const checkedTasks = listed.filter((task) => checked.has(String(task.id)));
+  const checkedPending = checkedTasks.filter(decidable);
+  const checkedBlocked = checkedTasks.filter(dismissable);
 
   const approveAll =
     filter === "pending" && pendingTasks.length > 0 ? (
@@ -351,11 +409,44 @@ export function InboxClient({
       </Button>
     ) : null;
 
+  // Marking every blocked task done asks once more: it takes them all off.
+  const dismissAll =
+    filter === "blocked" && blockedTasks.length > 0 ? (
+      confirmDismissAll ? (
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="text-xs text-muted-foreground">
+            {t("dismissAllConfirm", { count: blockedTasks.length })}
+          </span>
+          <Button size="xs" onClick={() => void dismissMany(blockedTasks)}>
+            {t("dismissAllYes")}
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => setConfirmDismissAll(false)}
+          >
+            {t("dismissAllNo")}
+          </Button>
+        </div>
+      ) : (
+        <Button
+          size="xs"
+          variant="outline"
+          className="shrink-0"
+          title={t("dismissHint")}
+          onClick={() => setConfirmDismissAll(true)}
+        >
+          <Archive />
+          {t("dismissAll", { count: blockedTasks.length })}
+        </Button>
+      )
+    ) : null;
+
   return (
     <ContentBlock
       header={{
         breadcrumb: breadcrumb ?? [{ label: t("title") }],
-        controls: approveAll,
+        controls: approveAll ?? dismissAll,
       }}
       subheader={
         error ? undefined : (
@@ -406,6 +497,7 @@ export function InboxClient({
                 <InboxClientPanel
                   task={selectedWithEffectiveStatus}
                   onResolve={resolveOne}
+                  onDismiss={(task) => void dismissMany([task])}
                   onClose={() => setSelectedId(null)}
                 />
               </OpenPane>
@@ -416,8 +508,21 @@ export function InboxClient({
             {anyChecked && (
               <InboxSelectionBar
                 checkedCount={checked.size}
-                onApprove={() => confirmBatch(checkedTasks, true)}
-                onReject={() => confirmBatch(checkedTasks, false)}
+                onApprove={
+                  checkedPending.length
+                    ? () => confirmBatch(checkedPending, true)
+                    : undefined
+                }
+                onReject={
+                  checkedPending.length
+                    ? () => confirmBatch(checkedPending, false)
+                    : undefined
+                }
+                onDismiss={
+                  checkedBlocked.length
+                    ? () => void dismissMany(checkedBlocked)
+                    : undefined
+                }
                 onClear={() => setChecked(new Set())}
               />
             )}
@@ -452,6 +557,7 @@ export function InboxClient({
                       onResolve={(task, approved) => {
                         void resolveOne(task, approved);
                       }}
+                      onDismiss={(task) => void dismissMany([task])}
                     />
                   )}
                 </>
@@ -466,6 +572,7 @@ export function InboxClient({
                   <InboxClientPanel
                     task={selectedWithEffectiveStatus}
                     onResolve={resolveOne}
+                    onDismiss={(task) => void dismissMany([task])}
                     onClose={() => setSelectedId(null)}
                   />
                 </OpenPane>

@@ -521,6 +521,25 @@ export const resolveEscalation = async (
   return { data, error };
 };
 
+/** Take a blocked task off the inbox; `workspace` as for resolveEscalation. */
+export const dismissTask = async (
+  agentId: string,
+  taskId: string,
+  workspace?: string
+) => {
+  const path = {
+    agent_id: agentId,
+    task_id: taskId,
+    ...(workspace ? { workspace } : {}),
+  };
+  const { data, error } =
+    await sdk.dismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost({
+      client: serverClient,
+      path,
+    });
+  return { data, error };
+};
+
 export const getToolCallApproval = async (approvalId: string) => {
   const result = await sdk.getToolCallApprovalV1ToolCallApprovalsApprovalIdGet({
     client: serverClient,

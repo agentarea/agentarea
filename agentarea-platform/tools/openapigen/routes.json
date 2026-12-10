@@ -280,6 +280,10 @@
   "router_file": "agents_tasks"
  },
  {
+  "operation_id": "dismiss_agent_task_v1_agents__agent_id__tasks__task_id__dismiss_post",
+  "router_file": "agents_tasks"
+ },
+ {
   "operation_id": "pause_agent_task_v1_agents__agent_id__tasks__task_id__pause_post",
   "router_file": "agents_tasks"
  },

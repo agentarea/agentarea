@@ -1,7 +1,14 @@
 "use client";
 
 import { useFormatter, useLocale, useNow, useTranslations } from "next-intl";
-import { ChevronRight, Clock, ExternalLink, Wallet, X } from "lucide-react";
+import {
+  Archive,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+  Wallet,
+  X,
+} from "lucide-react";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import type { ApprovalDecisionResult } from "@/components/Approvals/ApprovalDecisionCard";
 import { TaskConversation } from "@/components/Chat/TaskConversation";
@@ -29,12 +36,15 @@ interface InboxClientPanelProps {
     escalationId: string
   ) => Promise<ApprovalDecisionResult>;
   onClose: () => void;
+  /** Takes a blocked task off the inbox. */
+  onDismiss: (task: InboxTask) => void;
 }
 
 export function InboxClientPanel({
   task,
   onResolve,
   onClose,
+  onDismiss,
 }: InboxClientPanelProps) {
   const router = useWorkspaceRouter();
   const t = useTranslations("InboxPage");
@@ -108,6 +118,19 @@ export function InboxClientPanel({
             <span className="shrink-0">{t("detail.review")}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {status === "blocked" && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => onDismiss(task)}
+                title={t("dismissHint")}
+                className="h-7"
+              >
+                <Archive />
+                {t("dismiss")}
+              </Button>
+            )}
             <Link
               href={`/tasks/${task.id}`}
               className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

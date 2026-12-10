@@ -50,6 +50,9 @@ func (x response) VisitStreamTaskEventsV1AgentsAgentIdTasksTaskIdEventsStreamGet
 func (x response) VisitSubmitTaskInputV1AgentsAgentIdTasksTaskIdInputPostResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
+func (x response) VisitDismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
 func (x response) VisitPauseAgentTaskV1AgentsAgentIdTasksTaskIdPausePostResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }

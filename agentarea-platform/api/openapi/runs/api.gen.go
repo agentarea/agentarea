@@ -1484,6 +1484,9 @@ type ServerInterface interface {
 	// GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet Get Task Cost
 	// (GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/cost)
 	GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet(w http.ResponseWriter, r *http.Request, workspace string, agentId openapi_types.UUID, taskId openapi_types.UUID)
+	// DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost Dismiss Agent Task
+	// (POST /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/dismiss)
+	DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost(w http.ResponseWriter, r *http.Request, workspace string, agentId openapi_types.UUID, taskId openapi_types.UUID)
 	// ListPendingEscalationsV1AgentsAgentIdTasksTaskIdEscalationsGet List Pending Escalations
 	// (GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/escalations)
 	ListPendingEscalationsV1AgentsAgentIdTasksTaskIdEscalationsGet(w http.ResponseWriter, r *http.Request, workspace string, agentId openapi_types.UUID, taskId openapi_types.UUID)
@@ -1637,6 +1640,12 @@ func (_ Unimplemented) SendTaskCommandV1AgentsAgentIdTasksTaskIdCommandPost(w ht
 // GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet Get Task Cost
 // (GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/cost)
 func (_ Unimplemented) GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet(w http.ResponseWriter, r *http.Request, workspace string, agentId openapi_types.UUID, taskId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost Dismiss Agent Task
+// (POST /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/dismiss)
+func (_ Unimplemented) DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost(w http.ResponseWriter, r *http.Request, workspace string, agentId openapi_types.UUID, taskId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2445,6 +2454,50 @@ func (siw *ServerInterfaceWrapper) GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet(
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet(w, r, workspace, agentId, taskId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost operation middleware
+func (siw *ServerInterfaceWrapper) DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agent_id" -------------
+	var agentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agent_id", chi.URLParam(r, "agent_id"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agent_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "task_id" -------------
+	var taskId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "task_id", chi.URLParam(r, "task_id"), &taskId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "task_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost(w, r, workspace, agentId, taskId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3675,6 +3728,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/cost", wrapper.GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/dismiss", wrapper.DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/escalations", wrapper.ListPendingEscalationsV1AgentsAgentIdTasksTaskIdEscalationsGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -4274,6 +4330,44 @@ func (response GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet200JSONResponse) Visi
 type GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet422JSONResponse HTTPValidationError
 
 func (response GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet422JSONResponse) VisitGetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostRequestObject struct {
+	Workspace string             `json:"workspace"`
+	AgentId   openapi_types.UUID `json:"agent_id"`
+	TaskId    openapi_types.UUID `json:"task_id"`
+}
+
+type DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponseObject interface {
+	VisitDismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponse(w http.ResponseWriter) error
+}
+
+type DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost200JSONResponse json.RawMessage
+
+func (response DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost200JSONResponse) VisitDismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost422JSONResponse HTTPValidationError
+
+func (response DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost422JSONResponse) VisitDismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -5092,6 +5186,9 @@ type StrictServerInterface interface {
 	// GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet Get Task Cost
 	// (GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/cost)
 	GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet(ctx context.Context, request GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetRequestObject) (GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponseObject, error)
+	// DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost Dismiss Agent Task
+	// (POST /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/dismiss)
+	DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost(ctx context.Context, request DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostRequestObject) (DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponseObject, error)
 	// ListPendingEscalationsV1AgentsAgentIdTasksTaskIdEscalationsGet List Pending Escalations
 	// (GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/escalations)
 	ListPendingEscalationsV1AgentsAgentIdTasksTaskIdEscalationsGet(ctx context.Context, request ListPendingEscalationsV1AgentsAgentIdTasksTaskIdEscalationsGetRequestObject) (ListPendingEscalationsV1AgentsAgentIdTasksTaskIdEscalationsGetResponseObject, error)
@@ -5632,6 +5729,34 @@ func (sh *strictHandler) GetTaskCostV1AgentsAgentIdTasksTaskIdCostGet(w http.Res
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponseObject); ok {
 		if err := validResponse.VisitGetTaskCostV1AgentsAgentIdTasksTaskIdCostGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost operation middleware
+func (sh *strictHandler) DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost(w http.ResponseWriter, r *http.Request, workspace string, agentId openapi_types.UUID, taskId openapi_types.UUID) {
+	var request DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostRequestObject
+
+	request.Workspace = workspace
+	request.AgentId = agentId
+	request.TaskId = taskId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost(ctx, request.(DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponseObject); ok {
+		if err := validResponse.VisitDismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

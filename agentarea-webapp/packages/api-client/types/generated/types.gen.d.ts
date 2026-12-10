@@ -14553,6 +14553,34 @@ export type SubmitTaskInputV1AgentsAgentIdTasksTaskIdInputPostResponses = {
      */
     200: unknown;
 };
+export type DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+        /**
+         * Task Id
+         */
+        task_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/dismiss';
+};
+export type DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostError = DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostErrors[keyof DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostErrors];
+export type DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 export type PauseAgentTaskV1AgentsAgentIdTasksTaskIdPausePostData = {
     body?: never;
     path: {

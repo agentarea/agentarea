@@ -163,6 +163,10 @@ func (h *Server) SubmitTaskInputV1AgentsAgentIdTasksTaskIdInputPost(ctx context.
 	return ok(h.s.SubmitInput(ctx, rq.AgentId.String(), rq.TaskId.String(), inputFrom(ctx).submission))
 }
 
+func (h *Server) DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost(ctx context.Context, rq gen.DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostRequestObject) (gen.DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponseObject, error) {
+	return ok(h.s.Dismiss(ctx, rq.AgentId.String(), rq.TaskId.String()))
+}
+
 func (h *Server) PauseAgentTaskV1AgentsAgentIdTasksTaskIdPausePost(ctx context.Context, rq gen.PauseAgentTaskV1AgentsAgentIdTasksTaskIdPausePostRequestObject) (gen.PauseAgentTaskV1AgentsAgentIdTasksTaskIdPausePostResponseObject, error) {
 	return ok(h.s.Pause(ctx, rq.AgentId.String(), rq.TaskId.String()))
 }

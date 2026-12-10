@@ -90,6 +90,7 @@ func Mount(r chi.Router, errs *httpx.Errors, workspace, principal func(http.Hand
 	on(request{pathUUIDs: task, query: eventsQuery}).Get(at+"/{task_id}/events", w.GetTaskEventsV1AgentsAgentIdTasksTaskIdEventsGet)
 	on(request{pathUUIDs: task, query: streamQuery}).Get(at+"/{task_id}/events/stream", h.stream(errs))
 	on(request{pathUUIDs: task, body: inputBody, authority: authority}).Post(at+"/{task_id}/input", w.SubmitTaskInputV1AgentsAgentIdTasksTaskIdInputPost)
+	on(request{pathUUIDs: task, authority: authority}).Post(at+"/{task_id}/dismiss", w.DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPost)
 	on(request{pathUUIDs: task, authority: authority}).Post(at+"/{task_id}/pause", w.PauseAgentTaskV1AgentsAgentIdTasksTaskIdPausePost)
 	on(request{pathUUIDs: task, body: resolutionBody}).Post(at+"/{task_id}/resolve-escalation", w.ResolveTaskEscalationV1AgentsAgentIdTasksTaskIdResolveEscalationPost)
 	on(request{pathUUIDs: task, authority: authority}).Post(at+"/{task_id}/resume", w.ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePost)

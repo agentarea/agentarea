@@ -3949,7 +3949,15 @@
       "resolved": "Решено",
       "by": "решил(а): {name}",
       "comment": "«{comment}»"
-    }
+    },
+    "dismiss": "Разобрано",
+    "dismissAll": "Разобрать все {count}",
+    "dismissAllConfirm": "Разобрать {count}?",
+    "dismissAllYes": "Да",
+    "dismissAllNo": "Нет",
+    "dismissHint": "Убирает из входящих; задача остаётся заблокированной и вернётся, если заблокируется снова",
+    "dismissFailed": "Не удалось разобрать «{task}»",
+    "dismissManyFailed": "Не удалось разобрать {failed} из {total}"
   },
   "AppsPage": {
     "title": "Приложения",
