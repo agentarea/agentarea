@@ -578,7 +578,7 @@ func (b *clientBackend) CallTool(ctx context.Context, name string, args json.Raw
 			return nil, &mcpserver.Error{Code: mcpserver.CodeInvalidParams, Message: "Invalid request parameters"}
 		}
 		res, err := withClient(ctx, up, func(c *mcpclient.Client) (*mcpclient.CallResult, error) {
-			return c.CallTool(ctx, mcpclient.Call{Name: raw, Arguments: arguments})
+			return c.CallTool(ctx, mcpclient.Call{Name: raw, Arguments: arguments, InputSchema: m.inst.ToolSchema(raw)})
 		})
 		if err != nil {
 			b.s.d.Log.WarnContext(ctx, "MCP member tool call failed", "instance_id", m.inst.ID, "tool", raw, "error", err)

@@ -170,7 +170,7 @@ func (s *Service) ExecuteTool(ctx context.Context, ws scope.Workspace, call api.
 	opts.RoundTripper = pay.Wrap(opts.RoundTripper)
 	s.d.Log.Info("MCP tool call", "url", opts.URL, "instance_id", inst.ID, "tool", tool)
 	res, err := s.callOnce(ctx, opts, mcpclient.Call{Name: tool, Arguments: call.Args, Meta: meta,
-		Headers: callHeaders, Timeout: timeout, Progress: progressOf(call)})
+		Headers: callHeaders, InputSchema: inst.ToolSchema(tool), Timeout: timeout, Progress: progressOf(call)})
 	if err != nil {
 		s.d.Log.Error("MCP tool call failed", "instance_id", inst.ID, "tool", tool, "error", err)
 		if mcpclient.IsTimeout(err) {
