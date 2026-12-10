@@ -119,7 +119,12 @@ export function InteractiveListRow({
           aria-hidden={isClickable || undefined}
           className={cn(
             "relative z-[1] flex shrink-0",
-            isClickable && "pointer-events-none"
+            isClickable && "pointer-events-none",
+            // A leading action takes the start's place while it shows.
+            leadingAction &&
+              (leadingActionVisible || forceHoverActionsVisible
+                ? "invisible"
+                : "group-hover:invisible group-has-[:focus-visible]:invisible max-[767px]:invisible [@media(hover:none)]:invisible")
           )}
         >
           {start}
@@ -172,11 +177,11 @@ export function InteractiveListRow({
       {leadingAction ? (
         <span
           className={cn(
-            "absolute left-3 top-[6px] z-[2] grid place-items-center",
+            // Over the start slot, centred on it: the row's left padding.
+            "absolute left-4 top-1/2 z-[2] grid -translate-y-1/2 place-items-center",
             leadingActionVisible || forceHoverActionsVisible
               ? "visible pointer-events-auto opacity-100"
-              : hiddenActionsClassName,
-            "max-[767px]:left-[-2px] max-[767px]:top-[-8px]"
+              : hiddenActionsClassName
           )}
         >
           {leadingAction}
