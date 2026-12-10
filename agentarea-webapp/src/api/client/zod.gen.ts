@@ -4088,6 +4088,8 @@ export const zStreamResponse = z.object({
   kind: z.string(),
   name: z.string(),
   source_types: z.array(z.string()),
+  last_event_at: z.iso.datetime().nullish(),
+  last_event_summary: z.string().nullish(),
 });
 
 /**

@@ -24,9 +24,9 @@ export default function StreamsSkeleton({ viewMode }: { viewMode?: string }) {
       barClassName: "h-3.5 w-28",
     },
     {
-      header: t("created"),
-      headerClassName: "w-[120px]",
-      barClassName: "h-3.5 w-14",
+      header: t("lastEvent"),
+      headerClassName: "w-[360px]",
+      barClassName: "h-3.5 w-56",
     },
   ];
 

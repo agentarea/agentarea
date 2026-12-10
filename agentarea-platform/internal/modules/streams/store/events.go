@@ -290,18 +290,19 @@ func (Streams) Facets(ctx context.Context, s db.Session, f domain.FeedFilter, st
 	return out, nil
 }
 
-// LastReceivedByStream is the last event time of each stream that has events.
-func (Streams) LastReceivedByStream(ctx context.Context, s db.Session, streams []string) (map[string]time.Time, error) {
-	out := map[string]time.Time{}
+// LatestEvents is the newest event of each stream that has one.
+func (Streams) LatestEvents(ctx context.Context, s db.Session, streams []string) (map[string]domain.RecordedEvent, error) {
+	out := map[string]domain.RecordedEvent{}
 	if len(streams) == 0 {
 		return out, nil
 	}
-	rows, err := New(s.Q()).LastReceivedByStream(ctx, LastReceivedByStreamParams{WorkspaceID: s.Workspace().ID(), StreamIds: uuids(streams)})
+	rows, err := New(s.Q()).LatestEvents(ctx, LatestEventsParams{WorkspaceID: s.Workspace().ID(), StreamIds: uuids(streams)})
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
-		out[r.StreamID.String()] = r.LastReceivedAt.Time.UTC()
+		e := ToRecorded(r)
+		out[e.StreamID] = e
 	}
 	return out, nil
 }

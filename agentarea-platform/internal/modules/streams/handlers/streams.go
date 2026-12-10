@@ -45,6 +45,9 @@ type streamJSON struct {
 	CreatedBy   string    `json:"created_by"`
 	CreatedAt   time.Time `json:"created_at"`
 	SourceTypes []string  `json:"source_types"`
+	// LastEventAt and LastEventSummary are the newest event's; null when it has none.
+	LastEventAt      *time.Time `json:"last_event_at"`
+	LastEventSummary *string    `json:"last_event_summary"`
 }
 
 func streamOut(s domain.Stream) streamJSON {
@@ -52,8 +55,13 @@ func streamOut(s domain.Stream) streamJSON {
 	if types == nil {
 		types = []string{}
 	}
-	return streamJSON{ID: s.ID, Name: s.Name, Description: s.Description, Kind: s.Kind, CreatedBy: s.CreatedBy,
+	out := streamJSON{ID: s.ID, Name: s.Name, Description: s.Description, Kind: s.Kind, CreatedBy: s.CreatedBy,
 		CreatedAt: s.CreatedAt.UTC(), SourceTypes: types}
+	if s.LastEvent != nil {
+		at := s.LastEvent.ReceivedAt.UTC()
+		out.LastEventAt, out.LastEventSummary = &at, s.LastEvent.Summary
+	}
+	return out
 }
 
 type subscriptionJSON struct {
@@ -279,6 +287,9 @@ func (s *Server) ListStreamsV1StreamsGet(ctx context.Context, req gen.ListStream
 	if err := s.svc.WithSourceTypes(ctx, rows); err != nil {
 		return nil, err
 	}
+	if err := s.svc.WithLastEvents(ctx, rows); err != nil {
+		return nil, err
+	}
 	out := make([]streamJSON, len(rows))
 	for i, r := range rows {
 		out[i] = streamOut(r)
@@ -324,6 +335,9 @@ func (s *Server) GetStreamV1StreamsStreamIdGet(ctx context.Context, req gen.GetS
 	}
 	one := []domain.Stream{st}
 	if err := s.svc.WithSourceTypes(ctx, one); err != nil {
+		return nil, err
+	}
+	if err := s.svc.WithLastEvents(ctx, one); err != nil {
 		return nil, err
 	}
 	return response{status: http.StatusOK, body: streamOut(one[0])}, nil

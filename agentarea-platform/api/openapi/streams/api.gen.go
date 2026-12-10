@@ -744,7 +744,13 @@ type StreamResponse struct {
 	Description string             `json:"description"`
 	Id          openapi_types.UUID `json:"id"`
 	Kind        string             `json:"kind"`
-	Name        string             `json:"name"`
+
+	// LastEventAt When the stream's newest event arrived; null when it has none.
+	LastEventAt *time.Time `json:"last_event_at"`
+
+	// LastEventSummary The newest event's one line, as the feed writes it; null when it has none or its source type gives no line.
+	LastEventSummary *string `json:"last_event_summary"`
+	Name             string  `json:"name"`
 
 	// SourceTypes The source types of the stream's sources, the first added first.
 	SourceTypes []string `json:"source_types"`

@@ -125,6 +125,38 @@ func (s *Service) WithSourceTypes(ctx context.Context, streams []domain.Stream) 
 	})
 }
 
+// WithLastEvents fills each stream's newest event and its one line, as the feed writes it.
+func (s *Service) WithLastEvents(ctx context.Context, streams []domain.Stream) error {
+	c, err := callerOf(ctx)
+	if err != nil {
+		return err
+	}
+	ids := make([]string, len(streams))
+	for i, st := range streams {
+		ids[i] = st.ID
+	}
+	return s.read(ctx, c.Workspace, func(sess db.Session) error {
+		latest, err := s.ss.LatestEvents(ctx, sess, ids)
+		if err != nil {
+			return err
+		}
+		evs := make([]domain.RecordedEvent, 0, len(latest))
+		for _, e := range latest {
+			evs = append(evs, e)
+		}
+		summaries, err := s.summaries(ctx, sess, evs)
+		if err != nil {
+			return err
+		}
+		for i := range streams {
+			if e, ok := latest[streams[i].ID]; ok {
+				streams[i].LastEvent = &domain.LastEvent{ReceivedAt: e.ReceivedAt, Summary: summaries[e.ID]}
+			}
+		}
+		return nil
+	})
+}
+
 func (s *Service) getStream(ctx context.Context, sess db.Session, id string) (domain.Stream, error) {
 	u, err := parseStreamID(id)
 	if err != nil {

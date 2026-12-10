@@ -71,6 +71,14 @@ type Stream struct {
 	CreatedBy   string
 	CreatedAt   time.Time
 	SourceTypes []string
+	// LastEvent is the stream's newest event and its one line; nil when it has none.
+	LastEvent *LastEvent
+}
+
+// LastEvent is when a stream last received an event, and that event's one line.
+type LastEvent struct {
+	ReceivedAt time.Time
+	Summary    *string
 }
 
 // Senders is who may write to a source of a type that admits senders ({allow, ids, by}).
