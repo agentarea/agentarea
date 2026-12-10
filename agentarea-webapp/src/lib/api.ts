@@ -492,18 +492,29 @@ export const sendA2UIAction = async (
   return withStatus(result);
 };
 
+/**
+ * `workspace` names the task's workspace when it is not the page's: the
+ * client fills `{workspace}` from the path like any other parameter, so the
+ * page's is not used.
+ */
 export const resolveEscalation = async (
   agentId: string,
   taskId: string,
   escalationId: string,
   approved: boolean,
-  comment: string = ""
+  comment: string = "",
+  workspace?: string
 ) => {
+  const path = {
+    agent_id: agentId,
+    task_id: taskId,
+    ...(workspace ? { workspace } : {}),
+  };
   const { data, error } =
     await sdk.resolveTaskEscalationV1AgentsAgentIdTasksTaskIdResolveEscalationPost(
       {
         client: serverClient,
-        path: { agent_id: agentId, task_id: taskId },
+        path,
         body: { escalation_id: escalationId, approved, comment },
       }
     );

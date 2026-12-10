@@ -48,7 +48,6 @@ import {
   zUploadPlanRequest,
 } from "@/api/client/zod.gen";
 import { env } from "@/env";
-import { inWorkspace } from "@/lib/action-workspace";
 import {
   addAgentToProject,
   addMcpInstanceToClient,
@@ -516,9 +515,14 @@ export async function resolveEscalationAction(
   comment: string = "",
   workspace?: string
 ) {
-  const resolve = () =>
-    resolveEscalation(agentId, taskId, escalationId, approved, comment);
-  return workspace ? await inWorkspace(workspace, resolve) : await resolve();
+  return await resolveEscalation(
+    agentId,
+    taskId,
+    escalationId,
+    approved,
+    comment,
+    workspace
+  );
 }
 
 export async function listPendingEscalationsAction(
