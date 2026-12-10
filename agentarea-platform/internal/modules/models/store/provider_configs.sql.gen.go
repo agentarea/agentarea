@@ -189,7 +189,7 @@ func (q *Queries) InstanceSpecsOfConfigs(ctx context.Context, arg InstanceSpecsO
 
 const listConfigIDs = `-- name: ListConfigIDs :many
 SELECT id FROM provider_configs
-WHERE (workspace_id = $1 OR managed_by = 'platform')
+WHERE (workspace_id = $1 OR (managed_by = 'platform' AND is_active))
   AND (NOT $2::bool OR provider_spec_id = $3)
   AND (NOT $4::bool OR is_active = $5)
 ORDER BY created_at DESC
@@ -204,7 +204,8 @@ type ListConfigIDsParams struct {
 	IsActive       bool
 }
 
-// ListConfigIDs is list_all: newest first, at most 100.
+// ListConfigIDs is list_all: newest first, at most 100. A platform configuration the operator
+// withdrew (is_active false) leaves the list; GetConfig still reads it by id.
 func (q *Queries) ListConfigIDs(ctx context.Context, arg ListConfigIDsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listConfigIDs,
 		arg.WorkspaceID,
@@ -268,7 +269,7 @@ func (q *Queries) OwnsConfig(ctx context.Context, arg OwnsConfigParams) (int64, 
 
 const providerSpecIDsWithVisibleConfigs = `-- name: ProviderSpecIDsWithVisibleConfigs :many
 SELECT DISTINCT provider_spec_id FROM provider_configs
-WHERE workspace_id = $1 OR managed_by = 'platform'
+WHERE workspace_id = $1 OR (managed_by = 'platform' AND is_active)
 `
 
 func (q *Queries) ProviderSpecIDsWithVisibleConfigs(ctx context.Context, workspaceID string) ([]uuid.UUID, error) {
