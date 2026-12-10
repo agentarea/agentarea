@@ -333,3 +333,43 @@ func TestOnlyThePlatformWorkspaceInstancesWidenReads(t *testing.T) {
 		t.Fatal("the owner lost its own instance")
 	}
 }
+
+func TestAWithdrawnPlatformConfigLeavesTheListsButStillReadsByID(t *testing.T) {
+	ctx := context.Background()
+	pool := openPool(t)
+	s := workspace(t, pool)
+	spec := providerSpec(t, pool)
+	chat := modelSpec(t, pool, spec, "chat")
+	var st Store
+	withdrawn := uuid.NewString()
+	if _, err := pool.Exec(ctx, `INSERT INTO provider_configs (id, provider_spec_id, name, is_active, is_public, workspace_id, created_by, managed_by)
+		VALUES ($1, $2, 'withdrawn', false, false, 'platform', 'system', 'platform')`, withdrawn, spec); err != nil {
+		t.Fatal(err)
+	}
+	instance := uuid.NewString()
+	if _, err := pool.Exec(ctx, `INSERT INTO model_instances (id, provider_config_id, model_spec_id, name, is_active, is_public, workspace_id, created_by, tags)
+		VALUES ($1, $2, $3, 'withdrawn', false, false, 'platform', 'system', '[]'::jsonb)`, instance, withdrawn, chat); err != nil {
+		t.Fatal(err)
+	}
+
+	configs, err := st.Configs(ctx, s, ConfigFilter{})
+	if err != nil || slices.ContainsFunc(configs, func(c domain.Config) bool { return c.ID == withdrawn }) {
+		t.Fatalf("a withdrawn platform config is listed: %+v %v", configs, err)
+	}
+	instances, err := st.Instances(ctx, s, InstanceFilter{})
+	if err != nil || slices.ContainsFunc(instances, func(in domain.Instance) bool { return in.ID == instance }) {
+		t.Fatalf("a withdrawn platform instance is listed: %+v %v", instances, err)
+	}
+	if vis, _ := st.VisibleInstanceSpecs(ctx, s); vis[uuid.MustParse(instance)] != uuid.Nil {
+		t.Fatal("a withdrawn platform instance is in the visible specs")
+	}
+	if ids, _ := st.ProviderSpecIDsWithVisibleConfigs(ctx, s); slices.Contains(ids, uuid.MustParse(spec)) {
+		t.Fatal("a withdrawn platform config offers its provider spec")
+	}
+	if got, ok, _ := st.Config(ctx, s, uuid.MustParse(withdrawn)); !ok || got.IsActive {
+		t.Fatalf("the withdrawn config no longer reads by id: %+v %v", got, ok)
+	}
+	if got, ok, _ := st.Instance(ctx, s, uuid.MustParse(instance)); !ok || got.IsActive {
+		t.Fatalf("the withdrawn instance no longer reads by id: %+v %v", got, ok)
+	}
+}

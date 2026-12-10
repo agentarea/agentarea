@@ -4,10 +4,11 @@ SELECT id, provider_spec_id, name, description, api_key, endpoint_url, is_active
 FROM provider_configs
 WHERE id = @id AND (workspace_id = @workspace_id OR managed_by = 'platform');
 
--- ListConfigIDs is list_all: newest first, at most 100.
+-- ListConfigIDs is list_all: newest first, at most 100. A platform configuration the operator
+-- withdrew (is_active false) leaves the list; GetConfig still reads it by id.
 -- name: ListConfigIDs :many
 SELECT id FROM provider_configs
-WHERE (workspace_id = @workspace_id OR managed_by = 'platform')
+WHERE (workspace_id = @workspace_id OR (managed_by = 'platform' AND is_active))
   AND (NOT @by_spec::bool OR provider_spec_id = @provider_spec_id)
   AND (NOT @by_active::bool OR is_active = @is_active)
 ORDER BY created_at DESC
@@ -45,7 +46,7 @@ ORDER BY created_at;
 
 -- name: ProviderSpecIDsWithVisibleConfigs :many
 SELECT DISTINCT provider_spec_id FROM provider_configs
-WHERE workspace_id = @workspace_id OR managed_by = 'platform';
+WHERE workspace_id = @workspace_id OR (managed_by = 'platform' AND is_active);
 
 -- name: UsedProviderSpecs :many
 SELECT DISTINCT provider_spec_id FROM provider_configs WHERE provider_spec_id = ANY(@ids::uuid[]);

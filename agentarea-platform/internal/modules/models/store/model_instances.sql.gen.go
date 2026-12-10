@@ -191,8 +191,8 @@ func (q *Queries) InstancesByIDs(ctx context.Context, arg InstancesByIDsParams) 
 const listInstanceIDs = `-- name: ListInstanceIDs :many
 SELECT mi.id FROM model_instances mi
 WHERE (mi.workspace_id = $1
-    OR (mi.workspace_id = 'platform'
-        AND mi.provider_config_id IN (SELECT pc.id FROM provider_configs pc WHERE pc.managed_by = 'platform')))
+    OR (mi.workspace_id = 'platform' AND mi.is_active
+        AND mi.provider_config_id IN (SELECT pc.id FROM provider_configs pc WHERE pc.managed_by = 'platform' AND pc.is_active)))
   AND (NOT $2::bool OR mi.provider_config_id = $3)
   AND (NOT $4::bool OR mi.model_spec_id = $5)
   AND (NOT $6::bool OR mi.is_active = $7)
@@ -270,8 +270,8 @@ func (q *Queries) UsedModelSpecs(ctx context.Context, ids []uuid.UUID) ([]uuid.U
 const visibleInstanceSpecs = `-- name: VisibleInstanceSpecs :many
 SELECT mi.id, mi.model_spec_id FROM model_instances mi
 WHERE mi.workspace_id = $1
-    OR (mi.workspace_id = 'platform'
-        AND mi.provider_config_id IN (SELECT pc.id FROM provider_configs pc WHERE pc.managed_by = 'platform'))
+    OR (mi.workspace_id = 'platform' AND mi.is_active
+        AND mi.provider_config_id IN (SELECT pc.id FROM provider_configs pc WHERE pc.managed_by = 'platform' AND pc.is_active))
 `
 
 type VisibleInstanceSpecsRow struct {
