@@ -86,7 +86,7 @@ export function InboxTaskList({
                 <button
                   type="button"
                   onClick={() => onToggleCheck(id)}
-                  className="grid h-4 w-4 place-items-center rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 max-[767px]:h-11 max-[767px]:w-11"
+                  className="grid h-6 w-6 place-items-center rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                   aria-label={t("row.select")}
                   aria-checked={isChecked}
                   role="checkbox"
