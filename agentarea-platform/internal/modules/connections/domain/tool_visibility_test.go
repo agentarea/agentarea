@@ -22,3 +22,21 @@ func TestAToolIsForTheModelUnlessItSaysItIsForTheAppOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestToolSchemaIsTheListedToolsInputSchema(t *testing.T) {
+	schema := map[string]any{"type": "object"}
+	inst := Instance{Tools: []any{
+		map[string]any{"name": "list_issues", "inputSchema": map[string]any{}},
+		map[string]any{"name": "list_commits", "inputSchema": schema},
+	}}
+	if got := inst.ToolSchema("list_commits"); got["type"] != "object" {
+		t.Fatalf("schema %v", got)
+	}
+	if got := inst.ToolSchema("gone"); got != nil {
+		t.Fatalf("unknown tool has schema %v", got)
+	}
+	legacy := Instance{JSONSpec: map[string]any{"available_tools": []any{map[string]any{"name": "a", "inputSchema": schema}}}}
+	if legacy.ToolSchema("a") == nil {
+		t.Fatal("tools kept in json_spec are not read")
+	}
+}

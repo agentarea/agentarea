@@ -371,7 +371,7 @@ func (s *Service) runInstanceTool(ctx context.Context, c authn.Caller, inst doma
 		}
 	}
 	res, err := withClient(ctx, up, func(cl *mcpclient.Client) (*mcpclient.CallResult, error) {
-		return cl.CallTool(ctx, mcpclient.Call{Name: raw, Arguments: arguments})
+		return cl.CallTool(ctx, mcpclient.Call{Name: raw, Arguments: arguments, InputSchema: inst.ToolSchema(raw)})
 	})
 	if err != nil {
 		return nil, err

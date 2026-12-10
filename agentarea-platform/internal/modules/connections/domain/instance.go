@@ -111,6 +111,18 @@ func (i Instance) AvailableTools() []any {
 	return nil
 }
 
+// ToolSchema is the input schema the named tool was listed with; nil when the
+// instance does not list it.
+func (i Instance) ToolSchema(name string) map[string]any {
+	for _, t := range i.AvailableTools() {
+		if m, ok := t.(map[string]any); ok && m["name"] == name {
+			schema, _ := m["inputSchema"].(map[string]any)
+			return schema
+		}
+	}
+	return nil
+}
+
 // EndpointURL is a URL instance's endpoint; empty for any other transport.
 func (i Instance) EndpointURL() string {
 	if i.Transport != TransportURL {

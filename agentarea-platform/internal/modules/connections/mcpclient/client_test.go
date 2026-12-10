@@ -559,3 +559,63 @@ func TestErrorsLeaveOutTheURLQuery(t *testing.T) {
 		t.Fatalf("HTTPError.Error() = %q", got)
 	}
 }
+
+// A modern server binds tool parameters to Mcp-Param headers through the
+// tool's x-mcp-header annotations and refuses a call that leaves one out.
+func TestModernCallMirrorsAnnotatedArgumentsInHeaders(t *testing.T) {
+	schema := map[string]any{"type": "object", "properties": map[string]any{
+		"owner": map[string]any{"type": "string", "x-mcp-header": "owner"},
+		"repo":  map[string]any{"type": "string", "x-mcp-header": "Repo"},
+		"title": map[string]any{"type": "string", "x-mcp-header": "title"},
+		"page":  map[string]any{"type": "integer", "x-mcp-header": "page"},
+		"draft": map[string]any{"type": "boolean", "x-mcp-header": "draft"},
+		"since": map[string]any{"type": "string", "x-mcp-header": "since"},
+		"query": map[string]any{"type": "string"},
+		"filter": map[string]any{"type": "object", "properties": map[string]any{
+			"label": map[string]any{"type": "string", "x-mcp-header": "label"},
+		}},
+	}}
+	args := map[string]any{"owner": "aadocs-comp", "repo": "ctrm", "title": "Отчёт", "page": json.Number("2"),
+		"draft": false, "query": "q", "filter": map[string]any{"label": "bug"}}
+
+	for _, modern := range []bool{true, false} {
+		f := &fakeServer{modern: modern, pages: 1}
+		srv := httptest.NewServer(f)
+		c := connect(t, srv.URL+"/mcp", http.DefaultTransport)
+		if _, err := c.CallTool(context.Background(), Call{Name: "list_commits", Arguments: args, InputSchema: schema}); err != nil {
+			t.Fatal(err)
+		}
+		c.Close()
+		srv.Close()
+		f.mu.Lock()
+		var h http.Header
+		for i, m := range f.methods {
+			if m == "tools/call" {
+				h = f.headers[i]
+			}
+		}
+		f.mu.Unlock()
+		if !modern {
+			if h.Get("Mcp-Param-Owner") != "" {
+				t.Fatalf("handshake era got param headers: %v", h)
+			}
+			continue
+		}
+		want := map[string]string{
+			"Mcp-Param-Owner": "aadocs-comp",
+			"Mcp-Param-Repo":  "ctrm",
+			"Mcp-Param-Title": "=?base64?0J7RgtGH0ZHRgg==?=",
+			"Mcp-Param-Page":  "2",
+			"Mcp-Param-Draft": "false",
+			"Mcp-Param-Label": "bug",
+		}
+		for k, v := range want {
+			if got := h.Get(k); got != v {
+				t.Errorf("%s = %q, want %q", k, got, v)
+			}
+		}
+		if _, ok := h["Mcp-Param-Since"]; ok {
+			t.Errorf("absent argument sent a header: %v", h)
+		}
+	}
+}

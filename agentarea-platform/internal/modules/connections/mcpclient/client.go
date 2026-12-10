@@ -634,6 +634,9 @@ type Call struct {
 	Meta map[string]any
 	// Headers go on this call's requests only (the signed context).
 	Headers http.Header
+	// InputSchema is the tool's input schema as tools/list gave it; on a
+	// modern-era server its x-mcp-header bindings become Mcp-Param headers.
+	InputSchema map[string]any
 	// Timeout bounds the call, progress included; 0 is none.
 	Timeout  time.Duration
 	Progress func(Progress)
@@ -672,7 +675,14 @@ func (c *Client) callTool(ctx context.Context, call Call, retry bool) (*CallResu
 		if len(call.Meta) > 0 {
 			params["_meta"] = cloneMap(call.Meta)
 		}
-		raw, err := c.call(cctx, "tools/call", params, call.Headers, call.Progress)
+		headers := call.Headers
+		if c.modern && call.InputSchema != nil {
+			headers = paramHeaders(call.InputSchema, args)
+			for k, vs := range call.Headers {
+				headers[k] = vs
+			}
+		}
+		raw, err := c.call(cctx, "tools/call", params, headers, call.Progress)
 		if err != nil && ctx.Err() == nil && cctx.Err() != nil {
 			return nil, &RPCError{Code: CodeRequestTimeout, Message: fmt.Sprintf(
 				"Timed out while waiting for response to tools/call. Waited %s.", call.Timeout)}
