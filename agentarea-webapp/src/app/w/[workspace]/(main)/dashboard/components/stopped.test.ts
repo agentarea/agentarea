@@ -5,11 +5,13 @@ const failed = (
   task_id: string,
   agent_id: string,
   error: string | null,
-  hour: number
+  hour: number,
+  description?: string
 ) => ({
   task_id,
   agent_id,
   error,
+  description,
   occurred_at: new Date(Date.UTC(2026, 9, 2, hour)).toISOString(),
 });
 
@@ -22,31 +24,43 @@ describe("firstLine", () => {
 });
 
 describe("groupStopped", () => {
-  it("folds the same agent and first error line into one counted row", () => {
+  it("titles a row with the task's description, as the task lists do, and keeps the error as its reason", () => {
+    const [group] = groupStopped(
+      [],
+      [failed("t1", "a1", "activity error (id 7)\ntrace", 9, "Playbook: CEO")]
+    );
+    expect(group).toMatchObject({
+      title: "Playbook: CEO",
+      reason: "activity error (id 7)",
+    });
+  });
+
+  it("folds the same task failing again for one agent into one counted row, whatever ids its errors carry", () => {
     const groups = groupStopped(
       [],
       [
-        failed("t1", "a1", "Timeout\ntrace one", 9),
-        failed("t2", "a1", "Timeout\ntrace two", 11),
-        failed("t3", "a1", "Timeout", 10),
+        failed("t1", "a1", "activity error (id 1)", 9, "Playbook: CEO"),
+        failed("t2", "a1", "activity error (id 2)", 11, "Playbook: CEO"),
+        failed("t3", "a1", "activity error (id 3)", 10, "Playbook: CEO"),
       ]
     );
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({
       kind: "failed",
       count: 3,
-      reason: "Timeout",
+      title: "Playbook: CEO",
+      reason: "activity error (id 2)",
     });
     expect(groups[0].latest.task_id).toBe("t2");
   });
 
-  it("keeps different agents, errors and kinds apart", () => {
+  it("keeps different agents, tasks and kinds apart", () => {
     const groups = groupStopped(
-      [{ ...failed("b1", "a1", "Timeout", 8), description: "Sync" }],
+      [failed("b1", "a1", null, 8, "Sync")],
       [
-        failed("t1", "a1", "Timeout", 9),
-        failed("t2", "a2", "Timeout", 10),
-        failed("t3", "a1", "Rate limited", 11),
+        failed("t1", "a1", "Timeout", 9, "Sync"),
+        failed("t2", "a2", "Timeout", 10, "Sync"),
+        failed("t3", "a1", "Timeout", 11, "Digest"),
       ]
     );
     expect(groups.map((g) => g.latest.task_id)).toEqual([
@@ -58,18 +72,18 @@ describe("groupStopped", () => {
     expect(groups.every((g) => g.count === 1)).toBe(true);
   });
 
-  it("falls back to the description when a blocked run has no error", () => {
+  it("folds tasks with no description by their error", () => {
     const groups = groupStopped(
+      [],
       [
-        { ...failed("b1", "a1", null, 8), description: "Sync CRM" },
-        { ...failed("b2", "a1", null, 9), description: "Sync CRM" },
-        { ...failed("b3", "a1", null, 10), description: "Send digest" },
-      ],
-      []
+        failed("t1", "a1", "Timeout\none", 9),
+        failed("t2", "a1", "Timeout\ntwo", 10),
+        failed("t3", "a1", null, 11),
+      ]
     );
-    expect(groups.map((g) => [g.reason, g.count])).toEqual([
-      ["Send digest", 1],
-      ["Sync CRM", 2],
+    expect(groups.map((g) => [g.title, g.reason, g.count])).toEqual([
+      [null, null, 1],
+      [null, "Timeout", 2],
     ]);
   });
 });

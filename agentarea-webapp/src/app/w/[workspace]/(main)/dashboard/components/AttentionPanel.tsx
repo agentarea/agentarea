@@ -8,6 +8,7 @@ import type {
   Health,
 } from "@/api/client";
 import { BoardSectionHeader } from "@/components/board";
+import { RowGroup, type Row } from "@/components/DashboardRow";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import {
   getBrokenConnectionStatusPresentation,
@@ -15,7 +16,6 @@ import {
   type StatusKind,
 } from "@/lib/status";
 import { cn } from "@/lib/utils";
-import { RowGroup, type Row } from "@/components/DashboardRow";
 import { formatRelTime } from "./relTime";
 import { firstLine, groupStopped } from "./stopped";
 
@@ -75,14 +75,16 @@ export function AttentionPanel({
     blockers.failed_24h
   ).map((g) => {
     const blocked = g.kind === "blocked";
+    const label = blocked ? t("blocked") : t("failed");
     return {
       ...taskRow(
         g.latest,
         blocked ? "attention" : "failed",
-        blocked ? t("blocked") : t("failed"),
-        g.reason || (blocked ? t("taskBlocked") : t("taskFailed")),
+        label,
+        g.title || g.reason || (blocked ? t("taskBlocked") : t("taskFailed")),
         g.latest.occurred_at
       ),
+      detail: g.title && g.reason ? `${label} · ${g.reason}` : label,
       key: g.key,
       count: g.count,
     };
