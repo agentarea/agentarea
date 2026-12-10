@@ -1,7 +1,13 @@
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
-import { getStreamEvent, listStreams, listStreamSourceTypes } from "@/lib/api";
+import {
+  getStreamEvent,
+  listMCPServerInstances,
+  listStreams,
+  listStreamSources,
+  listStreamSourceTypes,
+} from "@/lib/api";
 import {
   feedHref,
   legacyStreamQuery,
@@ -9,12 +15,13 @@ import {
   parseFeedState,
   showsPlatform,
 } from "@/lib/eventFeed";
+import { getServerSession } from "@/lib/ory/flows";
 import { isPlatformStream } from "@/lib/platformStream";
 import { requireApiData } from "@/lib/server-resource";
 import { requestWorkspacePath } from "@/lib/workspace-request";
 import FeedActiveFilters from "../components/feed/FeedActiveFilters";
 import FeedContent from "../components/feed/FeedContent";
-import { feedSources } from "../components/feed/feedData";
+import { streamFeedSources } from "../components/feed/feedData";
 import FeedEventPanelServer from "../components/feed/FeedEventPanelServer";
 import FeedEventSidePanel from "../components/feed/FeedEventSidePanel";
 import { FeedLiveProvider } from "../components/feed/FeedLive";
@@ -23,10 +30,14 @@ import { FeedSelectionProvider } from "../components/feed/FeedSelection";
 import FeedSkeleton, {
   FeedEventPanelSkeleton,
 } from "../components/feed/FeedSkeleton";
+import { deleteStreamSourceAction } from "./actions";
+import StreamSourcesPane from "./components/StreamSourcesPane";
 
 /**
- * The stream's events: the workspace feed, the same table and side panel,
- * pinned to this stream — its URL keeps the stream out, the page names it.
+ * The stream: its sources on the left, its events on the right — the
+ * workspace feed, the same table and side panel, pinned to this stream (its
+ * URL keeps the stream out, the page names it). Choosing a source narrows the
+ * events to it. The platform's stream has one fixed source: no list.
  */
 export default async function StreamEventsPage({
   params,
@@ -73,37 +84,65 @@ export default async function StreamEventsPage({
   const sourceTypes = requireApiData(typesResult, "stream source types");
   const platformStreams = streams.filter(isPlatformStream).map((s) => s.id);
   const showPlatform = showsPlatform(state, platformStreams);
-  const sources = platformStreams.includes(streamId)
-    ? {}
-    : await feedSources([streamId], sourceTypes);
+  const platform = platformStreams.includes(streamId);
+  const [sourcesResult, serversResult, session] = platform
+    ? [null, null, null]
+    : await Promise.all([
+        listStreamSources(streamId),
+        listMCPServerInstances(),
+        getServerSession(),
+      ]);
+  const ownSources = sourcesResult
+    ? requireApiData(sourcesResult, "stream sources")
+    : [];
+  const servers = new Map(
+    (serversResult ? requireApiData(serversResult, "MCP servers") : []).map(
+      (server) => [server.id, server]
+    )
+  );
+  const sources = streamFeedSources(streamId, ownSources, servers, sourceTypes);
   const { event, ...filters } = state;
 
   return (
     <FeedPathProvider path={path}>
       <FeedLiveProvider query={liveQuery(state, showPlatform)}>
         <FeedSelectionProvider serverEvent={event}>
-          <div className="min-w-0 flex-1 overflow-y-auto px-4 py-5">
-            {/* Its one select, the result, says its value on its button. */}
-            <FeedActiveFilters
-              inToolbar={["result"]}
-              state={fromUrl}
-              streams={streams}
-              platformStreams={platformStreams}
-              sourceTypes={sourceTypes}
-              sources={sources}
-            />
-            <Suspense
-              key={feedHref(filters, {}, path)}
-              fallback={<FeedSkeleton />}
-            >
-              <FeedContent
-                state={state}
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden md:flex-row">
+            {!platform && (
+              <StreamSourcesPane
+                streamId={streamId}
+                sources={ownSources}
+                displays={sources}
+                types={sourceTypes}
+                state={fromUrl}
+                viewerId={session?.identity?.id}
+                onDelete={deleteStreamSourceAction.bind(null, streamId)}
+              />
+            )}
+            <div className="min-w-0 flex-1 overflow-y-auto px-4 py-5">
+              {/* The result says its value on its toolbar button, the source
+                is marked in the list beside: no chip for either. */}
+              <FeedActiveFilters
+                inToolbar={["result", "source"]}
+                state={fromUrl}
                 streams={streams}
                 platformStreams={platformStreams}
                 sourceTypes={sourceTypes}
                 sources={sources}
               />
-            </Suspense>
+              <Suspense
+                key={feedHref(filters, {}, path)}
+                fallback={<FeedSkeleton />}
+              >
+                <FeedContent
+                  state={state}
+                  streams={streams}
+                  platformStreams={platformStreams}
+                  sourceTypes={sourceTypes}
+                  sources={sources}
+                />
+              </Suspense>
+            </div>
           </div>
           <FeedEventSidePanel streams={streams} sourceTypes={sourceTypes}>
             {event && (

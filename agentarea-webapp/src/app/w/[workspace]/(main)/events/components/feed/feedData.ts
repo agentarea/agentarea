@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import type { StreamSourceResponse } from "@/api/client/types.gen";
 import {
   listMCPServerInstances,
   listStreamSources,
@@ -7,7 +8,11 @@ import {
 } from "@/lib/api";
 import { feedApiQuery, type FeedState } from "@/lib/eventFeed";
 import { optionalApiData, requireApiData } from "@/lib/server-resource";
-import { sourceDisplay, type FeedSource } from "@/lib/sourceDisplay";
+import {
+  sourceDisplay,
+  type FeedSource,
+  type SourceServer,
+} from "@/lib/sourceDisplay";
 import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
 
 export const FEED_PAGE = 50;
@@ -61,19 +66,36 @@ export async function feedSources(
   const out: Record<string, FeedSource> = {};
   sourcesResults.forEach((result, i) => {
     const streamId = streamIds[i];
-    for (const source of optionalApiData(
-      result,
-      `sources of stream ${streamId}`
-    ) ?? []) {
-      out[source.id] = {
-        ...sourceDisplay(
-          source,
-          sourceTypeBySlug(sourceTypes, source.source_type),
-          servers
-        ),
+    Object.assign(
+      out,
+      streamFeedSources(
         streamId,
-      };
-    }
+        optionalApiData(result, `sources of stream ${streamId}`) ?? [],
+        servers,
+        sourceTypes
+      )
+    );
   });
+  return out;
+}
+
+/** One stream's sources, already read, named by what they watch. */
+export function streamFeedSources(
+  streamId: string,
+  sources: readonly StreamSourceResponse[],
+  servers: ReadonlyMap<string, SourceServer>,
+  sourceTypes: SourceType[]
+): Record<string, FeedSource> {
+  const out: Record<string, FeedSource> = {};
+  for (const source of sources) {
+    out[source.id] = {
+      ...sourceDisplay(
+        source,
+        sourceTypeBySlug(sourceTypes, source.source_type),
+        servers
+      ),
+      streamId,
+    };
+  }
   return out;
 }
