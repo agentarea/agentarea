@@ -2,7 +2,7 @@
 
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { AgentAvatar } from "@/components/AgentAvatar";
-import SourceTypeMark from "@/components/SourceTypeMark";
+import SourceMark from "@/components/SourceMark";
 import Table, { type Column } from "@/components/Table/Table";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
@@ -51,17 +51,26 @@ export default function TriggersTable({
         const sources = describeTriggerSources(trigger);
         return (
           <span className="flex min-w-0 items-center gap-2.5">
-            {trigger.source_types?.[0] ? (
-              <SourceTypeMark type={trigger.source_types[0]} size={28} />
+            {trigger.sources?.[0] ? (
+              <SourceMark
+                identity={trigger.sources[0].identity}
+                hueKey={trigger.sources[0].name}
+                size={28}
+              />
             ) : (
               <TriggerSourceMark trigger={trigger} size={28} />
             )}
-            <span className="truncate text-[13px] text-muted-foreground">
+            <span
+              className="truncate text-[13px] text-muted-foreground"
+              title={trigger.sources?.map((s) => s.name).join("\n")}
+            >
               {trigger.trigger_type !== "stream"
                 ? describeTriggerSchedule(trigger)
-                : sources
-                  ? tCommon("onSourceEvents", { source: sources })
-                  : tCommon("onStreamEvents")}
+                : trigger.platform_stream
+                  ? tCommon("onAgentTasks")
+                  : sources
+                    ? tCommon("onSourceEvents", { source: sources })
+                    : tCommon("onStreamEvents")}
             </span>
           </span>
         );

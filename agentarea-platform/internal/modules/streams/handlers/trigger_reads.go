@@ -59,6 +59,8 @@ type executionJSON struct {
 	RunID           *string        `json:"run_id"`
 	FiredBy         *string        `json:"fired_by"`
 	CostUSD         *float64       `json:"cost_usd"`
+	EventID         *string        `json:"event_id"`
+	Reason          *string        `json:"reason"`
 }
 
 type pageJSON[T any] struct {
@@ -91,6 +93,7 @@ func (s *Server) GetExecutionHistoryV1TriggersTriggerIdExecutionsGet(ctx context
 			ID: e.ID, TriggerID: e.TriggerID, ExecutedAt: e.ExecutedAt, Status: e.Status, TaskID: e.TaskID,
 			ExecutionTimeMs: e.ExecutionTimeMs, ErrorMessage: e.ErrorMessage, TriggerData: e.TriggerData,
 			WorkflowID: e.WorkflowID, RunID: e.RunID, FiredBy: e.FiredBy, CostUSD: e.CostUSD,
+			EventID: e.EventID, Reason: e.Reason,
 		})
 	}
 	return response{status: http.StatusOK, body: out}, nil

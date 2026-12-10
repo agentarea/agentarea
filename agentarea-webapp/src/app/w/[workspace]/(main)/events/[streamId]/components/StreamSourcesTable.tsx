@@ -1,4 +1,4 @@
-import { listStreamSources } from "@/lib/api";
+import { listMCPServerInstances, listStreamSources } from "@/lib/api";
 import { getServerSession } from "@/lib/ory/flows";
 import { requireApiData } from "@/lib/server-resource";
 import type { SourceType } from "@/lib/sourceTypes";
@@ -13,16 +13,22 @@ export default async function StreamSourcesTable({
   streamId: string;
   types: SourceType[];
 }) {
-  const [sourcesResult, session] = await Promise.all([
+  const [sourcesResult, session, serversResult] = await Promise.all([
     listStreamSources(streamId),
     getServerSession(),
+    listMCPServerInstances(),
   ]);
   const sources = requireApiData(sourcesResult, "stream sources");
+  // A source that reads an MCP server is named and drawn by that server.
+  const servers = requireApiData(serversResult, "MCP servers").map(
+    ({ id, name, json_spec }) => ({ id, name, json_spec })
+  );
   return (
     <StreamSourcesTableView
       streamId={streamId}
       sources={sources}
       types={types}
+      servers={servers}
       viewerId={session?.identity?.id}
       onDelete={deleteStreamSourceAction.bind(null, streamId)}
     />

@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { SquarePen } from "lucide-react";
+import { AppWindow, SquarePen } from "lucide-react";
 import { getInboxCountAction } from "@/components/Approvals/actions";
+import { useSidebarPins } from "@/components/SidebarPins/SidebarPinsProvider";
 import { Kbd } from "@/components/ui/kbd";
 import {
   SidebarGroup,
@@ -51,7 +52,22 @@ export function AppSidebarContent({
   access?: WorkspaceAccess;
 }) {
   const selected = access === "selected";
-  const navSections = navSectionsForAccess(access, data.navSections);
+  const { pins } = useSidebarPins();
+  // What the person pinned sits under the daily pages, in their order.
+  const navSections = React.useMemo(() => {
+    const sections = navSectionsForAccess(access, data.navSections);
+    if (selected || pins.length === 0) return sections;
+    const pinned = {
+      labelKey: "pinned",
+      collapsible: false,
+      items: pins.map((pin) => ({
+        title: pin.title,
+        url: pin.url,
+        icon: AppWindow,
+      })),
+    };
+    return [sections[0], pinned, ...sections.slice(1)];
+  }, [access, data.navSections, pins, selected]);
   const { open } = useSidebar();
   const t = useTranslations("Sidebar");
   const pathname = useWorkspacePathname();

@@ -17,11 +17,12 @@ SELECT m.stream_id, m.source_type, count(*)::bigint AS n FROM (
   SELECT e.stream_id, e.source_type FROM stream_events e
   WHERE e.workspace_id = $1 AND e.stream_id = ANY($2::uuid[])
     AND (NOT $3::bool OR e.stream_id = $4::uuid OR e.source_type = $5::varchar)
-    AND ($6::varchar IS NULL OR e.kind = $6::varchar)
-    AND ($7::text IS NULL OR starts_with(e.kind, $7::text))
-    AND ($8::varchar IS NULL OR e.sender = $8::varchar)
-    AND ($9::varchar IS NULL OR e.session_key = $9::varchar)
-    AND ($10::text IS NULL OR (
+    AND ($6::uuid IS NULL OR e.source_id = $6::uuid)
+    AND ($7::varchar IS NULL OR e.kind = $7::varchar)
+    AND ($8::text IS NULL OR starts_with(e.kind, $8::text))
+    AND ($9::varchar IS NULL OR e.sender = $9::varchar)
+    AND ($10::varchar IS NULL OR e.session_key = $10::varchar)
+    AND ($11::text IS NULL OR (
           CASE
             WHEN e.routed_at IS NULL THEN 'queued'
             WHEN GREATEST(COALESCE(e.subscribers, 0), e.reacted) = 0 THEN 'no_handlers'
@@ -29,11 +30,11 @@ SELECT m.stream_id, m.source_type, count(*)::bigint AS n FROM (
             WHEN e.reacted < GREATEST(COALESCE(e.subscribers, 0), e.reacted) THEN 'processing'
             WHEN e.skipped = e.reacted THEN 'skipped'
             ELSE 'handled'
-          END) = $10::text)
-    AND ($11::timestamptz IS NULL OR e.received_at >= $11::timestamptz)
-    AND ($12::timestamptz IS NULL OR e.received_at < $12::timestamptz)
-    AND ($13::uuid IS NULL OR e.event_id = $13::uuid)
-  LIMIT $14
+          END) = $11::text)
+    AND ($12::timestamptz IS NULL OR e.received_at >= $12::timestamptz)
+    AND ($13::timestamptz IS NULL OR e.received_at < $13::timestamptz)
+    AND ($14::uuid IS NULL OR e.event_id = $14::uuid)
+  LIMIT $15
 ) m GROUP BY m.stream_id, m.source_type
 `
 
@@ -43,6 +44,7 @@ type CappedFacetsParams struct {
 	Either      bool
 	StreamID    uuid.NullUUID
 	SourceType  pgtype.Text
+	SourceID    uuid.NullUUID
 	ExactKind   pgtype.Text
 	KindPrefix  pgtype.Text
 	Sender      pgtype.Text
@@ -68,6 +70,7 @@ func (q *Queries) CappedFacets(ctx context.Context, arg CappedFacetsParams) ([]C
 		arg.Either,
 		arg.StreamID,
 		arg.SourceType,
+		arg.SourceID,
 		arg.ExactKind,
 		arg.KindPrefix,
 		arg.Sender,
@@ -455,12 +458,13 @@ SELECT sequence, received_at, stream_id, event_id, event_key, kind, source, subj
 WHERE e.workspace_id = $1 AND e.stream_id = ANY($2::uuid[])
   AND ($3::uuid IS NULL OR e.stream_id = $3::uuid)
   AND ($4::varchar IS NULL OR e.source_type = $4::varchar)
-  AND ($5::bool OR e.source_type IS DISTINCT FROM 'platform')
-  AND ($6::varchar IS NULL OR e.kind = $6::varchar)
-  AND ($7::text IS NULL OR starts_with(e.kind, $7::text))
-  AND ($8::varchar IS NULL OR e.sender = $8::varchar)
-  AND ($9::varchar IS NULL OR e.session_key = $9::varchar)
-  AND ($10::text IS NULL OR (
+  AND ($5::uuid IS NULL OR e.source_id = $5::uuid)
+  AND ($6::bool OR e.source_type IS DISTINCT FROM 'platform')
+  AND ($7::varchar IS NULL OR e.kind = $7::varchar)
+  AND ($8::text IS NULL OR starts_with(e.kind, $8::text))
+  AND ($9::varchar IS NULL OR e.sender = $9::varchar)
+  AND ($10::varchar IS NULL OR e.session_key = $10::varchar)
+  AND ($11::text IS NULL OR (
         CASE
           WHEN e.routed_at IS NULL THEN 'queued'
           WHEN GREATEST(COALESCE(e.subscribers, 0), e.reacted) = 0 THEN 'no_handlers'
@@ -468,13 +472,13 @@ WHERE e.workspace_id = $1 AND e.stream_id = ANY($2::uuid[])
           WHEN e.reacted < GREATEST(COALESCE(e.subscribers, 0), e.reacted) THEN 'processing'
           WHEN e.skipped = e.reacted THEN 'skipped'
           ELSE 'handled'
-        END) = $10::text)
-  AND ($11::timestamptz IS NULL OR e.received_at >= $11::timestamptz)
-  AND ($12::timestamptz IS NULL OR e.received_at < $12::timestamptz)
-  AND ($13::uuid IS NULL OR e.event_id = $13::uuid)
-  AND ($14::bigint IS NULL OR e.sequence < $14::bigint)
+        END) = $11::text)
+  AND ($12::timestamptz IS NULL OR e.received_at >= $12::timestamptz)
+  AND ($13::timestamptz IS NULL OR e.received_at < $13::timestamptz)
+  AND ($14::uuid IS NULL OR e.event_id = $14::uuid)
+  AND ($15::bigint IS NULL OR e.sequence < $15::bigint)
 ORDER BY e.sequence DESC
-LIMIT $15
+LIMIT $16
 `
 
 type FeedEventsParams struct {
@@ -482,6 +486,7 @@ type FeedEventsParams struct {
 	StreamIds   []uuid.UUID
 	StreamID    uuid.NullUUID
 	SourceType  pgtype.Text
+	SourceID    uuid.NullUUID
 	Platform    bool
 	ExactKind   pgtype.Text
 	KindPrefix  pgtype.Text
@@ -502,6 +507,7 @@ func (q *Queries) FeedEvents(ctx context.Context, arg FeedEventsParams) ([]Strea
 		arg.StreamIds,
 		arg.StreamID,
 		arg.SourceType,
+		arg.SourceID,
 		arg.Platform,
 		arg.ExactKind,
 		arg.KindPrefix,

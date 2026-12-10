@@ -225,6 +225,15 @@ func feedArgs(f domain.FeedFilter) (stream uuid.NullUUID, src, exact, prefix, se
 	return
 }
 
+func feedSource(f domain.FeedFilter) uuid.NullUUID {
+	if f.SourceID != nil {
+		if u, err := uuid.Parse(*f.SourceID); err == nil {
+			return uuid.NullUUID{UUID: u, Valid: true}
+		}
+	}
+	return uuid.NullUUID{}
+}
+
 // Feed reads the workspace feed of streams newest first, before sequence before when set.
 func (Streams) Feed(ctx context.Context, s db.Session, f domain.FeedFilter, streams []string, before *int64, limit int32) ([]domain.RecordedEvent, error) {
 	stream, src, exact, prefix, sender, session, result, since, until, event := feedArgs(f)
@@ -233,7 +242,7 @@ func (Streams) Feed(ctx context.Context, s db.Session, f domain.FeedFilter, stre
 		b = pgtype.Int8{Int64: *before, Valid: true}
 	}
 	rows, err := New(s.Q()).FeedEvents(ctx, FeedEventsParams{WorkspaceID: s.Workspace().ID(), StreamIds: uuids(streams),
-		StreamID: stream, SourceType: src, Platform: f.Platform, ExactKind: exact, KindPrefix: prefix, Sender: sender,
+		StreamID: stream, SourceType: src, SourceID: feedSource(f), Platform: f.Platform, ExactKind: exact, KindPrefix: prefix, Sender: sender,
 		SessionKey: session, Result: result, Since: since, Until: until, EventID: event, Before: b, Lim: limit})
 	return toRecordedList(rows), err
 }
@@ -262,7 +271,7 @@ func (Streams) Facets(ctx context.Context, s db.Session, f domain.FeedFilter, st
 		return out, nil
 	}
 	rows, err := q.CappedFacets(ctx, CappedFacetsParams{WorkspaceID: s.Workspace().ID(), StreamIds: uuids(streams),
-		Either: stream.Valid && src.Valid, StreamID: stream, SourceType: src, ExactKind: exact, KindPrefix: prefix,
+		Either: stream.Valid && src.Valid, StreamID: stream, SourceType: src, SourceID: feedSource(f), ExactKind: exact, KindPrefix: prefix,
 		Sender: sender, SessionKey: session, Result: result, Since: since, Until: until, EventID: event, Lim: domain.FacetCap + 1})
 	if err != nil {
 		return out, err

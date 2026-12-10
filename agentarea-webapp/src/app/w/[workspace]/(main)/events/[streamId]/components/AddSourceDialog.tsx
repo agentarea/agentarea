@@ -11,7 +11,7 @@ import {
   Plus,
   Settings2,
 } from "lucide-react";
-import type { SourceCreated } from "@/api/client/types.gen";
+import type { SourceCreate, SourceCreated } from "@/api/client/types.gen";
 import FormLabel from "@/components/FormLabel/FormLabel";
 import { SecretSelect } from "@/components/SecretSelect";
 import SourceTypeMark from "@/components/SourceTypeMark";
@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAttachableResources } from "@/hooks/use-attachable-resources";
+import { sourceDisplay } from "@/lib/sourceDisplay";
 import {
   MCP_EVENTS,
   sourceTypeBySlug,
@@ -66,19 +67,35 @@ const EMPTY: SourceFormValues = { secrets: {}, settings: {}, templates: {} };
 /**
  * Add a source to a stream: pick its type from the catalog, point each
  * credential at a workspace secret, then — in the same dialog — the URL to give
- * the sender and any secret issued for it, shown once.
+ * the sender and any secret issued for it, shown once. Without a stream it
+ * makes one, named after the service, for the source to feed.
  */
 export default function AddSourceDialog({
   streamId,
   types,
+  initialType = "",
   open: openProp,
   onOpenChange: onOpenChangeProp,
+  onCreated,
+  createStream,
 }: {
-  streamId: string;
+  /** The stream to add to; without it, `createStream` makes one. */
+  streamId?: string;
   types: SourceType[];
+  /** The service to start with, when it was already picked elsewhere. */
+  initialType?: string;
   /** Opened from elsewhere (a menu): then it draws no trigger of its own. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Told the stream the new source feeds, once the dialog is closed. */
+  onCreated?: (streamId: string) => void;
+  /** A new stream, named after the service, with the source feeding it. */
+  createStream?: (
+    name: string,
+    request: SourceCreate
+  ) => Promise<
+    { error: string } | { error: null; source: SourceCreated; streamId: string }
+  >;
 }) {
   const t = useTranslations("EventsPage.sources");
   const controlled = openProp !== undefined;
@@ -86,10 +103,11 @@ export default function AddSourceDialog({
   const open = controlled ? openProp : ownOpen;
   const setOpen = (next: boolean) =>
     controlled ? onOpenChangeProp?.(next) : setOwnOpen(next);
-  const [typeId, setTypeId] = useState("");
+  const [typeId, setTypeId] = useState(initialType);
   const [values, setValues] = useState<SourceFormValues>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<SourceCreated | null>(null);
+  const [createdStream, setCreatedStream] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const resources = useAttachableResources({ withSecrets: true });
 
@@ -103,15 +121,19 @@ export default function AddSourceDialog({
     (mcpEvents ? mcpEventsReady(mcpServers, values) : missing.length === 0);
 
   const reset = () => {
-    setTypeId("");
+    setTypeId(initialType);
     setValues(EMPTY);
     setError(null);
     setCreated(null);
+    setCreatedStream(null);
   };
 
   const onOpenChange = (next: boolean) => {
     if (pending) return;
-    if (!next) reset();
+    if (!next) {
+      if (createdStream) onCreated?.(createdStream);
+      reset();
+    }
     setOpen(next);
   };
 
@@ -124,12 +146,33 @@ export default function AddSourceDialog({
         : toSourceRequest(type, values);
     setError(null);
     startTransition(async () => {
-      const result = await createStreamSourceAction(streamId, request);
+      if (streamId) {
+        const result = await createStreamSourceAction(streamId, request);
+        if (result.error !== null) {
+          setError(result.error);
+          return;
+        }
+        setCreated(result.source);
+        setCreatedStream(streamId);
+        return;
+      }
+      if (!createStream) return;
+      // The stream is named after what the source watches: the site, the
+      // MCP server, else the service.
+      const name =
+        picked?.server.name ??
+        sourceDisplay(
+          { ...request, kind: request.kind ?? "", config: request.config },
+          type,
+          new Map()
+        ).name;
+      const result = await createStream(name, request);
       if (result.error !== null) {
         setError(result.error);
         return;
       }
       setCreated(result.source);
+      setCreatedStream(result.streamId);
     });
   };
 
@@ -163,7 +206,9 @@ export default function AddSourceDialog({
                     ? "created.mcpPoll"
                     : "created.mcpWebhook"
                 )
-              : t("created.description")
+              : created.kind === "poll"
+                ? t("created.poll")
+                : t("created.description")
           }
           doneLabel={t("created.done")}
           onDone={() => onOpenChange(false)}
@@ -198,7 +243,11 @@ export default function AddSourceDialog({
       ) : (
         <BlueprintDialogContent
           title={t("dialog.title")}
-          description={t("dialog.description")}
+          description={
+            streamId
+              ? t("dialog.description")
+              : t("dialog.newStreamDescription")
+          }
           note={t("dialog.note")}
           actions={
             <Button size="sm" onClick={submit} disabled={pending || !ready}>

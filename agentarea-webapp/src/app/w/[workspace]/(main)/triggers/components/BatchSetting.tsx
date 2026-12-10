@@ -97,9 +97,7 @@ export function BatchSetting({
             </Select>
           </div>
           <div className="grid gap-2">
-            <FormLabel htmlFor={`${id}-max-events`}>
-              {t("maxEvents")}
-            </FormLabel>
+            <FormLabel htmlFor={`${id}-max-events`}>{t("maxEvents")}</FormLabel>
             <Input
               id={`${id}-max-events`}
               type="number"

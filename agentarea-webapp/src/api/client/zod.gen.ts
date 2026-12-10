@@ -4094,6 +4094,7 @@ export const zStreamResponse = z.object({
  * StreamSourceResponse
  */
 export const zStreamSourceResponse = z.object({
+  config: z.record(z.string(), z.unknown()),
   created_at: z.iso.datetime(),
   event_templates: z.record(z.string(), z.unknown()).nullish(),
   id: z.uuid(),
@@ -4735,6 +4736,8 @@ export const zTriggerExecutionResponse = z.object({
   trigger_data: z.record(z.string(), z.unknown()),
   trigger_id: z.uuid(),
   workflow_id: z.string().nullish(),
+  event_id: z.uuid().nullish(),
+  reason: z.string().nullish(),
 });
 
 /**
@@ -5704,6 +5707,23 @@ export const zWorkspaceToolCallApproval = z.object({
 export const zMyInboxResponse = z.object({
   tasks: z.array(zWorkspaceTask),
   tool_calls: z.array(zWorkspaceToolCallApproval),
+});
+
+/**
+ * SidebarPin
+ *
+ * Something a person keeps in their sidebar.
+ */
+export const zSidebarPin = z.object({
+  kind: z.enum(["app"]),
+  ref: z.string().max(512),
+});
+
+/**
+ * SidebarPins
+ */
+export const zSidebarPins = z.object({
+  pins: z.array(zSidebarPin).max(50),
 });
 
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
@@ -8562,6 +8582,7 @@ export const zListWorkspaceEventsV1StreamsEventsGetQuery = z.object({
   before: z.int().gte(1).lte(9223372036854776000).nullish(),
   limit: z.int().gte(1).lte(200).optional().default(50),
   stream_id: z.uuid().nullish(),
+  source_id: z.uuid().nullish(),
   source_type: z.string().max(64).nullish(),
   kind: z.string().max(255).nullish(),
   sender: z.string().max(512).nullish(),
@@ -8580,6 +8601,7 @@ export const zListWorkspaceEventsV1StreamsEventsGetResponse =
 
 export const zStreamWorkspaceEventsV1StreamsEventsLiveGetQuery = z.object({
   stream_id: z.uuid().nullish(),
+  source_id: z.uuid().nullish(),
   source_type: z.string().max(64).nullish(),
   kind: z.string().max(255).nullish(),
   sender: z.string().max(512).nullish(),
@@ -9411,3 +9433,15 @@ export const zListMyTasksV1MeTasksGetQuery = z.object({
  * Successful Response
  */
 export const zListMyTasksV1MeTasksGetResponse = z.array(zWorkspaceTask);
+
+/**
+ * Successful Response
+ */
+export const zListMyPinsV1MePinsGetResponse = zSidebarPins;
+
+export const zSetMyPinsV1MePinsPutBody = zSidebarPins;
+
+/**
+ * Successful Response
+ */
+export const zSetMyPinsV1MePinsPutResponse = zSidebarPins;

@@ -420,6 +420,7 @@ func (Triggers) Executions(ctx context.Context, s db.Session, triggerID uuid.UUI
 			ID: r.ID.String(), TriggerID: triggerID.String(), ExecutedAt: fromNaive(r.ExecutedAt), Status: r.Status,
 			TaskID: fromNullUUID(r.TaskID), ExecutionTimeMs: int(r.ExecutionTimeMs), ErrorMessage: fromText(r.ErrorMessage),
 			TriggerData: data, WorkflowID: fromText(r.WorkflowID), RunID: fromText(r.RunID), FiredBy: fromText(r.FiredBy),
+			EventID: fromNullUUID(r.EventID), Reason: fromText(r.Reason),
 		})
 	}
 	return out, nil

@@ -1,10 +1,11 @@
 "use client";
 
-import { use, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Cpu, Globe, Layers, Shapes, SlidersHorizontal } from "lucide-react";
 import SearchInput from "@/components/SearchInput";
+import SourceMark from "@/components/SourceMark";
 import SourceTypeMark from "@/components/SourceTypeMark";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
 import ToolbarSelect, {
@@ -32,6 +33,7 @@ import {
   type FeedOrigin,
   type FeedState,
 } from "@/lib/eventFeed";
+import type { FeedSource } from "@/lib/sourceDisplay";
 import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
 import EventsSectionTabs from "../EventsSectionTabs";
 import { useFeedHref, useFeedPath } from "./FeedPath";
@@ -123,30 +125,26 @@ export default function FeedToolbar({
   streams,
   platformStreams,
   sourceTypes,
-  sourceCounts,
+  sources,
 }: {
   streams: { id: string; name: string }[];
   platformStreams: string[];
   sourceTypes: SourceType[];
-  /** Events per source under the other filters; still to come while loading. */
-  sourceCounts?: Promise<{ counts: Record<string, number>; capped: boolean }>;
+  /** Every source of the workspace's own streams, by its id. */
+  sources: Record<string, FeedSource>;
 }) {
   const t = useTranslations("EventsPage");
   const router = useWorkspaceRouter();
   const searchParams = useSearchParams();
   const state = parseFeedState(Object.fromEntries(searchParams));
-  const facets = sourceCounts ? use(sourceCounts) : undefined;
-  // The sources the view has events from, most first, as the feed counts
-  // them; the picked one stays in the list with nothing left under it.
-  const sourceSlugs = [
-    ...Object.entries(facets?.counts ?? {})
-      .sort((a, b) => b[1] - a[1])
-      .map(([slug]) => slug),
-    ...(state.source_type ? [state.source_type] : []),
-  ].filter(
-    (slug, index, all) =>
-      slug !== PLATFORM_SOURCE_TYPE && all.indexOf(slug) === index
-  );
+  // The sources the view can narrow to: those of the picked stream, or of
+  // every stream, by name. The stream is named beside a source only when
+  // they are not all of one.
+  const sourceChoices = Object.entries(sources)
+    .filter(([, source]) => !state.stream || source.streamId === state.stream)
+    .sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const streamNameOf = (id: string) =>
+    streams.find((stream) => stream.id === id)?.name;
   const feedPath = useFeedPath();
   const feedHref = useFeedHref();
   const go = (patch: Partial<FeedState>) =>
@@ -217,10 +215,25 @@ export default function FeedToolbar({
       onChange: (value) =>
         go({
           stream: value === ALL ? undefined : value,
+          // A source of another stream would leave the view empty.
+          source:
+            state.source &&
+            (value === ALL || sources[state.source]?.streamId === value)
+              ? state.source
+              : undefined,
           ...leavePlatformOnly(),
         }),
     });
   }
+  // A link from before sources were picked one by one names a type: it is
+  // kept as the pick until another is made.
+  const legacyType =
+    state.source_type && state.source_type !== PLATFORM_SOURCE_TYPE
+      ? state.source_type
+      : null;
+  const legacy = legacyType
+    ? sourceTypeBySlug(sourceTypes, legacyType)
+    : undefined;
   filters.push({
     label: t("list.provider"),
     groups: [
@@ -231,38 +244,56 @@ export default function FeedToolbar({
           triggerLabel: t("list.provider"),
           icon: <Shapes className={ICON} />,
         },
+        ...(legacyType
+          ? [
+              {
+                value: `type:${legacyType}`,
+                label: legacy?.name ?? legacyType,
+                icon: (
+                  <SourceTypeMark
+                    type={legacy}
+                    slug={legacyType}
+                    inline
+                    className={ICON}
+                  />
+                ),
+              },
+            ]
+          : []),
       ],
-      // The platform's own source is "Origin" too, so it is not offered here.
-      sourceSlugs.map((slug) => {
-        const type = sourceTypeBySlug(sourceTypes, slug);
-        const name = type?.name ?? slug;
-        const count = facets?.counts[slug];
-        return {
-          value: slug,
-          label: (
-            <span className="flex min-w-0 items-center gap-3">
-              <span className="flex-1 truncate">{name}</span>
-              {count !== undefined && (
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {count}
-                  {facets?.capped && "+"}
-                </span>
-              )}
-            </span>
-          ),
-          triggerLabel: name,
-          icon: (
-            <SourceTypeMark type={type} slug={slug} inline className={ICON} />
-          ),
-        };
-      }),
+      sourceChoices.map(([id, source]) => ({
+        value: id,
+        label: (
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex-1 truncate">{source.name}</span>
+            {!state.stream && (
+              <span className="max-w-[40%] truncate text-xs text-muted-foreground">
+                {streamNameOf(source.streamId)}
+              </span>
+            )}
+          </span>
+        ),
+        triggerLabel: source.name,
+        icon: (
+          <SourceMark
+            identity={source.identity}
+            hueKey={source.name}
+            inline
+            className={ICON}
+          />
+        ),
+      })),
     ],
-    value: state.source_type ?? ALL,
-    onChange: (value) =>
+    value:
+      state.source ?? (legacyType ? `type:${legacyType}` : undefined) ?? ALL,
+    onChange: (value) => {
+      if (value.startsWith("type:")) return;
       go({
-        source_type: value === ALL ? undefined : value,
+        source: value === ALL ? undefined : value,
+        source_type: undefined,
         ...leavePlatformOnly(),
-      }),
+      });
+    },
   });
 
   return (

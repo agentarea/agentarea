@@ -17974,6 +17974,12 @@
       },
       "StreamSourceResponse": {
         "properties": {
+          "config": {
+            "additionalProperties": true,
+            "description": "The source's settings, one per config field of its type (a feed URL, an MCP server, tool and arguments); credentials are not among them.",
+            "title": "Config",
+            "type": "object"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -18109,7 +18115,8 @@
           "source_type",
           "webhook_id",
           "webhook_url",
-          "created_at"
+          "created_at",
+          "config"
         ],
         "title": "StreamSourceResponse",
         "type": "object"
@@ -20541,6 +20548,31 @@
               }
             ],
             "title": "Workflow Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id",
+            "description": "The stream event that fired this run; null for a schedule or a manual run."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why the run created no task, when a trigger's filter or condition decided so."
           }
         },
         "required": [
@@ -23563,6 +23595,49 @@
           "tool_calls"
         ],
         "title": "MyInboxResponse",
+        "type": "object"
+      },
+      "SidebarPin": {
+        "additionalProperties": false,
+        "description": "Something a person keeps in their sidebar.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "app"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ref": {
+            "description": "For an app: <MCP connection id>/<tool name>.",
+            "maxLength": 512,
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "ref"
+        ],
+        "title": "SidebarPin",
+        "type": "object"
+      },
+      "SidebarPins": {
+        "additionalProperties": false,
+        "properties": {
+          "pins": {
+            "items": {
+              "$ref": "#/components/schemas/SidebarPin"
+            },
+            "maxItems": 50,
+            "title": "Pins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pins"
+        ],
+        "title": "SidebarPins",
         "type": "object"
       }
     },
@@ -43872,6 +43947,24 @@
           },
           {
             "in": "query",
+            "name": "source_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            },
+            "description": "Only events from this source."
+          },
+          {
+            "in": "query",
             "name": "source_type",
             "required": false,
             "schema": {
@@ -44078,6 +44171,24 @@
               ],
               "title": "Stream Id"
             }
+          },
+          {
+            "in": "query",
+            "name": "source_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            },
+            "description": "Only events from this source."
           },
           {
             "in": "query",
@@ -49081,6 +49192,128 @@
           "v1",
           "protected",
           "inbox"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/me/pins": {
+      "get": {
+        "description": "What the caller keeps in their own sidebar of the workspace, in their order.",
+        "operationId": "list_my_pins_v1_me_pins_get",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SidebarPins"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "An agent's turn has no sidebar"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List My Pins",
+        "tags": [
+          "v1",
+          "protected",
+          "workspaces"
+        ]
+      },
+      "put": {
+        "description": "Replace the caller's pins with these, in this order. Only an app can be pinned, as <connection id>/<tool name>.",
+        "operationId": "set_my_pins_v1_me_pins_put",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SidebarPins"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SidebarPins"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "An agent's turn has no sidebar"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set My Pins",
+        "tags": [
+          "v1",
+          "protected",
+          "workspaces"
         ]
       }
     }

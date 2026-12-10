@@ -10306,6 +10306,14 @@ export type StreamResponse = {
  */
 export type StreamSourceResponse = {
   /**
+   * Config
+   *
+   * The source's settings, one per config field of its type (a feed URL, an MCP server, tool and arguments); credentials are not among them.
+   */
+  config: {
+    [key: string]: unknown;
+  };
+  /**
    * Created At
    */
   created_at: string;
@@ -11792,6 +11800,18 @@ export type TriggerExecutionResponse = {
    * Workflow Id
    */
   workflow_id?: string | null;
+  /**
+   * Event Id
+   *
+   * The stream event that fired this run; null for a schedule or a manual run.
+   */
+  event_id?: string | null;
+  /**
+   * Reason
+   *
+   * Why the run created no task, when a trigger's filter or condition decided so.
+   */
+  reason?: string | null;
 };
 
 /**
@@ -13459,6 +13479,34 @@ export type MyInboxResponse = {
    * Tool Calls
    */
   tool_calls: Array<WorkspaceToolCallApproval>;
+};
+
+/**
+ * SidebarPin
+ *
+ * Something a person keeps in their sidebar.
+ */
+export type SidebarPin = {
+  /**
+   * Kind
+   */
+  kind: "app";
+  /**
+   * Ref
+   *
+   * For an app: <MCP connection id>/<tool name>.
+   */
+  ref: string;
+};
+
+/**
+ * SidebarPins
+ */
+export type SidebarPins = {
+  /**
+   * Pins
+   */
+  pins: Array<SidebarPin>;
 };
 
 export type HydraJwksProxyWellKnownJwksJsonGetData = {
@@ -23296,6 +23344,12 @@ export type ListWorkspaceEventsV1StreamsEventsGetData = {
      */
     stream_id?: string | null;
     /**
+     * Source Id
+     *
+     * Only events from this source.
+     */
+    source_id?: string | null;
+    /**
      * Source Type
      */
     source_type?: string | null;
@@ -23369,6 +23423,12 @@ export type StreamWorkspaceEventsV1StreamsEventsLiveGetData = {
      * Stream Id
      */
     stream_id?: string | null;
+    /**
+     * Source Id
+     *
+     * Only events from this source.
+     */
+    source_id?: string | null;
     /**
      * Source Type
      */
@@ -25881,3 +25941,65 @@ export type ListMyTasksV1MeTasksGetResponses = {
 
 export type ListMyTasksV1MeTasksGetResponse =
   ListMyTasksV1MeTasksGetResponses[keyof ListMyTasksV1MeTasksGetResponses];
+
+export type ListMyPinsV1MePinsGetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/me/pins";
+};
+
+export type ListMyPinsV1MePinsGetErrors = {
+  /**
+   * An agent's turn has no sidebar
+   */
+  403: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListMyPinsV1MePinsGetError =
+  ListMyPinsV1MePinsGetErrors[keyof ListMyPinsV1MePinsGetErrors];
+
+export type ListMyPinsV1MePinsGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: SidebarPins;
+};
+
+export type ListMyPinsV1MePinsGetResponse =
+  ListMyPinsV1MePinsGetResponses[keyof ListMyPinsV1MePinsGetResponses];
+
+export type SetMyPinsV1MePinsPutData = {
+  body: SidebarPins;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/me/pins";
+};
+
+export type SetMyPinsV1MePinsPutErrors = {
+  /**
+   * An agent's turn has no sidebar
+   */
+  403: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type SetMyPinsV1MePinsPutError =
+  SetMyPinsV1MePinsPutErrors[keyof SetMyPinsV1MePinsPutErrors];
+
+export type SetMyPinsV1MePinsPutResponses = {
+  /**
+   * Successful Response
+   */
+  200: SidebarPins;
+};
+
+export type SetMyPinsV1MePinsPutResponse =
+  SetMyPinsV1MePinsPutResponses[keyof SetMyPinsV1MePinsPutResponses];

@@ -1387,6 +1387,23 @@ export const resolvePrincipals = async (ids: string[]) => {
   return { data, error };
 };
 
+/** What the caller keeps in their own sidebar of the workspace, in their order. */
+export const listMyPins = async () => {
+  const { data, error } = await sdk.listMyPinsV1MePinsGet({
+    client: serverClient,
+  });
+  return { data, error };
+};
+
+/** Replaces the caller's pins with these app refs, in this order. */
+export const setMyPins = async (refs: string[]) => {
+  const { data, error } = await sdk.setMyPinsV1MePinsPut({
+    client: serverClient,
+    body: { pins: refs.map((ref) => ({ kind: "app" as const, ref })) },
+  });
+  return { data, error };
+};
+
 export const listTriggers = async (params?: {
   agent_id?: string;
   trigger_type?: TriggerType;

@@ -2,10 +2,13 @@
 
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { useWorkspacePathname, useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { Layers, Rows3 } from "lucide-react";
 import DisplayMenu from "@/components/DisplayMenu";
 import { MenuRow, MenuSectionLabel } from "@/components/ui/menu-row";
+import {
+  useWorkspacePathname,
+  useWorkspaceRouter,
+} from "@/hooks/useWorkspaceNavigation";
 
 /** URL-param driven "Display" menu (grouping) for the Automation listing. */
 export default function TriggersDisplayMenu({

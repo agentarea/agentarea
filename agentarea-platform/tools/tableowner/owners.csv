@@ -57,6 +57,7 @@ registries,catalog
 registry_item_installs,catalog
 registry_items,catalog
 secret_references,governance
+sidebar_pins,identity
 signup_attributions,insights
 skill_collections,agents
 skill_members,agents

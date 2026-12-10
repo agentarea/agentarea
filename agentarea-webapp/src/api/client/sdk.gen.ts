@@ -645,6 +645,9 @@ import type {
   ListMyInboxV1MeInboxGetData,
   ListMyInboxV1MeInboxGetErrors,
   ListMyInboxV1MeInboxGetResponses,
+  ListMyPinsV1MePinsGetData,
+  ListMyPinsV1MePinsGetErrors,
+  ListMyPinsV1MePinsGetResponses,
   ListMyTasksV1MeTasksGetData,
   ListMyTasksV1MeTasksGetErrors,
   ListMyTasksV1MeTasksGetResponses,
@@ -950,6 +953,9 @@ import type {
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutData,
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutErrors,
   SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponses,
+  SetMyPinsV1MePinsPutData,
+  SetMyPinsV1MePinsPutErrors,
+  SetMyPinsV1MePinsPutResponses,
   ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutData,
   ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors,
   ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses,
@@ -13490,4 +13496,64 @@ export const listMyTasksV1MeTasksGet = <ThrowOnError extends boolean = false>(
     ],
     url: "/v1/me/tasks",
     ...options,
+  });
+
+/**
+ * List My Pins
+ *
+ * What the caller keeps in their own sidebar of the workspace, in their order.
+ */
+export const listMyPinsV1MePinsGet = <ThrowOnError extends boolean = false>(
+  options?: Options<ListMyPinsV1MePinsGetData, ThrowOnError>
+): RequestResult<
+  ListMyPinsV1MePinsGetResponses,
+  ListMyPinsV1MePinsGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListMyPinsV1MePinsGetResponses,
+    ListMyPinsV1MePinsGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/me/pins",
+    ...options,
+  });
+
+/**
+ * Set My Pins
+ *
+ * Replace the caller's pins with these, in this order. Only an app can be pinned, as <connection id>/<tool name>.
+ */
+export const setMyPinsV1MePinsPut = <ThrowOnError extends boolean = false>(
+  options: Options<SetMyPinsV1MePinsPutData, ThrowOnError>
+): RequestResult<
+  SetMyPinsV1MePinsPutResponses,
+  SetMyPinsV1MePinsPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetMyPinsV1MePinsPutResponses,
+    SetMyPinsV1MePinsPutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/me/pins",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });

@@ -14,6 +14,7 @@ import { requireApiData } from "@/lib/server-resource";
 import { requestWorkspacePath } from "@/lib/workspace-request";
 import FeedActiveFilters from "../components/feed/FeedActiveFilters";
 import FeedContent from "../components/feed/FeedContent";
+import { feedSources } from "../components/feed/feedData";
 import FeedEventPanelServer from "../components/feed/FeedEventPanelServer";
 import FeedEventSidePanel from "../components/feed/FeedEventSidePanel";
 import { FeedLiveProvider } from "../components/feed/FeedLive";
@@ -72,6 +73,9 @@ export default async function StreamEventsPage({
   const sourceTypes = requireApiData(typesResult, "stream source types");
   const platformStreams = streams.filter(isPlatformStream).map((s) => s.id);
   const showPlatform = showsPlatform(state, platformStreams);
+  const sources = platformStreams.includes(streamId)
+    ? {}
+    : await feedSources([streamId], sourceTypes);
   const { event, ...filters } = state;
 
   return (
@@ -86,6 +90,7 @@ export default async function StreamEventsPage({
               streams={streams}
               platformStreams={platformStreams}
               sourceTypes={sourceTypes}
+              sources={sources}
             />
             <Suspense
               key={feedHref(filters, {}, path)}
@@ -96,6 +101,7 @@ export default async function StreamEventsPage({
                 streams={streams}
                 platformStreams={platformStreams}
                 sourceTypes={sourceTypes}
+                sources={sources}
               />
             </Suspense>
           </div>

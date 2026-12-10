@@ -17,6 +17,7 @@ import {
   showsPlatform,
   type FeedState,
 } from "@/lib/eventFeed";
+import type { SourceDisplay } from "@/lib/sourceDisplay";
 import type { SourceType } from "@/lib/sourceTypes";
 import { readOlderEventsAction } from "./actions";
 import FeedEmptyState from "./FeedEmptyState";
@@ -57,6 +58,7 @@ export default function FeedList({
   streams,
   platformStreams,
   sourceTypes,
+  sources,
   agents,
   hidesPlatform,
 }: {
@@ -66,6 +68,8 @@ export default function FeedList({
   streams: { id: string; name: string }[];
   platformStreams: string[];
   sourceTypes: SourceType[];
+  /** Each own source by id, as `sourceDisplay` names and draws it. */
+  sources: Record<string, SourceDisplay>;
   agents: FeedAgent[];
   /** The platform's own events are left out, and there are some. */
   hidesPlatform: boolean;
@@ -264,6 +268,9 @@ export default function FeedList({
                     event={event}
                     count={folded.length + 1}
                     sourceTypes={sourceTypes}
+                    source={
+                      event.source_id ? sources[event.source_id] : undefined
+                    }
                     agents={agentsById}
                     streamName={
                       state.stream || platformStreams.includes(event.stream_id)

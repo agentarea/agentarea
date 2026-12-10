@@ -17,7 +17,11 @@ import {
 import SubheaderToolbar from "@/components/SubheaderToolbar";
 import { getMCPServer, listMCPServerInstances } from "@/lib/api";
 import type { ApiResultLike } from "@/lib/api-errors";
-import { mcpAppEntries, type McpAppEntry } from "@/lib/apps/mcp/tools";
+import {
+  mcpAppEntries,
+  mcpAppName,
+  type McpAppEntry,
+} from "@/lib/apps/mcp/tools";
 import { mcpIdentity, type EntityIdentity } from "@/lib/entity-identity";
 import { optionalApiData, requireApiData } from "@/lib/server-resource";
 import { readUiPrefs } from "@/lib/ui-prefs-server";
@@ -32,6 +36,7 @@ const APPS_GRID_CLASS =
 
 type AppSearchParams = { [key: string]: string | string[] | undefined };
 type AppListItem = McpAppEntry & {
+  name: string;
   id: string;
   connectionTitle: string;
   connectionIdentity: EntityIdentity;
@@ -112,12 +117,14 @@ async function AppsList({
     const spec = instance?.server_spec_id
       ? specs.get(instance.server_spec_id)
       : null;
+    const connectionTitle = instance
+      ? getMCPConnectionTitle(instance, spec)
+      : app.instanceName;
     return {
       ...app,
       id: `${app.instanceId}:${app.toolName}`,
-      connectionTitle: instance
-        ? getMCPConnectionTitle(instance, spec)
-        : app.instanceName,
+      name: mcpAppName(app, connectionTitle, apps),
+      connectionTitle,
       connectionIdentity: mcpIdentity(instance ?? {}, spec),
     };
   });
@@ -136,7 +143,7 @@ async function AppsList({
             className="mt-0.5 h-5 w-5 shrink-0 rounded-md"
           />
           <div className="min-w-0">
-            <div className="font-medium">{app.title || app.toolName}</div>
+            <div className="font-medium">{app.name}</div>
             <div className="mt-1 line-clamp-2 max-w-xl text-xs text-muted-foreground">
               {app.description}
             </div>
@@ -173,7 +180,7 @@ async function AppsList({
       cardContent={(app) => (
         <LinkedCard
           href={appLink(app)}
-          title={app.title || app.toolName}
+          title={app.name}
           icon={
             <EntityMark
               identity={app.connectionIdentity}
@@ -181,7 +188,9 @@ async function AppsList({
             />
           }
           subtitle={
-            <span className="truncate text-xs">{app.connectionTitle}</span>
+            app.name === app.connectionTitle ? undefined : (
+              <span className="truncate text-xs">{app.connectionTitle}</span>
+            )
           }
         >
           {app.description && (

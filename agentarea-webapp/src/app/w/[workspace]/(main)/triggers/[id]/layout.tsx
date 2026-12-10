@@ -6,8 +6,8 @@ import type {
 import ContentBlock from "@/components/ContentBlock/ContentBlock";
 import { getTrigger, getTriggerMetrics } from "@/lib/api";
 import { requireApiData } from "@/lib/server-resource";
-import TriggerDetailTabs from "./TriggerDetailTabs";
 import { TriggerDetailStatusProvider } from "./TriggerDetailStatus";
+import TriggerDetailTabs from "./TriggerDetailTabs";
 import TriggerHeaderControls from "./TriggerHeaderControls";
 
 interface Props {
@@ -48,10 +48,7 @@ export default async function TriggerLayout({ params, children }: Props) {
             { label: trigger.name, href: `/triggers/${id}` },
           ],
           controls: (
-            <TriggerHeaderControls
-              triggerId={id}
-              triggerName={trigger.name}
-            />
+            <TriggerHeaderControls triggerId={id} triggerName={trigger.name} />
           ),
         }}
         className="p-0"

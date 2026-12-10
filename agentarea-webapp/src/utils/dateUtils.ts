@@ -17,11 +17,7 @@ export function parseUtcTimestamp(
 export function formatDate(value: string | null | undefined, locale: string) {
   const date = parseUtcTimestamp(value);
   if (!date) return "—";
-  return date.toLocaleDateString(locale, {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  return date.toLocaleDateString(locale, { dateStyle: "medium" });
 }
 
 /**
@@ -43,6 +39,7 @@ export function formatDateTime(
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
     timeZone: "UTC",
     timeZoneName: "short",
   });

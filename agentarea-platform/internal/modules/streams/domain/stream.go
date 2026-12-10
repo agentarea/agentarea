@@ -255,6 +255,7 @@ func (e RecordedEvent) ProcessingStatus() string {
 type FeedFilter struct {
 	StreamID   *string
 	SourceType *string
+	SourceID   *string
 	Kind       *string
 	Sender     *string
 	SessionKey *string
@@ -283,7 +284,7 @@ func (f FeedFilter) ExactKind() string {
 
 // HasOtherConditions reports a filter the rollup cannot count (anything but stream, source type and platform).
 func (f FeedFilter) HasOtherConditions() bool {
-	return f.Kind != nil || f.Sender != nil || f.SessionKey != nil || f.Result != nil ||
+	return f.SourceID != nil || f.Kind != nil || f.Sender != nil || f.SessionKey != nil || f.Result != nil ||
 		f.Since != nil || f.Until != nil || f.EventID != nil
 }
 

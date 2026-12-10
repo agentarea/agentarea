@@ -8,7 +8,9 @@ import Table from "@/components/Table/Table";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import { TableRowAction } from "@/components/Table/TableRowAction";
 import { StatusIndicator } from "@/components/ui/status-indicator";
+import WorkspaceLink from "@/components/WorkspaceLink";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
+import { eventByIdHref } from "@/lib/eventFeed";
 import { getTriggerExecutionStatusPresentation } from "@/lib/status";
 import { formatTriggerCost } from "../../components/triggerDisplay";
 
@@ -108,12 +110,12 @@ export default function ExecutionsTable({
                 ? t(`executionStatus.${status.labelKey}`)
                 : status.label}
             </StatusIndicator>
-            {row?.error_message && (
+            {(row?.error_message || row?.reason) && (
               <p
                 className="truncate text-xs text-muted-foreground"
-                title={row.error_message}
+                title={row.error_message || row.reason || undefined}
               >
-                {row.error_message}
+                {row.error_message || row.reason}
               </p>
             )}
           </div>
@@ -134,17 +136,33 @@ export default function ExecutionsTable({
       header: t("executionSource"),
       headerClassName: "hidden w-[200px] md:table-cell",
       cellClassName: "hidden max-w-[200px] md:table-cell",
-      // Empty means the trigger fired itself -- the schedule came due, or the
-      // webhook was called. A name means a person asked for this one run.
-      render: (value: unknown) => {
+      // What started the run: a person, the event it links to, or the
+      // schedule coming due.
+      render: (value: unknown, row?: TriggerExecutionResponse) => {
         const firedBy = value as string | null;
+        if (firedBy) {
+          return (
+            <span className="block truncate text-xs text-muted-foreground">
+              {principalNames[firedBy]
+                ? `${t("executionManual")} · ${principalNames[firedBy]}`
+                : t("executionManual")}
+            </span>
+          );
+        }
+        if (row?.event_id) {
+          return (
+            <WorkspaceLink
+              href={eventByIdHref(row.event_id)}
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
+            >
+              {t("executionEvent")}
+              <ArrowUpRight className="h-3 w-3" />
+            </WorkspaceLink>
+          );
+        }
         return (
           <span className="block truncate text-xs text-muted-foreground">
-            {firedBy
-              ? principalNames[firedBy]
-                ? `${t("executionManual")} · ${principalNames[firedBy]}`
-                : t("executionManual")
-              : t("executionAutomatic")}
+            {t("executionSchedule")}
           </span>
         );
       },

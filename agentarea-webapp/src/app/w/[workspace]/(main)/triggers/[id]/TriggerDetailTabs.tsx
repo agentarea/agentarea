@@ -1,10 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useWorkspacePathname, useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { BarChart3, Gauge, List, Pencil } from "lucide-react";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
 import { CountSegmentedControl } from "@/components/ui/count-segmented-control";
+import {
+  useWorkspacePathname,
+  useWorkspaceRouter,
+} from "@/hooks/useWorkspaceNavigation";
 import MetricsPeriodSelect from "./metrics/MetricsPeriodSelect";
 
 const TABS = [

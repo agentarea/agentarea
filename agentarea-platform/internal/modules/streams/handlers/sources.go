@@ -42,6 +42,7 @@ type sourceJSON struct {
 	ID             string         `json:"id"`
 	Kind           string         `json:"kind"`
 	SourceType     *string        `json:"source_type"`
+	Config         map[string]any `json:"config"`
 	WebhookID      *string        `json:"webhook_id"`
 	WebhookURL     *string        `json:"webhook_url"`
 	EventTemplates map[string]any `json:"event_templates"`
@@ -61,9 +62,12 @@ type sourceCreatedJSON struct {
 
 func (s *Server) sourceOut(src domain.Source) sourceJSON {
 	out := sourceJSON{
-		ID: src.ID, Kind: src.Kind, SourceType: src.SourceType, WebhookID: src.WebhookID,
+		ID: src.ID, Kind: src.Kind, SourceType: src.SourceType, Config: src.WebhookConfig, WebhookID: src.WebhookID,
 		EventTemplates: src.EventTemplates, PollError: src.PollError, Registered: s.svc.Registered(src),
 		CreatedAt: src.CreatedAt.UTC(),
+	}
+	if out.Config == nil {
+		out.Config = map[string]any{}
 	}
 	if src.WebhookID != nil && *src.WebhookID != "" {
 		u := s.svc.PublicWebhookURL(*src.WebhookID)
