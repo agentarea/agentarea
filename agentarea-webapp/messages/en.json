@@ -1712,7 +1712,6 @@
       "workStopped": "Work stopped",
       "workFailed": "Work failed",
       "paused": "Paused",
-      "failed": "{count} failed",
       "toolGroup": {
         "read": "read {count, plural, one {# file} other {# files}}",
         "edited": "edited {count, plural, one {# file} other {# files}}",
