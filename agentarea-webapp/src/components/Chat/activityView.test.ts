@@ -271,7 +271,9 @@ describe("activity view", () => {
       [tool("t1", false), tool("t2")],
       [completed("run-1", [tool("t1"), tool("removed")])]
     );
-    expect(segments[0].kind === "work" && segments[0].run.errorCount).toBe(1);
+    expect(
+      segments[0].kind === "work" && segments[0].run.parts[0].data.success
+    ).toBe(false);
     expect(segments[1].kind === "work" && segments[1].run.completed).toBe(
       false
     );

@@ -1713,7 +1713,6 @@
       "workStopped": "Работа остановлена",
       "workFailed": "Работа не удалась",
       "paused": "Приостановлено",
-      "failed": "с ошибкой: {count}",
       "toolGroup": {
         "read": "прочитано файлов: {count}",
         "edited": "изменено файлов: {count}",

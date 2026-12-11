@@ -127,16 +127,6 @@ export function ActivityGroup({
           />
         )}
         <span className="first-letter:uppercase">{summary}</span>
-        {run.errorCount > 0 && (
-          <>
-            <span className="text-muted-foreground/60" aria-hidden>
-              ·
-            </span>
-            <StatusIndicator kind="failed" size="sm">
-              {t("failed", { count: run.errorCount })}
-            </StatusIndicator>
-          </>
-        )}
         <ChevronDown
           aria-hidden
           className={cn(

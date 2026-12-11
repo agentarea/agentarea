@@ -9,7 +9,6 @@ export interface ActivityRun {
   completed: boolean;
   terminalType?: string;
   actionCount: number;
-  errorCount: number;
 }
 
 export type ActivitySegment =
@@ -87,14 +86,6 @@ function hasText(part: Part): boolean {
     part.eventType === "llm.call.completed" &&
     llmContent(part).length > 0
   );
-}
-
-function failed(part: Part): boolean {
-  if (part.kind === "llm") return part.eventType === "llm.call.failed";
-  if (part.kind !== "tool" || part.eventType === "tool.call") return false;
-  return typeof part.data.exit_code === "number"
-    ? part.data.exit_code !== 0
-    : part.data.success === false;
 }
 
 /**
@@ -192,7 +183,6 @@ export function buildActivitySegments(
             completed: run.completed,
             terminalType: run.terminalType,
             actionCount: tools.length,
-            errorCount: work.filter(failed).length,
           },
         });
       } else {
