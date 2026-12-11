@@ -123,15 +123,31 @@ func TestRunToolsMCPNamesPinningAndVisibility(t *testing.T) {
 	}
 }
 
-func TestRunToolsSkipsUnverifiedAndUnboundInstances(t *testing.T) {
+// A verification is a snapshot of one moment: a server that was down when it
+// ran keeps its pinned tools, and whether it answers now is the call's to find.
+func TestRunToolsOffersPinnedToolsWhateverTheLastVerification(t *testing.T) {
 	f := newRTFixture()
 	a := uuid.NewString()
 	inst := succeeded(a, "x", tool("t", nil))
-	inst.Verification.Status = domain.VerifyFailed
+	inst.Verification = domain.Verification{SchemaVersion: 1, Status: domain.VerifyFailed,
+		Error: &domain.VerificationError{Code: CodeMCPError, Message: "Could not connect to the MCP server"}}
 	f.insts.rows[a] = inst
 	f.graph.allowed["Agent:agent-1#"+a] = true
 	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{{Type: "mcp", Name: a}, {Type: "mcp", Name: "by-name"}}})
-	if err != nil || len(got.Tools) != 0 || len(got.Bindings) != 0 {
+	if err != nil || len(got.Tools) != 1 || got.Tools[0].Name != "mcp__x__t" || len(got.Withheld) != 0 {
+		t.Fatalf("got %+v err %v", got, err)
+	}
+}
+
+func TestRunToolsWithholdsABundleThatLostAMember(t *testing.T) {
+	f := newRTFixture()
+	a := uuid.NewString()
+	f.insts.rows[a] = domain.Instance{ID: a, Name: "b", Transport: domain.TransportBundle, Tools: []any{tool("t", nil)}, ToolsSet: true,
+		JSONSpec: map[string]any{"members": []any{uuid.NewString()}}}
+	f.graph.allowed["Agent:agent-1#"+a] = true
+	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{{Type: "mcp", Name: a}}})
+	if err != nil || len(got.Tools) != 0 || len(got.Withheld) != 1 || got.Withheld[0].ID != a || got.Withheld[0].Name != "b" ||
+		!strings.Contains(got.Withheld[0].Reason, "not found") {
 		t.Fatalf("got %+v err %v", got, err)
 	}
 }

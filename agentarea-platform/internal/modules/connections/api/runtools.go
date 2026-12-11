@@ -28,6 +28,7 @@ type RunToolSet struct {
 	ToolProviders         []runsapi.ToolProvider
 	Bindings              map[string]runsapi.ToolBinding
 	OpenAPIOperationTools map[string][]string
+	Withheld              []runsapi.WithheldConnection
 }
 
 // ErrToolsNotFound: a connection the run selected does not exist or is not

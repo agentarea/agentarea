@@ -64,7 +64,7 @@ written by some path today:
 | `running` | `TemporalTaskManager.submit_task`, once the workflow has started, together with `execution_id`. |
 | `waiting_for_input` | The workflow, when the agent calls `request_user_input`. It waits 30 minutes for an answer. |
 | `waiting_for_continuation` | The workflow, on the iteration limit or the budget ceiling. It waits up to 24 hours. |
-| `waiting_for_infrastructure` | The workflow, while a service it needs (skill storage) is unreachable, or until the model provider's usage limit resets. It retries on its own and goes back to `running`. |
+| `waiting_for_infrastructure` | The workflow, while a service it needs (skill storage, the sandbox, an MCP server) is unreachable, or until the model provider's usage limit resets. It retries on its own and goes back to `running`. |
 | `completed` | The workflow, as soon as the completion gate passes — not at workflow exit. |
 | `failed` | The workflow, on an unsuccessful termination or an unhandled error. |
 | `blocked` | The workflow, when a required capability is unavailable, a governance gate refuses, a requested input is never answered, or the agent completes with `outcome: blocked` in a task that takes no follow-up. |
@@ -171,7 +171,12 @@ the task ends `failed` with failure reason `dependency_unavailable` and a
 message naming the service; a retry continues it from there. Only an
 unreachable service is waited out (object storage, the database, GitHub); any
 other error is final at once. A 24-hour wait adds about 1,700 events to the
-run's history. Skill activation is the one call that waits this way today.
+run's history. Skill activation waits this way, and so does a tool call: a
+shell command whose sandbox never started, or an MCP tool call that never
+reached its server (no connection, or a gateway answering 502, 503 or 504 for
+it). A tool call is tried three times, a second apart, before the wait begins.
+An MCP server that was reached and then failed, timed out or answered with an
+error is not waited out, since it may have acted; that error goes to the model.
 
 ### Waiting out a usage limit
 

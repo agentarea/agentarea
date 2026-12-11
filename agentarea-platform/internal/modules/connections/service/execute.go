@@ -173,6 +173,11 @@ func (s *Service) ExecuteTool(ctx context.Context, ws scope.Workspace, call api.
 		Headers: callHeaders, InputSchema: inst.ToolSchema(tool), Timeout: timeout, Progress: progressOf(call)})
 	if err != nil {
 		s.d.Log.Error("MCP tool call failed", "instance_id", inst.ID, "tool", tool, "error", err)
+		if c, ok := errors.AsType[*notConnected](err); ok && ctx.Err() == nil && unreachable(c.err) {
+			msg := "could not connect to the MCP server"
+			s.stampDispatch(inst.ID, &msg)
+			return api.MCPResult{}, &api.ServerUnreachableError{Server: inst.Name, Err: c.err}
+		}
 		if mcpclient.IsTimeout(err) {
 			reason := "no result within " + strconv.FormatFloat(timeout.Seconds(), 'g', -1, 64) + " s"
 			return fail(fmt.Sprintf("MCP '%s' tool call timed out: %s. The instance's %s (at most %d) sets how long a call may take.",
@@ -273,12 +278,30 @@ func (s *Service) callSetup(ctx context.Context, ws scope.Workspace, inst domain
 	return o, callHeaders, meta, timeout, nil
 }
 
+// notConnected is a call that failed before tools/call was sent.
+type notConnected struct{ err error }
+
+func (e *notConnected) Error() string { return e.err.Error() }
+func (e *notConnected) Unwrap() error { return e.err }
+
+// unreachable is a connection that never reached the server: the network
+// failed, or a gateway in front of it answered that it is not there.
+func unreachable(err error) bool {
+	if mcpclient.IsTransient(err) {
+		return true
+	}
+	if he, ok := errors.AsType[*mcpclient.HTTPError](err); ok {
+		return he.Status == http.StatusBadGateway || he.Status == http.StatusServiceUnavailable || he.Status == http.StatusGatewayTimeout
+	}
+	return false
+}
+
 // callOnce connects and runs one call on its own connection; a server that
 // contradicts the cached era gets the call once more after renegotiating.
 func (s *Service) callOnce(ctx context.Context, o mcpclient.Options, call mcpclient.Call) (*mcpclient.CallResult, error) {
 	c, err := mcpclient.Connect(ctx, o)
 	if err != nil {
-		return nil, err
+		return nil, &notConnected{err}
 	}
 	defer c.Close()
 	res, err := c.CallTool(ctx, call)

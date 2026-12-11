@@ -32,6 +32,7 @@ const (
 	EventTaskAwaitingInfra         = "task.awaiting_infrastructure"
 	EventTaskInfraRecovered        = "task.infrastructure_recovered"
 	EventSkillWithheld             = "skill.withheld"
+	EventConnectionWithheld        = "connection.withheld"
 	EventTaskRetried               = "task.retried"
 	EventExecutionFinished         = "execution.finished"
 	EventExecutionContinuedAsNew   = "execution.continued_as_new"
@@ -74,7 +75,7 @@ func KnownEventType(t string) bool {
 		EventArtifactCreated, EventArtifactUpdated, EventA2UICreate, EventA2UIUpdateComponents, EventA2UIUpdateData,
 		EventA2UIDelete, EventTaskStarted, EventTaskCompleted, EventTaskFailed, EventTaskCancelled,
 		EventTaskAwaitingFollowUp, EventTaskAwaitingContinuation, EventTaskContinued, EventTaskAwaitingInfra,
-		EventTaskInfraRecovered, EventSkillWithheld, EventTaskRetried, EventExecutionFinished,
+		EventTaskInfraRecovered, EventSkillWithheld, EventConnectionWithheld, EventTaskRetried, EventExecutionFinished,
 		EventExecutionContinuedAsNew, EventExecutionPaused, EventExecutionResumed, EventArtifactValidationStarted,
 		EventArtifactValidationDone, EventTurnStarted, EventTurnCompleted, EventTurnAborted, EventBudgetWarning,
 		EventBudgetExceeded, EventBudgetUpdated, EventServicePayment, EventServiceBudgetWarning,

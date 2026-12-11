@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -441,9 +442,9 @@ func (s *Service) dispatch(ctx context.Context, p Principal, in ToolCall, call *
 	if ctx.Err() != nil {
 		return ToolOutput{}, err
 	}
-	var unreachable *UnreachableError
-	if errors.As(err, &unreachable) {
-		return ToolOutput{}, err
+	if u, ok := errors.AsType[*UnreachableError](err); ok {
+		return ToolOutput{}, &durable.ApplicationError{Type: "ServiceUnreachable", Message: u.Error(),
+			Details: []any{map[string]any{"service": u.Service}}, Cause: err}
 	}
 	s.d.Log.ErrorContext(ctx, "tool execution failed", "tool", in.ToolName, "error", err)
 	call.failed(err)

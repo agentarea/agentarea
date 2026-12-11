@@ -196,7 +196,7 @@ func allEventTypes() []string {
 		domain.EventTaskStarted, domain.EventTaskCompleted, domain.EventTaskFailed, domain.EventTaskCancelled,
 		domain.EventTaskAwaitingFollowUp, domain.EventTaskAwaitingContinuation, domain.EventTaskContinued,
 		domain.EventTaskAwaitingInfra, domain.EventTaskInfraRecovered, domain.EventSkillWithheld,
-		domain.EventTaskRetried, domain.EventExecutionFinished, domain.EventExecutionContinuedAsNew,
+		domain.EventConnectionWithheld, domain.EventTaskRetried, domain.EventExecutionFinished, domain.EventExecutionContinuedAsNew,
 		domain.EventExecutionPaused, domain.EventExecutionResumed, domain.EventArtifactValidationStarted,
 		domain.EventArtifactValidationDone, domain.EventTurnStarted, domain.EventTurnCompleted,
 		domain.EventTurnAborted, domain.EventBudgetWarning, domain.EventBudgetExceeded, domain.EventBudgetUpdated,

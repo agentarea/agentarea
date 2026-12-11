@@ -239,7 +239,13 @@ limits.
 - **`succeeded` is a past-tense fact.** Nothing re-verifies a healthy instance on
   a schedule. The monitor sweep only picks up rows at `never_attempted` and
   reaps stale `in_progress` rows. A server that goes down after succeeding keeps
-  reading `succeeded` until something re-verifies it.
+  reading `succeeded` until something re-verifies it. `failed` is past-tense
+  too: a run gets the stored tool list whatever the last verification found,
+  and the call finds out whether the server answers now. A call that never
+  reaches the server is waited out like any unreachable service (see
+  [Waiting for a service](/concepts/execution/tasks#waiting-for-a-service)).
+  An instance with no stored tools gives the run none, and the run's feed shows
+  `connection.withheld` with the reason.
 - **The tool list is a snapshot.** Tools discovered at verification are stored on
   the row. A server that adds a tool later is not rediscovered until a
   re-verification or an explicit

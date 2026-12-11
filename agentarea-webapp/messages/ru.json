@@ -2154,6 +2154,7 @@
       "taskAwaitingInfrastructure": "Ждёт недоступный сервис",
       "taskInfrastructureRecovered": "Сервис снова доступен",
       "skillWithheld": "Навык не предложен по политике",
+      "connectionWithheld": "Подключение не дало запуску инструментов",
       "taskRetried": "Задача перезапущена",
       "executionFinished": "Запуск завершён",
       "executionContinuedAsNew": "Запуск продолжен с новой историей",

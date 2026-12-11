@@ -278,9 +278,11 @@ func (s *Service) codeTools(ctx context.Context, r *runTools, c runsapi.ToolConf
 }
 
 // instanceTools are an instance's pinned tools (ADR-0032): its stored
-// snapshot, taken by a verification when it has none yet. Nil when the
-// instance is not verified.
-func (s *Service) instanceTools(ctx context.Context, ws scope.Workspace, inst domain.Instance) ([]any, error) {
+// snapshot, taken by a verification when it has none yet. A verification
+// says whether the server answered when it ran, not whether it answers now,
+// so a snapshot is offered whatever the last one found; the call finds out.
+// Without tools, why is the reason the run is told.
+func (s *Service) instanceTools(ctx context.Context, ws scope.Workspace, inst domain.Instance) ([]any, string, error) {
 	if inst.Transport == domain.TransportBundle {
 		var members map[string]domain.Instance
 		err := s.readWS(ctx, ws, func(sess db.Session) error {
@@ -289,35 +291,50 @@ func (s *Service) instanceTools(ctx context.Context, ws scope.Workspace, inst do
 			return err
 		})
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
-		if domain.DeriveBundleVerification(inst, members, s.d.Now()).Status != domain.VerifySucceeded {
-			return nil, nil
+		v := domain.DeriveBundleVerification(inst, members, s.d.Now())
+		if v.Status != domain.VerifySucceeded && v.Error != nil && v.Error.Code != domain.BundleMemberNotReady {
+			return nil, v.Error.Message, nil
 		}
-		return inst.AvailableTools(), nil
-	}
-	if inst.Verification.Status != domain.VerifySucceeded {
-		return nil, nil
+		if tools := inst.AvailableTools(); tools != nil {
+			return tools, "", nil
+		}
+		return nil, "the bundle has no tools yet; verify it", nil
 	}
 	if tools := inst.AvailableTools(); tools != nil || inst.ToolsSet {
-		return tools, nil
+		return tools, "", nil
+	}
+	if inst.Verification.Status == domain.VerifyFailed {
+		return nil, unverifiedReason(inst.Verification), nil
 	}
 	if inst.PlatformManaged() {
-		return nil, nil
+		return nil, "the platform has not listed its tools yet", nil
 	}
 	s.d.Log.InfoContext(ctx, "pinning the tools of an MCP instance that has no snapshot", "instance_id", inst.ID)
 	v, err := s.verifyInstance(ctx, ws, inst, false)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if v.Status != domain.VerifySucceeded {
-		return nil, nil
+		return nil, unverifiedReason(v), nil
 	}
 	pinned, err := s.instanceIn(ctx, ws, uuid.MustParse(inst.ID))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return pinned.AvailableTools(), nil
+	return pinned.AvailableTools(), "", nil
+}
+
+// unverifiedReason is why an instance with no snapshot has no tools to give.
+func unverifiedReason(v domain.Verification) string {
+	if v.Status == domain.VerifyInProgress {
+		return "its tools are being listed; the next run gets them"
+	}
+	if v.Error != nil && v.Error.Message != "" {
+		return v.Error.Message
+	}
+	return "its tools were never listed; verify it"
 }
 
 func parseIDs(ids []string) []uuid.UUID {
@@ -357,12 +374,13 @@ func (s *Service) mcpTools(ctx context.Context, ws scope.Workspace, r *runTools,
 	if err != nil {
 		return err
 	}
-	listed, err := s.instanceTools(ctx, ws, inst)
+	listed, why, err := s.instanceTools(ctx, ws, inst)
 	if err != nil {
 		return err
 	}
-	if listed == nil {
-		s.d.Log.InfoContext(ctx, "MCP instance is not verified; its tools are not offered", "instance_id", inst.ID, "status", inst.Verification.Status)
+	if why != "" {
+		s.d.Log.InfoContext(ctx, "MCP instance has no tools to offer", "instance_id", inst.ID, "reason", why)
+		r.out.Withheld = append(r.out.Withheld, runsapi.WithheldConnection{ID: inst.ID, Name: inst.Name, Reason: why})
 		return nil
 	}
 	label := r.claimLabel(inst.ID, inst.Name)

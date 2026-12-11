@@ -30,6 +30,7 @@ const (
 	ErrSpendCapReached           = "SpendCapReached"
 	ErrDependencyUnavailable     = "DependencyUnavailable"
 	ErrSandboxUnavailable        = "SandboxUnavailable"
+	ErrServiceUnreachable        = "ServiceUnreachable"
 	ErrUnfinishedReply           = "UnfinishedReply"
 	ErrLoopDetected              = "LoopDetected"
 )

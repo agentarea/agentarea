@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"io"
 )
 
@@ -52,6 +53,19 @@ type MCPResult struct {
 	Files                    []MCPFile
 	Payments                 []Payment
 }
+
+// ServerUnreachableError is a call that never reached the instance's server:
+// no connection, or a gateway that answered for it. Nothing ran, so the call
+// may be made again once the server answers.
+type ServerUnreachableError struct {
+	Server string
+	Err    error
+}
+
+func (e *ServerUnreachableError) Error() string {
+	return fmt.Sprintf("MCP server '%s' is unreachable: %v", e.Server, e.Err)
+}
+func (e *ServerUnreachableError) Unwrap() error { return e.Err }
 
 // MCPTools runs tool calls on MCP server instances (execute_tool). The
 // instance's endpoint, credentials and context signing are resolved per call.

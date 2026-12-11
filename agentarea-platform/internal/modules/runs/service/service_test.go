@@ -164,6 +164,26 @@ func TestExecuteToolDeniedByPolicyIsAnswered(t *testing.T) {
 	}
 }
 
+func TestAnMCPCallThatNeverReachedItsServerRaisesInsteadOfAnsweringTheModel(t *testing.T) {
+	down := &UnreachableError{Service: "MCP server 'constractio'", Err: errors.New("connection refused")}
+	tool := &fakeTool{err: down}
+	s := New(Deps{Pricing: eurPricing{}, Tools: map[string]ToolCaller{"mcp": tool}, Log: quiet()})
+	out, err := s.ExecuteTool(context.Background(), testPrincipal(), ToolCall{
+		TaskID: "t1", ToolName: "mcp__constractio__company_files",
+		Binding: api.ToolBinding{Source: "mcp", MCP: &api.MCPBinding{InstanceID: "i1", RawName: "company_files"}},
+	})
+	app, ok := errors.AsType[*durable.ApplicationError](err)
+	if !ok || app.Type != "ServiceUnreachable" || app.NonRetryable || !errors.Is(err, down) {
+		t.Fatalf("err = %#v, want a retryable ServiceUnreachable", err)
+	}
+	if d, _ := app.Details[0].(map[string]any); d["service"] != "MCP server 'constractio'" {
+		t.Fatalf("details = %+v", app.Details)
+	}
+	if out.Out.Result != "" {
+		t.Fatalf("the model was answered: %+v", out)
+	}
+}
+
 func TestExecuteToolHeldForApprovalUntilGranted(t *testing.T) {
 	tool := &fakeTool{out: ToolOutput{Success: true, Result: "ok"}}
 	s := New(Deps{Pricing: eurPricing{}, Tools: map[string]ToolCaller{"code": tool}, Log: quiet()})
