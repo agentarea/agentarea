@@ -115,8 +115,8 @@ func TestRunToolsMCPNamesPinningAndVisibility(t *testing.T) {
 		!slices.Equal(bind.RestrictingNames, []string{"mcp:GitHub:search", "search"}) {
 		t.Fatalf("binding %+v %+v", bind, bind.MCP)
 	}
-	if got.Bindings["mcp__github__board"].MCP.OpensApp != "ui://board" {
-		t.Fatalf("board does not open its app")
+	if got.Bindings["mcp__github__board"].MCP.OpensApp != "board" || got.Bindings["mcp__github__search"].MCP.OpensApp != "" {
+		t.Fatalf("board opens %q, search %q; want the raw tool name of the app's entry", got.Bindings["mcp__github__board"].MCP.OpensApp, bind.MCP.OpensApp)
 	}
 	if len(got.ToolProviders) != 2 || got.ToolProviders[0].ProviderType != "mcp" || len(got.ToolProviders[0].Tools) != 2 {
 		t.Fatalf("providers %+v", got.ToolProviders)
