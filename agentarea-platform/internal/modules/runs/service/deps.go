@@ -72,6 +72,7 @@ type ToolSet struct {
 	ToolProviders         []api.ToolProvider
 	Bindings              map[string]api.ToolBinding
 	OpenAPIOperationTools map[string][]string
+	Withheld              []api.WithheldConnection
 }
 
 // InputsRequest names the files a run starts with.

@@ -115,6 +115,11 @@ func TestSpanFormatsWholeUnits(t *testing.T) {
 
 // sandboxDown answers a tool call with SandboxUnavailable for the first `down` attempts of each call.
 func sandboxDown(down int) func(ToolCallRequest) (ToolCallResult, error) {
+	return toolDown(down, ErrSandboxUnavailable, "Sandbox")
+}
+
+// toolDown answers a tool call with an outage of service for the first `down` attempts of each call.
+func toolDown(down int, errType, service string) func(ToolCallRequest) (ToolCallResult, error) {
 	var mu sync.Mutex
 	seen := map[string]int{}
 	return func(req ToolCallRequest) (ToolCallResult, error) {
@@ -123,8 +128,7 @@ func sandboxDown(down int) func(ToolCallRequest) (ToolCallResult, error) {
 		n := seen[req.ToolCallID]
 		mu.Unlock()
 		if n <= down {
-			return ToolCallResult{}, temporal.NewApplicationError("the sandbox is unavailable right now, so the command did not run",
-				ErrSandboxUnavailable, map[string]any{"service": "Sandbox"})
+			return ToolCallResult{}, temporal.NewApplicationError(service+" is unreachable", errType, map[string]any{"service": service})
 		}
 		return ToolCallResult{Success: true, Result: "found " + req.ToolCallID, Source: "mcp"}, nil
 	}
@@ -156,6 +160,25 @@ func TestAToolWhoseSandboxNeverStartedWaitsItOutAndTheModelNeverHears(t *testing
 	contains(t, statusesOf(f, parentTask), StatusWaitingForInfra, "running", StatusCompleted)
 	tools := f.messages(parentTask, "tool")
 	if len(tools) != 1 || tools[0].Content != "found c1" {
+		t.Fatalf("tool messages = %+v, want only the result", tools)
+	}
+}
+
+func TestAnMCPServerThatCannotBeReachedIsWaitedOut(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.OutageWait = api.OutageWait{RetryWindow: time.Minute, Backoff: []time.Duration{time.Minute}, Deadline: time.Hour}
+	f.llm[parentTask] = turns(calls(ToolCall{ID: "c1", Name: "search", Arguments: `{}`}), text("Done."))
+	f.tool = toolDown(4, ErrServiceUnreachable, "MCP server 'constractio'")
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+	if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil {
+		t.Fatalf("workflow: %v", env.GetWorkflowError())
+	}
+	contains(t, f.events(parentTask), domain.EventTaskAwaitingInfra, domain.EventTaskInfraRecovered)
+	if awaiting := f.eventData(parentTask, domain.EventTaskAwaitingInfra); awaiting[0]["service"] != "MCP server 'constractio'" {
+		t.Fatalf("awaiting = %+v", awaiting[0])
+	}
+	if tools := f.messages(parentTask, "tool"); len(tools) != 1 || tools[0].Content != "found c1" {
 		t.Fatalf("tool messages = %+v, want only the result", tools)
 	}
 }
@@ -201,5 +224,22 @@ func TestARunGivesUpOnASandboxThatNeverComes(t *testing.T) {
 		if strings.Contains(m.Content, "sandbox") || strings.Contains(m.Content, "Tool execution failed") {
 			t.Fatalf("the model was told: %+v", m)
 		}
+	}
+}
+
+// A connection with nothing to give the run is told in the run's feed, not only the server log.
+func TestAWithheldConnectionIsInTheRunsFeed(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.WithheldConnections = []api.WithheldConnection{{ID: "i1", Name: "constractio", Reason: "Could not connect to the MCP server"}}
+	f.llm[parentTask] = turns(text("Done."))
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+	if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil {
+		t.Fatalf("workflow: %v", env.GetWorkflowError())
+	}
+	got := f.eventData(parentTask, domain.EventConnectionWithheld)
+	if len(got) != 1 || got[0]["connection_id"] != "i1" || got[0]["connection_name"] != "constractio" ||
+		got[0]["reason"] != "Could not connect to the MCP server" {
+		t.Fatalf("connection.withheld = %+v", got)
 	}
 }

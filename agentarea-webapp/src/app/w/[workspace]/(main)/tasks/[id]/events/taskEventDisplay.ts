@@ -65,6 +65,7 @@ const TYPE_KEYS: Readonly<Record<TaskEventType, string>> = {
   "task.awaiting_infrastructure": "taskAwaitingInfrastructure",
   "task.infrastructure_recovered": "taskInfrastructureRecovered",
   "skill.withheld": "skillWithheld",
+  "connection.withheld": "connectionWithheld",
   "task.retried": "taskRetried",
   "execution.finished": "executionFinished",
   "execution.continued_as_new": "executionContinuedAsNew",
@@ -209,7 +210,10 @@ export function eventFacts(
   const facts: EventFact[] = [];
 
   const tool =
-    text(data.tool_name) ?? text(data.skill_name) ?? text(data.script_name);
+    text(data.tool_name) ??
+    text(data.skill_name) ??
+    text(data.connection_name) ??
+    text(data.script_name);
   if (tool) facts.push({ kind: "tool", value: tool });
 
   const args = record(data.arguments);

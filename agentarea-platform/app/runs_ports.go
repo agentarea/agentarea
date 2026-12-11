@@ -42,6 +42,9 @@ func (c mcpCaller) Call(ctx context.Context, inv runsservice.ToolInvocation) (ru
 		}
 	}
 	r, err := c.t.Call(ctx, call)
+	if u, ok := errors.AsType[*connectionsapi.ServerUnreachableError](err); ok {
+		return runsservice.ToolOutput{}, &runsservice.UnreachableError{Service: "MCP server '" + u.Server + "'", Err: u.Err}
+	}
 	if err != nil {
 		return runsservice.ToolOutput{}, err
 	}

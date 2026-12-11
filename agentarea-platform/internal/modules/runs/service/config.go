@@ -94,7 +94,7 @@ func (s *Service) ResolveRunConfig(ctx context.Context, p Principal, in ResolveI
 		Agent: agent, Model: model, Policy: in.Policy, Governance: in.Governance, ProjectInstructions: projects,
 		ContextStrategy: model.DefaultContextStrategy, Tools: tools.Tools, SearchableTools: tools.SearchableTools,
 		ToolProviders: tools.ToolProviders, Bindings: bindingsWithPolicyNames(tools.Bindings),
-		OpenAPIOperationTools: tools.OpenAPIOperationTools, Skills: skills, WithheldSkills: withheld,
+		OpenAPIOperationTools: tools.OpenAPIOperationTools, WithheldConnections: tools.Withheld, Skills: skills, WithheldSkills: withheld,
 		SkillsWindowShare: s.d.Settings.SkillsWindowShare, OutageWait: s.d.Settings.OutageWait,
 	}
 	cfg.Agent.ModelID = modelID

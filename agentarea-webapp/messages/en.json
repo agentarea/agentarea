@@ -2153,6 +2153,7 @@
       "taskAwaitingInfrastructure": "Waiting for a service",
       "taskInfrastructureRecovered": "Service is back",
       "skillWithheld": "Skill withheld by policy",
+      "connectionWithheld": "Connection gave the run no tools",
       "taskRetried": "Task retried",
       "executionFinished": "Run finished",
       "executionContinuedAsNew": "Run restarted with fresh history",

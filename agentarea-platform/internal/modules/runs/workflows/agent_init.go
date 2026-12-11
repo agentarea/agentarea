@@ -160,6 +160,9 @@ func (r *agentRun) configure(ctx workflow.Context, selections RunSelections) err
 	for _, w := range cfg.WithheldSkills {
 		r.emit(ctx, domain.EventSkillWithheld, map[string]any{"skill_id": w.ID, "skill_name": w.Name, "reason": w.Reason})
 	}
+	for _, w := range cfg.WithheldConnections {
+		r.emit(ctx, domain.EventConnectionWithheld, map[string]any{"connection_id": w.ID, "connection_name": w.Name, "reason": w.Reason})
+	}
 	var params map[string]any
 	if r.goal != nil {
 		params = r.goal.Context

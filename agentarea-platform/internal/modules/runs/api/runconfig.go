@@ -50,6 +50,8 @@ type RunConfig struct {
 	Bindings map[string]ToolBinding `json:"bindings"`
 	// OpenAPIOperationTools maps an OpenAPI attachment's name to its operation tools, for policy names.
 	OpenAPIOperationTools map[string][]string `json:"openapi_operation_tools"`
+	// WithheldConnections are the agent's connections whose tools the run could not be given.
+	WithheldConnections []WithheldConnection `json:"withheld_connections,omitempty"`
 	// Delegates are the local agents the run may delegate to, by tool name.
 	Delegates map[string]Delegate `json:"delegates"`
 
@@ -339,6 +341,13 @@ type Skill struct {
 }
 
 type WithheldSkill struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+}
+
+// WithheldConnection is a connection of the agent that has no tools to give the run.
+type WithheldConnection struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Reason string `json:"reason"`

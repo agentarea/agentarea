@@ -350,7 +350,7 @@ func (r *agentRun) toolActivity(ctx workflow.Context, c ToolCall, req ToolCallRe
 	}
 	var res ToolCallResult
 	actx := activityCtx(ctx, api.ActivityExecuteTool, "", 0)
-	err := r.throughOutage(ctx, fmt.Sprintf("running tool '%s'", c.Name), sandboxOutage, func(time.Duration, bool) error {
+	err := r.throughOutage(ctx, fmt.Sprintf("running tool '%s'", c.Name), toolOutage, func(time.Duration, bool) error {
 		return workflow.ExecuteActivity(actx, api.ActivityExecuteTool, req).Get(ctx, &res)
 	})
 	if err != nil && (isCancellation(err) || ctx.Err() != nil) {
@@ -411,6 +411,13 @@ func (r *agentRun) sandboxExec(ctx workflow.Context, c ToolCall, req ToolCallReq
 // sandboxOutage: the tool did not run because its sandbox never started, and the activity's retries ran out.
 func sandboxOutage(err error) bool {
 	return isOutage(err) && appErrorType(err) == ErrSandboxUnavailable
+}
+
+// toolOutage: the tool did not run because its sandbox never started or its
+// server could not be reached, and the activity's retries ran out.
+func toolOutage(err error) bool {
+	t := appErrorType(err)
+	return isOutage(err) && (t == ErrSandboxUnavailable || t == ErrServiceUnreachable)
 }
 
 // sandboxExecOutage is sandboxOutage, or a command no sandbox worker took (sandboxExec
