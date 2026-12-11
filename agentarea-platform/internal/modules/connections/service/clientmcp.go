@@ -310,6 +310,15 @@ func uiResourceURI(tool map[string]any) string {
 	return ""
 }
 
+// opensApp is the raw name of a model-visible tool that opens an MCP App, the
+// entry the conversation renders the app by; "" for a tool that opens none.
+func opensApp(tool map[string]any, raw string) string {
+	if domain.ToolVisibility(tool)["model"] && uiResourceURI(tool) != "" {
+		return raw
+	}
+	return ""
+}
+
 func toolName(tool map[string]any) string { n, _ := tool["name"].(string); return n }
 
 // noteApp is _note_app: the member's app is carried once a model-visible

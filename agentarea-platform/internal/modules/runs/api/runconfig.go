@@ -261,7 +261,8 @@ type MCPBinding struct {
 	EnvSecretNames []string `json:"env_secret_names"`
 	// SignsContext sends the signed X-AgentArea-Context header.
 	SignsContext bool `json:"signs_context"`
-	// OpensApp names the MCP App the tool's result opens; empty for none.
+	// OpensApp is the raw name of the tool when its result opens an MCP App, the
+	// entry the conversation renders the app by; empty for none.
 	OpensApp string `json:"opens_app"`
 }
 

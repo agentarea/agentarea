@@ -396,7 +396,7 @@ func (s *Service) mcpTools(ctx context.Context, ws scope.Workspace, r *runTools,
 		b := runsapi.ToolBinding{Source: "mcp", PolicyNames: policy,
 			RestrictingNames: []string{toolname.MCPToolTarget(inst.Name, raw), raw},
 			MCP: &runsapi.MCPBinding{InstanceID: inst.ID, InstanceName: inst.Name, AttachmentRef: c.Name, RawName: raw,
-				ServerName: inst.Name, OpensApp: uiResourceURI(t)}}
+				ServerName: inst.Name, OpensApp: opensApp(t, raw)}}
 		if inst.AuthConfigID != nil {
 			b.MCP.AuthConfigID = *inst.AuthConfigID
 		}
