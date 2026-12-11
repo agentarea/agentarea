@@ -147,7 +147,7 @@ func TestEventsListNamesTheReadableStreams(t *testing.T) {
 	g := newEventsRig(t)
 	orders := g.stream("orders")
 	g.stream("hidden")
-	g.graph.Readable = []string{orders}
+	g.graph.Guest, g.graph.Readable = true, []string{orders}
 
 	got := g.ok("events/list", map[string]any{})
 	events, _ := got["events"].([]any)

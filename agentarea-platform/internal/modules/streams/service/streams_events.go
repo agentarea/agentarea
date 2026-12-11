@@ -482,11 +482,7 @@ func (s *Service) WorkspaceFeed(ctx context.Context, f domain.FeedFilter, before
 
 // readableStreams is _readable_streams: the ids of the workspace's streams the caller reads.
 func (s *Service) readableStreams(ctx context.Context, sess db.Session, c authn.Caller) ([]string, error) {
-	ids, err := s.readable(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := s.ss.ListStreams(ctx, sess, ids, StreamListLimit, 0)
+	rows, err := s.visibleStreams(ctx, sess, c)
 	if err != nil {
 		return nil, err
 	}

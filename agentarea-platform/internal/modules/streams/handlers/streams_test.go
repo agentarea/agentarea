@@ -119,12 +119,12 @@ func TestStreamsCRUDAndInUse(t *testing.T) {
 	if err := json.Unmarshal(g.do(http.MethodGet, "/", nil).Body.Bytes(), &listed); err != nil || len(listed) != 2 {
 		t.Fatalf("list = %v %v", listed, err)
 	}
-	g.graph.Readable = []string{a}
+	g.graph.Guest, g.graph.Readable = true, []string{a}
 	_ = json.Unmarshal(g.do(http.MethodGet, "/", nil).Body.Bytes(), &listed)
 	if len(listed) != 1 || listed[0]["id"] != a {
 		t.Fatalf("narrowed list = %v", listed)
 	}
-	g.graph.Readable = []string{a, b}
+	g.graph.Guest, g.graph.Readable = false, []string{a, b}
 
 	g.expect(g.do(http.MethodPost, "/"+a+"/forwards", map[string]any{"output_stream_ids": []string{}}), http.StatusUnprocessableEntity, "")
 	g.expect(g.do(http.MethodPost, "/"+a+"/forwards", map[string]any{"output_stream_ids": []string{a}}), http.StatusBadRequest,
@@ -239,11 +239,15 @@ func TestEventsReads(t *testing.T) {
 	if next["facets"] != nil {
 		t.Fatalf("facets on a later page = %v", next)
 	}
-	g.graph.Readable = nil
+	if g.graph.Listed != 0 {
+		t.Fatalf("lists enumerated the graph %d times", g.graph.Listed)
+	}
+	g.graph.Guest, g.graph.Readable = true, nil
 	empty := g.expect(g.do(http.MethodGet, "/events", nil), http.StatusOK, "")
 	if len(empty["events"].([]any)) != 0 {
 		t.Fatalf("unreadable streams in feed = %v", empty)
 	}
+	g.graph.Guest = false
 	g.expect(g.do(http.MethodGet, "/"+a+"/subscriptions/"+uuid.NewString()+"/outcomes", nil), http.StatusNotFound, "Subscription not found in stream")
 	g.expect(g.do(http.MethodGet, "/events/live", nil), http.StatusServiceUnavailable, "")
 }

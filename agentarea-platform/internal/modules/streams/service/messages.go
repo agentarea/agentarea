@@ -291,12 +291,9 @@ func agentOf(c authn.Caller) string {
 func (s *Service) messengerBots(ctx context.Context, c authn.Caller, ref string) ([]messengerBot, error) {
 	var streams []domain.Stream
 	if ref == "" {
-		ids, err := s.readable(ctx, c)
-		if err != nil {
-			return nil, err
-		}
-		err = s.read(ctx, c.Workspace, func(sess db.Session) error {
-			streams, err = s.ss.ListStreams(ctx, sess, ids, StreamListLimit, 0)
+		err := s.read(ctx, c.Workspace, func(sess db.Session) error {
+			var err error
+			streams, err = s.visibleStreams(ctx, sess, c)
 			return err
 		})
 		if err != nil {

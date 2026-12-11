@@ -254,6 +254,30 @@ func ReadableResourceIDs(ctx context.Context, l Lister, subject string) (map[str
 	return out, nil
 }
 
+// ReadableOf is which of ids subject may read, in their order: one batch
+// check, each object asked about itself (zero trust, ADR-0070). It never lists
+// what subject reads, and never answers for an object on its workspace's word.
+func ReadableOf(ctx context.Context, b BatchChecker, subject string, ids []string) ([]string, error) {
+	if len(ids) == 0 {
+		return []string{}, nil
+	}
+	items := make([]CheckItem, len(ids))
+	for i, id := range ids {
+		items[i] = CheckItem{Subject: subject, Relation: CanRead, ObjectType: TypeResource, ObjectID: id}
+	}
+	allowed, err := b.BatchCheck(ctx, items)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(ids))
+	for i, id := range ids {
+		if allowed[i] {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 // PersonalTuples mark a connection personal: only its creator and the agents
 // it was lent to may call through it.
 func PersonalTuples(connectionID string) []Tuple {
