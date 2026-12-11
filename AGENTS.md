@@ -76,6 +76,8 @@ make down-dev       # Stop containers
 
 **Layering:** a module imports the kernel, itself and other modules' `api` only; SQL lives in a module's `store/` and `internal/kernel/db`, the Temporal SDK in `internal/kernel/durable` and `modules/*/workflows`. `tools/archgen` generates `.golangci.yml` from these rules; `make check` fails on a violation.
 
+**Zero Trust:** every read, write and call is decided by the authorization graph (tools: the one PDP) at the point of use. No grant is deny, an unreachable graph is an error, never "allow" or "nothing to show". Code checks a permission, never a role, a membership row or a flag, and reuses no decision beyond its request. Lists select rows in the DB and check each row itself with `authz.ReadableOf` (one `BatchCheck`), never on its workspace's or folder's word (ADR-0070).
+
 **Workspace Scoping:** a store runs queries only through a `db.Session` bound to the workspace the call acts in; workspace-less tables go through `db.Global`, named so a reviewer sees it.
 
 **Temporal Workflows:** per module in `internal/modules/<module>/workflows`, run by the `worker` role.
@@ -84,6 +86,8 @@ make down-dev       # Stop containers
 
 ## ANTI-PATTERNS
 
+- **NEVER** decide access without the graph (a membership shortcut, a role name, a cached answer) → ask `authz` at the point of use; no grant is deny
+- **NEVER** call `ListObjects` on a request path to filter a list → select rows in the DB, then `authz.ReadableOf` (ADR-0070)
 - **NEVER** query workspace data outside a `db.Session` → workspace-less access goes through `db.Global`
 - **NEVER** publish events to Redis only → must also store in DB
 - **NEVER** edit a migration that has shipped (`00001_baseline.sql` included) → add the next goose file in `internal/schema/migrations/`

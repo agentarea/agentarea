@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -130,9 +131,14 @@ type Graph struct {
 	mu       sync.Mutex
 	Allow    map[string]bool
 	AllowAll bool
-	// Readable is what ListObjects lists under AllowAll.
+	// Guest makes the caller read no workspace root project under AllowAll: it reads only the
+	// resource ids in Readable, as a folder guest or a role on one resource does.
+	Guest bool
+	// Readable is what ListObjects lists under AllowAll, and all a Guest reads.
 	Readable []string
 	Writes   []authz.Tuple
+	// Listed counts ListObjects calls: a list on a request path checks, it does not enumerate.
+	Listed int
 }
 
 var _ authz.Graph = (*Graph)(nil)
@@ -147,6 +153,11 @@ func (g *Graph) Grant(subject, relation, resourceID string) {
 
 // Check answers from Allow.
 func (g *Graph) Check(_ context.Context, subject, relation, objectType, objectID string) (bool, error) {
+	if g.AllowAll && g.Guest {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		return objectType == authz.TypeResource && slices.Contains(g.Readable, objectID), nil
+	}
 	if g.AllowAll {
 		return true, nil
 	}
@@ -170,6 +181,7 @@ func (g *Graph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool
 func (g *Graph) ListObjects(_ context.Context, subject, relation, _ string) ([]string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.Listed++
 	if g.AllowAll {
 		return append([]string(nil), g.Readable...), nil
 	}

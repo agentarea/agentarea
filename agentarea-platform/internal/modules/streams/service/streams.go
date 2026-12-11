@@ -24,18 +24,26 @@ func parseStreamID(id string) (uuid.UUID, error) {
 	return u, nil
 }
 
-// readable is readable_resource_ids: the resource ids the caller's subject may read.
-func (s *Service) readable(ctx context.Context, c authn.Caller) ([]string, error) {
-	ids, err := authz.ReadableResourceIDs(ctx, s.d.Graph, c.GraphSubject())
+// visibleStreams is the workspace's streams the caller may read, at most StreamListLimit: the
+// rows the store selects, checked with authz.ReadableOf. It never enumerates the graph (ADR-0070).
+func (s *Service) visibleStreams(ctx context.Context, sess db.Session, c authn.Caller) ([]domain.Stream, error) {
+	rows, err := s.ss.ListStreams(ctx, sess, nil, StreamListLimit, 0)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]string, 0, len(ids))
-	for id := range ids {
-		out = append(out, id)
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
 	}
-	slices.Sort(out)
-	return out, nil
+	readable, err := authz.ReadableOf(ctx, s.d.Graph, c.GraphSubject(), ids)
+	if err != nil {
+		return nil, err
+	}
+	keep := make(map[string]bool, len(readable))
+	for _, id := range readable {
+		keep[id] = true
+	}
+	return slices.DeleteFunc(rows, func(r domain.Stream) bool { return !keep[r.ID] }), nil
 }
 
 // RequireStream is the route's requires(permission, "stream", stream_id).
@@ -53,14 +61,14 @@ func (s *Service) ListStreams(ctx context.Context, limit, offset int) ([]domain.
 	if err != nil {
 		return nil, err
 	}
-	ids, err := s.readable(ctx, c)
-	if err != nil {
-		return nil, err
-	}
 	var out []domain.Stream
 	err = s.read(ctx, c.Workspace, func(sess db.Session) error {
-		out, err = s.ss.ListStreams(ctx, sess, ids, int32(limit), int32(offset)) //nolint:gosec // bounded by the route
-		return err
+		visible, err := s.visibleStreams(ctx, sess, c)
+		if err != nil {
+			return err
+		}
+		out = visible[min(offset, len(visible)):min(offset+limit, len(visible))]
+		return nil
 	})
 	return out, err
 }
