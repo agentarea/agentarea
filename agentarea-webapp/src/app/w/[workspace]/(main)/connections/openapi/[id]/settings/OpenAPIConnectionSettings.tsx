@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { KeyRound, SlidersHorizontal } from "lucide-react";
 import FormError from "@/components/FormError";
+import NoticeBanner from "@/components/NoticeBanner";
 import {
   EmptyRow,
   SectionCard,
@@ -97,6 +98,8 @@ export default function OpenAPIConnectionSettings({
   const signsInWithOAuth =
     Boolean(connection.registry_item_id) &&
     (Boolean(connection.auth_config_id) || connection.status === "pending");
+  // The API says whether the caller may change it; without it the page only shows.
+  const canEdit = connection.can_edit ?? false;
 
   return (
     <div className="h-full overflow-y-auto bg-muted/20 px-4 py-5 font-inter">
@@ -105,8 +108,15 @@ export default function OpenAPIConnectionSettings({
           <FormError>{t("oauthError", { reason: oauthError })}</FormError>
         )}
         {error && <FormError>{error}</FormError>}
+        {!canEdit && (
+          <NoticeBanner title={t("readOnly.title")}>
+            {connection.managed_by === "platform"
+              ? t("readOnly.platformDescription")
+              : t("readOnly.description")}
+          </NoticeBanner>
+        )}
 
-        {signsInWithOAuth && (
+        {canEdit && signsInWithOAuth && (
           <SectionCard>
             <SectionCardHead
               icon={<KeyRound />}
@@ -131,24 +141,26 @@ export default function OpenAPIConnectionSettings({
             title={t("headersTitle")}
             count={headers.length}
             action={
-              <SectionEditAction
-                open={headersDraft !== null}
-                hasRows={headers.length > 0}
-                busy={saving === "headers"}
-                onOpen={() => {
-                  setError(null);
-                  setHeadersDraft(toHeaderRows(headers));
-                }}
-                onCancel={() => setHeadersDraft(null)}
-                onSave={() =>
-                  save(
-                    "headers",
-                    { custom_headers: cleanHeaderRows(headersDraft ?? []) },
-                    () => setHeadersDraft(null)
-                  )
-                }
-                saveLabel={tConn("saveHeaders")}
-              />
+              canEdit && (
+                <SectionEditAction
+                  open={headersDraft !== null}
+                  hasRows={headers.length > 0}
+                  busy={saving === "headers"}
+                  onOpen={() => {
+                    setError(null);
+                    setHeadersDraft(toHeaderRows(headers));
+                  }}
+                  onCancel={() => setHeadersDraft(null)}
+                  onSave={() =>
+                    save(
+                      "headers",
+                      { custom_headers: cleanHeaderRows(headersDraft ?? []) },
+                      () => setHeadersDraft(null)
+                    )
+                  }
+                  saveLabel={tConn("saveHeaders")}
+                />
+              )
             }
           />
           {headersDraft !== null ? (
@@ -172,28 +184,30 @@ export default function OpenAPIConnectionSettings({
             title={t("queryParamsTitle")}
             count={queryParams.length}
             action={
-              <SectionEditAction
-                open={queryDraft !== null}
-                hasRows={queryParams.length > 0}
-                busy={saving === "queryParams"}
-                onOpen={() => {
-                  setError(null);
-                  setQueryDraft(toQueryParamRows(queryParams));
-                }}
-                onCancel={() => setQueryDraft(null)}
-                onSave={() =>
-                  save(
-                    "queryParams",
-                    {
-                      custom_query_params: cleanQueryParamRows(
-                        queryDraft ?? []
-                      ),
-                    },
-                    () => setQueryDraft(null)
-                  )
-                }
-                saveLabel={tConn("saveQueryParams")}
-              />
+              canEdit && (
+                <SectionEditAction
+                  open={queryDraft !== null}
+                  hasRows={queryParams.length > 0}
+                  busy={saving === "queryParams"}
+                  onOpen={() => {
+                    setError(null);
+                    setQueryDraft(toQueryParamRows(queryParams));
+                  }}
+                  onCancel={() => setQueryDraft(null)}
+                  onSave={() =>
+                    save(
+                      "queryParams",
+                      {
+                        custom_query_params: cleanQueryParamRows(
+                          queryDraft ?? []
+                        ),
+                      },
+                      () => setQueryDraft(null)
+                    )
+                  }
+                  saveLabel={tConn("saveQueryParams")}
+                />
+              )
             }
           />
           {queryDraft !== null ? (
@@ -214,6 +228,7 @@ export default function OpenAPIConnectionSettings({
         <ConnectionCostSection
           cost={connection.cost}
           managedBy={connection.managed_by}
+          readOnly={!canEdit}
           onSave={(cost) =>
             updateOpenAPIConnectionAction(connection.id, { cost })
           }

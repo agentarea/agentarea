@@ -31,12 +31,13 @@ export default async function OpenAPIConnectionLayout({
           { label: t("title"), href: "/connections" },
           { label: connection.name, href: `/connections/openapi/${id}` },
         ],
-        controls: (
+        // Deleting needs manage on the connection; without it there is no control.
+        controls: connection.can_manage ? (
           <OpenAPIConnectionHeaderControls
             connectionId={connection.id}
             connectionName={connection.name}
           />
-        ),
+        ) : undefined,
       }}
       className="p-0"
       subheader={

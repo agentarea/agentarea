@@ -40,6 +40,9 @@ export default function OpenAPIToolsView({
     setOpenAPIToolPoliciesAction(connection.id, names, value)
   );
   const facets = useToolFacets(tools, null, policy.policyOf);
+  // Re-reading the spec changes the connection: only for a caller who may.
+  const canRefresh =
+    Boolean(connection.spec_url) && (connection.can_edit ?? false);
 
   const refresh = async () => {
     if (refreshing) return;
@@ -66,7 +69,7 @@ export default function OpenAPIToolsView({
         <ToolsToolbar
           facets={facets}
           controls={
-            connection.spec_url ? (
+            canRefresh ? (
               <ToolbarRefreshButton
                 onRefresh={refresh}
                 refreshing={refreshing}
@@ -97,7 +100,7 @@ export default function OpenAPIToolsView({
             visual={<ToolsScene />}
             visualSize="md"
             action={
-              connection.spec_url
+              canRefresh
                 ? { label: t("refreshFromSpec"), onClick: refresh }
                 : undefined
             }

@@ -5,7 +5,10 @@ import { useTranslations } from "next-intl";
 import { Wallet } from "lucide-react";
 import FormError from "@/components/FormError";
 import FormLabel from "@/components/FormLabel/FormLabel";
-import { SectionCard, SectionCardHead } from "@/components/Overview/OverviewCard";
+import {
+  SectionCard,
+  SectionCardHead,
+} from "@/components/Overview/OverviewCard";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -39,16 +42,19 @@ const MODES: CostMode[] = [
  * the platform pays for is priced by billing, so it shows nothing here.
  *
  * A section card of the connection overview, edited in place like its headers:
- * Edit, Cancel and Save sit in the card head.
+ * Edit, Cancel and Save sit in the card head; a caller who may not change the
+ * connection (readOnly) gets the summary alone.
  */
 export function ConnectionCostSection({
   cost,
   managedBy,
+  readOnly,
   onSave,
   onSaved,
 }: {
   cost: CostDeclaration | null | undefined;
   managedBy?: string | null;
+  readOnly?: boolean;
   onSave: (cost: CostDeclaration | null) => Promise<ApiResultLike>;
   onSaved: () => void;
 }) {
@@ -93,19 +99,21 @@ export function ConnectionCostSection({
         icon={<Wallet />}
         title={t("title")}
         action={
-          <SectionEditAction
-            open={editing}
-            hasRows
-            busy={saving}
-            onOpen={() => {
-              setForm(costToForm(cost));
-              setError(null);
-              setEditing(true);
-            }}
-            onCancel={() => setEditing(false)}
-            onSave={save}
-            saveLabel={t("saveCost")}
-          />
+          !readOnly && (
+            <SectionEditAction
+              open={editing}
+              hasRows
+              busy={saving}
+              onOpen={() => {
+                setForm(costToForm(cost));
+                setError(null);
+                setEditing(true);
+              }}
+              onCancel={() => setEditing(false)}
+              onSave={save}
+              saveLabel={t("saveCost")}
+            />
+          )
         }
       />
 

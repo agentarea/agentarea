@@ -91,7 +91,8 @@ func namedFields[T domain.Header | domain.QueryParam](items []T) []api.NamedFiel
 	return out
 }
 
-func openAPIOut(conn domain.Connection) api.OpenAPIConnection {
+func openAPIOut(v service.ConnectionView) api.OpenAPIConnection {
+	conn := v.Connection
 	tools := make([]api.OpenAPITool, 0, len(conn.AvailableTools))
 	for _, t := range conn.AvailableTools {
 		tools = append(tools, api.OpenAPITool{Name: t.Name, Description: t.Description})
@@ -105,6 +106,7 @@ func openAPIOut(conn domain.Connection) api.OpenAPIConnection {
 		SpecURL: conn.SpecURL, AuthConfigID: conn.AuthConfigID,
 		CustomHeaders: namedFields(conn.CustomHeaders), CustomQueryParams: namedFields(conn.CustomQuery),
 		URLVariables: vars, Tools: tools, Status: conn.Status, LastDispatch: conn.LastDispatch,
+		CanEdit: v.CanEdit, CanManage: v.CanManage,
 	}
 }
 
@@ -121,7 +123,7 @@ func (t OpenAPIToolset) Create(ctx context.Context, c authn.Caller, doc json.Raw
 	if err != nil {
 		return api.OpenAPIConnection{}, err
 	}
-	return openAPIOut(v.Connection), nil
+	return openAPIOut(v), nil
 }
 
 func (t OpenAPIToolset) List(ctx context.Context, c authn.Caller, search string, limit, offset int) ([]api.OpenAPIConnection, int, error) {
@@ -131,7 +133,7 @@ func (t OpenAPIToolset) List(ctx context.Context, c authn.Caller, search string,
 	}
 	out := make([]api.OpenAPIConnection, len(vs))
 	for i, v := range vs {
-		out[i] = openAPIOut(v.Connection)
+		out[i] = openAPIOut(v)
 	}
 	return out, total, nil
 }
@@ -145,11 +147,20 @@ func (t OpenAPIToolset) Get(ctx context.Context, c authn.Caller, connectionID st
 	if err != nil {
 		return api.OpenAPIConnection{}, notFoundAs(err, api.ErrNotFound)
 	}
-	return openAPIOut(v.Connection), nil
+	return openAPIOut(v), nil
+}
+
+// editable is the tools' edit check, refused as the edit routes refuse it.
+func (t OpenAPIToolset) editable(ctx context.Context, c authn.Caller, connectionID string) (uuid.UUID, error) {
+	id, err := uuid.Parse(connectionID)
+	if err != nil {
+		return uuid.Nil, errors.New("connection_id must be a UUID")
+	}
+	return id, t.Svc.RequireConnectionEdit(ctx, c, id)
 }
 
 func (t OpenAPIToolset) Update(ctx context.Context, c authn.Caller, connectionID string, doc json.RawMessage) (api.OpenAPIConnection, error) {
-	id, err := requireOn(ctx, t.Svc, c, "edit", "openapi_connection", "connection_id", connectionID)
+	id, err := t.editable(ctx, c, connectionID)
 	if err != nil {
 		return api.OpenAPIConnection{}, err
 	}
@@ -168,11 +179,11 @@ func (t OpenAPIToolset) Update(ctx context.Context, c authn.Caller, connectionID
 	if err != nil {
 		return api.OpenAPIConnection{}, notFoundAs(err, api.ErrNotFound)
 	}
-	return openAPIOut(v.Connection), nil
+	return openAPIOut(v), nil
 }
 
 func (t OpenAPIToolset) DiscoverTools(ctx context.Context, c authn.Caller, connectionID string) (api.OpenAPIDiscovery, error) {
-	id, err := requireOn(ctx, t.Svc, c, "edit", "openapi_connection", "connection_id", connectionID)
+	id, err := t.editable(ctx, c, connectionID)
 	if err != nil {
 		return api.OpenAPIDiscovery{}, err
 	}

@@ -203,6 +203,13 @@ func (g worldGraph) Check(context.Context, string, string, string, string) (bool
 	return g.w.allow, nil
 }
 func (g worldGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error) { return nil, nil }
+func (g worldGraph) BatchCheck(_ context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i := range out {
+		out[i] = g.w.allow
+	}
+	return out, nil
+}
 
 // harness serves the routes; admin toggles the admin check.
 func harness(t *testing.T, admin bool, seed func(*world)) (*httptest.Server, *world) {

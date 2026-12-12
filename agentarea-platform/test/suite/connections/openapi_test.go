@@ -143,3 +143,22 @@ func TestLinkedAuthConfigCannotBeDeleted(t *testing.T) {
 	w.Owner.Delete(t, w.Path("/openapi-connections/"+conn)).Expect(http.StatusOK, http.StatusNoContent)
 	w.Owner.Delete(t, w.Path("/mcp-auth-configs/"+auth)).Expect(http.StatusNoContent)
 }
+
+// A member reads the workspace but did not add the connection: its reads say
+// the member may not change it, and the refusal says who can grant edit.
+func TestOpenAPIConnectionRightsOfAReader(t *testing.T) {
+	const cannotEdit = "You can view this API connection but not change it. Ask its creator or a manager of its folder for edit access."
+	w := h.NewWorkspace(t)
+	base := w.Path("/openapi-connections/")
+	id := str(t, w.Owner.Post(t, base, map[string]any{"name": "Pets", "base_url": publicBase, "spec_content": petstore()}).
+		Expect(http.StatusCreated).Object(), "id")
+	w.Owner.Put(t, base+id+"/sharing", map[string]any{"shared": true}).Expect(http.StatusOK)
+
+	if got := w.Owner.Get(t, base+id).Expect(http.StatusOK).Object(); got["can_edit"] != true || got["can_manage"] != true {
+		t.Fatalf("the creator's rights %v", got)
+	}
+	if got := w.Member.Get(t, base+id).Expect(http.StatusOK).Object(); got["can_edit"] != false || got["can_manage"] != false {
+		t.Fatalf("a reader's rights %v", got)
+	}
+	w.Member.Patch(t, base+id, map[string]any{"name": "Mine"}).Expect(http.StatusForbidden).Match(refused(cannotEdit))
+}

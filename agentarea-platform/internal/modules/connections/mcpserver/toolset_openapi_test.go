@@ -15,7 +15,7 @@ var openAPIConn = connectionsapi.OpenAPIConnection{
 	ID: "o1", Name: "Billing", BaseURL: ptr("https://billing.example"),
 	CustomHeaders: []connectionsapi.NamedField{{Name: "Authorization", Secret: true}},
 	URLVariables:  []string{}, Tools: []connectionsapi.OpenAPITool{{Name: "get_invoice", Description: "Fetch"}},
-	Status: "active",
+	Status: "active", CanEdit: true,
 }
 
 func (f fakeOpenAPI) Create(_ context.Context, _ authn.Caller, doc json.RawMessage) (connectionsapi.OpenAPIConnection, error) {
@@ -55,7 +55,7 @@ func TestOpenAPIToolset(t *testing.T) {
 	runToolCases(t, ts, rec, []toolCase{
 		{"openapi_connections_create", `{"name":"Billing","base_url":"https://billing.example","description":null,"auth_config_id":"","custom_headers_json":"[{\"name\":\"Authorization\",\"value\":\"x\"}]"}`,
 			`create {"base_url":"https://billing.example","custom_headers":[{"name":"Authorization","value":"x"}],"name":"Billing"}`,
-			`{"auth_config_id":null,"base_url":"https://billing.example","custom_headers":[{"name":"Authorization","secret":true}],"custom_query_params":[],` +
+			`{"auth_config_id":null,"base_url":"https://billing.example","can_edit":true,"can_manage":false,"custom_headers":[{"name":"Authorization","secret":true}],"custom_query_params":[],` +
 				`"description":null,"id":"o1","last_dispatch":null,"name":"Billing","spec_url":null,"status":"active","tools_count":1,"url_variables":[]}`, false},
 		{"openapi_connections_create", `{"name":"B","base_url":"u","spec_content_json":"{nope"}`, "", "spec_content_json is not JSON", true},
 		{"openapi_connections_list", `{}`, `list "" 100 0`, `"total":7`, false},

@@ -20,7 +20,11 @@ func mountOpenAPIWrites(g group) {
 	route := func(rq request, need string, method, path string, h func(http.ResponseWriter, *http.Request, *service.Service) error,
 		mws ...func(http.Handler) http.Handler) {
 		r := g.base
-		if need != "" {
+		switch need {
+		case "":
+		case "edit":
+			r = r.With(editsConnection(g.s, g.errs, "connection_id"))
+		default:
 			r = r.With(requires(g.s, g.errs, need, "openapi_connection", "connection_id"))
 		}
 		r = r.With(mws...)

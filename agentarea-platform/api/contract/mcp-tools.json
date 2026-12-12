@@ -4786,7 +4786,7 @@
    },
    {
     "name": "openapi_connections_get",
-    "description": "Get details of an OpenAPI connection, including discovered tools.",
+    "description": "Get details of an OpenAPI connection, including discovered tools. ``can_edit`` says whether you may update it and ``can_manage`` whether you may delete it; when false, ``openapi_connections_update`` or ``openapi_connections_delete`` is refused.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -4811,7 +4811,7 @@
    },
    {
     "name": "openapi_connections_list",
-    "description": "List OpenAPI connections in the workspace.",
+    "description": "List OpenAPI connections in the workspace. Each carries ``can_edit`` and ``can_manage``: whether you may update or delete it.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -4848,7 +4848,7 @@
    },
    {
     "name": "openapi_connections_update",
-    "description": "Update fields on an existing OpenAPI connection. Only fields explicitly\nset are written. ``custom_headers_json`` replaces the full header set;\npass ``[]`` to clear all. ``custom_query_params_json`` replaces the full\n``[{\"name\", \"value\", \"secret\"}]`` query-parameter set the same way; an\nempty value for a secret parameter keeps the stored one. ``url_variables_json`` likewise replaces the\nfull ``[{\"name\", \"value\"}]`` set, which must match the ``{name}``\nplaceholders in ``base_url``. Secret values are stored encrypted in the\nsecret manager. Call ``discover_tools`` afterwards to refresh the\ndiscovered tools list when the spec changes. ``cost_json`` sets what a call\ncosts on a connection the workspace pays for, e.g. ``{\"source\": \"rate\",\n\"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}``; ``null`` restores the\nconnector's own.",
+    "description": "Update fields on an existing OpenAPI connection. Only fields explicitly\nset are written. ``custom_headers_json`` replaces the full header set;\npass ``[]`` to clear all. ``custom_query_params_json`` replaces the full\n``[{\"name\", \"value\", \"secret\"}]`` query-parameter set the same way; an\nempty value for a secret parameter keeps the stored one. ``url_variables_json`` likewise replaces the\nfull ``[{\"name\", \"value\"}]`` set, which must match the ``{name}``\nplaceholders in ``base_url``. Secret values are stored encrypted in the\nsecret manager. Refused unless the connection's ``can_edit`` (from\n``openapi_connections_get`` or ``openapi_connections_list``) is true. Call ``discover_tools`` afterwards to refresh the\ndiscovered tools list when the spec changes. ``cost_json`` sets what a call\ncosts on a connection the workspace pays for, e.g. ``{\"source\": \"rate\",\n\"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}``; ``null`` restores the\nconnector's own.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -10210,7 +10210,7 @@
    },
    {
     "name": "openapi_connections_get",
-    "description": "Get details of an OpenAPI connection, including discovered tools.",
+    "description": "Get details of an OpenAPI connection, including discovered tools. ``can_edit`` says whether you may update it and ``can_manage`` whether you may delete it; when false, ``openapi_connections_update`` or ``openapi_connections_delete`` is refused.",
     "inputSchema": {
      "properties": {
       "connection_id": {
@@ -10229,7 +10229,7 @@
    },
    {
     "name": "openapi_connections_list",
-    "description": "List OpenAPI connections in the workspace.",
+    "description": "List OpenAPI connections in the workspace. Each carries ``can_edit`` and ``can_manage``: whether you may update or delete it.",
     "inputSchema": {
      "properties": {
       "search": {
@@ -10258,7 +10258,7 @@
    },
    {
     "name": "openapi_connections_update",
-    "description": "Update fields on an existing OpenAPI connection. Only fields explicitly\nset are written. ``custom_headers_json`` replaces the full header set;\npass ``[]`` to clear all. ``custom_query_params_json`` replaces the full\n``[{\"name\", \"value\", \"secret\"}]`` query-parameter set the same way; an\nempty value for a secret parameter keeps the stored one. ``url_variables_json`` likewise replaces the\nfull ``[{\"name\", \"value\"}]`` set, which must match the ``{name}``\nplaceholders in ``base_url``. Secret values are stored encrypted in the\nsecret manager. Call ``discover_tools`` afterwards to refresh the\ndiscovered tools list when the spec changes. ``cost_json`` sets what a call\ncosts on a connection the workspace pays for, e.g. ``{\"source\": \"rate\",\n\"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}``; ``null`` restores the\nconnector's own.",
+    "description": "Update fields on an existing OpenAPI connection. Only fields explicitly\nset are written. ``custom_headers_json`` replaces the full header set;\npass ``[]`` to clear all. ``custom_query_params_json`` replaces the full\n``[{\"name\", \"value\", \"secret\"}]`` query-parameter set the same way; an\nempty value for a secret parameter keeps the stored one. ``url_variables_json`` likewise replaces the\nfull ``[{\"name\", \"value\"}]`` set, which must match the ``{name}``\nplaceholders in ``base_url``. Secret values are stored encrypted in the\nsecret manager. Refused unless the connection's ``can_edit`` (from\n``openapi_connections_get`` or ``openapi_connections_list``) is true. Call ``discover_tools`` afterwards to refresh the\ndiscovered tools list when the spec changes. ``cost_json`` sets what a call\ncosts on a connection the workspace pays for, e.g. ``{\"source\": \"rate\",\n\"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}``; ``null`` restores the\nconnector's own.",
     "inputSchema": {
      "properties": {
       "connection_id": {
