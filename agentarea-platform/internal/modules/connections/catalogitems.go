@@ -20,7 +20,7 @@ func (c catalogItems) CatalogAPIItem(ctx context.Context, ws scope.Workspace, id
 	switch {
 	case errors.Is(err, catalogapi.ErrAPIItemNotFound):
 		return service.CatalogAPIItem{}, &domain.NotFound{Msg: err.Error()}
-	case errors.Is(err, catalogapi.ErrNotAPIItem):
+	case errors.Is(err, catalogapi.ErrNotAPIItem), errors.Is(err, catalogapi.ErrAPIItemRetired):
 		return service.CatalogAPIItem{}, &domain.Invalid{Msg: err.Error()}
 	case err != nil:
 		return service.CatalogAPIItem{}, err

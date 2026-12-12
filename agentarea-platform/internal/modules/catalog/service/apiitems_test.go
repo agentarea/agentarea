@@ -31,7 +31,10 @@ func TestAPIItemIsAnOpenAPIItemOfAnActiveMCPRegistry(t *testing.T) {
 	if err != nil || it.Name != "Stripe" || it.Spec["n"] != json.Number("1.50") {
 		t.Fatalf("%+v %v", it, err)
 	}
-	for _, id := range []string{"mcp", "inactive", "skill", "nospec"} {
+	if _, err := s.APIItem(ctx, ws(t), "inactive"); !errors.Is(err, api.ErrAPIItemRetired) {
+		t.Errorf("inactive: %v", err)
+	}
+	for _, id := range []string{"mcp", "skill", "nospec"} {
 		if _, err := s.APIItem(ctx, ws(t), id); !errors.Is(err, api.ErrNotAPIItem) {
 			t.Errorf("%s: %v", id, err)
 		}
