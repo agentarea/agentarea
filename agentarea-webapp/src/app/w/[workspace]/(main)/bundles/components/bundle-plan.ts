@@ -4,6 +4,7 @@ import type {
   BundleAutomation,
   BundleChannel,
   BundleMcp,
+  BundleOpenApi,
   BundlePolicy,
   EntityKind,
   ExistingBundleInstall,
@@ -91,6 +92,13 @@ export function modelSetupKeys(agents: BundleAgent[]): Set<string> {
   return new Set(
     agents.map((a) => setupRefKey(a.model)).filter((k): k is string => !!k)
   );
+}
+
+/** The bundle's MCP servers: its connections of kind mcp. */
+export function bundleMcps(
+  connections: (BundleMcp | BundleOpenApi)[] | undefined
+): BundleMcp[] {
+  return (connections ?? []).filter((c): c is BundleMcp => c.kind === "mcp");
 }
 
 /**
@@ -275,7 +283,7 @@ export function installedMcpKeys(
   const used = new Set<string>();
   for (const a of agents) {
     if (edit.agentOff.has(a.key)) continue;
-    for (const ref of a.mcps ?? [])
+    for (const ref of a.connections ?? [])
       if (isAgentMcpOn(edit, a.key, ref)) used.add(ref);
   }
   return used;
@@ -401,7 +409,9 @@ export function buildInstallRequest(
     .map((a) => ({
       ...a,
       model: edit.agentModels[a.key] ?? a.model,
-      mcps: (a.mcps ?? []).filter((ref) => isAgentMcpOn(edit, a.key, ref)),
+      connections: (a.connections ?? []).filter((ref) =>
+        isAgentMcpOn(edit, a.key, ref)
+      ),
     }));
   const keptAgents = new Set(agents.map((a) => a.key));
   const installed = installedMcpKeys(bundle.agents ?? [], edit);
@@ -441,7 +451,10 @@ export function buildInstallRequest(
     bundle: {
       ...bundle,
       agents,
-      mcps: (bundle.mcps ?? []).filter((m) => installed.has(m.key)),
+      // An MCP server no kept agent uses is left out; API connections all go.
+      connections: (bundle.connections ?? []).filter(
+        (c) => c.kind !== "mcp" || installed.has(c.key)
+      ),
       channels,
       automations,
       policies,

@@ -16,12 +16,12 @@ func (p BundleProject) renamedFrom() *string { return p.RenamedFrom }
 
 func taskDetail(t BundleTask) string { return fmt.Sprintf("runs agent '%s'", t.Agent) }
 
-func projectDeps(p BundleProject) []entityRef {
-	var out []entityRef
+func projectDeps(b *Bundle, p BundleProject) []entityRef {
+	out := b.connectionDeps(p.Connections)
 	for _, g := range []struct {
 		kind EntityKind
 		keys []string
-	}{{KindAgent, p.Agents}, {KindMCP, p.MCPs}, {KindSkill, p.Skills}} {
+	}{{KindAgent, p.Agents}, {KindSkill, p.Skills}} {
 		for _, k := range g.keys {
 			out = append(out, entityRef{g.kind, k})
 		}
@@ -34,7 +34,7 @@ func projectDetail(p BundleProject) string {
 	for _, g := range []struct {
 		n    int
 		noun string
-	}{{len(p.Agents), "agent"}, {len(p.MCPs), "MCP server"}, {len(p.Skills), "skill"}} {
+	}{{len(p.Agents), "agent"}, {len(p.Connections), "connection"}, {len(p.Skills), "skill"}} {
 		if g.n > 0 {
 			parts = append(parts, counted(g.n, g.noun))
 		}
@@ -62,12 +62,22 @@ func (a *bundleAnalyzer) analyzeTasks(ctx context.Context, b *Bundle, agentKeys 
 func (a *bundleAnalyzer) analyzeProjects(ctx context.Context, b *Bundle, keys map[EntityKind]map[string]bool, entities *[]PreviewEntity,
 	issues *[]PreviewIssue) error {
 	for _, p := range b.Projects {
-		for _, d := range projectDeps(p) {
-			if !keys[d.kind][d.key] {
-				*issues = append(*issues, blockIssue(p.Key, fmt.Sprintf("project '%s' references unknown %s '%s'", p.Key, d.kind, d.key)))
+		for _, g := range []struct {
+			label string
+			refs  []string
+			known func(string) bool
+		}{
+			{"agent", p.Agents, func(k string) bool { return keys[KindAgent][k] }},
+			{"connection", p.Connections, func(k string) bool { _, ok := b.connectionKind(k); return ok }},
+			{"skill", p.Skills, func(k string) bool { return keys[KindSkill][k] }},
+		} {
+			for _, ref := range g.refs {
+				if !g.known(ref) {
+					*issues = append(*issues, blockIssue(p.Key, fmt.Sprintf("project '%s' references unknown %s '%s'", p.Key, g.label, ref)))
+				}
 			}
 		}
-		status, err := a.plan(ctx, KindProject, p, projectDeps(p), nil)
+		status, err := a.plan(ctx, KindProject, p, projectDeps(b, p), nil)
 		if err != nil {
 			return err
 		}
@@ -146,11 +156,12 @@ func (in *bundleInstaller) installTasks(ctx context.Context) error {
 	return nil
 }
 
-// projectSpec is p with the ids its keys resolve to; ids reads them from this
-// deploy's writes, or from what the last install linked.
-func projectSpec(p BundleProject, ids func(EntityKind, []string) []string) catalogapi.BundleProjectSpec {
+// projectSpec is p of bundle b with the ids its keys resolve to; ids reads
+// them from this deploy's writes, or from what the last install linked.
+func projectSpec(b *Bundle, p BundleProject, ids func(EntityKind, []string) []string) catalogapi.BundleProjectSpec {
 	out := catalogapi.BundleProjectSpec{Name: p.Name, Instructions: p.Instructions, AgentIDs: ids(KindAgent, p.Agents),
-		MCPInstanceIDs: ids(KindMCP, p.MCPs), SkillIDs: ids(KindSkill, p.Skills)}
+		ConnectionIDs: append(ids(KindMCP, b.connectionRefs(p.Connections, KindMCP)), ids(KindOpenAPI, b.connectionRefs(p.Connections, KindOpenAPI))...),
+		SkillIDs:      ids(KindSkill, p.Skills)}
 	if p.Description != "" {
 		out.Description = strp(p.Description)
 	}
@@ -158,7 +169,7 @@ func projectSpec(p BundleProject, ids func(EntityKind, []string) []string) catal
 }
 
 func (in *bundleInstaller) linkedNow(kind EntityKind, keys []string) []string {
-	byKind := map[EntityKind]map[string]string{KindAgent: in.agentIDs, KindMCP: in.mcpIDs, KindSkill: in.skillIDs}[kind]
+	byKind := map[EntityKind]map[string]string{KindAgent: in.agentIDs, KindMCP: in.mcpIDs, KindOpenAPI: in.openapiIDs, KindSkill: in.skillIDs}[kind]
 	out := []string{}
 	for _, k := range keys {
 		if id, ok := byKind[k]; ok {
@@ -177,13 +188,13 @@ func (in *bundleInstaller) installProjects(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		spec := projectSpec(p, in.linkedNow)
+		spec := projectSpec(in.pkg, p, in.linkedNow)
 		id, _, err := in.owned(ctx, KindProject, p.Key)
 		if err != nil {
 			return err
 		}
 		if id != nil {
-			update, err := in.needsUpdate(KindProject, p, projectDeps(p))
+			update, err := in.needsUpdate(KindProject, p, projectDeps(in.pkg, p))
 			if err != nil {
 				return err
 			}
@@ -194,7 +205,7 @@ func (in *bundleInstaller) installProjects(ctx context.Context) error {
 				}
 				var managed catalogapi.BundleProjectSpec
 				if before, ok := in.prior.spec(KindProject, p.Key).(BundleProject); ok {
-					managed = projectSpec(before, in.linkedBefore)
+					managed = projectSpec(&in.prior.bundle, before, in.linkedBefore)
 				}
 				err := pj.UpdateProject(ctx, w.c, *id, spec, managed)
 				if errors.Is(err, catalogapi.ErrBundleEntityGone) {

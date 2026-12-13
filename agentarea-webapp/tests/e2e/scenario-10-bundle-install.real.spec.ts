@@ -36,7 +36,7 @@ test.describe("Scenario 10 MP - analyze and install a bundle", () => {
     const skillName = uniqueLabel("scenario-10-skill");
     await page.locator("#package-source").fill(
       JSON.stringify({
-        schema_version: "0.1.0",
+        schema_version: "2",
         name: bundleName,
         display_name: "Scenario 10 Bundle",
         agents: [

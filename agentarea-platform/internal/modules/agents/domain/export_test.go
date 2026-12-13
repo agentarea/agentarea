@@ -78,8 +78,11 @@ func TestExportBundleScreensMCPCredentials(t *testing.T) {
 	if strings.Contains(text, "CANARY") {
 		t.Fatalf("credential leaked:\n%s", text)
 	}
-	mcps, _ := yamlGet(b, "mcps")
-	m := mcps.([]any)[0].(YAMLMap)
+	connections, _ := yamlGet(b, "connections")
+	m := connections.([]any)[0].(YAMLMap)
+	if kind, _ := yamlGet(m, "kind"); kind != "mcp" {
+		t.Errorf("kind = %v", kind)
+	}
 	spec, _ := yamlGet(m, "json_spec")
 	args, _ := yamlGet(spec.(YAMLMap), "args")
 	a := args.([]any)
@@ -121,10 +124,10 @@ func TestExportBundleSecretReferenceAndContextSecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mcps, _ := yamlGet(b, "mcps")
-	want := "- key: mcp_github_1\n  name: GitHub\n  json_spec:\n    type: url\n    endpoint_url: https://api.example.test/mcp\n" +
+	connections, _ := yamlGet(b, "connections")
+	want := "- kind: mcp\n  key: mcp_github_1\n  name: GitHub\n  json_spec:\n    type: url\n    endpoint_url: https://api.example.test/mcp\n" +
 		"  bindings:\n    Authorization: ${secret.gh-token}\n  context_secret: ${setup.setup_mcp_github_1_context_secret}\n"
-	if got := SafeDumpYAML(mcps); got != want {
+	if got := SafeDumpYAML(connections); got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
@@ -163,7 +166,7 @@ func TestExportBundleBuiltinMCPIsSkipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := SafeDumpYAML(b); strings.Contains(text, "AGENTAREA_PLATFORM_TOKEN") || !strings.Contains(text, "mcps: []") {
+	if text := SafeDumpYAML(b); strings.Contains(text, "AGENTAREA_PLATFORM_TOKEN") || !strings.Contains(text, "\nconnections: []") {
 		t.Fatalf("builtin MCP exported:\n%s", text)
 	}
 }
@@ -190,7 +193,7 @@ func TestExportBundleGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	const a = "agent_test_agent_11111111111111111111111111111111"
-	want := `schema_version: 0.1.0
+	want := `schema_version: '2'
 name: ws
 display_name: Test Workspace
 description: ''
@@ -202,7 +205,7 @@ setup:
   type: string
   required: true
   help: Choose a model available in the destination workspace.
-mcps: []
+connections: []
 skills:
 - key: skill_s_22222222222222222222222222222222
   name: S
@@ -216,7 +219,7 @@ agents:
   description: ''
   instruction: Do it
   model: ${setup.setup_model_` + a + `}
-  mcps: []
+  connections: []
   skills:
   - skill_s_22222222222222222222222222222222
   toolsets:

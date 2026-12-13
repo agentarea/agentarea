@@ -63,6 +63,7 @@ import {
   boundSetupKeys,
   buildInstallRequest,
   bundleEditReducer,
+  bundleMcps,
   bundlePolicyAsPolicy,
   existingInstall,
   initialEdit,
@@ -501,19 +502,28 @@ function BundleSections({
   onRetryModels: () => void;
 }) {
   const tCommon = useTranslations("Common");
-  const { agents, mcps, skills, automations, policies, channels, setup } =
-    useMemo(
-      () => ({
-        agents: preview.bundle.agents ?? [],
-        mcps: preview.bundle.mcps ?? [],
-        skills: preview.bundle.skills ?? [],
-        automations: preview.bundle.automations ?? [],
-        policies: preview.bundle.policies ?? [],
-        channels: preview.bundle.channels ?? [],
-        setup: preview.setup ?? [],
-      }),
-      [preview]
-    );
+  const {
+    agents,
+    connections,
+    mcps,
+    skills,
+    automations,
+    policies,
+    channels,
+    setup,
+  } = useMemo(
+    () => ({
+      agents: preview.bundle.agents ?? [],
+      connections: preview.bundle.connections ?? [],
+      mcps: bundleMcps(preview.bundle.connections),
+      skills: preview.bundle.skills ?? [],
+      automations: preview.bundle.automations ?? [],
+      policies: preview.bundle.policies ?? [],
+      channels: preview.bundle.channels ?? [],
+      setup: preview.setup ?? [],
+    }),
+    [preview]
+  );
   const editing = dispatch !== undefined;
 
   const { byOwner, unbound } = useMemo(
@@ -570,7 +580,7 @@ function BundleSections({
               edit={edit}
               dispatch={dispatch}
               canAdminister={canAdminister}
-              mcpName={(key) => nameOf(mcps, key)}
+              mcpName={(key) => nameOf(connections, key)}
               skillName={(key) => nameOf(skills, key)}
               onAddProvider={onAddProvider}
             />
@@ -915,12 +925,12 @@ function AgentRow({
           )}
         </div>
 
-        {(agent.mcps ?? []).length > 0 && (
+        {(agent.connections ?? []).length > 0 && (
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Connections</Label>
             {dispatch ? (
               <div className="space-y-1.5">
-                {(agent.mcps ?? []).map((ref) => {
+                {(agent.connections ?? []).map((ref) => {
                   const globallyOff = edit.mcpOff.has(ref);
                   return (
                     <label
@@ -954,7 +964,7 @@ function AgentRow({
             ) : (
               <RefList
                 icon={<ENTITY_ICONS.mcp />}
-                names={(agent.mcps ?? []).map(mcpName)}
+                names={(agent.connections ?? []).map(mcpName)}
               />
             )}
           </div>

@@ -10,7 +10,7 @@ import (
 )
 
 func workspaceFolder(entry string, more ...StrPair) StrPairs {
-	return append(StrPairs{{EntryFile, "schema_version: 1\nname: ops\nagents:\n  include: agents/*.md\n" + entry},
+	return append(StrPairs{{EntryFile, "schema_version: 2\nname: ops\nagents:\n  include: agents/*.md\n" + entry},
 		{"agents/triage.md", "---\nname: triage\nmodel: us-model\n---\n"}}, more...)
 }
 

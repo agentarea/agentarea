@@ -18,7 +18,7 @@ func TestAgentKeyWorkspaceIsRefused(t *testing.T) {
 	if _, err := ParseBundle("name: x\nagents: [{key: workspace, name: W}]\n"); err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("single-file: %v", err)
 	}
-	_, _, err := LoadBundleFolder(StrPairs{{"agentarea.yaml", "name: x\nschema_version: 1\nagents: {include: ./agents/*.md}\n"},
+	_, _, err := LoadBundleFolder(StrPairs{{"agentarea.yaml", "name: x\nschema_version: 2\nagents: {include: ./agents/*.md}\n"},
 		{"agents/workspace.md", "---\nname: workspace\n---\nx\n"}})
 	if err == nil || !strings.Contains(err.Error(), want) || !strings.HasPrefix(err.Error(), "agents/workspace.md:2: ") {
 		t.Fatalf("folder: %v", err)

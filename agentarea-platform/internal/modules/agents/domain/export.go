@@ -82,7 +82,7 @@ func ExportBundle(in ExportInput, warn ExportWarn) (YAMLMap, error) {
 		return nil, err
 	}
 	setup := &exportSetup{}
-	mcps, mcpKeys, builtin, err := exportMCPs(in.MCPs, setup)
+	connections, mcpKeys, builtin, err := exportMCPs(in.MCPs, setup)
 	if err != nil {
 		return nil, err
 	}
@@ -102,13 +102,13 @@ func ExportBundle(in ExportInput, warn ExportWarn) (YAMLMap, error) {
 		return v
 	}
 	return YAMLMap{
-		{"schema_version", "0.1.0"},
+		{"schema_version", "2"},
 		{"name", name},
 		{"display_name", in.WorkspaceName},
 		{"description", ""},
 		{"metadata", YAMLMap{{"capabilities", []any{}}}},
 		{"setup", orEmpty(setup.fields)},
-		{"mcps", orEmpty(mcps)},
+		{"connections", orEmpty(connections)},
 		{"skills", orEmpty(skills)},
 		{"agents", orEmpty(agents)},
 		{"channels", []any{}},
@@ -242,7 +242,7 @@ func exportMCPs(instances []ExportMCP, setup *exportSetup) ([]any, map[string]st
 				spec = append(spec, YAMLItem{f, plain})
 			}
 		}
-		item := YAMLMap{{"key", key}, {"name", inst.Name}, {"json_spec", spec}, {"bindings", bindings}}
+		item := YAMLMap{{"kind", "mcp"}, {"key", key}, {"name", inst.Name}, {"json_spec", spec}, {"bindings", bindings}}
 		if specType == "url" && inst.ContextSigning {
 			item = append(item, YAMLItem{"context_secret", ref(key+"_context_secret", "context signing secret")})
 		}
@@ -293,7 +293,7 @@ func exportAgents(agents []ExportAgent, skillKeys, mcpKeys map[string]string, bu
 			}
 			skills = append(skills, k)
 		}
-		toolsets, mcps := []any{}, []any{}
+		toolsets, connections := []any{}, []any{}
 		has := func(list []any, v string) bool {
 			for _, x := range list {
 				if x == v {
@@ -319,13 +319,13 @@ func exportAgents(agents []ExportAgent, skillKeys, mcpKeys map[string]string, bu
 					}
 					return nil, nil, exportInvalid("MCP '%s' attached to agent '%s' could not be exported: it is not an MCP connection of this workspace", t.Name, a.Name)
 				}
-				if !has(mcps, k) {
-					mcps = append(mcps, k)
+				if !has(connections, k) {
+					connections = append(connections, k)
 				}
 			}
 		}
 		out = append(out, YAMLMap{{"key", key}, {"name", a.Name}, {"description", ""}, {"instruction", a.Instruction},
-			{"model", "${setup." + setupKey + "}"}, {"mcps", mcps}, {"skills", skills}, {"toolsets", toolsets}})
+			{"model", "${setup." + setupKey + "}"}, {"connections", connections}, {"skills", skills}, {"toolsets", toolsets}})
 	}
 	return out, keys, nil
 }

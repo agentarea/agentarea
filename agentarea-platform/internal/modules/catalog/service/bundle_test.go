@@ -18,7 +18,7 @@ import (
 )
 
 const demoBundle = `
-schema_version: "0.1.0"
+schema_version: "2"
 name: demo
 description: Demo bundle
 setup:
@@ -84,8 +84,9 @@ func (fakeShapes) RuleProblem(catalogapi.BundleRule) string    { return "" }
 func (fakeShapes) ContextSecretLength() (minimum, maximum int) { return 16, 512 }
 func (fakeShapes) HeaderIsSecret(name string) bool             { return !strings.EqualFold(name, "accept") }
 
-// The values are Python's: analyzer.spec_fingerprint and BundleAnalyzer.analyze
-// of the same bundle and setup values.
+// The values were Python's (analyzer.spec_fingerprint and BundleAnalyzer.analyze
+// of the same bundle and setup values) until bundle v2 named an agent's
+// connections connections; the automation's is still Python's.
 func TestBundleFingerprintAndDigestMatchPython(t *testing.T) {
 	b := mustParse(t, demoBundle)
 	values := effectiveSetup(&b, demoValues(), nil)
@@ -93,7 +94,7 @@ func TestBundleFingerprintAndDigestMatchPython(t *testing.T) {
 		spec bundleSpec
 		want string
 	}{
-		{b.Agents[0], "3fcb6f00ca46ec9bcb24f4066d586b97b988288d9297be0bfd75ff7557cd720c"},
+		{b.Agents[0], "5569bb900b0a4b068e908aef87c96768861fd022c2514a0d21eebab63db188f2"},
 		{b.Automations[0], "8875b13caf4a17381f48c2c69858df9df93dee766f06df2ab931792e5f2772c4"},
 	} {
 		got, err := specFingerprint(&b, c.spec, values)
@@ -105,7 +106,7 @@ func TestBundleFingerprintAndDigestMatchPython(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.PlanDigest == nil || *p.PlanDigest != "82e895ae36fa8aff8b6eb0e18c3805166fe649671e65b63ea976aefb96d5e759" {
+	if p.PlanDigest == nil || *p.PlanDigest != "15c3d0c41d12319f34f8c7c553f745b418ed73b7ddb20c6ab2db822d5edcaf1c" {
 		t.Errorf("digest = %v", p.PlanDigest)
 	}
 	if !p.Installable || len(p.Issues) != 0 {
@@ -173,7 +174,7 @@ func TestValidateInstallRequest(t *testing.T) {
 		t.Fatalf("errors = %+v", errs)
 	}
 	req, errs := ValidateInstallRequest(wirejson.Object{{Key: "bundle", Value: wirejson.Object{{Key: "name", Value: "x"}}}, {Key: "plan_digest", Value: "d"}})
-	if errs != nil || req.Bundle.SchemaVersion != "0.1.0" || req.PlanDigest != "d" {
+	if errs != nil || req.Bundle.SchemaVersion != "2" || req.PlanDigest != "d" {
 		t.Fatalf("request = %+v, %v", req, errs)
 	}
 }
@@ -477,7 +478,7 @@ func TestBundleInstallCreatesInDependencyOrder(t *testing.T) {
 	if !reflect.DeepEqual(f.log.calls, wantCalls) {
 		t.Errorf("calls = %q", f.log.calls)
 	}
-	if res.Entities[1].Fingerprint == nil || *res.Entities[1].Fingerprint != "3fcb6f00ca46ec9bcb24f4066d586b97b988288d9297be0bfd75ff7557cd720c" {
+	if res.Entities[1].Fingerprint == nil || *res.Entities[1].Fingerprint != "5569bb900b0a4b068e908aef87c96768861fd022c2514a0d21eebab63db188f2" {
 		t.Errorf("agent fingerprint = %v", res.Entities[1].Fingerprint)
 	}
 	if got := res.SetupValues; !reflect.DeepEqual(got, wirejson.Object{{Key: "region", Value: "us"}}) {
@@ -627,7 +628,7 @@ func TestLoadLegacyBundleFolder(t *testing.T) {
 	}
 	a := b.Agents[0]
 	if len(b.Agents) != 1 || a.Key != RootAgentKey || a.Name != "researcher" || a.Instruction != "Be thorough.\n" ||
-		!reflect.DeepEqual(a.MCPs, []string{"github"}) || !reflect.DeepEqual(a.Skills, []string{"audit", "plain"}) ||
+		!reflect.DeepEqual(a.Connections, []string{"github"}) || !reflect.DeepEqual(a.Skills, []string{"audit", "plain"}) ||
 		b.Skills[0].Name != "Site Audit" || b.Automations[0].Agent != RootAgentKey || b.Channels[0].Agent != RootAgentKey ||
 		len(b.Policies) != 1 || b.Policies[0].Subject != RootAgentKey {
 		t.Errorf("bundle = %+v", b)

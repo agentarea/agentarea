@@ -26,7 +26,7 @@ func projectRefusal(err error) error {
 }
 
 func links(spec catalogapi.BundleProjectSpec) map[domain.LinkKind][]string {
-	return map[domain.LinkKind][]string{domain.LinkAgent: spec.AgentIDs, domain.LinkConnection: spec.MCPInstanceIDs, domain.LinkSkill: spec.SkillIDs}
+	return map[domain.LinkKind][]string{domain.LinkAgent: spec.AgentIDs, domain.LinkConnection: spec.ConnectionIDs, domain.LinkSkill: spec.SkillIDs}
 }
 
 func linkKinds() []domain.LinkKind {

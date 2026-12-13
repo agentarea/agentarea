@@ -20,7 +20,7 @@ func acmeLegacy() StrPairs {
 
 func acmeTeam(agentFront string) StrPairs {
 	return StrPairs{
-		{"agentarea.yaml", "name: acme-channel\nschema_version: 1\nagents: {include: ./agents/*.md}\npolicies: {include: ./policies/*.yaml}\n"},
+		{"agentarea.yaml", "name: acme-channel\nschema_version: 2\nagents: {include: ./agents/*.md}\npolicies: {include: ./policies/*.yaml}\n"},
 		{"agents/channel-host.md", "---\nname: channel-host\nmodel: us-model\n" + agentFront + "---\nRun the channel.\n"},
 		{"policies/instagram-off.yaml", "name: instagram-off\nsubject: [channel-host]\ntarget: 'tool:instagram_post'\neffect: deny\n"},
 		{"policies/telegram-publish-approval.yaml", "name: telegram-publish-approval\nsubject: channel-host\ntarget: 'tool:telegram_send'\neffect: approval\n"},
@@ -213,7 +213,7 @@ policies:
 
 func TestFolderObjectsCarryRenamedFrom(t *testing.T) {
 	files := with(with(with(teamFiles(), "skills/brand-voice/SKILL.md", "---\nname: brand-voice\nrenamed_from: voice\n---\nSpeak plainly.\n"),
-		"mcp/sheets.yaml", "name: sheets\ncatalog: com.google/sheets\nrenamed_from: gsheets\n"),
+		"connections/sheets.yaml", "kind: mcp\nname: sheets\ncatalog: com.google/sheets\nrenamed_from: gsheets\n"),
 		"schedules/mwf-posts.md", "---\nname: mwf-posts\nagent: lead\ncron: '0 9 * * 1'\nrenamed_from: posts\n---\nGo.\n")
 	b := loadFolder(t, files)
 	if *b.Skills[0].RenamedFrom != "voice" || *b.MCPs[0].RenamedFrom != "gsheets" || *b.Automations[0].RenamedFrom != "posts" {

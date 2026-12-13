@@ -69,7 +69,7 @@ func projectText(s catalogapi.BundleProjectSpec) string {
 		sort.Strings(out)
 		return strings.Join(out, ",")
 	}
-	return fmt.Sprintf("%s agents[%s] mcp[%s] skills[%s]", s.Name, sorted(s.AgentIDs), sorted(s.MCPInstanceIDs), sorted(s.SkillIDs))
+	return fmt.Sprintf("%s agents[%s] conn[%s] skills[%s]", s.Name, sorted(s.AgentIDs), sorted(s.ConnectionIDs), sorted(s.SkillIDs))
 }
 
 func (f *fakeBundleProjects) CreateProject(_ context.Context, _ authn.Caller, s catalogapi.BundleProjectSpec) (string, error) {
@@ -104,7 +104,7 @@ projects:
 
 func TestLoadTasksAndProjectsFromAFolder(t *testing.T) {
 	b, issues, err := LoadBundleFolder(StrPairs{
-		{EntryFile, "schema_version: 1\nname: ops\nagents:\n  include: agents/*.md\ntasks:\n  include: tasks/*.md\n" +
+		{EntryFile, "schema_version: 2\nname: ops\nagents:\n  include: agents/*.md\ntasks:\n  include: tasks/*.md\n" +
 			"projects:\n  include: projects/*.yaml\n  sales:\n    agents: [triage]\n"},
 		{"agents/triage.md", "---\nname: triage\nmodel: us-model\n---\nTriage."},
 		{"tasks/weekly-report.md", "---\nname: weekly-report\ndisplay_name: Weekly report\nagent: triage\nparameters: {week: current}\n---\nWrite the weekly report.\n"},
@@ -129,7 +129,7 @@ func TestLoadTasksAndProjectsFromAFolder(t *testing.T) {
 		{"no prompt", "---\nname: t\nagent: triage\n---\n", "task 't' needs a prompt: the body of the file"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, _, err := LoadBundleFolder(StrPairs{{EntryFile, "schema_version: 1\nname: ops\nagents:\n  include: agents/*.md\ntasks:\n  include: tasks/*.md\n"},
+			_, _, err := LoadBundleFolder(StrPairs{{EntryFile, "schema_version: 2\nname: ops\nagents:\n  include: agents/*.md\ntasks:\n  include: tasks/*.md\n"},
 				{"agents/triage.md", "---\nname: triage\nmodel: m\n---\n"}, {"tasks/t.md", c.file}})
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("err = %v", err)
@@ -158,12 +158,12 @@ func TestTaskAndProjectPlanChecksReferences(t *testing.T) {
 name: ops
 agents: [{key: a, name: A, model: us-model}]
 tasks: [{key: t, name: T, agent: ghost, prompt: go}]
-projects: [{key: p, name: P, agents: [a, ghost], mcp: [none], skills: [nope]}]
+projects: [{key: p, name: P, agents: [a, ghost], connections: [none], skills: [nope]}]
 `, nil)
 	wantBlocks := []string{
 		"task 't' references unknown agent 'ghost'",
 		"project 'p' references unknown agent 'ghost'",
-		"project 'p' references unknown mcp 'none'",
+		"project 'p' references unknown connection 'none'",
 		"project 'p' references unknown skill 'nope'",
 	}
 	if got := blockMessages(p); !reflect.DeepEqual(got, wantBlocks) {
@@ -186,7 +186,7 @@ func TestTaskAndProjectInstallAndRedeploy(t *testing.T) {
 	}
 	want := []string{
 		`create task task-1 Weekly report for agent-3 prompt="Write the weekly report" params=map[week:current]`,
-		"create project project-1 Support agents[agent-2,agent-3] mcp[] skills[skill-1]",
+		"create project project-1 Support agents[agent-2,agent-3] conn[] skills[skill-1]",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("calls = %q", got)
@@ -201,7 +201,7 @@ func TestTaskAndProjectInstallAndRedeploy(t *testing.T) {
 	}
 	want = []string{
 		`update task task-1 Weekly report for agent-3 prompt="Write the monthly report"`,
-		"update project project-1 Support agents[agent-2] mcp[] skills[skill-1] managed Support agents[agent-2,agent-3] mcp[] skills[skill-1]",
+		"update project project-1 Support agents[agent-2] conn[] skills[skill-1] managed Support agents[agent-2,agent-3] conn[] skills[skill-1]",
 	}
 	if !reflect.DeepEqual(f.log.calls, want) {
 		t.Fatalf("calls = %q", f.log.calls)
@@ -224,7 +224,7 @@ automations:
 
 func TestScheduleRunsASavedTask(t *testing.T) {
 	b, issues, err := LoadBundleFolder(StrPairs{
-		{EntryFile, "schema_version: 1\nname: ops\nagents:\n  include: agents/*.md\ntasks:\n  include: tasks/*.md\nschedules:\n  include: schedules/*.md\n"},
+		{EntryFile, "schema_version: 2\nname: ops\nagents:\n  include: agents/*.md\ntasks:\n  include: tasks/*.md\nschedules:\n  include: schedules/*.md\n"},
 		{"agents/writer.md", "---\nname: writer\nmodel: us-model\n---\n"},
 		{"tasks/weekly-report.md", "---\nname: weekly-report\nagent: writer\n---\nWrite the weekly report"},
 		{"schedules/monday.md", "---\nname: monday\ntask: weekly-report\ncron: '0 9 * * 1'\nparameters: {week: last}\n---\n"},
@@ -240,7 +240,7 @@ func TestScheduleRunsASavedTask(t *testing.T) {
 		{"neither", "---\nname: s\ncron: '0 9 * * 1'\n---\nGo", "schedule 's' needs agent, the key of the agent it runs, or task, the saved task it runs"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, _, err := LoadBundleFolder(StrPairs{{EntryFile, "schema_version: 1\nname: ops\nagents:\n  include: agents/*.md\nschedules:\n  include: schedules/*.md\n"},
+			_, _, err := LoadBundleFolder(StrPairs{{EntryFile, "schema_version: 2\nname: ops\nagents:\n  include: agents/*.md\nschedules:\n  include: schedules/*.md\n"},
 				{"agents/writer.md", "---\nname: writer\nmodel: m\n---\n"}, {"schedules/s.md", c.file}})
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("err = %v", err)

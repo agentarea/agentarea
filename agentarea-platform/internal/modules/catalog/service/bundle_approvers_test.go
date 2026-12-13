@@ -28,7 +28,7 @@ agents:
   - {key: writer, name: Writer, model: us-model}
   - {key: reader, name: Reader, model: us-model}
 policies:
-  - {key: tg, subject: writer, target: "tool:mcp:telegram:*", effect: approval, approvers: [alice@acme.com, "user:u-bob"]}
+  - {key: tg, subject: writer, target: "tool:conn:telegram:*", effect: approval, approvers: [alice@acme.com, "user:u-bob"]}
   - {key: send, subject: writer, target: "tool:send", effect: approval}
   - {key: all-spend, subject: workspace, target: "tool:pay", effect: approval, approvers: [bob@acme.com]}
 `
@@ -46,10 +46,10 @@ func TestApproversParseOnlyOnApprovalPolicies(t *testing.T) {
 		})
 	}
 	b, _, err := LoadBundleFolder(StrPairs{
-		{EntryFile, "schema_version: 1\nname: ops\nagents:\n  include: agents/*.md\npolicies:\n  include: policies/*.yaml\n" +
+		{EntryFile, "schema_version: 2\nname: ops\nagents:\n  include: agents/*.md\npolicies:\n  include: policies/*.yaml\n" +
 			"workspace:\n  policies:\n    pay: {target: 'tool:pay', effect: approval, approvers: [bob@acme.com]}\n"},
 		{"agents/a.md", "---\nname: a\nmodel: m\n---\n"}, {"agents/b.md", "---\nname: b\nmodel: m\n---\n"},
-		{"policies/tg.yaml", "name: tg\nsubject: [a, b]\ntarget: 'tool:mcp:telegram:*'\neffect: approval\napprovers: [alice@acme.com]\n"},
+		{"policies/tg.yaml", "name: tg\nsubject: [a, b]\ntarget: 'tool:conn:telegram:*'\neffect: approval\napprovers: [alice@acme.com]\n"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -83,11 +83,11 @@ func TestApproversResolveToMembersOfTheWorkspace(t *testing.T) {
 			reader = e
 		}
 	}
-	if details["tg"] != "approval tool:mcp:telegram:* on writer by alice@acme.com, Bob@Acme.com" || details["send"] != "approval tool:send on writer" ||
+	if details["tg"] != "approval tool:conn:telegram:* on writer by alice@acme.com, Bob@Acme.com" || details["send"] != "approval tool:send on writer" ||
 		details["all-spend"] != "approval tool:pay on the workspace by Bob@Acme.com: applies to every agent in the workspace" {
 		t.Fatalf("details = %v", details)
 	}
-	want := []PreviewApproval{{Policy: "tg", Target: "tool:mcp:telegram:*", Approvers: []string{"alice@acme.com", "Bob@Acme.com"}},
+	want := []PreviewApproval{{Policy: "tg", Target: "tool:conn:telegram:*", Approvers: []string{"alice@acme.com", "Bob@Acme.com"}},
 		{Policy: "send", Target: "tool:send", Approvers: []string{}},
 		{Policy: "all-spend", Target: "tool:pay", Approvers: []string{"Bob@Acme.com"}, Workspace: true}}
 	if !reflect.DeepEqual(writer.Approvals, want) || !reflect.DeepEqual(reader.Approvals, want[2:]) {
@@ -139,7 +139,7 @@ func TestApproversInsideParamsResolveLikeTheField(t *testing.T) {
 	f.w.b.d.Members = acmeMembers()
 	p := analyzeWith(t, f, src, nil)
 	for _, e := range p.Entities {
-		if e.Key == "tg" && *e.Detail != "approval tool:mcp:telegram:* on writer by alice@acme.com, Bob@Acme.com" {
+		if e.Key == "tg" && *e.Detail != "approval tool:conn:telegram:* on writer by alice@acme.com, Bob@Acme.com" {
 			t.Fatalf("detail = %q", *e.Detail)
 		}
 	}

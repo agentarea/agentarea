@@ -346,12 +346,12 @@ type BundleTasks interface {
 	DeleteTask(ctx context.Context, c authn.Caller, id string) error
 }
 
-// BundleProjectSpec is a project as a deploy writes it, with the agents, MCP
-// instances and skills it groups by id.
+// BundleProjectSpec is a project as a deploy writes it, with the agents,
+// connections (of either kind) and skills it groups by id.
 type BundleProjectSpec struct {
-	Name                               string
-	Description, Instructions          *string
-	AgentIDs, MCPInstanceIDs, SkillIDs []string
+	Name                              string
+	Description, Instructions         *string
+	AgentIDs, ConnectionIDs, SkillIDs []string
 }
 
 // BundleProjects is what a bundle deploy reads and writes of projects

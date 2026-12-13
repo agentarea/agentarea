@@ -10,7 +10,7 @@ import (
 )
 
 const teamEntry = `name: acme-content
-schema_version: 1
+schema_version: 2
 display_name: Acme content
 description: Posts for Acme
 setup:
@@ -22,7 +22,7 @@ defaults:
 targets:
   dev: {workspace: acme-dev}
 agents: {include: ./agents/*.md, exclude: ./agents/drafts/*}
-mcp: {include: ./mcp/*.yaml}
+connections: {include: ./connections/*.yaml}
 skills: {include: ./skills/*/}
 policies: {include: [./policies/*.yaml]}
 schedules: {include: ./schedules/*.md}
@@ -32,12 +32,12 @@ func teamFiles() StrPairs {
 	return StrPairs{
 		{"agentarea.yaml", teamEntry},
 		{"agents/lead.md", "---\nname: lead\ndescription: Runs the team\ndelegates: [writer, researcher]\n---\nYou lead.\n"},
-		{"agents/researcher.md", "---\nname: researcher\nmodel: gpt-5\nreasoning_effort: high\nmcp: [sheets]\nskills: [pricing]\n---\nYou research.\n"},
-		{"agents/writer.md", "---\nname: writer\ndisplay_name: Writer\nskills: [brand-voice, pricing]\nmcp: [telegram, sheets]\n" +
+		{"agents/researcher.md", "---\nname: researcher\nmodel: gpt-5\nreasoning_effort: high\nconnections: [sheets]\nskills: [pricing]\n---\nYou research.\n"},
+		{"agents/writer.md", "---\nname: writer\ndisplay_name: Writer\nskills: [brand-voice, pricing]\nconnections: [telegram, sheets]\n" +
 			"limits: {run_rub: 20}\nbuiltin_tools: {ask_human_form: false}\n---\nYou write posts.\n"},
 		{"agents/drafts/old.md", "---\nname: old\n---\nOld.\n"},
-		{"mcp/telegram.yaml", "name: telegram\njson_spec: {type: url, url: 'https://t.example/mcp'}\nbindings: {TOKEN: '${setup.bot_token}'}\n"},
-		{"mcp/sheets.yaml", "name: sheets\ndisplay_name: Google Sheets\ncatalog: com.google/sheets\n"},
+		{"connections/telegram.yaml", "kind: mcp\nname: telegram\njson_spec: {type: url, url: 'https://t.example/mcp'}\nbindings: {TOKEN: '${setup.bot_token}'}\n"},
+		{"connections/sheets.yaml", "kind: mcp\nname: sheets\ndisplay_name: Google Sheets\ncatalog: com.google/sheets\n"},
 		{"skills/brand-voice/SKILL.md", "---\nname: brand-voice\ndescription: The voice\n---\nSpeak plainly.\n"},
 		{"skills/pricing/SKILL.md", "---\nname: pricing\ndescription: Prices\n---\nSee prices.csv\n"},
 		{"skills/pricing/prices.csv", "item,price\n"},
@@ -83,14 +83,14 @@ func TestLoadTeamFolder(t *testing.T) {
 	}
 	lead, researcher, writer := b.Agents[0], b.Agents[1], b.Agents[2]
 	if lead.Name != "lead" || lead.Description != "Runs the team" || lead.Instruction != "You lead." || *lead.Model != "${setup.model}" ||
-		!reflect.DeepEqual(lead.Delegates, []string{"writer", "researcher"}) || len(lead.MCPs) != 0 || len(lead.Skills) != 0 {
+		!reflect.DeepEqual(lead.Delegates, []string{"writer", "researcher"}) || len(lead.Connections) != 0 || len(lead.Skills) != 0 {
 		t.Errorf("lead = %+v", lead)
 	}
 	if *researcher.Model != "gpt-5" || researcher.ReasoningEffort == nil || *researcher.ReasoningEffort != "high" ||
-		!reflect.DeepEqual(researcher.MCPs, []string{"sheets"}) || !reflect.DeepEqual(researcher.Skills, []string{"pricing"}) {
+		!reflect.DeepEqual(researcher.Connections, []string{"sheets"}) || !reflect.DeepEqual(researcher.Skills, []string{"pricing"}) {
 		t.Errorf("researcher = %+v", researcher)
 	}
-	if writer.Name != "Writer" || *writer.Model != "${setup.model}" || !reflect.DeepEqual(writer.MCPs, []string{"telegram", "sheets"}) ||
+	if writer.Name != "Writer" || *writer.Model != "${setup.model}" || !reflect.DeepEqual(writer.Connections, []string{"telegram", "sheets"}) ||
 		!reflect.DeepEqual(writer.Skills, []string{"brand-voice", "pricing"}) || len(writer.Delegates) != 0 {
 		t.Errorf("writer = %+v", writer)
 	}
@@ -169,7 +169,7 @@ func mustJSON(t *testing.T, v any) string {
 }
 
 func TestLoadTeamFolderInlineAndWarnings(t *testing.T) {
-	entry := "name: solo\nschema_version: 1\n" +
+	entry := "name: solo\nschema_version: 2\n" +
 		"agents:\n  helper:\n    model: 11111111-1111-1111-1111-111111111111\n    instruction: Help.\n    skills: [notes]\n" +
 		"skills:\n  notes:\n    content: \"---\\nname: notes\\ndescription: n\\n---\\nBody\"\n" +
 		"schedules:\n  include: schedules/*.md\n"
@@ -194,23 +194,42 @@ func TestLoadTeamFolderRefusals(t *testing.T) {
 		files StrPairs
 		want  string
 	}{
-		{"no includes", StrPairs{{"agentarea.yaml", "name: x\nschema_version: 1\n"}},
+		{"no includes", StrPairs{{"agentarea.yaml", "name: x\nschema_version: 2\n"}},
 			"agentarea.yaml: selects no files and declares no objects; add includes, e.g. agents: {include: ./agents/*.md}"},
-		{"no schema version", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "schema_version: 1\n", "", 1)),
-			"agentarea.yaml: schema_version is required; this platform reads schema_version: 1"},
-		{"unknown schema version", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "schema_version: 1", "schema_version: 2", 1)),
-			"agentarea.yaml:2: schema_version 2 is not supported; this platform reads schema_version: 1"},
+		{"no schema version", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "schema_version: 2\n", "", 1)),
+			"agentarea.yaml: schema_version is required; this platform reads schema_version: 2"},
+		{"unknown schema version", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "schema_version: 2", "schema_version: 3", 1)),
+			"agentarea.yaml:2: schema_version 3 is not supported; this platform reads schema_version: 2"},
+		{"v1 folder", with(teamFiles(), "agentarea.yaml", strings.Replace(strings.Replace(teamEntry, "schema_version: 2", "schema_version: 1", 1),
+			"connections: {include: ./connections/*.yaml}", "mcp: {include: ./connections/*.yaml}", 1)),
+			"agentarea.yaml:2: schema_version 1 is bundle v1, with mcp: and openapi: sections; this platform reads only schema_version: 2, " +
+				"where MCP servers and API connections are one connections: section with a kind; " + convertHint},
+		{"v1 section in a v2 folder", entry("openapi: {include: ./api/*.yaml}\n"), "agentarea.yaml:18: unknown key 'openapi'; agentarea.yaml takes " +
+			"name, schema_version, display_name, description, setup, defaults, targets, agents, connections, skills, policies, schedules, channels, " +
+			"streams, tasks, projects, workspace"},
+		{"connection without kind", with(teamFiles(), "connections/sheets.yaml", "name: sheets\ncatalog: com.google/sheets\n"),
+			"connections/sheets.yaml: kind is required: mcp for an MCP server, openapi for an API connection"},
+		{"connection of another kind", with(teamFiles(), "connections/sheets.yaml", "kind: graphql\nname: sheets\n"),
+			"connections/sheets.yaml:1: kind 'graphql' is not a connection kind; write mcp for an MCP server or openapi for an API connection"},
+		{"one key, two kinds", with(teamFiles(), "connections/sheets2.yaml", "kind: openapi\nname: sheets\nexisting: true\n"),
+			"two connections are named 'sheets': connections/sheets.yaml and connections/sheets2.yaml"},
+		{"v1 agent field", with(teamFiles(), "agents/lead.md", "---\nname: lead\nmcp: [sheets]\n---\nYou lead.\n"),
+			"agents/lead.md:3: unknown agent field 'mcp'; agent takes name, display_name, description, model, reasoning_effort, " +
+				"reasoning_max_tokens, client, toolsets, skills, connections, delegates, limits, builtin_tools, renamed_from"},
+		{"v1 policy target", with(teamFiles(), "policies/publish-approval.yaml", "name: p\nsubject: writer\ntarget: 'tool:mcp:telegram:send'\neffect: deny\n"),
+			"policies/publish-approval.yaml:3: 1 validation error for BundlePolicy\ntarget\n  Value error, target 'tool:mcp:telegram:send' is the v1 name " +
+				"of a connection's tool; write tool:conn:telegram:send (" + convertHint + ") [type=value_error]"},
 		{"no name", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "name: acme-content\n", "", 1)),
 			"agentarea.yaml: name is required: the bundle's name in the workspace"},
 		{"unknown top-level key", entry("hooks: {}\n"), "agentarea.yaml:18: unknown key 'hooks'; agentarea.yaml takes name, schema_version, display_name, description, setup, " +
-			"defaults, targets, agents, mcp, skills, policies, schedules, channels, streams, openapi, tasks, projects, workspace"},
+			"defaults, targets, agents, connections, skills, policies, schedules, channels, streams, tasks, projects, workspace"},
 		{"skills in defaults", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "  limits:", "  skills: [pricing]\n  limits:", 1)),
 			"agentarea.yaml:10: defaults may not carry 'skills'; list skills on each agent, where a reviewer sees the access"},
 		{"unknown default", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "  limits:", "  client: x\n  limits:", 1)),
 			"agentarea.yaml:10: defaults take only model, reasoning_effort, reasoning_max_tokens and limits, not 'client'"},
 		{"unknown agent field", with(teamFiles(), "agents/lead.md", "---\nname: lead\ntools: [x]\n---\nYou lead.\n"),
 			"agents/lead.md:3: unknown agent field 'tools'; agent takes name, display_name, description, model, reasoning_effort, " +
-				"reasoning_max_tokens, client, toolsets, skills, mcp, openapi, delegates, limits, builtin_tools, renamed_from"},
+				"reasoning_max_tokens, client, toolsets, skills, connections, delegates, limits, builtin_tools, renamed_from"},
 		{"agent without name", with(teamFiles(), "agents/lead.md", "---\ndescription: x\n---\nYou lead.\n"),
 			"agents/lead.md: front matter must set name, the agent's key"},
 		{"duplicate agent", with(teamFiles(), "agents/lead2.md", "---\nname: lead\n---\nAgain.\n"),
@@ -244,7 +263,7 @@ func TestLoadTeamFolderRefusals(t *testing.T) {
 		{"escaping glob", entry("channels: {include: ../x/*.yaml}\n"), "agentarea.yaml:18: channels.include '../x/*.yaml' must stay inside the folder"},
 		{"both layouts", with(teamFiles(), "agent.yaml", "name: x\n"),
 			"agent.yaml and agentarea.yaml are both at the folder root; keep agentarea.yaml and move the agent into agents/"},
-		{"bad yaml", with(teamFiles(), "mcp/sheets.yaml", "name: [\n"), "mcp/sheets.yaml: "},
+		{"bad yaml", with(teamFiles(), "connections/sheets.yaml", "name: [\n"), "connections/sheets.yaml: "},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -318,9 +337,9 @@ func TestGlobMatch(t *testing.T) {
 // An agent without a body (or an inline one without instruction) runs on the platform's base prompt.
 func TestLoadTeamFolderAgentWithoutInstruction(t *testing.T) {
 	for _, files := range []StrPairs{
-		{{"agentarea.yaml", "name: a\nschema_version: 1\nagents: {include: ./agents/*.md}\n"}, {"agents/a.md", "---\nname: a\nmodel: m\n---\n"}},
-		{{"agentarea.yaml", "name: a\nschema_version: 1\nagents: {include: ./agents/*.md}\n"}, {"agents/a.md", "---\nname: a\nmodel: m\n---"}},
-		{{"agentarea.yaml", "name: a\nschema_version: 1\nagents:\n  a: {model: m}\n"}},
+		{{"agentarea.yaml", "name: a\nschema_version: 2\nagents: {include: ./agents/*.md}\n"}, {"agents/a.md", "---\nname: a\nmodel: m\n---\n"}},
+		{{"agentarea.yaml", "name: a\nschema_version: 2\nagents: {include: ./agents/*.md}\n"}, {"agents/a.md", "---\nname: a\nmodel: m\n---"}},
+		{{"agentarea.yaml", "name: a\nschema_version: 2\nagents:\n  a: {model: m}\n"}},
 	} {
 		b, issues, err := LoadBundleFolder(files)
 		if err != nil {
@@ -335,9 +354,9 @@ func TestLoadTeamFolderAgentWithoutInstruction(t *testing.T) {
 // What `agentarea init` writes loads as is.
 func TestLoadInitTemplate(t *testing.T) {
 	b, issues, err := LoadBundleFolder(StrPairs{
-		{"agentarea.yaml", "name: demo\nschema_version: 1\nsetup:\n  model: {label: Model instance, required: true, help: The model instance the agents run on}\n" +
+		{"agentarea.yaml", "name: demo\nschema_version: 2\nsetup:\n  model: {label: Model instance, required: true, help: The model instance the agents run on}\n" +
 			"agents: {include: ./agents/*.md}\n"},
-		{"agents/demo.md", "---\nname: demo\ndescription: \"\"\nmodel: ${setup.model}\nskills: []\nmcp: []\ndelegates: []\n---\nYou are demo.\n"},
+		{"agents/demo.md", "---\nname: demo\ndescription: \"\"\nmodel: ${setup.model}\nskills: []\nconnections: []\ndelegates: []\n---\nYou are demo.\n"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -350,9 +369,9 @@ func TestLoadInitTemplate(t *testing.T) {
 }
 
 func TestLoadTeamFolderExistingConnections(t *testing.T) {
-	files := with(with(teamFiles(), "mcp/sentry.yaml", "name: cx-sentry\nexisting: true\n"),
-		"agentarea.yaml", "name: team\nschema_version: 1\nagents: {include: ./agents/*.md}\nmcp: {include: ./mcp/*.yaml}\n"+
-			"skills: {include: ./skills/*/}\nopenapi: {checko: {existing: true}}\n")
+	files := with(with(teamFiles(), "connections/sentry.yaml", "kind: mcp\nname: cx-sentry\nexisting: true\n"),
+		"agentarea.yaml", "name: team\nschema_version: 2\nagents: {include: ./agents/*.md}\n"+
+			"connections: {include: ./connections/*.yaml, checko: {kind: openapi, existing: true}}\nskills: {include: ./skills/*/}\n")
 	b, _, err := LoadBundleFolder(files)
 	if err != nil {
 		t.Fatal(err)
@@ -369,7 +388,7 @@ func TestLoadTeamFolderExistingConnections(t *testing.T) {
 	if len(b.OpenAPI) != 1 || !b.OpenAPI[0].Existing || b.OpenAPI[0].Name != "checko" || b.OpenAPI[0].BaseURL != "" {
 		t.Fatalf("openapi = %+v", b.OpenAPI)
 	}
-	if _, _, err := LoadBundleFolder(with(files, "mcp/sentry.yaml", "name: cx-sentry\nexisting: true\nbindings: {A: b}\n")); err == nil ||
+	if _, _, err := LoadBundleFolder(with(files, "connections/sentry.yaml", "kind: mcp\nname: cx-sentry\nexisting: true\nbindings: {A: b}\n")); err == nil ||
 		!strings.Contains(err.Error(), "existing connection") {
 		t.Fatalf("err = %v", err)
 	}

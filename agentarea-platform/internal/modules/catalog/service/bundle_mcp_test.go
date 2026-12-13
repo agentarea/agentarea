@@ -122,13 +122,14 @@ name: mcpb
 setup:
   - {key: token, label: Token, type: secret}
   - {key: region, label: Region, type: string}
-mcps:
-  - key: search
+connections:
+  - kind: mcp
+    key: search
     name: Search
     json_spec: {type: url, url: "https://${setup.region}.search.example/mcp"}
     bindings: {Authorization: "${setup.token}", X-Region: "${setup.region}"}
 agents:
-  - {key: a, name: A, model: us-model, mcps: [search]}
+  - {key: a, name: A, model: us-model, connections: [search]}
 `
 
 func mcpFixture(t *testing.T) (*deployFixture, *recordingMCPs, Bundle, InstallResult) {
@@ -376,10 +377,10 @@ func TestRediscoveryOfAnMCPYouMayNotEdit(t *testing.T) {
 
 const existingBundle = `
 name: ex
-mcps:
-  - {key: sentry, name: cx-sentry, existing: true}
+connections:
+  - {kind: mcp, key: sentry, name: cx-sentry, existing: true}
 agents:
-  - {key: a, name: A, model: us-model, mcps: [sentry]}
+  - {key: a, name: A, model: us-model, connections: [sentry]}
 `
 
 func existingFixture(t *testing.T) (*deployFixture, *recordingMCPs) {

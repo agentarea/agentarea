@@ -13,8 +13,13 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 )
 
-// BundleSchemaVersion is the canonical bundle format a deploy reads.
-const BundleSchemaVersion = "0.1.0"
+// BundleSchemaVersion is the canonical bundle format a deploy reads and
+// writes: v2, where MCP servers and API connections are one connections list
+// with a kind (ADR-0071).
+const BundleSchemaVersion = "2"
+
+// convertHint is how a v1 bundle becomes v2: the CLI converts it.
+const convertHint = "the AgentArea CLI converts a v1 folder: run 'agentarea convert <folder>', or deploy it with 'agentarea deploy', which converts it before it sends it"
 
 // BundleMaxNameLength is the String(255) the created entities' names land in.
 const BundleMaxNameLength = 255
@@ -108,13 +113,13 @@ type BundleTask struct {
 	RenamedFrom              *string
 }
 
-// BundleProject is a project grouping the bundle's agents, MCP servers and
+// BundleProject is a project grouping the bundle's agents, connections and
 // skills, each by key.
 type BundleProject struct {
-	Key, Name, Description string
-	Instructions           *string
-	Agents, MCPs, Skills   []string
-	RenamedFrom            *string
+	Key, Name, Description      string
+	Instructions                *string
+	Agents, Connections, Skills []string
+	RenamedFrom                 *string
 }
 
 // BundleSkill is a skill the bundle creates.
@@ -146,12 +151,11 @@ type BundleToolsetModel struct {
 type BundleAgent struct {
 	Key, Name, Description, Instruction string
 	Model                               *string
-	MCPs, Skills                        []string
-	Toolsets                            []BundleToolset
+	// Connections are the keys of the bundle's connections the agent calls, of either kind.
+	Connections, Skills []string
+	Toolsets            []BundleToolset
 	// Delegates are the keys of the bundle's agents this one may hand work to.
-	Delegates []string
-	// OpenAPI are the keys of the bundle's OpenAPI connections the agent calls.
-	OpenAPI            []string
+	Delegates          []string
 	ReasoningEffort    *string
 	ReasoningMaxTokens *int64
 	Client             *string
@@ -238,7 +242,8 @@ type BundleMetadata struct {
 	Icon, Website, PrivacyURL, TermsURL *string
 }
 
-// Bundle is the canonical, fully inlined bundle (schema 0.1.0).
+// Bundle is the canonical, fully inlined bundle (schema 2). Its connections
+// are one list on the wire; MCPs and OpenAPI hold each kind's, in the order written.
 type Bundle struct {
 	SchemaVersion string
 	Name          string
@@ -832,7 +837,7 @@ func bundleAgentFrom(c *checker, v any, loc []any) (BundleAgent, bool) {
 	f := fields{o, loc}
 	before := c.count()
 	out := BundleAgent{Key: c.entityKey(f, "agent"), Name: c.requiredStr(f, "name", 1, BundleMaxNameLength),
-		MCPs: []string{}, Skills: []string{}, Toolsets: []BundleToolset{}, Delegates: []string{}, OpenAPI: []string{}}
+		Connections: []string{}, Skills: []string{}, Toolsets: []BundleToolset{}, Delegates: []string{}}
 	if out.Key == "workspace" {
 		c.valueError("agent key 'workspace' is reserved: a policy subject 'workspace' would mean the whole workspace; name the agent something else",
 			f.at("key"))
@@ -849,7 +854,7 @@ func bundleAgentFrom(c *checker, v any, loc []any) (BundleAgent, bool) {
 	for _, l := range []struct {
 		key string
 		dst *[]string
-	}{{"mcps", &out.MCPs}, {"skills", &out.Skills}, {"delegates", &out.Delegates}, {"openapi", &out.OpenAPI}} {
+	}{{"connections", &out.Connections}, {"skills", &out.Skills}, {"delegates", &out.Delegates}} {
 		if v, ok := f.get(l.key); ok {
 			if got, ok := c.strList(v, f.at(l.key)); ok {
 				*l.dst = got
@@ -876,8 +881,10 @@ func bundleAgentFrom(c *checker, v any, loc []any) (BundleAgent, bool) {
 		}
 	}
 	out.RenamedFrom = c.renamedFrom(f)
-	c.extra(o, []string{"key", "name", "description", "instruction", "model", "mcps", "skills", "toolsets", "delegates", "openapi",
-		"reasoning_effort", "reasoning_max_tokens", "client", "renamed_from"}, loc)
+	known := []string{"key", "name", "description", "instruction", "model", "connections", "skills", "toolsets", "delegates",
+		"reasoning_effort", "reasoning_max_tokens", "client", "renamed_from"}
+	c.v1Fields(o, &known, loc, "agent '"+out.Key+"'", "mcps", "openapi")
+	c.extra(o, known, loc)
 	if c.count() > before {
 		return out, false
 	}
@@ -1172,7 +1179,7 @@ func bundleProjectFrom(c *checker, v any, loc []any) (BundleProject, bool) {
 	f := fields{o, loc}
 	before := c.count()
 	out := BundleProject{Key: c.entityKey(f, "project"), Name: c.requiredStr(f, "name", 1, BundleMaxNameLength),
-		Agents: []string{}, MCPs: []string{}, Skills: []string{}}
+		Agents: []string{}, Connections: []string{}, Skills: []string{}}
 	if v, ok := f.get("description"); ok && v != nil {
 		out.Description, _ = c.str(v, 0, 0, f.at("description"))
 	}
@@ -1182,7 +1189,7 @@ func bundleProjectFrom(c *checker, v any, loc []any) (BundleProject, bool) {
 	for _, l := range []struct {
 		key string
 		dst *[]string
-	}{{"agents", &out.Agents}, {"mcp", &out.MCPs}, {"skills", &out.Skills}} {
+	}{{"agents", &out.Agents}, {"connections", &out.Connections}, {"skills", &out.Skills}} {
 		if v, ok := f.get(l.key); ok && v != nil {
 			if got, ok := c.strList(v, f.at(l.key)); ok {
 				*l.dst = got
@@ -1190,7 +1197,9 @@ func bundleProjectFrom(c *checker, v any, loc []any) (BundleProject, bool) {
 		}
 	}
 	out.RenamedFrom = c.renamedFrom(f)
-	c.extra(o, []string{"key", "name", "description", "instructions", "agents", "mcp", "skills", "renamed_from"}, loc)
+	known := []string{"key", "name", "description", "instructions", "agents", "connections", "skills", "renamed_from"}
+	c.v1Fields(o, &known, loc, "project '"+out.Key+"'", "mcp")
+	c.extra(o, known, loc)
 	return out, c.count() == before
 }
 
@@ -1238,6 +1247,12 @@ func bundlePolicyFrom(c *checker, v any, loc []any) (BundlePolicy, bool) {
 	out := BundlePolicy{Key: c.entityKey(f, "policy"), Params: wirejson.Object{}, Enabled: true}
 	out.Subject = c.requiredStr(f, "subject", 1, 0)
 	out.Target = c.requiredStr(f, "target", 1, 0)
+	for _, old := range []string{"tool:mcp:", "tool:openapi:"} {
+		if rest, ok := strings.CutPrefix(out.Target, old); ok {
+			c.valueError(fmt.Sprintf("target '%s' is the v1 name of a connection's tool; write tool:conn:%s (%s)", out.Target, rest, convertHint),
+				f.at("target"))
+		}
+	}
 	if v, ok := f.get("effect"); !ok {
 		c.missing(f.at("effect"))
 	} else {
@@ -1398,7 +1413,8 @@ func bundleFrom(c *checker, v any, loc []any) (Bundle, bool) {
 	if v, ok := f.get("schema_version"); ok {
 		if s, ok := c.str(v, 0, 0, f.at("schema_version")); ok {
 			if s != BundleSchemaVersion {
-				c.valueError(fmt.Sprintf("unsupported schema_version '%s'; expected '%s'", s, BundleSchemaVersion), f.at("schema_version"))
+				c.valueError(fmt.Sprintf("schema_version '%s' is not supported; this platform reads only bundle v2, schema_version '%s', "+
+					"whose MCP servers and API connections are one connections list with a kind; %s", s, BundleSchemaVersion, convertHint), f.at("schema_version"))
 			}
 			out.SchemaVersion = s
 		}
@@ -1415,18 +1431,19 @@ func bundleFrom(c *checker, v any, loc []any) (Bundle, bool) {
 		out.Metadata = bundleMetadataFrom(c, v, f.at("metadata"))
 	}
 	out.Setup = listOf(c, f, "setup", setupFieldFrom)
-	out.MCPs = listOf(c, f, "mcps", bundleMCPFrom)
+	out.MCPs, out.OpenAPI = connectionsOf(c, f)
 	out.Skills = listOf(c, f, "skills", bundleSkillFrom)
 	out.Agents = listOf(c, f, "agents", bundleAgentFrom)
 	out.Channels = listOf(c, f, "channels", bundleChannelFrom)
 	out.Automations = listOf(c, f, "automations", bundleAutomationFrom)
 	out.Policies = policiesOf(c, f, out.Agents)
 	out.Streams = listOf(c, f, "streams", bundleStreamFrom)
-	out.OpenAPI = listOf(c, f, "openapi", bundleOpenAPIFrom)
 	out.Tasks = listOf(c, f, "tasks", bundleTaskFrom)
 	out.Projects = listOf(c, f, "projects", bundleProjectFrom)
-	c.extra(o, []string{"schema_version", "name", "display_name", "description", "metadata", "setup", "mcps", "skills",
-		"agents", "channels", "automations", "policies", "streams", "openapi", "tasks", "projects"}, loc)
+	known := []string{"schema_version", "name", "display_name", "description", "metadata", "setup", "connections", "skills",
+		"agents", "channels", "automations", "policies", "streams", "tasks", "projects"}
+	c.v1Fields(o, &known, loc, "the bundle", "mcps", "openapi")
+	c.extra(o, known, loc)
 	return out, c.count() == before
 }
 
@@ -1493,15 +1510,12 @@ func (a BundleAgent) dump() wirejson.Object {
 		tokens = json.Number(fmt.Sprint(*a.ReasoningMaxTokens))
 	}
 	out := wirejson.Object{{Key: "key", Value: a.Key}, {Key: "name", Value: a.Name}, {Key: "description", Value: a.Description},
-		{Key: "instruction", Value: a.Instruction}, {Key: "model", Value: optStrValue(a.Model)}, {Key: "mcps", Value: strList(a.MCPs)},
+		{Key: "instruction", Value: a.Instruction}, {Key: "model", Value: optStrValue(a.Model)}, {Key: "connections", Value: strList(a.Connections)},
 		{Key: "skills", Value: strList(a.Skills)}, {Key: "toolsets", Value: toolsetList(a.Toolsets)},
 		{Key: "reasoning_effort", Value: optStrValue(a.ReasoningEffort)}, {Key: "reasoning_max_tokens", Value: tokens},
 		{Key: "client", Value: optStrValue(a.Client)}}
 	if len(a.Delegates) > 0 {
 		out = append(out, wirejson.Member{Key: "delegates", Value: strList(a.Delegates)})
-	}
-	if len(a.OpenAPI) > 0 {
-		out = append(out, wirejson.Member{Key: "openapi", Value: strList(a.OpenAPI)})
 	}
 	return withRenamedFrom(out, a.RenamedFrom)
 }
@@ -1592,7 +1606,7 @@ func (t BundleTask) dump() wirejson.Object {
 
 func (p BundleProject) dump() wirejson.Object {
 	return withRenamedFrom(wirejson.Object{{Key: "key", Value: p.Key}, {Key: "name", Value: p.Name}, {Key: "description", Value: p.Description},
-		{Key: "instructions", Value: optStrValue(p.Instructions)}, {Key: "agents", Value: strList(p.Agents)}, {Key: "mcp", Value: strList(p.MCPs)},
+		{Key: "instructions", Value: optStrValue(p.Instructions)}, {Key: "agents", Value: strList(p.Agents)}, {Key: "connections", Value: strList(p.Connections)},
 		{Key: "skills", Value: strList(p.Skills)}}, p.RenamedFrom)
 }
 
@@ -1663,14 +1677,11 @@ func dumpAll[T interface{ dump() wirejson.Object }](items []T) []any {
 func (b *Bundle) Dump() wirejson.Object {
 	out := wirejson.Object{{Key: "schema_version", Value: b.SchemaVersion}, {Key: "name", Value: b.Name},
 		{Key: "display_name", Value: optStrValue(b.DisplayName)}, {Key: "description", Value: b.Description},
-		{Key: "metadata", Value: b.Metadata.dump()}, {Key: "setup", Value: dumpAll(b.Setup)}, {Key: "mcps", Value: dumpAll(b.MCPs)},
+		{Key: "metadata", Value: b.Metadata.dump()}, {Key: "setup", Value: dumpAll(b.Setup)}, {Key: "connections", Value: b.connectionsDump()},
 		{Key: "skills", Value: dumpAll(b.Skills)}, {Key: "agents", Value: dumpAll(b.Agents)}, {Key: "channels", Value: dumpAll(b.Channels)},
 		{Key: "automations", Value: dumpAll(b.Automations)}, {Key: "policies", Value: dumpAll(b.Policies)}}
 	if len(b.Streams) > 0 {
 		out = append(out, wirejson.Member{Key: "streams", Value: dumpAll(b.Streams)})
-	}
-	if len(b.OpenAPI) > 0 {
-		out = append(out, wirejson.Member{Key: "openapi", Value: dumpAll(b.OpenAPI)})
 	}
 	if len(b.Tasks) > 0 {
 		out = append(out, wirejson.Member{Key: "tasks", Value: dumpAll(b.Tasks)})
