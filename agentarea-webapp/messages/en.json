@@ -883,7 +883,8 @@
       "configureInstanceTitle": "Set up {name}",
       "editInstanceTitle": "Edit {name}",
       "configureMcpServer": "Set up an MCP server",
-      "agentToolsLead": "What the agent can call: platform toolsets, MCP servers and OpenAPI connections."
+      "agentToolsLead": "What the agent can call: platform toolsets, MCP servers and OpenAPI connections.",
+      "connectionMissing": "Not connected: this workspace has no such connection, so runs skip it"
     },
     "browseCatalog": "Browse the catalog",
     "newTask": "New task",

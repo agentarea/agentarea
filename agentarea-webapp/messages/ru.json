@@ -884,7 +884,8 @@
       "configureInstanceTitle": "Настройка {name}",
       "editInstanceTitle": "Изменение {name}",
       "configureMcpServer": "Настройка MCP-сервера",
-      "agentToolsLead": "Что агент может вызывать: наборы платформы, MCP-серверы и OpenAPI-подключения."
+      "agentToolsLead": "Что агент может вызывать: наборы платформы, MCP-серверы и OpenAPI-подключения.",
+      "connectionMissing": "Не подключено: в этом рабочем пространстве нет такого подключения, запуски его пропускают"
     },
     "browseCatalog": "Открыть каталог",
     "newTask": "Новая задача",
