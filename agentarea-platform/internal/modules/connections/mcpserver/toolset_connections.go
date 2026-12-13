@@ -87,7 +87,9 @@ func connectionTools(p connectionsapi.PlatformConnectionTools) map[string]toolDe
 			if err != nil {
 				return nil, err
 			}
-			in.Kind = ""
+			if in.Kind != "" {
+				return nil, &toolError{"A connection's kind cannot change; connections_update takes no kind."}
+			}
 			doc, err := in.document()
 			if err != nil {
 				return nil, err

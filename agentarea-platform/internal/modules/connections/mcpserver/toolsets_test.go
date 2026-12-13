@@ -445,6 +445,7 @@ func TestConnectionsToolset(t *testing.T) {
 		{"connections_create", `{"kind":"mcp","name":"fs","mcp_json":"{nope"}`, "", "mcp_json is not JSON", true},
 		{"connections_update", `{"connection_id":"k1","name":"New","cost_json":"{\"source\":\"free\"}"}`,
 			`update k1 {"cost":{"source":"free"},"name":"New"}`, `{"id":"k1"}`, false},
+		{"connections_update", `{"connection_id":"k1","kind":"mcp"}`, "", "kind cannot change", true},
 		{"connections_delete", `{"connection_id":"k1"}`, "delete k1", `{"deleted":true}`, false},
 	})
 }

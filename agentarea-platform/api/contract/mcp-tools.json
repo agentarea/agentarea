@@ -4798,6 +4798,10 @@
       },
       "kind": {
        "description": "`mcp` for an MCP server, `openapi` for an API connection.",
+       "enum": [
+        "mcp",
+        "openapi"
+       ],
        "title": "Kind",
        "type": "string"
       },
@@ -4905,6 +4909,11 @@
       "kind": {
        "default": "",
        "description": "`mcp` or `openapi` to list one kind; empty for both.",
+       "enum": [
+        "",
+        "mcp",
+        "openapi"
+       ],
        "title": "Kind",
        "type": "string"
       },
@@ -10569,6 +10578,10 @@
      "properties": {
       "kind": {
        "description": "`mcp` for an MCP server, `openapi` for an API connection.",
+       "enum": [
+        "mcp",
+        "openapi"
+       ],
        "title": "Kind",
        "type": "string"
       },
@@ -10658,6 +10671,11 @@
       "kind": {
        "default": "",
        "description": "`mcp` or `openapi` to list one kind; empty for both.",
+       "enum": [
+        "",
+        "mcp",
+        "openapi"
+       ],
        "title": "Kind",
        "type": "string"
       },

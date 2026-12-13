@@ -137,6 +137,16 @@ func TestConnectionsRoutes(t *testing.T) {
 		t.Fatalf("view-only patch: %d %s", code, body)
 	}
 	delete(g.refuse, authz.CanWrite+":"+id)
+	// A connection's own fields go at the top level, and its kind does not change.
+	for patch, want := range map[string]string{
+		`{"kind":"mcp","name":"cats"}`: `"loc":["body","kind"]`,
+		`{"openapi":{"name":"cats"}}`:  `"loc":["body","openapi","name"]`,
+		`{"openapi":{"cost":{"x":1}}}`: `"loc":["body","openapi","cost"]`,
+	} {
+		if code, body := call(t, s, http.MethodPatch, "/connections/"+id, patch); code != http.StatusUnprocessableEntity || !strings.Contains(body, want) {
+			t.Errorf("%s: %d %s", patch, code, body)
+		}
+	}
 	code, body = call(t, s, http.MethodPatch, "/connections/"+id, `{"name":"cats","openapi":{"base_url":"https://8.8.4.4"}}`)
 	if code != http.StatusOK || !strings.Contains(body, `"name":"cats"`) || !strings.Contains(body, `"base_url":"https://8.8.4.4"`) {
 		t.Fatalf("patch: %d %s", code, body)
@@ -164,6 +174,8 @@ func TestConnectionsRouteRefusals(t *testing.T) {
 		{`{"kind":"openapi","name":"p","mcp":{"server_spec_id":"x"},"openapi":{"base_url":"https://8.8.8.8"}}`, `"loc":["body","mcp"]`},
 		{`{"kind":"openapi","name":"p","openapi":{}}`, `"loc":["body","openapi","base_url"]`},
 		{`{"kind":"openapi","openapi":{"base_url":"https://8.8.8.8"}}`, `"loc":["body","name"]`},
+		{`{"kind":"openapi","name":"p","openapi":{"base_url":"https://8.8.8.8","name":"q"}}`, `"loc":["body","openapi","name"]`},
+		{`{"kind":"mcp","name":"p","mcp":{"server_spec_id":"x","description":"d"}}`, `"loc":["body","mcp","description"]`},
 	} {
 		if code, body := call(t, s, http.MethodPost, "/connections/", c.body); code != http.StatusUnprocessableEntity || !strings.Contains(body, c.want) {
 			t.Errorf("%s: %d %s", c.body, code, body)

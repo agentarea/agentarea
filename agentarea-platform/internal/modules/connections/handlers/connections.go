@@ -144,14 +144,23 @@ type kindBody struct {
 	merged wirejson.Object
 }
 
+// ownFields are a connection's own fields, whatever its kind: a body sets
+// them at its top level, never inside the kind's object.
+var ownFields = []string{"kind", "name", "description", "cost"}
+
 // kindBodyOf reads a decoded /connections write: kind is the connection's
-// (on a create it is the body's "kind"), common the top-level fields every
-// kind has; any other top-level field, or the other kind's object, is refused.
+// (on a create it is the body's "kind"; an update refuses one), common the
+// top-level fields every kind has; any other top-level field, the other
+// kind's object, or one of the connection's own fields inside the kind's
+// object is refused.
 func kindBodyOf(v any, kind string, common ...string) (kindBody, error) {
 	var fes []httpx.FieldError
 	o, ok := model(v, &fes)
 	if !ok {
 		return kindBody{}, httpx.Validation(fes...)
+	}
+	if _, has := o.Get("kind"); has && kind != "" {
+		fes = append(fes, httpx.ValueError("a connection's kind cannot change", "body", "kind"))
 	}
 	if kind == "" {
 		raw, has := o.Get("kind")
@@ -171,7 +180,13 @@ func kindBodyOf(v any, kind string, common ...string) (kindBody, error) {
 		case m.Key == kind:
 			switch inner := m.Value.(type) {
 			case wirejson.Object:
-				merged = append(merged, inner...)
+				for _, f := range inner {
+					if slices.Contains(ownFields, f.Key) {
+						fes = append(fes, httpx.ExtraForbidden("body", kind, f.Key))
+						continue
+					}
+					merged = append(merged, f)
+				}
 			case nil:
 			default:
 				fes = append(fes, httpx.ModelAttributesType("body", kind))
