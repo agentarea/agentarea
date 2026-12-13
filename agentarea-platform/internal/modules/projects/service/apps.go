@@ -103,11 +103,11 @@ func (s *Service) ShareApp(ctx context.Context, c authn.Caller, projectID, insta
 		return domain.ErrCannotManageFolder
 	}
 	id := instanceID.String()
-	exists, err := s.connectionExists(ctx, c.Workspace, id)
+	kind, err := s.connectionKind(ctx, c.Workspace, id)
 	if err != nil {
 		return err
 	}
-	if !exists {
+	if kind == "" {
 		return &domain.NotFoundError{Label: domain.LinkConnection.Label()}
 	}
 	personal, err := authz.PersonalConnectionIDs(ctx, s.d.Graph, []string{id})

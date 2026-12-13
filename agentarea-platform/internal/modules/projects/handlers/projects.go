@@ -336,11 +336,11 @@ func (s *Server) RemoveSkillFromProjectV1ProjectsProjectIdSkillsSkillIdDelete(ct
 }
 
 func (s *Server) AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPost(ctx context.Context, rq gen.AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostRequestObject) (gen.AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostResponseObject, error) {
-	return s.link(ctx, domain.LinkConnection, rq.ProjectId)
+	return s.link(ctx, domain.LinkMCPInstance, rq.ProjectId)
 }
 
 func (s *Server) RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete(ctx context.Context, rq gen.RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteRequestObject) (gen.RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponseObject, error) {
-	return s.unlink(ctx, domain.LinkConnection, rq.ProjectId, rq.McpInstanceId)
+	return s.unlink(ctx, domain.LinkMCPInstance, rq.ProjectId, rq.McpInstanceId)
 }
 
 func (s *Server) AddAgentToProjectV1ProjectsProjectIdAgentsPost(ctx context.Context, rq gen.AddAgentToProjectV1ProjectsProjectIdAgentsPostRequestObject) (gen.AddAgentToProjectV1ProjectsProjectIdAgentsPostResponseObject, error) {

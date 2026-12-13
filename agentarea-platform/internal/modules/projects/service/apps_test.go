@@ -219,6 +219,14 @@ func TestAnAPIConnectionIsLinkedSharedAndOpenedInAFolder(t *testing.T) {
 	if err := svc.Link(ctx, ws, domain.LinkConnection, folder, api.String()); err != nil {
 		t.Fatal(err)
 	}
+	// The /mcp-instances routes and tool take an MCP server only.
+	var nf *domain.NotFoundError
+	if err := svc.Link(ctx, ws, domain.LinkMCPInstance, folder, api.String()); !errors.As(err, &nf) || nf.Label != "MCP instance" {
+		t.Fatalf("an API connection linked as an MCP instance: %v", err)
+	}
+	if err := svc.Unlink(ctx, ws, domain.LinkMCPInstance, folder, api); !errors.As(err, &nf) {
+		t.Fatalf("an API connection unlinked as an MCP instance: %v", err)
+	}
 	got, err := svc.Get(ctx, ws, folder)
 	if err != nil || len(got.Connections) != 1 || got.Connections[0] != (domain.Ref{ID: api.String(), Name: "Petstore", Kind: connectionsapi.KindOpenAPI}) {
 		t.Fatalf("folder connections %+v %v", got.Connections, err)

@@ -185,10 +185,17 @@ func (t ClientsToolset) AddConnection(ctx context.Context, c authn.Caller, clien
 	return t.Clients.AddConnection(ctx, c, id, connectionID, prefix, clientToolList(allowed))
 }
 
-// RemoveConnection detaches a connection of either kind: a client's binding
-// names its connection by id alone.
+// RemoveConnection detaches a connection of either kind.
 func (t ClientsToolset) RemoveConnection(ctx context.Context, c authn.Caller, clientID, connectionID string) error {
-	return t.RemoveMCPInstance(ctx, c, clientID, connectionID)
+	id, err := t.require(ctx, c, "edit", clientID)
+	if err != nil {
+		return err
+	}
+	conn, err := uuid.Parse(connectionID)
+	if err != nil {
+		return err
+	}
+	return t.Clients.RemoveConnection(ctx, c, id, conn)
 }
 
 func (t ClientsToolset) AddPlatformToolset(ctx context.Context, c authn.Caller, clientID, toolset string, disabled []string) (string, error) {

@@ -120,6 +120,10 @@ const (
 	// LinkConnection links a connection of either kind (ADR-0071).
 	LinkConnection
 	LinkAgent
+	// LinkMCPInstance is LinkConnection for an MCP server only: the
+	// /mcp-instances routes and tool, which refuse an API connection until
+	// they go (ADR-0071 stage 3).
+	LinkMCPInstance
 )
 
 // Label is the child's name in a NotFoundError.
@@ -129,6 +133,8 @@ func (k LinkKind) Label() string {
 		return "Skill"
 	case LinkConnection:
 		return "Connection"
+	case LinkMCPInstance:
+		return "MCP instance"
 	case LinkAgent:
 		return "Agent"
 	}

@@ -52,7 +52,7 @@ func (Projects) Link(ctx context.Context, s db.Session, k domain.LinkKind, proje
 	switch k {
 	case domain.LinkSkill:
 		return q.AddSkill(ctx, AddSkillParams{ChildID: child, WorkspaceID: ws, ProjectID: project})
-	case domain.LinkConnection:
+	case domain.LinkConnection, domain.LinkMCPInstance:
 		return q.AddConnection(ctx, AddConnectionParams{ChildID: child, WorkspaceID: ws, ProjectID: project})
 	case domain.LinkAgent:
 	}
@@ -65,7 +65,7 @@ func (Projects) Unlink(ctx context.Context, s db.Session, k domain.LinkKind, pro
 	switch k {
 	case domain.LinkSkill:
 		return q.RemoveSkill(ctx, RemoveSkillParams{WorkspaceID: ws, ProjectID: project, ChildID: child})
-	case domain.LinkConnection:
+	case domain.LinkConnection, domain.LinkMCPInstance:
 		return q.RemoveConnection(ctx, RemoveConnectionParams{WorkspaceID: ws, ProjectID: project, ChildID: child})
 	case domain.LinkAgent:
 	}

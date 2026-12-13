@@ -229,6 +229,17 @@ func TestClientsLifecycle(t *testing.T) {
 	if err := x.RemoveToolset(ctx, c, id, "agentarea/runs"); err != nil {
 		t.Fatal(err)
 	}
+	// ADR-0071: an unknown connection is not found as a connection, and the
+	// per-kind routes keep to their kind.
+	if err := x.AddConnection(ctx, c, id, mcpForeign, nil, nil); !errors.As(err, &nf) || nf.Message != "Connection not found" {
+		t.Errorf("add an unknown connection: %v", err)
+	}
+	if err := x.RemoveOpenAPIConnection(ctx, c, id, uuid.MustParse(mcpOwn)); !errors.As(err, &nf) || nf.Message != "OpenAPI connection not found" {
+		t.Errorf("an MCP server removed as an API connection: %v", err)
+	}
+	if v, err = x.Get(ctx, c, id); err != nil || len(v.MCPInstances) != 2 {
+		t.Fatalf("a refused removal removed: %+v %v", v.MCPInstances, err)
+	}
 
 	audit := &fakeAudit{}
 	s.UseAudit(audit)

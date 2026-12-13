@@ -280,20 +280,23 @@ func (s *Service) childExists(ctx context.Context, ws scope.Workspace, k domain.
 	case domain.LinkSkill:
 		return s.d.Agents.SkillExists(ctx, ws, id)
 	case domain.LinkConnection:
-		return s.connectionExists(ctx, ws, id)
+		kind, err := s.connectionKind(ctx, ws, id)
+		return kind != "", err
+	case domain.LinkMCPInstance:
+		kind, err := s.connectionKind(ctx, ws, id)
+		return kind == "mcp", err
 	case domain.LinkAgent:
 	}
 	return s.d.Agents.AgentExists(ctx, ws, id)
 }
 
-// connectionExists is whether ws sees a connection of either kind with id.
-func (s *Service) connectionExists(ctx context.Context, ws scope.Workspace, id string) (bool, error) {
+// connectionKind is the kind of the connection id ws sees, "" for none.
+func (s *Service) connectionKind(ctx context.Context, ws scope.Workspace, id string) (string, error) {
 	found, err := s.d.Connections.Connections(ctx, ws, []string{id})
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	_, ok := found[id]
-	return ok, nil
+	return found[id].Kind, nil
 }
 
 // Link is add_skill, add_connection and add_agent: the project, then the
@@ -334,7 +337,17 @@ func (s *Service) Unlink(ctx context.Context, ws scope.Workspace, k domain.LinkK
 	if err != nil {
 		return err
 	}
-	if k == domain.LinkConnection {
+	if k == domain.LinkMCPInstance {
+		// The /mcp-instances routes unlink an MCP server only; a link that does not exist stays a no-op.
+		kind, err := s.connectionKind(ctx, ws, child.String())
+		if err != nil {
+			return err
+		}
+		if kind != "" && kind != "mcp" {
+			return &domain.NotFoundError{Label: k.Label()}
+		}
+	}
+	if k == domain.LinkConnection || k == domain.LinkMCPInstance {
 		if err := authz.UnshareFromFolder(ctx, s.d.Graph, child.String(), project.String()); err != nil {
 			return err
 		}
