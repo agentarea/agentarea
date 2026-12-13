@@ -298,7 +298,7 @@ func TestAgentToolsNameConnectionsByID(t *testing.T) {
 		{"type": "mcp", "name": "` + s.mcp + `", "settings": {"allowed_tools": ["push", {"tool_name": "pull"}]}},
 		{"type": "mcp", "name": "GitHub"},
 		{"type": "openapi", "name": "petstore", "settings": {"openapi_connection_id": "` + s.api + `", "allowed_tools": ["list"], "load_mode": "searchable"}},
-		{"type": "mcp", "name": "Nobody"}]`
+		{"type": "mcp", "name": "Nobody"}, "loose", {"name": "untyped"}, null]`
 	if _, err := d.ExecContext(ctx, `INSERT INTO agents (id, name, status, workspace_id, created_by, slug, tools)
 		VALUES ($1, 'A', 'active', $2, 'u1', 'a', $3)`, agent, s.ws, tools); err != nil {
 		t.Fatal(err)
@@ -335,7 +335,7 @@ func TestAgentToolsNameConnectionsByID(t *testing.T) {
 		{"type": "connection", "name": "` + s.mcp + `", "settings": {"allowed_tools": [{"tool_name": "push"}, {"tool_name": "pull"}]}},
 		{"type": "connection", "name": "` + s.mcp + `"},
 		{"type": "connection", "name": "` + s.api + `", "settings": {"allowed_tools": [{"tool_name": "list"}], "load_mode": "searchable"}},
-		{"type": "connection", "name": "Nobody"}]`)
+		{"type": "connection", "name": "Nobody"}, "loose", {"name": "untyped"}, null]`)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("tools\n got %v\nwant %v", got, want)
 	}
@@ -360,7 +360,7 @@ func TestAgentToolsNameConnectionsByID(t *testing.T) {
 		{"type": "mcp", "name": "` + s.mcp + `", "settings": {"allowed_tools": [{"tool_name": "push"}, {"tool_name": "pull"}]}},
 		{"type": "mcp", "name": "` + s.mcp + `"},
 		{"type": "openapi", "name": "Petstore", "settings": {"openapi_connection_id": "` + s.api + `", "allowed_tools": ["list"], "load_mode": "searchable"}},
-		{"type": "mcp", "name": "Nobody"}]`)
+		{"type": "mcp", "name": "Nobody"}, "loose", {"name": "untyped"}, null]`)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("tools after Down\n got %v\nwant %v", got, want)
 	}

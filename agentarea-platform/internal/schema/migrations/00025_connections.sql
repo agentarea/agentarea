@@ -238,7 +238,7 @@ $$;
 CREATE FUNCTION pg_temp.connection_entry(ws text, e jsonb) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
     SELECT CASE
-        WHEN e->>'type' NOT IN ('mcp', 'openapi') THEN e
+        WHEN jsonb_typeof(e) <> 'object' OR coalesce(e->>'type', '') NOT IN ('mcp', 'openapi') THEN e
         ELSE e || jsonb_build_object(
             'type', 'connection',
             'name', pg_temp.connection_named(ws, e->>'type',
@@ -277,6 +277,26 @@ SET tools = (
 WHERE json_typeof(a.tools) = 'array'
   AND EXISTS (SELECT 1 FROM json_array_elements(a.tools) e WHERE e->>'type' IN ('mcp', 'openapi'));
 
+-- An entry whose name names no connection is kept as it is; the run warns of it
+-- and views show it missing. The migration says how many there are.
+-- +goose StatementBegin
+DO $$
+DECLARE
+    n integer;
+    agents text;
+BEGIN
+    SELECT count(*), string_agg(DISTINCT a.id::text, ', ') INTO n, agents
+    FROM public.agents a, json_array_elements(a.tools) AS e
+    WHERE json_typeof(a.tools) = 'array' AND json_typeof(e) = 'object' AND e->>'type' = 'connection'
+      AND NOT EXISTS (SELECT 1 FROM public.connections c WHERE c.id::text = e->>'name');
+    IF n > 0 THEN
+        RAISE NOTICE '00025: % agent tool entries name no connection (a name no single connection has, or a connection that is gone); agents: %',
+            n, agents;
+    END IF;
+END
+$$;
+-- +goose StatementEnd
+
 -- The helpers live for the session, which goose may reuse for a later Down or Up.
 DROP FUNCTION pg_temp.connection_entry(text, jsonb);
 DROP FUNCTION pg_temp.connection_named(text, text, text);
@@ -311,7 +331,7 @@ DROP FUNCTION public.connection_has_detail();
 CREATE FUNCTION pg_temp.kind_entry(e jsonb) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
     SELECT CASE
-        WHEN e->>'type' <> 'connection' THEN e
+        WHEN jsonb_typeof(e) <> 'object' OR coalesce(e->>'type', '') <> 'connection' THEN e
         WHEN c.kind = 'openapi' THEN e || jsonb_build_object('type', 'openapi', 'name', c.name, 'settings',
             coalesce(e->'settings', '{}'::jsonb) || jsonb_build_object('openapi_connection_id', c.id::text)
             || CASE WHEN jsonb_typeof(e->'settings'->'allowed_tools') = 'array' THEN jsonb_build_object('allowed_tools',
