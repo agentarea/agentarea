@@ -223,6 +223,13 @@ type oaGraph struct{}
 
 func (oaGraph) Check(context.Context, string, string, string, string) (bool, error) { return true, nil }
 func (oaGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error)            { return nil, nil }
+func (oaGraph) BatchCheck(_ context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i := range out {
+		out[i] = true
+	}
+	return out, nil
+}
 
 // oauthProvider is an MCP server, its authorization server and token endpoint.
 type oauthProvider struct {

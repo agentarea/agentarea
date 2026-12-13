@@ -243,28 +243,41 @@ describe("activity view", () => {
     ).toEqual(["work", "visible", "work", "visible", "answer"]);
   });
 
-  it("shows an MCP App after the tool row that opened it", () => {
-    const opensApp: Part = {
-      partId: "t2",
+  it("shows the MCP Apps a stretch of work opened after it, only the last one open", () => {
+    const opensApp = (id: string): Part => ({
+      partId: id,
       kind: "tool",
       eventType: "tool.result",
       data: {
-        tool_name: "mcp__charts__show_chart",
+        tool_name: "mcp__tasks__show_task",
         success: true,
         server_instance_id: "inst-1",
-        mcp_app_tool: "show_chart",
+        mcp_app_tool: "show_task",
       },
-    };
-    const parts = [tool("t1"), opensApp, tool("t3"), llm("a", "Done")];
+    });
+    const parts = [
+      tool("t1"),
+      opensApp("t2"),
+      opensApp("t3"),
+      tool("t4"),
+      llm("a", "Done"),
+    ];
     const segments = buildActivitySegments(parts, [completed("run-1", parts)]);
 
     expect(
       segments.map((s) =>
         s.kind === "work"
           ? s.run.parts.map((p) => p.partId)
-          : `${s.part.kind}:${s.part.partId}`
+          : s.kind === "app"
+            ? `${s.part.kind}:${s.part.partId}:${s.folded ? "folded" : "open"}`
+            : `${s.part.kind}:${s.part.partId}`
       )
-    ).toEqual([["t1", "t2"], "app:t2-app", ["t3"], "llm:a"]);
+    ).toEqual([
+      ["t1", "t2", "t3", "t4"],
+      "app:t2-app:folded",
+      "app:t3-app:open",
+      "llm:a",
+    ]);
   });
   it("uses late results and tolerates removed parts without hiding new work", () => {
     const segments = buildActivitySegments(

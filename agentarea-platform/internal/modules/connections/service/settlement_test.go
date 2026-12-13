@@ -16,6 +16,7 @@ import (
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 type settleSpecs struct {
@@ -249,5 +250,30 @@ func TestSettleFetchSendsTheOpenAPIConnectionCredentialAndPassesStatus(t *testin
 	}
 	if _, _, err := f.svc.FetchSettlement(context.Background(), f.ws, "u1", uuid.NewString(), srv.URL); !errors.Is(err, api.ErrConnectionGone) {
 		t.Fatalf("gone: %v", err)
+	}
+}
+
+// retiredItems answers as the catalog does for an entry of a switched-off
+// registry.
+type retiredItems struct{}
+
+func (retiredItems) CatalogAPIItem(context.Context, scope.Workspace, uuid.UUID) (CatalogAPIItem, error) {
+	return CatalogAPIItem{}, &domain.Invalid{Msg: catalogapi.ErrAPIItemRetired.Error()}
+}
+
+// A connection made from a catalog entry that was retired since keeps
+// running on its own spec: its calls are priced from it, not refused.
+func TestAConnectionFromARetiredCatalogEntryIsPricedFromItsOwnSpec(t *testing.T) {
+	f := newSettleFixture(t)
+	f.svc = New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), DB: memDB{}, Instances: f.insts, OpenAPIWrites: f.conns, Specs: f.specs,
+		CatalogItems: retiredItems{}, Secrets: f.secrets, Auth: f.auth, Out: f.out})
+	item, id := uuid.NewString(), uuid.New()
+	free := map[string]any{"source": "free"}
+	f.conns.rows[id] = domain.Connection{ID: id.String(), WorkspaceID: f.ws.ID(), RegistryItemID: &item, SpecContent: map[string]any{
+		"openapi": "3.0.0", "paths": map[string]any{"/r": map[string]any{"get": map[string]any{"operationId": "report", "x-agentarea-cost": free}}},
+	}}
+	c, err := f.svc.ToolCost(context.Background(), f.ws, runsapi.ToolBinding{Source: "openapi", OpenAPI: &runsapi.OpenAPIBinding{ConnectionID: id.String(), OperationID: "report"}})
+	if err != nil || c == nil || c.Payer != "workspace" || c.Connector != "connection:"+id.String() || c.Declaration["source"] != "free" {
+		t.Fatalf("%+v %v", c, err)
 	}
 }

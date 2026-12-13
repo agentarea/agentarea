@@ -6704,6 +6704,18 @@ export type OpenApiConnectionResponse = {
      */
     base_url: string | null;
     /**
+     * Can Edit
+     *
+     * Whether the caller may change this connection: the graph's can_write on it, and never for a connection the platform manages.
+     */
+    can_edit?: boolean;
+    /**
+     * Can Manage
+     *
+     * Whether the caller may delete this connection: the graph's can_manage on it, and never for a connection the platform manages.
+     */
+    can_manage?: boolean;
+    /**
      * Cost
      */
     cost?: {

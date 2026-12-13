@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -131,7 +132,18 @@ func (m *memConns) Delete(_ context.Context, _ db.Session, id uuid.UUID) (bool, 
 
 type memInstances struct {
 	InstanceStore
-	ids map[uuid.UUID]bool
+	ids   map[uuid.UUID]bool
+	kinds map[uuid.UUID]string
+}
+
+func (m memInstances) Kinds(_ context.Context, _ db.Session, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := map[uuid.UUID]string{}
+	for _, id := range ids {
+		if k := m.kinds[id]; k != "" {
+			out[id] = k
+		}
+	}
+	return out, nil
 }
 
 func (m memInstances) Get(_ context.Context, _ db.Session, id uuid.UUID) (domain.Instance, bool, error) {
@@ -387,13 +399,102 @@ func TestGetConnectionSharing(t *testing.T) {
 	f.conns.rows[connID] = domain.Connection{ID: connID.String(), CreatedBy: "owner"}
 	f.svc = New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), DB: memDB{}, Connections: f.conns, Auth: f.auth, Secrets: f.secrets,
 		Catalog: func(scope.Workspace, ksecrets.Actor) ksecrets.Catalog { return f.catalog },
-		Graph:   memGraph{personal: map[string]bool{connID.String(): true}}})
+		Graph:   editGraph{memGraph: memGraph{personal: map[string]bool{connID.String(): true}}, batches: &[][]authz.CheckItem{}}})
 	v, err := f.svc.GetConnection(context.Background(), f.caller, connID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !v.Sharing.Personal || !v.Sharing.IsOwner {
 		t.Fatalf("sharing = %+v", v.Sharing)
+	}
+}
+
+// editGraph grants can_write on writable and can_manage on manageable
+// ("subject#id"), and records each batch check it is asked.
+type editGraph struct {
+	memGraph
+	writable, manageable map[string]bool
+	batches              *[][]authz.CheckItem
+}
+
+func (g editGraph) Check(_ context.Context, subject, relation, _, id string) (bool, error) {
+	switch relation {
+	case authz.CanWrite:
+		return g.writable[subject+"#"+id], nil
+	case authz.CanManage:
+		return g.manageable[subject+"#"+id], nil
+	}
+	return false, nil
+}
+func (g editGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	*g.batches = append(*g.batches, items)
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
+}
+
+// A member who only reads the workspace sees can_edit false on a connection
+// someone else made, its writer true, and nobody true on a platform one: one
+// batch check per read, never asked for the platform's row.
+func TestConnectionRightsAreTheGraphsBits(t *testing.T) {
+	f := newFixture(t)
+	subject := f.caller.GraphSubject()
+	theirs, mine, platformID := uuid.New(), uuid.New(), uuid.New()
+	platform := domain.ManagedByPlatform
+	f.conns.rows[theirs] = domain.Connection{ID: theirs.String(), CreatedBy: "someone-else"}
+	f.conns.rows[mine] = domain.Connection{ID: mine.String(), CreatedBy: "owner"}
+	f.conns.rows[platformID] = domain.Connection{ID: platformID.String(), ManagedBy: &platform}
+	var batches [][]authz.CheckItem
+	kinds := map[uuid.UUID]string{theirs: "openapi", mine: "openapi", platformID: "openapi"}
+	f.svc = New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), DB: memDB{}, Connections: f.conns, Auth: f.auth, Secrets: f.secrets,
+		Instances: memInstances{kinds: kinds},
+		Catalog:   func(scope.Workspace, ksecrets.Actor) ksecrets.Catalog { return f.catalog },
+		Graph: editGraph{batches: &batches, writable: map[string]bool{
+			subject + "#" + mine.String(): true, subject + "#" + platformID.String(): true,
+		}, manageable: map[string]bool{
+			subject + "#" + mine.String(): true, subject + "#" + platformID.String(): true,
+		}}})
+	ctx := context.Background()
+
+	views, err := f.svc.ListConnections(ctx, f.caller, ConnectionFilter{}, 100, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Rights{}
+	for _, v := range views {
+		got[v.Connection.ID] = v.Rights
+	}
+	want := map[string]Rights{theirs.String(): {}, mine.String(): {CanEdit: true, CanManage: true}, platformID.String(): {}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("rights = %v, want %v", got, want)
+	}
+	if len(batches) != 1 || len(batches[0]) != 4 {
+		t.Fatalf("batches = %v, want one batch over the two workspace rows", batches)
+	}
+	for _, it := range batches[0] {
+		if (it.Relation != authz.CanWrite && it.Relation != authz.CanManage) || it.ObjectType != authz.TypeResource ||
+			it.ObjectID == platformID.String() {
+			t.Fatalf("asked %+v", it)
+		}
+	}
+
+	v, err := f.svc.GetConnection(ctx, f.caller, theirs)
+	if err != nil || v.CanEdit {
+		t.Fatalf("reader's get: can_edit = %v, err = %v", v.CanEdit, err)
+	}
+
+	if err := f.svc.RequireConnectionEdit(ctx, f.caller, mine); err != nil {
+		t.Fatalf("writer refused: %v", err)
+	}
+	if err := f.svc.RequireConnectionEdit(ctx, f.caller, theirs); !errors.Is(err, ErrCannotEditConnection) {
+		t.Fatalf("reader's edit: %v", err)
+	}
+	f.svc = New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), DB: memDB{}, Connections: f.conns, Auth: f.auth, Secrets: f.secrets,
+		Instances: memInstances{kinds: kinds}, Graph: memGraph{}})
+	if err := f.svc.RequireConnectionEdit(ctx, f.caller, platformID); !errors.Is(err, ErrPlatformConnection) {
+		t.Fatalf("platform edit: %v", err)
 	}
 }
 

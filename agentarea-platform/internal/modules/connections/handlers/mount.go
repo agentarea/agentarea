@@ -106,6 +106,14 @@ func requires(s *Server, errs *httpx.Errors, permission, resourceType, param str
 	})
 }
 
+// editsConnection is requires("edit") on an OpenAPI connection, refused in
+// words that say what is missing and who can grant it.
+func editsConnection(s *Server, errs *httpx.Errors, param string) func(http.Handler) http.Handler {
+	return checks(errs, param, func(ctx context.Context, c authn.Caller, id string) error {
+		return s.svc.RequireConnectionEdit(ctx, c, uuid.MustParse(id))
+	})
+}
+
 // sendsCredential guards a route that calls the connection with its
 // credential: on a personal one the caller must be able to use it.
 func sendsCredential(s *Server, errs *httpx.Errors, resourceType, param string) func(http.Handler) http.Handler {

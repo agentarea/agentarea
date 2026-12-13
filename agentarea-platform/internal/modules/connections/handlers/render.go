@@ -140,6 +140,8 @@ func connectionJSON(v service.ConnectionView) wirejson.Object {
 		{Key: "managed_by", Value: orNil(c.ManagedBy)},
 		{Key: "personal", Value: v.Sharing.Personal},
 		{Key: "is_owner", Value: v.Sharing.IsOwner},
+		{Key: "can_edit", Value: v.CanEdit},
+		{Key: "can_manage", Value: v.CanManage},
 		{Key: "created_at", Value: utcISO(c.CreatedAt)},
 		{Key: "updated_at", Value: utcISO(c.UpdatedAt)},
 	}

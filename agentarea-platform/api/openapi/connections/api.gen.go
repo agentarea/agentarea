@@ -892,9 +892,15 @@ type OpenAPIConnectionCreate struct {
 
 // OpenAPIConnectionResponse defines model for OpenAPIConnectionResponse.
 type OpenAPIConnectionResponse struct {
-	AuthConfigId      *openapi_types.UUID     `json:"auth_config_id"`
-	AvailableTools    []OpenAPIToolResponse   `json:"available_tools"`
-	BaseUrl           *string                 `json:"base_url"`
+	AuthConfigId   *openapi_types.UUID   `json:"auth_config_id"`
+	AvailableTools []OpenAPIToolResponse `json:"available_tools"`
+	BaseUrl        *string               `json:"base_url"`
+
+	// CanEdit Whether the caller may change this connection: the graph's can_write on it, and never for a connection the platform manages.
+	CanEdit *bool `json:"can_edit,omitempty"`
+
+	// CanManage Whether the caller may delete this connection: the graph's can_manage on it, and never for a connection the platform manages.
+	CanManage         *bool                   `json:"can_manage,omitempty"`
 	Cost              *map[string]interface{} `json:"cost"`
 	CreatedAt         time.Time               `json:"created_at"`
 	CustomHeaders     *[]HeaderOutput         `json:"custom_headers"`

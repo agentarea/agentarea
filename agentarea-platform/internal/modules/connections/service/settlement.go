@@ -166,7 +166,10 @@ func (s *Service) openAPICatalogSpec(ctx context.Context, ws scope.Workspace, co
 	}
 	item, err := s.d.CatalogItems.CatalogAPIItem(ctx, ws, id)
 	var nf *domain.NotFound
-	if errors.As(err, &nf) {
+	var inv *domain.Invalid
+	if errors.As(err, &nf) || errors.As(err, &inv) {
+		// The entry is gone or retired: the connection runs on its own spec,
+		// as openAPIConnector names it a manual connector.
 		return nil, nil
 	}
 	if err != nil {

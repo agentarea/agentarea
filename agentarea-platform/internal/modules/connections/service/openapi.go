@@ -11,10 +11,12 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 )
 
-// ConnectionView is a connection with who may call through it.
+// ConnectionView is a connection with who may call through it, and what
+// the caller may do with it.
 type ConnectionView struct {
 	Connection domain.Connection
 	Sharing    domain.Sharing
+	Rights
 }
 
 // actor is the catalog's view of the caller.
@@ -61,7 +63,7 @@ func (s *Service) GetConnection(ctx context.Context, c authn.Caller, id uuid.UUI
 
 // views attaches the sharing of each connection (sharing_of, one graph
 // read per row in parallel): personal when the graph marks it so, and
-// owned when the caller added it.
+// owned when the caller added it; and the caller's Rights on it.
 func (s *Service) views(ctx context.Context, c authn.Caller, rows []domain.Connection) ([]ConnectionView, error) {
 	ids := make([]string, len(rows))
 	createdBy := make(map[string]string, len(rows))
@@ -73,9 +75,19 @@ func (s *Service) views(ctx context.Context, c authn.Caller, rows []domain.Conne
 	if err != nil {
 		return nil, err
 	}
+	var asked []string
+	for _, r := range rows {
+		if !r.PlatformManaged() {
+			asked = append(asked, r.ID)
+		}
+	}
+	rights, err := s.rightsOf(ctx, c, asked)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]ConnectionView, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, ConnectionView{Connection: r, Sharing: sharing[r.ID]})
+		out = append(out, ConnectionView{Connection: r, Sharing: sharing[r.ID], Rights: rights[r.ID]})
 	}
 	return out, nil
 }

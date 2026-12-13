@@ -41,15 +41,38 @@ type Rights struct {
 	CanEdit, CanManage bool
 }
 
-// ErrCannotEditConnection refuses a change to a connection the caller may
-// only view (403).
-var ErrCannotEditConnection = &domain.Forbidden{Msg: "You can view this connection but not change it. " +
+// ErrCannotEditConnection refuses a change to an API connection the caller
+// may only view (403); errCannotEditMCP is the same refusal for an MCP server.
+// A refusal names the kind as the person knows it.
+var ErrCannotEditConnection = &domain.Forbidden{Msg: "You can view this API connection but not change it. " +
 	"Ask its creator or a manager of its folder for edit access."}
 
-// ErrPlatformConnection refuses a change to a connection the platform
-// manages: no one in a workspace may make it (403).
-var ErrPlatformConnection = &domain.Forbidden{Msg: "This connection is provided by the platform; " +
+var errCannotEditMCP = &domain.Forbidden{Msg: "You can view this MCP server but not change it. " +
+	"Ask its creator or a manager of its folder for edit access."}
+
+// ErrPlatformConnection refuses a change to an API connection the platform
+// manages: no one in a workspace may make it (403); errPlatformMCP is the
+// same refusal for an MCP server.
+var ErrPlatformConnection = &domain.Forbidden{Msg: "This API connection is provided by the platform; " +
 	"no one in this workspace can change it."}
+
+var errPlatformMCP = &domain.Forbidden{Msg: "This MCP server is provided by the platform; " +
+	"no one in this workspace can change it."}
+
+// editRefusal is why a change to a connection of kind is refused: the
+// platform manages it, or the caller may only view it.
+func editRefusal(kind string, managed bool) error {
+	switch {
+	case managed && kind == api.KindMCP:
+		return errPlatformMCP
+	case managed:
+		return ErrPlatformConnection
+	case kind == api.KindMCP:
+		return errCannotEditMCP
+	default:
+		return ErrCannotEditConnection
+	}
+}
 
 // errUnknownKind is a create for a kind no connection has.
 var errUnknownKind = domain.Refused("kind must be 'mcp' or 'openapi'")
@@ -251,7 +274,7 @@ func (s *Service) DeleteItem(ctx context.Context, c authn.Caller, id uuid.UUID) 
 		return err
 	}
 	if it.platformManaged() {
-		return ErrPlatformConnection
+		return editRefusal(it.Kind, true)
 	}
 	if err := s.Require(ctx, c, "delete", "connection", id.String()); err != nil {
 		return err
@@ -273,10 +296,7 @@ func (s *Service) RequireConnectionEdit(ctx context.Context, c authn.Caller, id 
 	if err != nil {
 		return err
 	}
-	if it.platformManaged() {
-		return ErrPlatformConnection
-	}
-	return ErrCannotEditConnection
+	return editRefusal(it.Kind, it.platformManaged())
 }
 
 // readableIDs is which of ids the caller may read: every row asked about
@@ -303,33 +323,53 @@ func (s *Service) readableIDs(ctx context.Context, c authn.Caller, ids []string)
 // withRights sets each item's Rights: every row asked about itself in one
 // batch check. A platform-managed row is never asked.
 func (s *Service) withRights(ctx context.Context, c authn.Caller, items []Item) error {
-	subject := c.GraphSubject()
-	var asked []int
-	var checks []authz.CheckItem
-	for i, it := range items {
-		if it.platformManaged() {
-			continue
+	var asked []string
+	for _, it := range items {
+		if it.Instance != nil && !it.platformManaged() {
+			asked = append(asked, it.ID())
 		}
-		asked = append(asked, i)
-		checks = append(checks,
-			authz.CheckItem{Subject: subject, Relation: authz.CanWrite, ObjectType: authz.TypeResource, ObjectID: it.ID()},
-			authz.CheckItem{Subject: subject, Relation: authz.CanManage, ObjectType: authz.TypeResource, ObjectID: it.ID()})
 	}
-	if len(checks) == 0 {
-		return nil
-	}
-	bc, ok := s.d.Graph.(authz.BatchChecker)
-	if !ok {
-		return errNoGraphBatch
-	}
-	answers, err := bc.BatchCheck(ctx, checks)
+	rights, err := s.rightsOf(ctx, c, asked)
 	if err != nil {
 		return err
 	}
-	for n, i := range asked {
-		items[i].Rights = Rights{CanEdit: answers[2*n], CanManage: answers[2*n+1]}
+	for i, it := range items {
+		if it.API != nil {
+			items[i].Rights = it.API.Rights
+			continue
+		}
+		items[i].Rights = rights[it.ID()]
 	}
 	return nil
+}
+
+// rightsOf is the caller's Rights on each connection of ids, every one asked
+// about itself in one batch check. A caller leaves out the rows the platform
+// manages: no workspace may change them, so their Rights stay empty.
+func (s *Service) rightsOf(ctx context.Context, c authn.Caller, ids []string) (map[string]Rights, error) {
+	out := make(map[string]Rights, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	subject := c.GraphSubject()
+	checks := make([]authz.CheckItem, 0, 2*len(ids))
+	for _, id := range ids {
+		checks = append(checks,
+			authz.CheckItem{Subject: subject, Relation: authz.CanWrite, ObjectType: authz.TypeResource, ObjectID: id},
+			authz.CheckItem{Subject: subject, Relation: authz.CanManage, ObjectType: authz.TypeResource, ObjectID: id})
+	}
+	bc, ok := s.d.Graph.(authz.BatchChecker)
+	if !ok {
+		return nil, errNoGraphBatch
+	}
+	answers, err := bc.BatchCheck(ctx, checks)
+	if err != nil {
+		return nil, err
+	}
+	for n, id := range ids {
+		out[id] = Rights{CanEdit: answers[2*n], CanManage: answers[2*n+1]}
+	}
+	return out, nil
 }
 
 func (i Item) platformManaged() bool {

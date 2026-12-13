@@ -1482,6 +1482,11 @@
       "baseUrlByPlatform": "Provided by the platform",
       "headersTitle": "Headers",
       "queryParamsTitle": "Query parameters",
+      "readOnly": {
+        "title": "View only",
+        "description": "You can view this API connection but not change it. Ask its creator or a manager of its folder for edit access.",
+        "platformDescription": "This API connection is provided by the platform; no one in this workspace can change it."
+      },
       "stats": {
         "fromSpecUrl": "from the spec URL",
         "fromSpecJson": "from the pasted spec",
@@ -3991,6 +3996,7 @@
     "iframeTitle": "MCP App",
     "closePanel": "Close panel",
     "openAppError": "Could not open this app.",
+    "back": "Back",
     "folderAppEmptyTitle": "No app to open",
     "folderAppEmptyDescription": "This connection has no interactive app, or it has not been verified yet.",
     "pin": "Pin to sidebar",

@@ -118,6 +118,10 @@ type OpenAPIConnection struct {
 	Tools                          []OpenAPITool
 	Status                         string
 	LastDispatch                   map[string]any
+	// CanEdit is whether the caller may update the connection (the graph's
+	// can_write on it), CanManage whether it may delete it (can_manage);
+	// neither for one the platform manages.
+	CanEdit, CanManage bool
 }
 
 // OpenAPIDiscovery is what a discovery stored.

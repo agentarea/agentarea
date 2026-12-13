@@ -133,7 +133,7 @@ func TestConnectionsRoutes(t *testing.T) {
 		t.Fatalf("MCP list: %d %s", code, body)
 	}
 	if code, body = call(t, s, http.MethodPatch, "/connections/"+id, `{"name":"cats"}`); code != http.StatusForbidden ||
-		!strings.Contains(body, "You can view this connection but not change it") {
+		!strings.Contains(body, "You can view this API connection but not change it") {
 		t.Fatalf("view-only patch: %d %s", code, body)
 	}
 	delete(g.refuse, authz.CanWrite+":"+id)

@@ -1,0 +1,294 @@
+{
+  "ru.yandex/search-api/openapi": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Yandex Search API",
+      "version": "2"
+    },
+    "x-agentarea-payers": [
+      "workspace",
+      "platform"
+    ],
+    "paths": {
+      "/v2/wordstat/topRequests": {
+        "post": {
+          "operationId": "wordstat_top",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "rate": {
+              "amount": "0.02",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/wordstat/dynamics": {
+        "post": {
+          "operationId": "wordstat_dynamics",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "rate": {
+              "amount": "0.02",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/wordstat/regions": {
+        "post": {
+          "operationId": "wordstat_regions",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "rate": {
+              "amount": "0.05",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/web/search": {
+        "post": {
+          "operationId": "web_search",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "rate": {
+              "amount": "0.488",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      }
+    }
+  },
+  "ru.checko/api/openapi": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Checko API",
+      "version": "2"
+    },
+    "x-agentarea-payers": [
+      "workspace",
+      "platform"
+    ],
+    "paths": {
+      "/v2/company": {
+        "get": {
+          "operationId": "company_card",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/entrepreneur": {
+        "get": {
+          "operationId": "entrepreneur_card",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/person": {
+        "get": {
+          "operationId": "person_card",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/finances": {
+        "get": {
+          "operationId": "company_finances",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/reliability": {
+        "get": {
+          "operationId": "reliability",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/search": {
+        "get": {
+          "operationId": "search_companies",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/timeline": {
+        "get": {
+          "operationId": "timeline",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/legal-cases": {
+        "get": {
+          "operationId": "legal_cases",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/enforcements": {
+        "get": {
+          "operationId": "enforcements",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/contracts": {
+        "get": {
+          "operationId": "government_contracts",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/fedresurs": {
+        "get": {
+          "operationId": "fedresurs_messages",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/bankruptcy-messages": {
+        "get": {
+          "operationId": "bankruptcy_messages",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/inspections": {
+        "get": {
+          "operationId": "inspections",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      },
+      "/v2/bank": {
+        "get": {
+          "operationId": "bank_by_bic",
+          "x-agentarea-cost": {
+            "source": "rate",
+            "exact": false,
+            "rate": {
+              "amount": "0.15",
+              "currency": "RUB",
+              "quantity": 1
+            },
+            "unit": "request"
+          }
+        }
+      }
+    }
+  }
+}

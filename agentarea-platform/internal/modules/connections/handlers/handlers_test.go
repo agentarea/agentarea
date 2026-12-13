@@ -119,6 +119,19 @@ func (i worldInstances) Get(_ context.Context, _ db.Session, id uuid.UUID) (doma
 	return domain.Instance{ID: id.String()}, i.w.instances[id], nil
 }
 
+// Kinds reads each id's kind from the world: an API connection or an MCP server.
+func (i worldInstances) Kinds(_ context.Context, _ db.Session, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := map[uuid.UUID]string{}
+	for _, id := range ids {
+		if _, ok := i.w.conns[id]; ok {
+			out[id] = "openapi"
+		} else if i.w.instances[id] {
+			out[id] = "mcp"
+		}
+	}
+	return out, nil
+}
+
 // worldConns adapts the connection reads to service.ConnectionStore.
 type worldConns struct{ *world }
 
@@ -203,6 +216,13 @@ func (g worldGraph) Check(context.Context, string, string, string, string) (bool
 	return g.w.allow, nil
 }
 func (g worldGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error) { return nil, nil }
+func (g worldGraph) BatchCheck(_ context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i := range out {
+		out[i] = g.w.allow
+	}
+	return out, nil
+}
 
 // harness serves the routes; admin toggles the admin check.
 func harness(t *testing.T, admin bool, seed func(*world)) (*httptest.Server, *world) {

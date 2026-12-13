@@ -11800,6 +11800,18 @@
             ],
             "title": "Base Url"
           },
+          "can_edit": {
+            "default": false,
+            "description": "Whether the caller may change this connection: the graph's can_write on it, and never for a connection the platform manages.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_manage": {
+            "default": false,
+            "description": "Whether the caller may delete this connection: the graph's can_manage on it, and never for a connection the platform manages.",
+            "title": "Can Manage",
+            "type": "boolean"
+          },
           "cost": {
             "anyOf": [
               {
