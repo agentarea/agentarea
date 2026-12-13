@@ -5728,6 +5728,52 @@ export const zSidebarPins = z.object({
   pins: z.array(zSidebarPin).max(50),
 });
 
+/**
+ * ConnectionResponse
+ *
+ * A connection of either kind (ADR-0071): its own fields, the caller's rights on it, and its kind's fields in the object named by its kind; the other kind's object is null.
+ */
+export const zConnectionResponse = z.object({
+  id: z.uuid(),
+  kind: z.enum(["mcp", "openapi"]),
+  name: z.string(),
+  description: z.string().nullable(),
+  auth_config_id: z.string().nullable(),
+  managed_by: z.string().nullable(),
+  cost: z.record(z.string(), z.unknown()).nullable(),
+  last_dispatch: z.record(z.string(), z.unknown()).nullable(),
+  personal: z.boolean(),
+  is_owner: z.boolean(),
+  can_edit: z.boolean(),
+  can_manage: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  mcp: z.record(z.string(), z.unknown()).nullable(),
+  openapi: z.record(z.string(), z.unknown()).nullable(),
+});
+
+/**
+ * ConnectionCreate
+ */
+export const zConnectionCreate = z.object({
+  kind: z.enum(["mcp", "openapi"]),
+  name: z.string(),
+  description: z.string().nullish(),
+  mcp: z.record(z.string(), z.unknown()).nullish(),
+  openapi: z.record(z.string(), z.unknown()).nullish(),
+});
+
+/**
+ * ConnectionUpdate
+ */
+export const zConnectionUpdate = z.object({
+  name: z.string().optional(),
+  description: z.string().nullish(),
+  cost: z.record(z.string(), z.unknown()).nullish(),
+  mcp: z.record(z.string(), z.unknown()).nullish(),
+  openapi: z.record(z.string(), z.unknown()).nullish(),
+});
+
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
   z.object({
     resource_path: z.string(),
@@ -9447,3 +9493,57 @@ export const zSetMyPinsV1MePinsPutBody = zSidebarPins;
  * Successful Response
  */
 export const zSetMyPinsV1MePinsPutResponse = zSidebarPins;
+
+export const zListConnectionsV1ConnectionsGetQuery = z.object({
+  kind: z.enum(["mcp", "openapi"]).nullish(),
+});
+
+/**
+ * Response List Connections V1 Connections  Get
+ *
+ * Successful Response
+ */
+export const zListConnectionsV1ConnectionsGetResponse =
+  z.array(zConnectionResponse);
+
+export const zCreateConnectionV1ConnectionsPostBody = zConnectionCreate;
+
+/**
+ * Successful Response
+ */
+export const zCreateConnectionV1ConnectionsPostResponse = zConnectionResponse;
+
+export const zDeleteConnectionV1ConnectionsConnectionIdDeletePath = z.object({
+  connection_id: z.uuid(),
+});
+
+/**
+ * Response Delete Connection V1 Connections  Connection Id  Delete
+ *
+ * Successful Response
+ */
+export const zDeleteConnectionV1ConnectionsConnectionIdDeleteResponse =
+  z.record(z.string(), z.unknown());
+
+export const zGetConnectionV1ConnectionsConnectionIdGetPath = z.object({
+  connection_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zGetConnectionV1ConnectionsConnectionIdGetResponse =
+  zConnectionResponse;
+
+export const zUpdateConnectionV1ConnectionsConnectionIdPatchBody =
+  zConnectionUpdate;
+
+export const zUpdateConnectionV1ConnectionsConnectionIdPatchPath = z.object({
+  connection_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateConnectionV1ConnectionsConnectionIdPatchResponse =
+  zConnectionResponse;

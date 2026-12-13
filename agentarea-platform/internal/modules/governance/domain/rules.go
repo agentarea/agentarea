@@ -102,6 +102,10 @@ func AssertEnforceable(r Rule) error {
 		return &enforceError{err.Error()}
 	}
 	target := api.PyRepr(r.Target)
+	if kind == "tool" && (strings.HasPrefix(value, "mcp:") || strings.HasPrefix(value, "openapi:")) {
+		// ADR-0071: a connection's tool has one name whatever its kind; the old ones match nothing.
+		return refuse("%s names a connection's tool by its kind; name it tool:conn:<connection id or name>:<tool>", target)
+	}
 	switch {
 	case r.Effect == "cap" && kind == TasksTarget:
 		if r.SubjectType != "agent" {

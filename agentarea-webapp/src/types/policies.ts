@@ -64,7 +64,7 @@ export type PolicySubjectType = "workspace" | "agent" | "user" | "group";
 
 // A single policy rule as returned by /v1/policies. `target` is a selector
 // string ("tool:send_email" | "tool:*" | "spend" | "service" | "tokens" |
-// "content" | "*" | "mcp:github" | "model:*"). `params` are effect-specific.
+// "content" | "*" | "conn:github" | "model:*"). `params` are effect-specific.
 export interface Policy {
   id: string;
   enabled: boolean;
@@ -108,15 +108,16 @@ export function toolTarget(name: string): string {
 }
 
 // A tool named through the connection that serves it, as the runtime checks
-// it: "mcp:<connection id>:<tool>". Raw tool names are only unique per server.
+// it: "conn:<connection id>:<tool>", whatever the connection's kind. Raw tool
+// names are only unique per connection.
 export function connectionToolName(connectionId: string, tool: string): string {
-  return `mcp:${connectionId}:${tool}`;
+  return `conn:${connectionId}:${tool}`;
 }
 
 export function parseConnectionToolName(
   name: string
 ): { connectionId: string; tool: string } | null {
-  const match = /^mcp:([^:]+):(.+)$/.exec(name);
+  const match = /^conn:([^:]+):(.+)$/.exec(name);
   return match ? { connectionId: match[1], tool: match[2] } : null;
 }
 

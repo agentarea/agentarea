@@ -88,6 +88,9 @@ import type {
   CreateCollectionV1SkillCollectionsPostData,
   CreateCollectionV1SkillCollectionsPostErrors,
   CreateCollectionV1SkillCollectionsPostResponses,
+  CreateConnectionV1ConnectionsPostData,
+  CreateConnectionV1ConnectionsPostErrors,
+  CreateConnectionV1ConnectionsPostResponses,
   CreateConnectionV1OpenapiConnectionsPostData,
   CreateConnectionV1OpenapiConnectionsPostErrors,
   CreateConnectionV1OpenapiConnectionsPostResponses,
@@ -193,6 +196,9 @@ import type {
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteData,
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteErrors,
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteResponses,
+  DeleteConnectionV1ConnectionsConnectionIdDeleteData,
+  DeleteConnectionV1ConnectionsConnectionIdDeleteErrors,
+  DeleteConnectionV1ConnectionsConnectionIdDeleteResponses,
   DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteData,
   DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteErrors,
   DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteResponses,
@@ -366,6 +372,9 @@ import type {
   GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetData,
   GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetErrors,
   GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetResponses,
+  GetConnectionV1ConnectionsConnectionIdGetData,
+  GetConnectionV1ConnectionsConnectionIdGetErrors,
+  GetConnectionV1ConnectionsConnectionIdGetResponses,
   GetConnectionV1OpenapiConnectionsConnectionIdGetData,
   GetConnectionV1OpenapiConnectionsConnectionIdGetErrors,
   GetConnectionV1OpenapiConnectionsConnectionIdGetResponses,
@@ -598,6 +607,9 @@ import type {
   ListCollectionsV1SkillCollectionsGetData,
   ListCollectionsV1SkillCollectionsGetErrors,
   ListCollectionsV1SkillCollectionsGetResponses,
+  ListConnectionsV1ConnectionsGetData,
+  ListConnectionsV1ConnectionsGetErrors,
+  ListConnectionsV1ConnectionsGetResponses,
   ListConnectionsV1OpenapiConnectionsGetData,
   ListConnectionsV1OpenapiConnectionsGetErrors,
   ListConnectionsV1OpenapiConnectionsGetResponses,
@@ -1016,6 +1028,9 @@ import type {
   UpdateCollectionV1SkillCollectionsCollectionIdPutData,
   UpdateCollectionV1SkillCollectionsCollectionIdPutErrors,
   UpdateCollectionV1SkillCollectionsCollectionIdPutResponses,
+  UpdateConnectionV1ConnectionsConnectionIdPatchData,
+  UpdateConnectionV1ConnectionsConnectionIdPatchErrors,
+  UpdateConnectionV1ConnectionsConnectionIdPatchResponses,
   UpdateConnectionV1OpenapiConnectionsConnectionIdPatchData,
   UpdateConnectionV1OpenapiConnectionsConnectionIdPatchErrors,
   UpdateConnectionV1OpenapiConnectionsConnectionIdPatchResponses,
@@ -13551,6 +13566,166 @@ export const setMyPinsV1MePinsPut = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/v1/workspaces/{workspace}/me/pins",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * List Connections
+ *
+ * The connections of either kind the caller may read: MCP servers and API connections (ADR-0071).
+ */
+export const listConnectionsV1ConnectionsGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<ListConnectionsV1ConnectionsGetData, ThrowOnError>
+): RequestResult<
+  ListConnectionsV1ConnectionsGetResponses,
+  ListConnectionsV1ConnectionsGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListConnectionsV1ConnectionsGetResponses,
+    ListConnectionsV1ConnectionsGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/",
+    ...options,
+  });
+
+/**
+ * Create Connection
+ *
+ * Make a connection of the kind given. The kind's own fields go in the object named by the kind: `mcp` takes MCPServerInstanceCreate's fields, `openapi` OpenAPIConnectionCreate's, except name and description, which are the connection's.
+ */
+export const createConnectionV1ConnectionsPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<CreateConnectionV1ConnectionsPostData, ThrowOnError>
+): RequestResult<
+  CreateConnectionV1ConnectionsPostResponses,
+  CreateConnectionV1ConnectionsPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateConnectionV1ConnectionsPostResponses,
+    CreateConnectionV1ConnectionsPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Delete Connection
+ */
+export const deleteConnectionV1ConnectionsConnectionIdDelete = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    DeleteConnectionV1ConnectionsConnectionIdDeleteData,
+    ThrowOnError
+  >
+): RequestResult<
+  DeleteConnectionV1ConnectionsConnectionIdDeleteResponses,
+  DeleteConnectionV1ConnectionsConnectionIdDeleteErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteConnectionV1ConnectionsConnectionIdDeleteResponses,
+    DeleteConnectionV1ConnectionsConnectionIdDeleteErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}",
+    ...options,
+  });
+
+/**
+ * Get Connection
+ */
+export const getConnectionV1ConnectionsConnectionIdGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<GetConnectionV1ConnectionsConnectionIdGetData, ThrowOnError>
+): RequestResult<
+  GetConnectionV1ConnectionsConnectionIdGetResponses,
+  GetConnectionV1ConnectionsConnectionIdGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetConnectionV1ConnectionsConnectionIdGetResponses,
+    GetConnectionV1ConnectionsConnectionIdGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}",
+    ...options,
+  });
+
+/**
+ * Update Connection
+ *
+ * Change a connection the caller may edit. Its own fields (name, description, cost) at the top, its kind's in the object named by its kind: `mcp` takes MCPServerInstanceUpdate's other fields, `openapi` OpenAPIConnectionUpdate's.
+ */
+export const updateConnectionV1ConnectionsConnectionIdPatch = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    UpdateConnectionV1ConnectionsConnectionIdPatchData,
+    ThrowOnError
+  >
+): RequestResult<
+  UpdateConnectionV1ConnectionsConnectionIdPatchResponses,
+  UpdateConnectionV1ConnectionsConnectionIdPatchErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).patch<
+    UpdateConnectionV1ConnectionsConnectionIdPatchResponses,
+    UpdateConnectionV1ConnectionsConnectionIdPatchErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}",
     ...options,
     headers: {
       "Content-Type": "application/json",

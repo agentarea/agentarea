@@ -34,7 +34,7 @@ func TestBundleRulesRuleProblem(t *testing.T) {
 		"cap without params":        {"cap", wirejson.Object{}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := BundleRules{}.RuleProblem(catalogapi.BundleRule{Enabled: true, SubjectType: "workspace", SubjectID: "ws", Target: "tool:mcp:telegram:*", Effect: tc.effect, Params: tc.params})
+			got := BundleRules{}.RuleProblem(catalogapi.BundleRule{Enabled: true, SubjectType: "workspace", SubjectID: "ws", Target: "tool:conn:telegram:*", Effect: tc.effect, Params: tc.params})
 			if (got != "") != tc.bad {
 				t.Fatalf("RuleProblem = %q, want problem=%v", got, tc.bad)
 			}

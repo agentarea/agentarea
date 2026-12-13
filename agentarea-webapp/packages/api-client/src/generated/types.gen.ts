@@ -13429,6 +13429,164 @@ export type SidebarPins = {
     pins: Array<SidebarPin>;
 };
 
+/**
+ * ConnectionResponse
+ *
+ * A connection of either kind (ADR-0071): its own fields, the caller's rights on it, and its kind's fields in the object named by its kind; the other kind's object is null.
+ */
+export type ConnectionResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'mcp' | 'openapi';
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Auth Config Id
+     */
+    auth_config_id: string | null;
+    /**
+     * Managed By
+     */
+    managed_by: string | null;
+    /**
+     * Cost
+     */
+    cost: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Last Dispatch
+     */
+    last_dispatch: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Personal
+     */
+    personal: boolean;
+    /**
+     * Is Owner
+     */
+    is_owner: boolean;
+    /**
+     * Can Edit
+     *
+     * Whether the caller may change the connection; never for one the platform manages.
+     */
+    can_edit: boolean;
+    /**
+     * Can Manage
+     *
+     * Whether the caller may delete the connection; never for one the platform manages.
+     */
+    can_manage: boolean;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Mcp
+     *
+     * An MCP server's own fields, as MCPServerInstanceResponse has them; null for an API connection.
+     */
+    mcp: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Openapi
+     *
+     * An API connection's own fields, as OpenAPIConnectionResponse has them; null for an MCP server.
+     */
+    openapi: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * ConnectionCreate
+ */
+export type ConnectionCreate = {
+    /**
+     * Kind
+     */
+    kind: 'mcp' | 'openapi';
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Mcp
+     *
+     * For kind mcp: MCPServerInstanceCreate's fields other than name and description.
+     */
+    mcp?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Openapi
+     *
+     * For kind openapi: OpenAPIConnectionCreate's fields other than name and description.
+     */
+    openapi?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * ConnectionUpdate
+ */
+export type ConnectionUpdate = {
+    /**
+     * Name
+     */
+    name?: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Cost
+     */
+    cost?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Mcp
+     *
+     * For an MCP server: MCPServerInstanceUpdate's other fields.
+     */
+    mcp?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Openapi
+     *
+     * For an API connection: OpenAPIConnectionUpdate's other fields.
+     */
+    openapi?: {
+        [key: string]: unknown;
+    } | null;
+};
+
 export type HydraJwksProxyWellKnownJwksJsonGetData = {
     body?: never;
     path?: never;
@@ -25051,3 +25209,156 @@ export type SetMyPinsV1MePinsPutResponses = {
 };
 
 export type SetMyPinsV1MePinsPutResponse = SetMyPinsV1MePinsPutResponses[keyof SetMyPinsV1MePinsPutResponses];
+
+export type ListConnectionsV1ConnectionsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Kind
+         *
+         * Only connections of this kind; both when omitted.
+         */
+        kind?: 'mcp' | 'openapi' | null;
+    };
+    url: '/v1/workspaces/{workspace}/connections/';
+};
+
+export type ListConnectionsV1ConnectionsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListConnectionsV1ConnectionsGetError = ListConnectionsV1ConnectionsGetErrors[keyof ListConnectionsV1ConnectionsGetErrors];
+
+export type ListConnectionsV1ConnectionsGetResponses = {
+    /**
+     * Response List Connections V1 Connections  Get
+     *
+     * Successful Response
+     */
+    200: Array<ConnectionResponse>;
+};
+
+export type ListConnectionsV1ConnectionsGetResponse = ListConnectionsV1ConnectionsGetResponses[keyof ListConnectionsV1ConnectionsGetResponses];
+
+export type CreateConnectionV1ConnectionsPostData = {
+    body: ConnectionCreate;
+    path?: never;
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/';
+};
+
+export type CreateConnectionV1ConnectionsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateConnectionV1ConnectionsPostError = CreateConnectionV1ConnectionsPostErrors[keyof CreateConnectionV1ConnectionsPostErrors];
+
+export type CreateConnectionV1ConnectionsPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: ConnectionResponse;
+};
+
+export type CreateConnectionV1ConnectionsPostResponse = CreateConnectionV1ConnectionsPostResponses[keyof CreateConnectionV1ConnectionsPostResponses];
+
+export type DeleteConnectionV1ConnectionsConnectionIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}';
+};
+
+export type DeleteConnectionV1ConnectionsConnectionIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteConnectionV1ConnectionsConnectionIdDeleteError = DeleteConnectionV1ConnectionsConnectionIdDeleteErrors[keyof DeleteConnectionV1ConnectionsConnectionIdDeleteErrors];
+
+export type DeleteConnectionV1ConnectionsConnectionIdDeleteResponses = {
+    /**
+     * Response Delete Connection V1 Connections  Connection Id  Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type DeleteConnectionV1ConnectionsConnectionIdDeleteResponse = DeleteConnectionV1ConnectionsConnectionIdDeleteResponses[keyof DeleteConnectionV1ConnectionsConnectionIdDeleteResponses];
+
+export type GetConnectionV1ConnectionsConnectionIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}';
+};
+
+export type GetConnectionV1ConnectionsConnectionIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetConnectionV1ConnectionsConnectionIdGetError = GetConnectionV1ConnectionsConnectionIdGetErrors[keyof GetConnectionV1ConnectionsConnectionIdGetErrors];
+
+export type GetConnectionV1ConnectionsConnectionIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionResponse;
+};
+
+export type GetConnectionV1ConnectionsConnectionIdGetResponse = GetConnectionV1ConnectionsConnectionIdGetResponses[keyof GetConnectionV1ConnectionsConnectionIdGetResponses];
+
+export type UpdateConnectionV1ConnectionsConnectionIdPatchData = {
+    body: ConnectionUpdate;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}';
+};
+
+export type UpdateConnectionV1ConnectionsConnectionIdPatchErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateConnectionV1ConnectionsConnectionIdPatchError = UpdateConnectionV1ConnectionsConnectionIdPatchErrors[keyof UpdateConnectionV1ConnectionsConnectionIdPatchErrors];
+
+export type UpdateConnectionV1ConnectionsConnectionIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionResponse;
+};
+
+export type UpdateConnectionV1ConnectionsConnectionIdPatchResponse = UpdateConnectionV1ConnectionsConnectionIdPatchResponses[keyof UpdateConnectionV1ConnectionsConnectionIdPatchResponses];
