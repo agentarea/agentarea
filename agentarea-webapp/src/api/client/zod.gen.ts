@@ -3025,6 +3025,8 @@ export const zOpenApiConnectionResponse = z.object({
   auth_config_id: z.uuid().nullish(),
   available_tools: z.array(zOpenApiToolResponse),
   base_url: z.string().nullable(),
+  can_edit: z.boolean().optional().default(false),
+  can_manage: z.boolean().optional().default(false),
   cost: z.record(z.string(), z.unknown()).nullish(),
   created_at: z.iso.datetime(),
   custom_headers: z.array(zHeaderOutput).nullish(),

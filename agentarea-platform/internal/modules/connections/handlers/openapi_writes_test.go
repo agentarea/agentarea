@@ -64,11 +64,19 @@ func (o *oaStore) SetLastDispatch(context.Context, db.Session, uuid.UUID, map[st
 	return true, nil
 }
 
-// oaGraph allows every check and answers the personal tuples it was written.
-type oaGraph struct{ personal map[string]bool }
+// oaGraph allows every check but can_write and can_manage on readOnly ids,
+// and answers the personal tuples it was written.
+type oaGraph struct{ personal, readOnly map[string]bool }
 
-func (g oaGraph) Check(context.Context, string, string, string, string) (bool, error) {
-	return true, nil
+func (g oaGraph) Check(_ context.Context, _, relation, _, id string) (bool, error) {
+	return (relation != authz.CanWrite && relation != authz.CanManage) || !g.readOnly[id], nil
+}
+func (g oaGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
 }
 func (g oaGraph) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
 	if g.personal[q.ID] {
@@ -92,6 +100,11 @@ func (o oaOut) Guard() *netguard.Guard                           { return o.g }
 
 func oaHarness(t *testing.T) (*httptest.Server, *oaStore, *world) {
 	t.Helper()
+	return oaHarnessWith(t, oaGraph{personal: map[string]bool{}})
+}
+
+func oaHarnessWith(t *testing.T, graph oaGraph) (*httptest.Server, *oaStore, *world) {
+	t.Helper()
 	ws, err := scope.NewWorkspace(uuid.NewString(), "acme")
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +127,7 @@ func oaHarness(t *testing.T) (*httptest.Server, *oaStore, *world) {
 	svc := service.New(service.Deps{Stamps: service.NewStamps(), Verdicts: service.NewVerdicts(),
 		DB: memDB{}, Auth: w, Links: worldLinks{w}, Connections: st, OpenAPIWrites: st, Instances: worldInstances{w: w},
 		Secrets: worldSecrets{w}, Catalog: func(scope.Workspace, ksecrets.Actor) ksecrets.Catalog { return worldCatalog{} },
-		Graph: oaGraph{personal: map[string]bool{}}, Out: oaOut{&netguard.Guard{Policy: policy}},
+		Graph: graph, Out: oaOut{&netguard.Guard{Policy: policy}},
 	})
 	errs := httpx.NewErrors("http://api", slog.New(slog.DiscardHandler), MapError)
 	r := chi.NewRouter()
@@ -168,6 +181,29 @@ func TestPatchOpenAPIConnection(t *testing.T) {
 	code, body := call(t, s, http.MethodPatch, "/openapi-connections/"+id.String(), `{"name":"new"}`)
 	if code != http.StatusOK || !strings.Contains(body, `"name":"new"`) {
 		t.Fatalf("rename: %d %s", code, body)
+	}
+}
+
+// A member who may only view a connection reads can_edit false and is told who
+// can grant edit; a platform-managed one is never editable, whatever the graph.
+func TestOpenAPIConnectionCanEdit(t *testing.T) {
+	theirs, mine, managed := uuid.New(), uuid.New(), uuid.New()
+	s, st, _ := oaHarnessWith(t, oaGraph{personal: map[string]bool{}, readOnly: map[string]bool{theirs.String(): true}})
+	platform := domain.ManagedByPlatform
+	st.rows[theirs] = domain.Connection{ID: theirs.String(), Name: "theirs", BaseURL: "https://8.8.8.8", CreatedBy: "someone-else"}
+	st.rows[mine] = domain.Connection{ID: mine.String(), Name: "mine", BaseURL: "https://8.8.8.8", CreatedBy: "owner"}
+	st.rows[managed] = domain.Connection{ID: managed.String(), Name: "managed", BaseURL: "https://8.8.8.8", ManagedBy: &platform}
+	for id, want := range map[uuid.UUID]string{
+		theirs: `"can_edit":false,"can_manage":false`, mine: `"can_edit":true,"can_manage":true`, managed: `"can_edit":false,"can_manage":false`,
+	} {
+		if code, body := call(t, s, http.MethodGet, "/openapi-connections/"+id.String(), ""); code != http.StatusOK || !strings.Contains(body, want) {
+			t.Fatalf("get %s: %d %s", st.rows[id].Name, code, body)
+		}
+	}
+	code, body := call(t, s, http.MethodPatch, "/openapi-connections/"+theirs.String(), `{"name":"new"}`)
+	detail := `"detail":"You can view this API connection but not change it. Ask its creator or a manager of its folder for edit access."`
+	if code != http.StatusForbidden || !strings.Contains(body, detail) || st.rows[theirs].Name != "theirs" {
+		t.Fatalf("reader's patch: %d %s", code, body)
 	}
 }
 

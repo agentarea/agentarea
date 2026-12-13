@@ -49,7 +49,7 @@ func openAPIConnectionJSON(conn connectionsapi.OpenAPIConnection) map[string]any
 		"base_url": conn.BaseURL, "spec_url": conn.SpecURL, "auth_config_id": conn.AuthConfigID,
 		"custom_headers": named(conn.CustomHeaders), "custom_query_params": named(conn.CustomQueryParams),
 		"url_variables": conn.URLVariables, "tools_count": len(conn.Tools),
-		"status": conn.Status, "last_dispatch": conn.LastDispatch,
+		"status": conn.Status, "last_dispatch": conn.LastDispatch, "can_edit": conn.CanEdit, "can_manage": conn.CanManage,
 	}
 }
 

@@ -2,25 +2,29 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 )
 
 // TestToolWritesCheckTheRoutesRelation: each @requires tool refuses a
-// malformed id and a caller the graph denies before touching anything.
+// malformed id and a caller the graph denies before touching anything; an
+// OpenAPI edit says who can grant it, or that no one can on a platform one.
 func TestToolWritesCheckTheRoutesRelation(t *testing.T) {
 	ws, err := scope.NewWorkspace(uuid.NewString(), "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
 	c := authn.Caller{Principal: authn.Principal{UserID: "member"}, Workspace: ws}
-	w := &world{allow: false}
-	svc := service.New(service.Deps{Stamps: service.NewStamps(), Verdicts: service.NewVerdicts(), DB: memDB{}, Graph: worldGraph{w}})
+	w := &world{allow: false, conns: map[uuid.UUID]domain.Connection{}}
+	svc := service.New(service.Deps{Stamps: service.NewStamps(), Verdicts: service.NewVerdicts(), DB: memDB{},
+		Connections: worldConns{w}, Graph: worldGraph{w}})
 	ctx := context.Background()
 	id := uuid.NewString()
 	openapi := OpenAPIToolset{Svc: svc}
@@ -33,7 +37,11 @@ func TestToolWritesCheckTheRoutesRelation(t *testing.T) {
 		"mcp delete":       func(id string) error { _, err := mcp.Delete(ctx, c, id); return err },
 		"mcp verify":       func(id string) error { _, _, err := mcp.Verify(ctx, c, id); return err },
 	} {
-		if err := call(id); err == nil || err.Error() != "Permission denied" {
+		want := "Permission denied"
+		if name == "openapi update" || name == "openapi discover" {
+			want = service.ErrCannotEditConnection.Error()
+		}
+		if err := call(id); err == nil || err.Error() != want {
 			t.Fatalf("%s: %v", name, err)
 		}
 		param := "instance_id"
@@ -43,5 +51,11 @@ func TestToolWritesCheckTheRoutesRelation(t *testing.T) {
 		if err := call("jira"); err == nil || err.Error() != param+" must be a UUID" {
 			t.Fatalf("%s malformed: %v", name, err)
 		}
+	}
+	platform := domain.ManagedByPlatform
+	managed := uuid.New()
+	w.conns[managed] = domain.Connection{ID: managed.String(), ManagedBy: &platform}
+	if _, err := openapi.Update(ctx, c, managed.String(), []byte(`{"name":"x"}`)); !errors.Is(err, service.ErrPlatformConnection) {
+		t.Fatalf("platform update: %v", err)
 	}
 }

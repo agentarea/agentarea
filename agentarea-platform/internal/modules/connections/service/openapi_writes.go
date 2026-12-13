@@ -412,7 +412,12 @@ func (s *Service) CreateConnection(ctx context.Context, c authn.Caller, in Conne
 		s.dropSecrets(ctx, c, written)
 		return ConnectionView{}, err
 	}
-	return ConnectionView{Connection: conn, Sharing: domain.Sharing{Personal: true, IsOwner: conn.CreatedBy == c.UserID}}, nil
+	rights, err := s.rights(ctx, c, []domain.Connection{conn})
+	if err != nil {
+		return ConnectionView{}, err
+	}
+	return ConnectionView{Connection: conn, Sharing: domain.Sharing{Personal: true, IsOwner: conn.CreatedBy == c.UserID},
+		Rights: rights[conn.ID]}, nil
 }
 
 // UpdateConnection is update_connection with every check made before the
