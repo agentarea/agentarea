@@ -1,11 +1,14 @@
 import type { MetadataRoute } from "next";
 
 /**
- * The app is behind sign-in and has nothing to index. Crawlers that follow
- * links into it land on the login page, and each visit starts a new Kratos
- * flow; this file tells them to stay out. The proxy matcher leaves
- * /robots.txt alone, so it is served without a session.
+ * The app is behind sign-in and has nothing to index, yet crawling stays
+ * allowed on purpose. Every response says noindex, nofollow (X-Robots-Tag in
+ * next.config.ts, the robots meta tag in the root layout). A "Disallow: /"
+ * would stop Google from fetching the URLs it already indexed, so it would
+ * never see the noindex and would keep them as "indexed, though blocked by
+ * robots.txt". The proxy matcher leaves /robots.txt alone, so it is served
+ * without a session.
  */
 export default function robots(): MetadataRoute.Robots {
-  return { rules: { userAgent: "*", disallow: "/" } };
+  return { rules: { userAgent: "*", allow: "/" } };
 }

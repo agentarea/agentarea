@@ -28,6 +28,9 @@ const sharedMetadata: Omit<Metadata, "metadataBase"> = {
   },
   description:
     "Connect intelligent agents securely with privacy at the core. Our platform ensures data protection while enabling seamless agent collaboration.",
+  // The app is not a public site: no page of it, sign-in included, belongs in
+  // a search index. next.config.ts sends the same as X-Robots-Tag.
+  robots: { index: false, follow: false },
   openGraph: {
     title: "AgentArea - Privacy-First Agent Platform",
     description:

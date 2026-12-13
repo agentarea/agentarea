@@ -38,7 +38,13 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/(.*)",
-        headers: [{ key: "X-Content-Type-Options", value: "nosniff" }],
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Nothing the app serves is for a search index. Deep links such as
+          // /skills/import and /bundles/import still open; they are just not indexed.
+          // robots.txt allows crawling so Google can fetch indexed URLs and see this.
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
       },
       {
         // /app-sandbox is the MCP Apps frame, meant to be embedded by the
