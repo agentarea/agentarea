@@ -176,13 +176,15 @@ ALTER TABLE public.mcp_auth_configs
     DROP COLUMN mcp_instance_id;
 CREATE INDEX ix_mcp_auth_configs_connection_id ON public.mcp_auth_configs (connection_id);
 
+-- Every tool:mcp:… and tool:openapi:… target is renamed, by id or by name,
+-- whatever follows it, as a v1 bundle's targets are.
 UPDATE public.policies
 SET target = regexp_replace(target, '^tool:(mcp|openapi):', 'tool:conn:')
-WHERE target ~ '^tool:(mcp|openapi):[^:]+:';
+WHERE target ~ '^tool:(mcp|openapi):';
 
 UPDATE public.tool_call_approvals
 SET policy_name = regexp_replace(policy_name, '^(tool:)?(mcp|openapi):', '\1conn:')
-WHERE status IN ('pending', 'approved') AND policy_name ~ '^(tool:)?(mcp|openapi):[^:]+:';
+WHERE status IN ('pending', 'approved') AND policy_name ~ '^(tool:)?(mcp|openapi):';
 
 -- A run still going keeps its policy in tasks.task_metadata.governance_snapshot
 -- (requested_policy and effective_policy): its tool names (allowed, denied,
@@ -387,12 +389,12 @@ UPDATE public.policies p
 SET target = 'tool:' || coalesce((SELECT c.kind FROM public.connections c
         WHERE c.id::text = split_part(substr(p.target, length('tool:conn:') + 1), ':', 1)), 'mcp')
     || ':' || substr(p.target, length('tool:conn:') + 1)
-WHERE p.target LIKE 'tool:conn:%:%';
+WHERE p.target LIKE 'tool:conn:%';
 
 UPDATE public.tool_call_approvals a
 SET policy_name = regexp_replace(a.policy_name, '^(tool:)?conn:', '\1' || coalesce((SELECT c.kind FROM public.connections c
         WHERE c.id::text = split_part(regexp_replace(a.policy_name, '^(tool:)?conn:', ''), ':', 1)), 'mcp') || ':')
-WHERE a.status IN ('pending', 'approved') AND a.policy_name ~ '^(tool:)?conn:[^:]+:';
+WHERE a.status IN ('pending', 'approved') AND a.policy_name ~ '^(tool:)?conn:';
 
 CREATE TABLE public.client_mcp_instances (
     client_id uuid NOT NULL,

@@ -206,6 +206,8 @@ func TestConnectionToolRulesTakeOneName(t *testing.T) {
 		"tool:mcp:" + s.mcp + ":push":  "tool:conn:" + s.mcp + ":push",
 		"tool:openapi:" + s.api + ":*": "tool:conn:" + s.api + ":*",
 		"tool:mcp:GitHub:*":            "tool:conn:GitHub:*",
+		"tool:mcp:crm:create_*":        "tool:conn:crm:create_*",
+		"tool:mcp:crm":                 "tool:conn:crm",
 		"tool:shell":                   "tool:shell",
 		"mcp:" + s.mcp:                 "mcp:" + s.mcp,
 	}
@@ -215,7 +217,7 @@ func TestConnectionToolRulesTakeOneName(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	approvals := map[string]string{"pending": "tool:mcp:" + s.mcp + ":push", "denied": "openapi:" + s.api + ":list"}
+	approvals := map[string]string{"pending": "tool:mcp:" + s.mcp + ":push", "approved": "mcp:crm", "denied": "openapi:" + s.api + ":list"}
 	for status, name := range approvals {
 		if _, err := d.ExecContext(ctx, `INSERT INTO tool_call_approvals (id, workspace_id, created_by, connector, tool, policy_name, arguments,
 			arguments_hash, status, reason, approvers, expires_at, created_at, updated_at)
@@ -252,7 +254,7 @@ func TestConnectionToolRulesTakeOneName(t *testing.T) {
 			t.Errorf("no rule %q after the rename: %v", want, got)
 		}
 	}
-	if got := read(held); !got["pending tool:conn:"+s.mcp+":push"] || !got["denied openapi:"+s.api+":list"] {
+	if got := read(held); !got["pending tool:conn:"+s.mcp+":push"] || !got["approved conn:crm"] || !got["denied openapi:"+s.api+":list"] {
 		t.Errorf("approvals %v", got)
 	}
 
@@ -274,7 +276,7 @@ func TestConnectionToolRulesTakeOneName(t *testing.T) {
 			t.Errorf("no rule %q after Down: %v", old, got)
 		}
 	}
-	if got := read(held); !got["pending tool:mcp:"+s.mcp+":push"] {
+	if got := read(held); !got["pending tool:mcp:"+s.mcp+":push"] || !got["approved mcp:crm"] {
 		t.Errorf("approvals after Down %v", got)
 	}
 }
