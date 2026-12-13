@@ -6,6 +6,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
+	agentsdomain "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 	agentsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/service"
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
@@ -46,6 +47,26 @@ func (e exportMCPs) ExportInstances(ctx context.Context, c authn.Caller) ([]agen
 		if g.Platform {
 			out[i].ManagedBy = "platform"
 		}
+	}
+	return out, nil
+}
+
+func (e exportMCPs) ExportOpenAPIs(ctx context.Context, c authn.Caller) ([]agentsdomain.ExportOpenAPI, error) {
+	got, err := e.x.ExportOpenAPIs(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	params := func(ps []connectionsapi.ExportParam) []agentsdomain.ExportParam {
+		out := make([]agentsdomain.ExportParam, len(ps))
+		for i, p := range ps {
+			out[i] = agentsdomain.ExportParam{Name: p.Name, Secret: p.Secret, Value: p.Value}
+		}
+		return out
+	}
+	out := make([]agentsdomain.ExportOpenAPI, len(got))
+	for i, g := range got {
+		out[i] = agentsdomain.ExportOpenAPI{ID: g.ID, Name: g.Name, Description: g.Description, BaseURL: g.BaseURL, Builtin: g.Platform,
+			SpecURL: g.SpecURL, Spec: g.Spec, Headers: params(g.Headers), Query: params(g.Query), Variables: g.Variables}
 	}
 	return out, nil
 }

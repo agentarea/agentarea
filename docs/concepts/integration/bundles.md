@@ -121,12 +121,15 @@ workspace turns a signed instance's key into a fresh secret setup field.
 ### A workspace exports as a bundle
 
 `GET /v1/workspaces/{workspace}/export` (admin only; **Settings → Workspace →
-Export workspace** in the webapp) writes the workspace's agents, MCP
-connections, skills, cron automations and supported webhook channels as one
-bundle. Each agent's MCP reference, an instance id, resolves to the exported
-MCP key. An agent that references an MCP or skill the export cannot
-represent fails the export with a 422 naming it, so tools are never silently
-dropped.
+Export workspace** in the webapp) writes the workspace's agents, connections
+(MCP servers and API connections), skills, cron automations and supported
+webhook channels as one bundle. Each agent's connection reference, an id,
+resolves to the exported connection key. An agent that references a
+connection or skill the export cannot represent fails the export with a 422
+naming it, so tools are never silently dropped. An API connection exports
+with its spec URL, or its inline spec, and its plain headers and query
+parameters; each secret header, query parameter and URL variable becomes a
+secret setup field the installer fills. A project is not exported.
 
 A GitHub-imported skill exports as `source_type: github` with its
 `source_url`, so the import fetches the whole package again. Exporting only its

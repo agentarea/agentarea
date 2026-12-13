@@ -253,3 +253,38 @@ func TestExportTemplateArgsHeaderAndFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestExportBundleWritesAPIConnections(t *testing.T) {
+	region, specURL, spec := "eu", "https://crm.test/openapi.json", YAMLMap{{"openapi", "3.0.0"}}
+	b, err := ExportBundle(ExportInput{
+		WorkspaceSlug: "ws",
+		OpenAPIs: []ExportOpenAPI{
+			{ID: "c1", Name: "CRM", BaseURL: "https://{tenant}.crm.test", SpecURL: &specURL,
+				Headers: []ExportParam{{Name: "Authorization", Secret: true}, {Name: "X-Region", Value: &region}},
+				Query:   []ExportParam{{Name: "api_key", Secret: true}}, Variables: []string{"tenant"}},
+			{ID: "c2", Name: "Pets", BaseURL: "https://pets.test", Spec: spec},
+			{ID: "c3", Name: "Platform", Builtin: true},
+		},
+		Agents: []ExportAgent{{ID: "a", Name: "Agent", Tools: []ExportTool{{Type: "openapi", Name: "c1", HasName: true},
+			{Type: "openapi", Name: "c3", HasName: true}, {Type: "openapi", Name: "c2", HasName: true}}}},
+	}, func(string, ...any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := SafeDumpYAML(b)
+	for _, want := range []string{
+		"- kind: openapi\n  key: openapi_crm_c1\n  name: CRM\n  description: ''\n  base_url: https://{tenant}.crm.test\n  spec_url: https://crm.test/openapi.json\n" +
+			"  headers:\n    Authorization: ${setup.setup_openapi_crm_c1_authorization}\n    X-Region: eu\n" +
+			"  query:\n    api_key: ${setup.setup_openapi_crm_c1_api_key}\n  variables:\n    tenant: ${setup.setup_openapi_crm_c1_tenant}\n",
+		"- kind: openapi\n  key: openapi_pets_c2\n  name: Pets\n  description: ''\n  base_url: https://pets.test\n  spec:\n    openapi: 3.0.0\n",
+		"  connections:\n  - openapi_crm_c1\n  - openapi_pets_c2\n",
+		"- key: setup_openapi_crm_c1_authorization\n  label: 'CRM: header Authorization'\n  type: secret\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "Platform") {
+		t.Errorf("platform connection exported:\n%s", text)
+	}
+}

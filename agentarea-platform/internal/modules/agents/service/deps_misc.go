@@ -77,11 +77,13 @@ type ExportMCPInstance struct {
 	ContextSigning bool
 }
 
-// ExportMCPs lists the MCP server instances (connections module).
+// ExportMCPs lists the connections (connections module).
 type ExportMCPs interface {
 	// ExportInstances is MCPServerInstanceService.list() in its order with each
 	// transport spec; a spec it cannot build is *api.ExportInvalidError (ValueError).
 	ExportInstances(ctx context.Context, c authn.Caller) ([]ExportMCPInstance, error)
+	// ExportOpenAPIs are the API connections, secret values left out.
+	ExportOpenAPIs(ctx context.Context, c authn.Caller) ([]domain.ExportOpenAPI, error)
 }
 
 // ExportTriggerRow is a trigger row as the export reads it.

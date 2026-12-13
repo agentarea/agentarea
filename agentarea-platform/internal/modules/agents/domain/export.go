@@ -43,6 +43,26 @@ type ExportMCP struct {
 	ContextSigning bool
 }
 
+// ExportParam is a header or query parameter of an API connection; a secret
+// one carries no value.
+type ExportParam struct {
+	Name   string
+	Secret bool
+	Value  *string
+}
+
+// ExportOpenAPI is an API connection: its spec at SpecURL, or Spec inline.
+type ExportOpenAPI struct {
+	ID, Name, Description, BaseURL string
+	// Builtin is a platform-managed connection: never exported.
+	Builtin        bool
+	SpecURL        *string
+	Spec           any
+	Headers, Query []ExportParam
+	// Variables are the URL variables, every one a secret.
+	Variables []string
+}
+
 // ExportTrigger is a trigger of TriggerRepository.list_all().
 type ExportTrigger struct {
 	ID, Name, Kind, AgentID string
@@ -59,6 +79,7 @@ type ExportInput struct {
 	Skills                                    []ExportSkill
 	Agents                                    []ExportAgent
 	MCPs                                      []ExportMCP
+	OpenAPIs                                  []ExportOpenAPI
 	Triggers                                  []ExportTrigger
 }
 
@@ -86,7 +107,9 @@ func ExportBundle(in ExportInput, warn ExportWarn) (YAMLMap, error) {
 	if err != nil {
 		return nil, err
 	}
-	agents, agentKeys, err := exportAgents(in.Agents, skillKeys, mcpKeys, builtin, setup)
+	apis, apiKeys, apiBuiltin := exportOpenAPIs(in.OpenAPIs, setup)
+	connections = append(connections, apis...)
+	agents, agentKeys, err := exportAgents(in.Agents, skillKeys, mcpKeys, builtin, apiKeys, apiBuiltin, setup)
 	if err != nil {
 		return nil, err
 	}
@@ -253,6 +276,55 @@ func exportMCPs(instances []ExportMCP, setup *exportSetup) ([]any, map[string]st
 	return out, keys, builtin, nil
 }
 
+// exportOpenAPIs are the API connections as kind openapi entries. A secret
+// header, query parameter or URL variable is never read: it becomes a secret
+// setup field the installer fills, as an MCP server's credentials do.
+func exportOpenAPIs(conns []ExportOpenAPI, setup *exportSetup) ([]any, map[string]string, map[string]bool) {
+	var out []any
+	keys := map[string]string{}
+	builtin := map[string]bool{}
+	for _, conn := range conns {
+		if conn.Builtin {
+			builtin[conn.ID] = true
+			continue
+		}
+		key := ExportBundleKey("openapi", conn.Name, conn.ID)
+		ref := func(field, what string) string {
+			k := ExportSetupKey(field)
+			setup.add(k, conn.Name+": "+what, "secret", "Provide "+what+" for "+conn.Name+".")
+			return "${setup." + k + "}"
+		}
+		params := func(ps []ExportParam, what string) YAMLMap {
+			out := YAMLMap{}
+			for _, p := range ps {
+				switch {
+				case p.Secret:
+					out.set(p.Name, ref(key+"_"+p.Name, what+" "+p.Name))
+				case p.Value != nil:
+					out.set(p.Name, *p.Value)
+				}
+			}
+			return out
+		}
+		item := YAMLMap{{"kind", "openapi"}, {"key", key}, {"name", conn.Name}, {"description", conn.Description}, {"base_url", conn.BaseURL}}
+		switch {
+		case conn.SpecURL != nil:
+			item = append(item, YAMLItem{"spec_url", *conn.SpecURL})
+		case conn.Spec != nil:
+			item = append(item, YAMLItem{"spec", conn.Spec})
+		}
+		vars := YAMLMap{}
+		for _, v := range conn.Variables {
+			vars.set(v, ref(key+"_"+v, "URL variable "+v))
+		}
+		item = append(item, YAMLItem{"headers", params(conn.Headers, "header")}, YAMLItem{"query", params(conn.Query, "query parameter")},
+			YAMLItem{"variables", vars})
+		out = append(out, item)
+		keys[conn.ID] = key
+	}
+	return out, keys, builtin
+}
+
 func yamlGet(m YAMLMap, key string) (any, bool) {
 	for _, it := range m {
 		if it.Key == key {
@@ -274,7 +346,7 @@ func (m *YAMLMap) set(key string, v any) {
 }
 
 func exportAgents(agents []ExportAgent, skillKeys, mcpKeys map[string]string, builtinMCP map[string]bool,
-	setup *exportSetup) ([]any, map[string]string, error) {
+	apiKeys map[string]string, builtinAPI map[string]bool, setup *exportSetup) ([]any, map[string]string, error) {
 	keys := map[string]string{}
 	for _, a := range agents {
 		keys[a.ID] = ExportBundleKey("agent", a.Name, a.ID)
@@ -318,6 +390,17 @@ func exportAgents(agents []ExportAgent, skillKeys, mcpKeys map[string]string, bu
 						continue
 					}
 					return nil, nil, exportInvalid("MCP '%s' attached to agent '%s' could not be exported: it is not an MCP connection of this workspace", t.Name, a.Name)
+				}
+				if !has(connections, k) {
+					connections = append(connections, k)
+				}
+			case "openapi":
+				k, ok := apiKeys[t.Name]
+				if !ok {
+					if builtinAPI[t.Name] {
+						continue
+					}
+					return nil, nil, exportInvalid("API connection '%s' attached to agent '%s' could not be exported: it is not an API connection of this workspace", t.Name, a.Name)
 				}
 				if !has(connections, k) {
 					connections = append(connections, k)
