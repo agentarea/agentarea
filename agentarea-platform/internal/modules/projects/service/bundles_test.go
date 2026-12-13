@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/domain"
 )
@@ -53,5 +54,37 @@ func TestBundleProjectsLinkAndUnlinkWhatTheDeployManages(t *testing.T) {
 	}
 	if _, ok, err := b.ProjectName(ctx, c, id); ok || err != nil {
 		t.Fatalf("after delete: %v %v", ok, err)
+	}
+}
+
+// A connection is personal to whoever added it. A redeploy by another member
+// who may not use it keeps the link the folder already holds, but cannot link
+// it anew.
+func TestABundleRedeployKeepsAFolderLinkToSomeoneElsesConnection(t *testing.T) {
+	ctx := context.Background()
+	theirs, other := uuid.NewString(), uuid.NewString()
+	svc, st, ws, _ := setup(t, map[string]string{theirs: "Mail", other: "Calendar"})
+	g := &appGraph{graph: newGraph(), rel: map[string]map[string]bool{}}
+	svc.d.Graph = g
+	b := BundleProjects{S: svc}
+	g.allow(authz.CanUseConnection, theirs, other)
+	spec := catalogapi.BundleProjectSpec{Name: "Support", MCPInstanceIDs: []string{theirs}}
+	id, err := b.CreateProject(ctx, callerIn(ws, "a", false), spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.rel = map[string]map[string]bool{}
+	member := callerIn(ws, "b", false)
+	if err := b.UpdateProject(ctx, member, id, spec, spec); err != nil {
+		t.Fatalf("a redeploy by another member was refused: %v", err)
+	}
+	wider := catalogapi.BundleProjectSpec{Name: "Support", MCPInstanceIDs: []string{theirs, other}}
+	err = b.UpdateProject(ctx, member, id, wider, spec)
+	var refusal *catalogapi.BundleRefusal
+	if !errors.As(err, &refusal) || refusal.Msg != "Connection not found" {
+		t.Fatalf("err = %v (a connection the member may not use was linked)", err)
+	}
+	if l := st.links[id]; !reflect.DeepEqual(l.Connections, []string{theirs}) {
+		t.Fatalf("links = %+v", l)
 	}
 }
