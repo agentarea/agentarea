@@ -347,7 +347,7 @@ export type AgentCreateRequest = {
      *
      * Tools attached to the agent (code/mcp/agent/openapi). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
      */
-    tools: Array<CodeToolConfig | McpToolConfigInput | AgentToolConfig | OpenApiToolConfig>;
+    tools: Array<CodeToolConfig | McpToolConfigInput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfig>;
     /**
      * Triggers
      *
@@ -427,7 +427,7 @@ export type AgentPresetResponse = {
     /**
      * Tools
      */
-    tools: Array<CodeToolConfig | McpToolConfigOutput | AgentToolConfig | OpenApiToolConfig>;
+    tools: Array<CodeToolConfig | McpToolConfigOutput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfig>;
     /**
      * Triggers
      */
@@ -517,7 +517,7 @@ export type AgentResponse = {
     /**
      * Tools
      */
-    tools?: Array<CodeToolConfig | McpToolConfigOutput | AgentToolConfig | OpenApiToolConfig> | null;
+    tools?: Array<CodeToolConfig | McpToolConfigOutput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfig> | null;
     /**
      * Update Available
      */
@@ -655,7 +655,7 @@ export type AgentUpdate = {
     /**
      * Tools
      */
-    tools?: Array<CodeToolConfig | McpToolConfigInput | AgentToolConfig | OpenApiToolConfig> | null;
+    tools?: Array<CodeToolConfig | McpToolConfigInput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfig> | null;
 };
 
 /**
@@ -3074,6 +3074,49 @@ export type ConnectionSharingRequest = {
      * Shared
      */
     shared: boolean;
+};
+
+/**
+ * ConnectionToolConfig
+ *
+ * A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.
+ */
+export type ConnectionToolConfig = {
+    /**
+     * Missing
+     *
+     * The workspace sees no connection by this name; the run skips the entry.
+     */
+    readonly missing?: boolean;
+    /**
+     * Name
+     */
+    name: string;
+    settings?: ConnectionToolSettings | null;
+    /**
+     * Type
+     */
+    type?: 'connection';
+};
+
+/**
+ * ConnectionToolSettings
+ *
+ * Settings of a connection entry.
+ */
+export type ConnectionToolSettings = {
+    /**
+     * Allowed Tools
+     */
+    allowed_tools?: Array<McpToolPermission> | null;
+    /**
+     * Load Mode
+     */
+    load_mode?: 'explicit' | 'searchable' | null;
+    /**
+     * Requires User Confirmation
+     */
+    requires_user_confirmation?: boolean | null;
 };
 
 /**
@@ -13605,6 +13648,312 @@ export type ConnectionUpdate = {
     } | null;
 };
 
+/**
+ * AgentCreateRequest
+ *
+ * ``AgentCreate`` plus the triggers created with the agent.
+ */
+export type AgentCreateRequestWritable = {
+    /**
+     * A2Ui Enabled
+     *
+     * Expose this agent over the A2UI protocol.
+     */
+    a2ui_enabled?: boolean | null;
+    /**
+     * Agent Type
+     *
+     * DEPRECATED — stored and echoed back, but the runtime never reads it, so every agent behaves as 'stateless' regardless of this value. Conversation history does not currently survive across runs. Do not branch on this field.
+     *
+     * @deprecated
+     */
+    agent_type?: 'stateless' | 'stateful';
+    /**
+     * Check the agent's final answer for leaks (other scripts, tool names, codes, JSON, stack traces) and have the model rewrite it once before the person sees it. Null leaves it off. A governance safety rule that sets answer_check overrides this setting.
+     */
+    answer_check?: AnswerCheckPolicy | null;
+    /**
+     * Client Id
+     *
+     * A Codex or Claude Code client of this workspace whose runner runs the agent's tasks on the CLI's subscription; null runs them on the platform's own loop and model.
+     */
+    client_id?: string | null;
+    /**
+     * Description
+     *
+     * Short summary of what the agent does.
+     */
+    description?: string;
+    /**
+     * Instruction
+     *
+     * System prompt / behavioural instructions for the agent.
+     */
+    instruction?: string;
+    /**
+     * Model Id
+     *
+     * UUID of a model instance in this workspace (see GET /v1/model-instances). Null means no model is bound yet and the agent cannot be run.
+     */
+    model_id?: string | null;
+    /**
+     * Name
+     *
+     * Human-readable agent name (unique per workspace).
+     */
+    name: string;
+    /**
+     * Planning
+     *
+     * Enable explicit planning step before execution.
+     */
+    planning?: boolean | null;
+    /**
+     * Reasoning Effort
+     *
+     * A reasoning level the model takes, e.g. low or high; the catalog lists each model's levels. Unset keeps the model's default. Not together with reasoning_max_tokens.
+     */
+    reasoning_effort?: string | null;
+    /**
+     * Reasoning Max Tokens
+     *
+     * A token budget for the model's reasoning, a positive integer. Unset keeps the model's default. Not together with reasoning_effort.
+     */
+    reasoning_max_tokens?: number | null;
+    /**
+     * Skill Ids
+     *
+     * UUIDs of skills to attach to the agent.
+     */
+    skill_ids?: Array<string> | null;
+    /**
+     * Tools
+     *
+     * Tools attached to the agent (code/mcp/agent/openapi). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
+     */
+    tools: Array<CodeToolConfig | McpToolConfigInput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfigWritable>;
+    /**
+     * Triggers
+     *
+     * Triggers that start the agent: cron schedules, or stream triggers on a stream whose sources are webhooks and polled providers. Created with the agent; if any cannot be created, neither the agent nor any trigger is kept.
+     */
+    triggers?: Array<TriggerSpec>;
+};
+
+/**
+ * AgentPresetResponse
+ *
+ * A starting point for a new agent: applying it fills the create form.
+ */
+export type AgentPresetResponseWritable = {
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Instruction
+     */
+    instruction?: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Preferred Models
+     */
+    preferred_models?: Array<string>;
+    /**
+     * Skills
+     */
+    skills: Array<PresetSkillResponse>;
+    /**
+     * Tools
+     */
+    tools: Array<CodeToolConfig | McpToolConfigOutput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfigWritable>;
+    /**
+     * Triggers
+     */
+    triggers: Array<TriggerSpec>;
+    /**
+     * Unavailable Skills
+     */
+    unavailable_skills?: Array<string>;
+};
+
+/**
+ * AgentResponse
+ */
+export type AgentResponseWritable = {
+    /**
+     * A2A Url
+     */
+    a2a_url?: string | null;
+    /**
+     * A2Ui Enabled
+     */
+    a2ui_enabled?: boolean | null;
+    /**
+     * Agent Type
+     */
+    agent_type?: string;
+    answer_check?: AnswerCheckPolicy | null;
+    client?: AgentClientSummary | null;
+    /**
+     * Client Id
+     */
+    client_id?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Instruction
+     */
+    instruction?: string | null;
+    /**
+     * Is Catalog
+     */
+    is_catalog?: boolean;
+    /**
+     * Model Id
+     */
+    model_id?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Planning
+     */
+    planning?: boolean | null;
+    /**
+     * Reasoning Effort
+     */
+    reasoning_effort?: string | null;
+    /**
+     * Reasoning Max Tokens
+     */
+    reasoning_max_tokens?: number | null;
+    /**
+     * Registry Item Id
+     */
+    registry_item_id?: string | null;
+    /**
+     * Skills
+     */
+    skills?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Tools
+     */
+    tools?: Array<CodeToolConfig | McpToolConfigOutput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfigWritable> | null;
+    /**
+     * Update Available
+     */
+    update_available?: boolean;
+};
+
+/**
+ * AgentUpdate
+ *
+ * Patch payload for an agent. All fields optional — unset = unchanged.
+ */
+export type AgentUpdateWritable = {
+    /**
+     * A2Ui Enabled
+     */
+    a2ui_enabled?: boolean | null;
+    /**
+     * Agent Type
+     */
+    agent_type?: 'stateless' | 'stateful';
+    answer_check?: AnswerCheckPolicy | null;
+    /**
+     * Capabilities
+     */
+    capabilities?: Array<string> | null;
+    /**
+     * Client Id
+     *
+     * A Codex or Claude Code client of this workspace whose runner runs the agent's tasks on the CLI's subscription; null runs them on the platform's own loop and model.
+     */
+    client_id?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Instruction
+     */
+    instruction?: string | null;
+    /**
+     * Model Id
+     */
+    model_id?: string | null;
+    /**
+     * Name
+     */
+    name?: string;
+    /**
+     * Planning
+     */
+    planning?: boolean | null;
+    /**
+     * Reasoning Effort
+     *
+     * A reasoning level the model takes, e.g. low or high; the catalog lists each model's levels. Unset keeps the model's default. Not together with reasoning_max_tokens.
+     */
+    reasoning_effort?: string | null;
+    /**
+     * Reasoning Max Tokens
+     *
+     * A token budget for the model's reasoning, a positive integer. Unset keeps the model's default. Not together with reasoning_effort.
+     */
+    reasoning_max_tokens?: number | null;
+    /**
+     * Skill Ids
+     */
+    skill_ids?: Array<string> | null;
+    /**
+     * Tools
+     */
+    tools?: Array<CodeToolConfig | McpToolConfigInput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfigWritable> | null;
+};
+
+/**
+ * ConnectionToolConfig
+ *
+ * A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.
+ */
+export type ConnectionToolConfigWritable = {
+    /**
+     * Name
+     */
+    name: string;
+    settings?: ConnectionToolSettings | null;
+    /**
+     * Type
+     */
+    type?: 'connection';
+};
+
 export type HydraJwksProxyWellKnownJwksJsonGetData = {
     body?: never;
     path?: never;
@@ -14734,7 +15083,7 @@ export type ListAgentsV1AgentsGet2Responses = {
 export type ListAgentsV1AgentsGet2Response = ListAgentsV1AgentsGet2Responses[keyof ListAgentsV1AgentsGet2Responses];
 
 export type CreateAgentV1AgentsPostData = {
-    body: AgentCreateRequest;
+    body: AgentCreateRequestWritable;
     path?: never;
     query?: never;
     url: '/v1/workspaces/{workspace}/agents/';
@@ -14884,7 +15233,7 @@ export type GetAgentV1AgentsAgentIdGetResponses = {
 export type GetAgentV1AgentsAgentIdGetResponse = GetAgentV1AgentsAgentIdGetResponses[keyof GetAgentV1AgentsAgentIdGetResponses];
 
 export type UpdateAgentV1AgentsAgentIdPatchData = {
-    body: AgentUpdate;
+    body: AgentUpdateWritable;
     path: {
         /**
          * Agent Id

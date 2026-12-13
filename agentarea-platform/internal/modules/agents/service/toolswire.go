@@ -60,23 +60,51 @@ func FromWire(v any) any {
 	return out
 }
 
+// WireKind is the connection kind a request's tool entry names by its
+// per-kind type, "" for any other entry: FromWire drops it, and binding a
+// connection name needs it.
+func WireKind(v any) string {
+	if o, ok := v.(wirejson.Object); ok {
+		if tag, _ := o.Get("type"); tag == wireMCP || tag == wireOpenAPI {
+			return tag.(string)
+		}
+	}
+	return ""
+}
+
 // ToolWire is ToolResponse in the API's two connection types: a connection
-// entry is rendered as kinds says its connection is, an MCP server when it
-// is not known (a connection since deleted, or a name never bound).
+// entry is rendered as kinds says its connection is, or as the request named
+// it (t.Kind). One whose kind nothing tells (a connection since deleted, or a
+// name never bound) is a connection entry marked missing, never an MCP server.
 func ToolWire(t domain.Tool, kinds map[string]string) wirejson.Object {
 	if t.Type != domain.ToolConnection {
 		return ToolResponse(t)
 	}
-	if kinds[t.Name] != wireOpenAPI {
-		o := wirejson.Object{{Key: "name", Value: t.Name}, {Key: "type", Value: wireMCP}}
-		if t.Settings == nil {
-			return append(o, wirejson.Member{Key: "settings", Value: nil})
-		}
-		s := t.Settings
-		return append(o, wirejson.Member{Key: "settings", Value: wirejson.Object{
-			{Key: "requires_user_confirmation", Value: boolOrNil(s.RequiresUserConfirmation)},
-			{Key: "allowed_tools", Value: permissions(s.Allowed, false)}}})
+	kind := kinds[t.Name]
+	if kind == "" {
+		kind = t.Kind
 	}
+	switch kind {
+	case wireMCP:
+		return mcpWire(t)
+	case wireOpenAPI:
+		return openAPIWire(t)
+	}
+	return append(ToolResponse(t), wirejson.Member{Key: "missing", Value: true})
+}
+
+func mcpWire(t domain.Tool) wirejson.Object {
+	o := wirejson.Object{{Key: "name", Value: t.Name}, {Key: "type", Value: wireMCP}}
+	if t.Settings == nil {
+		return append(o, wirejson.Member{Key: "settings", Value: nil})
+	}
+	s := t.Settings
+	return append(o, wirejson.Member{Key: "settings", Value: wirejson.Object{
+		{Key: "requires_user_confirmation", Value: boolOrNil(s.RequiresUserConfirmation)},
+		{Key: "allowed_tools", Value: permissions(s.Allowed, false)}}})
+}
+
+func openAPIWire(t domain.Tool) wirejson.Object {
 	o := wirejson.Object{{Key: "name", Value: t.Name}, {Key: "type", Value: wireOpenAPI}}
 	s := t.Settings
 	if s == nil {

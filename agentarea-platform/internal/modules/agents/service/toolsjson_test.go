@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
@@ -29,10 +30,38 @@ func TestToolRoundTrip(t *testing.T) {
 	if string(stored) != want {
 		t.Errorf("stored %s", stored)
 	}
-	resp, _ := wirejson.Marshal(ToolWire(tool, nil), wirejson.Compact)
+	resp, _ := wirejson.Marshal(ToolWire(tool, map[string]string{"srv": "mcp"}), wirejson.Compact)
 	wantResp := `{"name":"srv","type":"mcp","settings":{"requires_user_confirmation":null,"allowed_tools":[{"tool_name":"a","requires_user_confirmation":null},{"tool_name":"b","requires_user_confirmation":true}]}}`
 	if string(resp) != wantResp {
 		t.Errorf("response %s", resp)
+	}
+}
+
+// An entry whose connection nothing names a kind for is a connection entry
+// marked missing, not an MCP server; sent back as it came, it is stored as it was.
+func TestMissingConnectionToolRoundTrip(t *testing.T) {
+	tool, errs := parse(t, `{"type":"connection","name":"gone","settings":{"allowed_tools":[{"tool_name":"a"}]}}`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	resp, _ := wirejson.Marshal(ToolWire(tool, nil), wirejson.Compact)
+	want := `{"name":"gone","type":"connection","settings":{"requires_user_confirmation":null,"allowed_tools":[{"tool_name":"a","requires_user_confirmation":null}],"load_mode":null},"missing":true}`
+	if string(resp) != want {
+		t.Fatalf("response %s", resp)
+	}
+	again, errs := parse(t, string(resp))
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	before, _ := wirejson.Marshal(ToolStored(tool), wirejson.Compact)
+	after, _ := wirejson.Marshal(ToolStored(again), wirejson.Compact)
+	if string(before) != string(after) {
+		t.Errorf("stored %s, then %s", before, after)
+	}
+	// A request that named the kind renders as that kind while nothing else tells it.
+	tool.Kind = "openapi"
+	if resp, _ := wirejson.Marshal(ToolWire(tool, nil), wirejson.Compact); !strings.Contains(string(resp), `"type":"openapi"`) {
+		t.Errorf("named kind %s", resp)
 	}
 }
 

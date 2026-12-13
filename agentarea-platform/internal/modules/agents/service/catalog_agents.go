@@ -75,6 +75,7 @@ func (sp agentSpec) tools(errs *fieldErrs) []domain.Tool {
 	out := []domain.Tool{}
 	for i, t := range l {
 		if tool, ok := ParseTool(FromWire(t), []any{"tools", i}, errs); ok {
+			tool.Kind = WireKind(t)
 			out = append(out, tool)
 		}
 	}

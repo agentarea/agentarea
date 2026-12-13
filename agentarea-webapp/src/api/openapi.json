@@ -541,6 +541,7 @@
                 "mapping": {
                   "agent": "#/components/schemas/AgentToolConfig",
                   "code": "#/components/schemas/CodeToolConfig",
+                  "connection": "#/components/schemas/ConnectionToolConfig",
                   "mcp": "#/components/schemas/McpToolConfig-Input",
                   "openapi": "#/components/schemas/OpenApiToolConfig"
                 },
@@ -558,6 +559,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/OpenApiToolConfig"
+                },
+                {
+                  "$ref": "#/components/schemas/ConnectionToolConfig"
                 }
               ]
             },
@@ -692,6 +696,7 @@
                 "mapping": {
                   "agent": "#/components/schemas/AgentToolConfig",
                   "code": "#/components/schemas/CodeToolConfig",
+                  "connection": "#/components/schemas/ConnectionToolConfig",
                   "mcp": "#/components/schemas/McpToolConfig-Output",
                   "openapi": "#/components/schemas/OpenApiToolConfig"
                 },
@@ -709,6 +714,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/OpenApiToolConfig"
+                },
+                {
+                  "$ref": "#/components/schemas/ConnectionToolConfig"
                 }
               ]
             },
@@ -923,6 +931,7 @@
                     "mapping": {
                       "agent": "#/components/schemas/AgentToolConfig",
                       "code": "#/components/schemas/CodeToolConfig",
+                      "connection": "#/components/schemas/ConnectionToolConfig",
                       "mcp": "#/components/schemas/McpToolConfig-Output",
                       "openapi": "#/components/schemas/OpenApiToolConfig"
                     },
@@ -940,6 +949,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/OpenApiToolConfig"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ConnectionToolConfig"
                     }
                   ]
                 },
@@ -1247,6 +1259,7 @@
                     "mapping": {
                       "agent": "#/components/schemas/AgentToolConfig",
                       "code": "#/components/schemas/CodeToolConfig",
+                      "connection": "#/components/schemas/ConnectionToolConfig",
                       "mcp": "#/components/schemas/McpToolConfig-Input",
                       "openapi": "#/components/schemas/OpenApiToolConfig"
                     },
@@ -1264,6 +1277,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/OpenApiToolConfig"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ConnectionToolConfig"
                     }
                   ]
                 },
@@ -5287,6 +5303,89 @@
           "shared"
         ],
         "title": "ConnectionSharingRequest",
+        "type": "object"
+      },
+      "ConnectionToolConfig": {
+        "description": "A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.",
+        "properties": {
+          "missing": {
+            "description": "The workspace sees no connection by this name; the run skips the entry.",
+            "readOnly": true,
+            "title": "Missing",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionToolSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "const": "connection",
+            "default": "connection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ConnectionToolConfig",
+        "type": "object"
+      },
+      "ConnectionToolSettings": {
+        "description": "Settings of a connection entry.",
+        "properties": {
+          "allowed_tools": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/McpToolPermission"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Tools"
+          },
+          "load_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "explicit",
+                  "searchable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Mode"
+          },
+          "requires_user_confirmation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requires User Confirmation"
+          }
+        },
+        "title": "ConnectionToolSettings",
         "type": "object"
       },
       "ContentSafetyPolicy": {

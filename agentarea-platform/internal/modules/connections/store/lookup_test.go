@@ -88,3 +88,35 @@ func TestConnectionRefsNameBothKinds(t *testing.T) {
 		t.Fatalf("refs %v %v", got, err)
 	}
 }
+
+// A name binds within its kind: an API connection named like an MCP server is
+// not one of the MCP servers of that name (ADR-0071).
+func TestConnectionsNamedKeepsToItsKind(t *testing.T) {
+	ctx := context.Background()
+	pool, s, _ := session(t)
+	mcp, api := uuid.New(), uuid.New()
+	if _, err := pool.Exec(ctx, `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'crm', $2, 'u') RETURNING id)
+		INSERT INTO mcp_server_instances (id, server_spec_id, transport) SELECT id, 'spec', 'url' FROM c`, mcp, s.Workspace().ID()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'openapi', 'crm', $2, 'u') RETURNING id)
+		INSERT INTO openapi_connections (id, base_url) SELECT id, 'https://crm.test' FROM c`, api, s.Workspace().ID()); err != nil {
+		t.Fatal(err)
+	}
+	var l Lookup
+	for kind, want := range map[string][]uuid.UUID{"mcp": {mcp}, "openapi": {api}, "": {api, mcp}} {
+		got, err := l.ConnectionsNamed(ctx, s, "crm", kind)
+		if err != nil || len(got) != len(want) {
+			t.Fatalf("%q: %+v %v", kind, got, err)
+		}
+		for _, id := range want {
+			found := false
+			for _, g := range got {
+				found = found || g.ID == id
+			}
+			if !found {
+				t.Fatalf("%q: %v missing from %+v", kind, id, got)
+			}
+		}
+	}
+}

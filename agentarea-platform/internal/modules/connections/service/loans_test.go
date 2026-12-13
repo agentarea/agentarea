@@ -19,7 +19,7 @@ import (
 
 type namedStore map[string][]store.NamedInstance
 
-func (n namedStore) MCPInstancesNamed(_ context.Context, _ db.Session, name string) ([]store.NamedInstance, error) {
+func (n namedStore) ConnectionsNamed(_ context.Context, _ db.Session, name, _ string) ([]store.NamedInstance, error) {
 	return n[name], nil
 }
 
@@ -93,7 +93,7 @@ func TestWithdrawAllOfTakesBackOnlyTheMembersPersonalLoans(t *testing.T) {
 	}
 }
 
-func TestBindMCPName(t *testing.T) {
+func TestBindName(t *testing.T) {
 	ws, _ := scope.NewWorkspace(uuid.NewString(), "w")
 	c := authn.Caller{Principal: authn.Principal{UserID: "me"}, Workspace: ws}
 	platform := "platform"
@@ -105,7 +105,7 @@ func TestBindMCPName(t *testing.T) {
 		"dup":    {{ID: dup, CreatedBy: "me"}, {ID: uuid.New(), CreatedBy: "me"}},
 	}}
 	for name, want := range map[string]string{"mine": mine.String(), "plat": plat.String(), "none": ""} {
-		if got, err := l.BindMCPName(context.Background(), c, name, true); err != nil || got != want {
+		if got, err := l.BindName(context.Background(), c, name, api.KindMCP, true); err != nil || got != want {
 			t.Errorf("%s: %q %v", name, got, err)
 		}
 	}
@@ -114,10 +114,10 @@ func TestBindMCPName(t *testing.T) {
 		"dup":    "2 MCP connections here are named 'dup'; name the one to use by its id.",
 	} {
 		var ne *api.MCPNameError
-		if _, err := l.BindMCPName(context.Background(), c, name, true); !errors.As(err, &ne) || ne.Detail != detail {
+		if _, err := l.BindName(context.Background(), c, name, api.KindMCP, true); !errors.As(err, &ne) || ne.Detail != detail {
 			t.Errorf("%s: %v", name, err)
 		}
-		if got, err := l.BindMCPName(context.Background(), c, name, false); err != nil || got != "" {
+		if got, err := l.BindName(context.Background(), c, name, api.KindMCP, false); err != nil || got != "" {
 			t.Errorf("%s kept: %q %v", name, got, err)
 		}
 	}

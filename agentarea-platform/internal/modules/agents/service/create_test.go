@@ -17,7 +17,7 @@ type createFakeConnections struct {
 	lent []string
 }
 
-func (f *createFakeConnections) BindMCPName(context.Context, authn.Caller, string, bool) (string, error) {
+func (f *createFakeConnections) BindName(context.Context, authn.Caller, string, string, bool) (string, error) {
 	return "", nil
 }
 

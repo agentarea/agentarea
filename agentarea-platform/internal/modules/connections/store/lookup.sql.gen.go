@@ -79,6 +79,44 @@ func (q *Queries) ConnectionsCreatedBy(ctx context.Context, arg ConnectionsCreat
 	return items, nil
 }
 
+const connectionsNamed = `-- name: ConnectionsNamed :many
+SELECT id, created_by, managed_by FROM connections
+WHERE name = $1 AND ($2::text = '' OR kind = $2::text) AND (workspace_id = $3 OR managed_by = 'platform')
+ORDER BY created_at DESC
+`
+
+type ConnectionsNamedParams struct {
+	Name        string
+	Kind        string
+	WorkspaceID string
+}
+
+type ConnectionsNamedRow struct {
+	ID        uuid.UUID
+	CreatedBy string
+	ManagedBy pgtype.Text
+}
+
+func (q *Queries) ConnectionsNamed(ctx context.Context, arg ConnectionsNamedParams) ([]ConnectionsNamedRow, error) {
+	rows, err := q.db.Query(ctx, connectionsNamed, arg.Name, arg.Kind, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ConnectionsNamedRow
+	for rows.Next() {
+		var i ConnectionsNamedRow
+		if err := rows.Scan(&i.ID, &i.CreatedBy, &i.ManagedBy); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mCPInstanceExists = `-- name: MCPInstanceExists :one
 SELECT EXISTS (
     SELECT 1 FROM connections
@@ -158,43 +196,6 @@ func (q *Queries) MCPInstanceNames(ctx context.Context, arg MCPInstanceNamesPara
 	for rows.Next() {
 		var i MCPInstanceNamesRow
 		if err := rows.Scan(&i.ID, &i.Name); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const mCPInstancesNamed = `-- name: MCPInstancesNamed :many
-SELECT id, created_by, managed_by FROM connections
-WHERE name = $1 AND kind = 'mcp' AND (workspace_id = $2 OR managed_by = 'platform')
-ORDER BY created_at DESC
-`
-
-type MCPInstancesNamedParams struct {
-	Name        string
-	WorkspaceID string
-}
-
-type MCPInstancesNamedRow struct {
-	ID        uuid.UUID
-	CreatedBy string
-	ManagedBy pgtype.Text
-}
-
-func (q *Queries) MCPInstancesNamed(ctx context.Context, arg MCPInstancesNamedParams) ([]MCPInstancesNamedRow, error) {
-	rows, err := q.db.Query(ctx, mCPInstancesNamed, arg.Name, arg.WorkspaceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []MCPInstancesNamedRow
-	for rows.Next() {
-		var i MCPInstancesNamedRow
-		if err := rows.Scan(&i.ID, &i.CreatedBy, &i.ManagedBy); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

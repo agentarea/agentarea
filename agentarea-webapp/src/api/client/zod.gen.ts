@@ -1847,6 +1847,29 @@ export const zMcpToolPermission = z.object({
 });
 
 /**
+ * ConnectionToolSettings
+ *
+ * Settings of a connection entry.
+ */
+export const zConnectionToolSettings = z.object({
+  allowed_tools: z.array(zMcpToolPermission).nullish(),
+  load_mode: z.enum(["explicit", "searchable"]).nullish(),
+  requires_user_confirmation: z.boolean().nullish(),
+});
+
+/**
+ * ConnectionToolConfig
+ *
+ * A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.
+ */
+export const zConnectionToolConfig = z.object({
+  missing: z.boolean().readonly().optional(),
+  name: z.string(),
+  settings: zConnectionToolSettings.nullish(),
+  type: z.literal("connection").optional().default("connection"),
+});
+
+/**
  * McpToolSettings
  *
  * Settings for an MCP server tool (a subset of the server's tools).
@@ -2434,6 +2457,7 @@ export const zAgentResponse = z.object({
         zMcpToolConfigOutput,
         zAgentToolConfig,
         zOpenApiToolConfig,
+        zConnectionToolConfig,
       ])
     )
     .nullish(),
@@ -2466,6 +2490,7 @@ export const zAgentUpdate = z.object({
         zMcpToolConfigInput,
         zAgentToolConfig,
         zOpenApiToolConfig,
+        zConnectionToolConfig,
       ])
     )
     .nullish(),
@@ -4889,6 +4914,7 @@ export const zAgentCreateRequest = z.object({
       zMcpToolConfigInput,
       zAgentToolConfig,
       zOpenApiToolConfig,
+      zConnectionToolConfig,
     ])
   ),
   triggers: z.array(zTriggerSpec).optional(),
@@ -4912,6 +4938,7 @@ export const zAgentPresetResponse = z.object({
       zMcpToolConfigOutput,
       zAgentToolConfig,
       zOpenApiToolConfig,
+      zConnectionToolConfig,
     ])
   ),
   triggers: z.array(zTriggerSpec),
@@ -5784,6 +5811,141 @@ export const zConnectionUpdate = z.object({
   openapi: z.record(z.string(), z.unknown()).nullish(),
 });
 
+/**
+ * ConnectionToolConfig
+ *
+ * A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.
+ */
+export const zConnectionToolConfigWritable = z.object({
+  name: z.string(),
+  settings: zConnectionToolSettings.nullish(),
+  type: z.literal("connection").optional().default("connection"),
+});
+
+/**
+ * AgentCreateRequest
+ *
+ * ``AgentCreate`` plus the triggers created with the agent.
+ */
+export const zAgentCreateRequestWritable = z.object({
+  a2ui_enabled: z.boolean().nullish(),
+  agent_type: z.enum(["stateless", "stateful"]).optional().default("stateless"),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  client_id: z.uuid().nullish(),
+  description: z.string().max(1000).optional().default(""),
+  instruction: z.string().max(20000).optional().default(""),
+  model_id: z.string().nullish(),
+  name: z.string().min(1).max(255),
+  planning: z.boolean().nullish(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  skill_ids: z.array(z.uuid()).nullish(),
+  tools: z.array(
+    z.union([
+      zCodeToolConfig,
+      zMcpToolConfigInput,
+      zAgentToolConfig,
+      zOpenApiToolConfig,
+      zConnectionToolConfigWritable,
+    ])
+  ),
+  triggers: z.array(zTriggerSpec).optional(),
+});
+
+/**
+ * AgentPresetResponse
+ *
+ * A starting point for a new agent: applying it fills the create form.
+ */
+export const zAgentPresetResponseWritable = z.object({
+  description: z.string().nullish(),
+  id: z.string(),
+  instruction: z.string().optional().default(""),
+  name: z.string(),
+  preferred_models: z.array(z.string()).optional(),
+  skills: z.array(zPresetSkillResponse),
+  tools: z.array(
+    z.union([
+      zCodeToolConfig,
+      zMcpToolConfigOutput,
+      zAgentToolConfig,
+      zOpenApiToolConfig,
+      zConnectionToolConfigWritable,
+    ])
+  ),
+  triggers: z.array(zTriggerSpec),
+  unavailable_skills: z.array(z.string()).optional(),
+});
+
+/**
+ * AgentResponse
+ */
+export const zAgentResponseWritable = z.object({
+  a2a_url: z.string().nullish(),
+  a2ui_enabled: z.boolean().nullish(),
+  agent_type: z.string().optional().default("stateless"),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  client: zAgentClientSummary.nullish(),
+  client_id: z.uuid().nullish(),
+  description: z.string().nullish(),
+  id: z.uuid(),
+  instruction: z.string().nullish(),
+  is_catalog: z.boolean().optional().default(false),
+  model_id: z.string().nullish(),
+  name: z.string(),
+  planning: z.boolean().nullish(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  registry_item_id: z.string().nullish(),
+  skills: z.array(z.record(z.string(), z.unknown())).nullish(),
+  slug: z.string(),
+  status: z.string(),
+  tools: z
+    .array(
+      z.union([
+        zCodeToolConfig,
+        zMcpToolConfigOutput,
+        zAgentToolConfig,
+        zOpenApiToolConfig,
+        zConnectionToolConfigWritable,
+      ])
+    )
+    .nullish(),
+  update_available: z.boolean().optional().default(false),
+});
+
+/**
+ * AgentUpdate
+ *
+ * Patch payload for an agent. All fields optional — unset = unchanged.
+ */
+export const zAgentUpdateWritable = z.object({
+  a2ui_enabled: z.boolean().nullish(),
+  agent_type: z.enum(["stateless", "stateful"]).optional(),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  capabilities: z.array(z.string()).nullish(),
+  client_id: z.uuid().nullish(),
+  description: z.string().max(1000).nullish(),
+  instruction: z.string().max(20000).nullish(),
+  model_id: z.string().nullish(),
+  name: z.string().min(1).max(255).optional(),
+  planning: z.boolean().nullish(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  skill_ids: z.array(z.uuid()).nullish(),
+  tools: z
+    .array(
+      z.union([
+        zCodeToolConfig,
+        zMcpToolConfigInput,
+        zAgentToolConfig,
+        zOpenApiToolConfig,
+        zConnectionToolConfigWritable,
+      ])
+    )
+    .nullish(),
+});
+
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
   z.object({
     resource_path: z.string(),
@@ -6067,7 +6229,7 @@ export const zListAgentsV1AgentsGetResponse = z.array(zAgentResponse);
  */
 export const zListAgentsV1AgentsGet2Response = z.array(zAgentResponse);
 
-export const zCreateAgentV1AgentsPostBody = zAgentCreateRequest;
+export const zCreateAgentV1AgentsPostBody = zAgentCreateRequestWritable;
 
 /**
  * Successful Response
@@ -6107,7 +6269,7 @@ export const zGetAgentV1AgentsAgentIdGetPath = z.object({
  */
 export const zGetAgentV1AgentsAgentIdGetResponse = zAgentResponse;
 
-export const zUpdateAgentV1AgentsAgentIdPatchBody = zAgentUpdate;
+export const zUpdateAgentV1AgentsAgentIdPatchBody = zAgentUpdateWritable;
 
 export const zUpdateAgentV1AgentsAgentIdPatchPath = z.object({
   agent_id: z.string(),
