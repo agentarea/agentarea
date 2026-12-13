@@ -7,6 +7,7 @@ import { PAGE_ROUTES, routePattern } from "./route-pattern";
 const REDIRECT_ONLY = [
   "/",
   "/admin/provider-configs",
+  "/connections/openapi/*/*",
   "/events/event/*",
   "/tasks/*/memory",
   "/tasks/*/metrics",

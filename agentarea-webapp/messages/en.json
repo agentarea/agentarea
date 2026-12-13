@@ -1457,9 +1457,8 @@
     "loadErrors": {
       "title": "Couldn't load connections",
       "servers": "Couldn't load MCP servers",
-      "instances": "Couldn't load MCP connections",
-      "openapi": "Couldn't load OpenAPI connections",
-      "usage": "Couldn't load which agents use these connections"
+      "usage": "Couldn't load which agents use these connections",
+      "connections": "Couldn't load the connections"
     },
     "openapiDetail": {
       "refreshFromSpec": "Refresh from spec URL",
@@ -1482,11 +1481,6 @@
       "baseUrlByPlatform": "Provided by the platform",
       "headersTitle": "Headers",
       "queryParamsTitle": "Query parameters",
-      "readOnly": {
-        "title": "View only",
-        "description": "You can view this API connection but not change it. Ask its creator or a manager of its folder for edit access.",
-        "platformDescription": "This API connection is provided by the platform; no one in this workspace can change it."
-      },
       "stats": {
         "fromSpecUrl": "from the spec URL",
         "fromSpecJson": "from the pasted spec",
@@ -1512,6 +1506,16 @@
       "personalOther": "Personal: only whoever added it and the agents they attach it to can use it.",
       "ownerOnly": "Only whoever added it can share it.",
       "saveFailed": "Could not change who can use this connection"
+    },
+    "delete": {
+      "title": "Delete connection?",
+      "failed": "Couldn't delete the connection"
+    },
+    "readOnly": {
+      "title": "View only",
+      "description": "You can view this connection but not change it. Ask its creator or a manager of its folder for edit access.",
+      "platformBadge": "Platform",
+      "platformDescription": "This connection is provided by the platform; no one in this workspace can change it."
     }
   },
   "Models": {

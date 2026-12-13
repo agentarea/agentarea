@@ -30,11 +30,14 @@ type Discovery =
  */
 export default function InstanceToolsView({
   instance,
+  canEdit,
   consumers,
   consumersError,
   toolPolicies,
 }: {
   instance: MCPInstance;
+  /** Re-discovering changes the connection: only for a caller who may. */
+  canEdit: boolean;
   consumers: MCPInstanceConsumer[] | null;
   consumersError: string | null;
   toolPolicies: ToolPoliciesResult;
@@ -102,10 +105,12 @@ export default function InstanceToolsView({
         <ToolsToolbar
           facets={facets}
           controls={
-            <ToolbarRefreshButton
-              onRefresh={handleRefresh}
-              refreshing={isRefreshing}
-            />
+            canEdit ? (
+              <ToolbarRefreshButton
+                onRefresh={handleRefresh}
+                refreshing={isRefreshing}
+              />
+            ) : undefined
           }
         />
       }
@@ -142,7 +147,11 @@ export default function InstanceToolsView({
             // A tab inside the connection, not a page of its own: a smaller picture.
             visual={<ToolsScene />}
             visualSize="md"
-            action={{ label: t("tools.discover"), onClick: handleRefresh }}
+            action={
+              canEdit
+                ? { label: t("tools.discover"), onClick: handleRefresh }
+                : undefined
+            }
           />
         )}
       </div>

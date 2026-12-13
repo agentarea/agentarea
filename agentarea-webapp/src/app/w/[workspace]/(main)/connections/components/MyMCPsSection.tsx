@@ -17,6 +17,7 @@ import { deterministicHue } from "@/lib/avatar-hue";
 import { CARD_GRID_DENSE } from "@/lib/collectionGrids";
 import { getMCPConnectionIconSrc } from "@/lib/entity-identity";
 import { getOpenApiConnectionDisplayStatus } from "@/lib/status";
+import type { ConnectionRights } from "../connection-item";
 import {
   buildConnectionList,
   mcpConnectionListRow,
@@ -33,8 +34,8 @@ import {
 import { MCPInstance, MCPServer, OpenAPIConnection } from "../types";
 import type { ConnectionUsage } from "../usage";
 import { getMCPInstanceToolCount } from "../utils";
-import { PersonalBadge } from "./ConnectionSharing";
 import {
+  connectionBadges,
   MCPInstanceCard,
   OpenAPIConnectionCard,
   OpenAPIConnectionMark,
@@ -78,6 +79,8 @@ interface MyMCPsSectionProps {
   mcpInstances: MCPInstance[];
   mcpServers: MCPServer[];
   openApiConnections?: OpenAPIConnection[];
+  /** What the caller may do with each connection, keyed by its id. */
+  rights: Record<string, ConnectionRights>;
   /** Per-connection usage, keyed by MCP instance id. */
   usage?: Record<string, ConnectionUsage>;
   viewMode?: string;
@@ -93,6 +96,7 @@ export function MyMCPsSection({
   mcpInstances,
   mcpServers,
   openApiConnections = [],
+  rights,
   usage = {},
   viewMode = "grid",
   filter = "all",
@@ -217,8 +221,10 @@ export function MyMCPsSection({
                 >
                   {value}
                 </div>
-                {(item._instance ?? item._connection)?.personal && (
-                  <PersonalBadge />
+                {connectionBadges(
+                  (item._instance ?? item._connection)?.personal ?? false,
+                  (item._instance ?? item._connection)?.managed_by,
+                  rights[item.id]
                 )}
               </div>
               {rowSubtitle(item) && (
@@ -361,11 +367,7 @@ export function MyMCPsSection({
   const columns = instanceColumns;
 
   const openRow = (row: TableRow) => {
-    router.push(
-      row._type === "openapi"
-        ? `/connections/openapi/${row.id}`
-        : `/connections/${row.id}`
-    );
+    router.push(`/connections/${row.id}`);
   };
 
   if (visibleRows.length === 0) {
@@ -404,11 +406,13 @@ export function MyMCPsSection({
               instance={row._instance}
               serverSpec={row._serverSpec}
               usage={row._usage}
+              rights={rights[row.id]}
             />
           ) : row._connection ? (
             <OpenAPIConnectionCard
               key={`openapi-${row.id}`}
               connection={row._connection}
+              rights={rights[row.id]}
             />
           ) : null
         )}

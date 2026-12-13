@@ -1,13 +1,13 @@
 import { cache } from "react";
 import {
   listAgents,
-  listMCPServerInstances,
+  listConnections,
   listMCPServerSpecs,
-  listOpenAPIConnections,
   listProjects,
 } from "@/lib/api";
 import { fromCatalogItem } from "@/lib/catalog-connections";
-import type { MCPInstance, MCPServer, OpenAPIConnection } from "../types";
+import { splitByKind } from "../connection-item";
+import type { MCPServer } from "../types";
 import { buildConnectionUsage, type ConnectionUsage } from "../usage";
 
 /**
@@ -16,23 +16,26 @@ import { buildConnectionUsage, type ConnectionUsage } from "../usage";
  * request (React `cache` dedupes within a single render).
  */
 export const getConnectionsCached = cache(async () => {
-  // Instances, OpenAPI connections and agents in parallel. Agents are fetched
-  // once and inverted locally into per-connection usage — the per-instance
-  // consumers endpoint scans every agent, so calling it per row would be a
-  // full scan per connection.
-  const [instancesResponse, openApiResponse, agentsResponse, projectsResponse] =
-    await Promise.all([
-      listMCPServerInstances(),
-      listOpenAPIConnections(),
-      listAgents(),
-      listProjects(),
-    ]);
+  // Connections of both kinds, agents and folders in parallel. Agents are
+  // fetched once and inverted locally into per-connection usage — the
+  // per-instance consumers endpoint scans every agent, so calling it per row
+  // would be a full scan per connection.
+  const [connectionsResponse, agentsResponse, projectsResponse] =
+    await Promise.all([listConnections(), listAgents(), listProjects()]);
 
-  const instances = (instancesResponse.data || []) as MCPInstance[];
+  const items = connectionsResponse.data ?? [];
+  const { instances, openApiConnections } = splitByKind(items);
+  // What the caller may do with each connection, whatever its kind.
+  const rights = Object.fromEntries(
+    items.map((item) => [
+      item.id,
+      { canEdit: item.can_edit, canManage: item.can_manage },
+    ])
+  );
 
   // Exactly the specs these instances use: the paged spec list would leave out
   // any whose spec is not on its first page, and with it their icon.
-  const specsResponse = instancesResponse.error
+  const specsResponse = connectionsResponse.error
     ? null
     : await listMCPServerSpecs(
         instances.map((instance) => instance.server_spec_id)
@@ -56,12 +59,12 @@ export const getConnectionsCached = cache(async () => {
         );
 
   return {
-    instancesResponse,
-    openApiResponse,
+    connectionsResponse,
     agentsResponse,
     specsResponse,
     instances,
-    openApiConnections: (openApiResponse.data || []) as OpenAPIConnection[],
+    openApiConnections,
+    rights,
     usage,
   };
 });

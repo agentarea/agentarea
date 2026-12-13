@@ -25,11 +25,11 @@ import { CopyableText } from "@/components/ui/copyable-text";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { getOpenApiConnectionDisplayStatus } from "@/lib/status";
 import { useClientApiUrl } from "@/lib/use-client-api-url";
-import { OpenAPIConnectionMark } from "../../components/MCPCard";
-import { relativeParts } from "../../relative-parts";
-import { getOpenApiConnectionState } from "../../state";
-import type { OpenAPIConnection } from "../../types";
-import { readLastDispatch } from "../../usage";
+import { OpenAPIConnectionMark } from "../components/MCPCard";
+import { relativeParts } from "../relative-parts";
+import { getOpenApiConnectionState } from "../state";
+import type { OpenAPIConnection } from "../types";
+import { readLastDispatch } from "../usage";
 
 function hostOf(url: string): string {
   try {

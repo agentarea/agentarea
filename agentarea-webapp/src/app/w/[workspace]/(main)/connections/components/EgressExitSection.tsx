@@ -23,10 +23,13 @@ export function EgressExitSection({
   instanceId,
   boundExitId,
   choices,
+  readOnly = false,
 }: {
   instanceId: string;
   boundExitId: string | null;
   choices: EgressExitChoices;
+  /** The caller may not change the connection: the exit is only shown. */
+  readOnly?: boolean;
 }) {
   const t = useTranslations("EgressExits.section");
   const [draft, setDraft] = useState<{ exitId: string | null } | null>(null);
@@ -55,7 +58,7 @@ export function EgressExitSection({
         icon={<Waypoints />}
         title={t("title")}
         action={
-          choices.ok ? (
+          choices.ok && !readOnly ? (
             <SectionEditAction
               open={draft !== null}
               hasRows

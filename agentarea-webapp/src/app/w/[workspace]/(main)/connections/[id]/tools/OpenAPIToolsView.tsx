@@ -11,11 +11,11 @@ import ToolbarRefreshButton from "@/components/ToolbarRefreshButton";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { discoverOpenAPIToolsAction } from "@/lib/server-actions";
-import { ToolsTable, ToolsToolbar } from "../../../components/ToolsTable";
-import type { ToolPoliciesResult } from "../../../toolPolicyData";
-import type { OpenAPIConnection } from "../../../types";
-import { useToolFacets } from "../../../useToolFacets";
-import { useToolPolicyControls } from "../../../useToolPolicyControls";
+import { ToolsTable, ToolsToolbar } from "../../components/ToolsTable";
+import type { ToolPoliciesResult } from "../../toolPolicyData";
+import type { OpenAPIConnection } from "../../types";
+import { useToolFacets } from "../../useToolFacets";
+import { useToolPolicyControls } from "../../useToolPolicyControls";
 import { setOpenAPIToolPoliciesAction } from "../actions";
 
 /**

@@ -48,7 +48,8 @@ import {
   remoteHeaderFields,
   type CredentialFieldSpec,
 } from "../../credential-fields";
-import { createMCPServerInstance } from "../../actions";
+import { createConnectionAction } from "../../actions";
+import { mcpInstanceOf } from "../../connection-item";
 import { EgressExitField } from "../../components/EgressExitField";
 import { withEgressExit, type EgressExitChoices } from "../../egress-exit";
 import { getConnectionType, MCP_CONSTANTS } from "../../utils";
@@ -394,22 +395,25 @@ function UrlConnectForm({ server }: { server: MCPServer }) {
 
   const createInstance = async (headers: Record<string, string>) => {
     const { instanceName } = getValues();
-    const instanceResult = await createMCPServerInstance({
+    const instanceResult = await createConnectionAction({
+      kind: "mcp",
       name: instanceName,
       description: server.description,
-      server_spec_id: server.id,
-      json_spec: {
-        type: "url",
-        endpoint_url: endpointUrl,
-        ...(Object.keys(headers).length > 0 ? { headers } : {}),
+      mcp: {
+        server_spec_id: server.id,
+        json_spec: {
+          type: "url",
+          endpoint_url: endpointUrl,
+          ...(Object.keys(headers).length > 0 ? { headers } : {}),
+        },
       },
     });
 
     if (instanceResult.error) {
       throw new Error(apiErrorDetail(instanceResult, t("createFailed")));
     }
-    const created = instanceResult.data;
-    if (!created) throw new Error(t("createFailed"));
+    if (!instanceResult.data) throw new Error(t("createFailed"));
+    const created = mcpInstanceOf(instanceResult.data);
     setCreatedInstanceId(created.id);
     return created;
   };
@@ -742,28 +746,31 @@ function DockerCommandForm({
 
     setIsCreating(true);
     try {
-      const instanceResult = await createMCPServerInstance({
+      const instanceResult = await createConnectionAction({
+        kind: "mcp",
         name: instanceName,
         description: instanceDescription,
-        server_spec_id: server.id,
-        json_spec: withEgressExit(
-          {
-            image: server.docker_image_url,
-            port: MCP_CONSTANTS.DEFAULT_CONTAINER_PORT,
-            environment: envVars,
-          },
-          egressExitId
-        ),
+        mcp: {
+          server_spec_id: server.id,
+          json_spec: withEgressExit(
+            {
+              image: server.docker_image_url,
+              port: MCP_CONSTANTS.DEFAULT_CONTAINER_PORT,
+              environment: envVars,
+            },
+            egressExitId
+          ),
+        },
       });
 
       if (instanceResult.error) {
         throw new Error(apiErrorDetail(instanceResult, t("errors.createFailed")));
       }
 
-      const created = instanceResult.data;
-      if (!created) {
+      if (!instanceResult.data) {
         throw new Error(t("errors.createFailed"));
       }
+      const created = mcpInstanceOf(instanceResult.data);
       const vStatus = created?.verification?.status;
       if (vStatus === "in_progress" || vStatus === "never_attempted") {
         setVerifyingInstance({ id: created.id, name: instanceName });

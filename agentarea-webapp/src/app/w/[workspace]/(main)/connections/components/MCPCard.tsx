@@ -35,6 +35,7 @@ import {
 } from "@/lib/entity-identity";
 import { getOpenApiConnectionDisplayStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
+import type { ConnectionRights } from "../connection-item";
 import { getMcpConnectionState, getOpenApiConnectionState } from "../state";
 import { MCPInstance, MCPServer, OpenAPIConnection } from "../types";
 import type { ConnectionUsage } from "../usage";
@@ -44,7 +45,7 @@ import {
   getMCPConnectionTitle,
   getMCPInstanceToolCount,
 } from "../utils";
-import { PersonalBadge } from "./ConnectionSharing";
+import { PersonalBadge, ReadOnlyBadge } from "./ConnectionSharing";
 
 interface MCPServerSpecCardProps {
   server: MCPServer;
@@ -56,6 +57,7 @@ interface MCPInstanceCardProps {
   serverSpec?: MCPServer;
   /** Per-connection usage; omitted when the caller has no agent data. */
   usage?: ConnectionUsage;
+  rights: ConnectionRights;
 }
 
 function getMCPIcon(name: string) {
@@ -124,6 +126,7 @@ export function MCPInstanceCard({
   instance,
   serverSpec,
   usage,
+  rights,
 }: MCPInstanceCardProps) {
   const t = useTranslations("MCPServersPage.table");
   const tState = useTranslations("MCPServersPage.state");
@@ -167,11 +170,33 @@ export function MCPInstanceCard({
               {tState(connectionState.key)}
             </StatusIndicator>
           }
-          badge={instance.personal ? <PersonalBadge /> : undefined}
+          badge={connectionBadges(
+            instance.personal ?? false,
+            instance.managed_by,
+            rights
+          )}
           facts={facts}
         />
       }
     />
+  );
+}
+
+/**
+ * What sets a connection apart for the caller: personal to its creator, or
+ * one they may only read. Null when neither holds.
+ */
+export function connectionBadges(
+  personal: boolean,
+  managedBy: string | null | undefined,
+  rights: ConnectionRights
+): ReactNode {
+  if (!personal && rights.canEdit) return null;
+  return (
+    <>
+      {personal && <PersonalBadge />}
+      {!rights.canEdit && <ReadOnlyBadge platform={managedBy === "platform"} />}
+    </>
   );
 }
 
@@ -234,10 +259,12 @@ function CardSubtitle({
 
 interface OpenAPIConnectionCardProps {
   connection: OpenAPIConnection;
+  rights: ConnectionRights;
 }
 
 export function OpenAPIConnectionCard({
   connection,
+  rights,
 }: OpenAPIConnectionCardProps) {
   const tState = useTranslations("MCPServersPage.state");
   const toolCount = connection.available_tools.length;
@@ -249,7 +276,7 @@ export function OpenAPIConnectionCard({
 
   return (
     <LinkedCard
-      href={`/connections/openapi/${connection.id}`}
+      href={`/connections/${connection.id}`}
       title={connection.name}
       icon={<OpenAPIConnectionMark connection={connection} />}
       type="view"
@@ -260,7 +287,11 @@ export function OpenAPIConnectionCard({
               {tState(connectionState.key)}
             </StatusIndicator>
           }
-          badge={connection.personal ? <PersonalBadge /> : undefined}
+          badge={connectionBadges(
+            connection.personal ?? false,
+            connection.managed_by,
+            rights
+          )}
           facts={[]}
         />
       }

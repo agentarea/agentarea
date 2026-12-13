@@ -43,9 +43,7 @@ export function CatalogKeyConnect({
         setError(result.error);
         return;
       }
-      router.replace(
-        returnPath ?? connectionHref({ id: result.data.id, kind: "openapi" })
-      );
+      router.replace(returnPath ?? connectionHref(result.data));
     });
   }
 

@@ -1,14 +1,16 @@
 import { cache } from "react";
 import type { McpServerInstanceResponse } from "@/api/client/types.gen";
-import { getMCPServer, getMCPServerInstance } from "@/lib/api";
+import { getConnection, getMCPServer } from "@/lib/api";
 import { optionalApiData, requireApiData } from "@/lib/server-resource";
 
 /**
- * Request-memoized connection fetch: the layout (header, tab counts) and the
- * tab page both read the instance, and React `cache` makes that one request.
+ * Request-memoized connection fetch, whatever its kind (ADR-0071): the layout
+ * (header, tab counts) and the tab page both read it, and React `cache` makes
+ * that one request. A missing connection is a 404 page; a failed load goes to
+ * the error boundary.
  */
-export const getInstanceCached = cache(async (id: string) =>
-  requireApiData(await getMCPServerInstance(id), "MCP instance")
+export const getConnectionCached = cache(async (id: string) =>
+  requireApiData(await getConnection(id), "connection")
 );
 
 /** The catalog server the instance was made from, or null when it has none left. */

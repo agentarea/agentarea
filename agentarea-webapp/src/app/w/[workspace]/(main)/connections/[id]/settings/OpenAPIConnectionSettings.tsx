@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { KeyRound, SlidersHorizontal } from "lucide-react";
+import type { ConnectionUpdate } from "@/api/client/types.gen";
 import FormError from "@/components/FormError";
 import NoticeBanner from "@/components/NoticeBanner";
 import {
@@ -13,24 +14,24 @@ import {
 } from "@/components/Overview/OverviewCard";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
-import { updateOpenAPIConnectionAction } from "@/lib/server-actions";
-import { ConnectionCostSection } from "../../../components/ConnectionCostSection";
+import { ConnectionCostSection } from "../../components/ConnectionCostSection";
 import {
   cleanHeaderRows,
   CustomHeadersEditor,
   toHeaderRows,
-} from "../../../components/CustomHeadersEditor";
-import { CustomHeadersList } from "../../../components/CustomHeadersList";
+} from "../../components/CustomHeadersEditor";
+import { CustomHeadersList } from "../../components/CustomHeadersList";
 import {
   cleanQueryParamRows,
   CustomQueryParamsEditor,
   toQueryParamRows,
-} from "../../../components/CustomQueryParamsEditor";
-import type { HeaderRow } from "../../../components/HeaderRows";
-import type { SecretRow } from "../../../components/SecretRows";
-import { SectionEditAction } from "../../../components/SectionEditAction";
-import { OAuthConnectPanel } from "../../../OAuthConnectPanel";
-import type { OpenAPIConnection } from "../../../types";
+} from "../../components/CustomQueryParamsEditor";
+import type { HeaderRow } from "../../components/HeaderRows";
+import type { SecretRow } from "../../components/SecretRows";
+import { SectionEditAction } from "../../components/SectionEditAction";
+import { OAuthConnectPanel } from "../../OAuthConnectPanel";
+import type { OpenAPIConnection } from "../../types";
+import { updateConnectionAction } from "../actions";
 
 type Section = "headers" | "queryParams";
 
@@ -42,6 +43,7 @@ export default function OpenAPIConnectionSettings({
   const t = useTranslations("MCPServersPage.openapiDetail");
   const tDetail = useTranslations("MCPServersPage.instanceDetail");
   const tConn = useTranslations("OpenAPIConnection");
+  const tReadOnly = useTranslations("MCPServersPage.readOnly");
   const router = useWorkspaceRouter();
   const searchParams = useSearchParams();
   // One draft per section, null while it is not being edited: the two edit
@@ -60,7 +62,7 @@ export default function OpenAPIConnectionSettings({
 
   useEffect(() => {
     if (searchParams.get("oauth")) {
-      router.replace(`/connections/openapi/${connection.id}/settings`, {
+      router.replace(`/connections/${connection.id}/settings`, {
         scroll: false,
       });
     }
@@ -68,7 +70,7 @@ export default function OpenAPIConnectionSettings({
 
   const save = async (
     section: Section,
-    body: Parameters<typeof updateOpenAPIConnectionAction>[1],
+    body: NonNullable<ConnectionUpdate["openapi"]>,
     close: () => void
   ) => {
     const failedKey =
@@ -76,7 +78,9 @@ export default function OpenAPIConnectionSettings({
     setSaving(section);
     setError(null);
     try {
-      const result = await updateOpenAPIConnectionAction(connection.id, body);
+      const result = await updateConnectionAction(connection.id, {
+        openapi: body,
+      });
       if (result.error) {
         setError(apiErrorMessage(result, t(`errors.${failedKey}`)));
         return;
@@ -109,10 +113,10 @@ export default function OpenAPIConnectionSettings({
         )}
         {error && <FormError>{error}</FormError>}
         {!canEdit && (
-          <NoticeBanner title={t("readOnly.title")}>
+          <NoticeBanner title={tReadOnly("title")}>
             {connection.managed_by === "platform"
-              ? t("readOnly.platformDescription")
-              : t("readOnly.description")}
+              ? tReadOnly("platformDescription")
+              : tReadOnly("description")}
           </NoticeBanner>
         )}
 
@@ -229,9 +233,7 @@ export default function OpenAPIConnectionSettings({
           cost={connection.cost}
           managedBy={connection.managed_by}
           readOnly={!canEdit}
-          onSave={(cost) =>
-            updateOpenAPIConnectionAction(connection.id, { cost })
-          }
+          onSave={(cost) => updateConnectionAction(connection.id, { cost })}
           onSaved={() => router.refresh()}
         />
       </div>

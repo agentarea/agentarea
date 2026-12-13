@@ -1,17 +1,24 @@
-import type { McpServerInstanceResponse } from "@/api/client/types.gen";
-import { getMCPServerInstance } from "@/lib/api";
+import { getConnection } from "@/lib/api";
 import { requireApiData } from "@/lib/server-resource";
+import { mcpInstanceOf, openApiConnectionOf } from "../connection-item";
+import { getConnectionCached, loadServerSpec } from "./connectionData";
 import { loadConsumers } from "./consumersData";
-import { getInstanceCached, loadServerSpec } from "./instanceData";
 import MCPInstanceOverview from "./MCPInstanceOverview";
+import OpenAPIConnectionOverview from "./OpenAPIConnectionOverview";
 
 interface Props {
   params: Promise<{ id: string }>;
 }
 
-export default async function MCPInstancePage({ params }: Props) {
+export default async function ConnectionPage({ params }: Props) {
   const { id } = await params;
-  const instance = await getInstanceCached(id);
+  const connection = await getConnectionCached(id);
+  if (connection.kind === "openapi") {
+    return (
+      <OpenAPIConnectionOverview connection={openApiConnectionOf(connection)} />
+    );
+  }
+  const instance = mcpInstanceOf(connection);
 
   const [serverSpec, consumerResult] = await Promise.all([
     loadServerSpec(instance),
@@ -22,17 +29,16 @@ export default async function MCPInstancePage({ params }: Props) {
   const memberNames: Record<string, string> = {};
   const jsonSpec = instance.json_spec;
   if (instance.transport === "bundle" && Array.isArray(jsonSpec.members)) {
+    const members = jsonSpec.members as string[];
     const results = await Promise.all(
-      jsonSpec.members.map((memberId: string) => getMCPServerInstance(memberId))
+      members.map((memberId) => getConnection(memberId))
     );
-    for (let i = 0; i < jsonSpec.members.length; i++) {
-      const memberId = jsonSpec.members[i];
-      const memberData = requireApiData<McpServerInstanceResponse>(
+    members.forEach((memberId, i) => {
+      memberNames[memberId] = requireApiData(
         results[i],
         `MCP bundle member ${memberId}`
-      );
-      memberNames[memberId] = memberData?.name ?? memberId;
-    }
+      ).name;
+    });
   }
 
   return (
