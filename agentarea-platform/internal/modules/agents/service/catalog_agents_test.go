@@ -122,7 +122,7 @@ func TestUntickedTargets(t *testing.T) {
 		{Type: domain.ToolMCP, Name: "srv", Settings: &domain.Settings{MCPAllowed: &[]domain.MCPPermission{
 			{ToolName: "read"}, {ToolName: "write", RequiresUserConfirmation: &yes}}}},
 	})
-	if want := []string{"tool:mcp:srv:read", "tool:read", "tool:shell"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"tool:conn:srv:read", "tool:read", "tool:shell"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 }

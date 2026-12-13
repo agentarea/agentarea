@@ -492,7 +492,7 @@ func (b *clientBackend) names(name string) governanceapi.ToolNames {
 		return governanceapi.ToolNames{NameAllows: true}
 	}
 	return governanceapi.ToolNames{
-		Aliases:     []string{toolname.MCPToolTarget(m.inst.ID, raw)},
+		Aliases:     []string{toolname.ToolTarget(m.inst.ID, raw)},
 		Restricting: toolname.MCPNarrowingNames(m.inst.Name, raw),
 	}
 }

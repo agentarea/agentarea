@@ -111,8 +111,8 @@ func TestRunToolsMCPNamesPinningAndVisibility(t *testing.T) {
 	}
 	bind := got.Bindings["mcp__github__search"]
 	if bind.Source != "mcp" || bind.MCP.InstanceID != a || bind.MCP.RawName != "search" ||
-		!slices.Equal(bind.PolicyNames, []string{"mcp:" + a + ":search"}) ||
-		!slices.Equal(bind.RestrictingNames, []string{"mcp:GitHub:search", "search"}) {
+		!slices.Equal(bind.PolicyNames, []string{"conn:" + a + ":search"}) ||
+		!slices.Equal(bind.RestrictingNames, []string{"conn:GitHub:search", "search"}) {
 		t.Fatalf("binding %+v %+v", bind, bind.MCP)
 	}
 	if got.Bindings["mcp__github__board"].MCP.OpensApp != "board" || got.Bindings["mcp__github__search"].MCP.OpensApp != "" {
@@ -327,7 +327,7 @@ func TestRunToolsOpenAPIResolvesOnlyConnectionsTheAgentMayUse(t *testing.T) {
 		t.Fatalf("lent connection: %+v %v", got.Bindings, err)
 	}
 	b := got.Bindings["forecast"]
-	if !slices.Equal(b.PolicyNames, []string{"openapi:" + id.String() + ":forecast"}) ||
+	if !slices.Equal(b.PolicyNames, []string{"conn:" + id.String() + ":forecast"}) ||
 		!slices.Equal(b.RestrictingNames, []string{"forecast", "Weather", id.String()}) {
 		t.Fatalf("names %v %v", b.PolicyNames, b.RestrictingNames)
 	}

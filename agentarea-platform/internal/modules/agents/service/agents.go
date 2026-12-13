@@ -190,7 +190,7 @@ func liftApprovals(tools []domain.Tool) ([]string, []domain.Tool) {
 				perms := make([]domain.MCPPermission, len(*st.MCPAllowed))
 				for j, p := range *st.MCPAllowed {
 					if p.RequiresUserConfirmation != nil && *p.RequiresUserConfirmation && p.ToolName != "" && t.Name != "" {
-						set["tool:mcp:"+t.Name+":"+p.ToolName] = true
+						set["tool:conn:"+t.Name+":"+p.ToolName] = true
 					}
 					perms[j] = domain.MCPPermission{ToolName: p.ToolName}
 				}
@@ -699,7 +699,7 @@ func untickedTargets(tools []domain.Tool) []string {
 				if (p.RequiresUserConfirmation != nil && *p.RequiresUserConfirmation) || p.ToolName == "" || t.Name == "" {
 					continue
 				}
-				set["tool:mcp:"+t.Name+":"+p.ToolName], set["tool:"+p.ToolName] = true, true
+				set["tool:conn:"+t.Name+":"+p.ToolName], set["tool:"+p.ToolName] = true, true
 			}
 			continue
 		}

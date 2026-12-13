@@ -261,7 +261,7 @@ func applyTargets(tools []domain.Tool, targets []string) []domain.Tool {
 			if st.MCPAllowed != nil {
 				perms := make([]domain.MCPPermission, len(*st.MCPAllowed))
 				for j, p := range *st.MCPAllowed {
-					ticked := has["tool:mcp:"+t.Name+":"+p.ToolName] || has["tool:"+p.ToolName]
+					ticked := has["tool:conn:"+t.Name+":"+p.ToolName] || has["tool:"+p.ToolName]
 					perms[j] = domain.MCPPermission{ToolName: p.ToolName, RequiresUserConfirmation: &ticked}
 				}
 				st.MCPAllowed = &perms

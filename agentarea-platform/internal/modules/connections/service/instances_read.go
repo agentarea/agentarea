@@ -26,7 +26,7 @@ type Consumer struct {
 
 // mcpToolTicked is mcp_tool_ticked: an approval rule on the tool, old spelling included.
 func mcpToolTicked(serverRef, tool string, targets map[string]bool) bool {
-	return targets["tool:"+toolname.MCPToolTarget(serverRef, tool)] || targets["tool:"+tool]
+	return targets["tool:"+toolname.ToolTarget(serverRef, tool)] || targets["tool:"+tool]
 }
 
 // Consumers is GET /consumers: the agents whose saved tools attach the
@@ -85,8 +85,8 @@ func (s *Service) instanceToolPolicies(inst domain.Instance, rules []WorkspaceRu
 	names := toolNames(inst)
 	out := make([]ToolPolicy, 0, len(names))
 	for _, n := range names {
-		out = append(out, ToolPolicyOf(n, "tool:"+toolname.MCPToolTarget(inst.ID, globLiteral(n)),
-			toolname.MCPToolTarget(inst.ID, n), toolname.MCPNarrowingNames(inst.Name, n), rules, pdp))
+		out = append(out, ToolPolicyOf(n, "tool:"+toolname.ToolTarget(inst.ID, globLiteral(n)),
+			toolname.ToolTarget(inst.ID, n), toolname.MCPNarrowingNames(inst.Name, n), rules, pdp))
 	}
 	return out
 }

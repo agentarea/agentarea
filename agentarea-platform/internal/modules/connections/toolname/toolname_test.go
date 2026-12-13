@@ -44,7 +44,7 @@ func TestServerLabelAndQualify(t *testing.T) {
 
 func TestNarrowingNamesAndNamespace(t *testing.T) {
 	got := MCPNarrowingNames("Git Hub", "push")
-	want := []string{"mcp:Git Hub:push", "mcp__git_hub__push", "push"}
+	want := []string{"conn:Git Hub:push", "mcp__git_hub__push", "push"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("narrowing = %v", got)
 	}

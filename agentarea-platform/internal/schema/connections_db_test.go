@@ -188,3 +188,95 @@ func TestTheConnectionsMigrationGoesDown(t *testing.T) {
 		t.Errorf("bindings back: %d %v", n, err)
 	}
 }
+
+// A connection tool's rule and live approval take the one conn: name; Down
+// gives each its connection's kind back, and a name-addressed MCP rule mcp:.
+func TestConnectionToolRulesTakeOneName(t *testing.T) {
+	d := freshDB(t)
+	ctx := context.Background()
+	before := Core()
+	before.UpTo = beforeConnections
+	if err := Migrate(ctx, d, before); err != nil {
+		t.Fatal(err)
+	}
+	s := seedTwoKinds(ctx, t, d)
+	before.UpTo = beforeConnections + 1
+	if err := Migrate(ctx, d, before); err != nil {
+		t.Fatal(err)
+	}
+	targets := map[string]string{
+		"tool:mcp:" + s.mcp + ":push":  "tool:conn:" + s.mcp + ":push",
+		"tool:openapi:" + s.api + ":*": "tool:conn:" + s.api + ":*",
+		"tool:mcp:GitHub:*":            "tool:conn:GitHub:*",
+		"tool:shell":                   "tool:shell",
+		"mcp:" + s.mcp:                 "mcp:" + s.mcp,
+	}
+	for old := range targets {
+		if _, err := d.ExecContext(ctx, `INSERT INTO policies (id, subject_type, subject_id, target, effect, workspace_id, created_by)
+			VALUES (gen_random_uuid(), 'workspace', $1, $2, 'allow', $1, 'u1')`, s.ws, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	approvals := map[string]string{"pending": "tool:mcp:" + s.mcp + ":push", "denied": "openapi:" + s.api + ":list"}
+	for status, name := range approvals {
+		if _, err := d.ExecContext(ctx, `INSERT INTO tool_call_approvals (id, workspace_id, created_by, connector, tool, policy_name, arguments,
+			arguments_hash, status, reason, approvers, expires_at, created_at, updated_at)
+			VALUES (gen_random_uuid(), $1, 'u1', 'c', 't', $2, '{}', 'h', $3, 'r', '[]', now(), now(), now())`, s.ws, name, status); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(q string) map[string]bool {
+		t.Helper()
+		rows, err := d.QueryContext(ctx, q, s.ws)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rows.Close() }()
+		out := map[string]bool{}
+		for rows.Next() {
+			var v string
+			if err := rows.Scan(&v); err != nil {
+				t.Fatal(err)
+			}
+			out[v] = true
+		}
+		return out
+	}
+	policies := `SELECT target FROM policies WHERE workspace_id = $1`
+	held := `SELECT status || ' ' || policy_name FROM tool_call_approvals WHERE workspace_id = $1`
+
+	if err := Migrate(ctx, d, Core()); err != nil {
+		t.Fatal(err)
+	}
+	got := read(policies)
+	for _, want := range targets {
+		if !got[want] {
+			t.Errorf("no rule %q after the rename: %v", want, got)
+		}
+	}
+	if got := read(held); !got["pending tool:conn:"+s.mcp+":push"] || !got["denied openapi:"+s.api+":list"] {
+		t.Errorf("approvals %v", got)
+	}
+
+	set := Core()
+	store, err := database.NewStore(database.DialectPostgres, set.VersionTable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider("", d, set.Migrations, goose.WithStore(store), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, beforeConnections+1); err != nil {
+		t.Fatal(err)
+	}
+	got = read(policies)
+	for old := range targets {
+		if !got[old] {
+			t.Errorf("no rule %q after Down: %v", old, got)
+		}
+	}
+	if got := read(held); !got["pending tool:mcp:"+s.mcp+":push"] {
+		t.Errorf("approvals after Down %v", got)
+	}
+}

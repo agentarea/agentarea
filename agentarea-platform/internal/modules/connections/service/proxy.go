@@ -252,7 +252,7 @@ func (s *Service) JudgeProxyRequest(ctx context.Context, c authn.Caller, inst do
 	pdp := governanceapi.CompileToolRules(&policy)
 	for _, j := range judged {
 		tool := j.name
-		d := pdp.Decide(toolname.MCPToolTarget(instanceID, tool), governanceapi.ToolNames{
+		d := pdp.Decide(toolname.ToolTarget(instanceID, tool), governanceapi.ToolNames{
 			Restricting: []string{tool}, NameAllows: true, CallerReadOnly: readOnly, ToolReadOnly: j.readOnly,
 		})
 		if !d.Allowed() {

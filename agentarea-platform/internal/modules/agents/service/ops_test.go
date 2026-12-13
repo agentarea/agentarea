@@ -17,7 +17,7 @@ func TestLiftApprovalsMovesTicksToTargets(t *testing.T) {
 		{Type: domain.ToolCode, Name: "agentarea/web"},
 	}
 	targets, stripped := liftApprovals(tools)
-	if want := []string{"tool:mcp:srv:send", "tool:shell"}; !reflect.DeepEqual(targets, want) {
+	if want := []string{"tool:conn:srv:send", "tool:shell"}; !reflect.DeepEqual(targets, want) {
 		t.Errorf("targets %v, want %v", targets, want)
 	}
 	if stripped[0].Settings.RequiresUserConfirmation != nil {

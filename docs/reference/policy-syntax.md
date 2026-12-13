@@ -117,8 +117,10 @@ tools the tool is then denied.
 Connection names are not unique, and any workspace member can add a connection
 and choose its name, its server's tool names and its OpenAPI `operationId`s. An
 `allow` that matched those names would admit every connection that reused them.
-To allow a connection tool, name it as `tool:mcp:<instance id>:<tool>` or
-`tool:openapi:<connection id>:<tool>`; the connection's page shows the id.
+To allow a connection tool, name it as `tool:conn:<connection id>:<tool>`,
+for an MCP server and an API connection alike; the connection's page shows the
+id. Rules written as `tool:mcp:…` or `tool:openapi:…` were renamed to
+`tool:conn:…` when the server was upgraded.
 A delegate's tool name comes from an agent name, which any member chooses and
 which is not unique either, so a delegate is allowed as
 `tool:agent:<agent id>`, or a remote one as `tool:a2a:<agent address>`.

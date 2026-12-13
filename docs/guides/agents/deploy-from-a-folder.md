@@ -281,7 +281,7 @@ change the object; changing its `name` does — see
     # policies/telegram-approval.yaml
     name: telegram-approval
     subject: lead
-    target: "tool:mcp:telegram:*"
+    target: "tool:conn:telegram:*"
     effect: approval
     approvers: [alice@acme.com, user:3f2b7c1e-8a4d-4e5f-9b6a-1c2d3e4f5a6b]
     ```
@@ -291,7 +291,7 @@ change the object; changing its `name` does — see
     `approvers`, anyone who may act on the run approves. `approvers` on another
     effect is an error, and so is setting both `approvers` and
     `params.approvers`. The plan shows each agent's approvals in its row, such
-    as `approval tool:mcp:telegram:* by alice@acme.com`, with a workspace
+    as `approval tool:conn:telegram:* by alice@acme.com`, with a workspace
     policy's marked `(workspace)`.
 
     An agent's `limits` and `builtin_tools` install policies too, keyed

@@ -42,9 +42,9 @@ func (r *runTools) bind(name string, def runsapi.ToolDefinition, b runsapi.ToolB
 func bindingRef(b runsapi.ToolBinding) string {
 	switch {
 	case b.MCP != nil:
-		return toolname.MCPToolTarget(b.MCP.InstanceID, b.MCP.RawName)
+		return toolname.ToolTarget(b.MCP.InstanceID, b.MCP.RawName)
 	case b.OpenAPI != nil:
-		return toolname.OpenAPIToolTarget(b.OpenAPI.ConnectionID, b.OpenAPI.OperationID)
+		return toolname.ToolTarget(b.OpenAPI.ConnectionID, b.OpenAPI.OperationID)
 	case b.Code != nil:
 		return b.Code.Namespace + "." + b.Code.Method
 	}
@@ -407,12 +407,12 @@ func (s *Service) mcpTools(ctx context.Context, ws scope.Workspace, r *runTools,
 		}
 		name := toolname.QualifyMCPToolName(label, raw)
 		def := runsapi.ToolDefinition{Name: name, Description: description, Parameters: toolSchema(t)}
-		policy := []string{toolname.MCPToolTarget(inst.ID, raw)}
+		policy := []string{toolname.ToolTarget(inst.ID, raw)}
 		if c.Name != inst.ID {
-			policy = append(policy, toolname.MCPToolTarget(c.Name, raw))
+			policy = append(policy, toolname.ToolTarget(c.Name, raw))
 		}
 		b := runsapi.ToolBinding{Source: "mcp", PolicyNames: policy,
-			RestrictingNames: []string{toolname.MCPToolTarget(inst.Name, raw), raw},
+			RestrictingNames: []string{toolname.ToolTarget(inst.Name, raw), raw},
 			MCP: &runsapi.MCPBinding{InstanceID: inst.ID, InstanceName: inst.Name, AttachmentRef: c.Name, RawName: raw,
 				ServerName: inst.Name, OpensApp: opensApp(t, raw)}}
 		if inst.AuthConfigID != nil {
