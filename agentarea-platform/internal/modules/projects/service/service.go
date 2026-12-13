@@ -276,15 +276,20 @@ func (s *Service) Delete(ctx context.Context, ws scope.Workspace, id uuid.UUID) 
 	return nil
 }
 
-func (s *Service) childExists(ctx context.Context, c authn.Caller, k domain.LinkKind, project uuid.UUID, id string) (bool, error) {
+// childExists reports whether the caller may link child id into project; held
+// is a link the folder already holds that the caller could not make anew,
+// which Link leaves as it is.
+func (s *Service) childExists(ctx context.Context, c authn.Caller, k domain.LinkKind, project uuid.UUID, id string) (ok, held bool, err error) {
 	switch k {
 	case domain.LinkSkill:
-		return s.d.Agents.SkillExists(ctx, c.Workspace, id)
+		ok, err = s.d.Agents.SkillExists(ctx, c.Workspace, id)
+		return ok, false, err
 	case domain.LinkConnection, domain.LinkMCPInstance:
 		return s.usableConnection(ctx, c, project, id, k == domain.LinkMCPInstance)
 	case domain.LinkAgent:
 	}
-	return s.d.Agents.AgentExists(ctx, c.Workspace, id)
+	ok, err = s.d.Agents.AgentExists(ctx, c.Workspace, id)
+	return ok, false, err
 }
 
 // usableConnection reports whether the caller may link the connection id
@@ -292,30 +297,31 @@ func (s *Service) childExists(ctx context.Context, c authn.Caller, k domain.Link
 // the caller may use it, as attaching it to a client asks. A link makes the
 // connection reachable through the folder, so someone else's personal
 // connection is not found for the caller. The platform's connections are
-// everyone's. A link the folder already holds passes without the use check:
-// linking it again is a no-op that grants nothing, which is what a bundle
-// redeploy by another member does.
-func (s *Service) usableConnection(ctx context.Context, c authn.Caller, project uuid.UUID, id string, mcpOnly bool) (bool, error) {
+// everyone's. A link the folder already holds passes as held without the
+// use check: linking it again is a no-op that grants nothing, which is what
+// a bundle redeploy by another member does.
+func (s *Service) usableConnection(ctx context.Context, c authn.Caller, project uuid.UUID, id string, mcpOnly bool) (ok, held bool, err error) {
 	found, err := s.d.Connections.Connections(ctx, c.Workspace, []string{id})
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	ref, ok := found[id]
 	if !ok || (mcpOnly && ref.Kind != "mcp") {
-		return false, nil
+		return false, false, nil
 	}
 	if ref.Platform {
-		return true, nil
+		return true, false, nil
 	}
 	usable, err := s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanUseConnection, authz.TypeResource, id)
 	if err != nil || usable {
-		return usable, err
+		return usable, false, err
 	}
 	child, err := uuid.Parse(id)
 	if err != nil {
-		return false, nil
+		return false, false, nil
 	}
-	return s.linked(ctx, c, project, child)
+	held, err = s.linked(ctx, c, project, child)
+	return held, held, err
 }
 
 // connectionKind is the kind of the connection id ws sees, "" for none.
@@ -343,12 +349,17 @@ func (s *Service) Link(ctx context.Context, c authn.Caller, k domain.LinkKind, p
 	if err != nil {
 		return &domain.NotFoundError{Label: k.Label()}
 	}
-	ok, err := s.childExists(ctx, c, k, project, childID.String())
+	ok, held, err := s.childExists(ctx, c, k, project, childID.String())
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return &domain.NotFoundError{Label: k.Label()}
+	}
+	if held {
+		// Writing it again could bring back a link removed since the read,
+		// one the caller could not make.
+		return nil
 	}
 	return s.d.DB.Write(ctx, ws, func(ctx context.Context, sess db.Session) error {
 		return s.d.Store.Link(ctx, sess, k, project, childID)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/domain"
 )
@@ -74,9 +75,14 @@ func TestABundleRedeployKeepsAFolderLinkToSomeoneElsesConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.rel = map[string]map[string]bool{}
+	writes := &countedLinks{fakeStore: st}
+	svc.d.Store = writes
 	member := callerIn(ws, "b", false)
 	if err := b.UpdateProject(ctx, member, id, spec, spec); err != nil {
 		t.Fatalf("a redeploy by another member was refused: %v", err)
+	}
+	if writes.n != 0 {
+		t.Fatalf("the held link was written again %d times (it could bring back one removed since the read)", writes.n)
 	}
 	wider := catalogapi.BundleProjectSpec{Name: "Support", MCPInstanceIDs: []string{theirs, other}}
 	err = b.UpdateProject(ctx, member, id, wider, spec)
@@ -87,4 +93,15 @@ func TestABundleRedeployKeepsAFolderLinkToSomeoneElsesConnection(t *testing.T) {
 	if l := st.links[id]; !reflect.DeepEqual(l.Connections, []string{theirs}) {
 		t.Fatalf("links = %+v", l)
 	}
+}
+
+// countedLinks counts the links written.
+type countedLinks struct {
+	*fakeStore
+	n int
+}
+
+func (c *countedLinks) Link(ctx context.Context, sess db.Session, k domain.LinkKind, project, child uuid.UUID) error {
+	c.n++
+	return c.fakeStore.Link(ctx, sess, k, project, child)
 }
