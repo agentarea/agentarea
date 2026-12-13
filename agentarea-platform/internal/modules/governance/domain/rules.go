@@ -102,7 +102,7 @@ func AssertEnforceable(r Rule) error {
 		return &enforceError{err.Error()}
 	}
 	target := api.PyRepr(r.Target)
-	if kind == "tool" && (strings.HasPrefix(value, "mcp:") || strings.HasPrefix(value, "openapi:")) {
+	if kind == "tool" && kindScoped(value) {
 		// ADR-0071: a connection's tool has one name whatever its kind; the old ones match nothing.
 		return refuse("%s names a connection's tool by its kind; name it tool:conn:<connection id or name>:<tool>", target)
 	}
@@ -147,6 +147,18 @@ func AssertEnforceable(r Rule) error {
 		return errors.New("a policy rule with effect None reached the enforceability check")
 	}
 	return refuse("effect %s on %s is not enforceable", api.PyRepr(r.Effect), target)
+}
+
+// kindScoped is a tool rule value written for a connection kind's names:
+// mcp:… or openapi:…, or a glob right after the kind (mcp*, openapi?…), which
+// was written to reach those names.
+func kindScoped(value string) bool {
+	for _, k := range []string{"mcp", "openapi"} {
+		if rest, ok := strings.CutPrefix(value, k); ok && rest != "" && strings.ContainsRune(":*?[", rune(rest[0])) {
+			return true
+		}
+	}
+	return false
 }
 
 func assertInstallRule(r Rule, kind, value string) error {

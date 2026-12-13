@@ -40,6 +40,7 @@ func TestAssertEnforceable(t *testing.T) {
 		mkRule("*", "approval", param("approvers", []any{"user:alice"})),
 		mkRule("tool:send_email", "deny"),
 		mkRule("tool:conn:crm:create_*", "deny"),
+		mkRule("tool:mcpserver_status", "deny"),
 		mkRule("content", "safety", param("prompt_injection", true)),
 	}
 	for _, r := range ok {
@@ -56,8 +57,10 @@ func TestAssertEnforceable(t *testing.T) {
 		"caps apply to spend":           mkRule("tool:x", "cap"),
 		"approval is enforceable on":    mkRule("tool", "approval"),
 		"only enforceable on a content": mkRule("tool:x", "safety"),
-		"tool:conn:<connection id or name>:<tool>":         mkRule("tool:mcp:crm:create_*", "deny"),
-		"name it tool:conn:<connection id or name>:<tool>": mkRule("tool:openapi:pets:list", "approval", param("approvers", []any{"user:a"})),
+		"tool:conn:<connection id or name>:<tool>":              mkRule("tool:mcp:crm:create_*", "deny"),
+		"name it tool:conn:<connection id or name>:<tool>":      mkRule("tool:openapi:pets:list", "approval", param("approvers", []any{"user:a"})),
+		"'tool:mcp*' names a connection's tool by its kind":     mkRule("tool:mcp*", "deny"),
+		"'tool:openapi[a-z]*' names a connection's tool by its": mkRule("tool:openapi[a-z]*", "deny"),
 	}
 	for want, r := range bad {
 		err := AssertEnforceable(r)
