@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/openapispec"
@@ -104,32 +105,45 @@ func (s *Service) openAPIToolCost(ctx context.Context, ws scope.Workspace, conne
 	if spec == nil && conn.SpecContent != nil {
 		spec = conn.SpecContent
 	}
-	var declaration map[string]any
-	var payers any
-	if doc, ok := spec.(map[string]any); ok {
-		payers = doc[openAPIPayers]
-		configured := map[string]bool{}
-		for _, p := range conn.CustomQuery {
-			configured[p.Name] = true
-		}
-		ops, err := openapispec.ParseOperations(doc, configured)
-		if err != nil {
-			return nil, costError(invalid(err))
-		}
-		for _, op := range ops {
-			if op.Name == operation {
-				if declaration, err = declarationObject(op.Cost); err != nil {
-					return nil, err
-				}
-				break
-			}
-		}
+	configured := map[string]bool{}
+	for _, p := range conn.CustomQuery {
+		configured[p.Name] = true
+	}
+	payers, declaration, err := specCost(spec, operation, configured)
+	if err != nil {
+		return nil, err
 	}
 	connector, err := s.openAPIConnector(ctx, ws, conn)
 	if err != nil {
 		return nil, err
 	}
 	return toolCost(connector, conn.PlatformManaged(), payers, declaration, conn.Cost, catalog != nil)
+}
+
+// specCost reads the payers a spec allows and the cost it declares for one
+// operation. A stored spec is a wirejson.Object (the key order kept) and a
+// catalog one a map; anything else declares nothing.
+func specCost(spec any, operation string, configured map[string]bool) (any, map[string]any, error) {
+	var payers any
+	switch doc := spec.(type) {
+	case map[string]any:
+		payers = doc[openAPIPayers]
+	case wirejson.Object:
+		payers, _ = doc.Get(openAPIPayers)
+	default:
+		return nil, nil, nil
+	}
+	ops, err := openapispec.ParseOperations(spec, configured)
+	if err != nil {
+		return nil, nil, costError(invalid(err))
+	}
+	for _, op := range ops {
+		if op.Name == operation {
+			declaration, err := declarationObject(op.Cost)
+			return payers, declaration, err
+		}
+	}
+	return payers, nil, nil
 }
 
 // openAPIConnector is catalog_connector: the catalog id of the item the connection was made

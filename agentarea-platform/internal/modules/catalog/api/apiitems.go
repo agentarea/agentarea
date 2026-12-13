@@ -22,12 +22,17 @@ type APIItem struct {
 var (
 	ErrAPIItemNotFound = errors.New("Catalog connection not found")                   //nolint:staticcheck // Python's detail
 	ErrNotAPIItem      = errors.New("Catalog item is not a one-click API connection") //nolint:staticcheck // Python's detail
+	// ErrAPIItemRetired: an API item whose registry was switched off. A
+	// connection made from it keeps working, but nothing can be signed in to
+	// or made from it again.
+	ErrAPIItemRetired = errors.New("The catalog entry this connection was made from has been retired. Create the connection again from the catalog.") //nolint:staticcheck // a sentence shown to the person
 )
 
 // APIItems is what connections reads of one-click API catalog items.
 type APIItems interface {
 	// APIItem is load_catalog_api_item: ErrAPIItemNotFound when no item has
-	// the id, ErrNotAPIItem unless it is an openapi item of an active
-	// mcp_servers registry.
+	// the id, ErrAPIItemRetired when it is an openapi item of a switched-off
+	// mcp_servers registry, ErrNotAPIItem unless it is an openapi item of an
+	// active one.
 	APIItem(ctx context.Context, ws scope.Workspace, id string) (APIItem, error)
 }
