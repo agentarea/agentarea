@@ -260,8 +260,11 @@ func applyTargets(tools []domain.Tool, targets []string) []domain.Tool {
 				perms[j] = domain.ToolPermission{ToolName: p.ToolName, RequiresUserConfirmation: &ticked}
 			}
 			st.Allowed = &perms
+			if has[entryTarget(t)] {
+				st.RequiresUserConfirmation = ptr(true)
+			}
 		} else if t.Name != "" {
-			st.RequiresUserConfirmation = ptr(has["tool:"+t.Name[strings.LastIndex(t.Name, "/")+1:]])
+			st.RequiresUserConfirmation = ptr(has[entryTarget(t)])
 		}
 		t.Settings = &st
 		out[i] = t

@@ -78,4 +78,9 @@ func TestAConnectionToolRuleByServerNameStillMatches(t *testing.T) {
 	if action, _ := DecideToolPolicy(held, "crm__list_deals", NamesFor(cfg, "crm__list_deals")); action != ToolAllow {
 		t.Errorf("another tool was held: %v", action)
 	}
+	// An agent's tick on the connection entry itself is tool:conn:<id>:*.
+	entry := api.Policy{Approval: &api.ApprovalPolicy{EscalationRules: []string{"conn:i1:*"}}}
+	if action, _ := DecideToolPolicy(entry, "crm__create_deal", names); action != ToolRequireApproval {
+		t.Errorf("approval on the whole connection: %v", action)
+	}
 }
