@@ -9,6 +9,7 @@ import {
   isProtectedRoute,
   loginRedirectPath,
 } from "@/lib/auth-session";
+import { isAuthFlowPath, isDeclaredCrawler } from "@/lib/crawler-gate";
 import { createOryMiddleware } from "@/lib/ory/middleware";
 import { SETTINGS_RETURN_COOKIE, settingsEntryHop } from "@/lib/settings-entry";
 import {
@@ -81,6 +82,18 @@ const PASS_THROUGH_MARKER = "x-middleware-next";
 // This function can be marked `async` if using `await` inside
 // The middleware automatically reads ORY_SDK_URL from environment variables
 export const proxy = async (request: Request) => {
+  // A crawler on a sign-in path would start a Kratos flow per request; see
+  // crawler-gate.ts.
+  if (
+    isAuthFlowPath(new URL(request.url).pathname) &&
+    isDeclaredCrawler(request.headers.get("user-agent"))
+  ) {
+    return new Response(null, {
+      status: 403,
+      headers: { "X-Robots-Tag": "noindex, nofollow" },
+    });
+  }
+
   // Redirect /self-service requests from the current host to ORY_BROWSER_URL if necessary
   const currentHost = request.headers.get("host");
   const publicOryUrl = env.ORY_BROWSER_URL;
