@@ -202,7 +202,7 @@ type KV interface {
 // config minted for one connection (ownerKind mcp_instance or
 // openapi_connection), and an API connection's credential attached (status active).
 type OAuthStore interface {
-	InsertOwnedAuth(ctx context.Context, s db.Session, id uuid.UUID, createdBy string, n domain.AuthConfigNew, ownerKind string, owner uuid.UUID, now time.Time) (domain.AuthConfig, error)
+	InsertOwnedAuth(ctx context.Context, s db.Session, id uuid.UUID, createdBy string, n domain.AuthConfigNew, owner uuid.UUID, now time.Time) (domain.AuthConfig, error)
 	AttachConnectionAuth(ctx context.Context, s db.Session, connectionID, authConfigID uuid.UUID, now time.Time) (bool, error)
 }
 

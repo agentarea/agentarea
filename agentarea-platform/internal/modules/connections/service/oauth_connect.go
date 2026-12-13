@@ -966,7 +966,7 @@ func (s *Service) mintAuthConfig(ctx context.Context, c authn.Caller, name strin
 	var out domain.AuthConfig
 	err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
 		id := s.d.NewID()
-		a, err := s.d.OAuthStore.InsertOwnedAuth(ctx, sess, id, c.UserID, domain.AuthConfigNew{Name: name, AuthType: "oauth2", Config: cfg}, kind, owner, s.d.Now())
+		a, err := s.d.OAuthStore.InsertOwnedAuth(ctx, sess, id, c.UserID, domain.AuthConfigNew{Name: name, AuthType: "oauth2", Config: cfg}, owner, s.d.Now())
 		if err != nil {
 			return err
 		}

@@ -21,8 +21,9 @@ type AuthConfig struct {
 	AuthType      string
 	Config        map[string]any
 	SecretKey     *string
-	OpenAPIConnID *string
-	MCPInstanceID *string
+	// ConnectionID is the connection, of either kind, that minted the config
+	// and deletes it with itself; nil for a config a person made.
+	ConnectionID *string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 }

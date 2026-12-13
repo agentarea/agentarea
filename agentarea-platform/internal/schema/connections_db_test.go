@@ -370,3 +370,69 @@ func TestAgentToolsNameConnectionsByID(t *testing.T) {
 		t.Errorf("approval rule after Down %q", target)
 	}
 }
+
+// The schema holds a connection's kind: a detail row of another kind and a
+// connection with no detail row are refused, and an auth config a connection
+// minted names it in one column, which Down splits by kind again.
+func TestTheSchemaHoldsAConnectionsKind(t *testing.T) {
+	d := freshDB(t)
+	ctx := context.Background()
+	before := Core()
+	before.UpTo = beforeConnections
+	if err := Migrate(ctx, d, before); err != nil {
+		t.Fatal(err)
+	}
+	s := seedTwoKinds(ctx, t, d)
+	minted := uuid.NewString()
+	if _, err := d.ExecContext(ctx, `INSERT INTO mcp_auth_configs (id, workspace_id, created_by, auth_type, config, name, created_at, updated_at,
+		openapi_connection_id) VALUES ($1, $2, 'u1', 'oauth2', '{}', 'minted', now(), now(), $3)`, minted, s.ws, s.api); err != nil {
+		t.Fatal(err)
+	}
+	if err := Migrate(ctx, d, Core()); err != nil {
+		t.Fatal(err)
+	}
+	var owner string
+	if err := d.QueryRowContext(ctx, `SELECT connection_id::text FROM mcp_auth_configs WHERE id = $1`, minted).Scan(&owner); err != nil || owner != s.api {
+		t.Fatalf("minted config's owner %q %v", owner, err)
+	}
+
+	wrong := uuid.NewString()
+	if _, err := d.ExecContext(ctx, `WITH c AS (INSERT INTO connections (id, workspace_id, kind, name, created_by)
+		VALUES ($1, $2, 'mcp', 'x', 'u1') RETURNING id)
+		INSERT INTO openapi_connections (id, base_url) SELECT id, 'https://x' FROM c`, wrong, s.ws); err == nil {
+		t.Error("an MCP connection took an API connection's detail row")
+	}
+	if _, err := d.ExecContext(ctx, `INSERT INTO connections (id, workspace_id, kind, name, created_by) VALUES ($1, $2, 'openapi', 'y', 'u1')`,
+		uuid.NewString(), s.ws); err == nil {
+		t.Error("a connection with no detail row was committed")
+	}
+
+	set := Core()
+	store, err := database.NewStore(database.DialectPostgres, set.VersionTable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider("", d, set.Migrations, goose.WithStore(store), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, beforeConnections+3); err != nil {
+		t.Fatal(err)
+	}
+	var api sql.NullString
+	if err := d.QueryRowContext(ctx, `SELECT openapi_connection_id::text FROM mcp_auth_configs WHERE id = $1 AND mcp_instance_id IS NULL`, minted).
+		Scan(&api); err != nil || api.String != s.api {
+		t.Errorf("owner after Down %v %v", api, err)
+	}
+
+	if err := Migrate(ctx, d, Core()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.ExecContext(ctx, `DELETE FROM connections WHERE id = $1`, s.api); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := d.QueryRowContext(ctx, `SELECT count(*) FROM mcp_auth_configs WHERE id = $1`, minted).Scan(&left); err != nil || left != 0 {
+		t.Errorf("deleting the connection left its minted config (%d, %v)", left, err)
+	}
+}

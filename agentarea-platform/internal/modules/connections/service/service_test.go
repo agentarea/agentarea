@@ -40,7 +40,7 @@ func (m *memAuth) Get(_ context.Context, _ db.Session, id uuid.UUID) (domain.Aut
 func (m *memAuth) OwnedByConnection(_ context.Context, _ db.Session, conn uuid.UUID) ([]domain.AuthConfig, error) {
 	var out []domain.AuthConfig
 	for _, a := range m.rows {
-		if a.OpenAPIConnID != nil && *a.OpenAPIConnID == conn.String() {
+		if a.ConnectionID != nil && *a.ConnectionID == conn.String() {
 			out = append(out, a)
 		}
 	}
@@ -350,7 +350,7 @@ func TestDeleteConnectionOwnedRemovesSecrets(t *testing.T) {
 		URLVariables: []string{"tenant"}}
 	authID := uuid.New()
 	key := "mcp_auth_cred:" + authID.String()
-	f.auth.rows[authID] = domain.AuthConfig{ID: authID.String(), SecretKey: &key, OpenAPIConnID: strPtr(connID.String())}
+	f.auth.rows[authID] = domain.AuthConfig{ID: authID.String(), SecretKey: &key, ConnectionID: strPtr(connID.String())}
 	f.secrets.values["openapi:"+connID.String()+":header:X-Key"] = "v"
 	f.secrets.values["openapi:"+connID.String()+":url_var:tenant"] = "t"
 	f.secrets.values[key] = "{}"

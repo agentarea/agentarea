@@ -22,11 +22,11 @@ func TestOAuthConnectWrites(t *testing.T) {
 	now := time.Now()
 	id := uuid.New()
 	a, err := o.InsertOwnedAuth(ctx, s, id, "u1", domain.AuthConfigNew{Name: "openapi-oauth-x", AuthType: "oauth2",
-		Config: map[string]any{"token_url": "https://t"}}, "openapi_connection", conn, now)
+		Config: map[string]any{"token_url": "https://t"}}, conn, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.OpenAPIConnID == nil || *a.OpenAPIConnID != conn.String() || a.MCPInstanceID != nil {
+	if a.ConnectionID == nil || *a.ConnectionID != conn.String() {
 		t.Fatalf("owned auth = %+v", a)
 	}
 	if ok, err := o.AttachConnectionAuth(ctx, other, conn, id, now); err != nil || ok {

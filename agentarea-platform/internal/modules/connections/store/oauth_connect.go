@@ -13,20 +13,14 @@ import (
 // OAuthConnect is the OAuth connect flow's writes.
 type OAuthConnect struct{}
 
-// InsertOwnedAuth writes an auth config minted for one connection, deleted
-// with it: ownerKind is mcp_instance or openapi_connection.
-func (OAuthConnect) InsertOwnedAuth(ctx context.Context, s db.Session, id uuid.UUID, createdBy string, n domain.AuthConfigNew, ownerKind string, owner uuid.UUID, now time.Time) (domain.AuthConfig, error) {
-	p := InsertAuthConfigParams{
+// InsertOwnedAuth writes an auth config minted for one connection, of either
+// kind, deleted with it.
+func (OAuthConnect) InsertOwnedAuth(ctx context.Context, s db.Session, id uuid.UUID, createdBy string, n domain.AuthConfigNew, owner uuid.UUID, now time.Time) (domain.AuthConfig, error) {
+	r, err := New(s.Q()).InsertAuthConfig(ctx, InsertAuthConfigParams{
 		ID: id, WorkspaceID: s.Workspace().ID(), CreatedBy: createdBy, AuthType: n.AuthType,
 		Config: jsonObject(n.Config), Name: n.Name, Description: text(n.Description), Now: naive(now),
-	}
-	o := uuid.NullUUID{UUID: owner, Valid: true}
-	if ownerKind == "mcp_instance" {
-		p.McpInstanceID = o
-	} else {
-		p.OpenapiConnectionID = o
-	}
-	r, err := New(s.Q()).InsertAuthConfig(ctx, p)
+		ConnectionID: uuid.NullUUID{UUID: owner, Valid: true},
+	})
 	if err != nil {
 		return domain.AuthConfig{}, err
 	}

@@ -126,16 +126,11 @@ func (a *oaAuth) Update(_ context.Context, _ db.Session, id uuid.UUID, _, _ *str
 	return nil
 }
 
-func (a *oaAuth) InsertOwnedAuth(_ context.Context, _ db.Session, id uuid.UUID, by string, n domain.AuthConfigNew, kind string, owner uuid.UUID, _ time.Time) (domain.AuthConfig, error) {
+func (a *oaAuth) InsertOwnedAuth(_ context.Context, _ db.Session, id uuid.UUID, by string, n domain.AuthConfigNew, owner uuid.UUID, _ time.Time) (domain.AuthConfig, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	o := owner.String()
-	r := domain.AuthConfig{ID: id.String(), CreatedBy: by, Name: n.Name, AuthType: n.AuthType, Config: n.Config}
-	if kind == kindMCPInstance {
-		r.MCPInstanceID = &o
-	} else {
-		r.OpenAPIConnID = &o
-	}
+	r := domain.AuthConfig{ID: id.String(), CreatedBy: by, Name: n.Name, AuthType: n.AuthType, Config: n.Config, ConnectionID: &o}
 	a.rows[id] = r
 	return r, nil
 }
@@ -527,7 +522,7 @@ func TestPreflightAndAuthorizeDynamic(t *testing.T) {
 	for _, a := range f.auth.rows {
 		minted = a
 	}
-	if minted.MCPInstanceID == nil || *minted.MCPInstanceID != id.String() || minted.Config["credential_mode"] != "dynamic" || minted.Name != "mcp-oauth-"+id.String()[:8] {
+	if minted.ConnectionID == nil || *minted.ConnectionID != id.String() || minted.Config["credential_mode"] != "dynamic" || minted.Name != "mcp-oauth-"+id.String()[:8] {
 		t.Fatalf("minted = %+v", minted)
 	}
 }
@@ -689,7 +684,7 @@ func TestAuthorizeCatalogItemCreatesAPendingConnection(t *testing.T) {
 	}
 	var minted *domain.AuthConfig
 	for _, a := range f.auth.rows {
-		if a.OpenAPIConnID != nil && *a.OpenAPIConnID == connID.String() {
+		if a.ConnectionID != nil && *a.ConnectionID == connID.String() {
 			minted = &a
 		}
 	}
