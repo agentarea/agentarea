@@ -44,6 +44,7 @@ type Providers struct {
 	Messages        streamsapi.PlatformMessages
 	OpenAPI         connectionsapi.PlatformOpenAPI
 	MCPServers      connectionsapi.PlatformMCPServers
+	Connections     connectionsapi.PlatformConnectionTools
 	ConnectorTools  connectionsapi.PlatformConnectorTools
 	LLMProviders    modelsapi.PlatformProviders
 	Models          modelsapi.PlatformModels
@@ -109,6 +110,8 @@ func (p Providers) specs(apiURL string) []toolsetSpec {
 			p.Inbox != nil, func() map[string]toolDef { return inboxTools(p.Inbox) }},
 		{"messages", "Messages", "Write first to a workspace member through a messenger stream (Telegram).", "operate", false,
 			p.Messages != nil && p.Members != nil, func() map[string]toolDef { return messageTools(p.Messages, p.Members) }},
+		{"connections", "Connections", "Manage connections, MCP servers and API connections alike: list, create, change and delete them.", "build", false,
+			p.Connections != nil, func() map[string]toolDef { return connectionTools(p.Connections) }},
 		{"openapi_connections", "OpenAPI Connections", "Manage OpenAPI connections that expose external APIs as tools.", "build", false,
 			p.OpenAPI != nil, func() map[string]toolDef { return openAPITools(p.OpenAPI) }},
 		{"mcp_servers", "MCP Server Management", "Start, stop, and manage MCP server instances.", "build", false,

@@ -37,6 +37,10 @@ type Clients interface {
 	RemoveMCPInstance(ctx context.Context, c authn.Caller, clientID, instanceID string) error
 	AddOpenAPIConnection(ctx context.Context, c authn.Caller, clientID, connectionID string, namespacePrefix *string, allowedTools []string) error
 	RemoveOpenAPIConnection(ctx context.Context, c authn.Caller, clientID, connectionID string) error
+	// AddConnection attaches a connection of either kind (ADR-0071), as
+	// AddMCPInstance and AddOpenAPIConnection do; RemoveConnection detaches it.
+	AddConnection(ctx context.Context, c authn.Caller, clientID, connectionID string, namespacePrefix *string, allowedTools []string) error
+	RemoveConnection(ctx context.Context, c authn.Caller, clientID, connectionID string) error
 	// AddPlatformToolset attaches a toolset by name or namespace and returns its namespace.
 	AddPlatformToolset(ctx context.Context, c authn.Caller, clientID, toolset string, disabledMethods []string) (string, error)
 	RemovePlatformToolset(ctx context.Context, c authn.Caller, clientID, toolset string) error

@@ -64,8 +64,9 @@ func newSettleFixture(t *testing.T) *settleFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &settleFixture{ws: ws, insts: rtInstances{rows: map[string]domain.Instance{}},
-		conns: &writesStore{rows: map[uuid.UUID]domain.Connection{}},
+	apis := map[uuid.UUID]domain.Connection{}
+	f := &settleFixture{ws: ws, insts: rtInstances{rows: map[string]domain.Instance{}, apis: apis},
+		conns: &writesStore{rows: apis},
 		specs: &settleSpecs{memSpecs: memSpecs{specs: map[string]catalogapi.MCPSpec{}}, catalog: map[string]map[string]any{}},
 		items: settleItems{}, secrets: &memSecrets{values: map[string]string{}},
 		auth: &memAuth{rows: map[uuid.UUID]domain.AuthConfig{}}, out: &settleOut{}}

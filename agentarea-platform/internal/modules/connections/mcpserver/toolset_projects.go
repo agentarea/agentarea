@@ -159,5 +159,7 @@ func projectTools(p projectsapi.PlatformProjects) map[string]toolDef {
 		"remove_agent":        projectLink(p, "Detach agent from project", projectsapi.LinkAgent, "agent_id", false),
 		"add_mcp_instance":    projectLink(p, "Attach MCP instance to project", projectsapi.LinkMCPInstance, "mcp_instance_id", true),
 		"remove_mcp_instance": projectLink(p, "Detach MCP instance from project", projectsapi.LinkMCPInstance, "mcp_instance_id", false),
+		"add_connection":      projectLink(p, "Attach connection to project", projectsapi.LinkConnection, "connection_id", true),
+		"remove_connection":   projectLink(p, "Detach connection from project", projectsapi.LinkConnection, "connection_id", false),
 	}
 }

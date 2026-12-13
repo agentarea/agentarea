@@ -23,6 +23,8 @@ type rtInstances struct {
 	InstanceStore
 	rows  map[string]domain.Instance
 	conns *memConns
+	// apis are API connections' rows, for a fixture that keeps them in a writesStore.
+	apis map[uuid.UUID]domain.Connection
 }
 
 func (m rtInstances) Kinds(_ context.Context, _ db.Session, ids []uuid.UUID) (map[uuid.UUID]string, error) {
@@ -30,8 +32,12 @@ func (m rtInstances) Kinds(_ context.Context, _ db.Session, ids []uuid.UUID) (ma
 	for _, id := range ids {
 		if _, ok := m.rows[id.String()]; ok {
 			out[id] = "mcp"
-		} else if _, ok := m.conns.rows[id]; ok {
+		} else if _, ok := m.apis[id]; ok {
 			out[id] = "openapi"
+		} else if m.conns != nil {
+			if _, ok := m.conns.rows[id]; ok {
+				out[id] = "openapi"
+			}
 		}
 	}
 	return out, nil

@@ -1,10 +1,14 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"slices"
 
+	"github.com/google/uuid"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
@@ -136,14 +140,10 @@ type kindBody struct {
 	merged wirejson.Object
 }
 
-// readKindBody reads a /connections write: kind is the connection's (on a
-// create it is the body's "kind"), common the top-level fields every kind
-// has; any other top-level field, or the other kind's object, is refused.
-func readKindBody(r *http.Request, kind string, common ...string) (kindBody, error) {
-	v, err := readBody(r)
-	if err != nil {
-		return kindBody{}, err
-	}
+// kindBodyOf reads a decoded /connections write: kind is the connection's
+// (on a create it is the body's "kind"), common the top-level fields every
+// kind has; any other top-level field, or the other kind's object, is refused.
+func kindBodyOf(v any, kind string, common ...string) (kindBody, error) {
 	var fes []httpx.FieldError
 	o, ok := model(v, &fes)
 	if !ok {
@@ -200,10 +200,23 @@ func createItem(w http.ResponseWriter, r *http.Request, svc *service.Service) er
 	if err != nil {
 		return err
 	}
-	common := []string{"name", "description"}
-	b, err := readKindBody(r, "", common...)
+	v, err := readBody(r)
 	if err != nil {
 		return err
+	}
+	it, err := createFrom(r.Context(), svc, c, v)
+	if err != nil {
+		return err
+	}
+	return response{status: http.StatusCreated, body: itemJSON(it)}.visit(w)
+}
+
+// createFrom makes the connection a /connections create body v describes.
+func createFrom(ctx context.Context, svc *service.Service, c authn.Caller, v any) (service.Item, error) {
+	common := []string{"name", "description"}
+	b, err := kindBodyOf(v, "", common...)
+	if err != nil {
+		return service.Item{}, err
 	}
 	var fes []httpx.FieldError
 	var in input
@@ -214,13 +227,9 @@ func createItem(w http.ResponseWriter, r *http.Request, svc *service.Service) er
 		oa, _ = connectionCreateBody(b.merged, &fes)
 	}
 	if err := httpx.Validation(b.located(fes, common...)...); err != nil {
-		return err
+		return service.Item{}, err
 	}
-	it, err := svc.CreateItem(r.Context(), c, b.kind, in.instance.create, oa)
-	if err != nil {
-		return err
-	}
-	return response{status: http.StatusCreated, body: itemJSON(it)}.visit(w)
+	return svc.CreateItem(ctx, c, b.kind, in.instance.create, oa)
 }
 
 func updateItem(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
@@ -228,18 +237,30 @@ func updateItem(w http.ResponseWriter, r *http.Request, svc *service.Service) er
 	if err != nil {
 		return err
 	}
-	id := pathID(r, "connection_id")
-	kind, err := svc.ConnectionKind(r.Context(), c, id)
+	v, err := readBody(r)
 	if err != nil {
 		return err
+	}
+	it, err := updateFrom(r.Context(), svc, c, pathID(r, "connection_id"), v)
+	if err != nil {
+		return err
+	}
+	return response{status: http.StatusOK, body: itemJSON(it)}.visit(w)
+}
+
+// updateFrom changes the connection id as a /connections patch body v says.
+func updateFrom(ctx context.Context, svc *service.Service, c authn.Caller, id uuid.UUID, v any) (service.Item, error) {
+	kind, err := svc.ConnectionKind(ctx, c, id)
+	if err != nil {
+		return service.Item{}, err
 	}
 	common := []string{"name", "description", "cost"}
-	b, err := readKindBody(r, kind, common...)
+	b, err := kindBodyOf(v, kind, common...)
 	if err != nil {
-		return err
+		return service.Item{}, err
 	}
 	if len(b.merged) == 0 {
-		return httpx.BadRequest("No fields to update")
+		return service.Item{}, httpx.BadRequest("No fields to update")
 	}
 	var fes []httpx.FieldError
 	var in input
@@ -250,11 +271,7 @@ func updateItem(w http.ResponseWriter, r *http.Request, svc *service.Service) er
 		oa, _ = connectionPatchBody(b.merged, &fes)
 	}
 	if err := httpx.Validation(b.located(fes, common...)...); err != nil {
-		return err
+		return service.Item{}, err
 	}
-	it, err := svc.UpdateItem(r.Context(), c, id, in.instance.patch, oa)
-	if err != nil {
-		return err
-	}
-	return response{status: http.StatusOK, body: itemJSON(it)}.visit(w)
+	return svc.UpdateItem(ctx, c, id, in.instance.patch, oa)
 }

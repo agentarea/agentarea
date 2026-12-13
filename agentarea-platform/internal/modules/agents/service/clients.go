@@ -473,6 +473,26 @@ func (x *Clients) AddOpenAPIConnection(ctx context.Context, c authn.Caller, clie
 	})
 }
 
+// AddConnection is add_connection: attach a connection of either kind
+// (ADR-0071), or replace how an attached one is served. Its kind is read
+// from the connection; one the workspace does not see is refused as an MCP
+// server would be.
+func (x *Clients) AddConnection(ctx context.Context, c authn.Caller, client uuid.UUID, conn string, prefix *string, allowed *[]string) error {
+	if x.p.Connections == nil {
+		return &UnwiredError{Feature: "attaching a connection to a client"}
+	}
+	if _, err := uuid.Parse(conn); err == nil {
+		kinds, err := x.p.Connections.Kinds(ctx, c.Workspace, []string{conn})
+		if err != nil {
+			return err
+		}
+		if kinds[conn] == "openapi" {
+			return x.AddOpenAPIConnection(ctx, c, client, conn, prefix, allowed)
+		}
+	}
+	return x.AddMCPInstance(ctx, c, client, conn, prefix, allowed)
+}
+
 // RemoveOpenAPIConnection is remove_openapi_connection.
 func (x *Clients) RemoveOpenAPIConnection(ctx context.Context, c authn.Caller, client, conn uuid.UUID) error {
 	return x.s.write(ctx, c.Workspace, func(sess db.Session) error {
