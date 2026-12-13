@@ -1,7 +1,6 @@
 package service
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
@@ -58,10 +57,11 @@ func TestMissingConnectionToolRoundTrip(t *testing.T) {
 	if string(before) != string(after) {
 		t.Errorf("stored %s, then %s", before, after)
 	}
-	// A request that named the kind renders as that kind while nothing else tells it.
+	// The kind a request named it by does not change that: a write's answer
+	// and a later read render it alike.
 	tool.Kind = "openapi"
-	if resp, _ := wirejson.Marshal(ToolWire(tool, nil), wirejson.Compact); !strings.Contains(string(resp), `"type":"openapi"`) {
-		t.Errorf("named kind %s", resp)
+	if again, _ := wirejson.Marshal(ToolWire(tool, nil), wirejson.Compact); string(again) != string(resp) {
+		t.Errorf("named kind %s, read %s", again, resp)
 	}
 }
 

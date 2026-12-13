@@ -144,9 +144,17 @@ func (x CatalogAgents) PresetsJSON(ctx context.Context, c authn.Caller) (any, er
 			skills = append(skills, wirejson.Object{{Key: "id", Value: found.ID}, {Key: "name", Value: found.Name},
 				{Key: "description", Value: strOrNil(found.Description)}})
 		}
+		// A preset is not installed, so its entries name connections as its
+		// spec does, each with the kind the spec gave it.
+		specKinds := map[string]string{}
+		for _, t := range tools {
+			if t.Kind != "" {
+				specKinds[t.Name] = t.Kind
+			}
+		}
 		toolsJSON := make([]any, len(tools))
 		for i, t := range tools {
-			toolsJSON[i] = ToolWire(t, nil)
+			toolsJSON[i] = ToolWire(t, specKinds)
 		}
 		instruction := ""
 		if s := sp.str("instruction"); s != nil {

@@ -73,18 +73,15 @@ func WireKind(v any) string {
 }
 
 // ToolWire is ToolResponse in the API's two connection types: a connection
-// entry is rendered as kinds says its connection is, or as the request named
-// it (t.Kind). One whose kind nothing tells (a connection since deleted, or a
-// name never bound) is a connection entry marked missing, never an MCP server.
+// entry is rendered as kinds says its connection is. One kinds does not name
+// (a connection since deleted, or a name never bound) is a connection entry
+// marked missing, never an MCP server, whatever kind a request named it by:
+// the answer to a write and a later read render it alike.
 func ToolWire(t domain.Tool, kinds map[string]string) wirejson.Object {
 	if t.Type != domain.ToolConnection {
 		return ToolResponse(t)
 	}
-	kind := kinds[t.Name]
-	if kind == "" {
-		kind = t.Kind
-	}
-	switch kind {
+	switch kinds[t.Name] {
 	case wireMCP:
 		return mcpWire(t)
 	case wireOpenAPI:

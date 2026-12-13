@@ -133,14 +133,16 @@ func TestPresetsResolveSkillKeys(t *testing.T) {
 	skill := catalogapi.CatalogItem{ID: uuid.NewString(), Name: "web-search", Description: &desc}
 	items := &agentFakeItems{skills: map[string]catalogapi.CatalogItem{"web-search": skill},
 		presets: []catalogapi.CatalogItem{agentItem("Researcher",
-			`{"instruction":"Find things","tools":[{"type":"code","name":"agentarea/files"}],"skills":["web-search","gone"],"triggers":[{"name":"t"}]}`)}}
+			`{"instruction":"Find things","tools":[{"type":"code","name":"agentarea/files"},{"type":"openapi","name":"petstore"},{"type":"mcp","name":"github"}],"skills":["web-search","gone"],"triggers":[{"name":"t"}]}`)}}
 	body, err := CatalogAgents{S: s, Items: items}.PresetsJSON(context.Background(), c)
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(body)
 	for _, want := range []string{`"instruction":"Find things"`, `"preferred_models":[]`, `"name":"agentarea/files"`,
-		`"skills":[{"id":"` + skill.ID + `","name":"web-search","description":"Searches"}]`, `"unavailable_skills":["gone"]`, `"triggers":[{"name":"t"}]`} {
+		`"skills":[{"id":"` + skill.ID + `","name":"web-search","description":"Searches"}]`, `"unavailable_skills":["gone"]`, `"triggers":[{"name":"t"}]`,
+		// A preset's connections render as the kinds its spec gives them.
+		`{"name":"petstore","type":"openapi"`, `{"name":"github","type":"mcp"`} {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("%s lacks %s", raw, want)
 		}
