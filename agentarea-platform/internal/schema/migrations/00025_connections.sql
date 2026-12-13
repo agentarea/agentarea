@@ -55,6 +55,8 @@ FROM public.openapi_connections;
 
 CREATE INDEX ix_connections_workspace_id ON public.connections (workspace_id);
 CREATE INDEX ix_connections_workspace_created_by ON public.connections (workspace_id, created_by);
+-- In place of ix_mcp_server_instances_created_by, dropped with its column.
+CREATE INDEX ix_connections_created_by ON public.connections (created_by);
 CREATE INDEX ix_connections_auth_config_id ON public.connections (auth_config_id);
 CREATE INDEX ix_connections_managed_by ON public.connections (managed_by) WHERE managed_by IS NOT NULL;
 
@@ -306,6 +308,16 @@ DROP FUNCTION pg_temp.conn_names(text);
 DROP FUNCTION pg_temp.snapshot_policies(json, text);
 
 -- +goose Down
+-- Down does not give back everything Up took:
+-- - An API connection linked into a folder loses that link: a folder held
+--   only MCP servers before.
+-- - A policy target or approval that names its connection by name, not id,
+--   becomes an MCP server's (tool:mcp:<name>:...), whatever its kind.
+-- - Only pending and approved approvals, and only snapshots of tasks still
+--   going, take their kind names back; the rest keep conn: names.
+-- - An agent's entry whose connection is gone becomes an MCP entry. An MCP
+--   entry that named its server by name now names it by id, and so does
+--   that entry's own approval rule.
 SET LOCAL lock_timeout = '5s';
 
 ALTER TABLE public.mcp_auth_configs
