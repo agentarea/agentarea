@@ -13,7 +13,7 @@ import (
 )
 
 const connectionRefs = `-- name: ConnectionRefs :many
-SELECT id, name, kind FROM connections
+SELECT id, name, kind, managed_by FROM connections
 WHERE id = ANY($1::uuid[]) AND (workspace_id = $2 OR managed_by = 'platform')
 `
 
@@ -23,9 +23,10 @@ type ConnectionRefsParams struct {
 }
 
 type ConnectionRefsRow struct {
-	ID   uuid.UUID
-	Name string
-	Kind string
+	ID        uuid.UUID
+	Name      string
+	Kind      string
+	ManagedBy pgtype.Text
 }
 
 func (q *Queries) ConnectionRefs(ctx context.Context, arg ConnectionRefsParams) ([]ConnectionRefsRow, error) {
@@ -37,7 +38,12 @@ func (q *Queries) ConnectionRefs(ctx context.Context, arg ConnectionRefsParams) 
 	var items []ConnectionRefsRow
 	for rows.Next() {
 		var i ConnectionRefsRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Kind); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Kind,
+			&i.ManagedBy,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

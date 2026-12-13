@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 )
 
 //go:generate sqlc generate
@@ -72,8 +73,11 @@ func (Lookup) OpenAPIConnectionNames(ctx context.Context, s db.Session, ids []uu
 	return out, nil
 }
 
-// ConnectionRef is a connection's name and kind.
-type ConnectionRef struct{ Name, Kind string }
+// ConnectionRef is a connection's name and kind; Platform when the platform manages it.
+type ConnectionRef struct {
+	Name, Kind string
+	Platform   bool
+}
 
 // ConnectionRefs maps each id the session sees, of either kind, to its name and kind.
 func (Lookup) ConnectionRefs(ctx context.Context, s db.Session, ids []uuid.UUID) (map[uuid.UUID]ConnectionRef, error) {
@@ -83,7 +87,7 @@ func (Lookup) ConnectionRefs(ctx context.Context, s db.Session, ids []uuid.UUID)
 	}
 	out := make(map[uuid.UUID]ConnectionRef, len(rows))
 	for _, r := range rows {
-		out[r.ID] = ConnectionRef{Name: r.Name, Kind: r.Kind}
+		out[r.ID] = ConnectionRef{Name: r.Name, Kind: r.Kind, Platform: r.ManagedBy.Valid && r.ManagedBy.String == domain.ManagedByPlatform}
 	}
 	return out, nil
 }

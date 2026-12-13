@@ -27,7 +27,7 @@ func TestBundleProjectsLinkAndUnlinkWhatTheDeployManages(t *testing.T) {
 	if name, ok, err := b.ProjectName(ctx, c, id); !ok || err != nil || name != "Support" {
 		t.Fatalf("name = %q %v %v", name, ok, err)
 	}
-	if err := svc.Link(ctx, ws, domain.LinkAgent, uuid.MustParse(id), mine); err != nil {
+	if err := svc.Link(ctx, callerIn(ws, "u", false), domain.LinkAgent, uuid.MustParse(id), mine); err != nil {
 		t.Fatal(err)
 	}
 	managed := catalogapi.BundleProjectSpec{Name: "Support", AgentIDs: []string{a1, a2}, SkillIDs: []string{skill}}

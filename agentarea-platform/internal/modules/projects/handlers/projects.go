@@ -312,11 +312,11 @@ func (s *Server) DeleteProjectV1ProjectsProjectIdDelete(ctx context.Context, rq 
 }
 
 func (s *Server) link(ctx context.Context, k domain.LinkKind, project uuid.UUID) (response, error) {
-	ws, err := workspace(ctx)
+	c, err := caller(ctx)
 	if err != nil {
 		return response{}, err
 	}
-	if err := s.svc.Link(ctx, ws, k, project, inputFrom(ctx).association); err != nil {
+	if err := s.svc.Link(ctx, c, k, project, inputFrom(ctx).association); err != nil {
 		return response{}, err
 	}
 	return noContent(), nil

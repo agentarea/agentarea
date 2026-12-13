@@ -209,7 +209,7 @@ func (t PlatformTools) Link(ctx context.Context, c authn.Caller, kind, projectID
 	if _, err := toolUUID(childID); err != nil {
 		return err
 	}
-	return toolError(t.Svc.Link(ctx, c.Workspace, k, project, childID))
+	return toolError(t.Svc.Link(ctx, c, k, project, childID))
 }
 
 func (t PlatformTools) Unlink(ctx context.Context, c authn.Caller, kind, projectID, childID string) error {

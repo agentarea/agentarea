@@ -109,7 +109,9 @@ func connectionJSON(v service.ConnectionView) wirejson.Object {
 	}
 	tools := make([]any, 0, len(c.AvailableTools))
 	for _, t := range c.AvailableTools {
-		var schema any
+		// The spec's inputSchema is an object: a stored tool without one
+		// takes no arguments, as connectionOperations reads it.
+		var schema any = wirejson.Object{{Key: "type", Value: "object"}, {Key: "properties", Value: wirejson.Object{}}}
 		if t.InputSchema != nil {
 			schema = t.InputSchema
 		}

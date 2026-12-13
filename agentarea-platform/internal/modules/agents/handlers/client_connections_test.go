@@ -176,3 +176,18 @@ func TestClientConnectionsTakeEitherKind(t *testing.T) {
 		t.Errorf("detach from an unknown client %d %s", code, body)
 	}
 }
+
+// A caller without edit on the client is refused before anything is read.
+func TestClientConnectionsNeedEditOnTheClient(t *testing.T) {
+	client, conn := uuid.NewString(), uuid.NewString()
+	h := clientServer(t, map[string]bool{conn: true}, authn.KindSession)
+	for _, req := range []struct{ method, path, body string }{
+		{http.MethodPost, "/clients/" + client + "/connections", `{"id":"` + conn + `"}`},
+		{http.MethodDelete, "/clients/" + client + "/connections/" + conn, ""},
+	} {
+		code, body := clientDo(t, h, req.method, req.path, req.body)
+		if code != http.StatusForbidden || !strings.Contains(body, "Permission denied") {
+			t.Errorf("%s %s: %d %s", req.method, req.path, code, body)
+		}
+	}
+}

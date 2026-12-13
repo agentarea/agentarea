@@ -375,13 +375,13 @@ func TestLinkChecksProjectThenChildAndListsOnlyVisibleChildren(t *testing.T) {
 	svc, st, ws, _ := setup(t, map[string]string{agent: "Helper", skill: "Search"})
 	p, _ := svc.Create(ctx, ws, "u", domain.New{Name: "P"})
 	id := uuid.MustParse(p.ID)
-	notFound(t, svc.Link(ctx, ws, domain.LinkAgent, uuid.New(), agent), "Project")
-	notFound(t, svc.Link(ctx, ws, domain.LinkAgent, id, uuid.NewString()), "Agent")
-	notFound(t, svc.Link(ctx, ws, domain.LinkConnection, id, "junk"), "Connection")
-	if err := svc.Link(ctx, ws, domain.LinkAgent, id, agent); err != nil {
+	notFound(t, svc.Link(ctx, callerIn(ws, "u", false), domain.LinkAgent, uuid.New(), agent), "Project")
+	notFound(t, svc.Link(ctx, callerIn(ws, "u", false), domain.LinkAgent, id, uuid.NewString()), "Agent")
+	notFound(t, svc.Link(ctx, callerIn(ws, "u", false), domain.LinkConnection, id, "junk"), "Connection")
+	if err := svc.Link(ctx, callerIn(ws, "u", false), domain.LinkAgent, id, agent); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.Link(ctx, ws, domain.LinkSkill, id, skill); err != nil {
+	if err := svc.Link(ctx, callerIn(ws, "u", false), domain.LinkSkill, id, skill); err != nil {
 		t.Fatal(err)
 	}
 	st.links[p.ID].Agents = append(st.links[p.ID].Agents, uuid.NewString())

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
@@ -275,19 +276,35 @@ func (s *Service) Delete(ctx context.Context, ws scope.Workspace, id uuid.UUID) 
 	return nil
 }
 
-func (s *Service) childExists(ctx context.Context, ws scope.Workspace, k domain.LinkKind, id string) (bool, error) {
+func (s *Service) childExists(ctx context.Context, c authn.Caller, k domain.LinkKind, id string) (bool, error) {
 	switch k {
 	case domain.LinkSkill:
-		return s.d.Agents.SkillExists(ctx, ws, id)
-	case domain.LinkConnection:
-		kind, err := s.connectionKind(ctx, ws, id)
-		return kind != "", err
-	case domain.LinkMCPInstance:
-		kind, err := s.connectionKind(ctx, ws, id)
-		return kind == "mcp", err
+		return s.d.Agents.SkillExists(ctx, c.Workspace, id)
+	case domain.LinkConnection, domain.LinkMCPInstance:
+		return s.usableConnection(ctx, c, id, k == domain.LinkMCPInstance)
 	case domain.LinkAgent:
 	}
-	return s.d.Agents.AgentExists(ctx, ws, id)
+	return s.d.Agents.AgentExists(ctx, c.Workspace, id)
+}
+
+// usableConnection reports whether the caller may link the connection id
+// (an MCP server only when mcpOnly): the workspace sees it, and the caller
+// may use it, as attaching it to a client asks. A link makes the connection
+// reachable through the folder, so someone else's personal connection is
+// not found for the caller. The platform's connections are everyone's.
+func (s *Service) usableConnection(ctx context.Context, c authn.Caller, id string, mcpOnly bool) (bool, error) {
+	found, err := s.d.Connections.Connections(ctx, c.Workspace, []string{id})
+	if err != nil {
+		return false, err
+	}
+	ref, ok := found[id]
+	if !ok || (mcpOnly && ref.Kind != "mcp") {
+		return false, nil
+	}
+	if ref.Platform {
+		return true, nil
+	}
+	return s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanUseConnection, authz.TypeResource, id)
 }
 
 // connectionKind is the kind of the connection id ws sees, "" for none.
@@ -300,9 +317,10 @@ func (s *Service) connectionKind(ctx context.Context, ws scope.Workspace, id str
 }
 
 // Link is add_skill, add_connection and add_agent: the project, then the
-// child, each resolved in the workspace (404 NotFoundError otherwise), then
-// an idempotent insert.
-func (s *Service) Link(ctx context.Context, ws scope.Workspace, k domain.LinkKind, project uuid.UUID, child string) error {
+// child, each resolved in the workspace (404 NotFoundError otherwise; a
+// connection also needs the caller's use of it), then an idempotent insert.
+func (s *Service) Link(ctx context.Context, c authn.Caller, k domain.LinkKind, project uuid.UUID, child string) error {
+	ws := c.Workspace
 	err := s.read(ctx, ws, func(sess db.Session) error {
 		_, err := s.inWorkspace(ctx, sess, project.String(), "Project")
 		return err
@@ -314,7 +332,7 @@ func (s *Service) Link(ctx context.Context, ws scope.Workspace, k domain.LinkKin
 	if err != nil {
 		return &domain.NotFoundError{Label: k.Label()}
 	}
-	ok, err := s.childExists(ctx, ws, k, childID.String())
+	ok, err := s.childExists(ctx, c, k, childID.String())
 	if err != nil {
 		return err
 	}

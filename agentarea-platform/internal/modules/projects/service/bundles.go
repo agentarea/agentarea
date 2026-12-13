@@ -52,7 +52,7 @@ func (b BundleProjects) link(ctx context.Context, c authn.Caller, project uuid.U
 	want := links(spec)
 	for _, k := range linkKinds() {
 		for _, child := range want[k] {
-			if err := b.S.Link(ctx, c.Workspace, k, project, child); err != nil {
+			if err := b.S.Link(ctx, c, k, project, child); err != nil {
 				return projectRefusal(err)
 			}
 		}
