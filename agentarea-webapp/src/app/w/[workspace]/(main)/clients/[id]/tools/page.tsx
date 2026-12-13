@@ -5,7 +5,7 @@ import {
   listClientPlatformToolsets,
 } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
-import { openApiConnectionOf } from "../../../connections/connection-item";
+import { readOpenApiConnection } from "../../../connections/connection-item";
 import {
   clientConnections,
   type ClientConnection,
@@ -44,11 +44,14 @@ export default async function ClientToolsPage({
         : { error: apiErrorMessage(result, t("mcpToolsFailed")) };
     }
     const result = await getConnection(connection.id);
-    return result.data
+    // One unreadable record is its own card's error, not the page's.
+    const read = result.data ? readOpenApiConnection(result.data) : null;
+    return read
       ? {
-          tools: openApiConnectionOf(result.data).available_tools.map(
-            (tool) => ({ name: tool.name, description: tool.description })
-          ),
+          tools: read.available_tools.map((tool) => ({
+            name: tool.name,
+            description: tool.description,
+          })),
         }
       : { error: apiErrorMessage(result, t("mcpToolsFailed")) };
   };

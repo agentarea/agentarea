@@ -12,6 +12,7 @@ import {
   SectionCard,
   SectionCardHead,
 } from "@/components/Overview/OverviewCard";
+import SectionLoadError from "@/components/SectionLoadError";
 import { SkillTile } from "@/components/SkillTile";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { useAttachableResources } from "@/hooks/use-attachable-resources";
@@ -64,6 +65,8 @@ export default function ClientToolsView({
     connections: allConnections,
   } = resources;
   const refresh = () => router.refresh();
+  // A failed list is said as such, never shown as "no connections yet".
+  const connectionsFailed = resources.failed.includes("connections");
 
   // Attached connections of both kinds (ADR-0071), as the list has them when
   // it does: one the caller cannot list keeps its ref's name and kind.
@@ -142,6 +145,13 @@ export default function ClientToolsView({
         </div>
 
         <div className="order-first flex min-w-0 flex-col gap-4 lg:order-none">
+          {connectionsFailed && (
+            <SectionLoadError
+              className="mb-0"
+              message={t("connectionsLoadFailed")}
+              onRetry={resources.refresh}
+            />
+          )}
           <AttachmentCard
             id="client-mcp"
             title={t("mcp.title")}
@@ -154,7 +164,13 @@ export default function ClientToolsView({
             available={allConnections}
             loading={resources.loading}
             emptyLabel={t("mcp.empty")}
-            emptyAvailable={<p>{t("mcp.noneAvailable")}</p>}
+            emptyAvailable={
+              <p>
+                {connectionsFailed
+                  ? t("connectionsLoadFailed")
+                  : t("mcp.noneAvailable")}
+              </p>
+            }
             onAdd={(item) => addConnectionToClientAction(client.id, item.id)}
             onRemove={(item) =>
               removeConnectionFromClientAction(client.id, item.id)

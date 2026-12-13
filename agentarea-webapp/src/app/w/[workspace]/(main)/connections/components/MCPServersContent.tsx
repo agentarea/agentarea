@@ -69,6 +69,7 @@ async function MyConnectionsSectionServer({
     specsResponse,
     instances: mcpInstances,
     openApiConnections,
+    unreadable,
     rights,
     usage,
   } = await getConnectionsFrom(source);
@@ -101,7 +102,21 @@ async function MyConnectionsSectionServer({
     );
   }
   const mcpServers = (specsResponse?.data ?? []) as MCPServer[];
-  const loadErrors = usageError && <SectionLoadError message={usageError} />;
+  // A connection whose record does not fit its kind is named here; the rest
+  // of the list still shows.
+  const loadErrors = (usageError || unreadable.length > 0) && (
+    <>
+      {usageError && <SectionLoadError message={usageError} />}
+      {unreadable.length > 0 && (
+        <SectionLoadError
+          message={t("loadErrors.unreadable", {
+            count: unreadable.length,
+            names: unreadable.join(", "),
+          })}
+        />
+      )}
+    </>
+  );
 
   // Filter MCP instances based on search query
   const filteredInstances = searchQuery.trim()

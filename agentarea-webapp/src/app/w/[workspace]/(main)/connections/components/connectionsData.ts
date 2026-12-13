@@ -24,7 +24,8 @@ export const getConnectionsCached = cache(async () => {
     await Promise.all([listConnections(), listAgents(), listProjects()]);
 
   const items = connectionsResponse.data ?? [];
-  const { instances, openApiConnections } = splitByKind(items);
+  // A record that does not fit its kind is named, not fatal to the list.
+  const { instances, openApiConnections, unreadable } = splitByKind(items);
   // What the caller may do with each connection, whatever its kind.
   const rights = Object.fromEntries(
     items.map((item) => [
@@ -51,10 +52,18 @@ export const getConnectionsCached = cache(async () => {
       ? {}
       : buildConnectionUsage(
           agentsResponse.data,
-          instances.map((instance) => ({
-            id: instance.id,
-            name: instance.name,
-          })),
+          [
+            ...instances.map((instance) => ({
+              id: instance.id,
+              name: instance.name,
+              kind: "mcp" as const,
+            })),
+            ...openApiConnections.map((connection) => ({
+              id: connection.id,
+              name: connection.name,
+              kind: "openapi" as const,
+            })),
+          ],
           projectsResponse.data
         );
 
@@ -64,6 +73,7 @@ export const getConnectionsCached = cache(async () => {
     specsResponse,
     instances,
     openApiConnections,
+    unreadable,
     rights,
     usage,
   };

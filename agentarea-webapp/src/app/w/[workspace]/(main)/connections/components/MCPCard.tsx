@@ -122,20 +122,9 @@ function getMCPIcon(name: string) {
   return Server;
 }
 
-export function MCPInstanceCard({
-  instance,
-  serverSpec,
-  usage,
-  rights,
-}: MCPInstanceCardProps) {
+/** A card's usage facts: the agents that attach the connection and the folders it is in. */
+function useUsageFacts(usage: ConnectionUsage | undefined): CardFact[] {
   const t = useTranslations("MCPServersPage.table");
-  const tState = useTranslations("MCPServersPage.state");
-  const toolCount = getMCPInstanceToolCount(instance);
-  const connectionState = getMcpConnectionState({
-    verification: instance.verification,
-    last_dispatch: instance.last_dispatch,
-    toolCount,
-  });
   const facts: CardFact[] = [];
   if (usage && usage.agents > 0) {
     facts.push({
@@ -153,6 +142,23 @@ export function MCPInstanceCard({
       label: usage.folders.join(", "),
     });
   }
+  return facts;
+}
+
+export function MCPInstanceCard({
+  instance,
+  serverSpec,
+  usage,
+  rights,
+}: MCPInstanceCardProps) {
+  const tState = useTranslations("MCPServersPage.state");
+  const toolCount = getMCPInstanceToolCount(instance);
+  const connectionState = getMcpConnectionState({
+    verification: instance.verification,
+    last_dispatch: instance.last_dispatch,
+    toolCount,
+  });
+  const facts = useUsageFacts(usage);
 
   const providerIcon = getMCPConnectionIconSrc(instance, serverSpec);
   const displayTitle = getMCPConnectionTitle(instance, serverSpec);
@@ -259,13 +265,17 @@ function CardSubtitle({
 
 interface OpenAPIConnectionCardProps {
   connection: OpenAPIConnection;
+  /** Per-connection usage; omitted when the caller has no agent data. */
+  usage?: ConnectionUsage;
   rights: ConnectionRights;
 }
 
 export function OpenAPIConnectionCard({
   connection,
+  usage,
   rights,
 }: OpenAPIConnectionCardProps) {
+  const facts = useUsageFacts(usage);
   const tState = useTranslations("MCPServersPage.state");
   const toolCount = connection.available_tools.length;
   const connectionState = getOpenApiConnectionState(
@@ -292,7 +302,7 @@ export function OpenAPIConnectionCard({
             connection.managed_by,
             rights
           )}
-          facts={[]}
+          facts={facts}
         />
       }
     />

@@ -7,13 +7,18 @@ import { Button } from "@/components/ui/button";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { cn } from "@/lib/utils";
 
-/** A part of the page failed to load: say so, with a Retry that re-runs the server render. */
+/**
+ * A part of the page failed to load: say so, with a Retry that re-runs the
+ * server render, or `onRetry` for a part the client fetched itself.
+ */
 export default function SectionLoadError({
   message,
   className,
+  onRetry,
 }: {
   message: string;
   className?: string;
+  onRetry?: () => void;
 }) {
   const router = useWorkspaceRouter();
   const t = useTranslations("Common");
@@ -22,7 +27,11 @@ export default function SectionLoadError({
     <FormError
       className={cn("mb-4 items-center", className)}
       action={
-        <Button size="xs" variant="outline" onClick={() => router.refresh()}>
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={onRetry ?? (() => router.refresh())}
+        >
           <RefreshCw />
           {t("retry")}
         </Button>

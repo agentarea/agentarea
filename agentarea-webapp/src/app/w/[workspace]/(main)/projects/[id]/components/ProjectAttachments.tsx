@@ -10,6 +10,7 @@ import {
 } from "@/components/AttachmentSection";
 import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
+import SectionLoadError from "@/components/SectionLoadError";
 import { Badge } from "@/components/ui/badge";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { useViewerCapabilities } from "@/components/ViewerCapabilities";
@@ -60,7 +61,11 @@ export default function ProjectAttachments({
     mcpServers,
     connections: allConnections,
     loading: resourcesLoading,
+    failed,
+    refresh: refreshResources,
   } = useAttachableResources({ enabled: canAttach, withConnections: true });
+  // A failed list is said as such, never shown as "no connections yet".
+  const connectionsFailed = failed.includes("connections");
   const appIds = new Set(
     mcpAppEntries(allMcpInstances)
       .filter((app) => app.standalone)
@@ -104,6 +109,13 @@ export default function ProjectAttachments({
   return (
     <div className="flex flex-col gap-4">
       {agentsError && <FormError>{agentsError}</FormError>}
+      {connectionsFailed && (
+        <SectionLoadError
+          className="mb-0"
+          message={t("connectionsLoadFailed")}
+          onRetry={refreshResources}
+        />
+      )}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <AttachmentCard
           id="project-agents"
@@ -165,7 +177,13 @@ export default function ProjectAttachments({
           available={allConnections}
           loading={resourcesLoading}
           emptyLabel={t("noConnections")}
-          emptyAvailable={<p>{t("noAvailableConnections")}</p>}
+          emptyAvailable={
+            <p>
+              {connectionsFailed
+                ? t("connectionsLoadFailed")
+                : t("noAvailableConnections")}
+            </p>
+          }
           onAdd={(item) => addConnectionToProjectAction(projectId, item.id)}
           onRemove={(item) =>
             removeConnectionFromProjectAction(projectId, item.id)

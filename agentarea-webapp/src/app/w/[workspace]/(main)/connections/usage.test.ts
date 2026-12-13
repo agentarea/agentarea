@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { AgentResponse } from "@/api/client/types.gen";
-import { buildConnectionUsage, readLastDispatch } from "./usage";
+import {
+  buildConnectionUsage,
+  readLastDispatch,
+  type ConnectionKey,
+} from "./usage";
 
 function agent(
   name: string,
@@ -16,9 +20,9 @@ function agent(
 }
 
 const connections = [
-  { id: "11111111-1111-1111-1111-111111111111", name: "github" },
-  { id: "22222222-2222-2222-2222-222222222222", name: "stripe" },
-];
+  { id: "11111111-1111-1111-1111-111111111111", name: "github", kind: "mcp" },
+  { id: "22222222-2222-2222-2222-222222222222", name: "stripe", kind: "mcp" },
+] as const satisfies ConnectionKey[];
 
 describe("buildConnectionUsage", () => {
   it("matches a connection referenced by name as well as by id", () => {
@@ -158,5 +162,28 @@ describe("connection folders", () => {
 
     expect(usage[connections[0].id].folders).toEqual(["CTRM-BA", "Sales"]);
     expect(usage[connections[1].id].folders).toEqual([]);
+  });
+
+  it("counts an API connection's agents and folders under its own kind", () => {
+    const api: ConnectionKey = {
+      id: "33333333-3333-3333-3333-333333333333",
+      name: "github",
+      kind: "openapi",
+    };
+    const usage = buildConnectionUsage(
+      [
+        agent("api", [{ type: "openapi", name: "github", settings: null }]),
+        agent("mcp", [{ type: "mcp", name: "github", settings: null }]),
+      ],
+      [...connections, api],
+      [{ name: "Ops", connections: [{ id: api.id }] }]
+    );
+
+    expect(usage[api.id]).toEqual({
+      agents: 1,
+      grantedTools: null,
+      folders: ["Ops"],
+    });
+    expect(usage[connections[0].id].agents).toBe(1);
   });
 });

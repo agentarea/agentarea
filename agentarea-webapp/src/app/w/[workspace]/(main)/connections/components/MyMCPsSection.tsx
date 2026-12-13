@@ -81,7 +81,7 @@ interface MyMCPsSectionProps {
   openApiConnections?: OpenAPIConnection[];
   /** What the caller may do with each connection, keyed by its id. */
   rights: Record<string, ConnectionRights>;
-  /** Per-connection usage, keyed by MCP instance id. */
+  /** Per-connection usage, keyed by connection id, of either kind. */
   usage?: Record<string, ConnectionUsage>;
   viewMode?: string;
   /** Narrows the list; the tabs that set it live in the page subheader. */
@@ -142,7 +142,7 @@ export function MyMCPsSection({
         _connection: null,
       })),
       ...openApiConnections.map((conn) => ({
-        ...openApiConnectionListRow(conn),
+        ...openApiConnectionListRow(conn, usage[conn.id]),
         id: conn.id,
         description: conn.description,
         endpoint_url: conn.base_url,
@@ -412,6 +412,7 @@ export function MyMCPsSection({
             <OpenAPIConnectionCard
               key={`openapi-${row.id}`}
               connection={row._connection}
+              usage={row._usage}
               rights={rights[row.id]}
             />
           ) : null

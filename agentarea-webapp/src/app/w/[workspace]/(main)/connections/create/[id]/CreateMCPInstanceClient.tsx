@@ -49,7 +49,7 @@ import {
   type CredentialFieldSpec,
 } from "../../credential-fields";
 import { createConnectionAction } from "../../actions";
-import { mcpInstanceOf } from "../../connection-item";
+import { verificationStatusOf } from "../../connection-item";
 import { EgressExitField } from "../../components/EgressExitField";
 import { withEgressExit, type EgressExitChoices } from "../../egress-exit";
 import { getConnectionType, MCP_CONSTANTS } from "../../utils";
@@ -413,7 +413,9 @@ function UrlConnectForm({ server }: { server: MCPServer }) {
       throw new Error(apiErrorDetail(instanceResult, t("createFailed")));
     }
     if (!instanceResult.data) throw new Error(t("createFailed"));
-    const created = mcpInstanceOf(instanceResult.data);
+    // The connection exists now: read what is needed off the typed response,
+    // never a parse that could call a created connection a failure.
+    const created = instanceResult.data;
     setCreatedInstanceId(created.id);
     return created;
   };
@@ -453,7 +455,7 @@ function UrlConnectForm({ server }: { server: MCPServer }) {
     try {
       const { instanceName } = getValues();
       const created = await createInstance(buildHeaders());
-      const vStatus = created.verification?.status;
+      const vStatus = verificationStatusOf(created);
       if (vStatus === "in_progress" || vStatus === "never_attempted") {
         setVerifyingInstance({ id: created.id, name: instanceName });
       } else {
@@ -770,8 +772,8 @@ function DockerCommandForm({
       if (!instanceResult.data) {
         throw new Error(t("errors.createFailed"));
       }
-      const created = mcpInstanceOf(instanceResult.data);
-      const vStatus = created?.verification?.status;
+      const created = instanceResult.data;
+      const vStatus = verificationStatusOf(created);
       if (vStatus === "in_progress" || vStatus === "never_attempted") {
         setVerifyingInstance({ id: created.id, name: instanceName });
       } else {

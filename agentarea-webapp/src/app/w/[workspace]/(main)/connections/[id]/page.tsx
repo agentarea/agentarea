@@ -48,6 +48,7 @@ export default async function ConnectionPage({ params }: Props) {
       memberNames={memberNames}
       consumers={consumerResult.consumers}
       consumersError={consumerResult.error}
+      canEdit={connection.can_edit}
     />
   );
 }

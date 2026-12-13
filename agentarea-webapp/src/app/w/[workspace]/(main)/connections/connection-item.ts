@@ -34,40 +34,104 @@ function ownFields(item: ConnectionResponse) {
   };
 }
 
-/** The MCP server record of an `mcp` connection. */
-export function mcpInstanceOf(item: ConnectionResponse): MCPInstance {
-  if (item.kind !== "mcp" || !item.mcp) {
-    throw new Error(`Connection ${item.id} is not an MCP server`);
-  }
-  return zMcpServerInstanceResponse.parse({ ...item.mcp, ...ownFields(item) });
+/** An `mcp` connection's MCP server record, or null when it does not fit the schema. */
+export function readMcpInstance(item: ConnectionResponse): MCPInstance | null {
+  if (item.kind !== "mcp" || !item.mcp) return null;
+  const parsed = zMcpServerInstanceResponse.safeParse({
+    ...item.mcp,
+    ...ownFields(item),
+  });
+  return parsed.success ? parsed.data : null;
 }
 
-/** The API connection record of an `openapi` connection, with its rights. */
-export function openApiConnectionOf(
+/**
+ * An `openapi` connection's record, with its rights, or null when it does
+ * not fit the schema. A stored tool without a schema takes no arguments, as
+ * the API renders it now.
+ */
+export function readOpenApiConnection(
   item: ConnectionResponse
-): OpenAPIConnection {
-  if (item.kind !== "openapi" || !item.openapi) {
-    throw new Error(`Connection ${item.id} is not an API connection`);
-  }
-  return zOpenApiConnectionResponse.parse({
+): OpenAPIConnection | null {
+  if (item.kind !== "openapi" || !item.openapi) return null;
+  const tools = item.openapi.available_tools;
+  const parsed = zOpenApiConnectionResponse.safeParse({
     ...item.openapi,
+    available_tools: Array.isArray(tools)
+      ? tools.map((tool: unknown) =>
+          tool &&
+          typeof tool === "object" &&
+          "inputSchema" in tool &&
+          tool.inputSchema == null
+            ? { ...tool, inputSchema: { type: "object", properties: {} } }
+            : tool
+        )
+      : tools,
     ...ownFields(item),
     can_edit: item.can_edit,
     can_manage: item.can_manage,
   });
+  return parsed.success ? parsed.data : null;
 }
 
-/** The connections of each kind, in the order the list returned them. */
+/**
+ * The MCP server record of an `mcp` connection, for a page about that one
+ * connection: one that does not fit is that page's error, never a list's.
+ */
+export function mcpInstanceOf(item: ConnectionResponse): MCPInstance {
+  const instance = readMcpInstance(item);
+  if (!instance) {
+    throw new Error(`Connection ${item.id} is not a readable MCP server`);
+  }
+  return instance;
+}
+
+/** The API connection record of an `openapi` connection; see mcpInstanceOf. */
+export function openApiConnectionOf(
+  item: ConnectionResponse
+): OpenAPIConnection {
+  const connection = readOpenApiConnection(item);
+  if (!connection) {
+    throw new Error(`Connection ${item.id} is not a readable API connection`);
+  }
+  return connection;
+}
+
+/**
+ * The connections of each kind, in the order the list returned them. A
+ * record that does not fit its kind's schema is left out and named in
+ * `unreadable`, so one bad row never takes the whole list down.
+ */
 export function splitByKind(items: ConnectionResponse[]): {
   instances: MCPInstance[];
   openApiConnections: OpenAPIConnection[];
+  unreadable: string[];
 } {
-  return {
-    instances: items.filter((i) => i.kind === "mcp").map(mcpInstanceOf),
-    openApiConnections: items
-      .filter((i) => i.kind === "openapi")
-      .map(openApiConnectionOf),
-  };
+  const instances: MCPInstance[] = [];
+  const openApiConnections: OpenAPIConnection[] = [];
+  const unreadable: string[] = [];
+  for (const item of items) {
+    if (item.kind === "mcp") {
+      const instance = readMcpInstance(item);
+      if (instance) instances.push(instance);
+      else unreadable.push(item.name);
+    } else {
+      const connection = readOpenApiConnection(item);
+      if (connection) openApiConnections.push(connection);
+      else unreadable.push(item.name);
+    }
+  }
+  return { instances, openApiConnections, unreadable };
+}
+
+/**
+ * The verification status of an `mcp` connection as the API returned it,
+ * read without parsing the whole record; null for an API connection.
+ */
+export function verificationStatusOf(item: ConnectionResponse): string | null {
+  const verification = item.mcp?.verification;
+  if (!verification || typeof verification !== "object") return null;
+  const status = "status" in verification ? verification.status : null;
+  return typeof status === "string" ? status : null;
 }
 
 /** What the caller may do with a connection, whatever its kind. */
