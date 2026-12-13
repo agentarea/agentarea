@@ -13,7 +13,9 @@ export interface ActivityRun {
 
 export type ActivitySegment =
   | { kind: "work"; run: ActivityRun }
-  | { kind: "visible" | "answer"; part: Part };
+  | { kind: "visible" | "answer"; part: Part }
+  /** An MCP App a call opened; `folded` when a later app of the same stretch of work replaces it on screen. */
+  | { kind: "app"; part: Part; folded: boolean };
 
 function llmContent(part: Part): string {
   if (part.kind !== "llm") return "";
@@ -171,6 +173,7 @@ export function buildActivitySegments(
           }
         : answer;
     let work: Part[] = [];
+    let apps: Part[] = [];
     const flush = () => {
       const tools = work.filter((part) => part.kind === "tool");
       if (tools.length > 0) {
@@ -191,6 +194,18 @@ export function buildActivitySegments(
         );
       }
       work = [];
+      // The apps the work opened stay on screen after it folds away; only the
+      // last one is open, so a call per item does not stack a frame per item.
+      segments.push(
+        ...apps.map(
+          (part, index): ActivitySegment => ({
+            kind: "app",
+            part: { ...part, partId: `${part.partId}-app`, kind: "app" },
+            folded: index < apps.length - 1,
+          })
+        )
+      );
+      apps = [];
     };
     for (const part of run.parts) {
       if (part === answer) continue;
@@ -205,13 +220,8 @@ export function buildActivitySegments(
         flush();
         segments.push({ kind: "visible", part });
       } else if (chatMcpApp(part)) {
-        // The app stays on screen after the work above it folds away.
         work.push(part);
-        flush();
-        segments.push({
-          kind: "visible",
-          part: { ...part, partId: `${part.partId}-app`, kind: "app" },
-        });
+        apps.push(part);
       } else {
         work.push(part);
       }

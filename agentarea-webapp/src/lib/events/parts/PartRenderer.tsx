@@ -27,6 +27,8 @@ interface PartRendererProps {
     secrets: Record<string, HumanInputSecretValue>
   ) => void;
   onA2UIAction?: A2UIActionHandler;
+  /** An app part starts folded to one line: a later app of the same work is the one open. */
+  appFolded?: boolean;
 }
 
 /** Dispatch a Part to its kind-specific renderer. */
@@ -37,6 +39,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
   interactionClosed,
   onFormSubmit,
   onA2UIAction,
+  appFolded,
 }) => {
   switch (part.kind) {
     case "llm":
@@ -68,7 +71,7 @@ export const PartRenderer: React.FC<PartRendererProps> = ({
     case "app":
       return (
         <Suspense fallback={null}>
-          <McpAppPart part={part} />
+          <McpAppPart part={part} folded={appFolded} />
         </Suspense>
       );
     case "a2ui":

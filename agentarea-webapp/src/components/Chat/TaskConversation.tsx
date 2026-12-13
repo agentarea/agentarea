@@ -493,6 +493,9 @@ export function TaskConversation({
                               )}
                               onFormSubmit={handleFormSubmit}
                               onA2UIAction={dispatchA2UIAction}
+                              appFolded={
+                                segment.kind === "app" && segment.folded
+                              }
                             />
                           )}
                           {files.length > 0 && (
