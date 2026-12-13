@@ -79,7 +79,7 @@ func TestTheOperatorWritesEachDeclarationOnceThroughItsOwners(t *testing.T) {
 		`SELECT count(*) FROM model_instances WHERE id = 'd7b86a81-95f9-5c2d-8cea-9af6eaa6e62c' AND tags = '["default"]'::jsonb`:       1,
 		`SELECT count(*) FROM encrypted_secrets WHERE workspace_id = 'platform' AND owner_type IN ('provider_config', 'mcp_instance')`: 2,
 		`SELECT count(*) FROM mcp_servers WHERE workspace_id = 'platform' AND slug = 'search' AND remote_url = 'https://mcp.example/'`: 1,
-		`SELECT count(*) FROM mcp_server_instances WHERE id = '0b7c1e62-ed22-5cbf-8488-31e93f055566' AND managed_by = 'platform'`:      1,
+		`SELECT count(*) FROM connections WHERE id = '0b7c1e62-ed22-5cbf-8488-31e93f055566' AND managed_by = 'platform'`:               1,
 		`SELECT count(*) FROM egress_exits WHERE managed_by = 'platform' AND via = 'proxy-eu'`:                                         1,
 	} {
 		var n int

@@ -29,7 +29,7 @@ func (q *Queries) AddAgent(ctx context.Context, arg AddAgentParams) error {
 }
 
 const addMCPInstance = `-- name: AddMCPInstance :exec
-INSERT INTO project_mcp_instances (project_id, mcp_instance_id)
+INSERT INTO project_connections (project_id, connection_id)
 SELECT p.id, $1 FROM projects p WHERE p.workspace_id = $2 AND p.id = $3
 ON CONFLICT DO NOTHING
 `
@@ -131,7 +131,7 @@ func (q *Queries) AgentProjectIDs(ctx context.Context, arg AgentProjectIDsParams
 }
 
 const mCPInstanceLinks = `-- name: MCPInstanceLinks :many
-SELECT l.project_id, l.mcp_instance_id AS child_id FROM project_mcp_instances l
+SELECT l.project_id, l.connection_id AS child_id FROM project_connections l
 JOIN projects p ON p.id = l.project_id AND p.workspace_id = $1
 WHERE l.project_id = ANY($2::uuid[])
 `
@@ -184,9 +184,9 @@ func (q *Queries) RemoveAgent(ctx context.Context, arg RemoveAgentParams) error 
 }
 
 const removeMCPInstance = `-- name: RemoveMCPInstance :exec
-DELETE FROM project_mcp_instances l USING projects p
+DELETE FROM project_connections l USING projects p
 WHERE p.id = l.project_id AND p.workspace_id = $1
-  AND l.project_id = $2 AND l.mcp_instance_id = $3
+  AND l.project_id = $2 AND l.connection_id = $3
 `
 
 type RemoveMCPInstanceParams struct {

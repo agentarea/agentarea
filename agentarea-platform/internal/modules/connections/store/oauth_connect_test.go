@@ -37,7 +37,7 @@ func TestOAuthConnectWrites(t *testing.T) {
 	}
 	var status string
 	var auth uuid.UUID
-	if err := pool.QueryRow(ctx, `SELECT status, auth_config_id FROM openapi_connections WHERE id = $1`, conn).Scan(&status, &auth); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT o.status, c.auth_config_id FROM openapi_connections o JOIN connections c ON c.id = o.id WHERE o.id = $1`, conn).Scan(&status, &auth); err != nil {
 		t.Fatal(err)
 	}
 	if status != "active" || auth != id {

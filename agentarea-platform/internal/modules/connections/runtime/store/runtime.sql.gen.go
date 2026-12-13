@@ -176,9 +176,9 @@ func (q *Queries) InstanceState(ctx context.Context, instanceID uuid.UUID) (stri
 }
 
 const lifecycleRow = `-- name: LifecycleRow :one
-SELECT i.workspace_id, r.generation, r.state, r.updated_at
+SELECT c.workspace_id, r.generation, r.state, r.updated_at
 FROM mcp_runtime_instances r
-JOIN mcp_server_instances i ON i.id = r.instance_id
+JOIN connections c ON c.id = r.instance_id
 WHERE r.instance_id = $1
 `
 
@@ -213,9 +213,9 @@ func (q *Queries) LiveLeaseExists(ctx context.Context, instanceID uuid.UUID) (bo
 }
 
 const loadInstance = `-- name: LoadInstance :one
-SELECT id::text AS instance_id, name, transport, json_spec, server_spec_id, workspace_id, auth_config_id, managed_by
-FROM mcp_server_instances
-WHERE id = $1
+SELECT c.id::text AS instance_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by
+FROM connections c JOIN mcp_server_instances i ON i.id = c.id
+WHERE c.id = $1
 `
 
 type LoadInstanceRow struct {

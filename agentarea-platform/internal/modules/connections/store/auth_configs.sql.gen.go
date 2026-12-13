@@ -118,8 +118,8 @@ func (q *Queries) InsertAuthConfig(ctx context.Context, arg InsertAuthConfigPara
 }
 
 const linkedMCPInstanceIDs = `-- name: LinkedMCPInstanceIDs :many
-SELECT id FROM mcp_server_instances
-WHERE auth_config_id = $1 AND workspace_id = $2
+SELECT id FROM connections
+WHERE auth_config_id = $1 AND workspace_id = $2 AND kind = 'mcp'
 ORDER BY id
 `
 
@@ -149,8 +149,8 @@ func (q *Queries) LinkedMCPInstanceIDs(ctx context.Context, arg LinkedMCPInstanc
 }
 
 const linkedOpenAPIConnectionIDs = `-- name: LinkedOpenAPIConnectionIDs :many
-SELECT id FROM openapi_connections
-WHERE auth_config_id = $1 AND workspace_id = $2
+SELECT id FROM connections
+WHERE auth_config_id = $1 AND workspace_id = $2 AND kind = 'openapi'
 ORDER BY id
 `
 

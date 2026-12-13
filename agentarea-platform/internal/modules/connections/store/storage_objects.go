@@ -119,7 +119,7 @@ func (StorageObjects) Delete(ctx context.Context, s db.Session, instanceID, path
 // Instances is every MCP instance, across workspaces, for the one-time import
 // of objects written before the rows existed.
 func (StorageObjects) Instances(ctx context.Context, q db.Querier) ([]StorageInstance, error) {
-	rows, err := q.Query(ctx, `SELECT id::text, workspace_id FROM mcp_server_instances ORDER BY workspace_id, id`)
+	rows, err := q.Query(ctx, `SELECT id::text, workspace_id FROM connections WHERE kind = 'mcp' ORDER BY workspace_id, id`)
 	if err != nil {
 		return nil, err
 	}

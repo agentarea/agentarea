@@ -14,8 +14,7 @@ import (
 func boundInstance(t *testing.T, pool *pgxpool.Pool, ws db.Session, transport, jsonSpec string) string {
 	t.Helper()
 	id := uuid.NewString()
-	if _, err := pool.Exec(context.Background(), `INSERT INTO mcp_server_instances (id, server_spec_id, name, workspace_id,
-		created_by, transport, json_spec) VALUES ($1, 's', $2, $3, 'member', $4, $5::jsonb)`,
+	if _, err := pool.Exec(context.Background(), `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', $2, $3, 'member') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport, json_spec) SELECT id, 's', $4, $5::jsonb FROM c`,
 		id, "egress-proof-"+id[:8], ws.Workspace().ID(), transport, jsonSpec); err != nil {
 		t.Fatal(err)
 	}

@@ -461,8 +461,7 @@ func TestUpdateRefusesCostOfPlatformConnection(t *testing.T) {
 	f := newInstFixture(t)
 	ctx := context.Background()
 	id := uuid.New()
-	globalExec(t, f.pools, `INSERT INTO mcp_server_instances (id, workspace_id, created_by, name, server_spec_id, transport, json_spec, managed_by)
-		VALUES ($1, 'platform-ws', 'p', 'plat', 's', 'url', '{}', 'platform')`, id)
+	globalExec(t, f.pools, `WITH c AS (INSERT INTO connections (id, kind, workspace_id, created_by, name, managed_by) VALUES ($1, 'mcp', 'platform-ws', 'p', 'plat', 'platform') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport, json_spec) SELECT id, 's', 'url', '{}' FROM c`, id)
 	_, err := f.svc.UpdateInstance(ctx, f.c, id, InstancePatchIn{CostSet: true, Cost: map[string]any{"source": "free"}})
 	var si *domain.SpecInvalid
 	if !errors.As(err, &si) || si.Errors[0] != "the cost of a platform connection is not set on it" {

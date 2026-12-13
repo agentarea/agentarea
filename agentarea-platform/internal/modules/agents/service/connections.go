@@ -177,16 +177,11 @@ func (b ClientBundles) Bundle(ctx context.Context, ws scope.Workspace, userID, c
 		out.Description = *row.Description
 	}
 	ids := []uuid.UUID{id}
-	mcp, err := c.MCPInstances(ctx, s, ids)
+	conns, err := c.Connections(ctx, s, ids)
 	if err != nil {
 		return api.ClientBundle{}, false, err
 	}
-	out.MCPInstances = attachments(mcp)
-	oa, err := c.OpenAPIConnections(ctx, s, ids)
-	if err != nil {
-		return api.ClientBundle{}, false, err
-	}
-	out.OpenAPI = attachments(oa)
+	out.Connections = attachments(conns)
 	sets, err := c.Toolsets(ctx, s, ids)
 	if err != nil {
 		return api.ClientBundle{}, false, err

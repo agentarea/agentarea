@@ -204,7 +204,7 @@ func newRemoval(t *testing.T) *removal {
 			($1, 'daily', '', $2, 'cron', true, '{"text": "summarise"}', '{}', 5, 0, '0 9 * * *', 'UTC', $3, 'bob')`, []any{r.trigger, r.agent, r.ws.ID()}},
 		{`INSERT INTO streams (id, workspace_id, created_by, name, kind) VALUES ($1, $2, 'bob', 'inbox', 'custom')`, []any{stream, r.ws.ID()}},
 		{`INSERT INTO stream_sources (id, workspace_id, created_by, stream_id, kind) VALUES ($1, $2, 'bob', $3, 'platform')`, []any{r.source, r.ws.ID(), stream}},
-		{`INSERT INTO mcp_server_instances (id, server_spec_id, name, workspace_id, created_by, transport) VALUES ($1, 's', 'crm', $2, 'bob', 'url')`, []any{r.connection, r.ws.ID()}},
+		{`WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'crm', $2, 'bob') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport) SELECT id, 's', 'url' FROM c`, []any{r.connection, r.ws.ID()}},
 		{`INSERT INTO tasks (id, agent_id, description, status, workspace_id, created_by, execution_id) VALUES ($1, $2, 'd', 'running', $3, 'bob', 'wf-bob')`, []any{r.run, r.agent, r.ws.ID()}},
 	} {
 		if err := d.Global().Write(context.Background(), func(ctx context.Context, q db.Querier) error {

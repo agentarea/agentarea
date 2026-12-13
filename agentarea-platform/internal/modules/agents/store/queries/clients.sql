@@ -31,15 +31,9 @@ JOIN clients c ON c.id = cs.client_id
 JOIN skills s ON s.id = cs.skill_id
 WHERE c.workspace_id = @workspace_id AND s.workspace_id = @workspace_id AND cs.client_id = ANY(@ids::uuid[]);
 
--- name: ClientMCPInstanceLinks :many
-SELECT l.client_id, l.mcp_instance_id, l.namespace_prefix, l.allowed_tools
-FROM client_mcp_instances l
-JOIN clients c ON c.id = l.client_id
-WHERE c.workspace_id = @workspace_id AND l.client_id = ANY(@ids::uuid[]);
-
--- name: ClientOpenAPILinks :many
-SELECT l.client_id, l.openapi_connection_id, l.namespace_prefix, l.allowed_tools
-FROM client_openapi_connections l
+-- name: ClientConnectionLinks :many
+SELECT l.client_id, l.connection_id, l.namespace_prefix, l.allowed_tools
+FROM client_connections l
 JOIN clients c ON c.id = l.client_id
 WHERE c.workspace_id = @workspace_id AND l.client_id = ANY(@ids::uuid[]);
 
@@ -56,23 +50,14 @@ INSERT INTO client_skills (client_id, skill_id) VALUES (@client_id, @skill_id) O
 -- name: RemoveClientSkill :exec
 DELETE FROM client_skills WHERE client_id = @client_id AND skill_id = @skill_id;
 
--- name: SetClientMCPInstance :exec
-INSERT INTO client_mcp_instances (client_id, mcp_instance_id, namespace_prefix, allowed_tools)
-VALUES (@client_id, @mcp_instance_id, @namespace_prefix, @allowed_tools)
-ON CONFLICT (client_id, mcp_instance_id) DO UPDATE
+-- name: SetClientConnection :exec
+INSERT INTO client_connections (client_id, connection_id, namespace_prefix, allowed_tools)
+VALUES (@client_id, @connection_id, @namespace_prefix, @allowed_tools)
+ON CONFLICT (client_id, connection_id) DO UPDATE
 SET namespace_prefix = EXCLUDED.namespace_prefix, allowed_tools = EXCLUDED.allowed_tools;
 
--- name: RemoveClientMCPInstance :exec
-DELETE FROM client_mcp_instances WHERE client_id = @client_id AND mcp_instance_id = @mcp_instance_id;
-
--- name: SetClientOpenAPIConnection :exec
-INSERT INTO client_openapi_connections (client_id, openapi_connection_id, namespace_prefix, allowed_tools)
-VALUES (@client_id, @openapi_connection_id, @namespace_prefix, @allowed_tools)
-ON CONFLICT (client_id, openapi_connection_id) DO UPDATE
-SET namespace_prefix = EXCLUDED.namespace_prefix, allowed_tools = EXCLUDED.allowed_tools;
-
--- name: RemoveClientOpenAPIConnection :exec
-DELETE FROM client_openapi_connections WHERE client_id = @client_id AND openapi_connection_id = @openapi_connection_id;
+-- name: RemoveClientConnection :exec
+DELETE FROM client_connections WHERE client_id = @client_id AND connection_id = @connection_id;
 
 -- name: SetClientPlatformToolset :exec
 INSERT INTO client_platform_toolsets (client_id, toolset, disabled_methods)

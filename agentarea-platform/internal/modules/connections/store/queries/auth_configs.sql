@@ -46,11 +46,11 @@ WHERE id = @id AND workspace_id = @workspace_id;
 DELETE FROM mcp_auth_configs WHERE id = @id AND workspace_id = @workspace_id;
 
 -- name: LinkedMCPInstanceIDs :many
-SELECT id FROM mcp_server_instances
-WHERE auth_config_id = @auth_config_id AND workspace_id = @workspace_id
+SELECT id FROM connections
+WHERE auth_config_id = @auth_config_id AND workspace_id = @workspace_id AND kind = 'mcp'
 ORDER BY id;
 
 -- name: LinkedOpenAPIConnectionIDs :many
-SELECT id FROM openapi_connections
-WHERE auth_config_id = @auth_config_id AND workspace_id = @workspace_id
+SELECT id FROM connections
+WHERE auth_config_id = @auth_config_id AND workspace_id = @workspace_id AND kind = 'openapi'
 ORDER BY id;

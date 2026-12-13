@@ -13,9 +13,12 @@ import (
 )
 
 const attachConnectionAuth = `-- name: AttachConnectionAuth :execrows
-UPDATE openapi_connections
-SET auth_config_id = $1, status = 'active', updated_at = $2
-WHERE id = $3 AND workspace_id = $4
+WITH c AS (
+    UPDATE connections SET auth_config_id = $1, updated_at = $2
+    WHERE connections.id = $3 AND connections.workspace_id = $4 AND connections.kind = 'openapi'
+    RETURNING connections.id
+)
+UPDATE openapi_connections o SET status = 'active' FROM c WHERE o.id = c.id
 `
 
 type AttachConnectionAuthParams struct {

@@ -54,13 +54,14 @@ type ClientSkill struct {
 
 // ClientBundle is everything a client's MCP endpoint serves.
 type ClientBundle struct {
-	ID           string
-	Name         string
-	Description  string
-	MCPInstances []ClientAttachment
-	OpenAPI      []ClientAttachment
-	Toolsets     []ClientToolset
-	Skills       []ClientSkill
+	ID          string
+	Name        string
+	Description string
+	// Connections are the attached connections of every kind; the reader
+	// resolves each one's kind from its own row (ADR-0071).
+	Connections []ClientAttachment
+	Toolsets    []ClientToolset
+	Skills      []ClientSkill
 }
 
 // ClientBundles is what connections reads of clients for /mcp/clients/{id}.

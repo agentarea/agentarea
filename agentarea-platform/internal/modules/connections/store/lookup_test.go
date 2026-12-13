@@ -46,7 +46,7 @@ func TestLookupSeesTheWorkspaceAndPlatformInstances(t *testing.T) {
 	ctx := context.Background()
 	pool, s, other := session(t)
 	own, platform := uuid.New(), uuid.New()
-	insert := `INSERT INTO mcp_server_instances (id, server_spec_id, name, workspace_id, created_by, transport, managed_by) VALUES ($1, 'spec', $2, $3, 'u', 'url', $4)`
+	insert := `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by, managed_by) VALUES ($1, 'mcp', $2, $3, 'u', $4) RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport) SELECT id, 'spec', 'url' FROM c`
 	if _, err := pool.Exec(ctx, insert, own, "Own", s.Workspace().ID(), "user"); err != nil {
 		t.Fatal(err)
 	}

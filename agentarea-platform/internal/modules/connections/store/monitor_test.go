@@ -14,8 +14,7 @@ func TestMonitorQueries(t *testing.T) {
 	ctx := context.Background()
 	insert := func(spec string) uuid.UUID {
 		id := uuid.New()
-		if _, err := pool.Exec(ctx, `INSERT INTO mcp_server_instances (id, workspace_id, created_by, name, server_spec_id, transport, json_spec, verification)
-			VALUES ($1, $2, 'u1', 'n', $3, 'command', $4::json, '{"schema_version":1,"status":"succeeded"}')`,
+		if _, err := pool.Exec(ctx, `WITH c AS (INSERT INTO connections (id, kind, workspace_id, created_by, name) VALUES ($1, 'mcp', $2, 'u1', 'n') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport, json_spec, verification) SELECT id, $3, 'command', $4::json, '{"schema_version":1,"status":"succeeded"}' FROM c`,
 			id, ws.Workspace().ID(), uuid.NewString(), spec); err != nil {
 			t.Fatal(err)
 		}
@@ -56,7 +55,7 @@ func TestMonitorQueries(t *testing.T) {
 		t.Fatal(err)
 	}
 	var transport, image, dispatch string
-	if err := pool.QueryRow(ctx, `SELECT transport, json_spec->>'image', last_dispatch->>'status' FROM mcp_server_instances WHERE id = $1`, fresh).
+	if err := pool.QueryRow(ctx, `SELECT i.transport, i.json_spec->>'image', c.last_dispatch->>'status' FROM mcp_server_instances i JOIN connections c ON c.id = i.id WHERE i.id = $1`, fresh).
 		Scan(&transport, &image, &dispatch); err != nil {
 		t.Fatal(err)
 	}

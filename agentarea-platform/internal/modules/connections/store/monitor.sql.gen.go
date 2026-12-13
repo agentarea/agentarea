@@ -13,13 +13,14 @@ import (
 )
 
 const listPackageImportCandidates = `-- name: ListPackageImportCandidates :many
-SELECT id, workspace_id, server_spec_id, json_spec, managed_by FROM mcp_server_instances
-WHERE transport = 'command'
-  AND verification->>'status' = 'succeeded'
-  AND (json_spec->'package_import' IS NULL
-       OR (json_spec->'package_import'->>'status' = 'unavailable'
-           AND (json_spec->'package_import'->>'at')::timestamptz < $1::timestamptz))
-ORDER BY created_at, id
+SELECT c.id, c.workspace_id, i.server_spec_id, i.json_spec, c.managed_by
+FROM connections c JOIN mcp_server_instances i ON i.id = c.id
+WHERE i.transport = 'command'
+  AND i.verification->>'status' = 'succeeded'
+  AND (i.json_spec->'package_import' IS NULL
+       OR (i.json_spec->'package_import'->>'status' = 'unavailable'
+           AND (i.json_spec->'package_import'->>'at')::timestamptz < $1::timestamptz))
+ORDER BY c.created_at, c.id
 LIMIT $2::int
 `
 
@@ -63,8 +64,8 @@ func (q *Queries) ListPackageImportCandidates(ctx context.Context, arg ListPacka
 }
 
 const lockInstanceForImport = `-- name: LockInstanceForImport :one
-SELECT id, workspace_id, server_spec_id, transport, json_spec, managed_by
-FROM mcp_server_instances WHERE id = $1 FOR UPDATE
+SELECT c.id, c.workspace_id, i.server_spec_id, i.transport, i.json_spec, c.managed_by
+FROM connections c JOIN mcp_server_instances i ON i.id = c.id WHERE c.id = $1 FOR UPDATE
 `
 
 type LockInstanceForImportRow struct {
@@ -91,9 +92,13 @@ func (q *Queries) LockInstanceForImport(ctx context.Context, id uuid.UUID) (Lock
 }
 
 const setImportedSpec = `-- name: SetImportedSpec :execrows
-UPDATE mcp_server_instances
-SET json_spec = $1, transport = $2, updated_at = $3
-WHERE id = $4
+WITH c AS (
+    UPDATE connections SET updated_at = $3 WHERE connections.id = $4 AND connections.kind = 'mcp'
+    RETURNING connections.id
+)
+UPDATE mcp_server_instances i
+SET json_spec = $1, transport = $2
+FROM c WHERE i.id = c.id
 `
 
 type SetImportedSpecParams struct {
@@ -118,7 +123,7 @@ func (q *Queries) SetImportedSpec(ctx context.Context, arg SetImportedSpecParams
 
 const stampLastDispatch = `-- name: StampLastDispatch :execrows
 
-UPDATE mcp_server_instances SET last_dispatch = $1 WHERE id = $2
+UPDATE connections SET last_dispatch = $1 WHERE id = $2 AND kind = 'mcp'
 `
 
 type StampLastDispatchParams struct {

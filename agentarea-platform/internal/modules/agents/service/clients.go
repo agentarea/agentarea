@@ -94,8 +94,7 @@ func (x *Clients) views(ctx context.Context, ws scope.Workspace, rows []store.Cl
 	}
 	var (
 		skills   []store.ClientSkillLink
-		mcp      []store.ClientLink
-		openapi  []store.ClientLink
+		links    []store.ClientLink
 		toolsets []store.ClientToolsetLink
 	)
 	if len(ids) > 0 {
@@ -104,10 +103,7 @@ func (x *Clients) views(ctx context.Context, ws scope.Workspace, rows []store.Cl
 			if skills, err = clientStore().Skills(ctx, sess, ids); err != nil {
 				return err
 			}
-			if mcp, err = clientStore().MCPInstances(ctx, sess, ids); err != nil {
-				return err
-			}
-			if openapi, err = clientStore().OpenAPIConnections(ctx, sess, ids); err != nil {
+			if links, err = clientStore().Connections(ctx, sess, ids); err != nil {
 				return err
 			}
 			toolsets, err = clientStore().Toolsets(ctx, sess, ids)
@@ -116,7 +112,8 @@ func (x *Clients) views(ctx context.Context, ws scope.Workspace, rows []store.Cl
 			return nil, err
 		}
 	}
-	mcpNames, err := x.linkNames(ctx, ws, mcp, func() (func(context.Context, scope.Workspace, []string) (map[string]string, error), bool) {
+	// One binding table holds both kinds; each kind's names answer only for its own ids.
+	mcpNames, err := x.linkNames(ctx, ws, links, func() (func(context.Context, scope.Workspace, []string) (map[string]string, error), bool) {
 		if x.p.MCPNames == nil {
 			return nil, false
 		}
@@ -125,7 +122,7 @@ func (x *Clients) views(ctx context.Context, ws scope.Workspace, rows []store.Cl
 	if err != nil {
 		return nil, err
 	}
-	openapiNames, err := x.linkNames(ctx, ws, openapi, func() (func(context.Context, scope.Workspace, []string) (map[string]string, error), bool) {
+	openapiNames, err := x.linkNames(ctx, ws, links, func() (func(context.Context, scope.Workspace, []string) (map[string]string, error), bool) {
 		if x.p.Connections == nil {
 			return nil, false
 		}
@@ -158,8 +155,8 @@ func (x *Clients) views(ctx context.Context, ws scope.Workspace, rows []store.Cl
 				v.Skills = append(v.Skills, ClientRef{ID: s.SkillID.String(), Name: s.Name})
 			}
 		}
-		v.MCPInstances = clientRefs(r.ID, mcp, mcpNames)
-		v.OpenAPIConnections = clientRefs(r.ID, openapi, openapiNames)
+		v.MCPInstances = clientRefs(r.ID, links, mcpNames)
+		v.OpenAPIConnections = clientRefs(r.ID, links, openapiNames)
 		sort.SliceStable(v.OpenAPIConnections, func(a, b int) bool { return v.OpenAPIConnections[a].Name < v.OpenAPIConnections[b].Name })
 		for _, t := range toolsets {
 			if t.ClientID == r.ID {
@@ -441,7 +438,7 @@ func (x *Clients) AddMCPInstance(ctx context.Context, c authn.Caller, client uui
 		return err
 	}
 	return x.s.write(ctx, c.Workspace, func(sess db.Session) error {
-		return clientStore().SetMCPInstance(ctx, sess, client, id, prefix, raw)
+		return clientStore().SetConnection(ctx, sess, client, id, prefix, raw)
 	})
 }
 
@@ -451,7 +448,7 @@ func (x *Clients) RemoveMCPInstance(ctx context.Context, c authn.Caller, client,
 		if err := x.inWorkspace(ctx, sess, client); err != nil {
 			return err
 		}
-		return clientStore().RemoveMCPInstance(ctx, sess, client, instance)
+		return clientStore().RemoveConnection(ctx, sess, client, instance)
 	})
 }
 
@@ -472,7 +469,7 @@ func (x *Clients) AddOpenAPIConnection(ctx context.Context, c authn.Caller, clie
 		return err
 	}
 	return x.s.write(ctx, c.Workspace, func(sess db.Session) error {
-		return clientStore().SetOpenAPIConnection(ctx, sess, client, id, prefix, raw)
+		return clientStore().SetConnection(ctx, sess, client, id, prefix, raw)
 	})
 }
 
@@ -482,7 +479,7 @@ func (x *Clients) RemoveOpenAPIConnection(ctx context.Context, c authn.Caller, c
 		if err := x.inWorkspace(ctx, sess, client); err != nil {
 			return err
 		}
-		return clientStore().RemoveOpenAPIConnection(ctx, sess, client, conn)
+		return clientStore().RemoveConnection(ctx, sess, client, conn)
 	})
 }
 

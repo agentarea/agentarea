@@ -196,7 +196,7 @@ func TestClientsLifecycle(t *testing.T) {
 		t.Errorf("personal instance: %v", err)
 	}
 	for _, inst := range []string{mcpOwn, mcpPlatform} {
-		clientExec(t, d, c.Workspace, `INSERT INTO mcp_server_instances (id, server_spec_id, name, workspace_id, created_by, transport) VALUES ($1, 's', 'n', $2, 'u', 'url')`, inst, c.Workspace.ID())
+		clientExec(t, d, c.Workspace, `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'n', $2, 'u') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport) SELECT id, 's', 'url' FROM c`, inst, c.Workspace.ID())
 	}
 	g.mu.Lock()
 	g.objects[mcpOwn] = true

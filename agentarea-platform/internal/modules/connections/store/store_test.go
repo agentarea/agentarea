@@ -60,9 +60,7 @@ func insertConnection(t *testing.T, pool *pgxpool.Pool, ws db.Session, name stri
 	t.Helper()
 	id := uuid.New()
 	if _, err := pool.Exec(context.Background(), `
-		INSERT INTO openapi_connections (id, workspace_id, created_by, name, description, base_url,
-			custom_headers, url_variables, available_tools, status, managed_by, created_at, updated_at)
-		VALUES ($1, $2, 'u1', $3, 'd', 'https://api.example.test', $4::json, '[]', '[]', 'active', $5, now(), now())`,
+		WITH c AS (INSERT INTO connections (id, kind, workspace_id, created_by, name, description, managed_by, created_at, updated_at) VALUES ($1, 'openapi', $2, 'u1', $3, 'd', $5, now(), now()) RETURNING id) INSERT INTO openapi_connections (id, base_url, custom_headers, url_variables, available_tools, status) SELECT id, 'https://api.example.test', $4::json, '[]', '[]', 'active' FROM c`,
 		id, ws.Workspace().ID(), name, headers, managed); err != nil {
 		t.Fatal(err)
 	}
@@ -122,8 +120,7 @@ func TestOAuthLinkCRUD(t *testing.T) {
 	pool := openPool(t)
 	s := workspace(t, pool)
 	inst := uuid.New()
-	if _, err := pool.Exec(ctx, `INSERT INTO mcp_server_instances (id, server_spec_id, name, json_spec, workspace_id,
-		created_by, transport, verification) VALUES ($1, '', 'i', '{}', $2, 'u1', 'url', '{}')`, inst, s.Workspace().ID()); err != nil {
+	if _, err := pool.Exec(ctx, `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'i', $2, 'u1') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, json_spec, transport, verification) SELECT id, '', '{}', 'url', '{}' FROM c`, inst, s.Workspace().ID()); err != nil {
 		t.Fatal(err)
 	}
 	l := Links{}

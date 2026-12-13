@@ -9,18 +9,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type ClientMcpInstance struct {
+type ClientConnection struct {
 	ClientID        uuid.UUID
-	McpInstanceID   uuid.UUID
+	ConnectionID    uuid.UUID
 	NamespacePrefix pgtype.Text
 	AllowedTools    []byte
-}
-
-type ClientOpenapiConnection struct {
-	ClientID            uuid.UUID
-	OpenapiConnectionID uuid.UUID
-	NamespacePrefix     pgtype.Text
-	AllowedTools        []byte
 }
 
 type ClientPlatformToolset struct {

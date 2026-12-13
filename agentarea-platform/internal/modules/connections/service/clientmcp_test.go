@@ -121,8 +121,8 @@ func newClientFixture(t *testing.T, denied []string) clientFixture {
 		Audit:    f.audit,
 		ClientBundles: fakeBundles{ws: clientWS, bundle: agentsapi.ClientBundle{
 			ID: clientID, Name: "Desk",
-			OpenAPI:  []agentsapi.ClientAttachment{{ID: connID.String(), AllowedTools: []string{"list invoices"}}},
-			Toolsets: []agentsapi.ClientToolset{{Toolset: "agentarea/agents"}},
+			Connections: []agentsapi.ClientAttachment{{ID: connID.String(), AllowedTools: []string{"list invoices"}}},
+			Toolsets:    []agentsapi.ClientToolset{{Toolset: "agentarea/agents"}},
 			Skills: []agentsapi.ClientSkill{
 				{ID: "s1", Name: "triage", Description: "Triage", Content: "Do triage."},
 				{ID: "s2", Name: "estimate", Description: "Estimate", Content: "Run calc."},
