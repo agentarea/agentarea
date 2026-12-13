@@ -87,7 +87,8 @@ export function mcpConnectionListRow(
 
 /** What the filters and sections read off an OpenAPI connection. */
 export function openApiConnectionListRow(
-  connection: OpenAPIConnection
+  connection: OpenAPIConnection,
+  usage: ConnectionUsage | undefined
 ): ConnectionListRow {
   const toolCount = connection.available_tools.length;
   return {
@@ -98,7 +99,7 @@ export function openApiConnectionListRow(
       toolCount,
       connection.last_dispatch
     ),
-    _usage: undefined,
+    _usage: usage,
   };
 }
 

@@ -24,10 +24,8 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { Textarea } from "@/components/ui/textarea";
 import { formatApiError } from "@/lib/api-errors";
-import {
-  createOpenAPIConnectionAction as createOpenAPIConnection,
-  previewOpenAPISpecAction as previewOpenAPISpec,
-} from "@/lib/server-actions";
+import { previewOpenAPISpecAction as previewOpenAPISpec } from "@/lib/server-actions";
+import { createConnectionAction } from "../actions";
 import { CredentialEncryptionNote } from "../components/CredentialFields";
 import { HeaderRows, type HeaderRow } from "../components/HeaderRows";
 import { SecretRows, type SecretRow } from "../components/SecretRows";
@@ -225,16 +223,19 @@ export function AddOpenAPIForm() {
     announceFormSubmitting(formRef.current, true);
     let leaving = false;
     try {
-      const { error: createError } = await createOpenAPIConnection({
+      const { error: createError } = await createConnectionAction({
+        kind: "openapi",
         name,
-        base_url: baseUrl,
         description: description || undefined,
-        spec_url: specMode === "url" ? specUrl || undefined : undefined,
-        spec_content: specContent,
-        custom_headers:
-          nonEmptyHeaders.length > 0 ? nonEmptyHeaders : undefined,
-        custom_query_params:
-          nonEmptyQueryParams.length > 0 ? nonEmptyQueryParams : undefined,
+        openapi: {
+          base_url: baseUrl,
+          spec_url: specMode === "url" ? specUrl || undefined : undefined,
+          spec_content: specContent,
+          custom_headers:
+            nonEmptyHeaders.length > 0 ? nonEmptyHeaders : undefined,
+          custom_query_params:
+            nonEmptyQueryParams.length > 0 ? nonEmptyQueryParams : undefined,
+        },
       });
 
       if (createError) {

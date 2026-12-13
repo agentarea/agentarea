@@ -39,6 +39,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { createClientAction, listClientsAction } from "@/lib/server-actions";
+import { clientConnections } from "./clientConnections";
 import { ClientsListSkeleton } from "./ClientsSkeleton";
 
 const McpIcon = ENTITY_ICONS.mcp;
@@ -175,10 +176,10 @@ export default function ClientsClient({
       render: (value: string) => <HarnessBadge kind={value} />,
     },
     {
-      header: "MCP",
+      header: t("columnConnections"),
       accessor: "mcp_instances",
-      render: (value: ClientResponse["mcp_instances"]) => (
-        <NameChips items={value} />
+      render: (_value: unknown, client?: ClientResponse) => (
+        <NameChips items={client ? clientConnections(client) : []} />
       ),
     },
     {
@@ -232,7 +233,7 @@ export default function ClientsClient({
               />
             }
             cardContent={(client: ClientResponse) => {
-              const mcpCount = client.mcp_instances?.length ?? 0;
+              const mcpCount = clientConnections(client).length;
               const skillCount = client.skills?.length ?? 0;
               return (
                 <div className="flex h-full flex-col gap-2">

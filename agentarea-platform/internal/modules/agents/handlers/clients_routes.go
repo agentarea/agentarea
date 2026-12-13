@@ -102,6 +102,10 @@ func mountClients(r chi.Router, _ func(rq request) chi.Router, w *gen.ServerInte
 		Post(p+"/{client_id}/openapi-connections", w.AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost)
 	edit(request{pathUUIDs: []string{"client_id", "connection_id"}}).
 		Delete(p+"/{client_id}/openapi-connections/{connection_id}", w.RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete)
+	edit(request{pathUUIDs: id, body: clientAssociationBody(true)}).
+		Post(p+"/{client_id}/connections", w.AddConnectionToClientV1ClientsClientIdConnectionsPost)
+	edit(request{pathUUIDs: []string{"client_id", "connection_id"}}).
+		Delete(p+"/{client_id}/connections/{connection_id}", w.RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete)
 	edit(request{pathUUIDs: id, body: clientToolsetBody}).
 		Post(p+"/{client_id}/platform-toolsets", w.AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost)
 	edit(request{pathUUIDs: id}).Delete(p+"/{client_id}/platform-toolsets/*", clientRemoveToolset(s, errs))

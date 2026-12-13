@@ -1,9 +1,11 @@
 import { getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
 import { AdminOnlyState } from "@/components/AdminOnlyState";
 import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
 import { getViewerCapabilities } from "@/lib/workspace-context";
 import { fetchAuditLogs } from "../../../settings/audit/actions";
 import AuditLogClient from "../../../settings/audit/AuditLogClient";
+import { getConnectionCached } from "../connectionData";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -15,6 +17,8 @@ interface Props {
  */
 export default async function ConnectionActivityPage({ params }: Props) {
   const { id } = await params;
+  // An API connection's changes are not audited; it has no Activity tab.
+  if ((await getConnectionCached(id)).kind !== "mcp") notFound();
   const { canAdminister } = await getViewerCapabilities();
 
   if (!canAdminister) {

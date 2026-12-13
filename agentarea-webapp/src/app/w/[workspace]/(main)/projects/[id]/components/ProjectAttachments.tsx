@@ -10,6 +10,7 @@ import {
 } from "@/components/AttachmentSection";
 import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
+import SectionLoadError from "@/components/SectionLoadError";
 import { Badge } from "@/components/ui/badge";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { useViewerCapabilities } from "@/components/ViewerCapabilities";
@@ -18,17 +19,17 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import { mcpAppEntries } from "@/lib/apps/mcp/tools";
 import { deterministicHue } from "@/lib/avatar-hue";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
-import { mcpRefIdentity } from "@/lib/mcp/resolveMcpRef";
 import {
   addAgentToProjectAction,
-  addMcpInstanceToProjectAction,
+  addConnectionToProjectAction,
   addSkillToProjectAction,
   getProjectAction,
   listAgentsAction,
   removeAgentFromProjectAction,
-  removeMcpInstanceFromProjectAction,
+  removeConnectionFromProjectAction,
   removeSkillFromProjectAction,
 } from "@/lib/server-actions";
+import { connectionIdentity } from "../../../connections/connection-item";
 
 const AgentIcon = ENTITY_ICONS.agent;
 const McpIcon = ENTITY_ICONS.mcp;
@@ -58,18 +59,30 @@ export default function ProjectAttachments({
     skills: allSkills,
     mcpInstances: allMcpInstances,
     mcpServers,
+    connections: allConnections,
     loading: resourcesLoading,
-  } = useAttachableResources({ enabled: canAttach });
+    failed,
+    refresh: refreshResources,
+  } = useAttachableResources({ enabled: canAttach, withConnections: true });
+  // A failed list is said as such, never shown as "no connections yet".
+  const connectionsFailed = failed.includes("connections");
   const appIds = new Set(
     mcpAppEntries(allMcpInstances)
       .filter((app) => app.standalone)
       .map((app) => app.instanceId)
   );
+  // A folder links connections of both kinds (ADR-0071). Its refs carry the
+  // kind, so one the caller cannot list still gets its own mark.
+  const linked = project.connections ?? [];
   const appAccess = new Map(
-    (project.mcp_instances ?? []).map((ref) => [ref.id, ref.access ?? "none"])
+    linked.map((ref) => [ref.id, ref.access ?? "none"])
   );
-  const mcpIdentity = (instance: { id: string }) =>
-    mcpRefIdentity(instance.id, allMcpInstances, mcpServers);
+  const listed = new Map(allConnections.map((item) => [item.id, item]));
+  const attachedConnections = linked.map(
+    (ref) => listed.get(ref.id) ?? { ...ref, description: null }
+  );
+  const identityOf = (item: (typeof attachedConnections)[number]) =>
+    connectionIdentity(item, allMcpInstances, mcpServers);
 
   useEffect(() => {
     if (!canAttach) return;
@@ -153,25 +166,35 @@ export default function ProjectAttachments({
           sheetTitle={t("connections")}
           sheetDescription={t("connectionsSheetDescription")}
           availableTitle={t("availableConnections")}
-          attached={hydrateAttachments(project.mcp_instances, allMcpInstances)}
-          available={allMcpInstances}
+          attached={attachedConnections}
+          available={allConnections}
           loading={resourcesLoading}
           emptyLabel={t("noConnections")}
-          emptyAvailable={<p>{t("noAvailableConnections")}</p>}
-          onAdd={(item) => addMcpInstanceToProjectAction(projectId, item.id)}
+          emptyAvailable={
+            connectionsFailed ? (
+              <SectionLoadError
+                className="mb-0"
+                message={t("connectionsLoadFailed")}
+                onRetry={refreshResources}
+              />
+            ) : (
+              <p>{t("noAvailableConnections")}</p>
+            )
+          }
+          onAdd={(item) => addConnectionToProjectAction(projectId, item.id)}
           onRemove={(item) =>
-            removeMcpInstanceFromProjectAction(projectId, item.id)
+            removeConnectionFromProjectAction(projectId, item.id)
           }
           onChanged={onChanged}
-          renderMark={(instance) => (
+          renderMark={(item) => (
             <EntityMark
-              identity={mcpIdentity(instance)}
+              identity={identityOf(item)}
               className="h-4 w-4 rounded-sm"
             />
           )}
-          renderTile={(instance) => (
+          renderTile={(item) => (
             <EntityMark
-              identity={mcpIdentity(instance)}
+              identity={identityOf(item)}
               className="h-6 w-6 shrink-0 rounded-[7px]"
             />
           )}

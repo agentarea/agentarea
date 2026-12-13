@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { KeyRound } from "lucide-react";
 import FormError from "@/components/FormError";
+import NoticeBanner from "@/components/NoticeBanner";
 import {
   EmptyRow,
   FactRow,
@@ -34,9 +35,12 @@ import {
 } from "../../oauth-connect-state";
 import { OAuthConnectPanel } from "../../OAuthConnectPanel";
 import type { MCPInstance, MCPServer } from "../../types";
+import { updateConnectionAction } from "../actions";
 
 interface Props {
   instance: MCPInstance;
+  /** Whether the caller may change the connection; without it the page only shows. */
+  canEdit: boolean;
   serverSpec: MCPServer | null;
   /** Null when the connection cannot have one or the deployment has none. */
   egressExits: EgressExitChoices | null;
@@ -44,10 +48,12 @@ interface Props {
 
 export default function MCPInstanceSettings({
   instance,
+  canEdit,
   serverSpec,
   egressExits,
 }: Props) {
   const t = useTranslations("MCPServersPage.instanceDetail");
+  const tReadOnly = useTranslations("MCPServersPage.readOnly");
   const tConn = useTranslations("OpenAPIConnection");
   const router = useWorkspaceRouter();
   const searchParams = useSearchParams();
@@ -122,16 +128,15 @@ export default function MCPInstanceSettings({
     setIsSavingHeaders(true);
     setSaveConfigError(null);
     try {
-      const { updateMCPServerInstanceAction } = await import(
-        "@/lib/server-actions"
-      );
       // The update replaces json_spec; the helper leaves out the transport
       // fields the API refuses back and keeps a secret left blank.
-      const result = await updateMCPServerInstanceAction(instance.id, {
-        json_spec: headersUpdateSpec(
-          instance.json_spec ?? {},
-          headersDraft ?? []
-        ),
+      const result = await updateConnectionAction(instance.id, {
+        mcp: {
+          json_spec: headersUpdateSpec(
+            instance.json_spec ?? {},
+            headersDraft ?? []
+          ),
+        },
       });
       if (result.error) {
         setSaveConfigError(
@@ -160,7 +165,15 @@ export default function MCPInstanceSettings({
           </FormError>
         )}
 
-        {isUrlType && (
+        {!canEdit && (
+          <NoticeBanner title={tReadOnly("title")}>
+            {instance.managed_by === "platform"
+              ? tReadOnly("platformDescription")
+              : tReadOnly("description")}
+          </NoticeBanner>
+        )}
+
+        {canEdit && isUrlType && (
           <SectionCard>
             <SectionCardHead
               icon={<KeyRound />}
@@ -189,15 +202,17 @@ export default function MCPInstanceSettings({
               title={t("connection.headers")}
               count={headers.length}
               action={
-                <SectionEditAction
-                  open={headersDraft !== null}
-                  hasRows={headers.length > 0}
-                  busy={isSavingHeaders}
-                  onOpen={openHeaders}
-                  onCancel={() => setHeadersDraft(null)}
-                  onSave={handleSaveHeaders}
-                  saveLabel={tConn("saveHeaders")}
-                />
+                canEdit && (
+                  <SectionEditAction
+                    open={headersDraft !== null}
+                    hasRows={headers.length > 0}
+                    busy={isSavingHeaders}
+                    onOpen={openHeaders}
+                    onCancel={() => setHeadersDraft(null)}
+                    onSave={handleSaveHeaders}
+                    saveLabel={tConn("saveHeaders")}
+                  />
+                )
               }
             />
             {headersDraft !== null ? (
@@ -249,18 +264,15 @@ export default function MCPInstanceSettings({
             instanceId={instance.id}
             boundExitId={boundEgressExit(instance.json_spec ?? {})}
             choices={egressExits}
+            readOnly={!canEdit}
           />
         )}
 
         <ConnectionCostSection
           cost={instance.cost}
           managedBy={instance.managed_by}
-          onSave={async (cost) => {
-            const { updateMCPServerInstanceAction } = await import(
-              "@/lib/server-actions"
-            );
-            return updateMCPServerInstanceAction(instance.id, { cost });
-          }}
+          readOnly={!canEdit}
+          onSave={(cost) => updateConnectionAction(instance.id, { cost })}
           onSaved={() => router.refresh()}
         />
       </div>

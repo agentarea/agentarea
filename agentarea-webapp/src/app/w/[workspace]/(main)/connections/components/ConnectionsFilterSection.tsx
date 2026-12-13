@@ -30,7 +30,9 @@ export default async function ConnectionsFilterSection({
       ...instances.map((instance) =>
         mcpConnectionListRow(instance, usage[instance.id])
       ),
-      ...openApiConnections.map(openApiConnectionListRow),
+      ...openApiConnections.map((connection) =>
+        openApiConnectionListRow(connection, usage[connection.id])
+      ),
     ],
     "all"
   );

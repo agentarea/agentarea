@@ -19,6 +19,12 @@ import type {
   AddAgentToProjectV1ProjectsProjectIdAgentsPostData,
   AddAgentToProjectV1ProjectsProjectIdAgentsPostErrors,
   AddAgentToProjectV1ProjectsProjectIdAgentsPostResponses,
+  AddConnectionToClientV1ClientsClientIdConnectionsPostData,
+  AddConnectionToClientV1ClientsClientIdConnectionsPostErrors,
+  AddConnectionToClientV1ClientsClientIdConnectionsPostResponses,
+  AddConnectionToProjectV1ProjectsProjectIdConnectionsPostData,
+  AddConnectionToProjectV1ProjectsProjectIdConnectionsPostErrors,
+  AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponses,
   AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostData,
   AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostErrors,
   AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponses,
@@ -858,6 +864,12 @@ import type {
   RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteData,
   RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteErrors,
   RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteResponses,
+  RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteData,
+  RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteErrors,
+  RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponses,
+  RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteData,
+  RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteErrors,
+  RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponses,
   RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteData,
   RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteErrors,
   RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponses,
@@ -13732,3 +13744,141 @@ export const updateConnectionV1ConnectionsConnectionIdPatch = <
       ...options.headers,
     },
   });
+
+/**
+ * Add Connection To Project
+ *
+ * Link a connection of either kind to a project (ADR-0071).
+ */
+export const addConnectionToProjectV1ProjectsProjectIdConnectionsPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    AddConnectionToProjectV1ProjectsProjectIdConnectionsPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponses,
+  AddConnectionToProjectV1ProjectsProjectIdConnectionsPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponses,
+    AddConnectionToProjectV1ProjectsProjectIdConnectionsPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/connections",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Remove Connection From Project
+ *
+ * Unlink a connection of either kind from a project; it is no longer shared into the folder.
+ */
+export const removeConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponses,
+    RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).delete<
+      RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponses,
+      RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/projects/{project_id}/connections/{connection_id}",
+      ...options,
+    });
+
+/**
+ * Add Connection To Client
+ *
+ * Attach a connection of either kind to a client, or replace how an attached one is served (ADR-0071).
+ */
+export const addConnectionToClientV1ClientsClientIdConnectionsPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    AddConnectionToClientV1ClientsClientIdConnectionsPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  AddConnectionToClientV1ClientsClientIdConnectionsPostResponses,
+  AddConnectionToClientV1ClientsClientIdConnectionsPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    AddConnectionToClientV1ClientsClientIdConnectionsPostResponses,
+    AddConnectionToClientV1ClientsClientIdConnectionsPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/clients/{client_id}/connections",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Remove Connection From Client
+ *
+ * Detach a connection of either kind from a client.
+ */
+export const removeConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponses,
+    RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).delete<
+      RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponses,
+      RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id}",
+      ...options,
+    });

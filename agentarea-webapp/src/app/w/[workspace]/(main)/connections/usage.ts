@@ -16,25 +16,37 @@ export interface ConnectionUsage {
   folders: string[];
 }
 
-/** A folder as the projects list returns it, with its linked connections. */
+/** A folder as the projects list returns it, with its linked connections of both kinds. */
 export interface FolderLinks {
   name: string;
-  mcp_instances?: { id: string }[] | null;
+  connections?: { id: string }[] | null;
+}
+
+/** A connection as usage keys it: an agent names it by id or name, under its kind's tool type. */
+export interface ConnectionKey {
+  id: string;
+  name: string;
+  kind: "mcp" | "openapi";
 }
 
 /**
- * A raw agent tool-config references an MCP connection by instance UUID or by
- * instance name — the same rule the backend applies in `_mcp_config_matches`.
+ * A raw agent tool-config references a connection by UUID or by name, under
+ * the tool type of its kind — the same rule the backend applies in
+ * `_mcp_config_matches`. Names are matched within a kind only. A
+ * `connection` entry (ADR-0071) names a connection of either kind by its id.
  */
 export function buildConnectionUsage(
   agents: AgentResponse[],
-  connectionKeys: { id: string; name: string }[],
+  connectionKeys: ConnectionKey[],
   folders: FolderLinks[] = []
 ): Record<string, ConnectionUsage> {
   const keyById = new Map<string, string>();
+  const ids = new Set(connectionKeys.map((connection) => connection.id));
   for (const connection of connectionKeys) {
-    keyById.set(connection.id, connection.id);
-    if (connection.name) keyById.set(connection.name, connection.id);
+    keyById.set(`${connection.kind}:${connection.id}`, connection.id);
+    if (connection.name) {
+      keyById.set(`${connection.kind}:${connection.name}`, connection.id);
+    }
   }
 
   const grantedByConnection = new Map<string, Set<string>>();
@@ -45,8 +57,19 @@ export function buildConnectionUsage(
     // One agent may list the same connection once; count it once per config.
     const seen = new Set<string>();
     for (const toolConfig of agent.tools ?? []) {
-      if (toolConfig.type !== "mcp") continue;
-      const connectionId = keyById.get(toolConfig.name);
+      if (
+        toolConfig.type !== "mcp" &&
+        toolConfig.type !== "openapi" &&
+        toolConfig.type !== "connection"
+      ) {
+        continue;
+      }
+      const connectionId =
+        toolConfig.type === "connection"
+          ? ids.has(toolConfig.name)
+            ? toolConfig.name
+            : undefined
+          : keyById.get(`${toolConfig.type}:${toolConfig.name}`);
       if (!connectionId || seen.has(connectionId)) continue;
       seen.add(connectionId);
       agentsByConnection.set(
@@ -61,7 +84,12 @@ export function buildConnectionUsage(
       }
       const granted =
         grantedByConnection.get(connectionId) ?? new Set<string>();
-      for (const permission of allowed) granted.add(permission.tool_name);
+      // An API connection's settings list operation names; an MCP server's, permissions.
+      for (const permission of allowed) {
+        granted.add(
+          typeof permission === "string" ? permission : permission.tool_name
+        );
+      }
       grantedByConnection.set(connectionId, granted);
     }
   }
@@ -75,7 +103,7 @@ export function buildConnectionUsage(
         : (grantedByConnection.get(connection.id)?.size ?? 0),
       folders: folders
         .filter((folder) =>
-          folder.mcp_instances?.some((ref) => ref.id === connection.id)
+          folder.connections?.some((ref) => ref.id === connection.id)
         )
         .map((folder) => folder.name),
     };

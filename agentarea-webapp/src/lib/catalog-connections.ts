@@ -3,12 +3,11 @@ import type { CatalogConnection } from "@/api/client/types.gen";
 /** The connections list param that narrows it to one catalog item's connections. */
 export const CATALOG_SOURCE_PARAM = "source";
 
+/** A connection's page: one per connection, whatever its kind (ADR-0071). */
 export function connectionHref(
-  connection: Pick<CatalogConnection, "id" | "kind">
+  connection: Pick<CatalogConnection, "id">
 ): string {
-  return connection.kind === "openapi"
-    ? `/connections/openapi/${connection.id}`
-    : `/connections/${connection.id}`;
+  return `/connections/${connection.id}`;
 }
 
 /**

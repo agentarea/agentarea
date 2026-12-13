@@ -50,8 +50,8 @@ import {
 import { env } from "@/env";
 import {
   addAgentToProject,
-  addMcpInstanceToClient,
-  addMcpInstanceToProject,
+  addConnectionToClient,
+  addConnectionToProject,
   addPlatformToolsetToClient,
   addSkillMember,
   addSkillToClient,
@@ -66,7 +66,6 @@ import {
   createClient,
   createMCPAuthConfig,
   createMCPServerInstance,
-  createOpenAPIConnection,
   createProject,
   createProviderConfig,
   createSkill,
@@ -74,7 +73,6 @@ import {
   deleteAgentWallet,
   deleteClient,
   deleteModelInstance,
-  deleteOpenAPIConnection,
   deleteProject,
   deleteSkill,
   discoverMCPInstanceTools,
@@ -90,7 +88,6 @@ import {
   getAgentWalletPayments,
   getMCPServerInstance,
   getNetworkTopology,
-  getOpenAPIConnection,
   getProject,
   getSkill,
   getSkillContent,
@@ -101,6 +98,7 @@ import {
   installSkill,
   listAgents,
   listClients,
+  listConnections,
   listMCPAuthConfigs,
   listMCPServerInstances,
   listMCPServers,
@@ -125,8 +123,8 @@ import {
   planWorkspaceUploads,
   previewOpenAPISpec,
   removeAgentFromProject,
-  removeMcpInstanceFromClient,
-  removeMcpInstanceFromProject,
+  removeConnectionFromClient,
+  removeConnectionFromProject,
   removePlatformToolsetFromClient,
   removeSkillFromClient,
   removeSkillFromProject,
@@ -145,7 +143,6 @@ import {
   updateAllSkills,
   updateInstalledSkill,
   updateMCPServerInstance,
-  updateOpenAPIConnection,
   updateProject,
   updateProviderConfig,
   updateSkill,
@@ -627,28 +624,8 @@ export async function listOpenAPIConnectionsAction(
   return await listOpenAPIConnections(params);
 }
 
-export async function getOpenAPIConnectionAction(connectionId: string) {
-  return await getOpenAPIConnection(connectionId);
-}
-
-export async function deleteOpenAPIConnectionAction(connectionId: string) {
-  return await deleteOpenAPIConnection(connectionId);
-}
-
 export async function discoverOpenAPIToolsAction(connectionId: string) {
   return await discoverOpenAPITools(connectionId);
-}
-
-export async function createOpenAPIConnectionAction(
-  body: Parameters<typeof createOpenAPIConnection>[0]
-) {
-  const result = await createOpenAPIConnection(body);
-  if (!result.error) {
-    // Invalidate the list so the new connection is present when the form
-    // navigates to /connections (the client no longer calls router.refresh).
-    revalidatePath(await requestWorkspacePath("/connections"));
-  }
-  return result;
 }
 
 /** Connect a catalog API with the keys its form asks for; each call is another connection. */
@@ -675,13 +652,6 @@ export async function connectCatalogApiAction(
   return { data: result.data, error: null };
 }
 
-export async function updateOpenAPIConnectionAction(
-  connectionId: string,
-  body: Parameters<typeof updateOpenAPIConnection>[1]
-) {
-  return await updateOpenAPIConnection(connectionId, body);
-}
-
 /** Share a connection with the workspace, or make it its owner's again. */
 export async function setOpenAPIConnectionSharingAction(
   connectionId: string,
@@ -690,11 +660,14 @@ export async function setOpenAPIConnectionSharingAction(
   const result = await setOpenAPIConnectionSharing(connectionId, shared);
   if (!result.error) {
     revalidatePath(await requestWorkspacePath("/connections"));
-    revalidatePath(
-      await requestWorkspacePath(`/connections/openapi/${connectionId}`)
-    );
+    revalidatePath(await requestWorkspacePath(`/connections/${connectionId}`));
   }
   return result;
+}
+
+/** Every connection the caller sees, of both kinds (ADR-0071). */
+export async function listConnectionsAction() {
+  return await listConnections();
 }
 
 export async function listMCPServerInstancesAction() {
@@ -998,25 +971,25 @@ export async function removeSkillFromClientAction(
   return await removeSkillFromClient(clientId, skillId);
 }
 
-export async function addMcpInstanceToClientAction(
+export async function addConnectionToClientAction(
   clientId: string,
-  mcpInstanceId: string,
+  connectionId: string,
   namespacePrefix?: string | null,
   allowedTools?: string[] | null
 ) {
-  return await addMcpInstanceToClient(
+  return await addConnectionToClient(
     clientId,
-    mcpInstanceId,
+    connectionId,
     namespacePrefix,
     allowedTools
   );
 }
 
-export async function removeMcpInstanceFromClientAction(
+export async function removeConnectionFromClientAction(
   clientId: string,
-  mcpInstanceId: string
+  connectionId: string
 ) {
-  return await removeMcpInstanceFromClient(clientId, mcpInstanceId);
+  return await removeConnectionFromClient(clientId, connectionId);
 }
 
 export async function addPlatformToolsetToClientAction(
@@ -1111,18 +1084,18 @@ export async function removeAgentFromProjectAction(
   return await removeAgentFromProject(projectId, agentId);
 }
 
-export async function addMcpInstanceToProjectAction(
+export async function addConnectionToProjectAction(
   projectId: string,
-  mcpInstanceId: string
+  connectionId: string
 ) {
-  return await addMcpInstanceToProject(projectId, mcpInstanceId);
+  return await addConnectionToProject(projectId, connectionId);
 }
 
-export async function removeMcpInstanceFromProjectAction(
+export async function removeConnectionFromProjectAction(
   projectId: string,
-  mcpInstanceId: string
+  connectionId: string
 ) {
-  return await removeMcpInstanceFromProject(projectId, mcpInstanceId);
+  return await removeConnectionFromProject(projectId, connectionId);
 }
 
 export async function listProjectFilesAction(projectId: string) {

@@ -19,9 +19,9 @@ describe("existingConnectionsHref", () => {
     );
   });
 
-  it("opens the one API connection on its own page", () => {
+  it("opens the one API connection on the same page an MCP one has", () => {
     expect(existingConnectionsHref(ITEM, [{ id: "c1", kind: "openapi" }])).toBe(
-      "/connections/openapi/c1"
+      "/connections/c1"
     );
   });
 

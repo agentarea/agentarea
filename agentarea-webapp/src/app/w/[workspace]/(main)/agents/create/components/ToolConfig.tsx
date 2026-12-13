@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Pencil, Wrench } from "lucide-react";
+import { Pencil, Plug, Wrench } from "lucide-react";
 import {
   Control,
   FieldErrors,
@@ -196,6 +196,24 @@ const ToolConfig = ({
     control,
     name: "tools_config.mcp_server_configs",
   });
+  // Entries the form does not edit, kept as they came. A connection entry
+  // among them names a connection the workspace no longer sees (ADR-0071):
+  // the run skips it, so it is shown as not connected and can be removed.
+  const carriedTools = useWatch({
+    control,
+    name: "tools_config.carried_tools",
+  });
+  const missingConnections = (carriedTools ?? []).filter(
+    (tool) => tool.type === "connection"
+  );
+  const removeMissingConnection = (name: string) =>
+    setValue(
+      "tools_config.carried_tools",
+      (carriedTools ?? []).filter(
+        (tool) => !(tool.type === "connection" && tool.name === name)
+      ),
+      { shouldDirty: true }
+    );
   // Picked tools whose settings are shown under their row.
   const [openTools, setOpenTools] = useState<string[]>([]);
   const toggleTool = (key: string) =>
@@ -871,7 +889,8 @@ const ToolConfig = ({
               toolGroups.length +
               visibleBuiltinToolFields.length +
               toolFields.length +
-              (openapiFields?.length ?? 0)
+              (openapiFields?.length ?? 0) +
+              missingConnections.length
             }
             empty={t("create.agentToolsDescription")}
           >
@@ -1121,6 +1140,24 @@ const ToolConfig = ({
                 </SelectedItemRow>
               );
             })}
+            {missingConnections.map((tool) => (
+              <SelectedItemRow
+                key={`connection-${tool.name}`}
+                avatar={
+                  <EntityAvatar
+                    hue={deterministicHue(tool.name)}
+                    size={24}
+                    iconScale={0.45}
+                    icon={<Plug strokeWidth={1.85} />}
+                    aria-hidden
+                  />
+                }
+                title={<span className="opacity-60">{tool.name}</span>}
+                subtitle={t("create.connectionMissing")}
+                removeLabel={t("create.removeTool", { name: tool.name })}
+                onRemove={() => removeMissingConnection(tool.name)}
+              />
+            ))}
           </SelectedItems>
         </div>
       </AccordionControl>

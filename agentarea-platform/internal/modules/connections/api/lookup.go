@@ -24,9 +24,11 @@ const (
 )
 
 // ConnectionRef is a connection's name and kind (KindMCP or KindOpenAPI).
+// Platform is set when the platform manages it: every workspace may use it.
 type ConnectionRef struct {
-	Name string
-	Kind string
+	Name     string
+	Kind     string
+	Platform bool
 }
 
 // App is a connection as a folder opens it as an app: what the app page

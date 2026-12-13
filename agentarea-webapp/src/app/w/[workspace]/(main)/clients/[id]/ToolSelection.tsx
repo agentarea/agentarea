@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type {
-  ClientMcpInstanceRef,
   ClientPlatformToolsetRef,
   PlatformToolsetResponse,
 } from "@/api/client";
@@ -15,18 +14,19 @@ import {
   type ApiResultLike,
 } from "@/lib/api-errors";
 import {
-  addMcpInstanceToClientAction,
+  addConnectionToClientAction,
   addPlatformToolsetToClientAction,
 } from "@/lib/server-actions";
 import {
   MethodsList,
   type Method,
 } from "../../agents/create/components/MethodsList";
+import type { ClientConnection } from "../clientConnections";
 
 type SaveResult = { error?: unknown };
 
-/** An attached MCP instance's reported tools, or why they could not be read. */
-export type McpToolsResult = { tools: Method[] } | { error: string };
+/** An attached connection's stored tools, or why they could not be read. */
+export type ConnectionToolsResult = { tools: Method[] } | { error: string };
 
 /**
  * Checkboxes over a harness attachment's tools. A toggle saves at once; the
@@ -139,16 +139,16 @@ export function PlatformToolsetMethods({
   );
 }
 
-/** The tools of an attached MCP instance the harness serves. */
-export function McpInstanceTools({
+/** The tools of an attached connection, of either kind, the harness serves. */
+export function ConnectionTools({
   clientId,
   attachment,
   result,
   onSaved,
 }: {
   clientId: string;
-  attachment: ClientMcpInstanceRef;
-  result: McpToolsResult | undefined;
+  attachment: ClientConnection;
+  result: ConnectionToolsResult | undefined;
   onSaved: () => void;
 }) {
   const t = useTranslations("ClientsPage.tools");
@@ -170,7 +170,7 @@ export function McpInstanceTools({
         tools={result.tools}
         enabled={attachment.allowed_tools ?? names}
         save={(enabled) =>
-          addMcpInstanceToClientAction(
+          addConnectionToClientAction(
             clientId,
             attachment.id,
             attachment.namespace_prefix,

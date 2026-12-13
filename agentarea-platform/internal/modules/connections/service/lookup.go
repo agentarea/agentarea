@@ -153,7 +153,7 @@ func (l *Lookup) Connections(ctx context.Context, ws scope.Workspace, ids []stri
 	err := l.session(ctx, ws, func(s db.Session) error {
 		found, err := l.Store.ConnectionRefs(ctx, s, parsed)
 		for id, r := range found {
-			out[id.String()] = api.ConnectionRef{Name: r.Name, Kind: r.Kind}
+			out[id.String()] = api.ConnectionRef{Name: r.Name, Kind: r.Kind, Platform: r.Platform}
 		}
 		return err
 	})

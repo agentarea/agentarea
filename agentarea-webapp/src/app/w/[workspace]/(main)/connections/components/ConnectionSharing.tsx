@@ -2,7 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { Lock, Users } from "lucide-react";
+import { Eye, Lock, Users } from "lucide-react";
 import FormError from "@/components/FormError";
 import {
   SectionCard,
@@ -33,6 +33,31 @@ export function PersonalBadge() {
         </Badge>
       </TooltipTrigger>
       <TooltipContent side="top">{t("personalHint")}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * Marks a connection the caller may read but not change: one the platform
+ * provides, or one nobody granted them edit on.
+ */
+export function ReadOnlyBadge({ platform }: { platform: boolean }) {
+  const t = useTranslations("MCPServersPage.readOnly");
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge
+          size="sm"
+          variant="secondary"
+          className="h-5 shrink-0 gap-1 px-1.5 font-normal"
+        >
+          <Eye className="h-3 w-3" aria-hidden />
+          {platform ? t("platformBadge") : t("title")}
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent side="top">
+        {platform ? t("platformDescription") : t("description")}
+      </TooltipContent>
     </Tooltip>
   );
 }

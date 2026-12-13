@@ -64,22 +64,23 @@ async function MyConnectionsSectionServer({
   const t = await getTranslations("MCPServersPage");
 
   const {
-    instancesResponse,
-    openApiResponse,
+    connectionsResponse,
     agentsResponse,
     specsResponse,
     instances: mcpInstances,
     openApiConnections,
+    unreadable,
+    rights,
     usage,
   } = await getConnectionsFrom(source);
 
-  if (instancesResponse.error) {
+  if (connectionsResponse.error) {
     return (
       <RetryEmptyState
         title={t("loadErrors.title")}
         description={apiErrorMessage(
-          instancesResponse,
-          t("loadErrors.instances")
+          connectionsResponse,
+          t("loadErrors.connections")
         )}
       />
     );
@@ -87,9 +88,6 @@ async function MyConnectionsSectionServer({
 
   // A failed part is reported where the list starts, never rendered as a
   // shorter list or as "unused" connections.
-  const openApiError = openApiResponse.error
-    ? apiErrorMessage(openApiResponse, t("loadErrors.openapi"))
-    : null;
   const usageError =
     agentsResponse.error || !agentsResponse.data
       ? apiErrorMessage(agentsResponse, t("loadErrors.usage"))
@@ -104,10 +102,19 @@ async function MyConnectionsSectionServer({
     );
   }
   const mcpServers = (specsResponse?.data ?? []) as MCPServer[];
-  const loadErrors = (
+  // A connection whose record does not fit its kind is named here; the rest
+  // of the list still shows.
+  const loadErrors = (usageError || unreadable.length > 0) && (
     <>
-      {openApiError && <SectionLoadError message={openApiError} />}
       {usageError && <SectionLoadError message={usageError} />}
+      {unreadable.length > 0 && (
+        <SectionLoadError
+          message={t("loadErrors.unreadable", {
+            count: unreadable.length,
+            names: unreadable.join(", "),
+          })}
+        />
+      )}
     </>
   );
 
@@ -139,10 +146,6 @@ async function MyConnectionsSectionServer({
 
   const totalConnections = filteredInstances.length + filteredOpenApi.length;
 
-  if (openApiError && mcpInstances.length === 0) {
-    return loadErrors;
-  }
-
   if (searchQuery.trim() && totalConnections === 0) {
     return (
       <div className="py-1">
@@ -164,6 +167,7 @@ async function MyConnectionsSectionServer({
         mcpInstances={filteredInstances}
         mcpServers={mcpServers}
         openApiConnections={filteredOpenApi}
+        rights={rights}
         usage={usage}
         viewMode={viewMode}
         filter={filter}

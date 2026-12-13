@@ -216,12 +216,19 @@ func TestAnAPIConnectionIsLinkedSharedAndOpenedInAFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	folder := uuid.MustParse(p.ID)
-	if err := svc.Link(ctx, ws, domain.LinkConnection, folder, api.String()); err != nil {
+	c := callerIn(ws, "u", false)
+	// Linking puts the connection in reach of the folder: a caller who may not
+	// use it (someone else's personal connection) does not find it.
+	var nf *domain.NotFoundError
+	if err := svc.Link(ctx, c, domain.LinkConnection, folder, api.String()); !errors.As(err, &nf) || nf.Label != "Connection" {
+		t.Fatalf("a connection the caller may not use was linked: %v", err)
+	}
+	g.allow(authz.CanUseConnection, api.String())
+	if err := svc.Link(ctx, c, domain.LinkConnection, folder, api.String()); err != nil {
 		t.Fatal(err)
 	}
 	// The /mcp-instances routes and tool take an MCP server only.
-	var nf *domain.NotFoundError
-	if err := svc.Link(ctx, ws, domain.LinkMCPInstance, folder, api.String()); !errors.As(err, &nf) || nf.Label != "MCP instance" {
+	if err := svc.Link(ctx, c, domain.LinkMCPInstance, folder, api.String()); !errors.As(err, &nf) || nf.Label != "MCP instance" {
 		t.Fatalf("an API connection linked as an MCP instance: %v", err)
 	}
 	if err := svc.Unlink(ctx, ws, domain.LinkMCPInstance, folder, api); !errors.As(err, &nf) {

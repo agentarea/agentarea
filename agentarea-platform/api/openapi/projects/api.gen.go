@@ -59,6 +59,45 @@ func (e PlannedUploadStatus) Valid() bool {
 	}
 }
 
+// Defines values for ProjectConnectionRefAccess.
+const (
+	ProjectConnectionRefAccessFull     ProjectConnectionRefAccess = "full"
+	ProjectConnectionRefAccessNone     ProjectConnectionRefAccess = "none"
+	ProjectConnectionRefAccessReadOnly ProjectConnectionRefAccess = "read_only"
+)
+
+// Valid indicates whether the value is a known member of the ProjectConnectionRefAccess enum.
+func (e ProjectConnectionRefAccess) Valid() bool {
+	switch e {
+	case ProjectConnectionRefAccessFull:
+		return true
+	case ProjectConnectionRefAccessNone:
+		return true
+	case ProjectConnectionRefAccessReadOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectConnectionRefKind.
+const (
+	Mcp     ProjectConnectionRefKind = "mcp"
+	Openapi ProjectConnectionRefKind = "openapi"
+)
+
+// Valid indicates whether the value is a known member of the ProjectConnectionRefKind enum.
+func (e ProjectConnectionRefKind) Valid() bool {
+	switch e {
+	case Mcp:
+		return true
+	case Openapi:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectMcpInstanceRefAccess.
 const (
 	ProjectMcpInstanceRefAccessFull     ProjectMcpInstanceRefAccess = "full"
@@ -128,6 +167,24 @@ type ProjectAgentRef struct {
 	Name string             `json:"name"`
 }
 
+// ProjectConnectionRef A connection linked to the folder, of either kind (ADR-0071).
+type ProjectConnectionRef struct {
+	// Access What the caller may do with it: none, read-only tools, or every tool. Set on GET of one project.
+	Access *ProjectConnectionRefAccess `json:"access,omitempty"`
+	Id     openapi_types.UUID          `json:"id"`
+	Kind   ProjectConnectionRefKind    `json:"kind"`
+	Name   string                      `json:"name"`
+
+	// Shared Shared into this folder: whoever holds an app role here may open it. Set on GET of one project.
+	Shared *bool `json:"shared,omitempty"`
+}
+
+// ProjectConnectionRefAccess What the caller may do with it: none, read-only tools, or every tool. Set on GET of one project.
+type ProjectConnectionRefAccess string
+
+// ProjectConnectionRefKind defines model for ProjectConnectionRef.Kind.
+type ProjectConnectionRefKind string
+
 // ProjectCreate Payload for creating a project.
 //
 // A project is a workspace-scoped container that groups skills, agents,
@@ -181,13 +238,16 @@ type ProjectMcpInstanceRefAccess string
 
 // ProjectResponse defines model for ProjectResponse.
 type ProjectResponse struct {
-	Agents       *[]ProjectAgentRef `json:"agents,omitempty"`
-	CanManage    *bool              `json:"can_manage,omitempty"`
-	CanWrite     *bool              `json:"can_write,omitempty"`
-	CreatedBy    string             `json:"created_by"`
-	Description  *string            `json:"description"`
-	Id           openapi_types.UUID `json:"id"`
-	Instructions *string            `json:"instructions"`
+	Agents    *[]ProjectAgentRef `json:"agents,omitempty"`
+	CanManage *bool              `json:"can_manage,omitempty"`
+	CanWrite  *bool              `json:"can_write,omitempty"`
+
+	// Connections Every connection linked to the folder, whatever its kind.
+	Connections  *[]ProjectConnectionRef `json:"connections,omitempty"`
+	CreatedBy    string                  `json:"created_by"`
+	Description  *string                 `json:"description"`
+	Id           openapi_types.UUID      `json:"id"`
+	Instructions *string                 `json:"instructions"`
 
 	// LastActivityAt When a file of the folder last changed; null when none has.
 	LastActivityAt  *time.Time               `json:"last_activity_at"`
@@ -270,6 +330,9 @@ type UpdateProjectV1ProjectsProjectIdPatchJSONRequestBody = ProjectUpdate
 
 // AddAgentToProjectV1ProjectsProjectIdAgentsPostJSONRequestBody defines body for AddAgentToProjectV1ProjectsProjectIdAgentsPost for application/json ContentType.
 type AddAgentToProjectV1ProjectsProjectIdAgentsPostJSONRequestBody = AssociationBody
+
+// AddConnectionToProjectV1ProjectsProjectIdConnectionsPostJSONRequestBody defines body for AddConnectionToProjectV1ProjectsProjectIdConnectionsPost for application/json ContentType.
+type AddConnectionToProjectV1ProjectsProjectIdConnectionsPostJSONRequestBody = AssociationBody
 
 // PlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPostJSONRequestBody defines body for PlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPost for application/json ContentType.
 type PlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPostJSONRequestBody = UploadPlanRequest
@@ -368,6 +431,12 @@ type ServerInterface interface {
 	// GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet Get Project App
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id})
 	GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, instanceId openapi_types.UUID)
+	// AddConnectionToProjectV1ProjectsProjectIdConnectionsPost Add Connection To Project
+	// (POST /v1/workspaces/{workspace}/projects/{project_id}/connections)
+	AddConnectionToProjectV1ProjectsProjectIdConnectionsPost(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
+	// RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete Remove Connection From Project
+	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/connections/{connection_id})
+	RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, connectionId openapi_types.UUID)
 	// ListProjectFilesV1ProjectsProjectIdFilesGet List Project Files
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/files)
 	ListProjectFilesV1ProjectsProjectIdFilesGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
@@ -452,6 +521,18 @@ func (_ Unimplemented) RemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDel
 // GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet Get Project App
 // (GET /v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id})
 func (_ Unimplemented) GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, instanceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddConnectionToProjectV1ProjectsProjectIdConnectionsPost Add Connection To Project
+// (POST /v1/workspaces/{workspace}/projects/{project_id}/connections)
+func (_ Unimplemented) AddConnectionToProjectV1ProjectsProjectIdConnectionsPost(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete Remove Connection From Project
+// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/connections/{connection_id})
+func (_ Unimplemented) RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, connectionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -830,6 +911,85 @@ func (siw *ServerInterfaceWrapper) GetProjectAppV1ProjectsProjectIdAppsInstanceI
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(w, r, workspace, projectId, instanceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddConnectionToProjectV1ProjectsProjectIdConnectionsPost operation middleware
+func (siw *ServerInterfaceWrapper) AddConnectionToProjectV1ProjectsProjectIdConnectionsPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddConnectionToProjectV1ProjectsProjectIdConnectionsPost(w, r, workspace, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete operation middleware
+func (siw *ServerInterfaceWrapper) RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete(w, r, workspace, projectId, connectionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1425,6 +1585,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id}", wrapper.GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/connections", wrapper.AddConnectionToProjectV1ProjectsProjectIdConnectionsPost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/connections/{connection_id}", wrapper.RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/files", wrapper.ListProjectFilesV1ProjectsProjectIdFilesGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -1740,6 +1906,70 @@ func (response GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet404Response) Vis
 type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet422JSONResponse HTTPValidationError
 
 func (response GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet422JSONResponse) VisitGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddConnectionToProjectV1ProjectsProjectIdConnectionsPostRequestObject struct {
+	Workspace string             `json:"workspace"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+	Body      *AddConnectionToProjectV1ProjectsProjectIdConnectionsPostJSONRequestBody
+}
+
+type AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponseObject interface {
+	VisitAddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponse(w http.ResponseWriter) error
+}
+
+type AddConnectionToProjectV1ProjectsProjectIdConnectionsPost204Response struct {
+}
+
+func (response AddConnectionToProjectV1ProjectsProjectIdConnectionsPost204Response) VisitAddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AddConnectionToProjectV1ProjectsProjectIdConnectionsPost422JSONResponse HTTPValidationError
+
+func (response AddConnectionToProjectV1ProjectsProjectIdConnectionsPost422JSONResponse) VisitAddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ProjectId    openapi_types.UUID `json:"project_id"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+}
+
+type RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponseObject interface {
+	VisitRemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error
+}
+
+type RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete204Response struct {
+}
+
+func (response RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete204Response) VisitRemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete422JSONResponse HTTPValidationError
+
+func (response RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete422JSONResponse) VisitRemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -2192,6 +2422,12 @@ type StrictServerInterface interface {
 	// GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet Get Project App
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/apps/{instance_id})
 	GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(ctx context.Context, request GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetRequestObject) (GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponseObject, error)
+	// AddConnectionToProjectV1ProjectsProjectIdConnectionsPost Add Connection To Project
+	// (POST /v1/workspaces/{workspace}/projects/{project_id}/connections)
+	AddConnectionToProjectV1ProjectsProjectIdConnectionsPost(ctx context.Context, request AddConnectionToProjectV1ProjectsProjectIdConnectionsPostRequestObject) (AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponseObject, error)
+	// RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete Remove Connection From Project
+	// (DELETE /v1/workspaces/{workspace}/projects/{project_id}/connections/{connection_id})
+	RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete(ctx context.Context, request RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteRequestObject) (RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponseObject, error)
 	// ListProjectFilesV1ProjectsProjectIdFilesGet List Project Files
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/files)
 	ListProjectFilesV1ProjectsProjectIdFilesGet(ctx context.Context, request ListProjectFilesV1ProjectsProjectIdFilesGetRequestObject) (ListProjectFilesV1ProjectsProjectIdFilesGetResponseObject, error)
@@ -2497,6 +2733,68 @@ func (sh *strictHandler) GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(w htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponseObject); ok {
 		if err := validResponse.VisitGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddConnectionToProjectV1ProjectsProjectIdConnectionsPost operation middleware
+func (sh *strictHandler) AddConnectionToProjectV1ProjectsProjectIdConnectionsPost(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	var request AddConnectionToProjectV1ProjectsProjectIdConnectionsPostRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+
+	var body AddConnectionToProjectV1ProjectsProjectIdConnectionsPostJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddConnectionToProjectV1ProjectsProjectIdConnectionsPost(ctx, request.(AddConnectionToProjectV1ProjectsProjectIdConnectionsPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddConnectionToProjectV1ProjectsProjectIdConnectionsPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponseObject); ok {
+		if err := validResponse.VisitAddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete operation middleware
+func (sh *strictHandler) RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, connectionId openapi_types.UUID) {
+	var request RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+	request.ConnectionId = connectionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete(ctx, request.(RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponseObject); ok {
+		if err := validResponse.VisitRemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

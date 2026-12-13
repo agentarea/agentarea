@@ -57,6 +57,8 @@ interface Props {
   memberNames?: Record<string, string>;
   consumers: MCPInstanceConsumer[] | null;
   consumersError: string | null;
+  /** Verifying needs edit on the connection; without it there is no button. */
+  canEdit: boolean;
 }
 
 interface McpServerJsonSpec {
@@ -90,6 +92,7 @@ export default function MCPInstanceOverview({
   memberNames = {},
   consumers,
   consumersError,
+  canEdit,
 }: Props) {
   const t = useTranslations("MCPServersPage.instanceDetail");
   const tState = useTranslations("MCPServersPage.state");
@@ -265,15 +268,17 @@ export default function MCPInstanceOverview({
                 <TriangleAlert className="h-4 w-4 shrink-0 text-muted-foreground" />
                 {t("verify.stuck")}
               </span>
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={handleVerify}
-                isLoading={isVerifying}
-                disabled={isVerifying}
-              >
-                {t("verify.verify")}
-              </Button>
+              {canEdit && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={handleVerify}
+                  isLoading={isVerifying}
+                  disabled={isVerifying}
+                >
+                  {t("verify.verify")}
+                </Button>
+              )}
             </Alert>
           )}
           {verification?.status === "failed" && verification.error && (
@@ -287,15 +292,17 @@ export default function MCPInstanceOverview({
                     {t("verify.code", { code: verification.error.code })}
                   </p>
                 )}
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={handleVerify}
-                  isLoading={isVerifying}
-                  disabled={isVerifying}
-                >
-                  {t("verify.retry")}
-                </Button>
+                {canEdit && (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={handleVerify}
+                    isLoading={isVerifying}
+                    disabled={isVerifying}
+                  >
+                    {t("verify.retry")}
+                  </Button>
+                )}
               </AlertDescription>
             </Alert>
           )}
