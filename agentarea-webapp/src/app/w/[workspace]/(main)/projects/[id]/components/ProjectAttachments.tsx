@@ -109,13 +109,6 @@ export default function ProjectAttachments({
   return (
     <div className="flex flex-col gap-4">
       {agentsError && <FormError>{agentsError}</FormError>}
-      {connectionsFailed && (
-        <SectionLoadError
-          className="mb-0"
-          message={t("connectionsLoadFailed")}
-          onRetry={refreshResources}
-        />
-      )}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <AttachmentCard
           id="project-agents"
@@ -178,11 +171,15 @@ export default function ProjectAttachments({
           loading={resourcesLoading}
           emptyLabel={t("noConnections")}
           emptyAvailable={
-            <p>
-              {connectionsFailed
-                ? t("connectionsLoadFailed")
-                : t("noAvailableConnections")}
-            </p>
+            connectionsFailed ? (
+              <SectionLoadError
+                className="mb-0"
+                message={t("connectionsLoadFailed")}
+                onRetry={refreshResources}
+              />
+            ) : (
+              <p>{t("noAvailableConnections")}</p>
+            )
           }
           onAdd={(item) => addConnectionToProjectAction(projectId, item.id)}
           onRemove={(item) =>

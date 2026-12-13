@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionResponse } from "@/api/client/types.gen";
 import {
+  mcpInstanceOf,
   openApiConnectionOf,
   readMcpInstance,
   splitByKind,
@@ -58,6 +59,11 @@ describe("connection records", () => {
 
     expect(tools[0].inputSchema).toEqual({ type: "object", properties: {} });
     expect(tools[1].inputSchema).toEqual({ type: "object", required: ["id"] });
+  });
+
+  it("throws for the wrong kind: that is a bug, never a guess", () => {
+    expect(() => mcpInstanceOf(api)).toThrow();
+    expect(() => openApiConnectionOf(mcp)).toThrow();
   });
 
   it("names a record that does not fit instead of failing the list", () => {

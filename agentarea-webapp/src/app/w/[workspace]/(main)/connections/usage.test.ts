@@ -186,4 +186,32 @@ describe("connection folders", () => {
     });
     expect(usage[connections[0].id].agents).toBe(1);
   });
+
+  it("counts a connection entry against a connection of either kind by id", () => {
+    const api: ConnectionKey = {
+      id: "33333333-3333-3333-3333-333333333333",
+      name: "crm",
+      kind: "openapi",
+    };
+    const usage = buildConnectionUsage(
+      [
+        agent("both", [
+          { type: "connection", name: api.id, settings: null },
+          {
+            type: "connection",
+            name: connections[1].id,
+            settings: { allowed_tools: [{ tool_name: "refund" }] },
+          },
+        ]),
+        agent("by-name", [{ type: "connection", name: "crm", settings: null }]),
+      ],
+      [...connections, api]
+    );
+
+    expect(usage[api.id]).toMatchObject({ agents: 1, grantedTools: null });
+    expect(usage[connections[1].id]).toMatchObject({
+      agents: 1,
+      grantedTools: 1,
+    });
+  });
 });

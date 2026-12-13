@@ -32,7 +32,8 @@ export interface ConnectionKey {
 /**
  * A raw agent tool-config references a connection by UUID or by name, under
  * the tool type of its kind — the same rule the backend applies in
- * `_mcp_config_matches`. Names are matched within a kind only.
+ * `_mcp_config_matches`. Names are matched within a kind only. A
+ * `connection` entry (ADR-0071) names a connection of either kind by its id.
  */
 export function buildConnectionUsage(
   agents: AgentResponse[],
@@ -40,6 +41,7 @@ export function buildConnectionUsage(
   folders: FolderLinks[] = []
 ): Record<string, ConnectionUsage> {
   const keyById = new Map<string, string>();
+  const ids = new Set(connectionKeys.map((connection) => connection.id));
   for (const connection of connectionKeys) {
     keyById.set(`${connection.kind}:${connection.id}`, connection.id);
     if (connection.name) {
@@ -55,8 +57,19 @@ export function buildConnectionUsage(
     // One agent may list the same connection once; count it once per config.
     const seen = new Set<string>();
     for (const toolConfig of agent.tools ?? []) {
-      if (toolConfig.type !== "mcp" && toolConfig.type !== "openapi") continue;
-      const connectionId = keyById.get(`${toolConfig.type}:${toolConfig.name}`);
+      if (
+        toolConfig.type !== "mcp" &&
+        toolConfig.type !== "openapi" &&
+        toolConfig.type !== "connection"
+      ) {
+        continue;
+      }
+      const connectionId =
+        toolConfig.type === "connection"
+          ? ids.has(toolConfig.name)
+            ? toolConfig.name
+            : undefined
+          : keyById.get(`${toolConfig.type}:${toolConfig.name}`);
       if (!connectionId || seen.has(connectionId)) continue;
       seen.add(connectionId);
       agentsByConnection.set(
