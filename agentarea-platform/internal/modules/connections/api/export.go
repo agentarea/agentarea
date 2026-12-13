@@ -33,8 +33,11 @@ type ExportOpenAPI struct {
 	// Platform is a connection the deployment supplies: never exported.
 	Platform bool
 	SpecURL  *string
-	// Spec is the inline spec when there is no SpecURL; nil when none.
-	Spec           any
+	// Spec is the stored spec when there is no SpecURL, or when SpecURL
+	// carries a query string or credentials; nil when none.
+	Spec any
+	// Auth is an auth config (OAuth or API key) the export cannot carry.
+	Auth           bool
 	Headers, Query []ExportParam
 	// Variables are the URL variables, every one a secret.
 	Variables []string

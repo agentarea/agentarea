@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -286,5 +287,61 @@ func TestExportBundleWritesAPIConnections(t *testing.T) {
 	}
 	if strings.Contains(text, "Platform") {
 		t.Errorf("platform connection exported:\n%s", text)
+	}
+}
+
+// A value that may be a credential never leaves the workspace: a query
+// parameter named like one becomes a secret setup field even when the
+// connection did not mark it secret, the base URL drops its userinfo and
+// moves its query string to query, and a spec URL with a query string gives
+// way to the stored spec. An auth config the bundle cannot carry is warned of.
+func TestExportBundleLeavesCredentialsOutOfURLsAndQueries(t *testing.T) {
+	plain, sig, specURL := "json", "s3cr3t-sig", "https://u:p3ss@crm.test/openapi.json?token=t0k3n"
+	var warnings []string
+	b, err := ExportBundle(ExportInput{
+		WorkspaceSlug: "ws",
+		OpenAPIs: []ExportOpenAPI{{ID: "c1", Name: "CRM", BaseURL: "https://user:hunter2@{tenant}.crm.test/v1?apiKey=k3y&region=eu",
+			SpecURL: &specURL, Spec: YAMLMap{{"openapi", "3.0.0"}}, Auth: true,
+			Query: []ExportParam{{Name: "Sig", Value: &sig}, {Name: "format", Value: &plain}}}},
+	}, func(msg string, args ...any) { warnings = append(warnings, fmt.Sprintf(msg, args...)) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := SafeDumpYAML(b)
+	for _, leak := range []string{"hunter2", "k3y", "s3cr3t-sig", "p3ss", "t0k3n", "spec_url"} {
+		if strings.Contains(text, leak) {
+			t.Errorf("%q exported:\n%s", leak, text)
+		}
+	}
+	want := "  base_url: https://{tenant}.crm.test/v1\n  spec:\n    openapi: 3.0.0\n  headers: {}\n" +
+		"  query:\n    apiKey: ${setup.setup_openapi_crm_c1_apikey}\n    region: eu\n    Sig: ${setup.setup_openapi_crm_c1_sig}\n    format: json\n"
+	if !strings.Contains(text, want) {
+		t.Errorf("missing %q in:\n%s", want, text)
+	}
+	joined := strings.Join(warnings, "\n")
+	for _, w := range []string{"credentials in its base URL", "stored spec", "without its authentication"} {
+		if !strings.Contains(joined, w) {
+			t.Errorf("no warning %q in %q", w, warnings)
+		}
+	}
+}
+
+// A spec URL that carries a credential and has no stored spec to replace it
+// fails the export rather than ship it; one with a plain query string loses it.
+func TestExportBundleRefusesASpecURLWithACredential(t *testing.T) {
+	export := func(specURL string) (string, error) {
+		b, err := ExportBundle(ExportInput{WorkspaceSlug: "ws",
+			OpenAPIs: []ExportOpenAPI{{ID: "c1", Name: "CRM", BaseURL: "https://crm.test", SpecURL: &specURL}}}, func(string, ...any) {})
+		if err != nil {
+			return "", err
+		}
+		return SafeDumpYAML(b), nil
+	}
+	if _, err := export("https://crm.test/openapi.json?access_token=t0k3n"); err == nil || !strings.Contains(err.Error(), "spec URL carries credentials") {
+		t.Fatalf("err = %v", err)
+	}
+	text, err := export("https://crm.test/openapi.json?format=json")
+	if err != nil || !strings.Contains(text, "  spec_url: https://crm.test/openapi.json\n") || strings.Contains(text, "format=json") {
+		t.Fatalf("%v\n%s", err, text)
 	}
 }

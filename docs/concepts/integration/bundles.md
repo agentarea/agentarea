@@ -128,8 +128,14 @@ resolves to the exported connection key. An agent that references a
 connection or skill the export cannot represent fails the export with a 422
 naming it, so tools are never silently dropped. An API connection exports
 with its spec URL, or its inline spec, and its plain headers and query
-parameters; each secret header, query parameter and URL variable becomes a
-secret setup field the installer fills. A project is not exported.
+parameters. Each secret header, each query parameter named like a credential
+(`key`, `token`, `secret`, `sig`, `auth`, `password`) and each URL variable
+becomes a secret setup field the installer fills. The base URL loses its
+userinfo, and its query string moves to the query parameters. A spec URL with
+userinfo or a query string is replaced by the stored spec; with neither a
+stored spec nor a clean URL, a credential in it fails the export with a 422.
+An auth config (OAuth or API key) is not exported: the export logs a warning
+naming the connection. A project is not exported.
 
 A GitHub-imported skill exports as `source_type: github` with its
 `source_url`, so the import fetches the whole package again. Exporting only its

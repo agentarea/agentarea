@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -52,7 +53,7 @@ func (s *Service) ExportOpenAPIs(ctx context.Context, c authn.Caller) ([]api.Exp
 		for _, v := range views {
 			conn := v.Connection
 			e := api.ExportOpenAPI{ID: conn.ID, Name: conn.Name, BaseURL: conn.BaseURL, Platform: conn.PlatformManaged(),
-				SpecURL: conn.SpecURL, Variables: conn.URLVariables}
+				SpecURL: conn.SpecURL, Variables: conn.URLVariables, Auth: conn.AuthConfigID != nil}
 			if conn.Description != nil {
 				e.Description = *conn.Description
 			}
@@ -68,7 +69,8 @@ func (s *Service) ExportOpenAPIs(ctx context.Context, c authn.Caller) ([]api.Exp
 			for _, q := range conn.CustomQuery {
 				e.Query = append(e.Query, exportParam(q.Name, q.Secret, q.Value))
 			}
-			if conn.SpecURL == nil {
+			// A spec URL the export cannot ship as it is gives way to the stored spec.
+			if conn.SpecURL == nil || strings.ContainsAny(*conn.SpecURL, "?#@") {
 				full, ok, err := s.fullConnection(ctx, c.Workspace, uuid.MustParse(conn.ID))
 				if err != nil {
 					return nil, err

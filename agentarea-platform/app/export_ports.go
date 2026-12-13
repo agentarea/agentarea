@@ -66,7 +66,7 @@ func (e exportMCPs) ExportOpenAPIs(ctx context.Context, c authn.Caller) ([]agent
 	out := make([]agentsdomain.ExportOpenAPI, len(got))
 	for i, g := range got {
 		out[i] = agentsdomain.ExportOpenAPI{ID: g.ID, Name: g.Name, Description: g.Description, BaseURL: g.BaseURL, Builtin: g.Platform,
-			SpecURL: g.SpecURL, Spec: g.Spec, Headers: params(g.Headers), Query: params(g.Query), Variables: g.Variables}
+			SpecURL: g.SpecURL, Spec: g.Spec, Auth: g.Auth, Headers: params(g.Headers), Query: params(g.Query), Variables: g.Variables}
 	}
 	return out, nil
 }
