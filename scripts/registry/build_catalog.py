@@ -5,8 +5,10 @@ These are the catalog-format documents published to
   s3://agentarea-mcp-registry/registry/system/{agents,bundles}.json
 and reconciled into registry_items by `agentarea-api reconcile`.
 
-Every bundle is validated against the canonical `Bundle` pydantic model before
-it is written, so a malformed catalog fails here rather than at reconcile time.
+Every bundle must parse and analyze on the platform:
+TestEveryCatalogBundleParsesAndAnalyzes in
+agentarea-platform/internal/modules/catalog/service checks the bundles.json
+this script writes, so a malformed catalog fails there rather than at install.
 
 Run:
     uv run python scripts/registry/build_catalog.py
@@ -15,7 +17,6 @@ Run:
 
 from __future__ import annotations
 
-import asyncio
 import json
 import textwrap
 from pathlib import Path
@@ -286,13 +287,14 @@ def _bundle(
     return bundle
 
 
+# No default: the import wizard preselects the workspace's platform default
+# model, which a literal provider id here would override (and may not exist).
 _MODEL_SETUP = {
     "key": "model",
     "label": "Model",
     "type": "string",
     "required": False,
-    "default": DEFAULT_MODEL,
-    "help": "Provider model id used by the bundle's agents.",
+    "help": "The platform default model is preselected; pick another from your workspace if you like.",
 }
 
 
@@ -364,9 +366,7 @@ BUNDLES: list[dict[str, Any]] = [
             }
         ],
         policies=[
-            {"key": "scope_tools", "subject": "watcher", "target": "tool:fetch", "effect": "allow",
-             "message": "Ops Pulse may only use the Web Fetch tool."},
-            {"key": "spend_cap", "subject": "workspace", "target": "spend", "effect": "cap",
+            {"key": "spend_cap", "subject": "watcher", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 100, "period": "month"},
              "message": "Capped at $100 / month."},
             {"key": "approve_writes", "subject": "watcher", "target": "tool:fetch",
@@ -458,9 +458,9 @@ BUNDLES: list[dict[str, Any]] = [
             _agent_def("support", "Support Agent", "Resolve customer questions accurately and kindly.", skills=["support_tone"]),
         ],
         policies=[
-            {"key": "deny_refunds", "target": "tool:issue_refund", "effect": "deny",
+            {"key": "deny_refunds", "subject": "support", "target": "tool:issue_refund", "effect": "deny",
              "message": "Never issue refunds autonomously."},
-            {"key": "approve_escalation", "target": "tool:escalate", "effect": "approval",
+            {"key": "approve_escalation", "subject": "support", "target": "tool:escalate", "effect": "approval",
              "message": "Confirm before escalating to a human."},
         ],
     ),
@@ -478,9 +478,9 @@ BUNDLES: list[dict[str, Any]] = [
             _agent_def("sdr", "Outreach Writer", "Write B2B cold emails that get replies.", skills=["cold_email"]),
         ],
         policies=[
-            {"key": "approve_outreach", "target": "tool:send_email", "effect": "approval",
+            {"key": "approve_outreach", "subject": "sdr", "target": "tool:send_email", "effect": "approval",
              "message": "Approve outreach emails before they send."},
-            {"key": "cap_monthly_spend", "target": "spend", "effect": "cap",
+            {"key": "cap_monthly_spend", "subject": "sdr", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 25, "period": "month"},
              "message": "Cap automated outreach spend at $25 / month."},
         ],
@@ -541,9 +541,9 @@ BUNDLES: list[dict[str, Any]] = [
             }
         ],
         policies=[
-            {"key": "approve_send_email", "target": "tool:send_email", "effect": "approval",
+            {"key": "approve_send_email", "subject": "triager", "target": "tool:send_email", "effect": "approval",
              "message": "Ask before sending any email on your behalf."},
-            {"key": "cap_monthly_spend", "target": "spend", "effect": "cap",
+            {"key": "cap_monthly_spend", "subject": "triager", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 20, "period": "month"},
              "message": "Cap automated spend at $20 / month."},
         ],
@@ -632,7 +632,7 @@ BUNDLES: list[dict[str, Any]] = [
             {"key": "approve_invoices", "subject": "bookkeeper", "target": "tool:send_invoice",
              "effect": "approval",
              "message": "Approve an invoice before it is sent to a customer."},
-            {"key": "cap_monthly_spend", "target": "spend", "effect": "cap",
+            {"key": "cap_monthly_spend", "subject": "bookkeeper", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 50, "period": "month"},
              "message": "Cap automated spend at $50 / month."},
         ],
@@ -661,7 +661,7 @@ BUNDLES: list[dict[str, Any]] = [
             {"key": "approve_outreach", "subject": "screener", "target": "tool:send_email",
              "effect": "approval",
              "message": "A human approves every message to a candidate."},
-            {"key": "cap_monthly_spend", "target": "spend", "effect": "cap",
+            {"key": "cap_monthly_spend", "subject": "screener", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 25, "period": "month"},
              "message": "Cap automated spend at $25 / month."},
         ],
@@ -713,7 +713,7 @@ BUNDLES: list[dict[str, Any]] = [
             }
         ],
         policies=[
-            {"key": "cap_monthly_spend", "target": "spend", "effect": "cap",
+            {"key": "cap_monthly_spend", "subject": "radar", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 20, "period": "month"},
              "message": "Cap automated spend at $20 / month."},
         ],
@@ -721,37 +721,20 @@ BUNDLES: list[dict[str, Any]] = [
 ]
 
 
-async def _validate_bundles(bundles: list[dict[str, Any]]) -> None:
-    """Fail loudly if a bundle would not install, or would install a dead rule.
+def _validate_bundles(bundles: list[dict[str, Any]]) -> None:
+    """Refuse two bundles with one name.
 
-    Schema validation catches a malformed entry; running the same analyzer the
-    import wizard runs catches everything else — a dangling key reference, a
-    policy the governance compiler would silently skip. A BLOCK issue means the
-    catalog would ship a bundle nobody can install.
+    That each bundle parses and analyzes without a blocking issue on the
+    platform is TestEveryCatalogBundleParsesAndAnalyzes
+    (agentarea-platform/internal/modules/catalog/service), which reads the
+    bundles.json this script writes: run it after regenerating.
     """
-    from agentarea_bundles.application.analyzer import BundleAnalyzer
-    from agentarea_bundles.schemas.bundle import Bundle
-    from agentarea_bundles.schemas.preview import IssueSeverity
-
-    problems: list[str] = []
     seen: set[str] = set()
     for raw in bundles:
         name = raw["name"]
         if name in seen:
             raise ValueError(f"duplicate bundle name: {name}")
         seen.add(name)
-
-        bundle = Bundle.model_validate(raw)  # raises on any schema violation
-
-        preview = await BundleAnalyzer().analyze(bundle)
-        problems += [
-            f"{name}: {issue.message}"
-            for issue in preview.issues
-            if issue.severity is IssueSeverity.BLOCK
-        ]
-
-    if problems:
-        raise SystemExit("catalog is invalid:\n  " + "\n  ".join(problems))
 
 
 def _validate_presets(presets: list[dict[str, Any]]) -> None:
@@ -778,7 +761,7 @@ def _validate_presets(presets: list[dict[str, Any]]) -> None:
 
 
 def main() -> None:
-    asyncio.run(_validate_bundles(BUNDLES))
+    _validate_bundles(BUNDLES)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _validate_presets(PRESETS)
     agents = [*PRESETS, *AGENTS]

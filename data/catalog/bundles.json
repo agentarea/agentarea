@@ -20,8 +20,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         },
         {
           "key": "telegram_bot_token",
@@ -101,15 +100,8 @@
       ],
       "policies": [
         {
-          "key": "scope_tools",
-          "subject": "watcher",
-          "target": "tool:fetch",
-          "effect": "allow",
-          "message": "Ops Pulse may only use the Web Fetch tool."
-        },
-        {
           "key": "spend_cap",
-          "subject": "workspace",
+          "subject": "watcher",
           "target": "spend",
           "effect": "cap",
           "params": {
@@ -145,8 +137,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -194,8 +185,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -237,8 +227,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -294,8 +283,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -342,8 +330,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -368,12 +355,14 @@
       "policies": [
         {
           "key": "deny_refunds",
+          "subject": "support",
           "target": "tool:issue_refund",
           "effect": "deny",
           "message": "Never issue refunds autonomously."
         },
         {
           "key": "approve_escalation",
+          "subject": "support",
           "target": "tool:escalate",
           "effect": "approval",
           "message": "Confirm before escalating to a human."
@@ -399,8 +388,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -425,12 +413,14 @@
       "policies": [
         {
           "key": "approve_outreach",
+          "subject": "sdr",
           "target": "tool:send_email",
           "effect": "approval",
           "message": "Approve outreach emails before they send."
         },
         {
           "key": "cap_monthly_spend",
+          "subject": "sdr",
           "target": "spend",
           "effect": "cap",
           "params": {
@@ -459,8 +449,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -501,8 +490,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -543,8 +531,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -594,12 +581,14 @@
       "policies": [
         {
           "key": "approve_send_email",
+          "subject": "triager",
           "target": "tool:send_email",
           "effect": "approval",
           "message": "Ask before sending any email on your behalf."
         },
         {
           "key": "cap_monthly_spend",
+          "subject": "triager",
           "target": "spend",
           "effect": "cap",
           "params": {
@@ -629,8 +618,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -683,8 +671,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -744,8 +731,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -791,6 +777,7 @@
         },
         {
           "key": "cap_monthly_spend",
+          "subject": "bookkeeper",
           "target": "spend",
           "effect": "cap",
           "params": {
@@ -820,8 +807,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -860,6 +846,7 @@
         },
         {
           "key": "cap_monthly_spend",
+          "subject": "screener",
           "target": "spend",
           "effect": "cap",
           "params": {
@@ -890,8 +877,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         },
         {
           "key": "telegram_bot_token",
@@ -972,6 +958,7 @@
       "policies": [
         {
           "key": "cap_monthly_spend",
+          "subject": "radar",
           "target": "spend",
           "effect": "cap",
           "params": {
