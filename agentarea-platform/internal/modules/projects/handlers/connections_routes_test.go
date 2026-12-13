@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -19,20 +20,25 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/service"
 )
 
-// oneConnection sees one connection, of the kind given.
-type oneConnection struct {
+// kindedConnections sees the connections in kinds, each of its kind.
+type kindedConnections struct {
 	noLookups
-	id, kind string
+	kinds map[string]string
 }
 
-func (o oneConnection) Connections(_ context.Context, _ scope.Workspace, ids []string) (map[string]connectionsapi.ConnectionRef, error) {
+func (k kindedConnections) Connections(_ context.Context, _ scope.Workspace, ids []string) (map[string]connectionsapi.ConnectionRef, error) {
 	out := map[string]connectionsapi.ConnectionRef{}
 	for _, id := range ids {
-		if id == o.id {
-			out[id] = connectionsapi.ConnectionRef{Name: "crm", Kind: o.kind}
+		if kind, ok := k.kinds[id]; ok {
+			out[id] = connectionsapi.ConnectionRef{Name: kind + "-conn", Kind: kind}
 		}
 	}
 	return out, nil
+}
+
+// MCPInstanceExists answers the /mcp-instances routes: an MCP server only.
+func (k kindedConnections) MCPInstanceExists(_ context.Context, _ scope.Workspace, id string) (bool, error) {
+	return k.kinds[id] == "mcp", nil
 }
 
 // linkStore records the links written.
@@ -51,9 +57,10 @@ func (l *linkStore) Unlink(_ context.Context, _ db.Session, _ domain.LinkKind, _
 	return nil
 }
 
-// ADR-0071: /connections links a connection of either kind into a folder;
-// /mcp-instances still refuses an API connection.
-func TestAnAPIConnectionLinksIntoAFolderThroughConnections(t *testing.T) {
+// ADR-0071: /connections links a connection of either kind into a folder and
+// answers 404 for one the workspace does not see; /mcp-instances still
+// refuses an API connection.
+func TestFolderConnectionsTakeEitherKind(t *testing.T) {
 	ws, err := scope.NewWorkspace(uuid.NewString(), "acme")
 	if err != nil {
 		t.Fatal(err)
@@ -65,32 +72,43 @@ func TestAnAPIConnectionLinksIntoAFolderThroughConnections(t *testing.T) {
 		})
 	}
 	folder := uuid.New()
-	conn := uuid.New()
+	mcp, api := uuid.New(), uuid.New()
 	store := &linkStore{fakeStore: &fakeStore{rows: map[uuid.UUID]domain.Project{
 		folder: {ID: folder.String(), WorkspaceID: ws.ID(), Name: "Ops"},
 	}}, links: map[uuid.UUID]domain.LinkKind{}}
 	svc := service.New(service.Deps{DB: fakeDB{}, Store: store, Graph: &readGraph{}, Agents: noLookups{},
-		Connections: oneConnection{id: conn.String(), kind: "openapi"}})
+		Connections: kindedConnections{kinds: map[string]string{mcp.String(): "mcp", api.String(): "openapi"}}})
 	errs := httpx.NewErrors("http://api", slog.New(slog.DiscardHandler), MapError)
 	r := chi.NewRouter()
 	Mount(r, errs, admit, New(svc), false)
 	s := httptest.NewServer(r)
 	t.Cleanup(s.Close)
 
-	body := `{"id":"` + conn.String() + `"}`
-	if status, out := call(t, s, http.MethodPost, "/projects/"+folder.String()+"/mcp-instances", body); status != http.StatusNotFound {
+	p := "/projects/" + folder.String()
+	body := func(id uuid.UUID) string { return `{"id":"` + id.String() + `"}` }
+	if status, out := call(t, s, http.MethodPost, p+"/mcp-instances", body(api)); status != http.StatusNotFound {
 		t.Fatalf("an API connection through /mcp-instances: %d %s", status, out)
 	}
-	if status, out := call(t, s, http.MethodPost, "/projects/"+folder.String()+"/connections", body); status != http.StatusNoContent {
-		t.Fatalf("link: %d %s", status, out)
+	for _, id := range []uuid.UUID{mcp, api} {
+		if status, out := call(t, s, http.MethodPost, p+"/connections", body(id)); status != http.StatusNoContent {
+			t.Fatalf("link %s: %d %s", id, status, out)
+		}
+		if store.links[id] != domain.LinkConnection {
+			t.Fatalf("links %v", store.links)
+		}
 	}
-	if store.links[conn] != domain.LinkConnection {
-		t.Fatalf("links %v", store.links)
+	if status, out := call(t, s, http.MethodPost, p+"/connections", body(uuid.New())); status != http.StatusNotFound || !strings.Contains(out, "Connection not found") {
+		t.Errorf("an unknown connection: %d %s", status, out)
 	}
-	if status, out := call(t, s, http.MethodDelete, "/projects/"+folder.String()+"/connections/"+conn.String(), ""); status != http.StatusNoContent {
-		t.Fatalf("unlink: %d %s", status, out)
+	if status, out := call(t, s, http.MethodPost, "/projects/"+uuid.NewString()+"/connections", body(api)); status != http.StatusNotFound || !strings.Contains(out, "Project not found") {
+		t.Errorf("an unknown folder: %d %s", status, out)
 	}
-	if _, ok := store.links[conn]; ok {
+	for _, id := range []uuid.UUID{api, mcp} {
+		if status, out := call(t, s, http.MethodDelete, p+"/connections/"+id.String(), ""); status != http.StatusNoContent {
+			t.Fatalf("unlink %s: %d %s", id, status, out)
+		}
+	}
+	if len(store.links) != 0 {
 		t.Fatalf("still linked: %v", store.links)
 	}
 }
