@@ -2917,25 +2917,6 @@ export const zProjectSkillRef = z.object({
 });
 
 /**
- * ProjectResponse
- */
-export const zProjectResponse = z.object({
-  agents: z.array(zProjectAgentRef).optional().default([]),
-  can_manage: z.boolean().optional().default(false),
-  can_write: z.boolean().optional().default(false),
-  created_by: z.string(),
-  description: z.string().nullable(),
-  id: z.uuid(),
-  instructions: z.string().nullable(),
-  last_activity_at: z.iso.datetime().nullish(),
-  mcp_instances: z.array(zProjectMcpInstanceRef).optional().default([]),
-  name: z.string(),
-  parent_project_id: z.string().nullable(),
-  skills: z.array(zProjectSkillRef).optional().default([]),
-  workspace_id: z.string(),
-});
-
-/**
  * ProjectUpdate
  *
  * Patch payload for a project. All fields optional — unset = unchanged.
@@ -5811,6 +5792,39 @@ export const zConnectionUpdate = z.object({
   cost: z.record(z.string(), z.unknown()).nullish(),
   mcp: z.record(z.string(), z.unknown()).nullish(),
   openapi: z.record(z.string(), z.unknown()).nullish(),
+});
+
+/**
+ * ProjectConnectionRef
+ *
+ * A connection linked to the folder, of either kind (ADR-0071).
+ */
+export const zProjectConnectionRef = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  kind: z.enum(["mcp", "openapi"]),
+  shared: z.boolean().optional(),
+  access: z.enum(["none", "read_only", "full"]).optional(),
+});
+
+/**
+ * ProjectResponse
+ */
+export const zProjectResponse = z.object({
+  agents: z.array(zProjectAgentRef).optional().default([]),
+  can_manage: z.boolean().optional().default(false),
+  can_write: z.boolean().optional().default(false),
+  created_by: z.string(),
+  description: z.string().nullable(),
+  id: z.uuid(),
+  instructions: z.string().nullable(),
+  last_activity_at: z.iso.datetime().nullish(),
+  mcp_instances: z.array(zProjectMcpInstanceRef).optional().default([]),
+  connections: z.array(zProjectConnectionRef).optional().default([]),
+  name: z.string(),
+  parent_project_id: z.string().nullable(),
+  skills: z.array(zProjectSkillRef).optional().default([]),
+  workspace_id: z.string(),
 });
 
 /**
@@ -9720,3 +9734,55 @@ export const zUpdateConnectionV1ConnectionsConnectionIdPatchPath = z.object({
  */
 export const zUpdateConnectionV1ConnectionsConnectionIdPatchResponse =
   zConnectionResponse;
+
+export const zAddConnectionToProjectV1ProjectsProjectIdConnectionsPostBody =
+  zAssociationBody;
+
+export const zAddConnectionToProjectV1ProjectsProjectIdConnectionsPostPath =
+  z.object({
+    project_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zAddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponse =
+  z.void();
+
+export const zRemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeletePath =
+  z.object({
+    project_id: z.uuid(),
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zRemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponse =
+  z.void();
+
+export const zAddConnectionToClientV1ClientsClientIdConnectionsPostBody =
+  zMcpInstanceAssociationBody;
+
+export const zAddConnectionToClientV1ClientsClientIdConnectionsPostPath =
+  z.object({
+    client_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zAddConnectionToClientV1ClientsClientIdConnectionsPostResponse =
+  z.void();
+
+export const zRemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeletePath =
+  z.object({
+    client_id: z.uuid(),
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zRemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponse =
+  z.void();

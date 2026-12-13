@@ -229,6 +229,21 @@ func (s *Server) RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnec
 	})
 }
 
+// AddConnectionToClientV1ClientsClientIdConnectionsPost attaches a connection
+// of either kind; the kind is read from the connection (ADR-0071).
+func (s *Server) AddConnectionToClientV1ClientsClientIdConnectionsPost(ctx context.Context, rq gen.AddConnectionToClientV1ClientsClientIdConnectionsPostRequestObject) (gen.AddConnectionToClientV1ClientsClientIdConnectionsPostResponseObject, error) {
+	in := areaInput[clientInput](ctx)
+	return s.clientDo(ctx, func(c authn.Caller) error {
+		return s.ext.Clients.AddConnection(ctx, c, rq.ClientId, in.ref, in.prefix, in.list)
+	})
+}
+
+func (s *Server) RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete(ctx context.Context, rq gen.RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteRequestObject) (gen.RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponseObject, error) {
+	return s.clientDo(ctx, func(c authn.Caller) error {
+		return s.ext.Clients.RemoveConnection(ctx, c, rq.ClientId, rq.ConnectionId)
+	})
+}
+
 func (s *Server) AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost(ctx context.Context, rq gen.AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostRequestObject) (gen.AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostResponseObject, error) {
 	in := areaInput[clientInput](ctx)
 	return s.clientDo(ctx, func(c authn.Caller) error {

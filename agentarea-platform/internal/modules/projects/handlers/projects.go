@@ -180,6 +180,12 @@ func (x response) VisitAddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPos
 func (x response) VisitRemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
+func (x response) VisitAddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
+func (x response) VisitRemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
 func (x response) VisitAddAgentToProjectV1ProjectsProjectIdAgentsPostResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
@@ -341,6 +347,16 @@ func (s *Server) AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPost(ctx 
 
 func (s *Server) RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete(ctx context.Context, rq gen.RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteRequestObject) (gen.RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponseObject, error) {
 	return s.unlink(ctx, domain.LinkMCPInstance, rq.ProjectId, rq.McpInstanceId)
+}
+
+// AddConnectionToProjectV1ProjectsProjectIdConnectionsPost links a connection
+// of either kind (ADR-0071).
+func (s *Server) AddConnectionToProjectV1ProjectsProjectIdConnectionsPost(ctx context.Context, rq gen.AddConnectionToProjectV1ProjectsProjectIdConnectionsPostRequestObject) (gen.AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponseObject, error) {
+	return s.link(ctx, domain.LinkConnection, rq.ProjectId)
+}
+
+func (s *Server) RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete(ctx context.Context, rq gen.RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteRequestObject) (gen.RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponseObject, error) {
+	return s.unlink(ctx, domain.LinkConnection, rq.ProjectId, rq.ConnectionId)
 }
 
 func (s *Server) AddAgentToProjectV1ProjectsProjectIdAgentsPost(ctx context.Context, rq gen.AddAgentToProjectV1ProjectsProjectIdAgentsPostRequestObject) (gen.AddAgentToProjectV1ProjectsProjectIdAgentsPostResponseObject, error) {

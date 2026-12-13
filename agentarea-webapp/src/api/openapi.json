@@ -13704,6 +13704,15 @@
             "title": "Mcp Instances",
             "type": "array"
           },
+          "connections": {
+            "default": [],
+            "description": "Every connection linked to the folder, whatever its kind.",
+            "items": {
+              "$ref": "#/components/schemas/ProjectConnectionRef"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -24069,6 +24078,50 @@
             "description": "For an API connection: OpenAPIConnectionUpdate's other fields."
           }
         }
+      },
+      "ProjectConnectionRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mcp",
+              "openapi"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "shared": {
+            "description": "Shared into this folder: whoever holds an app role here may open it. Set on GET of one project.",
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "access": {
+            "description": "What the caller may do with it: none, read-only tools, or every tool. Set on GET of one project.",
+            "enum": [
+              "none",
+              "read_only",
+              "full"
+            ],
+            "title": "Access",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "title": "ProjectConnectionRef",
+        "type": "object",
+        "description": "A connection linked to the folder, of either kind (ADR-0071)."
       }
     },
     "securitySchemes": {
@@ -50105,6 +50158,274 @@
           "protected",
           "connections"
         ]
+      }
+    },
+    "/v1/workspaces/{workspace}/projects/{project_id}/connections": {
+      "post": {
+        "description": "Link a connection of either kind to a project (ADR-0071).",
+        "operationId": "add_connection_to_project_v1_projects__project_id__connections_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssociationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Connection To Project",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/projects/{project_id}/connections/{connection_id}": {
+      "delete": {
+        "description": "Unlink a connection of either kind from a project; it is no longer shared into the folder.",
+        "operationId": "remove_connection_from_project_v1_projects__project_id__connections__connection_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Connection From Project",
+        "tags": [
+          "v1",
+          "protected",
+          "projects"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/clients/{client_id}/connections": {
+      "post": {
+        "operationId": "add_connection_to_client_v1_clients__client_id__connections_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpInstanceAssociationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Connection To Client",
+        "tags": [
+          "v1",
+          "protected",
+          "clients"
+        ],
+        "description": "Attach a connection of either kind to a client, or replace how an attached one is served (ADR-0071)."
+      }
+    },
+    "/v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id}": {
+      "delete": {
+        "operationId": "remove_connection_from_client_v1_clients__client_id__connections__connection_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Connection From Client",
+        "tags": [
+          "v1",
+          "protected",
+          "clients"
+        ],
+        "description": "Detach a connection of either kind from a client."
       }
     }
   },

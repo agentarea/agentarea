@@ -35,6 +35,12 @@ func (x response) VisitAddOpenapiConnectionToClientV1ClientsClientIdOpenapiConne
 func (x response) VisitRemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
+func (x response) VisitAddConnectionToClientV1ClientsClientIdConnectionsPostResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
+func (x response) VisitRemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
 func (x response) VisitAddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }

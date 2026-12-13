@@ -416,6 +416,14 @@
   "router_file": "clients"
  },
  {
+  "operation_id": "add_connection_to_client_v1_clients__client_id__connections_post",
+  "router_file": "clients"
+ },
+ {
+  "operation_id": "remove_connection_from_client_v1_clients__client_id__connections__connection_id__delete",
+  "router_file": "clients"
+ },
+ {
   "operation_id": "add_openapi_connection_to_client_v1_clients__client_id__openapi_connections_post",
   "router_file": "clients"
  },
@@ -925,6 +933,14 @@
  },
  {
   "operation_id": "remove_mcp_instance_from_project_v1_projects__project_id__mcp_instances__mcp_instance_id__delete",
+  "router_file": "projects"
+ },
+ {
+  "operation_id": "add_connection_to_project_v1_projects__project_id__connections_post",
+  "router_file": "projects"
+ },
+ {
+  "operation_id": "remove_connection_from_project_v1_projects__project_id__connections__connection_id__delete",
   "router_file": "projects"
  },
  {
