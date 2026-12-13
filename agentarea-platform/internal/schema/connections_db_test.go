@@ -202,10 +202,6 @@ func TestConnectionToolRulesTakeOneName(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := seedTwoKinds(ctx, t, d)
-	before.UpTo = beforeConnections + 1
-	if err := Migrate(ctx, d, before); err != nil {
-		t.Fatal(err)
-	}
 	targets := map[string]string{
 		"tool:mcp:" + s.mcp + ":push":  "tool:conn:" + s.mcp + ":push",
 		"tool:openapi:" + s.api + ":*": "tool:conn:" + s.api + ":*",
@@ -269,7 +265,7 @@ func TestConnectionToolRulesTakeOneName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.DownTo(ctx, beforeConnections+1); err != nil {
+	if _, err := p.DownTo(ctx, beforeConnections); err != nil {
 		t.Fatal(err)
 	}
 	got = read(policies)
@@ -354,7 +350,7 @@ func TestAgentToolsNameConnectionsByID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.DownTo(ctx, beforeConnections+2); err != nil {
+	if _, err := p.DownTo(ctx, beforeConnections); err != nil {
 		t.Fatal(err)
 	}
 	got, target = read()
@@ -371,9 +367,11 @@ func TestAgentToolsNameConnectionsByID(t *testing.T) {
 	}
 }
 
-// The schema holds a connection's kind: a detail row of another kind and a
-// connection with no detail row are refused, and an auth config a connection
-// minted names it in one column, which Down splits by kind again.
+// The schema holds a connection's kind: a detail row of another kind, a
+// connection committed without its detail row (made so, or left so) and a
+// change of kind are refused; deleting a connection deletes its detail row and
+// minted auth config. An auth config a connection minted names it in one
+// column, which Down splits by kind again.
 func TestTheSchemaHoldsAConnectionsKind(t *testing.T) {
 	d := freshDB(t)
 	ctx := context.Background()
@@ -402,9 +400,27 @@ func TestTheSchemaHoldsAConnectionsKind(t *testing.T) {
 		INSERT INTO openapi_connections (id, base_url) SELECT id, 'https://x' FROM c`, wrong, s.ws); err == nil {
 		t.Error("an MCP connection took an API connection's detail row")
 	}
-	if _, err := d.ExecContext(ctx, `INSERT INTO connections (id, workspace_id, kind, name, created_by) VALUES ($1, $2, 'openapi', 'y', 'u1')`,
-		uuid.NewString(), s.ws); err == nil {
-		t.Error("a connection with no detail row was committed")
+	commitFails := func(what string, stmts ...string) {
+		t.Helper()
+		tx, err := d.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, q := range stmts {
+			if _, err := tx.ExecContext(ctx, q); err != nil {
+				_ = tx.Rollback()
+				t.Fatalf("%s: the statement itself failed, not the commit: %v", what, err)
+			}
+		}
+		if err := tx.Commit(); err == nil {
+			t.Errorf("%s was committed", what)
+		}
+	}
+	commitFails("a connection with no detail row",
+		`INSERT INTO connections (id, workspace_id, kind, name, created_by) VALUES ('`+uuid.NewString()+`', '`+s.ws+`', 'openapi', 'y', 'u1')`)
+	commitFails("a connection whose detail row was deleted", `DELETE FROM mcp_server_instances WHERE id = '`+s.mcp+`'`)
+	if _, err := d.ExecContext(ctx, `UPDATE connections SET kind = 'openapi' WHERE id = $1`, s.mcp); err == nil {
+		t.Error("a connection changed its kind away from its detail row")
 	}
 
 	set := Core()
@@ -416,7 +432,7 @@ func TestTheSchemaHoldsAConnectionsKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.DownTo(ctx, beforeConnections+3); err != nil {
+	if _, err := p.DownTo(ctx, beforeConnections); err != nil {
 		t.Fatal(err)
 	}
 	var api sql.NullString
@@ -432,7 +448,8 @@ func TestTheSchemaHoldsAConnectionsKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	var left int
-	if err := d.QueryRowContext(ctx, `SELECT count(*) FROM mcp_auth_configs WHERE id = $1`, minted).Scan(&left); err != nil || left != 0 {
-		t.Errorf("deleting the connection left its minted config (%d, %v)", left, err)
+	if err := d.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM mcp_auth_configs WHERE id = $1)
+		+ (SELECT count(*) FROM openapi_connections WHERE id = $2)`, minted, s.api).Scan(&left); err != nil || left != 0 {
+		t.Errorf("deleting the connection left its detail row or minted config (%d, %v)", left, err)
 	}
 }

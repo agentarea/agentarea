@@ -1,9 +1,23 @@
 -- An MCP server instance and an API (OpenAPI) connection are one entity, a
--- connection, with a kind (ADR-0071: one id space and one binding target for
--- both). connections holds what every kind has; mcp_server_instances and
--- openapi_connections stay as the kinds' detail rows, keyed by the same id,
--- and lose the columns that moved up. A client and a folder bind a connection
--- of either kind through one table each.
+-- connection, with a kind (ADR-0071: one id space, one binding target and one
+-- policy name for both kinds).
+--
+-- - connections holds what every kind has. mcp_server_instances and
+--   openapi_connections stay as the kinds' detail rows, keyed by (id, kind)
+--   to their connection, and lose the columns that moved up. The schema holds
+--   the kind: a detail row of another kind is refused, and so is a connection
+--   that has no detail row of its kind when its transaction commits.
+-- - A client and a folder bind a connection of either kind through one table
+--   each.
+-- - An auth config a connection minted names it by one column.
+-- - A connection's tool has one policy name, tool:conn:<connection>:<tool>.
+--   Stored rules and live approvals are renamed; no old name is kept.
+-- - An agent names a connection of either kind with one tool entry,
+--   {"type": "connection", "name": "<connection id>"}, and one allow list of
+--   {"tool_name": ...}. An API connection's entry was named by its
+--   openapi_connection_id. A name that is not an id is resolved to the one
+--   connection of that kind the agent's workspace sees under it. Other keys
+--   stay.
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
@@ -22,6 +36,7 @@ CREATE TABLE public.connections (
     created_at timestamp without time zone DEFAULT now() NOT NULL,
     updated_at timestamp without time zone DEFAULT now() NOT NULL,
     CONSTRAINT connections_pkey PRIMARY KEY (id),
+    CONSTRAINT connections_id_kind_key UNIQUE (id, kind),
     CONSTRAINT ck_connections_kind CHECK (kind = ANY (ARRAY['mcp'::character varying, 'openapi'::character varying])),
     CONSTRAINT connections_auth_config_id_fkey FOREIGN KEY (auth_config_id) REFERENCES public.mcp_auth_configs(id) ON DELETE SET NULL
 );
@@ -44,7 +59,10 @@ CREATE INDEX ix_connections_auth_config_id ON public.connections (auth_config_id
 CREATE INDEX ix_connections_managed_by ON public.connections (managed_by) WHERE managed_by IS NOT NULL;
 
 ALTER TABLE public.mcp_server_instances
-    ADD CONSTRAINT mcp_server_instances_id_fkey FOREIGN KEY (id) REFERENCES public.connections(id) ON DELETE CASCADE,
+    ADD COLUMN kind character varying(16) DEFAULT 'mcp' NOT NULL,
+    ADD CONSTRAINT ck_mcp_server_instances_kind CHECK (kind = 'mcp'),
+    ADD CONSTRAINT mcp_server_instances_connection_fkey FOREIGN KEY (id, kind)
+        REFERENCES public.connections(id, kind) ON DELETE CASCADE,
     DROP COLUMN workspace_id,
     DROP COLUMN name,
     DROP COLUMN description,
@@ -57,7 +75,10 @@ ALTER TABLE public.mcp_server_instances
     DROP COLUMN updated_at;
 
 ALTER TABLE public.openapi_connections
-    ADD CONSTRAINT openapi_connections_id_fkey FOREIGN KEY (id) REFERENCES public.connections(id) ON DELETE CASCADE,
+    ADD COLUMN kind character varying(16) DEFAULT 'openapi' NOT NULL,
+    ADD CONSTRAINT ck_openapi_connections_kind CHECK (kind = 'openapi'),
+    ADD CONSTRAINT openapi_connections_connection_fkey FOREIGN KEY (id, kind)
+        REFERENCES public.connections(id, kind) ON DELETE CASCADE,
     DROP COLUMN workspace_id,
     DROP COLUMN name,
     DROP COLUMN description,
@@ -101,8 +122,197 @@ DROP TABLE public.client_mcp_instances;
 DROP TABLE public.client_openapi_connections;
 DROP TABLE public.project_mcp_instances;
 
+-- A connection has a detail row of its kind when its transaction commits: one
+-- made without it, or left without it, is refused.
+-- +goose StatementBegin
+CREATE FUNCTION public.connection_has_detail() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    cid uuid;
+    k text;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        cid := OLD.id;
+    ELSE
+        cid := NEW.id;
+    END IF;
+    SELECT kind INTO k FROM public.connections WHERE id = cid;
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+    IF (k = 'mcp' AND NOT EXISTS (SELECT 1 FROM public.mcp_server_instances WHERE id = cid))
+        OR (k = 'openapi' AND NOT EXISTS (SELECT 1 FROM public.openapi_connections WHERE id = cid)) THEN
+        RAISE EXCEPTION 'connection % (%) has no detail row of its kind', cid, k
+            USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    RETURN NULL;
+END
+$$;
+-- +goose StatementEnd
+
+CREATE CONSTRAINT TRIGGER connections_have_detail
+    AFTER INSERT OR UPDATE OF id, kind ON public.connections
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION public.connection_has_detail();
+CREATE CONSTRAINT TRIGGER mcp_server_instances_detail_kept
+    AFTER DELETE ON public.mcp_server_instances
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION public.connection_has_detail();
+CREATE CONSTRAINT TRIGGER openapi_connections_detail_kept
+    AFTER DELETE ON public.openapi_connections
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION public.connection_has_detail();
+
+-- An auth config a connection minted names that connection by one column.
+ALTER TABLE public.mcp_auth_configs
+    ADD COLUMN connection_id uuid,
+    ADD CONSTRAINT mcp_auth_configs_connection_id_fkey FOREIGN KEY (connection_id)
+        REFERENCES public.connections(id) ON DELETE CASCADE;
+UPDATE public.mcp_auth_configs SET connection_id = coalesce(openapi_connection_id, mcp_instance_id)
+WHERE openapi_connection_id IS NOT NULL OR mcp_instance_id IS NOT NULL;
+ALTER TABLE public.mcp_auth_configs
+    DROP CONSTRAINT ck_mcp_auth_configs_one_owner,
+    DROP COLUMN openapi_connection_id,
+    DROP COLUMN mcp_instance_id;
+CREATE INDEX ix_mcp_auth_configs_connection_id ON public.mcp_auth_configs (connection_id);
+
+UPDATE public.policies
+SET target = regexp_replace(target, '^tool:(mcp|openapi):', 'tool:conn:')
+WHERE target ~ '^tool:(mcp|openapi):[^:]+:';
+
+UPDATE public.tool_call_approvals
+SET policy_name = regexp_replace(policy_name, '^(tool:)?(mcp|openapi):', '\1conn:')
+WHERE status IN ('pending', 'approved') AND policy_name ~ '^(tool:)?(mcp|openapi):[^:]+:';
+
+-- +goose StatementBegin
+CREATE FUNCTION pg_temp.connection_named(ws text, kind text, name text) RETURNS text
+LANGUAGE sql STABLE AS $$
+    SELECT CASE
+        WHEN name ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN lower(name)
+        ELSE coalesce((SELECT min(c.id::text) FROM public.connections c
+            WHERE c.kind = connection_named.kind AND c.name = connection_named.name
+              AND (c.workspace_id = ws OR c.managed_by = 'platform')
+            HAVING count(*) = 1), name)
+    END
+$$;
+-- +goose StatementEnd
+
+-- +goose StatementBegin
+CREATE FUNCTION pg_temp.connection_entry(ws text, e jsonb) RETURNS jsonb
+LANGUAGE sql STABLE AS $$
+    SELECT CASE
+        WHEN e->>'type' NOT IN ('mcp', 'openapi') THEN e
+        ELSE e || jsonb_build_object(
+            'type', 'connection',
+            'name', pg_temp.connection_named(ws, e->>'type',
+                CASE WHEN e->>'type' = 'openapi' AND coalesce(e->'settings'->>'openapi_connection_id', '') <> ''
+                    THEN e->'settings'->>'openapi_connection_id' ELSE e->>'name' END))
+        || CASE WHEN jsonb_typeof(e->'settings') = 'object' THEN jsonb_build_object('settings',
+            ((e->'settings') - 'openapi_connection_id')
+            || CASE WHEN jsonb_typeof(e->'settings'->'allowed_tools') = 'array' THEN jsonb_build_object('allowed_tools',
+                (SELECT coalesce(jsonb_agg(CASE WHEN jsonb_typeof(t) = 'string' THEN jsonb_build_object('tool_name', t) ELSE t END
+                    ORDER BY i), '[]'::jsonb)
+                 FROM jsonb_array_elements(e->'settings'->'allowed_tools') WITH ORDINALITY AS l(t, i)))
+               ELSE '{}'::jsonb END)
+           ELSE '{}'::jsonb END
+    END
+$$;
+-- +goose StatementEnd
+
+-- An API connection's own approval toggle was a rule on its entry's name; the
+-- entry is now named by the connection's id.
+UPDATE public.policies p
+SET target = 'tool:' || r.id
+FROM (
+    SELECT a.id::text AS agent_id,
+        regexp_replace(e->>'name', '^.*/', '') AS old,
+        pg_temp.connection_entry(a.workspace_id, e)->>'name' AS id
+    FROM public.agents a, json_array_elements(a.tools) AS e0(raw), LATERAL (SELECT e0.raw::jsonb AS e) x
+    WHERE json_typeof(a.tools) = 'array' AND e->>'type' = 'openapi'
+) r
+WHERE p.subject_type = 'agent' AND p.subject_id = r.agent_id AND p.target = 'tool:' || r.old AND r.old <> r.id;
+
+UPDATE public.agents a
+SET tools = (
+    SELECT json_agg(pg_temp.connection_entry(a.workspace_id, e::jsonb) ORDER BY i)
+    FROM json_array_elements(a.tools) WITH ORDINALITY AS l(e, i)
+)
+WHERE json_typeof(a.tools) = 'array'
+  AND EXISTS (SELECT 1 FROM json_array_elements(a.tools) e WHERE e->>'type' IN ('mcp', 'openapi'));
+
+-- The helpers live for the session, which goose may reuse for a later Down or Up.
+DROP FUNCTION pg_temp.connection_entry(text, jsonb);
+DROP FUNCTION pg_temp.connection_named(text, text, text);
+
 -- +goose Down
 SET LOCAL lock_timeout = '5s';
+
+ALTER TABLE public.mcp_auth_configs
+    ADD COLUMN openapi_connection_id uuid,
+    ADD COLUMN mcp_instance_id uuid;
+UPDATE public.mcp_auth_configs a
+SET openapi_connection_id = CASE WHEN c.kind = 'openapi' THEN c.id END,
+    mcp_instance_id = CASE WHEN c.kind = 'mcp' THEN c.id END
+FROM public.connections c WHERE c.id = a.connection_id;
+ALTER TABLE public.mcp_auth_configs
+    DROP COLUMN connection_id,
+    ADD CONSTRAINT ck_mcp_auth_configs_one_owner CHECK (((openapi_connection_id IS NULL) OR (mcp_instance_id IS NULL)));
+CREATE INDEX ix_mcp_auth_configs_mcp_instance_id ON public.mcp_auth_configs (mcp_instance_id);
+CREATE INDEX ix_mcp_auth_configs_openapi_connection_id ON public.mcp_auth_configs (openapi_connection_id);
+
+DROP TRIGGER openapi_connections_detail_kept ON public.openapi_connections;
+DROP TRIGGER mcp_server_instances_detail_kept ON public.mcp_server_instances;
+DROP TRIGGER connections_have_detail ON public.connections;
+DROP FUNCTION public.connection_has_detail();
+
+-- A connection entry goes back to its connection's kind; one whose connection
+-- is gone becomes an MCP entry. An API connection's entry takes its
+-- connection's name and keeps the id in openapi_connection_id.
+-- +goose StatementBegin
+CREATE FUNCTION pg_temp.kind_entry(e jsonb) RETURNS jsonb
+LANGUAGE sql STABLE AS $$
+    SELECT CASE
+        WHEN e->>'type' <> 'connection' THEN e
+        WHEN c.kind = 'openapi' THEN e || jsonb_build_object('type', 'openapi', 'name', c.name, 'settings',
+            coalesce(e->'settings', '{}'::jsonb) || jsonb_build_object('openapi_connection_id', c.id::text)
+            || CASE WHEN jsonb_typeof(e->'settings'->'allowed_tools') = 'array' THEN jsonb_build_object('allowed_tools',
+                (SELECT coalesce(jsonb_agg(coalesce(t->'tool_name', t) ORDER BY i), '[]'::jsonb)
+                 FROM jsonb_array_elements(e->'settings'->'allowed_tools') WITH ORDINALITY AS l(t, i)))
+               ELSE '{}'::jsonb END)
+        ELSE e || jsonb_build_object('type', 'mcp')
+    END
+    FROM (SELECT NULL) one
+    LEFT JOIN public.connections c ON c.id::text = e->>'name'
+$$;
+-- +goose StatementEnd
+
+UPDATE public.policies p
+SET target = 'tool:' || c.name
+FROM public.agents a, json_array_elements(a.tools) AS e, public.connections c
+WHERE json_typeof(a.tools) = 'array' AND e->>'type' = 'connection' AND c.kind = 'openapi' AND c.id::text = e->>'name'
+  AND p.subject_type = 'agent' AND p.subject_id = a.id::text AND p.target = 'tool:' || c.id::text;
+
+UPDATE public.agents a
+SET tools = (
+    SELECT json_agg(pg_temp.kind_entry(e::jsonb) ORDER BY i)
+    FROM json_array_elements(a.tools) WITH ORDINALITY AS l(e, i)
+)
+WHERE json_typeof(a.tools) = 'array'
+  AND EXISTS (SELECT 1 FROM json_array_elements(a.tools) e WHERE e->>'type' = 'connection');
+DROP FUNCTION pg_temp.kind_entry(jsonb);
+
+-- A target names its connection by id or, for an MCP server, by name: an id
+-- takes its connection's kind back, a name is an MCP server's.
+UPDATE public.policies p
+SET target = 'tool:' || coalesce((SELECT c.kind FROM public.connections c
+        WHERE c.id::text = split_part(substr(p.target, length('tool:conn:') + 1), ':', 1)), 'mcp')
+    || ':' || substr(p.target, length('tool:conn:') + 1)
+WHERE p.target LIKE 'tool:conn:%:%';
+
+UPDATE public.tool_call_approvals a
+SET policy_name = regexp_replace(a.policy_name, '^(tool:)?conn:', '\1' || coalesce((SELECT c.kind FROM public.connections c
+        WHERE c.id::text = split_part(regexp_replace(a.policy_name, '^(tool:)?conn:', ''), ':', 1)), 'mcp') || ':')
+WHERE a.status IN ('pending', 'approved') AND a.policy_name ~ '^(tool:)?conn:[^:]+:';
 
 CREATE TABLE public.client_mcp_instances (
     client_id uuid NOT NULL,
@@ -160,7 +370,8 @@ ALTER TABLE public.mcp_server_instances
     ALTER COLUMN created_by SET NOT NULL,
     ALTER COLUMN created_at SET NOT NULL,
     ALTER COLUMN updated_at SET NOT NULL,
-    DROP CONSTRAINT mcp_server_instances_id_fkey,
+    DROP CONSTRAINT mcp_server_instances_connection_fkey,
+    DROP COLUMN kind,
     ADD CONSTRAINT mcp_server_instances_auth_config_id_fkey FOREIGN KEY (auth_config_id) REFERENCES public.mcp_auth_configs(id) ON DELETE SET NULL;
 CREATE INDEX ix_mcp_server_instances_auth_config_id ON public.mcp_server_instances (auth_config_id);
 CREATE INDEX ix_mcp_server_instances_created_by ON public.mcp_server_instances (created_by);
@@ -189,7 +400,8 @@ ALTER TABLE public.openapi_connections
     ALTER COLUMN created_by SET NOT NULL,
     ALTER COLUMN created_at SET NOT NULL,
     ALTER COLUMN updated_at SET NOT NULL,
-    DROP CONSTRAINT openapi_connections_id_fkey,
+    DROP CONSTRAINT openapi_connections_connection_fkey,
+    DROP COLUMN kind,
     ADD CONSTRAINT openapi_connections_auth_config_id_fkey FOREIGN KEY (auth_config_id) REFERENCES public.mcp_auth_configs(id) ON DELETE SET NULL;
 CREATE INDEX ix_openapi_connections_workspace_id ON public.openapi_connections (workspace_id);
 
@@ -204,3 +416,9 @@ ALTER TABLE public.project_mcp_instances
     ADD CONSTRAINT project_mcp_instances_mcp_instance_id_fkey FOREIGN KEY (mcp_instance_id) REFERENCES public.mcp_server_instances(id) ON DELETE CASCADE;
 
 DROP TABLE public.connections;
+
+ALTER TABLE public.mcp_auth_configs
+    ADD CONSTRAINT mcp_auth_configs_mcp_instance_id_fkey FOREIGN KEY (mcp_instance_id)
+        REFERENCES public.mcp_server_instances(id) ON DELETE CASCADE,
+    ADD CONSTRAINT mcp_auth_configs_openapi_connection_id_fkey FOREIGN KEY (openapi_connection_id)
+        REFERENCES public.openapi_connections(id) ON DELETE CASCADE;

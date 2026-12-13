@@ -319,7 +319,7 @@ func (Instances) Kinds(ctx context.Context, s db.Session, ids []uuid.UUID) (map[
 	return out, nil
 }
 
-// ConnectionOwners is every row the id names: an MCP instance first.
+// ConnectionOwners is the workspace and kind of the connection id names, in any workspace.
 func (Instances) ConnectionOwners(ctx context.Context, q db.Querier, id uuid.UUID) ([]Owner, error) {
 	rows, err := New(q).ConnectionWorkspace(ctx, id)
 	if err != nil {
