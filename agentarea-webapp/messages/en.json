@@ -4428,7 +4428,7 @@
       "showMore": "Show more",
       "showLess": "Show less",
       "stats": {
-        "mcp": "MCP servers",
+        "mcp": "Connections",
         "toolsets": "Platform toolsets",
         "skills": "Skills",
         "agents": "Agents",
@@ -4460,7 +4460,7 @@
     "tools": {
       "add": "Add",
       "servedTitle": "Served tools",
-      "servedEmpty": "Nothing served yet. Add an MCP server or a platform toolset to choose which of its tools the harness sees.",
+      "servedEmpty": "Nothing served yet. Add a connection or a platform toolset to choose which of its tools the harness sees.",
       "served": "Served tools ({selected}/{total})",
       "openConnection": "Open",
       "allServed": "All tools served",
@@ -4468,15 +4468,15 @@
       "someOff": "{count, plural, one {# method hidden} other {# methods hidden}}",
       "saveFailed": "Couldn’t save the tool selection",
       "toolsetGone": "The platform no longer serves this toolset. Remove it from the harness.",
-      "mcpToolsFailed": "Couldn’t load the instance’s tools",
-      "mcpNoTools": "This instance has not reported any tools yet, so the harness serves whatever it exposes.",
+      "mcpToolsFailed": "Couldn’t load the connection’s tools",
+      "mcpNoTools": "This connection has no stored tools yet, so the harness serves whatever it exposes.",
       "catalogFailed": "Couldn’t load platform toolsets",
       "mcp": {
-        "title": "MCP servers",
-        "sheetDescription": "Instances exposed through this harness's endpoint. Tools keep the namespace prefix set on the instance.",
-        "available": "Active MCP server instances",
-        "empty": "No MCP servers. Add one to expose its tools through the endpoint.",
-        "noneAvailable": "No MCP server instances yet. Create one under Connections first."
+        "title": "Connections",
+        "sheetDescription": "MCP servers and API connections exposed through this harness's endpoint. Tools keep the namespace prefix set on the connection.",
+        "available": "Active connections",
+        "empty": "No connections. Add one to expose its tools through the endpoint.",
+        "noneAvailable": "No connections yet. Create one under Connections first."
       },
       "toolsets": {
         "title": "Platform tools",
@@ -4492,7 +4492,8 @@
         "empty": "No skills. Add the ones the harness should be able to activate.",
         "noneAvailable": "No skills available. Create one under Skills."
       }
-    }
+    },
+    "columnConnections": "Connections"
   },
   "AttachmentSection": {
     "addFailed": "Couldn’t add {item}",
@@ -4707,10 +4708,10 @@
     "availableSkills": "Available skills",
     "noSkills": "No skills in this project yet.",
     "noAvailableSkills": "No skills available. Create one first.",
-    "connectionsSheetDescription": "Add MCP connections to this project",
-    "availableConnections": "Active MCP connections",
+    "connectionsSheetDescription": "Add MCP servers and API connections to this project",
+    "availableConnections": "Active connections",
     "noConnections": "No connections in this project yet.",
-    "noAvailableConnections": "No MCP connections yet. Create one under Connections first.",
+    "noAvailableConnections": "No connections yet. Create one under Connections first.",
     "readOnly": "Read-only",
     "keyDocs": "Start here",
     "recentChanges": "What's new",

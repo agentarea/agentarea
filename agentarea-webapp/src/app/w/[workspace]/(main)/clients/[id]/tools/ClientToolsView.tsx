@@ -18,19 +18,20 @@ import { useAttachableResources } from "@/hooks/use-attachable-resources";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { deterministicHue } from "@/lib/avatar-hue";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
-import { mcpRefIdentity } from "@/lib/mcp/resolveMcpRef";
 import {
-  addMcpInstanceToClientAction,
+  addConnectionToClientAction,
   addPlatformToolsetToClientAction,
   addSkillToClientAction,
-  removeMcpInstanceFromClientAction,
+  removeConnectionFromClientAction,
   removePlatformToolsetFromClientAction,
   removeSkillFromClientAction,
 } from "@/lib/server-actions";
+import { connectionIdentity } from "../../../connections/connection-item";
+import { clientConnections } from "../../clientConnections";
 import {
-  McpInstanceTools,
+  ConnectionTools,
   PlatformToolsetMethods,
-  type McpToolsResult,
+  type ConnectionToolsResult,
 } from "../ToolSelection";
 
 const McpIcon = ENTITY_ICONS.mcp;
@@ -46,29 +47,43 @@ export default function ClientToolsView({
   client,
   platformCatalog,
   catalogError,
-  mcpTools,
+  connectionTools,
 }: {
   client: ClientResponse;
   platformCatalog: PlatformToolsetResponse[] | null;
   catalogError: string | null;
-  mcpTools: Record<string, McpToolsResult>;
+  connectionTools: Record<string, ConnectionToolsResult>;
 }) {
   const t = useTranslations("ClientsPage.tools");
   const router = useWorkspaceRouter();
-  const resources = useAttachableResources();
-  const { skills: allSkills, mcpInstances: allMcp, mcpServers } = resources;
+  const resources = useAttachableResources({ withConnections: true });
+  const {
+    skills: allSkills,
+    mcpInstances: allMcp,
+    mcpServers,
+    connections: allConnections,
+  } = resources;
   const refresh = () => router.refresh();
 
-  const mcpInstances = client.mcp_instances ?? [];
+  // Attached connections of both kinds (ADR-0071), as the list has them when
+  // it does: one the caller cannot list keeps its ref's name and kind.
+  const attachments = clientConnections(client);
+  const listed = new Map(allConnections.map((item) => [item.id, item]));
+  const attached = attachments.map(
+    (ref) => listed.get(ref.id) ?? { ...ref, description: null }
+  );
   const toolsets = client.platform_toolsets ?? [];
   const toolsetItems = (platformCatalog ?? []).map((toolset) => ({
     id: toolset.name,
     name: toolset.display_name,
     description: toolset.description,
   }));
-  const mcpMark = (id: string, className: string) => (
+  const connectionMark = (
+    item: (typeof attached)[number],
+    className: string
+  ) => (
     <EntityMark
-      identity={mcpRefIdentity(id, allMcp, mcpServers)}
+      identity={connectionIdentity(item, allMcp, mcpServers)}
       className={className}
     />
   );
@@ -79,30 +94,27 @@ export default function ClientToolsView({
     <div className="font-inter h-full w-full overflow-y-auto overscroll-contain bg-muted/20 px-4 pb-11 pt-[18px]">
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
-          {mcpInstances.length === 0 && toolsets.length === 0 && (
+          {attachments.length === 0 && toolsets.length === 0 && (
             <SectionCard>
               <SectionCardHead icon={<ToolIcon />} title={t("servedTitle")} />
               <EmptyRow text={t("servedEmpty")} />
             </SectionCard>
           )}
 
-          {mcpInstances.map((attachment) => (
+          {attachments.map((attachment, i) => (
             <SectionCard key={attachment.id}>
               <SectionCardHead
-                icon={mcpMark(attachment.id, "h-3.5 w-3.5 rounded-sm")}
-                title={
-                  allMcp.find((instance) => instance.id === attachment.id)
-                    ?.name ?? attachment.name
-                }
+                icon={connectionMark(attached[i], "h-3.5 w-3.5 rounded-sm")}
+                title={attached[i].name}
                 link={{
                   label: t("openConnection"),
                   href: `/connections/${attachment.id}`,
                 }}
               />
-              <McpInstanceTools
+              <ConnectionTools
                 clientId={client.id}
                 attachment={attachment}
-                result={mcpTools[attachment.id]}
+                result={connectionTools[attachment.id]}
                 onSaved={refresh}
               />
             </SectionCard>
@@ -138,23 +150,23 @@ export default function ClientToolsView({
             sheetTitle={t("mcp.title")}
             sheetDescription={t("mcp.sheetDescription")}
             availableTitle={t("mcp.available")}
-            attached={hydrateAttachments(mcpInstances, allMcp)}
-            available={allMcp}
+            attached={attached}
+            available={allConnections}
             loading={resources.loading}
             emptyLabel={t("mcp.empty")}
             emptyAvailable={<p>{t("mcp.noneAvailable")}</p>}
-            onAdd={(item) => addMcpInstanceToClientAction(client.id, item.id)}
+            onAdd={(item) => addConnectionToClientAction(client.id, item.id)}
             onRemove={(item) =>
-              removeMcpInstanceFromClientAction(client.id, item.id)
+              removeConnectionFromClientAction(client.id, item.id)
             }
             onChanged={refresh}
-            renderMark={(item) => mcpMark(item.id, "h-4 w-4 rounded-sm")}
+            renderMark={(item) => connectionMark(item, "h-4 w-4 rounded-sm")}
             renderTile={(item) =>
-              mcpMark(item.id, "h-6 w-6 shrink-0 rounded-[7px]")
+              connectionMark(item, "h-6 w-6 shrink-0 rounded-[7px]")
             }
             renderSub={(item) => {
-              const allowed = mcpInstances.find(
-                (instance) => instance.id === item.id
+              const allowed = attachments.find(
+                (attachment) => attachment.id === item.id
               )?.allowed_tools;
               return servedSub(allowed == null ? null : allowed.length);
             }}

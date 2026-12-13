@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import ContentBlock from "@/components/ContentBlock";
+import { clientConnections } from "../clientConnections";
 import { getClientCached } from "./clientData";
 import ClientDetailTabs from "./ClientDetailTabs";
 import ClientHeaderControls from "./ClientHeaderControls";
@@ -21,7 +22,7 @@ export default async function ClientLayout({ params, children }: Props) {
   const t = await getTranslations("ClientsPage");
   const client = await getClientCached(id);
   const toolCount =
-    (client.mcp_instances?.length ?? 0) +
+    clientConnections(client).length +
     (client.platform_toolsets?.length ?? 0) +
     (client.skills?.length ?? 0);
 

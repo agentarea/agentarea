@@ -50,8 +50,8 @@ import {
 import { env } from "@/env";
 import {
   addAgentToProject,
-  addMcpInstanceToClient,
-  addMcpInstanceToProject,
+  addConnectionToClient,
+  addConnectionToProject,
   addPlatformToolsetToClient,
   addSkillMember,
   addSkillToClient,
@@ -98,6 +98,7 @@ import {
   installSkill,
   listAgents,
   listClients,
+  listConnections,
   listMCPAuthConfigs,
   listMCPServerInstances,
   listMCPServers,
@@ -122,8 +123,8 @@ import {
   planWorkspaceUploads,
   previewOpenAPISpec,
   removeAgentFromProject,
-  removeMcpInstanceFromClient,
-  removeMcpInstanceFromProject,
+  removeConnectionFromClient,
+  removeConnectionFromProject,
   removePlatformToolsetFromClient,
   removeSkillFromClient,
   removeSkillFromProject,
@@ -664,6 +665,11 @@ export async function setOpenAPIConnectionSharingAction(
   return result;
 }
 
+/** Every connection the caller sees, of both kinds (ADR-0071). */
+export async function listConnectionsAction() {
+  return await listConnections();
+}
+
 export async function listMCPServerInstancesAction() {
   return await listMCPServerInstances();
 }
@@ -965,25 +971,25 @@ export async function removeSkillFromClientAction(
   return await removeSkillFromClient(clientId, skillId);
 }
 
-export async function addMcpInstanceToClientAction(
+export async function addConnectionToClientAction(
   clientId: string,
-  mcpInstanceId: string,
+  connectionId: string,
   namespacePrefix?: string | null,
   allowedTools?: string[] | null
 ) {
-  return await addMcpInstanceToClient(
+  return await addConnectionToClient(
     clientId,
-    mcpInstanceId,
+    connectionId,
     namespacePrefix,
     allowedTools
   );
 }
 
-export async function removeMcpInstanceFromClientAction(
+export async function removeConnectionFromClientAction(
   clientId: string,
-  mcpInstanceId: string
+  connectionId: string
 ) {
-  return await removeMcpInstanceFromClient(clientId, mcpInstanceId);
+  return await removeConnectionFromClient(clientId, connectionId);
 }
 
 export async function addPlatformToolsetToClientAction(
@@ -1078,18 +1084,18 @@ export async function removeAgentFromProjectAction(
   return await removeAgentFromProject(projectId, agentId);
 }
 
-export async function addMcpInstanceToProjectAction(
+export async function addConnectionToProjectAction(
   projectId: string,
-  mcpInstanceId: string
+  connectionId: string
 ) {
-  return await addMcpInstanceToProject(projectId, mcpInstanceId);
+  return await addConnectionToProject(projectId, connectionId);
 }
 
-export async function removeMcpInstanceFromProjectAction(
+export async function removeConnectionFromProjectAction(
   projectId: string,
-  mcpInstanceId: string
+  connectionId: string
 ) {
-  return await removeMcpInstanceFromProject(projectId, mcpInstanceId);
+  return await removeConnectionFromProject(projectId, connectionId);
 }
 
 export async function listProjectFilesAction(projectId: string) {

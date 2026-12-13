@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type {
+  ConnectionResponse,
   SecretResponse,
   SkillResponse,
   WorkspaceFileInfo,
 } from "@/api/client/types.gen";
 import type { McpInstance, McpServer } from "@/lib/mcp/resolveMcpRef";
 import {
+  listConnectionsAction,
   listMCPServerInstancesAction,
   listMCPServerSpecsAction,
   listSkillsAction,
@@ -16,7 +18,12 @@ import {
 } from "@/lib/server-actions";
 
 /** Which fetch failed, so a picker can report only its own bad news. */
-export type AttachableKind = "skills" | "mcps" | "files" | "secrets";
+export type AttachableKind =
+  | "skills"
+  | "mcps"
+  | "connections"
+  | "files"
+  | "secrets";
 
 export interface AttachableResources {
   skills: SkillResponse[];
@@ -24,6 +31,8 @@ export interface AttachableResources {
   mcpInstances: McpInstance[];
   /** Server specs, needed to resolve an instance's display name and icon. */
   mcpServers: McpServer[];
+  /** Connections of both kinds (ADR-0071); only populated when asked for. */
+  connections: ConnectionResponse[];
   /** Only populated when asked for; task surfaces attach these too. */
   files: WorkspaceFileInfo[];
   secrets: SecretResponse[];
@@ -38,6 +47,8 @@ export interface AttachableResourcesOptions {
   /** Opt in so screens that only attach skills and MCP make two calls, not four. */
   withFiles?: boolean;
   withSecrets?: boolean;
+  /** Folders and clients bind a connection of either kind. */
+  withConnections?: boolean;
   /** False for a caller the lists would answer 403: nothing is fetched. */
   enabled?: boolean;
 }
@@ -52,11 +63,13 @@ export interface AttachableResourcesOptions {
 export function useAttachableResources({
   withFiles = false,
   withSecrets = false,
+  withConnections = false,
   enabled = true,
 }: AttachableResourcesOptions = {}): AttachableResources {
   const [skills, setSkills] = useState<SkillResponse[]>([]);
   const [mcpInstances, setMcpInstances] = useState<McpInstance[]>([]);
   const [mcpServers, setMcpServers] = useState<McpServer[]>([]);
+  const [connections, setConnections] = useState<ConnectionResponse[]>([]);
   const [files, setFiles] = useState<WorkspaceFileInfo[]>([]);
   const [secrets, setSecrets] = useState<SecretResponse[]>([]);
   const [loading, setLoading] = useState(enabled);
@@ -74,13 +87,19 @@ export function useAttachableResources({
     setLoading(true);
 
     async function load() {
-      const [skillsResult, instancesResult, filesResult, secretsResult] =
-        await Promise.allSettled([
-          listSkillsAction(),
-          listMCPServerInstancesAction(),
-          withFiles ? listWorkspaceFilesAction() : Promise.resolve(null),
-          withSecrets ? listWorkspaceSecretsAction() : Promise.resolve(null),
-        ]);
+      const [
+        skillsResult,
+        instancesResult,
+        filesResult,
+        secretsResult,
+        connectionsResult,
+      ] = await Promise.allSettled([
+        listSkillsAction(),
+        listMCPServerInstancesAction(),
+        withFiles ? listWorkspaceFilesAction() : Promise.resolve(null),
+        withSecrets ? listWorkspaceSecretsAction() : Promise.resolve(null),
+        withConnections ? listConnectionsAction() : Promise.resolve(null),
+      ]);
       const instances =
         instancesResult.status === "fulfilled"
           ? (instancesResult.value.data ?? [])
@@ -106,6 +125,11 @@ export function useAttachableResources({
           ? ((specsResult.value.data ?? []) as McpServer[])
           : []
       );
+      setConnections(
+        connectionsResult.status === "fulfilled"
+          ? (connectionsResult.value?.data ?? [])
+          : []
+      );
       setFiles(
         filesResult.status === "fulfilled"
           ? (filesResult.value?.data?.files ?? [])
@@ -121,6 +145,9 @@ export function useAttachableResources({
         // The picker lists instances, so only that call failing makes MCP
         // unusable; a missing spec costs an icon, not the entry itself.
         ...(broke(instancesResult) ? (["mcps"] as const) : []),
+        ...(withConnections && broke(connectionsResult)
+          ? (["connections"] as const)
+          : []),
         ...(withFiles && broke(filesResult) ? (["files"] as const) : []),
         ...(withSecrets && broke(secretsResult) ? (["secrets"] as const) : []),
       ]);
@@ -131,12 +158,13 @@ export function useAttachableResources({
     return () => {
       cancelled = true;
     };
-  }, [revision, withFiles, withSecrets, enabled]);
+  }, [revision, withFiles, withSecrets, withConnections, enabled]);
 
   return {
     skills,
     mcpInstances,
     mcpServers,
+    connections,
     files,
     secrets,
     loading,

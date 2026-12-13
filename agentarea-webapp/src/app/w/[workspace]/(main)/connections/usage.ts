@@ -16,10 +16,10 @@ export interface ConnectionUsage {
   folders: string[];
 }
 
-/** A folder as the projects list returns it, with its linked connections. */
+/** A folder as the projects list returns it, with its linked connections of both kinds. */
 export interface FolderLinks {
   name: string;
-  mcp_instances?: { id: string }[] | null;
+  connections?: { id: string }[] | null;
 }
 
 /**
@@ -75,7 +75,7 @@ export function buildConnectionUsage(
         : (grantedByConnection.get(connection.id)?.size ?? 0),
       folders: folders
         .filter((folder) =>
-          folder.mcp_instances?.some((ref) => ref.id === connection.id)
+          folder.connections?.some((ref) => ref.id === connection.id)
         )
         .map((folder) => folder.name),
     };

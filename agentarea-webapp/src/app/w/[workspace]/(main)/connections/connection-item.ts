@@ -3,6 +3,12 @@ import {
   zMcpServerInstanceResponse,
   zOpenApiConnectionResponse,
 } from "@/api/client/zod.gen";
+import { openApiIdentity, type EntityIdentity } from "@/lib/entity-identity";
+import {
+  mcpRefIdentity,
+  type McpInstance,
+  type McpServer,
+} from "@/lib/mcp/resolveMcpRef";
 import type { MCPInstance, OpenAPIConnection } from "./types";
 
 /**
@@ -72,4 +78,22 @@ export interface ConnectionRights {
 
 export function rightsOf(item: ConnectionResponse): ConnectionRights {
   return { canEdit: item.can_edit, canManage: item.can_manage };
+}
+
+/**
+ * The mark a connection shows in a picker: an MCP server's as its instance
+ * and spec resolve it, an API connection's from the API it points at.
+ */
+export function connectionIdentity(
+  item: Pick<ConnectionResponse, "id" | "name" | "kind"> &
+    Partial<Pick<ConnectionResponse, "openapi">>,
+  instances: McpInstance[],
+  servers: McpServer[]
+): EntityIdentity {
+  if (item.kind === "mcp") return mcpRefIdentity(item.id, instances, servers);
+  const baseUrl = item.openapi?.base_url;
+  return openApiIdentity({
+    base_url: typeof baseUrl === "string" ? baseUrl : null,
+    name: item.name,
+  });
 }

@@ -151,9 +151,9 @@ describe("readLastDispatch", () => {
 describe("connection folders", () => {
   it("names the folders a connection is linked into", () => {
     const usage = buildConnectionUsage([], connections, [
-      { name: "CTRM-BA", mcp_instances: [{ id: connections[0].id }] },
-      { name: "Sales", mcp_instances: [{ id: connections[0].id }] },
-      { name: "Empty", mcp_instances: [] },
+      { name: "CTRM-BA", connections: [{ id: connections[0].id }] },
+      { name: "Sales", connections: [{ id: connections[0].id }] },
+      { name: "Empty", connections: [] },
     ]);
 
     expect(usage[connections[0].id].folders).toEqual(["CTRM-BA", "Sales"]);

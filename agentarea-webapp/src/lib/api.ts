@@ -2188,28 +2188,29 @@ export const removeAgentFromProject = async (
   return { data, error };
 };
 
-export const addMcpInstanceToProject = async (
+/** Link a connection of either kind into a folder (ADR-0071). */
+export const addConnectionToProject = async (
   projectId: string,
-  mcpInstanceId: string
+  connectionId: string
 ) => {
   const { data, error } =
-    await sdk.addMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPost({
+    await sdk.addConnectionToProjectV1ProjectsProjectIdConnectionsPost({
       client: serverClient,
       path: { project_id: projectId },
-      body: { id: mcpInstanceId },
+      body: { id: connectionId },
     });
   return { data, error };
 };
 
-export const removeMcpInstanceFromProject = async (
+export const removeConnectionFromProject = async (
   projectId: string,
-  mcpInstanceId: string
+  connectionId: string
 ) => {
   const { data, error } =
-    await sdk.removeMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete(
+    await sdk.removeConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDelete(
       {
         client: serverClient,
-        path: { project_id: projectId, mcp_instance_id: mcpInstanceId },
+        path: { project_id: projectId, connection_id: connectionId },
       }
     );
   return { data, error };
@@ -2316,18 +2317,22 @@ export const removeSkillFromClient = async (
   return { data, error };
 };
 
-export const addMcpInstanceToClient = async (
+/**
+ * Attach a connection of either kind to a client, or change how an attached
+ * one is served; null allowed tools serves all of them (ADR-0071).
+ */
+export const addConnectionToClient = async (
   clientId: string,
-  mcpInstanceId: string,
+  connectionId: string,
   namespacePrefix?: string | null,
   allowedTools?: string[] | null
 ) => {
   const { data, error } =
-    await sdk.addMcpInstanceToClientV1ClientsClientIdMcpInstancesPost({
+    await sdk.addConnectionToClientV1ClientsClientIdConnectionsPost({
       client: serverClient,
       path: { client_id: clientId },
       body: {
-        id: mcpInstanceId,
+        id: connectionId,
         namespace_prefix: namespacePrefix ?? null,
         allowed_tools: allowedTools ?? null,
       },
@@ -2335,15 +2340,15 @@ export const addMcpInstanceToClient = async (
   return { data, error };
 };
 
-export const removeMcpInstanceFromClient = async (
+export const removeConnectionFromClient = async (
   clientId: string,
-  mcpInstanceId: string
+  connectionId: string
 ) => {
   const { data, error } =
-    await sdk.removeMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete(
+    await sdk.removeConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete(
       {
         client: serverClient,
-        path: { client_id: clientId, mcp_instance_id: mcpInstanceId },
+        path: { client_id: clientId, connection_id: connectionId },
       }
     );
   return { data, error };

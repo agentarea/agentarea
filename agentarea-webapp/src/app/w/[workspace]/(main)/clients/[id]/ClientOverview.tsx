@@ -33,6 +33,7 @@ import { deterministicHue } from "@/lib/avatar-hue";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { getRunnerStatusPresentation } from "@/lib/status";
 import { agentPath } from "@/types";
+import { clientConnections } from "../clientConnections";
 
 /**
  * A harness's overview: the hero, what it serves, how a harness connects, and
@@ -55,11 +56,11 @@ export default function ClientOverview({
   const status = getRunnerStatusPresentation(client.online ?? false);
   const statusLabel = tRunner(status.labelKey as "online" | "offline");
 
-  const mcpInstances = client.mcp_instances ?? [];
+  const connections = clientConnections(client);
   const toolsets = client.platform_toolsets ?? [];
   const skills = client.skills ?? [];
-  const narrowedMcp = mcpInstances.filter(
-    (instance) => instance.allowed_tools != null
+  const narrowedConnections = connections.filter(
+    (connection) => connection.allowed_tools != null
   ).length;
   const narrowedToolsets = toolsets.filter(
     (toolset) => (toolset.disabled_methods ?? []).length > 0
@@ -110,13 +111,13 @@ export default function ClientOverview({
           <Stat
             icon={<ENTITY_ICONS.mcp />}
             label={t("stats.mcp")}
-            value={mcpInstances.length}
+            value={connections.length}
             bar={null}
             sub={
-              mcpInstances.length === 0
+              connections.length === 0
                 ? t("stats.none")
-                : narrowedMcp > 0
-                  ? t("stats.narrowed", { count: narrowedMcp })
+                : narrowedConnections > 0
+                  ? t("stats.narrowed", { count: narrowedConnections })
                   : t("stats.allTools")
             }
           />
