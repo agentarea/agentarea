@@ -46,6 +46,17 @@ at any other Alembic revision is refused.
     serve against a stale schema. On Kubernetes the Job has
     `ttlSecondsAfterFinished: 300` and disappears five minutes after it succeeds.
 
+    The Job is not a Helm hook, so nothing orders it ahead of the Deployments. Instead
+    each pod that runs the platform image (backend, worker, event service, MCP
+    manager, operator) starts a `wait-for-migrations` init container that runs
+    `agentarea check-migrations` every `global.database.migrations.waitForMigrations.interval`
+    seconds until the schema holds every migration that pod's image ships. New
+    pods stay in `Init` while the old ones keep serving, so a migration that drops
+    columns rolls out with a plain `helm upgrade` or auto-deploy. After
+    `waitForMigrations.timeout` (default `600s`) the init container exits non-zero
+    and Kubernetes restarts it. Set `global.database.migrations.waitForMigrations.enabled=false`
+    when migrations are applied outside the chart.
+
     `agentarea migrate` brings each migration set to its latest version: the core
     set (`public.goose_db_version`), then the set of each extension the build
     carries (the enterprise edition adds its own, in the `agentarea_enterprise`
@@ -185,11 +196,20 @@ docker compose -f docker-compose.yaml exec db \
     The database records a goose version the older binary does not carry. Roll
     forward to the image that contains it; the baseline cannot be reverted.
   </Accordion>
+  <Accordion title="New pods sit in `Init:0/1` on `wait-for-migrations`">
+    The pod's image carries a migration the database has not applied yet. Check
+    the `<release>-db-migration` Job (`kubectl logs -n agentarea -l app.kubernetes.io/component=migration`);
+    the pods continue once it succeeds. If the Job is disabled or failed, fix or
+    run the migration, or set `global.database.migrations.waitForMigrations.enabled=false`.
+    The init container's log (`kubectl logs <pod> -c wait-for-migrations`) shows
+    each set's current and head version.
+  </Accordion>
   <Accordion title="A `helm upgrade` leaves the API running an older schema">
-    The migration Job is a normal resource, not a Helm hook — the chart notes
-    this is deliberate, to avoid a dependency deadlock with the database. It
-    therefore does not block the Deployment rollout. Check the Job completed
-    before assuming the upgrade is done. See [upgrades](/self-host/upgrades) .
+    The migration Job is a normal resource, not a Helm hook, to avoid a
+    dependency deadlock with the database. Pods that run the platform image wait
+    for it in their `wait-for-migrations` init container, so the old pods keep
+    serving until the schema is migrated. Check the Job completed before
+    assuming the upgrade is done. See [upgrades](/self-host/upgrades) .
   </Accordion>
 </AccordionGroup>
 

@@ -648,3 +648,54 @@ The authorization graph every agentarea process reads.
 {{- define "agentarea.mcpManager.workloadUrl" -}}
 {{- .Values.mcpManager.workloadUrl | default (printf "http://%s-mcp-manager:%v" (include "agentarea.fullname" .) .Values.mcpManager.service.port) -}}
 {{- end }}
+
+{{/*
+Init container that holds a pod until the database holds every migration the
+pod's image ships (`agentarea check-migrations`). Renders one list item with no
+indentation, or nothing when global.database.migrations.waitForMigrations.enabled
+is false. Call as: include "agentarea.waitForMigrations" . | nindent N
+*/}}
+{{- define "agentarea.waitForMigrations" -}}
+{{- $w := .Values.global.database.migrations.waitForMigrations | default dict -}}
+{{- if (hasKey $w "enabled" | ternary $w.enabled true) }}
+- name: wait-for-migrations
+  image: {{ include "agentarea.image" . | quote }}
+  imagePullPolicy: {{ .Values.global.image.pullPolicy }}
+  {{- with .Values.global.security.containerSecurityContext }}
+  securityContext:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  command:
+    - sh
+    - -c
+    - |
+      deadline=$(( $(date +%s) + {{ include "agentarea.timeToSeconds" ($w.timeout | default "600s") }} ))
+      until agentarea check-migrations; do
+        if [ "$(date +%s)" -ge "$deadline" ]; then
+          echo "wait-for-migrations: schema not at the version this image needs after {{ $w.timeout | default "600s" }}; giving up" >&2
+          exit 1
+        fi
+        echo "wait-for-migrations: schema is behind this image, retrying in {{ $w.interval | default 3 }}s"
+        sleep {{ $w.interval | default 3 }}
+      done
+      echo "wait-for-migrations: schema is at the version this image needs"
+  envFrom:
+    - configMapRef:
+        name: {{ include "agentarea.fullname" . }}-env-databasejobs
+  env:
+    - name: AGENTAREA_DB_USER
+      valueFrom:
+        secretKeyRef:
+          name: {{ .Values.global.secrets.postgresql }}
+          key: username
+    - name: AGENTAREA_DB_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: {{ .Values.global.secrets.postgresql }}
+          key: password
+  {{- with $w.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- end }}
