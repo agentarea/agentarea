@@ -184,6 +184,41 @@ UPDATE public.tool_call_approvals
 SET policy_name = regexp_replace(policy_name, '^(tool:)?(mcp|openapi):', '\1conn:')
 WHERE status IN ('pending', 'approved') AND policy_name ~ '^(tool:)?(mcp|openapi):[^:]+:';
 
+-- A run still going keeps its policy in tasks.task_metadata.governance_snapshot
+-- (requested_policy and effective_policy): its tool names (allowed, denied,
+-- escalation_rules, approvers_by_tool keys) take the one name too. The column
+-- is json, so the rewrite keeps every key's place and every other value's text.
+-- +goose StatementBegin
+CREATE FUNCTION pg_temp.snapshot_policies(s json, fn text) RETURNS json
+LANGUAGE plpgsql STABLE AS $$
+DECLARE
+    out json;
+BEGIN
+    EXECUTE format($q$
+        SELECT json_object_agg(k, CASE WHEN k IN ('effective_policy', 'requested_policy') THEN %s(v::text)::json ELSE v END ORDER BY i)
+        FROM json_each($1) WITH ORDINALITY AS l(k, v, i)$q$, fn) INTO out USING s;
+    RETURN out;
+END
+$$;
+-- +goose StatementEnd
+
+-- +goose StatementBegin
+CREATE FUNCTION pg_temp.conn_names(t text) RETURNS text
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT regexp_replace(t, '(^|[^\\])"(tool:)?(mcp|openapi):', '\1"\2conn:', 'g')
+$$;
+-- +goose StatementEnd
+
+UPDATE public.tasks t
+SET task_metadata = (
+    SELECT json_object_agg(k, CASE WHEN k = 'governance_snapshot' THEN pg_temp.snapshot_policies(v, 'pg_temp.conn_names') ELSE v END
+        ORDER BY i)
+    FROM json_each(t.task_metadata) WITH ORDINALITY AS l(k, v, i))
+WHERE t.status NOT IN ('completed', 'failed', 'cancelled', 'canceled', 'terminated')
+  AND json_typeof(t.task_metadata) = 'object'
+  AND json_typeof(t.task_metadata->'governance_snapshot') = 'object'
+  AND (t.task_metadata->'governance_snapshot')::text ~ '"(tool:)?(mcp|openapi):';
+
 -- +goose StatementBegin
 CREATE FUNCTION pg_temp.connection_named(ws text, kind text, name text) RETURNS text
 LANGUAGE sql STABLE AS $$
@@ -243,6 +278,8 @@ WHERE json_typeof(a.tools) = 'array'
 -- The helpers live for the session, which goose may reuse for a later Down or Up.
 DROP FUNCTION pg_temp.connection_entry(text, jsonb);
 DROP FUNCTION pg_temp.connection_named(text, text, text);
+DROP FUNCTION pg_temp.conn_names(text);
+DROP FUNCTION pg_temp.snapshot_policies(json, text);
 
 -- +goose Down
 SET LOCAL lock_timeout = '5s';
@@ -300,6 +337,49 @@ SET tools = (
 WHERE json_typeof(a.tools) = 'array'
   AND EXISTS (SELECT 1 FROM json_array_elements(a.tools) e WHERE e->>'type' = 'connection');
 DROP FUNCTION pg_temp.kind_entry(jsonb);
+
+-- A snapshot's conn: names take their connection's kind back the same way.
+-- +goose StatementBegin
+CREATE FUNCTION pg_temp.snapshot_policies(s json, fn text) RETURNS json
+LANGUAGE plpgsql STABLE AS $$
+DECLARE
+    out json;
+BEGIN
+    EXECUTE format($q$
+        SELECT json_object_agg(k, CASE WHEN k IN ('effective_policy', 'requested_policy') THEN %s(v::text)::json ELSE v END ORDER BY i)
+        FROM json_each($1) WITH ORDINALITY AS l(k, v, i)$q$, fn) INTO out USING s;
+    RETURN out;
+END
+$$;
+-- +goose StatementEnd
+
+-- +goose StatementBegin
+CREATE FUNCTION pg_temp.kind_names(t text) RETURNS text
+LANGUAGE plpgsql STABLE AS $$
+DECLARE
+    m text[];
+BEGIN
+    FOR m IN SELECT DISTINCT regexp_matches(t, '"(tool:)?conn:([^":]*)([:"])', 'g') LOOP
+        t := replace(t, '"' || coalesce(m[1], '') || 'conn:' || m[2] || m[3],
+            '"' || coalesce(m[1], '') || coalesce((SELECT c.kind FROM public.connections c WHERE c.id::text = m[2]), 'mcp')
+            || ':' || m[2] || m[3]);
+    END LOOP;
+    RETURN t;
+END
+$$;
+-- +goose StatementEnd
+
+UPDATE public.tasks t
+SET task_metadata = (
+    SELECT json_object_agg(k, CASE WHEN k = 'governance_snapshot' THEN pg_temp.snapshot_policies(v, 'pg_temp.kind_names') ELSE v END
+        ORDER BY i)
+    FROM json_each(t.task_metadata) WITH ORDINALITY AS l(k, v, i))
+WHERE t.status NOT IN ('completed', 'failed', 'cancelled', 'canceled', 'terminated')
+  AND json_typeof(t.task_metadata) = 'object'
+  AND json_typeof(t.task_metadata->'governance_snapshot') = 'object'
+  AND (t.task_metadata->'governance_snapshot')::text ~ '"(tool:)?conn:';
+DROP FUNCTION pg_temp.kind_names(text);
+DROP FUNCTION pg_temp.snapshot_policies(json, text);
 
 -- A target names its connection by id or, for an MCP server, by name: an id
 -- takes its connection's kind back, a name is an MCP server's.

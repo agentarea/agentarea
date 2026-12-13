@@ -453,3 +453,70 @@ func TestTheSchemaHoldsAConnectionsKind(t *testing.T) {
 		t.Errorf("deleting the connection left its detail row or minted config (%d, %v)", left, err)
 	}
 }
+
+// A run still going keeps its policy in its task's governance snapshot: its
+// tool names take the one name, every key keeps its place, and a finished
+// task is left as it was. Down gives each name its connection's kind back.
+func TestRunningTasksSnapshotsTakeOneName(t *testing.T) {
+	d := freshDB(t)
+	ctx := context.Background()
+	before := Core()
+	before.UpTo = beforeConnections
+	if err := Migrate(ctx, d, before); err != nil {
+		t.Fatal(err)
+	}
+	s := seedTwoKinds(ctx, t, d)
+	agent := uuid.NewString()
+	if _, err := d.ExecContext(ctx, `INSERT INTO agents (id, name, status, workspace_id, created_by, slug, tools)
+		VALUES ($1, 'A', 'active', $2, 'u1', 'a', '[]')`, agent, s.ws); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := func(mcp, api string) string {
+		return `{"trace":"t1","governance_snapshot":{"requested_policy":{"tools":{"allowed":null,"denied":["` + mcp + `crm:create_*"]}},` +
+			`"effective_policy":{"tools":{"allowed":["` + api + s.api + `:list","shell"],"denied":["` + mcp + `crm:create_*"]},` +
+			`"approval":{"escalation_rules":["` + mcp + s.mcp + `:push"],"approvers_by_tool":{"` + mcp + s.mcp + `:push":["user:a"]}}},` +
+			`"limit_ceilings":{"b":"1","a":"2"},"revision":2},"z":"mcp:kept"}`
+	}
+	old, renamed := snapshot("mcp:", "openapi:"), snapshot("conn:", "conn:")
+	running, done := uuid.NewString(), uuid.NewString()
+	for id, status := range map[string]string{running: "blocked", done: "completed"} {
+		if _, err := d.ExecContext(ctx, `INSERT INTO tasks (id, agent_id, description, status, task_metadata, workspace_id, created_by)
+			VALUES ($1, $2, 'd', $3, $4, $5, 'u1')`, id, agent, status, old, s.ws); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(id string) string {
+		t.Helper()
+		var v string
+		if err := d.QueryRowContext(ctx, `SELECT regexp_replace(task_metadata::text, '\s', '', 'g') FROM tasks WHERE id = $1`, id).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+
+	if err := Migrate(ctx, d, Core()); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(running); got != renamed {
+		t.Errorf("running task\n got %s\nwant %s", got, renamed)
+	}
+	if got := read(done); got != old {
+		t.Errorf("finished task changed: %s", got)
+	}
+
+	set := Core()
+	store, err := database.NewStore(database.DialectPostgres, set.VersionTable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider("", d, set.Migrations, goose.WithStore(store), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, beforeConnections); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(running); got != old {
+		t.Errorf("running task after Down\n got %s\nwant %s", got, old)
+	}
+}

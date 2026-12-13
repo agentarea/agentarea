@@ -207,6 +207,7 @@ func (r *agentRun) reloadConfig(ctx workflow.Context) error {
 	before := r.instruction()
 	cfg.Policy, cfg.Governance, cfg.Inputs = r.cfg.Policy, r.cfg.Governance, r.cfg.Inputs
 	r.cfg = cfg
+	r.connNames(ctx)
 	if cfg.Model.ContextWindow != r.contextWindow {
 		r.contextWindow = cfg.Model.ContextWindow
 		r.contextUsage = 0
@@ -384,4 +385,25 @@ func (r *agentRun) restore(ctx workflow.Context, req AgentRunRequest, s *Continu
 		return nonRetryable("continued state has no ModelSpec context_window", ErrInvalidExecutionSnapshot)
 	}
 	return r.publish(ctx)
+}
+
+// versionConnPolicyNames: from its next config reload or continuation on, a
+// run names a connection's tool conn:<connection>:<tool> in its policy and
+// its bindings alike (ADR-0071). A run started before the migration carries a
+// policy, and may carry bindings, that name it by its kind; fresh bindings
+// and a re-read snapshot name it conn:.
+//
+// Delete in stage 3 of ADR-0071, once no run started before the migration can
+// still be live.
+const versionConnPolicyNames = "conn-policy-names"
+
+func (r *agentRun) connNames(ctx workflow.Context) {
+	if workflow.GetVersion(ctx, versionConnPolicyNames, workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+		return
+	}
+	r.cfg.Policy = domain.ConnPolicyNames(r.cfg.Policy)
+	for name, b := range r.cfg.Bindings {
+		b.PolicyNames, b.RestrictingNames = domain.ConnToolNames(b.PolicyNames), domain.ConnToolNames(b.RestrictingNames)
+		r.cfg.Bindings[name] = b
+	}
 }
