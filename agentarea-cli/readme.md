@@ -121,6 +121,12 @@ converts a v1 folder in memory before it sends it and says so;
 A v2 folder is left as it is. The CLI refuses to convert a folder where an MCP
 server and an API connection share a key, as v2 keys are one set.
 
+`agentarea convert <file>` converts a bundle file: the one-document form an
+import link or the catalog serves, v1 with `schema_version: 0.1.0`. Its `mcps`
+and `openapi` lists become one `connections` list, MCP servers first, each with
+its `kind`; an agent's `mcps` and `openapi` and a project's `mcp` become their
+`connections`; policy targets and `schema_version` change as in a folder.
+
 After a deploy the CLI records the install in `.agentarea/deployments.json`,
 one entry per API URL and workspace, without secrets. The next deploy updates
 that install, so renaming the bundle in `agentarea.yaml` renames it instead of

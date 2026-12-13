@@ -2,7 +2,7 @@ import {promises as fs} from 'node:fs';
 import path from 'node:path';
 import {readAgentFolder} from '../services/agentFolder.js';
 import {MANIFEST_FILE, folderFormat} from '../services/bundle.js';
-import {convertFolder} from '../services/convert.js';
+import {convertBundleFile, convertFolder} from '../services/convert.js';
 import {
 	ORG_FILE,
 	isOrgManifest,
@@ -73,12 +73,26 @@ async function conversions(root: string): Promise<Map<string, string>> {
 	return writes;
 }
 
-/** `agentarea convert [dir]` — rewrite a bundle v1 folder as v2 on disk. */
+/** A bundle file (an import link's or the catalog's form) to rewrite. */
+async function fileConversion(file: string): Promise<Map<string, string>> {
+	const text = await fs.readFile(file, 'utf8');
+	const converted = convertBundleFile(path.basename(file), text);
+	return new Map(
+		converted === undefined || converted === text ? [] : [[file, converted]],
+	);
+}
+
+/**
+ * `agentarea convert [path]` — rewrite a bundle v1 folder, or a v1 bundle
+ * file, as v2 on disk.
+ */
 export async function runConvert(dir: string | undefined): Promise<number> {
 	const root = path.resolve(dir ?? '.');
+	const isFile =
+		(await fs.stat(root).catch(() => undefined))?.isFile() ?? false;
 	let writes: Map<string, string>;
 	try {
-		writes = await conversions(root);
+		writes = isFile ? await fileConversion(root) : await conversions(root);
 	} catch (error) {
 		console.error((error as Error).message);
 		return 1;
@@ -96,9 +110,11 @@ export async function runConvert(dir: string | undefined): Promise<number> {
 	}
 
 	console.log(
-		`\n${root} is bundle v2 now: review the diff, then run: agentarea deploy ${
-			dir ?? '.'
-		}`,
+		isFile
+			? `\n${root} is bundle v2 now: review the diff, then import or publish it`
+			: `\n${root} is bundle v2 now: review the diff, then run: agentarea deploy ${
+					dir ?? '.'
+			  }`,
 	);
 	return 0;
 }

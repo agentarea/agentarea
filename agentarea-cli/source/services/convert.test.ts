@@ -1,5 +1,5 @@
 import test from 'ava';
-import {convertFolder} from './convert.js';
+import {convertBundleFile, convertFolder} from './convert.js';
 
 const v1: Record<string, string> = {
 	'agentarea.yaml': [
@@ -187,4 +187,132 @@ test('an organization manifest is not a bundle', t => {
 			'name: acme\nschema_version: 1\nteams: {a: {workspace: w}}\n',
 	};
 	t.deepEqual(convertFolder(org), {files: org, changed: []});
+});
+
+const v1File = [
+	'# A team from the catalog.',
+	'schema_version: 0.1.0',
+	'name: shop',
+	'mcps:',
+	'  # The store.',
+	'  - key: store',
+	'    name: Store',
+	'    catalog: io.example/store',
+	'openapi:',
+	'  - key: crm',
+	'    name: CRM',
+	'    spec_url: https://crm.example.test/openapi.json',
+	'agents:',
+	'  - key: seller',
+	'    name: Seller',
+	'    model: ${setup.model}',
+	'    mcps: [store]',
+	'    openapi: [crm]',
+	'projects:',
+	'  - key: launch',
+	'    name: Launch',
+	'    mcp: [store]',
+	'policies:',
+	'  - {key: no-deletes, subject: seller, target: "tool:openapi:crm:delete_*", effect: deny}',
+	'  - {key: approve, subject: seller, target: "tool:mcp:store:refund", effect: approval}',
+	'',
+].join('\n');
+
+test('a v1 bundle file becomes v2 with one connections list', t => {
+	t.is(
+		convertBundleFile('shop.yaml', v1File),
+		[
+			'# A team from the catalog.',
+			'schema_version: "2"',
+			'name: shop',
+			'connections:',
+			'  # The store.',
+			'  - kind: mcp',
+			'    key: store',
+			'    name: Store',
+			'    catalog: io.example/store',
+			'  - kind: openapi',
+			'    key: crm',
+			'    name: CRM',
+			'    spec_url: https://crm.example.test/openapi.json',
+			'agents:',
+			'  - key: seller',
+			'    name: Seller',
+			'    model: ${setup.model}',
+			'    connections: [store, crm]',
+			'projects:',
+			'  - key: launch',
+			'    name: Launch',
+			'    connections: [store]',
+			'policies:',
+			'  - {key: no-deletes, subject: seller, target: "tool:conn:crm:delete_*", effect: deny}',
+			'  - {key: approve, subject: seller, target: "tool:conn:store:refund", effect: approval}',
+			'',
+		].join('\n'),
+	);
+});
+
+test('a v1 bundle file keeps its folded text and list indentation', t => {
+	const text = [
+		'schema_version: 0.1.0',
+		'name: shop',
+		'description: >-',
+		'  A shop team that sells and',
+		'  answers.',
+		'openapi:',
+		'- key: crm',
+		'  spec_url: https://crm.example.test/openapi.json',
+		'mcps:',
+		'- key: store',
+		'  catalog: io.example/store',
+		'agents:',
+		'- key: seller',
+		'  mcps:',
+		'  - store',
+		'  openapi: [crm]',
+		'  instruction: >-',
+		'    Sell, and',
+		'    answer.',
+		'',
+	].join('\n');
+	t.is(
+		convertBundleFile('shop.yaml', text),
+		[
+			'schema_version: "2"',
+			'name: shop',
+			'description: >-',
+			'  A shop team that sells and',
+			'  answers.',
+			'connections:',
+			'- kind: mcp',
+			'  key: store',
+			'  catalog: io.example/store',
+			'- kind: openapi',
+			'  key: crm',
+			'  spec_url: https://crm.example.test/openapi.json',
+			'agents:',
+			'- key: seller',
+			'  connections: [store, crm]',
+			'  instruction: >-',
+			'    Sell, and',
+			'    answer.',
+			'',
+		].join('\n'),
+	);
+});
+
+test('a v2 bundle file is left as it is', t => {
+	const v2 = convertBundleFile('shop.yaml', v1File)!;
+	t.is(convertBundleFile('shop.yaml', v2), undefined);
+});
+
+test('a v1 bundle file whose MCP server and API connection share a key is refused', t => {
+	t.throws(
+		() =>
+			convertBundleFile(
+				'shop.yaml',
+				v1File.replace('  - key: crm', '  - key: store'),
+			),
+		{message: /'store' is the key of an mcp and an openapi connection/},
+	);
 });

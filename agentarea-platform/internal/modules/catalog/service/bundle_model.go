@@ -19,7 +19,7 @@ import (
 const BundleSchemaVersion = "2"
 
 // convertHint is how a v1 bundle becomes v2: the CLI converts it.
-const convertHint = "the AgentArea CLI converts a v1 folder: run 'agentarea convert <folder>', or deploy it with 'agentarea deploy', which converts it before it sends it"
+const convertHint = "the AgentArea CLI converts v1: run 'agentarea convert <folder>' or 'agentarea convert <bundle file>', or deploy a folder with 'agentarea deploy', which converts it before it sends it"
 
 // BundleMaxNameLength is the String(255) the created entities' names land in.
 const BundleMaxNameLength = 255

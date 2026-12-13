@@ -731,6 +731,19 @@ An MCP server and an API connection with the same key are refused: rename one
 first. The first deploy after the conversion shows the agents and projects
 that list connections as updated, once.
 
+A bundle file, the one-document form an import link or the catalog serves,
+converts the same way. Its v1 is `schema_version: 0.1.0`, with `mcps` and
+`openapi` lists:
+
+```bash
+agentarea convert team.yaml
+```
+
+The two lists become one `connections` list, MCP servers first, each with its
+`kind`; an agent's `mcps` and `openapi` and a project's `mcp` become their
+`connections`; policy targets and `schema_version` change as in a folder. The
+rest of the file keeps its text.
+
 ## Moving from agent.yaml
 
 A folder with `agent.yaml` and `instructions.md` instead of `agentarea.yaml`

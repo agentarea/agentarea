@@ -9,6 +9,7 @@ import {
 	YAMLMap,
 	YAMLSeq,
 } from 'yaml';
+import {isDeepStrictEqual} from 'node:util';
 import {globRegExp} from './org.js';
 
 /**
@@ -464,6 +465,336 @@ function convertLegacy(files: Record<string, string>): FolderConversion {
 	}
 
 	return {files: out, changed};
+}
+
+/**
+ * A bundle file in v2: the one-document form an import link or the catalog
+ * serves. v1 (schema_version 0.1.0) lists MCP servers under `mcps` and API
+ * connections under `openapi`; v2 lists both under `connections`, each with
+ * its kind, MCP servers first. An agent's `mcps` and `openapi` and a
+ * project's `mcp` become their `connections`, and a policy target
+ * tool:mcp:… or tool:openapi:… becomes tool:conn:…. Undefined when the text
+ * is not a v1 bundle file.
+ */
+export function convertBundleFile(
+	file: string,
+	text: string,
+): string | undefined {
+	const doc = parseYaml(file, text);
+	const root = doc.contents;
+	if (!isMap(root)) {
+		return undefined;
+	}
+
+	const version = root.get('schema_version', true);
+	if (!isScalar(version) || String(version.value) !== '0.1.0') {
+		return undefined;
+	}
+
+	const lists = (['mcps', 'openapi'] as const).filter(
+		field => root.get(field, true) !== undefined,
+	);
+	if (lists.length > 0 && root.has('connections')) {
+		fail(
+			`${file}: 'connections' is set beside ${lists.join(
+				' and ',
+			)}; keep one list of connections`,
+		);
+	}
+
+	const items: unknown[] = [];
+	const keys = new Map<string, Kind>();
+	for (const field of lists) {
+		const kind: Kind = field === 'mcps' ? 'mcp' : 'openapi';
+		const list = root.get(field, true);
+		if (list === null) {
+			continue;
+		}
+
+		if (!isSeq(list)) {
+			return fail(`${file}: ${field} must be a list`);
+		}
+
+		for (const item of list.items) {
+			if (!isMap(item)) {
+				return fail(`${file}: each of ${field} must be a mapping`);
+			}
+
+			const key = item.get('key');
+			if (typeof key === 'string') {
+				const other = keys.get(key);
+				if (other !== undefined && other !== kind) {
+					fail(
+						`${file}: '${key}' is the key of an ${other} and an ${kind} connection; v2 connections share one set of keys, so rename one`,
+					);
+				}
+
+				keys.set(key, kind);
+			}
+
+			addKind(item, kind);
+			items.push(item);
+		}
+	}
+
+	if (lists.length > 0) {
+		const first = pairOf(root, lists[0]!)!;
+		const list = isSeq(first.value) ? first.value : new YAMLSeq<unknown>();
+		list.items = items;
+		renameKey(first, 'connections');
+		first.value = list;
+		for (const field of lists.slice(1)) {
+			root.delete(field);
+		}
+	}
+
+	for (const [field, refs] of [
+		['agents', ['mcps', 'openapi']],
+		['projects', ['mcp']],
+		['policies', []],
+	] as const) {
+		const list = root.get(field, true);
+		if (!isSeq(list)) {
+			continue;
+		}
+
+		for (const item of list.items) {
+			if (!isMap(item)) {
+				continue;
+			}
+
+			if (field === 'policies') {
+				convertTarget(item);
+			} else {
+				mergeRefs(item, [...refs]);
+			}
+		}
+	}
+
+	version.value = '2';
+	version.type = Scalar.QUOTE_DOUBLE;
+	const converted = render(doc);
+	// The rendering above reflows folded text and re-indents lists; the same
+	// edits spliced into the original text keep the rest of the file as it
+	// was, and are used when they read back as the same bundle.
+	const spliced = spliceBundleFile(text);
+	return spliced !== undefined &&
+		isDeepStrictEqual(parseDocument(spliced).toJS(), doc.toJS())
+		? spliced
+		: converted;
+}
+
+type Edit = {start: number; end: number; text: string};
+
+function applyEdits(text: string, edits: Edit[], base = 0): string {
+	let out = text;
+	for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
+		out =
+			out.slice(0, edit.start - base) + edit.text + out.slice(edit.end - base);
+	}
+
+	return out;
+}
+
+function lineStart(text: string, at: number): number {
+	return text.lastIndexOf('\n', at - 1) + 1;
+}
+
+function lineEnd(text: string, at: number): number {
+	const end = text.indexOf('\n', at);
+	return end === -1 ? text.length : end + 1;
+}
+
+function rangeOf(node: unknown): [number, number, number] | undefined {
+	return (node as {range?: [number, number, number]} | undefined)?.range;
+}
+
+/** `kind` put before a connection's first field, in the item's own style. */
+function kindEdit(text: string, item: YAMLMap, kind: Kind): Edit | undefined {
+	const at = rangeOf(item.items[0]?.key)?.[0];
+	if (at === undefined || item.has('kind')) {
+		return undefined;
+	}
+
+	const indent = ' '.repeat(at - lineStart(text, at));
+	return {
+		start: at,
+		end: at,
+		text: item.flow ? `kind: ${kind}, ` : `kind: ${kind}\n${indent}`,
+	};
+}
+
+/** The bundle file's v2 edits made in its own text, or undefined when they cannot be. */
+function spliceBundleFile(text: string): string | undefined {
+	const doc = parseDocument(text);
+	const root = doc.contents;
+	if (!isMap(root) || root.flow) {
+		return undefined;
+	}
+
+	const edits: Edit[] = [];
+	const version = root.get('schema_version', true);
+	const versionRange = rangeOf(version);
+	if (!versionRange) {
+		return undefined;
+	}
+
+	edits.push({start: versionRange[0], end: versionRange[1], text: '"2"'});
+	const removePair = (pair: Pair) => {
+		const start = rangeOf(pair.key)?.[0];
+		const end = rangeOf(pair.value)?.[1] ?? rangeOf(pair.key)?.[1];
+		if (start === undefined || end === undefined) {
+			return false;
+		}
+
+		edits.push({
+			start: lineStart(text, start),
+			end: lineEnd(text, end - 1),
+			text: '',
+		});
+		return true;
+	};
+
+	// Connections: the mcps list renamed, the openapi items moved after it.
+	const lists: Array<[Pair, Kind, YAMLSeq | undefined]> = [];
+	for (const [field, kind] of [
+		['mcps', 'mcp'],
+		['openapi', 'openapi'],
+	] as const) {
+		const pair = pairOf(root, field);
+		if (pair) {
+			lists.push([pair, kind, isSeq(pair.value) ? pair.value : undefined]);
+		}
+	}
+
+	const filled = lists.filter(([, , seq]) => seq && seq.items.length > 0);
+	if (filled.some(([, , seq]) => seq!.flow) && filled.length > 1) {
+		return undefined;
+	}
+
+	const [keep, ...move] = filled.length > 0 ? filled : lists.slice(0, 1);
+	for (const [pair] of lists) {
+		if (pair !== keep?.[0] && !move.some(([other]) => other === pair)) {
+			if (!removePair(pair)) {
+				return undefined;
+			}
+		}
+	}
+
+	if (keep) {
+		const [pair, kind, seq] = keep;
+		const key = rangeOf(pair.key);
+		if (!key) {
+			return undefined;
+		}
+
+		edits.push({start: key[0], end: key[1], text: 'connections'});
+		for (const item of seq?.items ?? []) {
+			const edit = isMap(item) ? kindEdit(text, item, kind) : undefined;
+			if (edit) {
+				edits.push(edit);
+			}
+		}
+
+		const keepEnd = rangeOf(seq)?.[1];
+		for (const [movedPair, movedKind, movedSeq] of move) {
+			const range = rangeOf(movedSeq);
+			if (keepEnd === undefined || !range || !seq) {
+				return undefined;
+			}
+
+			const local = movedSeq!.items.flatMap(item => {
+				const edit = isMap(item) ? kindEdit(text, item, movedKind) : undefined;
+				return edit ? [edit] : [];
+			});
+			const from = lineStart(text, range[0]);
+			const body = applyEdits(text.slice(from, range[1]), local, from).replace(
+				/\s+$/,
+				'',
+			);
+			const at = text.slice(0, keepEnd).replace(/\s+$/, '').length;
+			edits.push({start: at, end: at, text: `\n${body}`});
+			if (!removePair(movedPair)) {
+				return undefined;
+			}
+		}
+	}
+
+	// An agent's or a project's references: one flow list in place of the first.
+	for (const [field, refs] of [
+		['agents', ['mcps', 'openapi']],
+		['projects', ['mcp']],
+	] as const) {
+		const list = root.get(field, true);
+		for (const item of isSeq(list) ? list.items : []) {
+			if (!isMap(item)) {
+				continue;
+			}
+
+			const pairs = refs
+				.map(ref => pairOf(item, ref))
+				.filter((pair): pair is Pair => pair !== undefined);
+			if (pairs.length === 0) {
+				continue;
+			}
+
+			if (item.flow && pairs.length > 1) {
+				return undefined;
+			}
+
+			const names = pairs.flatMap(pair =>
+				isSeq(pair.value)
+					? pair.value.items.map(ref => String(isScalar(ref) ? ref.value : ref))
+					: [],
+			);
+			const [first, ...rest] = pairs;
+			const start = rangeOf(first!.key)?.[0];
+			const end = rangeOf(first!.value)?.[1];
+			if (start === undefined || end === undefined) {
+				return undefined;
+			}
+
+			const value = `[${names.join(', ')}]`;
+			edits.push({
+				start,
+				end:
+					isSeq(first!.value) && !first!.value.flow
+						? lineEnd(text, end - 1) - 1
+						: end,
+				text: `connections: ${value}`,
+			});
+			for (const pair of rest) {
+				if (!removePair(pair)) {
+					return undefined;
+				}
+			}
+		}
+	}
+
+	// Policy targets, quoted as they were.
+	const policies = root.get('policies', true);
+	for (const item of isSeq(policies) ? policies.items : []) {
+		const target = isMap(item) ? item.get('target', true) : undefined;
+		const range = rangeOf(target);
+		if (
+			!range ||
+			!isScalar(target) ||
+			typeof target.value !== 'string' ||
+			!V1_TARGET.test(target.value)
+		) {
+			continue;
+		}
+
+		edits.push({
+			start: range[0],
+			end: range[1],
+			text: text
+				.slice(range[0], range[1])
+				.replace(/tool:(?:mcp|openapi):/, 'tool:conn:'),
+		});
+	}
+
+	return applyEdits(text, edits);
 }
 
 /**
