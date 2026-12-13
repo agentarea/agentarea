@@ -23,6 +23,7 @@ const BUNDLE_KEYS = [
 	'defaults',
 	'targets',
 	'agents',
+	'connections',
 	'mcp',
 	'skills',
 	'openapi',
@@ -274,9 +275,13 @@ export function selectShared(
 	);
 }
 
+// mcp and openapi are bundle v1's: a v1 team folder is converted after its
+// shared files are selected.
 const SECTIONS = [
 	'agents',
+	'connections',
 	'mcp',
+	'openapi',
 	'skills',
 	'policies',
 	'schedules',

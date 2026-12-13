@@ -65,6 +65,7 @@ import {
 	splitSetValues,
 	teamSharedFiles,
 } from '../services/org.js';
+import {convertFolder} from '../services/convert.js';
 
 const interactive = () =>
 	Boolean(process.stdin.isTTY) && Boolean(process.stderr.isTTY);
@@ -103,6 +104,19 @@ async function ask(question: string, hidden = false): Promise<string> {
 function setupPrompt(field: SetupField, team?: string): string {
 	const help = field.help ? ` (${field.help})` : '';
 	return `${team ? `[${team}] ` : ''}${field.label} [${field.key}]${help}: `;
+}
+
+/** Say that a v1 folder was converted to v2 for this deploy, not on disk. */
+function noteConverted(changed: string[], what: string, dir: string): void {
+	if (changed.length === 0) {
+		return;
+	}
+
+	console.error(
+		`note: ${what} is bundle v1; sending it as v2 (${changed.join(
+			', ',
+		)} converted in memory). Run \`agentarea convert ${dir}\` to rewrite it on disk.`,
+	);
 }
 
 const confirmed = (answer: string) => /^y(es)?$/i.test(answer.trim());
@@ -156,7 +170,7 @@ export async function runInit(
 
 	const agentFile = Object.keys(files).find(name => name.includes('agents/'));
 	const sections =
-		'Add sections to agentarea.yaml as the bundle grows, each with its own include: mcp, skills, openapi, policies, schedules, channels, streams, tasks, projects, and workspace.policies (rules for the whole workspace; a workspace admin deploys those).';
+		'Add sections to agentarea.yaml as the bundle grows, each with its own include: connections (MCP servers and API connections, each with kind: mcp or kind: openapi), skills, policies, schedules, channels, streams, tasks, projects, and workspace.policies (rules for the whole workspace; a workspace admin deploys those).';
 	if (org) {
 		console.log(
 			`\nSet each team's workspace under teams: in ${ORG_FILE}, edit ${agentFile}, then run: agentarea deploy ${
@@ -466,6 +480,8 @@ export async function runDeploy(
 		const folder = await readAgentFolder(root);
 		skipped = folder.skipped;
 		const format = folderFormat(folder.files);
+		const converted = convertFolder(folder.files);
+		noteConverted(converted.changed, root, dir ?? '.');
 		if (!format) {
 			throw new Error(
 				`No ${MANIFEST_FILE} in ${root}. Run \`agentarea init ${
@@ -507,7 +523,7 @@ export async function runDeploy(
 		});
 		target = {
 			root,
-			files: folder.files,
+			files: converted.files,
 			workspace,
 			given: resolved.setup,
 			deployments,
@@ -608,10 +624,12 @@ async function runOrgDeploy(
 				);
 			}
 
-			const files = mergeShared(
+			const merged = mergeShared(
 				folder.files,
 				teamSharedFiles(manifest, shared),
 			);
+			const {files, changed} = convertFolder(merged);
+			noteConverted(changed, `team ${team.name}`, root);
 			folders.push({team, teamRoot, files, keys: declaredSetupKeys(manifest)});
 		}
 

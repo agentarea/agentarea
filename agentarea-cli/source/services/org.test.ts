@@ -83,7 +83,7 @@ test('isOrgManifest: agentarea.yaml with teams is an organization, with bundle s
 	);
 	t.false(
 		isOrgManifest(
-			'name: team\nschema_version: 1\nagents: {include: ./agents/*.md}\n',
+			'name: team\nschema_version: 2\nagents: {include: ./agents/*.md}\n',
 		),
 	);
 	t.false(isOrgManifest('name: [\n'));
@@ -144,9 +144,9 @@ test('teamSharedFiles copies only what the team includes, a skill with its whole
 	const shared = selectShared(orgFiles, {include: ['shared/**'], exclude: []});
 	const manifest = [
 		'name: sales',
-		'schema_version: 1',
+		'schema_version: 2',
 		'agents: {include: ./agents/*.md}',
-		'mcp: {include: [./mcp/*.yaml, ./shared/mcp/telegram.yaml]}',
+		'connections: {include: [./mcp/*.yaml, ./shared/mcp/telegram.yaml]}',
 		'skills: {include: ./shared/skills/*/}',
 		'',
 	].join('\n');
