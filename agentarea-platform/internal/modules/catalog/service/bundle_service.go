@@ -950,7 +950,31 @@ func (b *Bundles) prior(ctx context.Context, row store.BundleRow) (*priorInstall
 		return nil, &PreviewIssue{Severity: SeverityBlock, Message: fmt.Sprintf("the record of the last install of '%s' no longer validates "+
 			"(%d errors), so what it created cannot be matched; nothing is planned", row.Name, len(c1.errs))}, nil
 	}
+	if key := sharedConnectionKey(canonical); key != "" {
+		return nil, &PreviewIssue{Severity: SeverityBlock, Message: fmt.Sprintf("the record of the last install of '%s' has two connections "+
+			"under the key '%s', which v2 keeps as one set, so what it created cannot be matched; nothing is planned. "+
+			"Rename one of them in the bundle with renamed_from and deploy it on a platform that still reads it", row.Name, key)}, nil
+	}
 	return &priorInstall{bundle: pkg, result: result}, nil, nil
+}
+
+// sharedConnectionKey is a key two of a recorded bundle's connections share.
+func sharedConnectionKey(canonical any) string {
+	o, _ := canonical.(wirejson.Object)
+	list, _ := o.Get("connections")
+	items, _ := list.([]any)
+	seen := map[string]bool{}
+	for _, item := range items {
+		conn, _ := item.(wirejson.Object)
+		key, _ := conn.Get("key")
+		if k, ok := key.(string); ok {
+			if seen[k] {
+				return k
+			}
+			seen[k] = true
+		}
+	}
+	return ""
 }
 
 func blockedMessage(block []PreviewIssue) string {

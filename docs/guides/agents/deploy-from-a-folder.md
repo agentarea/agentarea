@@ -728,8 +728,9 @@ agentarea convert acme-content
 
 Only changed files are written, comments kept; a v2 folder is left as it is.
 An MCP server and an API connection with the same key are refused: rename one
-first. The first deploy after the conversion shows the agents and projects
-that list connections as updated, once.
+first. A deploy of the converted folder into an install made in v1 plans what
+did not change as unchanged: the platform moved its record of that install to
+v2 as well, so edits made in the app since are not overwritten.
 
 A bundle file, the one-document form an import link or the catalog serves,
 converts the same way. Its v1 is `schema_version: 0.1.0`, with `mcps` and
