@@ -144,9 +144,15 @@ type kindBody struct {
 	merged wirejson.Object
 }
 
-// ownFields are a connection's own fields, whatever its kind: a body sets
-// them at its top level, never inside the kind's object.
-var ownFields = []string{"kind", "name", "description", "cost"}
+// ownField is one of a connection's own fields, whatever its kind: a body
+// sets it at its top level, never inside the kind's object.
+func ownField(key string) bool {
+	switch key {
+	case "kind", "name", "description", "cost":
+		return true
+	}
+	return false
+}
 
 // kindBodyOf reads a decoded /connections write: kind is the connection's
 // (on a create it is the body's "kind"; an update refuses one), common the
@@ -181,7 +187,7 @@ func kindBodyOf(v any, kind string, common ...string) (kindBody, error) {
 			switch inner := m.Value.(type) {
 			case wirejson.Object:
 				for _, f := range inner {
-					if slices.Contains(ownFields, f.Key) {
+					if ownField(f.Key) {
 						fes = append(fes, httpx.ExtraForbidden("body", kind, f.Key))
 						continue
 					}
