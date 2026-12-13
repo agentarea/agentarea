@@ -1,5 +1,5 @@
 import test from 'ava';
-import {convertBundleFile, convertFolder} from './convert.js';
+import {convertBundleDocument, convertFolder} from './convert.js';
 
 const v1: Record<string, string> = {
 	'agentarea.yaml': [
@@ -220,7 +220,7 @@ const v1File = [
 
 test('a v1 bundle file becomes v2 with one connections list', t => {
 	t.is(
-		convertBundleFile('shop.yaml', v1File),
+		convertBundleDocument(v1File),
 		[
 			'# A team from the catalog.',
 			'schema_version: "2"',
@@ -276,7 +276,7 @@ test('a v1 bundle file keeps its folded text and list indentation', t => {
 		'',
 	].join('\n');
 	t.is(
-		convertBundleFile('shop.yaml', text),
+		convertBundleDocument(text),
 		[
 			'schema_version: "2"',
 			'name: shop',
@@ -302,17 +302,20 @@ test('a v1 bundle file keeps its folded text and list indentation', t => {
 });
 
 test('a v2 bundle file is left as it is', t => {
-	const v2 = convertBundleFile('shop.yaml', v1File)!;
-	t.is(convertBundleFile('shop.yaml', v2), undefined);
+	const v2 = convertBundleDocument(v1File)!;
+	t.is(convertBundleDocument(v2), undefined);
 });
 
 test('a v1 bundle file whose MCP server and API connection share a key is refused', t => {
 	t.throws(
 		() =>
-			convertBundleFile(
-				'shop.yaml',
+			convertBundleDocument(
 				v1File.replace('  - key: crm', '  - key: store'),
+				'shop.yaml',
 			),
-		{message: /'store' is the key of an mcp and an openapi connection/},
+		{
+			message:
+				/shop\.yaml: 'store' is the key of an mcp and an openapi connection.*renamed_from: store/,
+		},
 	);
 });

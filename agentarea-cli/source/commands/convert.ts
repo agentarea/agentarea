@@ -2,7 +2,7 @@ import {promises as fs} from 'node:fs';
 import path from 'node:path';
 import {readAgentFolder} from '../services/agentFolder.js';
 import {MANIFEST_FILE, folderFormat} from '../services/bundle.js';
-import {convertBundleFile, convertFolder} from '../services/convert.js';
+import {convertBundleDocument, convertFolder} from '../services/convert.js';
 import {
 	ORG_FILE,
 	isOrgManifest,
@@ -76,7 +76,7 @@ async function conversions(root: string): Promise<Map<string, string>> {
 /** A bundle file (an import link's or the catalog's form) to rewrite. */
 async function fileConversion(file: string): Promise<Map<string, string>> {
 	const text = await fs.readFile(file, 'utf8');
-	const converted = convertBundleFile(path.basename(file), text);
+	const converted = convertBundleDocument(text, path.basename(file));
 	return new Map(
 		converted === undefined || converted === text ? [] : [[file, converted]],
 	);

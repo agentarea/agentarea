@@ -332,7 +332,7 @@ function convertBundle(files: Record<string, string>): FolderConversion {
 		const other = keys.get(key);
 		if (other !== undefined && other !== kind) {
 			fail(
-				`${where}: '${key}' is the key of an ${other} and an ${kind} connection; v2 connections share one set of keys, so rename one`,
+				`${where}: '${key}' is the key of an ${other} and an ${kind} connection; v2 connections share one set of keys, so rename one and give it renamed_from: ${key}, so a redeploy keeps what the old key created`,
 			);
 		}
 
@@ -476,9 +476,9 @@ function convertLegacy(files: Record<string, string>): FolderConversion {
  * tool:mcp:… or tool:openapi:… becomes tool:conn:…. Undefined when the text
  * is not a v1 bundle file.
  */
-export function convertBundleFile(
-	file: string,
+export function convertBundleDocument(
 	text: string,
+	file = 'bundle',
 ): string | undefined {
 	const doc = parseYaml(file, text);
 	const root = doc.contents;
@@ -525,7 +525,7 @@ export function convertBundleFile(
 				const other = keys.get(key);
 				if (other !== undefined && other !== kind) {
 					fail(
-						`${file}: '${key}' is the key of an ${other} and an ${kind} connection; v2 connections share one set of keys, so rename one`,
+						`${file}: '${key}' is the key of an ${other} and an ${kind} connection; v2 connections share one set of keys, so rename one and give it renamed_from: ${key}, so a redeploy keeps what the old key created`,
 					);
 				}
 
