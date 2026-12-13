@@ -130,6 +130,18 @@ type OpenAPIDiscovery struct {
 	Tools        []OpenAPITool
 }
 
+// PlatformConnectionTools is what the platform connections toolset calls
+// (ADR-0071): a connection of either kind, each one the JSON object the
+// /connections API answers with. doc is a /connections create or patch body;
+// kind "" lists both kinds. List is one page and the total.
+type PlatformConnectionTools interface {
+	List(ctx context.Context, c authn.Caller, kind string, limit, offset int) ([]json.RawMessage, int, error)
+	Get(ctx context.Context, c authn.Caller, id string) (json.RawMessage, error)
+	Create(ctx context.Context, c authn.Caller, doc json.RawMessage) (json.RawMessage, error)
+	Update(ctx context.Context, c authn.Caller, id string, doc json.RawMessage) (json.RawMessage, error)
+	Delete(ctx context.Context, c authn.Caller, id string) error
+}
+
 // PlatformOpenAPI is what the platform openapi_connections toolset calls
 // (tools/openapi_connections_toolset.py); authorization and refusals as
 // PlatformMCPServers'.

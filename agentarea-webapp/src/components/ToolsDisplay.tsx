@@ -1,9 +1,9 @@
 "use client";
 
 import { createElement, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { AlertCircle, Globe, Plug } from "lucide-react";
-import { useTranslations } from "next-intl";
 import { getBuiltinToolIcon } from "@/app/w/[workspace]/(main)/agents/create/utils/builtinToolUtils";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -13,10 +13,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
-import {
-  McpInstance,
-  McpServer,
-} from "@/lib/mcp/resolveMcpRef";
+import { McpInstance, McpServer } from "@/lib/mcp/resolveMcpRef";
 import {
   listMCPServerInstancesAction,
   listMCPServersAction,
@@ -38,8 +35,7 @@ const TILE =
   "flex h-6 w-6 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 p-1 transition-colors hover:bg-primary/20 dark:bg-zinc-800";
 
 function ToolTile({ tool }: { tool: AgentToolIcon }) {
-  const unresolved =
-    (tool.kind === "mcp" || tool.kind === "openapi") && !tool.resolved;
+  const unresolved = "resolved" in tool && !tool.resolved;
   let content: React.ReactNode;
   if (tool.kind === "builtin") {
     content = createElement(getBuiltinToolIcon(tool.toolName), {

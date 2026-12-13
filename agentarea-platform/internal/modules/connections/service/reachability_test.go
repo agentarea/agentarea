@@ -41,7 +41,7 @@ func TestURLServerReachabilityIsTheCallsToFind(t *testing.T) {
 	run := func() api.RunToolSet {
 		t.Helper()
 		got, err := f.svc.RunTools(ctx, api.RunToolsRequest{WorkspaceID: f.c.Workspace.ID(), UserID: "owner", AgentID: "a1",
-			Agent: runsapi.AgentSpec{ID: "a1", Tools: []runsapi.ToolConfig{{Type: "mcp", Name: id}}}})
+			Agent: runsapi.AgentSpec{ID: "a1", Tools: []runsapi.ToolConfig{{Type: "connection", Name: id}}}})
 		if err != nil {
 			t.Fatal(err)
 		}

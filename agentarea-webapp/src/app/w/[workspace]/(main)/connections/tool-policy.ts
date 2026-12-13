@@ -42,7 +42,7 @@ export function toolPolicyTarget(instanceId: string, toolName: string): string {
 
 /**
  * The rule target naming one operation of one API connection, as the runtime
- * checks it: `openapi:<connection id>:<tool>`, the tool being the operation's
+ * checks it: `conn:<connection id>:<tool>`, the tool being the operation's
  * name with every character a tool name cannot hold made `_`. That leaves no
  * glob character to escape.
  */
@@ -51,7 +51,7 @@ export function openapiToolPolicyTarget(
   operationName: string
 ): string {
   const toolName = operationName.replace(/[^a-zA-Z0-9_-]/g, "_");
-  return toolTarget(`openapi:${connectionId}:${toolName}`);
+  return toolTarget(connectionToolName(connectionId, toolName));
 }
 
 /**

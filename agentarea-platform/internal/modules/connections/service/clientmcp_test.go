@@ -121,8 +121,8 @@ func newClientFixture(t *testing.T, denied []string) clientFixture {
 		Audit:    f.audit,
 		ClientBundles: fakeBundles{ws: clientWS, bundle: agentsapi.ClientBundle{
 			ID: clientID, Name: "Desk",
-			OpenAPI:  []agentsapi.ClientAttachment{{ID: connID.String(), AllowedTools: []string{"list invoices"}}},
-			Toolsets: []agentsapi.ClientToolset{{Toolset: "agentarea/agents"}},
+			Connections: []agentsapi.ClientAttachment{{ID: connID.String(), AllowedTools: []string{"list invoices"}}},
+			Toolsets:    []agentsapi.ClientToolset{{Toolset: "agentarea/agents"}},
 			Skills: []agentsapi.ClientSkill{
 				{ID: "s1", Name: "triage", Description: "Triage", Content: "Do triage."},
 				{ID: "s2", Name: "estimate", Description: "Estimate", Content: "Run calc."},
@@ -284,7 +284,7 @@ func TestClientEndpointAuthorization(t *testing.T) {
 }
 
 func TestJudgeProxyRequest(t *testing.T) {
-	svc := New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), Policies: fakePolicies{policy: governanceapi.Policy{Tools: &governanceapi.Tools{Denied: []string{"mcp:inst-1:wipe"}}}}})
+	svc := New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), Policies: fakePolicies{policy: governanceapi.Policy{Tools: &governanceapi.Tools{Denied: []string{"conn:inst-1:wipe"}}}}})
 	ws, _ := scope.NewWorkspace(clientWS, "acme")
 	c := authn.Caller{Principal: authn.Principal{UserID: "u1"}, Workspace: ws}
 	ctx := context.Background()
@@ -301,7 +301,7 @@ func TestJudgeProxyRequest(t *testing.T) {
 
 	var refusal *ProxyRefusal
 	err := svc.JudgeProxyRequest(ctx, c, domain.Instance{ID: "inst-1"}, false, call("wipe"), http.Header{})
-	if !errors.As(err, &refusal) || refusal.Status != 403 || refusal.Detail != "Tool call denied: wipe: tool 'mcp:inst-1:wipe' is denied by policy" {
+	if !errors.As(err, &refusal) || refusal.Status != 403 || refusal.Detail != "Tool call denied: wipe: tool 'conn:inst-1:wipe' is denied by policy" {
 		t.Fatalf("denied: %v", err)
 	}
 	err = svc.JudgeProxyRequest(ctx, c, domain.Instance{ID: "inst-1"}, false, []byte(`{"jsonrpc":"2.0","id":1,"method":"events/subscribe","params":{"name":"x"}}`), http.Header{})
@@ -438,7 +438,7 @@ func TestClientEndpointJudgesAndAuditsOpenAPICalls(t *testing.T) {
 	f := newClientFixture(t, nil)
 	conn := f.svc.d.Connections.(*memConns).rows[f.connID]
 	f.svc.d.OpenAPIWrites = &writesStore{rows: map[uuid.UUID]domain.Connection{f.connID: conn}, dispatch: map[uuid.UUID]map[string]any{}}
-	target := "openapi:" + f.connID.String() + ":list_invoices"
+	target := "conn:" + f.connID.String() + ":list_invoices"
 	for _, tc := range []struct {
 		tools  governanceapi.Tools
 		action string

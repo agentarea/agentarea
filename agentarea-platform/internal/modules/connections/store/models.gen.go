@@ -10,16 +10,15 @@ import (
 )
 
 type McpAuthConfig struct {
-	ID                  uuid.UUID
-	WorkspaceID         string
-	CreatedBy           string
-	AuthType            string
-	Config              []byte
-	SecretKey           pgtype.Text
-	Name                string
-	Description         pgtype.Text
-	CreatedAt           pgtype.Timestamp
-	UpdatedAt           pgtype.Timestamp
-	OpenapiConnectionID uuid.NullUUID
-	McpInstanceID       uuid.NullUUID
+	ID           uuid.UUID
+	WorkspaceID  string
+	CreatedBy    string
+	AuthType     string
+	Config       []byte
+	SecretKey    pgtype.Text
+	Name         string
+	Description  pgtype.Text
+	CreatedAt    pgtype.Timestamp
+	UpdatedAt    pgtype.Timestamp
+	ConnectionID uuid.NullUUID
 }

@@ -126,16 +126,11 @@ func (a *oaAuth) Update(_ context.Context, _ db.Session, id uuid.UUID, _, _ *str
 	return nil
 }
 
-func (a *oaAuth) InsertOwnedAuth(_ context.Context, _ db.Session, id uuid.UUID, by string, n domain.AuthConfigNew, kind string, owner uuid.UUID, _ time.Time) (domain.AuthConfig, error) {
+func (a *oaAuth) InsertOwnedAuth(_ context.Context, _ db.Session, id uuid.UUID, by string, n domain.AuthConfigNew, owner uuid.UUID, _ time.Time) (domain.AuthConfig, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	o := owner.String()
-	r := domain.AuthConfig{ID: id.String(), CreatedBy: by, Name: n.Name, AuthType: n.AuthType, Config: n.Config}
-	if kind == kindMCPInstance {
-		r.MCPInstanceID = &o
-	} else {
-		r.OpenAPIConnID = &o
-	}
+	r := domain.AuthConfig{ID: id.String(), CreatedBy: by, Name: n.Name, AuthType: n.AuthType, Config: n.Config, ConnectionID: &o}
 	a.rows[id] = r
 	return r, nil
 }
@@ -143,11 +138,16 @@ func (a *oaAuth) InsertOwnedAuth(_ context.Context, _ db.Session, id uuid.UUID, 
 type oaOAuthStore struct {
 	*oaAuth
 	attached map[uuid.UUID]uuid.UUID
+	inst     *oaInstances
 }
 
-func (s *oaOAuthStore) AttachConnectionAuth(_ context.Context, _ db.Session, conn, auth uuid.UUID, _ time.Time) (bool, error) {
+func (s *oaOAuthStore) AttachConnectionAuth(_ context.Context, _ db.Session, conn, auth uuid.UUID, _ time.Time) (string, error) {
+	if _, ok := s.inst.rows[conn]; ok {
+		s.inst.attached[conn] = auth
+		return "mcp", nil
+	}
 	s.attached[conn] = auth
-	return true, nil
+	return "openapi", nil
 }
 
 type oaOut struct{ rt http.RoundTripper }
@@ -302,10 +302,11 @@ func newOAuthFixture(t *testing.T, p *oauthProvider, cfg Config) *oauthFixture {
 		t.Fatal(err)
 	}
 	auth := &oaAuth{rows: map[uuid.UUID]domain.AuthConfig{}}
+	inst := &oaInstances{rows: map[uuid.UUID]domain.Instance{}, attached: map[uuid.UUID]uuid.UUID{}}
 	f := &oauthFixture{
-		auth: auth, store: &oaOAuthStore{oaAuth: auth, attached: map[uuid.UUID]uuid.UUID{}},
+		auth: auth, store: &oaOAuthStore{oaAuth: auth, attached: map[uuid.UUID]uuid.UUID{}, inst: inst},
 		secrets: &oaSecrets{values: map[string]string{}}, kv: &oaKV{m: map[string]string{}},
-		inst:  &oaInstances{rows: map[uuid.UUID]domain.Instance{}, attached: map[uuid.UUID]uuid.UUID{}},
+		inst:  inst,
 		conns: oaConns{rows: map[uuid.UUID]domain.Connection{}}, items: oaItems{},
 		specs:  oaSpecs{rows: map[string]catalogapi.MCPSpec{}},
 		caller: authn.Caller{Principal: authn.Principal{UserID: "owner", AccessibleWorkspaces: []string{ws.ID()}}, Workspace: ws},
@@ -534,7 +535,7 @@ func TestPreflightAndAuthorizeDynamic(t *testing.T) {
 	for _, a := range f.auth.rows {
 		minted = a
 	}
-	if minted.MCPInstanceID == nil || *minted.MCPInstanceID != id.String() || minted.Config["credential_mode"] != "dynamic" || minted.Name != "mcp-oauth-"+id.String()[:8] {
+	if minted.ConnectionID == nil || *minted.ConnectionID != id.String() || minted.Config["credential_mode"] != "dynamic" || minted.Name != "mcp-oauth-"+id.String()[:8] {
 		t.Fatalf("minted = %+v", minted)
 	}
 }
@@ -696,7 +697,7 @@ func TestAuthorizeCatalogItemCreatesAPendingConnection(t *testing.T) {
 	}
 	var minted *domain.AuthConfig
 	for _, a := range f.auth.rows {
-		if a.OpenAPIConnID != nil && *a.OpenAPIConnID == connID.String() {
+		if a.ConnectionID != nil && *a.ConnectionID == connID.String() {
 			minted = &a
 		}
 	}

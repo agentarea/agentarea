@@ -161,9 +161,9 @@ func bindingsWithPolicyNames(in map[string]api.ToolBinding) map[string]api.ToolB
 			if raw == "" {
 				raw = name
 			}
-			b.PolicyNames = []string{"mcp:" + b.MCP.InstanceID + ":" + raw}
+			b.PolicyNames = []string{"conn:" + b.MCP.InstanceID + ":" + raw}
 		case b.Source == "openapi" && b.OpenAPI != nil:
-			b.PolicyNames = []string{"openapi:" + b.OpenAPI.ConnectionID + ":" + name}
+			b.PolicyNames = []string{"conn:" + b.OpenAPI.ConnectionID + ":" + name}
 		case b.Source == "remote_agent" && b.RemoteAgent != nil && b.RemoteAgent.A2AURL != "":
 			b.PolicyNames = []string{"a2a:" + b.RemoteAgent.A2AURL}
 		}

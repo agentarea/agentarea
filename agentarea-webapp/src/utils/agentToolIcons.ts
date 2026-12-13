@@ -1,10 +1,6 @@
 import { getBuiltinToolLabel } from "@/app/w/[workspace]/(main)/agents/create/utils/builtinToolUtils";
 import { getOpenApiConnectionInitials } from "@/lib/entity-identity";
-import {
-  McpInstance,
-  McpServer,
-  resolveMcpRef,
-} from "@/lib/mcp/resolveMcpRef";
+import { McpInstance, McpServer, resolveMcpRef } from "@/lib/mcp/resolveMcpRef";
 import { Agent } from "@/types";
 
 /** The fields of an OpenAPI connection needed to identify it in the UI. */
@@ -27,6 +23,9 @@ export type AgentToolIcon =
   | { kind: "builtin"; toolName: string; label: string }
   | { kind: "mcp"; src?: string; label: string; resolved: boolean }
   | { kind: "openapi"; initials?: string; label: string; resolved: boolean }
+  // A connection entry: the API sends one only for a connection the workspace
+  // does not see.
+  | { kind: "connection"; label: string; resolved: false }
   | { kind: "agent"; label: string };
 
 /** Workspace lookups an agent's tool refs are resolved against. */
@@ -88,6 +87,8 @@ export function resolveAgentToolIcons(
           : undefined,
         resolved: Boolean(connection),
       });
+    } else if (tool.type === "connection") {
+      icons.push({ kind: "connection", label: tool.name, resolved: false });
     } else if (tool.type === "agent") {
       icons.push({ kind: "agent", label: tool.name });
     }

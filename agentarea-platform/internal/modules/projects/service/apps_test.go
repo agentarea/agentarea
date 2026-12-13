@@ -72,7 +72,7 @@ func appsSetup(t *testing.T) appsFixture {
 	}
 	folder := uuid.MustParse(p.ID)
 	for _, id := range []uuid.UUID{inst, personal} {
-		if err := st.Link(ctx, db.NewSession(ws, nil), domain.LinkMCPInstance, folder, id); err != nil {
+		if err := st.Link(ctx, db.NewSession(ws, nil), domain.LinkConnection, folder, id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -144,7 +144,7 @@ func TestUnlinkingAnAppTakesItsShare(t *testing.T) {
 	ctx := context.Background()
 	f := appsSetup(t)
 	f.g.tuples = append(f.g.tuples, authz.AppShare(f.inst.String(), f.folder.String()))
-	if err := f.svc.Unlink(ctx, f.ws, domain.LinkMCPInstance, f.folder, f.inst); err != nil {
+	if err := f.svc.Unlink(ctx, f.ws, domain.LinkConnection, f.folder, f.inst); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.shares()) != 0 {
@@ -165,7 +165,7 @@ func TestWithAppAccessReportsSharedAndAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := map[string]domain.AppAccess{}
-	for _, r := range p.MCPInstances {
+	for _, r := range p.Connections {
 		got[r.ID] = *r.App
 	}
 	if a := got[f.inst.String()]; !a.Shared || a.Access != domain.AppReadOnly {
@@ -198,5 +198,53 @@ func TestFolderAppIsNotFoundWithoutConnectionsGet(t *testing.T) {
 	}
 	if slices.Contains(f.g.tuples, authz.AppShare(f.inst.String(), f.folder.String())) {
 		t.Fatal("reading an app shared it")
+	}
+}
+
+// An API connection goes in a folder like an MCP server: linked, listed with
+// its kind, shared into the folder and opened there as an app (ADR-0071).
+func TestAnAPIConnectionIsLinkedSharedAndOpenedInAFolder(t *testing.T) {
+	ctx := context.Background()
+	api := uuid.New()
+	svc, _, ws, _ := setup(t, map[string]string{api.String(): "Petstore"})
+	svc.d.Connections = lookups{names: map[string]string{api.String(): "Petstore"}, kinds: map[string]string{api.String(): connectionsapi.KindOpenAPI}}
+	g := &appGraph{graph: newGraph(), rel: map[string]map[string]bool{}}
+	svc.d.Graph = g
+	svc.d.Apps = fakeApps{api.String(): {ID: api.String(), Name: "Petstore", Kind: connectionsapi.KindOpenAPI, Tools: []any{}}}
+	p, err := svc.Create(ctx, ws, "u", domain.New{Name: "F"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := uuid.MustParse(p.ID)
+	if err := svc.Link(ctx, ws, domain.LinkConnection, folder, api.String()); err != nil {
+		t.Fatal(err)
+	}
+	// The /mcp-instances routes and tool take an MCP server only.
+	var nf *domain.NotFoundError
+	if err := svc.Link(ctx, ws, domain.LinkMCPInstance, folder, api.String()); !errors.As(err, &nf) || nf.Label != "MCP instance" {
+		t.Fatalf("an API connection linked as an MCP instance: %v", err)
+	}
+	if err := svc.Unlink(ctx, ws, domain.LinkMCPInstance, folder, api); !errors.As(err, &nf) {
+		t.Fatalf("an API connection unlinked as an MCP instance: %v", err)
+	}
+	got, err := svc.Get(ctx, ws, folder)
+	if err != nil || len(got.Connections) != 1 || got.Connections[0] != (domain.Ref{ID: api.String(), Name: "Petstore", Kind: connectionsapi.KindOpenAPI}) {
+		t.Fatalf("folder connections %+v %v", got.Connections, err)
+	}
+
+	manager := callerIn(ws, "m", true)
+	g.allow(authz.CanRead, folder.String())
+	g.allow(authz.CanManage, folder.String(), api.String())
+	if err := svc.ShareApp(ctx, manager, folder, api, true); err != nil {
+		t.Fatalf("sharing an API connection into its folder: %v", err)
+	}
+	if !slices.Contains(g.tuples, authz.AppShare(api.String(), folder.String())) {
+		t.Fatalf("no share written: %v", g.tuples)
+	}
+	g.allow(authz.ConnectionsGet, api.String())
+	g.allow(authz.ConnectionsToolsCall, api.String())
+	app, access, err := svc.FolderApp(ctx, manager, folder, api)
+	if err != nil || app.Kind != connectionsapi.KindOpenAPI || access != domain.AppFull {
+		t.Fatalf("app %+v %q %v", app, access, err)
 	}
 }

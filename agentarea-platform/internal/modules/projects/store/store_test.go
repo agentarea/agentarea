@@ -168,7 +168,7 @@ func TestLinksAreIdempotentAndWorkspaceScoped(t *testing.T) {
 		{`INSERT INTO skills (id, name, workspace_id, created_by, slug) VALUES ($1, 's', $2, 'u', 's')`, skill, ws},
 		{`INSERT INTO agents (id, name, status, workspace_id, created_by, slug) VALUES ($1, 'a', 'active', $2, 'u', 'a')`, agent, ws},
 		{`INSERT INTO agents (id, name, status, workspace_id, created_by, slug) VALUES ($1, 'f', 'active', $2, 'u', 'f')`, foreign, other.Workspace().ID()},
-		{`INSERT INTO mcp_server_instances (id, server_spec_id, name, workspace_id, created_by, transport) VALUES ($1, 'spec', 'm', $2, 'u', 'url')`, mcp, ws},
+		{`WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'm', $2, 'u') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport) SELECT id, 'spec', 'url' FROM c`, mcp, ws},
 	} {
 		if _, err := pool.Exec(ctx, q.sql, q.id, q.ws); err != nil {
 			t.Fatal(err)
@@ -177,7 +177,7 @@ func TestLinksAreIdempotentAndWorkspaceScoped(t *testing.T) {
 	for _, l := range []struct {
 		k  domain.LinkKind
 		id uuid.UUID
-	}{{domain.LinkSkill, skill}, {domain.LinkAgent, agent}, {domain.LinkMCPInstance, mcp}, {domain.LinkSkill, skill}} {
+	}{{domain.LinkSkill, skill}, {domain.LinkAgent, agent}, {domain.LinkConnection, mcp}, {domain.LinkSkill, skill}} {
 		if err := p.Link(ctx, s, l.k, id, l.id); err != nil {
 			t.Fatal(err)
 		}
@@ -190,7 +190,7 @@ func TestLinksAreIdempotentAndWorkspaceScoped(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := links[id.String()]
-	if l == nil || len(l.Skills) != 1 || len(l.Agents) != 1 || len(l.MCPInstances) != 1 || l.Agents[0] != agent.String() {
+	if l == nil || len(l.Skills) != 1 || len(l.Agents) != 1 || len(l.Connections) != 1 || l.Agents[0] != agent.String() {
 		t.Fatalf("links %+v", l)
 	}
 	if got, err := p.AgentProjects(ctx, s, agent); err != nil || len(got) != 1 || got[0] != id {

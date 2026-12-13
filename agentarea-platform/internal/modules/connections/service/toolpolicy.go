@@ -8,7 +8,7 @@ import (
 )
 
 // OpenAPIToolNames is the one identity every path into the PDP gives an
-// operation: its tool name, allowed only as openapi:<connection id>:<tool>;
+// operation: its tool name, allowed only as conn:<connection id>:<tool>;
 // the tool and operation names and the connection's name and id only deny
 // it or hold it for approval.
 func OpenAPIToolNames(connectionID, connectionName, operation string) (string, governanceapi.ToolNames) {

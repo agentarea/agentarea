@@ -19,6 +19,7 @@ type LookupStore interface {
 	MCPInstanceFlags(ctx context.Context, s db.Session, ids []uuid.UUID) (store.Managed, error)
 	OpenAPIConnectionFlags(ctx context.Context, s db.Session, ids []uuid.UUID) (store.Managed, error)
 	OpenAPIConnectionNames(ctx context.Context, s db.Session, ids []uuid.UUID) (map[uuid.UUID]string, error)
+	ConnectionRefs(ctx context.Context, s db.Session, ids []uuid.UUID) (map[uuid.UUID]store.ConnectionRef, error)
 }
 
 // Lookup implements api.Lookup over the read pool. An id that is not a UUID
@@ -126,6 +127,33 @@ func (l *Lookup) OpenAPIConnectionNames(ctx context.Context, ws scope.Workspace,
 		found, err := l.Store.OpenAPIConnectionNames(ctx, s, parsed)
 		for id, name := range found {
 			out[id.String()] = name
+		}
+		return err
+	})
+	return out, err
+}
+
+// Kinds is Connections' kinds.
+func (l *Lookup) Kinds(ctx context.Context, ws scope.Workspace, ids []string) (map[string]string, error) {
+	refs, err := l.Connections(ctx, ws, ids)
+	out := make(map[string]string, len(refs))
+	for id, r := range refs {
+		out[id] = r.Kind
+	}
+	return out, err
+}
+
+// Connections maps each id of ids ws sees, of either kind, to its name and kind.
+func (l *Lookup) Connections(ctx context.Context, ws scope.Workspace, ids []string) (map[string]api.ConnectionRef, error) {
+	out := map[string]api.ConnectionRef{}
+	parsed := parse(ids)
+	if len(parsed) == 0 {
+		return out, nil
+	}
+	err := l.session(ctx, ws, func(s db.Session) error {
+		found, err := l.Store.ConnectionRefs(ctx, s, parsed)
+		for id, r := range found {
+			out[id.String()] = api.ConnectionRef{Name: r.Name, Kind: r.Kind}
 		}
 		return err
 	})

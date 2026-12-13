@@ -412,7 +412,7 @@ func (s *Service) CreateConnection(ctx context.Context, c authn.Caller, in Conne
 		s.dropSecrets(ctx, c, written)
 		return ConnectionView{}, err
 	}
-	rights, err := s.rights(ctx, c, []domain.Connection{conn})
+	rights, err := s.rightsOf(ctx, c, []string{conn.ID})
 	if err != nil {
 		return ConnectionView{}, err
 	}

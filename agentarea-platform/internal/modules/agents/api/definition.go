@@ -26,14 +26,13 @@ type ToolModel struct {
 }
 
 // ToolSettings holds every tool type's settings; a type reads only its own.
-// AllowedTools is the MCP tool names or the OpenAPI operation names.
+// AllowedTools is the names of a connection's tools the agent may call.
 type ToolSettings struct {
 	DisabledMethods     []string
 	ImageModelID        string
 	VideoModelID        string
 	Models              []ToolModel
 	AllowedTools        []string
-	OpenAPIConnectionID string
 	LoadMode            string
 	DescriptionOverride string
 	AgentID             string
@@ -41,7 +40,7 @@ type ToolSettings struct {
 	AuthSecretName      string
 }
 
-// Tool is one entry of the agent's tools as saved (Type: code, mcp, agent, openapi).
+// Tool is one entry of the agent's tools as saved (Type: code, connection, agent).
 type Tool struct {
 	Type     string
 	Name     string

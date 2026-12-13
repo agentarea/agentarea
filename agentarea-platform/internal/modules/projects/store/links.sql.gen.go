@@ -28,20 +28,20 @@ func (q *Queries) AddAgent(ctx context.Context, arg AddAgentParams) error {
 	return err
 }
 
-const addMCPInstance = `-- name: AddMCPInstance :exec
-INSERT INTO project_mcp_instances (project_id, mcp_instance_id)
+const addConnection = `-- name: AddConnection :exec
+INSERT INTO project_connections (project_id, connection_id)
 SELECT p.id, $1 FROM projects p WHERE p.workspace_id = $2 AND p.id = $3
 ON CONFLICT DO NOTHING
 `
 
-type AddMCPInstanceParams struct {
+type AddConnectionParams struct {
 	ChildID     uuid.UUID
 	WorkspaceID string
 	ProjectID   uuid.UUID
 }
 
-func (q *Queries) AddMCPInstance(ctx context.Context, arg AddMCPInstanceParams) error {
-	_, err := q.db.Exec(ctx, addMCPInstance, arg.ChildID, arg.WorkspaceID, arg.ProjectID)
+func (q *Queries) AddConnection(ctx context.Context, arg AddConnectionParams) error {
+	_, err := q.db.Exec(ctx, addConnection, arg.ChildID, arg.WorkspaceID, arg.ProjectID)
 	return err
 }
 
@@ -130,31 +130,31 @@ func (q *Queries) AgentProjectIDs(ctx context.Context, arg AgentProjectIDsParams
 	return items, nil
 }
 
-const mCPInstanceLinks = `-- name: MCPInstanceLinks :many
-SELECT l.project_id, l.mcp_instance_id AS child_id FROM project_mcp_instances l
+const connectionLinks = `-- name: ConnectionLinks :many
+SELECT l.project_id, l.connection_id AS child_id FROM project_connections l
 JOIN projects p ON p.id = l.project_id AND p.workspace_id = $1
 WHERE l.project_id = ANY($2::uuid[])
 `
 
-type MCPInstanceLinksParams struct {
+type ConnectionLinksParams struct {
 	WorkspaceID string
 	ProjectIds  []uuid.UUID
 }
 
-type MCPInstanceLinksRow struct {
+type ConnectionLinksRow struct {
 	ProjectID uuid.UUID
 	ChildID   uuid.UUID
 }
 
-func (q *Queries) MCPInstanceLinks(ctx context.Context, arg MCPInstanceLinksParams) ([]MCPInstanceLinksRow, error) {
-	rows, err := q.db.Query(ctx, mCPInstanceLinks, arg.WorkspaceID, arg.ProjectIds)
+func (q *Queries) ConnectionLinks(ctx context.Context, arg ConnectionLinksParams) ([]ConnectionLinksRow, error) {
+	rows, err := q.db.Query(ctx, connectionLinks, arg.WorkspaceID, arg.ProjectIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []MCPInstanceLinksRow
+	var items []ConnectionLinksRow
 	for rows.Next() {
-		var i MCPInstanceLinksRow
+		var i ConnectionLinksRow
 		if err := rows.Scan(&i.ProjectID, &i.ChildID); err != nil {
 			return nil, err
 		}
@@ -183,20 +183,20 @@ func (q *Queries) RemoveAgent(ctx context.Context, arg RemoveAgentParams) error 
 	return err
 }
 
-const removeMCPInstance = `-- name: RemoveMCPInstance :exec
-DELETE FROM project_mcp_instances l USING projects p
+const removeConnection = `-- name: RemoveConnection :exec
+DELETE FROM project_connections l USING projects p
 WHERE p.id = l.project_id AND p.workspace_id = $1
-  AND l.project_id = $2 AND l.mcp_instance_id = $3
+  AND l.project_id = $2 AND l.connection_id = $3
 `
 
-type RemoveMCPInstanceParams struct {
+type RemoveConnectionParams struct {
 	WorkspaceID string
 	ProjectID   uuid.UUID
 	ChildID     uuid.UUID
 }
 
-func (q *Queries) RemoveMCPInstance(ctx context.Context, arg RemoveMCPInstanceParams) error {
-	_, err := q.db.Exec(ctx, removeMCPInstance, arg.WorkspaceID, arg.ProjectID, arg.ChildID)
+func (q *Queries) RemoveConnection(ctx context.Context, arg RemoveConnectionParams) error {
+	_, err := q.db.Exec(ctx, removeConnection, arg.WorkspaceID, arg.ProjectID, arg.ChildID)
 	return err
 }
 

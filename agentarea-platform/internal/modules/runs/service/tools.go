@@ -73,9 +73,9 @@ func connectionOf(b api.ToolBinding) *connection {
 	c := &connection{}
 	switch {
 	case b.Source == "mcp" && b.MCP != nil:
-		c.id, c.tool, c.ref = b.MCP.InstanceID, b.MCP.RawName, "mcp:"+b.MCP.InstanceID
+		c.id, c.tool, c.ref = b.MCP.InstanceID, b.MCP.RawName, "conn:"+b.MCP.InstanceID
 	case b.Source == "openapi" && b.OpenAPI != nil:
-		c.id, c.tool, c.ref = b.OpenAPI.ConnectionID, b.OpenAPI.OperationID, "openapi:"+b.OpenAPI.ConnectionID
+		c.id, c.tool, c.ref = b.OpenAPI.ConnectionID, b.OpenAPI.OperationID, "conn:"+b.OpenAPI.ConnectionID
 	default:
 		return nil
 	}

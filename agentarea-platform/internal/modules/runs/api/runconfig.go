@@ -88,7 +88,8 @@ type AgentSpec struct {
 
 // ToolConfig is one entry of the agent's tools, as saved.
 type ToolConfig struct {
-	// Type is code, mcp, agent or openapi.
+	// Type is code, connection, agent. A connection entry names its
+	// connection by id; the run reads its kind from the connection (ADR-0071).
 	Type     string             `json:"type"`
 	Name     string             `json:"name"`
 	Settings ToolConfigSettings `json:"settings"`
@@ -109,9 +110,8 @@ type ToolConfigSettings struct {
 	ImageModelID    string      `json:"image_model_id"`
 	VideoModelID    string      `json:"video_model_id"`
 	Models          []ToolModel `json:"models"`
-	// AllowedTools narrows an MCP server or OpenAPI connection; nil allows all.
+	// AllowedTools narrows a connection's tools; nil allows all.
 	AllowedTools        []string `json:"allowed_tools"`
-	OpenAPIConnectionID string   `json:"openapi_connection_id"`
 	LoadMode            string   `json:"load_mode"`
 	DescriptionOverride string   `json:"description_override"`
 	DelegateAgentID     string   `json:"agent_id"`

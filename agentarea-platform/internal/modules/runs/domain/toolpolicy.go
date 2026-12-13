@@ -128,7 +128,7 @@ func configAliases(cfg *api.RunConfig, tool string) []string {
 			if i := strings.LastIndex(c.Name, "/"); c.Name[i+1:] == tool {
 				out = append(out, c.Name)
 			}
-		case "openapi":
+		case "connection":
 			ops := openAPIOperationsFor(c, tool)
 			resolved := slices.Contains(cfg.OpenAPIOperationTools[c.Name], tool)
 			if len(ops) == 0 && !resolved {
@@ -136,9 +136,6 @@ func configAliases(cfg *api.RunConfig, tool string) []string {
 			}
 			out = append(out, ops...)
 			out = append(out, c.Name)
-			if c.Settings.OpenAPIConnectionID != "" {
-				out = append(out, c.Settings.OpenAPIConnectionID)
-			}
 		}
 	}
 	return dedupeExcept(out, []string{tool})
@@ -169,6 +166,7 @@ func dedupeExcept(names, except []string) []string {
 // DecideToolPolicy is the task-policy part of the tool PDP (decide_tool_policy):
 // default allow, then denied, the allowlist and the approval rules subtract.
 func DecideToolPolicy(p api.Policy, tool string, n ToolNames) (ToolAction, string) {
+	p, n = ConnPolicyNames(p), n.connNames()
 	var names []string
 	if n.NameAllows {
 		names = append(names, tool)
@@ -268,6 +266,7 @@ func fnmatchRegexp(pat string) string {
 // ApproversForTool are the subjects allowed to approve a tool: per-tool
 // approvers win, then the global list, then none (any member).
 func ApproversForTool(p api.Policy, tool string, aliases []string) []string {
+	p, aliases = ConnPolicyNames(p), ConnToolNames(aliases)
 	a := p.Approval
 	if a == nil {
 		return []string{}

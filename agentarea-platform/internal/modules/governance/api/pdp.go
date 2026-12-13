@@ -27,8 +27,7 @@ type ToolDecision struct {
 func (d ToolDecision) Allowed() bool { return d.Action == ToolAllow }
 
 // ToolNames are a tool's other names a rule may target: Aliases are its
-// canonical names (mcp:<instance>:<tool>, openapi:<connection>:<tool>,
-// agent:<id>), Restricting only narrow. NameAllows is false when the tool's
+// canonical names (conn:<connection>:<tool>, agent:<id>), Restricting only narrow. NameAllows is false when the tool's
 // own name was chosen by whoever added its connection.
 //
 // CallerReadOnly and ToolReadOnly are facts, not names: the caller reaches the

@@ -10,8 +10,7 @@ import (
 func TestConnectionBoardReadsStateAndScope(t *testing.T) {
 	f := newInstFixture(t)
 	ws := f.c.Workspace
-	insert := `INSERT INTO mcp_server_instances (id, workspace_id, created_by, name, server_spec_id, transport, network_scope, verification, last_dispatch, managed_by)
-		VALUES ($1, $2, 'owner', $3, 's', 'url', $4, $5::jsonb, $6::jsonb, $7)`
+	insert := `WITH c AS (INSERT INTO connections (id, kind, workspace_id, created_by, name, last_dispatch, managed_by) VALUES ($1, 'mcp', $2, 'owner', $3, $6::jsonb, $7) RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport, network_scope, verification) SELECT id, 's', 'url', $4, $5::jsonb FROM c`
 	broken, calls, fine, plat := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	globalExec(t, f.pools, insert, broken, ws.ID(), "b-verify", "private", `{"status":"failed","error":"401"}`, nil, nil)
 	globalExec(t, f.pools, insert, calls, ws.ID(), "a-calls", "private", `{"status":"ok"}`, `{"status":"failed","error":"boom"}`, nil)

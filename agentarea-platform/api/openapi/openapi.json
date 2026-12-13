@@ -541,6 +541,7 @@
                 "mapping": {
                   "agent": "#/components/schemas/AgentToolConfig",
                   "code": "#/components/schemas/CodeToolConfig",
+                  "connection": "#/components/schemas/ConnectionToolConfig",
                   "mcp": "#/components/schemas/McpToolConfig-Input",
                   "openapi": "#/components/schemas/OpenApiToolConfig"
                 },
@@ -558,6 +559,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/OpenApiToolConfig"
+                },
+                {
+                  "$ref": "#/components/schemas/ConnectionToolConfig"
                 }
               ]
             },
@@ -692,6 +696,7 @@
                 "mapping": {
                   "agent": "#/components/schemas/AgentToolConfig",
                   "code": "#/components/schemas/CodeToolConfig",
+                  "connection": "#/components/schemas/ConnectionToolConfig",
                   "mcp": "#/components/schemas/McpToolConfig-Output",
                   "openapi": "#/components/schemas/OpenApiToolConfig"
                 },
@@ -709,6 +714,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/OpenApiToolConfig"
+                },
+                {
+                  "$ref": "#/components/schemas/ConnectionToolConfig"
                 }
               ]
             },
@@ -923,6 +931,7 @@
                     "mapping": {
                       "agent": "#/components/schemas/AgentToolConfig",
                       "code": "#/components/schemas/CodeToolConfig",
+                      "connection": "#/components/schemas/ConnectionToolConfig",
                       "mcp": "#/components/schemas/McpToolConfig-Output",
                       "openapi": "#/components/schemas/OpenApiToolConfig"
                     },
@@ -940,6 +949,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/OpenApiToolConfig"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ConnectionToolConfig"
                     }
                   ]
                 },
@@ -1247,6 +1259,7 @@
                     "mapping": {
                       "agent": "#/components/schemas/AgentToolConfig",
                       "code": "#/components/schemas/CodeToolConfig",
+                      "connection": "#/components/schemas/ConnectionToolConfig",
                       "mcp": "#/components/schemas/McpToolConfig-Input",
                       "openapi": "#/components/schemas/OpenApiToolConfig"
                     },
@@ -1264,6 +1277,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/OpenApiToolConfig"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ConnectionToolConfig"
                     }
                   ]
                 },
@@ -5287,6 +5303,89 @@
           "shared"
         ],
         "title": "ConnectionSharingRequest",
+        "type": "object"
+      },
+      "ConnectionToolConfig": {
+        "description": "A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.",
+        "properties": {
+          "missing": {
+            "description": "The workspace sees no connection by this name; the run skips the entry.",
+            "readOnly": true,
+            "title": "Missing",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionToolSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "const": "connection",
+            "default": "connection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ConnectionToolConfig",
+        "type": "object"
+      },
+      "ConnectionToolSettings": {
+        "description": "Settings of a connection entry.",
+        "properties": {
+          "allowed_tools": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/McpToolPermission"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Tools"
+          },
+          "load_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "explicit",
+                  "searchable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Mode"
+          },
+          "requires_user_confirmation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requires User Confirmation"
+          }
+        },
+        "title": "ConnectionToolSettings",
         "type": "object"
       },
       "ContentSafetyPolicy": {
@@ -23676,6 +23775,300 @@
         ],
         "title": "SidebarPins",
         "type": "object"
+      },
+      "ConnectionList": {
+        "description": "One page of connections and how many the caller may read.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "description": "Every connection the caller may read, of the kind asked for.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ConnectionList",
+        "type": "object"
+      },
+      "ConnectionResponse": {
+        "title": "ConnectionResponse",
+        "type": "object",
+        "description": "A connection of either kind (ADR-0071): its own fields, the caller's rights on it, and its kind's fields in the object named by its kind; the other kind's object is null.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mcp",
+              "openapi"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "auth_config_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Config Id"
+          },
+          "managed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Managed By"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "last_dispatch": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Dispatch"
+          },
+          "personal": {
+            "title": "Personal",
+            "type": "boolean"
+          },
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean",
+            "description": "Whether the caller may change the connection; never for one the platform manages."
+          },
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean",
+            "description": "Whether the caller may delete the connection; never for one the platform manages."
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "mcp": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp",
+            "description": "An MCP server's own fields, as MCPServerInstanceResponse has them; null for an API connection."
+          },
+          "openapi": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openapi",
+            "description": "An API connection's own fields, as OpenAPIConnectionResponse has them; null for an MCP server."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "description",
+          "auth_config_id",
+          "managed_by",
+          "cost",
+          "last_dispatch",
+          "personal",
+          "is_owner",
+          "can_edit",
+          "can_manage",
+          "created_at",
+          "updated_at",
+          "mcp",
+          "openapi"
+        ]
+      },
+      "ConnectionCreate": {
+        "title": "ConnectionCreate",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "mcp",
+              "openapi"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "mcp": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp",
+            "description": "For kind mcp: MCPServerInstanceCreate's fields other than name and description."
+          },
+          "openapi": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openapi",
+            "description": "For kind openapi: OpenAPIConnectionCreate's fields other than name and description."
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ]
+      },
+      "ConnectionUpdate": {
+        "title": "ConnectionUpdate",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "mcp": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp",
+            "description": "For an MCP server: MCPServerInstanceUpdate's other fields."
+          },
+          "openapi": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openapi",
+            "description": "For an API connection: OpenAPIConnectionUpdate's other fields."
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -49351,6 +49744,366 @@
           "v1",
           "protected",
           "workspaces"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/": {
+      "get": {
+        "operationId": "list_connections_v1_connections__get",
+        "summary": "List Connections",
+        "description": "One page of the connections of either kind the caller may read, MCP servers first, and how many there are (ADR-0071).",
+        "parameters": [
+          {
+            "description": "Only connections of this kind; both when omitted.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "mcp",
+                    "openapi"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only connections of this kind; both when omitted.",
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      },
+      "post": {
+        "operationId": "create_connection_v1_connections__post",
+        "summary": "Create Connection",
+        "description": "Make a connection of the kind given. The kind's own fields go in the object named by the kind: `mcp` takes MCPServerInstanceCreate's fields, `openapi` OpenAPIConnectionCreate's, except name and description, which are the connection's.",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}": {
+      "get": {
+        "operationId": "get_connection_v1_connections__connection_id__get",
+        "summary": "Get Connection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      },
+      "patch": {
+        "operationId": "update_connection_v1_connections__connection_id__patch",
+        "summary": "Update Connection",
+        "description": "Change a connection the caller may edit. Its own fields (name, description, cost) at the top, its kind's in the object named by its kind: `mcp` takes MCPServerInstanceUpdate's other fields, `openapi` OpenAPIConnectionUpdate's.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      },
+      "delete": {
+        "operationId": "delete_connection_v1_connections__connection_id__delete",
+        "summary": "Delete Connection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Connection V1 Connections  Connection Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
         ]
       }
     }

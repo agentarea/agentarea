@@ -2,12 +2,10 @@ package service
 
 import (
 	"context"
-	"errors"
 
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
@@ -20,24 +18,6 @@ type ConnectionView struct {
 	Sharing    domain.Sharing
 	Rights
 }
-
-// Rights are what the caller may do with a connection, asked of the graph in
-// this request: CanEdit is the edit routes' relation (can_write), CanManage
-// the delete route's (can_manage). Neither is ever true for a connection
-// the platform manages.
-type Rights struct {
-	CanEdit, CanManage bool
-}
-
-// ErrCannotEditConnection refuses a change to a connection the caller may
-// only view (403).
-var ErrCannotEditConnection = &domain.Forbidden{Msg: "You can view this API connection but not change it. " +
-	"Ask its creator or a manager of its folder for edit access."}
-
-// ErrPlatformConnection refuses a change to a connection the platform
-// manages: no one in a workspace may make it (403).
-var ErrPlatformConnection = &domain.Forbidden{Msg: "This API connection is provided by the platform; " +
-	"no one in this workspace can change it."}
 
 // actor is the catalog's view of the caller.
 func actor(c authn.Caller) ksecrets.Actor {
@@ -95,7 +75,13 @@ func (s *Service) views(ctx context.Context, c authn.Caller, rows []domain.Conne
 	if err != nil {
 		return nil, err
 	}
-	rights, err := s.rights(ctx, c, rows)
+	var asked []string
+	for _, r := range rows {
+		if !r.PlatformManaged() {
+			asked = append(asked, r.ID)
+		}
+	}
+	rights, err := s.rightsOf(ctx, c, asked)
 	if err != nil {
 		return nil, err
 	}
@@ -104,61 +90,6 @@ func (s *Service) views(ctx context.Context, c authn.Caller, rows []domain.Conne
 		out = append(out, ConnectionView{Connection: r, Sharing: sharing[r.ID], Rights: rights[r.ID]})
 	}
 	return out, nil
-}
-
-// rights are the caller's Rights on each of rows: every row asked about
-// itself in one batch check. A platform-managed row is never asked: no
-// workspace may change it.
-func (s *Service) rights(ctx context.Context, c authn.Caller, rows []domain.Connection) (map[string]Rights, error) {
-	out := make(map[string]Rights, len(rows))
-	subject := c.GraphSubject()
-	var asked []string
-	var items []authz.CheckItem
-	for _, r := range rows {
-		if r.PlatformManaged() {
-			continue
-		}
-		asked = append(asked, r.ID)
-		items = append(items,
-			authz.CheckItem{Subject: subject, Relation: authz.CanWrite, ObjectType: authz.TypeResource, ObjectID: r.ID},
-			authz.CheckItem{Subject: subject, Relation: authz.CanManage, ObjectType: authz.TypeResource, ObjectID: r.ID})
-	}
-	if len(items) == 0 {
-		return out, nil
-	}
-	bc, ok := s.d.Graph.(authz.BatchChecker)
-	if !ok {
-		return nil, errNoGraphBatch
-	}
-	answers, err := bc.BatchCheck(ctx, items)
-	if err != nil {
-		return nil, err
-	}
-	for i, id := range asked {
-		out[id] = Rights{CanEdit: answers[2*i], CanManage: answers[2*i+1]}
-	}
-	return out, nil
-}
-
-// RequireConnectionEdit is the edit check of a connection's writes: a
-// refusal says what is missing and who can grant it.
-func (s *Service) RequireConnectionEdit(ctx context.Context, c authn.Caller, id uuid.UUID) error {
-	err := s.Require(ctx, c, "edit", "openapi_connection", id.String())
-	if !errors.Is(err, authz.ErrDenied) {
-		return err
-	}
-	var managed bool
-	if err := s.read(ctx, c, func(sess db.Session) error {
-		conn, ok, err := s.d.Connections.Get(ctx, sess, id)
-		managed = ok && conn.PlatformManaged()
-		return err
-	}); err != nil {
-		return err
-	}
-	if managed {
-		return ErrPlatformConnection
-	}
-	return ErrCannotEditConnection
 }
 
 // DeleteConnection deletes a connection the workspace owns, its header, query

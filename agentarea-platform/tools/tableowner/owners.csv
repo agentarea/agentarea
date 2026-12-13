@@ -16,14 +16,14 @@ alembic_version,kernel
 api_keys,identity
 artifact_events,sandbox
 audit_events,governance
-client_mcp_instances,agents
-client_openapi_connections,agents
+client_connections,agents
 client_platform_toolsets,agents
 client_skills,agents
 clients,agents
 collection_skills,agents
 compound_mcp_members,connections
 compound_mcps,connections
+connections,connections
 cost_entries,runs
 cost_settlement_claims,runs
 egress_exits,governance
@@ -47,7 +47,7 @@ openapi_connections,connections
 payment_records,wallet
 policies,governance
 project_agents,projects
-project_mcp_instances,projects
+project_connections,projects
 project_skills,projects
 projects,projects
 provider_config_sign_ins,models

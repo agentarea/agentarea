@@ -122,28 +122,15 @@ func (Clients) Skills(ctx context.Context, s db.Session, ids []uuid.UUID) ([]Cli
 	return out, nil
 }
 
-// MCPInstances are the attached MCP instance links, per client.
-func (Clients) MCPInstances(ctx context.Context, s db.Session, ids []uuid.UUID) ([]ClientLink, error) {
-	rows, err := New(s.Q()).ClientMCPInstanceLinks(ctx, ClientMCPInstanceLinksParams{WorkspaceID: s.Workspace().ID(), Ids: ids})
+// Connections are the attached connection links (MCP and API alike), per client.
+func (Clients) Connections(ctx context.Context, s db.Session, ids []uuid.UUID) ([]ClientLink, error) {
+	rows, err := New(s.Q()).ClientConnectionLinks(ctx, ClientConnectionLinksParams{WorkspaceID: s.Workspace().ID(), Ids: ids})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]ClientLink, len(rows))
 	for i, r := range rows {
-		out[i] = ClientLink{ClientID: r.ClientID, TargetID: r.McpInstanceID, NamespacePrefix: fromText(r.NamespacePrefix), AllowedTools: r.AllowedTools}
-	}
-	return out, nil
-}
-
-// OpenAPIConnections are the attached OpenAPI connection links, per client.
-func (Clients) OpenAPIConnections(ctx context.Context, s db.Session, ids []uuid.UUID) ([]ClientLink, error) {
-	rows, err := New(s.Q()).ClientOpenAPILinks(ctx, ClientOpenAPILinksParams{WorkspaceID: s.Workspace().ID(), Ids: ids})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]ClientLink, len(rows))
-	for i, r := range rows {
-		out[i] = ClientLink{ClientID: r.ClientID, TargetID: r.OpenapiConnectionID, NamespacePrefix: fromText(r.NamespacePrefix), AllowedTools: r.AllowedTools}
+		out[i] = ClientLink{ClientID: r.ClientID, TargetID: r.ConnectionID, NamespacePrefix: fromText(r.NamespacePrefix), AllowedTools: r.AllowedTools}
 	}
 	return out, nil
 }
@@ -171,26 +158,15 @@ func (Clients) RemoveSkill(ctx context.Context, s db.Session, client, skill uuid
 	return New(s.Q()).RemoveClientSkill(ctx, RemoveClientSkillParams{ClientID: client, SkillID: skill})
 }
 
-// SetMCPInstance attaches an instance or replaces how an attached one is served.
-func (Clients) SetMCPInstance(ctx context.Context, s db.Session, client, instance uuid.UUID, prefix *string, allowed []byte) error {
-	return New(s.Q()).SetClientMCPInstance(ctx, SetClientMCPInstanceParams{
-		ClientID: client, McpInstanceID: instance, NamespacePrefix: text(prefix), AllowedTools: allowed})
+// SetConnection attaches a connection or replaces how an attached one is served.
+func (Clients) SetConnection(ctx context.Context, s db.Session, client, conn uuid.UUID, prefix *string, allowed []byte) error {
+	return New(s.Q()).SetClientConnection(ctx, SetClientConnectionParams{
+		ClientID: client, ConnectionID: conn, NamespacePrefix: text(prefix), AllowedTools: allowed})
 }
 
-// RemoveMCPInstance detaches an instance.
-func (Clients) RemoveMCPInstance(ctx context.Context, s db.Session, client, instance uuid.UUID) error {
-	return New(s.Q()).RemoveClientMCPInstance(ctx, RemoveClientMCPInstanceParams{ClientID: client, McpInstanceID: instance})
-}
-
-// SetOpenAPIConnection attaches a connection or replaces how an attached one is served.
-func (Clients) SetOpenAPIConnection(ctx context.Context, s db.Session, client, conn uuid.UUID, prefix *string, allowed []byte) error {
-	return New(s.Q()).SetClientOpenAPIConnection(ctx, SetClientOpenAPIConnectionParams{
-		ClientID: client, OpenapiConnectionID: conn, NamespacePrefix: text(prefix), AllowedTools: allowed})
-}
-
-// RemoveOpenAPIConnection detaches a connection.
-func (Clients) RemoveOpenAPIConnection(ctx context.Context, s db.Session, client, conn uuid.UUID) error {
-	return New(s.Q()).RemoveClientOpenAPIConnection(ctx, RemoveClientOpenAPIConnectionParams{ClientID: client, OpenapiConnectionID: conn})
+// RemoveConnection detaches a connection.
+func (Clients) RemoveConnection(ctx context.Context, s db.Session, client, conn uuid.UUID) error {
+	return New(s.Q()).RemoveClientConnection(ctx, RemoveClientConnectionParams{ClientID: client, ConnectionID: conn})
 }
 
 // SetToolset attaches a platform toolset or replaces the methods it leaves out.

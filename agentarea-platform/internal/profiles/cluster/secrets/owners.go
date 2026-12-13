@@ -15,9 +15,9 @@ import (
 func ownerTables() map[string]string {
 	return map[string]string{
 		"provider_config":    "provider_configs",
-		"mcp_instance":       "mcp_server_instances",
+		"mcp_instance":       "connections",
 		"mcp_auth_config":    "mcp_auth_configs",
-		"openapi_connection": "openapi_connections",
+		"openapi_connection": "connections",
 		"trigger":            "triggers",
 		"agent":              "agents",
 	}

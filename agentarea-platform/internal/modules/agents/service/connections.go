@@ -71,7 +71,7 @@ func mcpUses(all []domain.Agent, id, name string) []api.AgentConnectionUse {
 		}
 		for _, raw := range tools {
 			tc, ok := raw.(map[string]any)
-			if !ok || tc["type"] != "mcp" {
+			if !ok || tc["type"] != domain.ToolConnection {
 				continue
 			}
 			ref := pyStr(tc["name"])
@@ -177,16 +177,11 @@ func (b ClientBundles) Bundle(ctx context.Context, ws scope.Workspace, userID, c
 		out.Description = *row.Description
 	}
 	ids := []uuid.UUID{id}
-	mcp, err := c.MCPInstances(ctx, s, ids)
+	conns, err := c.Connections(ctx, s, ids)
 	if err != nil {
 		return api.ClientBundle{}, false, err
 	}
-	out.MCPInstances = attachments(mcp)
-	oa, err := c.OpenAPIConnections(ctx, s, ids)
-	if err != nil {
-		return api.ClientBundle{}, false, err
-	}
-	out.OpenAPI = attachments(oa)
+	out.Connections = attachments(conns)
 	sets, err := c.Toolsets(ctx, s, ids)
 	if err != nil {
 		return api.ClientBundle{}, false, err

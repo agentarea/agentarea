@@ -681,7 +681,7 @@ func TestCallConnectionToolJudgesTheCanonicalIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := "openapi:" + v.Connection.ID + ":listPets"
+	target := "conn:" + v.Connection.ID + ":listPets"
 	for _, tc := range []struct {
 		tools  governanceapi.Tools
 		refuse string

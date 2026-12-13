@@ -62,20 +62,21 @@ func TestClientRowsLinksAndWorkspace(t *testing.T) {
 	}
 
 	inst, prefix := uuid.New(), "gh"
-	if _, err := pool.Exec(ctx, `INSERT INTO mcp_server_instances (id, server_spec_id, name, workspace_id, created_by, transport) VALUES ($1, 's', 'GitHub', $2, 'u', 'url')`, inst, s.Workspace().ID()); err != nil {
+	if _, err := pool.Exec(ctx, `WITH c AS (INSERT INTO connections (id, workspace_id, kind, name, created_by) VALUES ($1, $2, 'mcp', 'GitHub', 'u') RETURNING id)
+		INSERT INTO mcp_server_instances (id, server_spec_id, transport) SELECT id, 's', 'url' FROM c`, inst, s.Workspace().ID()); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.SetMCPInstance(ctx, s, id, inst, nil, nil); err != nil {
+	if err := c.SetConnection(ctx, s, id, inst, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.SetMCPInstance(ctx, s, id, inst, &prefix, []byte(`["a"]`)); err != nil {
+	if err := c.SetConnection(ctx, s, id, inst, &prefix, []byte(`["a"]`)); err != nil {
 		t.Fatal(err)
 	}
-	links, _ := c.MCPInstances(ctx, s, []uuid.UUID{id})
+	links, _ := c.Connections(ctx, s, []uuid.UUID{id})
 	if len(links) != 1 || *links[0].NamespacePrefix != "gh" || string(links[0].AllowedTools) != `["a"]` {
 		t.Fatalf("upsert replaces %+v", links)
 	}
-	if links, _ := c.MCPInstances(ctx, other, []uuid.UUID{id}); len(links) != 0 {
+	if links, _ := c.Connections(ctx, other, []uuid.UUID{id}); len(links) != 0 {
 		t.Fatal("links read across workspaces")
 	}
 	for _, ts := range []string{"agentarea/runs", "agentarea/agents"} {

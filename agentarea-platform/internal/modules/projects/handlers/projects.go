@@ -15,6 +15,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/service"
 )
@@ -83,6 +84,28 @@ func refs(rs []domain.Ref) []any {
 	return out
 }
 
+// ofKind keeps the connections of one kind: mcp_instances lists the MCP
+// servers only, as it did before a folder held API connections.
+func ofKind(rs []domain.Ref, kind string) []domain.Ref {
+	out := []domain.Ref{}
+	for _, r := range rs {
+		if r.Kind == kind {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// connectionRefs are the folder's connections of every kind, each with its kind.
+func connectionRefs(rs []domain.Ref) []any {
+	out := refs(rs)
+	for i, r := range rs {
+		o := out[i].(wirejson.Object)
+		out[i] = append(o[:2:2], append(wirejson.Object{{Key: "kind", Value: r.Kind}}, o[2:]...)...)
+	}
+	return out
+}
+
 // projectJSON is ProjectResponse in its field order; activity is when a file
 // of the project last changed, nil when none has.
 func projectJSON(p domain.Project, r domain.Rights, activity map[string]time.Time) wirejson.Object {
@@ -99,7 +122,8 @@ func projectJSON(p domain.Project, r domain.Rights, activity map[string]time.Tim
 		{Key: "instructions", Value: p.Instructions},
 		{Key: "parent_project_id", Value: p.ParentProjectID},
 		{Key: "skills", Value: refs(p.Skills)},
-		{Key: "mcp_instances", Value: refs(p.MCPInstances)},
+		{Key: "mcp_instances", Value: refs(ofKind(p.Connections, "mcp"))},
+		{Key: "connections", Value: connectionRefs(p.Connections)},
 		{Key: "agents", Value: refs(p.Agents)},
 		{Key: "can_write", Value: r.CanWrite},
 		{Key: "can_manage", Value: r.CanManage},
@@ -220,7 +244,7 @@ func (s *Server) CreateProjectV1ProjectsPost(ctx context.Context, _ gen.CreatePr
 	if err != nil {
 		return nil, err
 	}
-	p.Skills, p.MCPInstances, p.Agents = []domain.Ref{}, []domain.Ref{}, []domain.Ref{}
+	p.Skills, p.Connections, p.Agents = []domain.Ref{}, []domain.Ref{}, []domain.Ref{}
 	return response{status: http.StatusCreated, body: projectJSON(p, domain.Rights{CanWrite: true, CanManage: true}, nil)}, nil
 }
 
@@ -359,9 +383,26 @@ func (s *Server) GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet(ctx context.C
 	return response{status: http.StatusOK, body: wirejson.Object{
 		{Key: "id", Value: app.ID},
 		{Key: "name", Value: app.Name},
-		{Key: "transport", Value: app.Transport},
-		{Key: "verification", Value: wirejson.Object{{Key: "status", Value: app.VerificationStatus}}},
+		{Key: "kind", Value: app.Kind},
+		{Key: "transport", Value: appTransport(app)},
+		{Key: "verification", Value: appVerification(app)},
 		{Key: "tools", Value: app.Tools},
 		{Key: "access", Value: access},
 	}}, nil
+}
+
+// appTransport is an MCP server's transport; an API connection has none.
+func appTransport(app connectionsapi.App) any {
+	if app.Kind != connectionsapi.KindMCP {
+		return nil
+	}
+	return app.Transport
+}
+
+// appVerification is an MCP server's last verification; an API connection has none.
+func appVerification(app connectionsapi.App) any {
+	if app.Kind != connectionsapi.KindMCP {
+		return nil
+	}
+	return wirejson.Object{{Key: "status", Value: app.VerificationStatus}}
 }

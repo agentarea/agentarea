@@ -119,7 +119,7 @@ func TestApproversInstallAsUserIDs(t *testing.T) {
 		v, _ := r.Params.Get("approvers")
 		approvers[r.Target] = v
 	}
-	want := map[string]any{"tool:mcp:telegram:*": []any{"user:u-alice", "user:u-bob"}, "tool:send": nil, "tool:pay": []any{"user:u-bob"}}
+	want := map[string]any{"tool:conn:telegram:*": []any{"user:u-alice", "user:u-bob"}, "tool:send": nil, "tool:pay": []any{"user:u-bob"}}
 	if !reflect.DeepEqual(approvers, want) {
 		t.Fatalf("approvers = %v", approvers)
 	}
@@ -152,7 +152,7 @@ func TestApproversInsideParamsResolveLikeTheField(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, r := range f.rules.rules {
-		if r.Target == "tool:mcp:telegram:*" {
+		if r.Target == "tool:conn:telegram:*" {
 			if v, _ := r.Params.Get("approvers"); !reflect.DeepEqual(v, []any{"user:u-alice", "user:u-bob"}) {
 				t.Fatalf("rule approvers = %v", v)
 			}

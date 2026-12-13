@@ -145,8 +145,8 @@ func (s *Service) loadClientConnections(ctx context.Context, b *clientBackend, b
 		return err
 	}
 	defer release()
-	ids := make([]uuid.UUID, 0, len(bundle.MCPInstances))
-	for _, a := range bundle.MCPInstances {
+	ids := make([]uuid.UUID, 0, len(bundle.Connections))
+	for _, a := range bundle.Connections {
 		if id, err := uuid.Parse(a.ID); err == nil {
 			ids = append(ids, id)
 		}
@@ -155,7 +155,7 @@ func (s *Service) loadClientConnections(ctx context.Context, b *clientBackend, b
 	if err != nil {
 		return err
 	}
-	for _, a := range bundle.MCPInstances {
+	for _, a := range bundle.Connections {
 		inst, ok := instances[a.ID]
 		if !ok {
 			continue
@@ -170,9 +170,12 @@ func (s *Service) loadClientConnections(ctx context.Context, b *clientBackend, b
 			allowed: a.AllowedTools, up: up,
 		})
 	}
-	for _, link := range bundle.OpenAPI {
+	for _, link := range bundle.Connections {
 		id, err := uuid.Parse(link.ID)
 		if err != nil {
+			continue
+		}
+		if _, isMCP := instances[link.ID]; isMCP {
 			continue
 		}
 		conn, ok, err := s.d.Connections.Get(ctx, sess, id)
@@ -489,7 +492,7 @@ func (b *clientBackend) names(name string) governanceapi.ToolNames {
 		return governanceapi.ToolNames{NameAllows: true}
 	}
 	return governanceapi.ToolNames{
-		Aliases:     []string{toolname.MCPToolTarget(m.inst.ID, raw)},
+		Aliases:     []string{toolname.ToolTarget(m.inst.ID, raw)},
 		Restricting: toolname.MCPNarrowingNames(m.inst.Name, raw),
 	}
 }

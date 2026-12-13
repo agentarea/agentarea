@@ -12,8 +12,8 @@ import (
 )
 
 const instanceNetworkScopes = `-- name: InstanceNetworkScopes :many
-SELECT id, network_scope FROM mcp_server_instances
-WHERE workspace_id = $1 OR managed_by = 'platform'
+SELECT i.id, i.network_scope FROM mcp_server_instances i JOIN connections c ON c.id = i.id
+WHERE c.workspace_id = $1 OR c.managed_by = 'platform'
 `
 
 type InstanceNetworkScopesRow struct {

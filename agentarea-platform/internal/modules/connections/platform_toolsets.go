@@ -16,6 +16,36 @@ func (m *Module) PlatformOpenAPI() api.PlatformOpenAPI { return platformOpenAPI{
 
 func (m *Module) PlatformMCPServers() api.PlatformMCPServers { return platformMCPServers{m} }
 
+// PlatformConnectionTools serves the connections toolset (ADR-0071), reading the
+// service as last built on every call.
+func (m *Module) PlatformConnectionTools() api.PlatformConnectionTools { return platformConnections{m} }
+
+type platformConnections struct{ m *Module }
+
+func (p platformConnections) h() handlers.ConnectionsToolset {
+	return handlers.ConnectionsToolset{Svc: p.m.svc}
+}
+
+func (p platformConnections) List(ctx context.Context, c authn.Caller, kind string, limit, offset int) ([]json.RawMessage, int, error) {
+	return p.h().List(ctx, c, kind, limit, offset)
+}
+
+func (p platformConnections) Get(ctx context.Context, c authn.Caller, id string) (json.RawMessage, error) {
+	return p.h().Get(ctx, c, id)
+}
+
+func (p platformConnections) Create(ctx context.Context, c authn.Caller, doc json.RawMessage) (json.RawMessage, error) {
+	return p.h().Create(ctx, c, doc)
+}
+
+func (p platformConnections) Update(ctx context.Context, c authn.Caller, id string, doc json.RawMessage) (json.RawMessage, error) {
+	return p.h().Update(ctx, c, id, doc)
+}
+
+func (p platformConnections) Delete(ctx context.Context, c authn.Caller, id string) error {
+	return p.h().Delete(ctx, c, id)
+}
+
 func (m *Module) PlatformConnectorTools() api.PlatformConnectorTools {
 	return platformConnectorTools{m}
 }

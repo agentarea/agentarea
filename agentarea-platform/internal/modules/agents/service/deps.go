@@ -45,9 +45,9 @@ type Approvals interface {
 
 // Connections is what attaching MCP and OpenAPI connections to an agent needs (connections module).
 type Connections interface {
-	// BindMCPName is the id of the one connection named name that is the caller's or the platform's;
-	// "" keeps the name; ambiguous or foreign is an error.
-	BindMCPName(ctx context.Context, c authn.Caller, name string, refuseUnbound bool) (string, error)
+	// BindName is the id of the one connection of kind ("" for either) named name that is the
+	// caller's or the platform's; "" keeps the name; ambiguous or foreign is an error.
+	BindName(ctx context.Context, c authn.Caller, name, kind string, refuseUnbound bool) (string, error)
 	// Lend and Withdraw move a connection's loan to an agent.
 	Lend(ctx context.Context, connectionID, agentID string) error
 	Withdraw(ctx context.Context, connectionID, agentID string) error

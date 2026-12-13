@@ -16,6 +16,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpserve"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
@@ -125,6 +126,14 @@ func (f fakeClients) AddOpenAPIConnection(_ context.Context, _ authn.Caller, id,
 }
 func (f fakeClients) RemoveOpenAPIConnection(_ context.Context, _ authn.Caller, id, conn string) error {
 	f.saw("remove_openapi %s %s", id, conn)
+	return nil
+}
+func (f fakeClients) AddConnection(_ context.Context, _ authn.Caller, id, conn string, prefix *string, allowed []string) error {
+	f.saw("add_connection %s %s %v %v", id, conn, prefix != nil, allowed)
+	return nil
+}
+func (f fakeClients) RemoveConnection(_ context.Context, _ authn.Caller, id, conn string) error {
+	f.saw("remove_connection %s %s", id, conn)
 	return nil
 }
 func (f fakeClients) AddPlatformToolset(_ context.Context, _ authn.Caller, id, ts string, disabled []string) (string, error) {
@@ -389,8 +398,56 @@ func TestClientsToolset(t *testing.T) {
 		{"clients_remove_mcp_instance", `{"client_id":"c1","mcp_instance_id":"m1"}`, "remove_mcp c1 m1", `{"removed":true}`, false},
 		{"clients_add_openapi_connection", `{"client_id":"c1","openapi_connection_id":"o1","namespace_prefix":"crm","allowed_tools":["a"]}`, "add_openapi c1 o1 crm [a]", `{"added":true}`, false},
 		{"clients_remove_openapi_connection", `{"client_id":"c1","openapi_connection_id":"o1"}`, "remove_openapi c1 o1", `{"removed":true}`, false},
+		{"clients_add_connection", `{"client_id":"c1","connection_id":"k1","allowed_tools":["a"]}`, "add_connection c1 k1 false [a]", `{"added":true}`, false},
+		{"clients_remove_connection", `{"client_id":"c1","connection_id":"k1"}`, "remove_connection c1 k1", `{"removed":true}`, false},
 		{"clients_add_platform_toolset", `{"client_id":"c1","toolset":"runs","disabled_methods":["cancel"]}`, "add_toolset c1 runs [cancel]", `{"added":"agentarea/runs"}`, false},
 		{"clients_remove_platform_toolset", `{"client_id":"c1","toolset":"agentarea/runs"}`, "remove_toolset c1 agentarea/runs", `{"removed":true}`, false},
+	})
+}
+
+// fakeConnections records each connections call and the document it got.
+type fakeConnections struct{ *recorder }
+
+func (f fakeConnections) List(_ context.Context, _ authn.Caller, kind string, limit, offset int) ([]json.RawMessage, int, error) {
+	f.saw("list %q %d %d", kind, limit, offset)
+	return []json.RawMessage{json.RawMessage(`{"id":"k1","kind":"mcp"}`)}, 7, nil
+}
+func (f fakeConnections) Get(_ context.Context, _ authn.Caller, id string) (json.RawMessage, error) {
+	f.saw("get %s", id)
+	if id == "gone" {
+		return nil, connectionsapi.ErrNotFound
+	}
+	return json.RawMessage(`{"id":"` + id + `"}`), nil
+}
+func (f fakeConnections) Create(_ context.Context, _ authn.Caller, doc json.RawMessage) (json.RawMessage, error) {
+	f.saw("create %s", doc)
+	return json.RawMessage(`{"id":"k2"}`), nil
+}
+func (f fakeConnections) Update(_ context.Context, _ authn.Caller, id string, doc json.RawMessage) (json.RawMessage, error) {
+	f.saw("update %s %s", id, doc)
+	return json.RawMessage(`{"id":"` + id + `"}`), nil
+}
+func (f fakeConnections) Delete(_ context.Context, _ authn.Caller, id string) error {
+	f.saw("delete %s", id)
+	return nil
+}
+
+// ADR-0071: one toolset makes, lists and changes connections of either kind.
+func TestConnectionsToolset(t *testing.T) {
+	rec := &recorder{}
+	ts := toolsetNamed(t, Providers{Connections: fakeConnections{rec}}, "connections")
+	runToolCases(t, ts, rec, []toolCase{
+		{"connections_list", `{}`, `list "" 100 0`, `{"items":[{"id":"k1","kind":"mcp"}],"total":7}`, false},
+		{"connections_list", `{"kind":"openapi","limit":5000,"offset":20}`, `list "openapi" 1000 20`, `"total":7`, false},
+		{"connections_list", `{"offset":9223372036854775807}`, `list "" 100 1000000000`, `"total":7`, false},
+		{"connections_get", `{"connection_id":"gone"}`, "get gone", "Connection not found", true},
+		{"connections_create", `{"kind":"openapi","name":"Pets","openapi_json":"{\"base_url\":\"https://x\"}"}`,
+			`create {"kind":"openapi","name":"Pets","openapi":{"base_url":"https://x"}}`, `{"id":"k2"}`, false},
+		{"connections_create", `{"kind":"mcp","name":"fs","mcp_json":"{nope"}`, "", "mcp_json is not JSON", true},
+		{"connections_update", `{"connection_id":"k1","name":"New","cost_json":"{\"source\":\"free\"}"}`,
+			`update k1 {"cost":{"source":"free"},"name":"New"}`, `{"id":"k1"}`, false},
+		{"connections_update", `{"connection_id":"k1","kind":"mcp"}`, "", "kind cannot change", true},
+		{"connections_delete", `{"connection_id":"k1"}`, "delete k1", `{"deleted":true}`, false},
 	})
 }
 
@@ -531,7 +588,7 @@ func TestSkillsImportFromGitHub(t *testing.T) {
 func TestContractToolsCarryTitlesAndHints(t *testing.T) {
 	ts := toolsetNamed(t, Providers{Clients: fakeClients{&recorder{}}}, "clients")
 	tools, _ := ts.Tools(context.Background(), authn.Principal{})
-	if len(tools) != 13 {
+	if len(tools) != 15 {
 		t.Fatalf("clients tools = %d", len(tools))
 	}
 	byName := map[string]mcpserve.Tool{}

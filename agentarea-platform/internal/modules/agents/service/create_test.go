@@ -17,7 +17,7 @@ type createFakeConnections struct {
 	lent []string
 }
 
-func (f *createFakeConnections) BindMCPName(context.Context, authn.Caller, string, bool) (string, error) {
+func (f *createFakeConnections) BindName(context.Context, authn.Caller, string, string, bool) (string, error) {
 	return "", nil
 }
 
@@ -50,7 +50,7 @@ func TestCreateRollsBackWhenTheLoanFails(t *testing.T) {
 	conn := uuid.NewString()
 	g.objects[conn] = true
 	in := Create{Name: "Lender", AgentType: "standard", Tools: []domain.Tool{
-		{Type: domain.ToolOpenAPI, Name: "api", Settings: &domain.Settings{OpenAPIConnectionID: &conn}}}}
+		{Type: domain.ToolConnection, Name: conn}}}
 
 	var unwired *UnwiredError
 	if _, err := s.Create(context.Background(), c, in); !errors.As(err, &unwired) {

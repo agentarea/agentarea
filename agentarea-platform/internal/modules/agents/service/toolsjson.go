@@ -20,7 +20,7 @@ func strList(v *[]string) any {
 	return out
 }
 
-func permissions(v *[]domain.MCPPermission, omitNil bool) any {
+func permissions(v *[]domain.ToolPermission, omitNil bool) any {
 	if v == nil {
 		return nil
 	}
@@ -99,17 +99,14 @@ func settingsObject(t domain.Tool, omitNil bool) wirejson.Object {
 		add("image_model_id", strOrNil(s.ImageModelID), s.ImageModelID == nil)
 		add("video_model_id", strOrNil(s.VideoModelID), s.VideoModelID == nil)
 		add("models", toolModels(s.Models, omitNil), s.Models == nil)
-	case domain.ToolMCP:
-		add("allowed_tools", permissions(s.MCPAllowed, omitNil), s.MCPAllowed == nil)
+	case domain.ToolConnection:
+		add("allowed_tools", permissions(s.Allowed, omitNil), s.Allowed == nil)
+		add("load_mode", strOrNil(s.LoadMode), s.LoadMode == nil)
 	case domain.ToolAgent:
 		add("description_override", strOrNil(s.DescriptionOverride), s.DescriptionOverride == nil)
 		add("agent_id", strOrNil(s.AgentID), s.AgentID == nil)
 		add("a2a_url", strOrNil(s.A2AURL), s.A2AURL == nil)
 		add("auth_secret_name", strOrNil(s.AuthSecretName), s.AuthSecretName == nil)
-	case domain.ToolOpenAPI:
-		add("openapi_connection_id", strOrNil(s.OpenAPIConnectionID), s.OpenAPIConnectionID == nil)
-		add("allowed_tools", strList(s.OpenAPIAllowed), s.OpenAPIAllowed == nil)
-		add("load_mode", strOrNil(s.LoadMode), s.LoadMode == nil)
 	}
 	if o == nil {
 		o = wirejson.Object{}
@@ -209,7 +206,7 @@ func ParseTool(v any, loc []any, errs *fieldErrs) (domain.Tool, bool) {
 	}
 	if !valid {
 		*errs = append(*errs, httpx.FieldError{Type: "union_tag_invalid", Loc: loc,
-			Msg: "Input tag '" + tagStr + "' found using 'type' does not match any of the expected tags: 'code', 'mcp', 'agent', 'openapi'"})
+			Msg: "Input tag '" + tagStr + "' found using 'type' does not match any of the expected tags: 'code', 'connection', 'agent'"})
 		return domain.Tool{}, false
 	}
 	loc = append(append([]any{}, loc...), tagStr)
@@ -255,21 +252,18 @@ func parseSettings(tag string, o wirejson.Object, loc []any, errs *fieldErrs) *d
 		s.ImageModelID, _ = optString(o, "image_model_id", loc, errs)
 		s.VideoModelID, _ = optString(o, "video_model_id", loc, errs)
 		s.Models = parseToolModels(o, loc, errs)
-	case domain.ToolMCP:
-		s.MCPAllowed = parsePermissions(o, loc, errs)
-	case domain.ToolAgent:
-		s.DescriptionOverride, _ = optString(o, "description_override", loc, errs)
-		s.AgentID, _ = optString(o, "agent_id", loc, errs)
-		s.A2AURL, _ = optString(o, "a2a_url", loc, errs)
-		s.AuthSecretName, _ = optString(o, "auth_secret_name", loc, errs)
-	case domain.ToolOpenAPI:
-		s.OpenAPIConnectionID, _ = optString(o, "openapi_connection_id", loc, errs)
-		s.OpenAPIAllowed = optStrList(o, "allowed_tools", loc, errs)
+	case domain.ToolConnection:
+		s.Allowed = parsePermissions(o, loc, errs)
 		s.LoadMode, _ = optString(o, "load_mode", loc, errs)
 		if s.LoadMode != nil && *s.LoadMode != "explicit" && *s.LoadMode != "searchable" {
 			*errs = append(*errs, httpx.FieldError{Type: "literal_error", Loc: append(append([]any{}, loc...), "load_mode"),
 				Msg: "Input should be 'explicit' or 'searchable'"})
 		}
+	case domain.ToolAgent:
+		s.DescriptionOverride, _ = optString(o, "description_override", loc, errs)
+		s.AgentID, _ = optString(o, "agent_id", loc, errs)
+		s.A2AURL, _ = optString(o, "a2a_url", loc, errs)
+		s.AuthSecretName, _ = optString(o, "auth_secret_name", loc, errs)
 	}
 	return s
 }
@@ -337,7 +331,7 @@ func parseToolModels(o wirejson.Object, loc []any, errs *fieldErrs) *[]domain.To
 	return &out
 }
 
-func parsePermissions(o wirejson.Object, loc []any, errs *fieldErrs) *[]domain.MCPPermission {
+func parsePermissions(o wirejson.Object, loc []any, errs *fieldErrs) *[]domain.ToolPermission {
 	v, ok := o.Get("allowed_tools")
 	if !ok || v == nil {
 		return nil
@@ -348,12 +342,12 @@ func parsePermissions(o wirejson.Object, loc []any, errs *fieldErrs) *[]domain.M
 		*errs = append(*errs, httpx.ListType(l...))
 		return nil
 	}
-	out := make([]domain.MCPPermission, 0, len(arr))
+	out := make([]domain.ToolPermission, 0, len(arr))
 	for i, it := range arr {
 		il := append(append([]any{}, l...), i)
 		switch x := it.(type) {
 		case string:
-			out = append(out, domain.MCPPermission{ToolName: x})
+			out = append(out, domain.ToolPermission{ToolName: x})
 		case wirejson.Object:
 			name, hasName := x.Get("tool_name")
 			ns, isStr := name.(string)
@@ -363,7 +357,7 @@ func parsePermissions(o wirejson.Object, loc []any, errs *fieldErrs) *[]domain.M
 			case !isStr:
 				*errs = append(*errs, httpx.StringType(append(append([]any{}, il...), "tool_name")...))
 			default:
-				out = append(out, domain.MCPPermission{ToolName: ns, RequiresUserConfirmation: optBool(x, "requires_user_confirmation", il, errs)})
+				out = append(out, domain.ToolPermission{ToolName: ns, RequiresUserConfirmation: optBool(x, "requires_user_confirmation", il, errs)})
 			}
 		default:
 			*errs = append(*errs, httpx.FieldError{Type: "model_attributes_type", Loc: il,

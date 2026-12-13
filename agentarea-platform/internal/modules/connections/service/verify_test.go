@@ -205,7 +205,7 @@ func TestCommandInstanceVerifiesThroughTheGatewayAndSignsCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer done()
-	if err := q.QueryRow(ctx, `SELECT last_dispatch->>'status' FROM mcp_server_instances WHERE id = $1`, id).Scan(&status); err != nil {
+	if err := q.QueryRow(ctx, `SELECT last_dispatch->>'status' FROM connections WHERE id = $1`, id).Scan(&status); err != nil {
 		t.Fatal(err)
 	}
 	if status != domain.VerifySucceeded {
@@ -278,7 +278,7 @@ func TestMonitorReapsOrphanedVerification(t *testing.T) {
 	id := v.Instance.ID
 	f.waitTerminal(t, id)
 	stale := time.Now().Add(-13 * time.Minute).UTC().Format(time.RFC3339)
-	globalExec(t, f.pools, `UPDATE mcp_server_instances SET verification = jsonb_build_object('schema_version', 1, 'status', 'in_progress', 'at', $2::text, 'error', null), updated_at = now() - interval '13 minutes' WHERE id = $1`, id, stale)
+	globalExec(t, f.pools, `WITH c AS (UPDATE connections SET updated_at = now() - interval '13 minutes' WHERE id = $1 RETURNING id) UPDATE mcp_server_instances i SET verification = jsonb_build_object('schema_version', 1, 'status', 'in_progress', 'at', $2::text, 'error', null) FROM c WHERE i.id = c.id`, id, stale)
 	var wg sync.WaitGroup
 	if err := f.svc.MonitorTick(ctx, &wg, make(chan struct{}, 5)); err != nil {
 		t.Fatal(err)

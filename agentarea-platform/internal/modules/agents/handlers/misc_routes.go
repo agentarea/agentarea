@@ -123,7 +123,11 @@ func (s *Server) InstallAgentV1AgentsAgentIdInstallPost(ctx context.Context, rq 
 	if err != nil {
 		return nil, err
 	}
-	return ok(agentJSON(v, true)), nil
+	body, err := s.oneAgentJSON(ctx, c, v, true)
+	if err != nil {
+		return nil, err
+	}
+	return ok(body), nil
 }
 
 func (s *Server) ExportWorkspaceConfigV1ExportGet(ctx context.Context, _ gen.ExportWorkspaceConfigV1ExportGetRequestObject) (gen.ExportWorkspaceConfigV1ExportGetResponseObject, error) {

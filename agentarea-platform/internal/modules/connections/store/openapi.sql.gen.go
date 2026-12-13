@@ -13,7 +13,7 @@ import (
 )
 
 const deleteOpenAPIConnection = `-- name: DeleteOpenAPIConnection :execrows
-DELETE FROM openapi_connections WHERE id = $1 AND workspace_id = $2
+DELETE FROM connections WHERE id = $1 AND workspace_id = $2 AND kind = 'openapi'
 `
 
 type DeleteOpenAPIConnectionParams struct {
@@ -30,11 +30,11 @@ func (q *Queries) DeleteOpenAPIConnection(ctx context.Context, arg DeleteOpenAPI
 }
 
 const getOpenAPIConnection = `-- name: GetOpenAPIConnection :one
-SELECT id, workspace_id, created_by, name, description, spec_url, base_url, auth_config_id,
-       registry_item_id, custom_headers, custom_query_params, url_variables, available_tools,
-       status, last_dispatch, managed_by, cost, created_at, updated_at
-FROM openapi_connections
-WHERE id = $1 AND (workspace_id = $2 OR managed_by = 'platform')
+SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
+       o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at
+FROM connections c JOIN openapi_connections o ON o.id = c.id
+WHERE c.id = $1 AND (c.workspace_id = $2 OR c.managed_by = 'platform')
 `
 
 type GetOpenAPIConnectionParams struct {
@@ -92,16 +92,17 @@ func (q *Queries) GetOpenAPIConnection(ctx context.Context, arg GetOpenAPIConnec
 }
 
 const listOpenAPIConnections = `-- name: ListOpenAPIConnections :many
-SELECT id, workspace_id, created_by, name, description, spec_url, base_url, auth_config_id,
-       registry_item_id, custom_headers, custom_query_params, url_variables, available_tools,
-       status, last_dispatch, managed_by, cost, created_at, updated_at
-FROM openapi_connections
-WHERE (workspace_id = $1 OR managed_by = 'platform')
-  AND ($2::text IS NULL OR status = $2::text)
+
+SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
+       o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at
+FROM connections c JOIN openapi_connections o ON o.id = c.id
+WHERE (c.workspace_id = $1 OR c.managed_by = 'platform')
+  AND ($2::text IS NULL OR o.status = $2::text)
   AND ($3::text IS NULL
-       OR name ILIKE $3::text
-       OR description ILIKE $3::text)
-ORDER BY created_at DESC, id
+       OR c.name ILIKE $3::text
+       OR c.description ILIKE $3::text)
+ORDER BY c.created_at DESC, c.id
 LIMIT $5::int OFFSET $4::int
 `
 
@@ -135,6 +136,8 @@ type ListOpenAPIConnectionsRow struct {
 	UpdatedAt         pgtype.Timestamp
 }
 
+// An API connection is a connection of kind openapi: the connections row and
+// its openapi_connections detail row, one id (ADR-0071).
 func (q *Queries) ListOpenAPIConnections(ctx context.Context, arg ListOpenAPIConnectionsParams) ([]ListOpenAPIConnectionsRow, error) {
 	rows, err := q.db.Query(ctx, listOpenAPIConnections,
 		arg.WorkspaceID,

@@ -13,6 +13,7 @@ type clientArgs struct {
 	SkillID             string   `json:"skill_id"`
 	MCPInstanceID       string   `json:"mcp_instance_id"`
 	OpenAPIConnectionID string   `json:"openapi_connection_id"`
+	ConnectionID        string   `json:"connection_id"`
 	NamespacePrefix     string   `json:"namespace_prefix"`
 	AllowedTools        []string `json:"allowed_tools"`
 	Toolset             string   `json:"toolset"`
@@ -141,6 +142,12 @@ func clientTools(cl agentsapi.Clients) map[string]toolDef {
 		}),
 		"remove_openapi_connection": withClient("Detach OpenAPI connection from client", effectPrivileged, func(ctx context.Context, c authn.Caller, in clientArgs) (any, error) {
 			return done("removed", cl.RemoveOpenAPIConnection(ctx, c, in.ClientID, in.OpenAPIConnectionID))
+		}),
+		"add_connection": withClient("Attach connection to client", effectPrivileged, func(ctx context.Context, c authn.Caller, in clientArgs) (any, error) {
+			return done("added", cl.AddConnection(ctx, c, in.ClientID, in.ConnectionID, prefixOrNil(in.NamespacePrefix), in.AllowedTools))
+		}),
+		"remove_connection": withClient("Detach connection from client", effectPrivileged, func(ctx context.Context, c authn.Caller, in clientArgs) (any, error) {
+			return done("removed", cl.RemoveConnection(ctx, c, in.ClientID, in.ConnectionID))
 		}),
 		"add_platform_toolset": withClient("Attach platform toolset to client", effectPrivileged, func(ctx context.Context, c authn.Caller, in clientArgs) (any, error) {
 			ns, err := cl.AddPlatformToolset(ctx, c, in.ClientID, in.Toolset, in.DisabledMethods)

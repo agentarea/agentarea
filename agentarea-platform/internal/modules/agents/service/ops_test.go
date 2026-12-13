@@ -10,20 +10,22 @@ import (
 func bp(b bool) *bool { return &b }
 
 func TestLiftApprovalsMovesTicksToTargets(t *testing.T) {
-	perms := []domain.MCPPermission{{ToolName: "send", RequiresUserConfirmation: bp(true)}, {ToolName: "read", RequiresUserConfirmation: bp(false)}}
+	perms := []domain.ToolPermission{{ToolName: "send", RequiresUserConfirmation: bp(true)}, {ToolName: "read", RequiresUserConfirmation: bp(false)}}
 	tools := []domain.Tool{
 		{Type: domain.ToolCode, Name: "agentarea/shell", Settings: &domain.Settings{RequiresUserConfirmation: bp(true)}},
-		{Type: domain.ToolMCP, Name: "srv", Settings: &domain.Settings{MCPAllowed: &perms}},
+		{Type: domain.ToolConnection, Name: "srv", Settings: &domain.Settings{Allowed: &perms}},
 		{Type: domain.ToolCode, Name: "agentarea/web"},
+		{Type: domain.ToolConnection, Name: "crm", Settings: &domain.Settings{RequiresUserConfirmation: bp(true)}},
 	}
 	targets, stripped := liftApprovals(tools)
-	if want := []string{"tool:mcp:srv:send", "tool:shell"}; !reflect.DeepEqual(targets, want) {
+	// The connection entry's own tick holds each of its tools (ADR-0071).
+	if want := []string{"tool:conn:crm:*", "tool:conn:srv:send", "tool:shell"}; !reflect.DeepEqual(targets, want) {
 		t.Errorf("targets %v, want %v", targets, want)
 	}
 	if stripped[0].Settings.RequiresUserConfirmation != nil {
 		t.Error("the flag is not persisted")
 	}
-	for _, p := range *stripped[1].Settings.MCPAllowed {
+	for _, p := range *stripped[1].Settings.Allowed {
 		if p.RequiresUserConfirmation != nil {
 			t.Error("per-tool flags are not persisted")
 		}
@@ -34,17 +36,21 @@ func TestLiftApprovalsMovesTicksToTargets(t *testing.T) {
 }
 
 func TestApplyTargetsRestoresFlags(t *testing.T) {
-	perms := []domain.MCPPermission{{ToolName: "send"}, {ToolName: "read"}}
+	perms := []domain.ToolPermission{{ToolName: "send"}, {ToolName: "read"}}
 	got := applyTargets([]domain.Tool{
 		{Type: domain.ToolCode, Name: "agentarea/shell"},
-		{Type: domain.ToolMCP, Name: "srv", Settings: &domain.Settings{MCPAllowed: &perms}},
-	}, []string{"tool:shell", "tool:read"})
+		{Type: domain.ToolConnection, Name: "srv", Settings: &domain.Settings{Allowed: &perms}},
+		{Type: domain.ToolConnection, Name: "crm"},
+	}, []string{"tool:shell", "tool:read", "tool:conn:crm:*"})
 	if !*got[0].Settings.RequiresUserConfirmation {
 		t.Error("shell ticked")
 	}
-	p := *got[1].Settings.MCPAllowed
+	p := *got[1].Settings.Allowed
 	if *p[0].RequiresUserConfirmation || !*p[1].RequiresUserConfirmation {
 		t.Errorf("old bare-name rules still read back: %+v", p)
+	}
+	if !*got[2].Settings.RequiresUserConfirmation || got[1].Settings.RequiresUserConfirmation != nil {
+		t.Errorf("connection entry ticks: %+v %+v", got[2].Settings, got[1].Settings)
 	}
 }
 

@@ -23,11 +23,9 @@ func TestAttachingAPlatformConnectionNeedsNoGrant(t *testing.T) {
 	c := authn.Caller{Principal: authn.Principal{UserID: "u1"}, Workspace: ws}
 	s := New(Deps{Graph: &clientFakeGraph{objects: map[string]bool{}},
 		Attachable: clientFakeConnections{names: map[string]string{platform: "platform", foreign: "someone's"}}})
-	openapi := func(id string) domain.Tool {
-		return domain.Tool{Type: domain.ToolOpenAPI, Name: "checko", Settings: &domain.Settings{OpenAPIConnectionID: &id}}
-	}
+	openapi := func(id string) domain.Tool { return domain.Tool{Type: domain.ToolConnection, Name: id} }
 
-	if err := s.requireUsable(context.Background(), c, []domain.Tool{openapi(platform), {Type: domain.ToolMCP, Name: platform}}, nil); err != nil {
+	if err := s.requireUsable(context.Background(), c, []domain.Tool{openapi(platform)}, nil); err != nil {
 		t.Fatalf("platform connection refused: %v", err)
 	}
 	var perm *PermissionError

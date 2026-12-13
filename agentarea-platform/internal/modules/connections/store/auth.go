@@ -22,9 +22,8 @@ func authFrom(r McpAuthConfig) (domain.AuthConfig, error) {
 	return domain.AuthConfig{
 		ID: r.ID.String(), WorkspaceID: r.WorkspaceID, CreatedBy: r.CreatedBy,
 		Name: r.Name, Description: fromText(r.Description), AuthType: r.AuthType, Config: cfg,
-		SecretKey: fromText(r.SecretKey), OpenAPIConnID: fromNullUUID(r.OpenapiConnectionID),
-		MCPInstanceID: fromNullUUID(r.McpInstanceID),
-		CreatedAt:     fromTimestamp(r.CreatedAt), UpdatedAt: fromTimestamp(r.UpdatedAt),
+		SecretKey: fromText(r.SecretKey), ConnectionID: fromNullUUID(r.ConnectionID),
+		CreatedAt: fromTimestamp(r.CreatedAt), UpdatedAt: fromTimestamp(r.UpdatedAt),
 	}, nil
 }
 
@@ -62,7 +61,7 @@ func (Auth) Get(ctx context.Context, s db.Session, id uuid.UUID) (domain.AuthCon
 	return a, err == nil, err
 }
 
-// OwnedByConnection is the auth configs an OpenAPI connection minted.
+// OwnedByConnection is the auth configs a connection of either kind minted.
 func (Auth) OwnedByConnection(ctx context.Context, s db.Session, connectionID uuid.UUID) ([]domain.AuthConfig, error) {
 	rows, err := New(s.Q()).ListAuthConfigsOwnedByConnection(ctx, ListAuthConfigsOwnedByConnectionParams{
 		WorkspaceID: s.Workspace().ID(), OwnerID: uuid.NullUUID{UUID: connectionID, Valid: true},

@@ -177,6 +177,27 @@ func (t ClientsToolset) RemoveOpenAPIConnection(ctx context.Context, c authn.Cal
 	return t.Clients.RemoveOpenAPIConnection(ctx, c, id, conn)
 }
 
+func (t ClientsToolset) AddConnection(ctx context.Context, c authn.Caller, clientID, connectionID string, prefix *string, allowed []string) error {
+	id, err := t.require(ctx, c, "edit", clientID)
+	if err != nil {
+		return err
+	}
+	return t.Clients.AddConnection(ctx, c, id, connectionID, prefix, clientToolList(allowed))
+}
+
+// RemoveConnection detaches a connection of either kind.
+func (t ClientsToolset) RemoveConnection(ctx context.Context, c authn.Caller, clientID, connectionID string) error {
+	id, err := t.require(ctx, c, "edit", clientID)
+	if err != nil {
+		return err
+	}
+	conn, err := uuid.Parse(connectionID)
+	if err != nil {
+		return err
+	}
+	return t.Clients.RemoveConnection(ctx, c, id, conn)
+}
+
 func (t ClientsToolset) AddPlatformToolset(ctx context.Context, c authn.Caller, clientID, toolset string, disabled []string) (string, error) {
 	id, err := t.require(ctx, c, "edit", clientID)
 	if err != nil {

@@ -43,24 +43,37 @@ func (s *Service) settleTarget(ctx context.Context, ws scope.Workspace, connecti
 		return settleTarget{}, err
 	}
 	defer release()
-	inst, ok, err := s.d.Instances.Get(ctx, sess, id)
+	// The kind is the connection's (ADR-0071), never learnt by probing a kind's table.
+	kinds, err := s.d.Instances.Kinds(ctx, sess, []uuid.UUID{id})
 	if err != nil {
 		return settleTarget{}, err
 	}
-	if ok {
+	switch kinds[id] {
+	case api.KindMCP:
+		inst, ok, err := s.d.Instances.Get(ctx, sess, id)
+		if err != nil || !ok {
+			return settleTarget{}, gone(err)
+		}
 		if inst.Transport == domain.TransportBundle {
 			return settleTarget{}, &domain.Invalid{Msg: fmt.Sprintf("MCP instance %s is a bundle: a call settles on the member that ran it", inst.ID)}
 		}
 		return settleTarget{inst: &inst}, nil
+	case api.KindOpenAPI:
+		conn, ok, err := s.d.OpenAPIWrites.Full(ctx, sess, id)
+		if err != nil || !ok {
+			return settleTarget{}, gone(err)
+		}
+		return settleTarget{conn: &conn}, nil
 	}
-	conn, ok, err := s.d.OpenAPIWrites.Full(ctx, sess, id)
+	return settleTarget{}, api.ErrConnectionGone
+}
+
+// gone is err, or ErrConnectionGone when a read found no row.
+func gone(err error) error {
 	if err != nil {
-		return settleTarget{}, err
+		return err
 	}
-	if !ok {
-		return settleTarget{}, api.ErrConnectionGone
-	}
-	return settleTarget{conn: &conn}, nil
+	return api.ErrConnectionGone
 }
 
 // SettledDeclaration is the cost declaration the connection's catalog entry

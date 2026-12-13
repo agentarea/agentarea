@@ -26,67 +26,30 @@ func (q *Queries) AddClientSkill(ctx context.Context, arg AddClientSkillParams) 
 	return err
 }
 
-const clientMCPInstanceLinks = `-- name: ClientMCPInstanceLinks :many
-SELECT l.client_id, l.mcp_instance_id, l.namespace_prefix, l.allowed_tools
-FROM client_mcp_instances l
+const clientConnectionLinks = `-- name: ClientConnectionLinks :many
+SELECT l.client_id, l.connection_id, l.namespace_prefix, l.allowed_tools
+FROM client_connections l
 JOIN clients c ON c.id = l.client_id
 WHERE c.workspace_id = $1 AND l.client_id = ANY($2::uuid[])
 `
 
-type ClientMCPInstanceLinksParams struct {
+type ClientConnectionLinksParams struct {
 	WorkspaceID string
 	Ids         []uuid.UUID
 }
 
-func (q *Queries) ClientMCPInstanceLinks(ctx context.Context, arg ClientMCPInstanceLinksParams) ([]ClientMcpInstance, error) {
-	rows, err := q.db.Query(ctx, clientMCPInstanceLinks, arg.WorkspaceID, arg.Ids)
+func (q *Queries) ClientConnectionLinks(ctx context.Context, arg ClientConnectionLinksParams) ([]ClientConnection, error) {
+	rows, err := q.db.Query(ctx, clientConnectionLinks, arg.WorkspaceID, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ClientMcpInstance
+	var items []ClientConnection
 	for rows.Next() {
-		var i ClientMcpInstance
+		var i ClientConnection
 		if err := rows.Scan(
 			&i.ClientID,
-			&i.McpInstanceID,
-			&i.NamespacePrefix,
-			&i.AllowedTools,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const clientOpenAPILinks = `-- name: ClientOpenAPILinks :many
-SELECT l.client_id, l.openapi_connection_id, l.namespace_prefix, l.allowed_tools
-FROM client_openapi_connections l
-JOIN clients c ON c.id = l.client_id
-WHERE c.workspace_id = $1 AND l.client_id = ANY($2::uuid[])
-`
-
-type ClientOpenAPILinksParams struct {
-	WorkspaceID string
-	Ids         []uuid.UUID
-}
-
-func (q *Queries) ClientOpenAPILinks(ctx context.Context, arg ClientOpenAPILinksParams) ([]ClientOpenapiConnection, error) {
-	rows, err := q.db.Query(ctx, clientOpenAPILinks, arg.WorkspaceID, arg.Ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ClientOpenapiConnection
-	for rows.Next() {
-		var i ClientOpenapiConnection
-		if err := rows.Scan(
-			&i.ClientID,
-			&i.OpenapiConnectionID,
+			&i.ConnectionID,
 			&i.NamespacePrefix,
 			&i.AllowedTools,
 		); err != nil {
@@ -338,31 +301,17 @@ func (q *Queries) ListClients(ctx context.Context, arg ListClientsParams) ([]Lis
 	return items, nil
 }
 
-const removeClientMCPInstance = `-- name: RemoveClientMCPInstance :exec
-DELETE FROM client_mcp_instances WHERE client_id = $1 AND mcp_instance_id = $2
+const removeClientConnection = `-- name: RemoveClientConnection :exec
+DELETE FROM client_connections WHERE client_id = $1 AND connection_id = $2
 `
 
-type RemoveClientMCPInstanceParams struct {
-	ClientID      uuid.UUID
-	McpInstanceID uuid.UUID
+type RemoveClientConnectionParams struct {
+	ClientID     uuid.UUID
+	ConnectionID uuid.UUID
 }
 
-func (q *Queries) RemoveClientMCPInstance(ctx context.Context, arg RemoveClientMCPInstanceParams) error {
-	_, err := q.db.Exec(ctx, removeClientMCPInstance, arg.ClientID, arg.McpInstanceID)
-	return err
-}
-
-const removeClientOpenAPIConnection = `-- name: RemoveClientOpenAPIConnection :exec
-DELETE FROM client_openapi_connections WHERE client_id = $1 AND openapi_connection_id = $2
-`
-
-type RemoveClientOpenAPIConnectionParams struct {
-	ClientID            uuid.UUID
-	OpenapiConnectionID uuid.UUID
-}
-
-func (q *Queries) RemoveClientOpenAPIConnection(ctx context.Context, arg RemoveClientOpenAPIConnectionParams) error {
-	_, err := q.db.Exec(ctx, removeClientOpenAPIConnection, arg.ClientID, arg.OpenapiConnectionID)
+func (q *Queries) RemoveClientConnection(ctx context.Context, arg RemoveClientConnectionParams) error {
+	_, err := q.db.Exec(ctx, removeClientConnection, arg.ClientID, arg.ConnectionID)
 	return err
 }
 
@@ -394,48 +343,24 @@ func (q *Queries) RemoveClientSkill(ctx context.Context, arg RemoveClientSkillPa
 	return err
 }
 
-const setClientMCPInstance = `-- name: SetClientMCPInstance :exec
-INSERT INTO client_mcp_instances (client_id, mcp_instance_id, namespace_prefix, allowed_tools)
+const setClientConnection = `-- name: SetClientConnection :exec
+INSERT INTO client_connections (client_id, connection_id, namespace_prefix, allowed_tools)
 VALUES ($1, $2, $3, $4)
-ON CONFLICT (client_id, mcp_instance_id) DO UPDATE
+ON CONFLICT (client_id, connection_id) DO UPDATE
 SET namespace_prefix = EXCLUDED.namespace_prefix, allowed_tools = EXCLUDED.allowed_tools
 `
 
-type SetClientMCPInstanceParams struct {
+type SetClientConnectionParams struct {
 	ClientID        uuid.UUID
-	McpInstanceID   uuid.UUID
+	ConnectionID    uuid.UUID
 	NamespacePrefix pgtype.Text
 	AllowedTools    []byte
 }
 
-func (q *Queries) SetClientMCPInstance(ctx context.Context, arg SetClientMCPInstanceParams) error {
-	_, err := q.db.Exec(ctx, setClientMCPInstance,
+func (q *Queries) SetClientConnection(ctx context.Context, arg SetClientConnectionParams) error {
+	_, err := q.db.Exec(ctx, setClientConnection,
 		arg.ClientID,
-		arg.McpInstanceID,
-		arg.NamespacePrefix,
-		arg.AllowedTools,
-	)
-	return err
-}
-
-const setClientOpenAPIConnection = `-- name: SetClientOpenAPIConnection :exec
-INSERT INTO client_openapi_connections (client_id, openapi_connection_id, namespace_prefix, allowed_tools)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (client_id, openapi_connection_id) DO UPDATE
-SET namespace_prefix = EXCLUDED.namespace_prefix, allowed_tools = EXCLUDED.allowed_tools
-`
-
-type SetClientOpenAPIConnectionParams struct {
-	ClientID            uuid.UUID
-	OpenapiConnectionID uuid.UUID
-	NamespacePrefix     pgtype.Text
-	AllowedTools        []byte
-}
-
-func (q *Queries) SetClientOpenAPIConnection(ctx context.Context, arg SetClientOpenAPIConnectionParams) error {
-	_, err := q.db.Exec(ctx, setClientOpenAPIConnection,
-		arg.ClientID,
-		arg.OpenapiConnectionID,
+		arg.ConnectionID,
 		arg.NamespacePrefix,
 		arg.AllowedTools,
 	)

@@ -23,6 +23,8 @@ type ClientConnections interface {
 	OpenAPIConnection(ctx context.Context, ws scope.Workspace, id string) (found, platform bool, err error)
 	// OpenAPIConnectionNames maps each id of ids ws sees to its name.
 	OpenAPIConnectionNames(ctx context.Context, ws scope.Workspace, ids []string) (map[string]string, error)
+	// Kinds maps each id of ids ws sees to its connection's kind (mcp or openapi).
+	Kinds(ctx context.Context, ws scope.Workspace, ids []string) (map[string]string, error)
 }
 
 // ClientRunnerKey is an API key of a client's runner (api_keys row).

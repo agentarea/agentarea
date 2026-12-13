@@ -78,8 +78,7 @@ func TestImportIndexesObjectsWrittenBeforeTheIndex(t *testing.T) {
 	ws, instanceID := randomID(t, "ws-"), uuid.NewString()
 	dropWorkspaceObjects(t, p, ws)
 	err := p.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
-		_, err := q.Exec(ctx, `INSERT INTO mcp_server_instances (id, server_spec_id, name, workspace_id, created_by, transport, json_spec)
-			VALUES ($1, 'spec', 'app', $2, 'user-1', 'docker', '{"storage": {"enabled": true}}')`, instanceID, ws)
+		_, err := q.Exec(ctx, `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'app', $2, 'user-1') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport, json_spec) SELECT id, 'spec', 'docker', '{"storage": {"enabled": true}}' FROM c`, instanceID, ws)
 		return err
 	})
 	if err != nil {
@@ -87,7 +86,7 @@ func TestImportIndexesObjectsWrittenBeforeTheIndex(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		_ = p.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
-			_, err := q.Exec(ctx, `DELETE FROM mcp_server_instances WHERE id = $1`, instanceID)
+			_, err := q.Exec(ctx, `DELETE FROM connections WHERE id = $1`, instanceID)
 			return err
 		})
 	})
@@ -157,8 +156,7 @@ func legacyInstance(t *testing.T, p *db.Pools, objects *fakeStore, paths ...stri
 	ws, instanceID = randomID(t, "ws-"), uuid.NewString()
 	dropWorkspaceObjects(t, p, ws)
 	err := p.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
-		_, err := q.Exec(ctx, `INSERT INTO mcp_server_instances (id, server_spec_id, name, workspace_id, created_by, transport, json_spec)
-			VALUES ($1, 'spec', 'app', $2, 'user-1', 'docker', '{"storage": {"enabled": true}}')`, instanceID, ws)
+		_, err := q.Exec(ctx, `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'app', $2, 'user-1') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport, json_spec) SELECT id, 'spec', 'docker', '{"storage": {"enabled": true}}' FROM c`, instanceID, ws)
 		return err
 	})
 	if err != nil {
@@ -166,7 +164,7 @@ func legacyInstance(t *testing.T, p *db.Pools, objects *fakeStore, paths ...stri
 	}
 	t.Cleanup(func() {
 		_ = p.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
-			_, err := q.Exec(ctx, `DELETE FROM mcp_server_instances WHERE id = $1`, instanceID)
+			_, err := q.Exec(ctx, `DELETE FROM connections WHERE id = $1`, instanceID)
 			return err
 		})
 	})

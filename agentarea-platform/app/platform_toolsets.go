@@ -20,6 +20,7 @@ func (m *moduleSet) platformToolsets() *connections.Toolsets {
 		WorkspaceFiles: m.sandbox.PlatformFiles(), Folders: m.projects.FolderAccess(),
 		LLMProviders: m.models.PlatformProviders(specs), Models: m.models.PlatformModels(specs),
 		OpenAPI: m.connections.PlatformOpenAPI(), MCPServers: m.connections.PlatformMCPServers(),
+		Connections:    m.connections.PlatformConnectionTools(),
 		ConnectorTools: m.connections.PlatformConnectorTools(),
 	}
 	if s := m.governance.PlatformSecrets(); s != nil {

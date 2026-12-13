@@ -13,12 +13,12 @@ import (
 )
 
 const getOpenAPIConnectionFull = `-- name: GetOpenAPIConnectionFull :one
-SELECT id, workspace_id, created_by, name, description, spec_url, base_url, auth_config_id,
-       registry_item_id, custom_headers, custom_query_params, url_variables, available_tools,
-       status, last_dispatch, managed_by, cost, created_at, updated_at,
-       spec_content, allowed_auth_origins
-FROM openapi_connections
-WHERE id = $1 AND (workspace_id = $2 OR managed_by = 'platform')
+SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
+       o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at,
+       o.spec_content, o.allowed_auth_origins
+FROM connections c JOIN openapi_connections o ON o.id = c.id
+WHERE c.id = $1 AND (c.workspace_id = $2 OR c.managed_by = 'platform')
 `
 
 type GetOpenAPIConnectionFullParams struct {
@@ -81,20 +81,28 @@ func (q *Queries) GetOpenAPIConnectionFull(ctx context.Context, arg GetOpenAPICo
 
 const insertOpenAPIConnection = `-- name: InsertOpenAPIConnection :one
 
-INSERT INTO openapi_connections (
-    id, workspace_id, created_by, name, description, spec_url, spec_content, base_url,
-    auth_config_id, registry_item_id, allowed_auth_origins, custom_headers, custom_query_params,
-    url_variables, available_tools, status, created_at, updated_at
-) VALUES (
-    $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10,
-    $11, $12, $13,
-    $14, $15, $16, $17, $17
+WITH c AS (
+    INSERT INTO connections (id, workspace_id, kind, created_by, name, description, auth_config_id, created_at, updated_at)
+    VALUES ($1, $2, 'openapi', $3, $4, $5, $6, $7, $7)
+    RETURNING id, workspace_id, created_by, name, description, auth_config_id, last_dispatch, managed_by, cost,
+              created_at, updated_at
+), o AS (
+    INSERT INTO openapi_connections (
+        id, spec_url, spec_content, base_url, registry_item_id, allowed_auth_origins, custom_headers,
+        custom_query_params, url_variables, available_tools, status
+    )
+    SELECT c.id, $8::text, $9::jsonb, $10::text,
+           $11::uuid, $12::json, $13::json,
+           $14::json, $15::json, $16::jsonb, $17::text
+    FROM c
+    RETURNING id, spec_url, base_url, registry_item_id, custom_headers, custom_query_params, url_variables,
+              available_tools, status, spec_content, allowed_auth_origins
 )
-RETURNING id, workspace_id, created_by, name, description, spec_url, base_url, auth_config_id,
-          registry_item_id, custom_headers, custom_query_params, url_variables, available_tools,
-          status, last_dispatch, managed_by, cost, created_at, updated_at,
-          spec_content, allowed_auth_origins
+SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
+       o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at,
+       o.spec_content, o.allowed_auth_origins
+FROM c JOIN o ON o.id = c.id
 `
 
 type InsertOpenAPIConnectionParams struct {
@@ -103,10 +111,11 @@ type InsertOpenAPIConnectionParams struct {
 	CreatedBy          string
 	Name               string
 	Description        pgtype.Text
+	AuthConfigID       uuid.NullUUID
+	Now                pgtype.Timestamp
 	SpecUrl            pgtype.Text
 	SpecContent        []byte
 	BaseUrl            string
-	AuthConfigID       uuid.NullUUID
 	RegistryItemID     uuid.NullUUID
 	AllowedAuthOrigins []byte
 	CustomHeaders      []byte
@@ -114,7 +123,6 @@ type InsertOpenAPIConnectionParams struct {
 	UrlVariables       []byte
 	AvailableTools     []byte
 	Status             string
-	Now                pgtype.Timestamp
 }
 
 type InsertOpenAPIConnectionRow struct {
@@ -141,7 +149,7 @@ type InsertOpenAPIConnectionRow struct {
 	AllowedAuthOrigins []byte
 }
 
-// Writes and full reads of openapi_connections. Writes assert the strict
+// Writes and full reads of API connections. Writes assert the strict
 // workspace filter: a platform-managed row is never written from a workspace.
 func (q *Queries) InsertOpenAPIConnection(ctx context.Context, arg InsertOpenAPIConnectionParams) (InsertOpenAPIConnectionRow, error) {
 	row := q.db.QueryRow(ctx, insertOpenAPIConnection,
@@ -150,10 +158,11 @@ func (q *Queries) InsertOpenAPIConnection(ctx context.Context, arg InsertOpenAPI
 		arg.CreatedBy,
 		arg.Name,
 		arg.Description,
+		arg.AuthConfigID,
+		arg.Now,
 		arg.SpecUrl,
 		arg.SpecContent,
 		arg.BaseUrl,
-		arg.AuthConfigID,
 		arg.RegistryItemID,
 		arg.AllowedAuthOrigins,
 		arg.CustomHeaders,
@@ -161,7 +170,6 @@ func (q *Queries) InsertOpenAPIConnection(ctx context.Context, arg InsertOpenAPI
 		arg.UrlVariables,
 		arg.AvailableTools,
 		arg.Status,
-		arg.Now,
 	)
 	var i InsertOpenAPIConnectionRow
 	err := row.Scan(
@@ -191,12 +199,12 @@ func (q *Queries) InsertOpenAPIConnection(ctx context.Context, arg InsertOpenAPI
 }
 
 const lockOpenAPIConnection = `-- name: LockOpenAPIConnection :one
-SELECT id, workspace_id, created_by, name, description, spec_url, base_url, auth_config_id,
-       registry_item_id, custom_headers, custom_query_params, url_variables, available_tools,
-       status, last_dispatch, managed_by, cost, created_at, updated_at,
-       spec_content, allowed_auth_origins
-FROM openapi_connections
-WHERE id = $1 AND workspace_id = $2
+SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
+       o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at,
+       o.spec_content, o.allowed_auth_origins
+FROM connections c JOIN openapi_connections o ON o.id = c.id
+WHERE c.id = $1 AND c.workspace_id = $2
 FOR UPDATE
 `
 
@@ -259,9 +267,14 @@ func (q *Queries) LockOpenAPIConnection(ctx context.Context, arg LockOpenAPIConn
 }
 
 const setOpenAPIDiscovery = `-- name: SetOpenAPIDiscovery :execrows
-UPDATE openapi_connections
-SET available_tools = $1, spec_content = $2, updated_at = $3
-WHERE id = $4 AND workspace_id = $5
+WITH c AS (
+    UPDATE connections SET updated_at = $3
+    WHERE connections.id = $4 AND connections.workspace_id = $5 AND connections.kind = 'openapi'
+    RETURNING connections.id
+)
+UPDATE openapi_connections o
+SET available_tools = $1, spec_content = $2
+FROM c WHERE o.id = c.id
 `
 
 type SetOpenAPIDiscoveryParams struct {
@@ -287,9 +300,9 @@ func (q *Queries) SetOpenAPIDiscovery(ctx context.Context, arg SetOpenAPIDiscove
 }
 
 const setOpenAPILastDispatch = `-- name: SetOpenAPILastDispatch :execrows
-UPDATE openapi_connections
+UPDATE connections
 SET last_dispatch = $1
-WHERE id = $2 AND workspace_id = $3
+WHERE id = $2 AND workspace_id = $3 AND kind = 'openapi'
 `
 
 type SetOpenAPILastDispatchParams struct {
@@ -308,26 +321,31 @@ func (q *Queries) SetOpenAPILastDispatch(ctx context.Context, arg SetOpenAPILast
 }
 
 const updateOpenAPIConnection = `-- name: UpdateOpenAPIConnection :execrows
-UPDATE openapi_connections
-SET name = $1, description = $2, spec_url = $3,
-    spec_content = $4, base_url = $5,
-    auth_config_id = $6, custom_headers = $7,
-    custom_query_params = $8, url_variables = $9,
-    available_tools = $10, cost = $11, updated_at = $12
-WHERE id = $13 AND workspace_id = $14
+WITH c AS (
+    UPDATE connections
+    SET name = $8, description = $9, auth_config_id = $10,
+        cost = $11, updated_at = $12
+    WHERE connections.id = $13 AND connections.workspace_id = $14 AND connections.kind = 'openapi'
+    RETURNING connections.id
+)
+UPDATE openapi_connections o
+SET spec_url = $1, spec_content = $2, base_url = $3,
+    custom_headers = $4, custom_query_params = $5,
+    url_variables = $6, available_tools = $7
+FROM c WHERE o.id = c.id
 `
 
 type UpdateOpenAPIConnectionParams struct {
-	Name              string
-	Description       pgtype.Text
 	SpecUrl           pgtype.Text
 	SpecContent       []byte
 	BaseUrl           string
-	AuthConfigID      uuid.NullUUID
 	CustomHeaders     []byte
 	CustomQueryParams []byte
 	UrlVariables      []byte
 	AvailableTools    []byte
+	Name              string
+	Description       pgtype.Text
+	AuthConfigID      uuid.NullUUID
 	Cost              []byte
 	Now               pgtype.Timestamp
 	ID                uuid.UUID
@@ -336,16 +354,16 @@ type UpdateOpenAPIConnectionParams struct {
 
 func (q *Queries) UpdateOpenAPIConnection(ctx context.Context, arg UpdateOpenAPIConnectionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateOpenAPIConnection,
-		arg.Name,
-		arg.Description,
 		arg.SpecUrl,
 		arg.SpecContent,
 		arg.BaseUrl,
-		arg.AuthConfigID,
 		arg.CustomHeaders,
 		arg.CustomQueryParams,
 		arg.UrlVariables,
 		arg.AvailableTools,
+		arg.Name,
+		arg.Description,
+		arg.AuthConfigID,
 		arg.Cost,
 		arg.Now,
 		arg.ID,

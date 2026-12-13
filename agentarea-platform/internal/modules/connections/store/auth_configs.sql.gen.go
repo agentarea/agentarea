@@ -31,7 +31,7 @@ func (q *Queries) DeleteAuthConfig(ctx context.Context, arg DeleteAuthConfigPara
 
 const getAuthConfig = `-- name: GetAuthConfig :one
 SELECT id, workspace_id, created_by, auth_type, config, secret_key, name, description,
-       created_at, updated_at, openapi_connection_id, mcp_instance_id
+       created_at, updated_at, connection_id
 FROM mcp_auth_configs
 WHERE id = $1 AND workspace_id = $2
 `
@@ -55,8 +55,7 @@ func (q *Queries) GetAuthConfig(ctx context.Context, arg GetAuthConfigParams) (M
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.OpenapiConnectionID,
-		&i.McpInstanceID,
+		&i.ConnectionID,
 	)
 	return i, err
 }
@@ -64,26 +63,25 @@ func (q *Queries) GetAuthConfig(ctx context.Context, arg GetAuthConfigParams) (M
 const insertAuthConfig = `-- name: InsertAuthConfig :one
 INSERT INTO mcp_auth_configs (
     id, workspace_id, created_by, auth_type, config, name, description,
-    created_at, updated_at, openapi_connection_id, mcp_instance_id
+    created_at, updated_at, connection_id
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7,
-    $8, $8, $9, $10
+    $8, $8, $9
 )
 RETURNING id, workspace_id, created_by, auth_type, config, secret_key, name, description,
-          created_at, updated_at, openapi_connection_id, mcp_instance_id
+          created_at, updated_at, connection_id
 `
 
 type InsertAuthConfigParams struct {
-	ID                  uuid.UUID
-	WorkspaceID         string
-	CreatedBy           string
-	AuthType            string
-	Config              []byte
-	Name                string
-	Description         pgtype.Text
-	Now                 pgtype.Timestamp
-	OpenapiConnectionID uuid.NullUUID
-	McpInstanceID       uuid.NullUUID
+	ID           uuid.UUID
+	WorkspaceID  string
+	CreatedBy    string
+	AuthType     string
+	Config       []byte
+	Name         string
+	Description  pgtype.Text
+	Now          pgtype.Timestamp
+	ConnectionID uuid.NullUUID
 }
 
 func (q *Queries) InsertAuthConfig(ctx context.Context, arg InsertAuthConfigParams) (McpAuthConfig, error) {
@@ -96,8 +94,7 @@ func (q *Queries) InsertAuthConfig(ctx context.Context, arg InsertAuthConfigPara
 		arg.Name,
 		arg.Description,
 		arg.Now,
-		arg.OpenapiConnectionID,
-		arg.McpInstanceID,
+		arg.ConnectionID,
 	)
 	var i McpAuthConfig
 	err := row.Scan(
@@ -111,15 +108,14 @@ func (q *Queries) InsertAuthConfig(ctx context.Context, arg InsertAuthConfigPara
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.OpenapiConnectionID,
-		&i.McpInstanceID,
+		&i.ConnectionID,
 	)
 	return i, err
 }
 
 const linkedMCPInstanceIDs = `-- name: LinkedMCPInstanceIDs :many
-SELECT id FROM mcp_server_instances
-WHERE auth_config_id = $1 AND workspace_id = $2
+SELECT id FROM connections
+WHERE auth_config_id = $1 AND workspace_id = $2 AND kind = 'mcp'
 ORDER BY id
 `
 
@@ -149,8 +145,8 @@ func (q *Queries) LinkedMCPInstanceIDs(ctx context.Context, arg LinkedMCPInstanc
 }
 
 const linkedOpenAPIConnectionIDs = `-- name: LinkedOpenAPIConnectionIDs :many
-SELECT id FROM openapi_connections
-WHERE auth_config_id = $1 AND workspace_id = $2
+SELECT id FROM connections
+WHERE auth_config_id = $1 AND workspace_id = $2 AND kind = 'openapi'
 ORDER BY id
 `
 
@@ -181,7 +177,7 @@ func (q *Queries) LinkedOpenAPIConnectionIDs(ctx context.Context, arg LinkedOpen
 
 const listAuthConfigs = `-- name: ListAuthConfigs :many
 SELECT id, workspace_id, created_by, auth_type, config, secret_key, name, description,
-       created_at, updated_at, openapi_connection_id, mcp_instance_id
+       created_at, updated_at, connection_id
 FROM mcp_auth_configs
 WHERE workspace_id = $1
 ORDER BY created_at, id
@@ -207,8 +203,7 @@ func (q *Queries) ListAuthConfigs(ctx context.Context, workspaceID string) ([]Mc
 			&i.Description,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.OpenapiConnectionID,
-			&i.McpInstanceID,
+			&i.ConnectionID,
 		); err != nil {
 			return nil, err
 		}
@@ -222,9 +217,9 @@ func (q *Queries) ListAuthConfigs(ctx context.Context, workspaceID string) ([]Mc
 
 const listAuthConfigsOwnedByConnection = `-- name: ListAuthConfigsOwnedByConnection :many
 SELECT id, workspace_id, created_by, auth_type, config, secret_key, name, description,
-       created_at, updated_at, openapi_connection_id, mcp_instance_id
+       created_at, updated_at, connection_id
 FROM mcp_auth_configs
-WHERE workspace_id = $1 AND openapi_connection_id = $2
+WHERE workspace_id = $1 AND connection_id = $2
 ORDER BY created_at, id
 `
 
@@ -253,8 +248,7 @@ func (q *Queries) ListAuthConfigsOwnedByConnection(ctx context.Context, arg List
 			&i.Description,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.OpenapiConnectionID,
-			&i.McpInstanceID,
+			&i.ConnectionID,
 		); err != nil {
 			return nil, err
 		}

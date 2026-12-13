@@ -104,8 +104,7 @@ func (g *dbRig) scan(sql string, args []any, dest ...any) {
 func (g *dbRig) instance() uuid.UUID {
 	g.t.Helper()
 	id := uuid.New()
-	g.exec(`INSERT INTO mcp_server_instances (id, server_spec_id, name, json_spec, workspace_id, created_by, transport)
-		VALUES ($1, $2, 'mcp', '{"image": "ghcr.io/acme/mcp:1"}', $3, 'u1', 'docker')`, id, serverSpecID, g.ws)
+	g.exec(`WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'mcp', $3, 'u1') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, json_spec, transport) SELECT id, $2, '{"image": "ghcr.io/acme/mcp:1"}', 'docker' FROM c`, id, serverSpecID, g.ws)
 	return id
 }
 
@@ -512,8 +511,7 @@ func TestLoadReadsAURLInstance(t *testing.T) {
 		d.Specs = fakeSpecs{specs: map[string]catalogapi.MCPSpec{"spec-url": {ID: "spec-url", RemoteURL: &remote, JSONSpec: map[string]any{}}}}
 	})
 	id := uuid.New()
-	g.exec(`INSERT INTO mcp_server_instances (id, server_spec_id, name, json_spec, workspace_id, created_by, transport, managed_by)
-		VALUES ($1, 'spec-url', 'u', '{"headers": {"X-Team": "a"}, "env_vars": ["TOKEN"]}', $2, 'u1', 'url', 'platform')`, id, g.ws)
+	g.exec(`WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by, managed_by) VALUES ($1, 'mcp', 'u', $2, 'u1', 'platform') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, json_spec, transport) SELECT id, 'spec-url', '{"headers": {"X-Team": "a"}, "env_vars": ["TOKEN"]}', 'url' FROM c`, id, g.ws)
 	target, err := g.r.Load(context.Background(), id.String())
 	if err != nil {
 		t.Fatal(err)

@@ -2,7 +2,7 @@ package domain
 
 import "errors"
 
-// Project is a workspace's grouping of agents, skills and MCP instances
+// Project is a workspace's grouping of agents, skills and connections
 // (agentarea_projects/domain/models.py). Ids are canonical UUID strings.
 type Project struct {
 	ID              string
@@ -13,19 +13,21 @@ type Project struct {
 	Instructions    *string
 	ParentProjectID *string
 	Skills          []Ref
-	MCPInstances    []Ref
+	Connections     []Ref
 	Agents          []Ref
 }
 
-// Ref is a linked child the project's workspace can see. App is set on an
-// MCP instance of one project read on its own.
+// Ref is a linked child the project's workspace can see. Kind is a
+// connection's (mcp or openapi). App is set on a connection of one project
+// read on its own.
 type Ref struct {
 	ID   string
 	Name string
+	Kind string
 	App  *AppAccess
 }
 
-// What a caller may do with an app (an MCP instance linked to a folder).
+// What a caller may do with an app (a connection linked to a folder).
 const (
 	AppNone     = "none"
 	AppReadOnly = "read_only"
@@ -51,9 +53,9 @@ var ErrAppNotLinked = errors.New("connection is not linked to the folder")
 
 // Links are the child ids linked to one project, before visibility.
 type Links struct {
-	Skills       []string
-	MCPInstances []string
-	Agents       []string
+	Skills      []string
+	Connections []string
+	Agents      []string
 }
 
 // New is ProjectCreate after validation: Name is stripped and non-empty.
@@ -115,8 +117,13 @@ type LinkKind int
 
 const (
 	LinkSkill LinkKind = iota
-	LinkMCPInstance
+	// LinkConnection links a connection of either kind (ADR-0071).
+	LinkConnection
 	LinkAgent
+	// LinkMCPInstance is LinkConnection for an MCP server only: the
+	// /mcp-instances routes and tool, which refuse an API connection until
+	// they go (ADR-0071 stage 3).
+	LinkMCPInstance
 )
 
 // Label is the child's name in a NotFoundError.
@@ -124,6 +131,8 @@ func (k LinkKind) Label() string {
 	switch k {
 	case LinkSkill:
 		return "Skill"
+	case LinkConnection:
+		return "Connection"
 	case LinkMCPInstance:
 		return "MCP instance"
 	case LinkAgent:

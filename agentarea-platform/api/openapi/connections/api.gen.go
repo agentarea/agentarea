@@ -53,6 +53,42 @@ func (e CatalogKeyFieldResponseLocation) Valid() bool {
 	}
 }
 
+// Defines values for ConnectionCreateKind.
+const (
+	ConnectionCreateKindMcp     ConnectionCreateKind = "mcp"
+	ConnectionCreateKindOpenapi ConnectionCreateKind = "openapi"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionCreateKind enum.
+func (e ConnectionCreateKind) Valid() bool {
+	switch e {
+	case ConnectionCreateKindMcp:
+		return true
+	case ConnectionCreateKindOpenapi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionResponseKind.
+const (
+	ConnectionResponseKindMcp     ConnectionResponseKind = "mcp"
+	ConnectionResponseKindOpenapi ConnectionResponseKind = "openapi"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionResponseKind enum.
+func (e ConnectionResponseKind) Valid() bool {
+	switch e {
+	case ConnectionResponseKindMcp:
+		return true
+	case ConnectionResponseKindOpenapi:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MCPInstanceToolPolicyDefault.
 const (
 	MCPInstanceToolPolicyDefaultAllow    MCPInstanceToolPolicyDefault = "allow"
@@ -157,16 +193,16 @@ func (e OAuthConsentDecisionAction) Valid() bool {
 
 // Defines values for OAuthConsentResponseAccess.
 const (
-	Api OAuthConsentResponseAccess = "api"
-	Mcp OAuthConsentResponseAccess = "mcp"
+	OAuthConsentResponseAccessApi OAuthConsentResponseAccess = "api"
+	OAuthConsentResponseAccessMcp OAuthConsentResponseAccess = "mcp"
 )
 
 // Valid indicates whether the value is a known member of the OAuthConsentResponseAccess enum.
 func (e OAuthConsentResponseAccess) Valid() bool {
 	switch e {
-	case Api:
+	case OAuthConsentResponseAccessApi:
 		return true
-	case Mcp:
+	case OAuthConsentResponseAccessMcp:
 		return true
 	default:
 		return false
@@ -215,6 +251,24 @@ func (e OAuthPreflightResponseStatus) Valid() bool {
 	}
 }
 
+// Defines values for ListConnectionsV1ConnectionsGetParamsKind.
+const (
+	ListConnectionsV1ConnectionsGetParamsKindMcp     ListConnectionsV1ConnectionsGetParamsKind = "mcp"
+	ListConnectionsV1ConnectionsGetParamsKindOpenapi ListConnectionsV1ConnectionsGetParamsKind = "openapi"
+)
+
+// Valid indicates whether the value is a known member of the ListConnectionsV1ConnectionsGetParamsKind enum.
+func (e ListConnectionsV1ConnectionsGetParamsKind) Valid() bool {
+	switch e {
+	case ListConnectionsV1ConnectionsGetParamsKindMcp:
+		return true
+	case ListConnectionsV1ConnectionsGetParamsKindOpenapi:
+		return true
+	default:
+		return false
+	}
+}
+
 // CatalogConnectFormResponse How a catalog API is connected: by signing in, or by entering its keys.
 type CatalogConnectFormResponse struct {
 	Auth          CatalogConnectFormResponseAuth `json:"auth"`
@@ -253,9 +307,77 @@ type CatalogKeyValue struct {
 	Value string `json:"value"`
 }
 
+// ConnectionCreate defines model for ConnectionCreate.
+type ConnectionCreate struct {
+	Description *string              `json:"description"`
+	Kind        ConnectionCreateKind `json:"kind"`
+
+	// Mcp For kind mcp: MCPServerInstanceCreate's fields other than name and description.
+	Mcp  *map[string]interface{} `json:"mcp"`
+	Name string                  `json:"name"`
+
+	// Openapi For kind openapi: OpenAPIConnectionCreate's fields other than name and description.
+	Openapi *map[string]interface{} `json:"openapi"`
+}
+
+// ConnectionCreateKind defines model for ConnectionCreate.Kind.
+type ConnectionCreateKind string
+
+// ConnectionList One page of connections and how many the caller may read.
+type ConnectionList struct {
+	Items []ConnectionResponse `json:"items"`
+
+	// Total Every connection the caller may read, of the kind asked for.
+	Total int `json:"total"`
+}
+
+// ConnectionResponse A connection of either kind (ADR-0071): its own fields, the caller's rights on it, and its kind's fields in the object named by its kind; the other kind's object is null.
+type ConnectionResponse struct {
+	AuthConfigId *string `json:"auth_config_id"`
+
+	// CanEdit Whether the caller may change the connection; never for one the platform manages.
+	CanEdit bool `json:"can_edit"`
+
+	// CanManage Whether the caller may delete the connection; never for one the platform manages.
+	CanManage    bool                    `json:"can_manage"`
+	Cost         *map[string]interface{} `json:"cost"`
+	CreatedAt    string                  `json:"created_at"`
+	Description  *string                 `json:"description"`
+	Id           openapi_types.UUID      `json:"id"`
+	IsOwner      bool                    `json:"is_owner"`
+	Kind         ConnectionResponseKind  `json:"kind"`
+	LastDispatch *map[string]interface{} `json:"last_dispatch"`
+	ManagedBy    *string                 `json:"managed_by"`
+
+	// Mcp An MCP server's own fields, as MCPServerInstanceResponse has them; null for an API connection.
+	Mcp  *map[string]interface{} `json:"mcp"`
+	Name string                  `json:"name"`
+
+	// Openapi An API connection's own fields, as OpenAPIConnectionResponse has them; null for an MCP server.
+	Openapi   *map[string]interface{} `json:"openapi"`
+	Personal  bool                    `json:"personal"`
+	UpdatedAt string                  `json:"updated_at"`
+}
+
+// ConnectionResponseKind defines model for ConnectionResponse.Kind.
+type ConnectionResponseKind string
+
 // ConnectionSharingRequest defines model for ConnectionSharingRequest.
 type ConnectionSharingRequest struct {
 	Shared bool `json:"shared"`
+}
+
+// ConnectionUpdate defines model for ConnectionUpdate.
+type ConnectionUpdate struct {
+	Cost        *map[string]interface{} `json:"cost"`
+	Description *string                 `json:"description"`
+
+	// Mcp For an MCP server: MCPServerInstanceUpdate's other fields.
+	Mcp  *map[string]interface{} `json:"mcp"`
+	Name *string                 `json:"name,omitempty"`
+
+	// Openapi For an API connection: OpenAPIConnectionUpdate's other fields.
+	Openapi *map[string]interface{} `json:"openapi"`
 }
 
 // HTTPValidationError defines model for HTTPValidationError.
@@ -920,6 +1042,17 @@ type OauthConsentV1OauthConsentGetParams struct {
 	Challenge string `form:"challenge" json:"challenge"`
 }
 
+// ListConnectionsV1ConnectionsGetParams defines parameters for ListConnectionsV1ConnectionsGet.
+type ListConnectionsV1ConnectionsGetParams struct {
+	// Kind Only connections of this kind; both when omitted.
+	Kind   *ListConnectionsV1ConnectionsGetParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Limit  *int                                       `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int                                       `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListConnectionsV1ConnectionsGetParamsKind defines parameters for ListConnectionsV1ConnectionsGet.
+type ListConnectionsV1ConnectionsGetParamsKind string
+
 // CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostJSONBody defines parameters for CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPost.
 type CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostJSONBody map[string]interface{}
 
@@ -975,6 +1108,12 @@ type OauthConsentDecideV1OauthConsentPostJSONRequestBody = OAuthConsentDecision
 
 // OauthFinishV1OauthFinishPostJSONRequestBody defines body for OauthFinishV1OauthFinishPost for application/json ContentType.
 type OauthFinishV1OauthFinishPostJSONRequestBody = OAuthFinishRequest
+
+// CreateConnectionV1ConnectionsPostJSONRequestBody defines body for CreateConnectionV1ConnectionsPost for application/json ContentType.
+type CreateConnectionV1ConnectionsPostJSONRequestBody = ConnectionCreate
+
+// UpdateConnectionV1ConnectionsConnectionIdPatchJSONRequestBody defines body for UpdateConnectionV1ConnectionsConnectionIdPatch for application/json ContentType.
+type UpdateConnectionV1ConnectionsConnectionIdPatchJSONRequestBody = ConnectionUpdate
 
 // CreateMcpAuthConfigV1McpAuthConfigsPostJSONRequestBody defines body for CreateMcpAuthConfigV1McpAuthConfigsPost for application/json ContentType.
 type CreateMcpAuthConfigV1McpAuthConfigsPostJSONRequestBody = MCPAuthConfigCreateRequest
@@ -1210,6 +1349,21 @@ type ServerInterface interface {
 	// OauthFinishV1OauthFinishPost Oauth Finish
 	// (POST /v1/oauth/finish)
 	OauthFinishV1OauthFinishPost(w http.ResponseWriter, r *http.Request)
+	// ListConnectionsV1ConnectionsGet List Connections
+	// (GET /v1/workspaces/{workspace}/connections/)
+	ListConnectionsV1ConnectionsGet(w http.ResponseWriter, r *http.Request, workspace string, params ListConnectionsV1ConnectionsGetParams)
+	// CreateConnectionV1ConnectionsPost Create Connection
+	// (POST /v1/workspaces/{workspace}/connections/)
+	CreateConnectionV1ConnectionsPost(w http.ResponseWriter, r *http.Request, workspace string)
+	// DeleteConnectionV1ConnectionsConnectionIdDelete Delete Connection
+	// (DELETE /v1/workspaces/{workspace}/connections/{connection_id})
+	DeleteConnectionV1ConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	// GetConnectionV1ConnectionsConnectionIdGet Get Connection
+	// (GET /v1/workspaces/{workspace}/connections/{connection_id})
+	GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	// UpdateConnectionV1ConnectionsConnectionIdPatch Update Connection
+	// (PATCH /v1/workspaces/{workspace}/connections/{connection_id})
+	UpdateConnectionV1ConnectionsConnectionIdPatch(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
 	// ListMcpAuthConfigsV1McpAuthConfigsGet List Mcp Auth Configs
 	// (GET /v1/workspaces/{workspace}/mcp-auth-configs/)
 	ListMcpAuthConfigsV1McpAuthConfigsGet(w http.ResponseWriter, r *http.Request, workspace string)
@@ -1459,6 +1613,36 @@ func (_ Unimplemented) OauthConsentDecideV1OauthConsentPost(w http.ResponseWrite
 // OauthFinishV1OauthFinishPost Oauth Finish
 // (POST /v1/oauth/finish)
 func (_ Unimplemented) OauthFinishV1OauthFinishPost(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListConnectionsV1ConnectionsGet List Connections
+// (GET /v1/workspaces/{workspace}/connections/)
+func (_ Unimplemented) ListConnectionsV1ConnectionsGet(w http.ResponseWriter, r *http.Request, workspace string, params ListConnectionsV1ConnectionsGetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateConnectionV1ConnectionsPost Create Connection
+// (POST /v1/workspaces/{workspace}/connections/)
+func (_ Unimplemented) CreateConnectionV1ConnectionsPost(w http.ResponseWriter, r *http.Request, workspace string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteConnectionV1ConnectionsConnectionIdDelete Delete Connection
+// (DELETE /v1/workspaces/{workspace}/connections/{connection_id})
+func (_ Unimplemented) DeleteConnectionV1ConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConnectionV1ConnectionsConnectionIdGet Get Connection
+// (GET /v1/workspaces/{workspace}/connections/{connection_id})
+func (_ Unimplemented) GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateConnectionV1ConnectionsConnectionIdPatch Update Connection
+// (PATCH /v1/workspaces/{workspace}/connections/{connection_id})
+func (_ Unimplemented) UpdateConnectionV1ConnectionsConnectionIdPatch(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2175,6 +2359,205 @@ func (siw *ServerInterfaceWrapper) OauthFinishV1OauthFinishPost(w http.ResponseW
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.OauthFinishV1OauthFinishPost(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConnectionsV1ConnectionsGet operation middleware
+func (siw *ServerInterfaceWrapper) ListConnectionsV1ConnectionsGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListConnectionsV1ConnectionsGetParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConnectionsV1ConnectionsGet(w, r, workspace, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateConnectionV1ConnectionsPost operation middleware
+func (siw *ServerInterfaceWrapper) CreateConnectionV1ConnectionsPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateConnectionV1ConnectionsPost(w, r, workspace)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteConnectionV1ConnectionsConnectionIdDelete operation middleware
+func (siw *ServerInterfaceWrapper) DeleteConnectionV1ConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteConnectionV1ConnectionsConnectionIdDelete(w, r, workspace, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConnectionV1ConnectionsConnectionIdGet operation middleware
+func (siw *ServerInterfaceWrapper) GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConnectionV1ConnectionsConnectionIdGet(w, r, workspace, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateConnectionV1ConnectionsConnectionIdPatch operation middleware
+func (siw *ServerInterfaceWrapper) UpdateConnectionV1ConnectionsConnectionIdPatch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateConnectionV1ConnectionsConnectionIdPatch(w, r, workspace, connectionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3968,6 +4351,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/oauth/finish", wrapper.OauthFinishV1OauthFinishPost)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/connections/", wrapper.ListConnectionsV1ConnectionsGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/connections/", wrapper.CreateConnectionV1ConnectionsPost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}", wrapper.DeleteConnectionV1ConnectionsConnectionIdDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}", wrapper.GetConnectionV1ConnectionsConnectionIdGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}", wrapper.UpdateConnectionV1ConnectionsConnectionIdPatch)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/mcp-auth-configs/", wrapper.ListMcpAuthConfigsV1McpAuthConfigsGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -4671,6 +5069,192 @@ func (response OauthFinishV1OauthFinishPost200JSONResponse) VisitOauthFinishV1Oa
 type OauthFinishV1OauthFinishPost422JSONResponse HTTPValidationError
 
 func (response OauthFinishV1OauthFinishPost422JSONResponse) VisitOauthFinishV1OauthFinishPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConnectionsV1ConnectionsGetRequestObject struct {
+	Workspace string `json:"workspace"`
+	Params    ListConnectionsV1ConnectionsGetParams
+}
+
+type ListConnectionsV1ConnectionsGetResponseObject interface {
+	VisitListConnectionsV1ConnectionsGetResponse(w http.ResponseWriter) error
+}
+
+type ListConnectionsV1ConnectionsGet200JSONResponse ConnectionList
+
+func (response ListConnectionsV1ConnectionsGet200JSONResponse) VisitListConnectionsV1ConnectionsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConnectionsV1ConnectionsGet422JSONResponse HTTPValidationError
+
+func (response ListConnectionsV1ConnectionsGet422JSONResponse) VisitListConnectionsV1ConnectionsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateConnectionV1ConnectionsPostRequestObject struct {
+	Workspace string `json:"workspace"`
+	Body      *CreateConnectionV1ConnectionsPostJSONRequestBody
+}
+
+type CreateConnectionV1ConnectionsPostResponseObject interface {
+	VisitCreateConnectionV1ConnectionsPostResponse(w http.ResponseWriter) error
+}
+
+type CreateConnectionV1ConnectionsPost201JSONResponse ConnectionResponse
+
+func (response CreateConnectionV1ConnectionsPost201JSONResponse) VisitCreateConnectionV1ConnectionsPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateConnectionV1ConnectionsPost422JSONResponse HTTPValidationError
+
+func (response CreateConnectionV1ConnectionsPost422JSONResponse) VisitCreateConnectionV1ConnectionsPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteConnectionV1ConnectionsConnectionIdDeleteRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+}
+
+type DeleteConnectionV1ConnectionsConnectionIdDeleteResponseObject interface {
+	VisitDeleteConnectionV1ConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error
+}
+
+type DeleteConnectionV1ConnectionsConnectionIdDelete200JSONResponse map[string]interface{}
+
+func (response DeleteConnectionV1ConnectionsConnectionIdDelete200JSONResponse) VisitDeleteConnectionV1ConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteConnectionV1ConnectionsConnectionIdDelete422JSONResponse HTTPValidationError
+
+func (response DeleteConnectionV1ConnectionsConnectionIdDelete422JSONResponse) VisitDeleteConnectionV1ConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnectionV1ConnectionsConnectionIdGetRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+}
+
+type GetConnectionV1ConnectionsConnectionIdGetResponseObject interface {
+	VisitGetConnectionV1ConnectionsConnectionIdGetResponse(w http.ResponseWriter) error
+}
+
+type GetConnectionV1ConnectionsConnectionIdGet200JSONResponse ConnectionResponse
+
+func (response GetConnectionV1ConnectionsConnectionIdGet200JSONResponse) VisitGetConnectionV1ConnectionsConnectionIdGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnectionV1ConnectionsConnectionIdGet422JSONResponse HTTPValidationError
+
+func (response GetConnectionV1ConnectionsConnectionIdGet422JSONResponse) VisitGetConnectionV1ConnectionsConnectionIdGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateConnectionV1ConnectionsConnectionIdPatchRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+	Body         *UpdateConnectionV1ConnectionsConnectionIdPatchJSONRequestBody
+}
+
+type UpdateConnectionV1ConnectionsConnectionIdPatchResponseObject interface {
+	VisitUpdateConnectionV1ConnectionsConnectionIdPatchResponse(w http.ResponseWriter) error
+}
+
+type UpdateConnectionV1ConnectionsConnectionIdPatch200JSONResponse ConnectionResponse
+
+func (response UpdateConnectionV1ConnectionsConnectionIdPatch200JSONResponse) VisitUpdateConnectionV1ConnectionsConnectionIdPatchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateConnectionV1ConnectionsConnectionIdPatch422JSONResponse HTTPValidationError
+
+func (response UpdateConnectionV1ConnectionsConnectionIdPatch422JSONResponse) VisitUpdateConnectionV1ConnectionsConnectionIdPatchResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -6434,6 +7018,21 @@ type StrictServerInterface interface {
 	// OauthFinishV1OauthFinishPost Oauth Finish
 	// (POST /v1/oauth/finish)
 	OauthFinishV1OauthFinishPost(ctx context.Context, request OauthFinishV1OauthFinishPostRequestObject) (OauthFinishV1OauthFinishPostResponseObject, error)
+	// ListConnectionsV1ConnectionsGet List Connections
+	// (GET /v1/workspaces/{workspace}/connections/)
+	ListConnectionsV1ConnectionsGet(ctx context.Context, request ListConnectionsV1ConnectionsGetRequestObject) (ListConnectionsV1ConnectionsGetResponseObject, error)
+	// CreateConnectionV1ConnectionsPost Create Connection
+	// (POST /v1/workspaces/{workspace}/connections/)
+	CreateConnectionV1ConnectionsPost(ctx context.Context, request CreateConnectionV1ConnectionsPostRequestObject) (CreateConnectionV1ConnectionsPostResponseObject, error)
+	// DeleteConnectionV1ConnectionsConnectionIdDelete Delete Connection
+	// (DELETE /v1/workspaces/{workspace}/connections/{connection_id})
+	DeleteConnectionV1ConnectionsConnectionIdDelete(ctx context.Context, request DeleteConnectionV1ConnectionsConnectionIdDeleteRequestObject) (DeleteConnectionV1ConnectionsConnectionIdDeleteResponseObject, error)
+	// GetConnectionV1ConnectionsConnectionIdGet Get Connection
+	// (GET /v1/workspaces/{workspace}/connections/{connection_id})
+	GetConnectionV1ConnectionsConnectionIdGet(ctx context.Context, request GetConnectionV1ConnectionsConnectionIdGetRequestObject) (GetConnectionV1ConnectionsConnectionIdGetResponseObject, error)
+	// UpdateConnectionV1ConnectionsConnectionIdPatch Update Connection
+	// (PATCH /v1/workspaces/{workspace}/connections/{connection_id})
+	UpdateConnectionV1ConnectionsConnectionIdPatch(ctx context.Context, request UpdateConnectionV1ConnectionsConnectionIdPatchRequestObject) (UpdateConnectionV1ConnectionsConnectionIdPatchResponseObject, error)
 	// ListMcpAuthConfigsV1McpAuthConfigsGet List Mcp Auth Configs
 	// (GET /v1/workspaces/{workspace}/mcp-auth-configs/)
 	ListMcpAuthConfigsV1McpAuthConfigsGet(ctx context.Context, request ListMcpAuthConfigsV1McpAuthConfigsGetRequestObject) (ListMcpAuthConfigsV1McpAuthConfigsGetResponseObject, error)
@@ -7074,6 +7673,154 @@ func (sh *strictHandler) OauthFinishV1OauthFinishPost(w http.ResponseWriter, r *
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(OauthFinishV1OauthFinishPostResponseObject); ok {
 		if err := validResponse.VisitOauthFinishV1OauthFinishPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConnectionsV1ConnectionsGet operation middleware
+func (sh *strictHandler) ListConnectionsV1ConnectionsGet(w http.ResponseWriter, r *http.Request, workspace string, params ListConnectionsV1ConnectionsGetParams) {
+	var request ListConnectionsV1ConnectionsGetRequestObject
+
+	request.Workspace = workspace
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListConnectionsV1ConnectionsGet(ctx, request.(ListConnectionsV1ConnectionsGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConnectionsV1ConnectionsGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConnectionsV1ConnectionsGetResponseObject); ok {
+		if err := validResponse.VisitListConnectionsV1ConnectionsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateConnectionV1ConnectionsPost operation middleware
+func (sh *strictHandler) CreateConnectionV1ConnectionsPost(w http.ResponseWriter, r *http.Request, workspace string) {
+	var request CreateConnectionV1ConnectionsPostRequestObject
+
+	request.Workspace = workspace
+
+	var body CreateConnectionV1ConnectionsPostJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateConnectionV1ConnectionsPost(ctx, request.(CreateConnectionV1ConnectionsPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateConnectionV1ConnectionsPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateConnectionV1ConnectionsPostResponseObject); ok {
+		if err := validResponse.VisitCreateConnectionV1ConnectionsPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteConnectionV1ConnectionsConnectionIdDelete operation middleware
+func (sh *strictHandler) DeleteConnectionV1ConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	var request DeleteConnectionV1ConnectionsConnectionIdDeleteRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteConnectionV1ConnectionsConnectionIdDelete(ctx, request.(DeleteConnectionV1ConnectionsConnectionIdDeleteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteConnectionV1ConnectionsConnectionIdDelete")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteConnectionV1ConnectionsConnectionIdDeleteResponseObject); ok {
+		if err := validResponse.VisitDeleteConnectionV1ConnectionsConnectionIdDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetConnectionV1ConnectionsConnectionIdGet operation middleware
+func (sh *strictHandler) GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	var request GetConnectionV1ConnectionsConnectionIdGetRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetConnectionV1ConnectionsConnectionIdGet(ctx, request.(GetConnectionV1ConnectionsConnectionIdGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetConnectionV1ConnectionsConnectionIdGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetConnectionV1ConnectionsConnectionIdGetResponseObject); ok {
+		if err := validResponse.VisitGetConnectionV1ConnectionsConnectionIdGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateConnectionV1ConnectionsConnectionIdPatch operation middleware
+func (sh *strictHandler) UpdateConnectionV1ConnectionsConnectionIdPatch(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	var request UpdateConnectionV1ConnectionsConnectionIdPatchRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+
+	var body UpdateConnectionV1ConnectionsConnectionIdPatchJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateConnectionV1ConnectionsConnectionIdPatch(ctx, request.(UpdateConnectionV1ConnectionsConnectionIdPatchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateConnectionV1ConnectionsConnectionIdPatch")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateConnectionV1ConnectionsConnectionIdPatchResponseObject); ok {
+		if err := validResponse.VisitUpdateConnectionV1ConnectionsConnectionIdPatchResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

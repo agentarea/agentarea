@@ -191,6 +191,8 @@ func linkKind(kind string) (domain.LinkKind, error) {
 		return domain.LinkAgent, nil
 	case api.LinkMCPInstance:
 		return domain.LinkMCPInstance, nil
+	case api.LinkConnection:
+		return domain.LinkConnection, nil
 	}
 	return 0, errors.New("unknown project link kind " + kind)
 }

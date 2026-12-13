@@ -79,15 +79,12 @@ func apiTool(t domain.Tool) api.Tool {
 	}
 	out.Settings.DescriptionOverride, out.Settings.AgentID = str(s.DescriptionOverride), str(s.AgentID)
 	out.Settings.A2AURL, out.Settings.AuthSecretName = str(s.A2AURL), str(s.AuthSecretName)
-	out.Settings.OpenAPIConnectionID, out.Settings.LoadMode = str(s.OpenAPIConnectionID), str(s.LoadMode)
-	switch {
-	case s.MCPAllowed != nil:
+	out.Settings.LoadMode = str(s.LoadMode)
+	if s.Allowed != nil {
 		out.Settings.AllowedTools = []string{}
-		for _, p := range *s.MCPAllowed {
+		for _, p := range *s.Allowed {
 			out.Settings.AllowedTools = append(out.Settings.AllowedTools, p.ToolName)
 		}
-	case s.OpenAPIAllowed != nil:
-		out.Settings.AllowedTools = append([]string{}, *s.OpenAPIAllowed...)
 	}
 	return out
 }

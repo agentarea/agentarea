@@ -1555,6 +1555,37 @@
     "toolset": "projects"
    },
    {
+    "name": "projects_add_connection",
+    "description": "Attach a connection of either kind (an MCP server or an API connection) to a project.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "project_id": {
+       "description": "Project id (UUID), from `projects_list` or `projects_create`.",
+       "title": "Project Id",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list`.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "project_id",
+      "connection_id"
+     ],
+     "title": "add_connectionArguments",
+     "type": "object"
+    },
+    "toolset": "projects"
+   },
+   {
     "name": "projects_add_skill",
     "description": "Attach a skill to a project.",
     "inputSchema": {
@@ -1793,6 +1824,37 @@
     "toolset": "projects"
    },
    {
+    "name": "projects_remove_connection",
+    "description": "Detach a connection of either kind from a project.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "project_id": {
+       "description": "Project id (UUID), from `projects_list` or `projects_create`.",
+       "title": "Project Id",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID) in the project.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "project_id",
+      "connection_id"
+     ],
+     "title": "remove_connectionArguments",
+     "type": "object"
+    },
+    "toolset": "projects"
+   },
+   {
     "name": "projects_remove_skill",
     "description": "Detach a skill from a project.",
     "inputSchema": {
@@ -1949,6 +2011,59 @@
       "mcp_instance_id"
      ],
      "title": "add_mcp_instanceArguments",
+     "type": "object"
+    },
+    "toolset": "clients"
+   },
+   {
+    "name": "clients_add_connection",
+    "description": "Attach a connection of either kind to a client, optionally namespacing and narrowing it. Re-attaching replaces both settings.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "client_id": {
+       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
+       "title": "Client Id",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list`.",
+       "title": "Connection Id",
+       "type": "string"
+      },
+      "namespace_prefix": {
+       "default": "",
+       "description": "Prefix put before the connection's tool names on the client's endpoint; empty for none.",
+       "title": "Namespace Prefix",
+       "type": "string"
+      },
+      "allowed_tools": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Names of the connection's tools the client serves; omit to serve all of them.",
+       "title": "Allowed Tools"
+      }
+     },
+     "required": [
+      "workspace",
+      "client_id",
+      "connection_id"
+     ],
+     "title": "add_connectionArguments",
      "type": "object"
     },
     "toolset": "clients"
@@ -2236,6 +2351,37 @@
       "mcp_instance_id"
      ],
      "title": "remove_mcp_instanceArguments",
+     "type": "object"
+    },
+    "toolset": "clients"
+   },
+   {
+    "name": "clients_remove_connection",
+    "description": "Detach a connection of either kind from a client.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "client_id": {
+       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
+       "title": "Client Id",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID) attached to the client.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "client_id",
+      "connection_id"
+     ],
+     "title": "remove_connectionArguments",
      "type": "object"
     },
     "toolset": "clients"
@@ -4639,6 +4785,227 @@
      "type": "object"
     },
     "toolset": "messages"
+   },
+   {
+    "name": "connections_create",
+    "description": "Create a connection. MCP servers and API connections are one kind of thing here (kind `mcp` or `openapi`). The kind's own fields go in `mcp_json` (as `mcp_servers_create` takes them: server_spec_id, json_spec, auth_config_id) or `openapi_json` (as `openapi_connections_create` takes them: base_url, spec_url, spec_content, custom_headers, ...).",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "kind": {
+       "description": "`mcp` for an MCP server, `openapi` for an API connection.",
+       "enum": [
+        "mcp",
+        "openapi"
+       ],
+       "title": "Kind",
+       "type": "string"
+      },
+      "name": {
+       "description": "Name of the connection.",
+       "title": "Name",
+       "type": "string"
+      },
+      "description": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "What the connection is for.",
+       "title": "Description"
+      },
+      "mcp_json": {
+       "default": "",
+       "description": "For kind mcp: the MCP server's own fields as a JSON object string.",
+       "title": "Mcp Json",
+       "type": "string"
+      },
+      "openapi_json": {
+       "default": "",
+       "description": "For kind openapi: the API connection's own fields as a JSON object string.",
+       "title": "Openapi Json",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "kind",
+      "name"
+     ],
+     "title": "createArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
+   },
+   {
+    "name": "connections_delete",
+    "description": "Delete a connection you may manage, of either kind, with its stored secrets.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list` or `connections_create`.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "connection_id"
+     ],
+     "title": "deleteArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
+   },
+   {
+    "name": "connections_get",
+    "description": "Get a connection of either kind: its own fields, your rights on it, and its kind's fields under `mcp` or `openapi`.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list` or `connections_create`.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "connection_id"
+     ],
+     "title": "getArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
+   },
+   {
+    "name": "connections_list",
+    "description": "List one page of the connections, MCP servers and API connections alike, that you may read, each with `can_edit` and `can_manage`, and how many there are (`total`).",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "kind": {
+       "default": "",
+       "description": "`mcp` or `openapi` to list one kind; empty for both.",
+       "enum": [
+        "",
+        "mcp",
+        "openapi"
+       ],
+       "title": "Kind",
+       "type": "string"
+      },
+      "limit": {
+       "default": 100,
+       "description": "Page size, at most 1000.",
+       "title": "Limit",
+       "type": "integer"
+      },
+      "offset": {
+       "default": 0,
+       "description": "Connections to skip, for paging.",
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "workspace"
+     ],
+     "title": "listArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
+   },
+   {
+    "name": "connections_update",
+    "description": "Change a connection you may edit. Only the fields given change; the kind's own fields go in `mcp_json` or `openapi_json`, whichever is its kind.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list` or `connections_create`.",
+       "title": "Connection Id",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "New name.",
+       "title": "Name"
+      },
+      "description": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "New description.",
+       "title": "Description"
+      },
+      "cost_json": {
+       "default": "",
+       "description": "The connection's own cost as a JSON object string. Empty keeps it.",
+       "title": "Cost Json",
+       "type": "string"
+      },
+      "mcp_json": {
+       "default": "",
+       "description": "For an MCP server: fields to change as a JSON object string.",
+       "title": "Mcp Json",
+       "type": "string"
+      },
+      "openapi_json": {
+       "default": "",
+       "description": "For an API connection: fields to change as a JSON object string.",
+       "title": "Openapi Json",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "connection_id"
+     ],
+     "title": "updateArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
    },
    {
     "name": "openapi_connections_create",
@@ -7447,6 +7814,31 @@
     "toolset": "projects"
    },
    {
+    "name": "projects_add_connection",
+    "description": "Attach a connection of either kind (an MCP server or an API connection) to a project.",
+    "inputSchema": {
+     "properties": {
+      "project_id": {
+       "description": "Project id (UUID), from `projects_list` or `projects_create`.",
+       "title": "Project Id",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list`.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "project_id",
+      "connection_id"
+     ],
+     "title": "add_connectionArguments",
+     "type": "object"
+    },
+    "toolset": "projects"
+   },
+   {
     "name": "projects_add_skill",
     "description": "Attach a skill to a project.",
     "inputSchema": {
@@ -7641,6 +8033,31 @@
     "toolset": "projects"
    },
    {
+    "name": "projects_remove_connection",
+    "description": "Detach a connection of either kind from a project.",
+    "inputSchema": {
+     "properties": {
+      "project_id": {
+       "description": "Project id (UUID), from `projects_list` or `projects_create`.",
+       "title": "Project Id",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID) in the project.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "project_id",
+      "connection_id"
+     ],
+     "title": "remove_connectionArguments",
+     "type": "object"
+    },
+    "toolset": "projects"
+   },
+   {
     "name": "projects_remove_skill",
     "description": "Detach a skill from a project.",
     "inputSchema": {
@@ -7779,6 +8196,53 @@
       "mcp_instance_id"
      ],
      "title": "add_mcp_instanceArguments",
+     "type": "object"
+    },
+    "toolset": "clients"
+   },
+   {
+    "name": "clients_add_connection",
+    "description": "Attach a connection of either kind to a client, optionally namespacing and narrowing it. Re-attaching replaces both settings.",
+    "inputSchema": {
+     "properties": {
+      "client_id": {
+       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
+       "title": "Client Id",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list`.",
+       "title": "Connection Id",
+       "type": "string"
+      },
+      "namespace_prefix": {
+       "default": "",
+       "description": "Prefix put before the connection's tool names on the client's endpoint; empty for none.",
+       "title": "Namespace Prefix",
+       "type": "string"
+      },
+      "allowed_tools": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Names of the connection's tools the client serves; omit to serve all of them.",
+       "title": "Allowed Tools"
+      }
+     },
+     "required": [
+      "client_id",
+      "connection_id"
+     ],
+     "title": "add_connectionArguments",
      "type": "object"
     },
     "toolset": "clients"
@@ -8016,6 +8480,31 @@
       "mcp_instance_id"
      ],
      "title": "remove_mcp_instanceArguments",
+     "type": "object"
+    },
+    "toolset": "clients"
+   },
+   {
+    "name": "clients_remove_connection",
+    "description": "Detach a connection of either kind from a client.",
+    "inputSchema": {
+     "properties": {
+      "client_id": {
+       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
+       "title": "Client Id",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID) attached to the client.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "client_id",
+      "connection_id"
+     ],
+     "title": "remove_connectionArguments",
      "type": "object"
     },
     "toolset": "clients"
@@ -10081,6 +10570,196 @@
      "type": "object"
     },
     "toolset": "messages"
+   },
+   {
+    "name": "connections_create",
+    "description": "Create a connection. MCP servers and API connections are one kind of thing here (kind `mcp` or `openapi`). The kind's own fields go in `mcp_json` (as `mcp_servers_create` takes them: server_spec_id, json_spec, auth_config_id) or `openapi_json` (as `openapi_connections_create` takes them: base_url, spec_url, spec_content, custom_headers, ...).",
+    "inputSchema": {
+     "properties": {
+      "kind": {
+       "description": "`mcp` for an MCP server, `openapi` for an API connection.",
+       "enum": [
+        "mcp",
+        "openapi"
+       ],
+       "title": "Kind",
+       "type": "string"
+      },
+      "name": {
+       "description": "Name of the connection.",
+       "title": "Name",
+       "type": "string"
+      },
+      "description": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "What the connection is for.",
+       "title": "Description"
+      },
+      "mcp_json": {
+       "default": "",
+       "description": "For kind mcp: the MCP server's own fields as a JSON object string.",
+       "title": "Mcp Json",
+       "type": "string"
+      },
+      "openapi_json": {
+       "default": "",
+       "description": "For kind openapi: the API connection's own fields as a JSON object string.",
+       "title": "Openapi Json",
+       "type": "string"
+      }
+     },
+     "required": [
+      "kind",
+      "name"
+     ],
+     "title": "createArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
+   },
+   {
+    "name": "connections_delete",
+    "description": "Delete a connection you may manage, of either kind, with its stored secrets.",
+    "inputSchema": {
+     "properties": {
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list` or `connections_create`.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "connection_id"
+     ],
+     "title": "deleteArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
+   },
+   {
+    "name": "connections_get",
+    "description": "Get a connection of either kind: its own fields, your rights on it, and its kind's fields under `mcp` or `openapi`.",
+    "inputSchema": {
+     "properties": {
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list` or `connections_create`.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "connection_id"
+     ],
+     "title": "getArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
+   },
+   {
+    "name": "connections_list",
+    "description": "List one page of the connections, MCP servers and API connections alike, that you may read, each with `can_edit` and `can_manage`, and how many there are (`total`).",
+    "inputSchema": {
+     "properties": {
+      "kind": {
+       "default": "",
+       "description": "`mcp` or `openapi` to list one kind; empty for both.",
+       "enum": [
+        "",
+        "mcp",
+        "openapi"
+       ],
+       "title": "Kind",
+       "type": "string"
+      },
+      "limit": {
+       "default": 100,
+       "description": "Page size, at most 1000.",
+       "title": "Limit",
+       "type": "integer"
+      },
+      "offset": {
+       "default": 0,
+       "description": "Connections to skip, for paging.",
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     "required": [],
+     "title": "listArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
+   },
+   {
+    "name": "connections_update",
+    "description": "Change a connection you may edit. Only the fields given change; the kind's own fields go in `mcp_json` or `openapi_json`, whichever is its kind.",
+    "inputSchema": {
+     "properties": {
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list` or `connections_create`.",
+       "title": "Connection Id",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "New name.",
+       "title": "Name"
+      },
+      "description": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "New description.",
+       "title": "Description"
+      },
+      "cost_json": {
+       "default": "",
+       "description": "The connection's own cost as a JSON object string. Empty keeps it.",
+       "title": "Cost Json",
+       "type": "string"
+      },
+      "mcp_json": {
+       "default": "",
+       "description": "For an MCP server: fields to change as a JSON object string.",
+       "title": "Mcp Json",
+       "type": "string"
+      },
+      "openapi_json": {
+       "default": "",
+       "description": "For an API connection: fields to change as a JSON object string.",
+       "title": "Openapi Json",
+       "type": "string"
+      }
+     },
+     "required": [
+      "connection_id"
+     ],
+     "title": "updateArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
    },
    {
     "name": "openapi_connections_create",

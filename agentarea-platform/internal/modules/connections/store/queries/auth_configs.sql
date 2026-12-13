@@ -1,33 +1,33 @@
 -- name: ListAuthConfigs :many
 SELECT id, workspace_id, created_by, auth_type, config, secret_key, name, description,
-       created_at, updated_at, openapi_connection_id, mcp_instance_id
+       created_at, updated_at, connection_id
 FROM mcp_auth_configs
 WHERE workspace_id = @workspace_id
 ORDER BY created_at, id;
 
 -- name: GetAuthConfig :one
 SELECT id, workspace_id, created_by, auth_type, config, secret_key, name, description,
-       created_at, updated_at, openapi_connection_id, mcp_instance_id
+       created_at, updated_at, connection_id
 FROM mcp_auth_configs
 WHERE id = @id AND workspace_id = @workspace_id;
 
 -- name: ListAuthConfigsOwnedByConnection :many
 SELECT id, workspace_id, created_by, auth_type, config, secret_key, name, description,
-       created_at, updated_at, openapi_connection_id, mcp_instance_id
+       created_at, updated_at, connection_id
 FROM mcp_auth_configs
-WHERE workspace_id = @workspace_id AND openapi_connection_id = @owner_id
+WHERE workspace_id = @workspace_id AND connection_id = @owner_id
 ORDER BY created_at, id;
 
 -- name: InsertAuthConfig :one
 INSERT INTO mcp_auth_configs (
     id, workspace_id, created_by, auth_type, config, name, description,
-    created_at, updated_at, openapi_connection_id, mcp_instance_id
+    created_at, updated_at, connection_id
 ) VALUES (
     @id, @workspace_id, @created_by, @auth_type, @config, @name, @description,
-    @now, @now, sqlc.narg('openapi_connection_id'), sqlc.narg('mcp_instance_id')
+    @now, @now, sqlc.narg('connection_id')
 )
 RETURNING id, workspace_id, created_by, auth_type, config, secret_key, name, description,
-          created_at, updated_at, openapi_connection_id, mcp_instance_id;
+          created_at, updated_at, connection_id;
 
 -- name: UpdateAuthConfigFields :execrows
 UPDATE mcp_auth_configs
@@ -46,11 +46,11 @@ WHERE id = @id AND workspace_id = @workspace_id;
 DELETE FROM mcp_auth_configs WHERE id = @id AND workspace_id = @workspace_id;
 
 -- name: LinkedMCPInstanceIDs :many
-SELECT id FROM mcp_server_instances
-WHERE auth_config_id = @auth_config_id AND workspace_id = @workspace_id
+SELECT id FROM connections
+WHERE auth_config_id = @auth_config_id AND workspace_id = @workspace_id AND kind = 'mcp'
 ORDER BY id;
 
 -- name: LinkedOpenAPIConnectionIDs :many
-SELECT id FROM openapi_connections
-WHERE auth_config_id = @auth_config_id AND workspace_id = @workspace_id
+SELECT id FROM connections
+WHERE auth_config_id = @auth_config_id AND workspace_id = @workspace_id AND kind = 'openapi'
 ORDER BY id;

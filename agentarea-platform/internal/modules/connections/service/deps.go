@@ -85,6 +85,8 @@ type InstanceStore interface {
 	InterruptStale(ctx context.Context, q db.Querier, v domain.Verification, before time.Time) (int64, error)
 	NeverAttempted(ctx context.Context, q db.Querier, limit int32) ([]store.Pending, error)
 	ConnectionOwners(ctx context.Context, q db.Querier, id uuid.UUID) ([]store.Owner, error)
+	// Kinds maps each id of ids the session sees, of either kind, to its kind.
+	Kinds(ctx context.Context, s db.Session, ids []uuid.UUID) (map[uuid.UUID]string, error)
 	StampLastDispatch(ctx context.Context, q db.Querier, id uuid.UUID, stamp map[string]any) error
 	PackageImportCandidates(ctx context.Context, q db.Querier, before time.Time, limit int32) ([]store.ImportRow, error)
 	LockForImport(ctx context.Context, q db.Querier, id uuid.UUID) (store.ImportRow, bool, error)
@@ -200,8 +202,8 @@ type KV interface {
 // config minted for one connection (ownerKind mcp_instance or
 // openapi_connection), and an API connection's credential attached (status active).
 type OAuthStore interface {
-	InsertOwnedAuth(ctx context.Context, s db.Session, id uuid.UUID, createdBy string, n domain.AuthConfigNew, ownerKind string, owner uuid.UUID, now time.Time) (domain.AuthConfig, error)
-	AttachConnectionAuth(ctx context.Context, s db.Session, connectionID, authConfigID uuid.UUID, now time.Time) (bool, error)
+	InsertOwnedAuth(ctx context.Context, s db.Session, id uuid.UUID, createdBy string, n domain.AuthConfigNew, owner uuid.UUID, now time.Time) (domain.AuthConfig, error)
+	AttachConnectionAuth(ctx context.Context, s db.Session, connectionID, authConfigID uuid.UUID, now time.Time) (string, error)
 }
 
 // CatalogAPIItem is a one-click API catalog item (CatalogApiItem).

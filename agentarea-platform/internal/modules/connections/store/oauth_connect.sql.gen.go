@@ -12,10 +12,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const attachConnectionAuth = `-- name: AttachConnectionAuth :execrows
-UPDATE openapi_connections
-SET auth_config_id = $1, status = 'active', updated_at = $2
-WHERE id = $3 AND workspace_id = $4
+const attachConnectionAuth = `-- name: AttachConnectionAuth :one
+WITH c AS (
+    UPDATE connections SET auth_config_id = $1, updated_at = $2
+    WHERE connections.id = $3 AND connections.workspace_id = $4
+    RETURNING connections.id, connections.kind
+), o AS (
+    UPDATE openapi_connections o SET status = 'active' FROM c WHERE o.id = c.id AND c.kind = 'openapi'
+    RETURNING o.id
+)
+SELECT c.kind FROM c
 `
 
 type AttachConnectionAuthParams struct {
@@ -25,15 +31,16 @@ type AttachConnectionAuthParams struct {
 	WorkspaceID  string
 }
 
-func (q *Queries) AttachConnectionAuth(ctx context.Context, arg AttachConnectionAuthParams) (int64, error) {
-	result, err := q.db.Exec(ctx, attachConnectionAuth,
+// A connection of either kind signs in with the auth config; an API
+// connection is active from then on. The connection's kind is returned.
+func (q *Queries) AttachConnectionAuth(ctx context.Context, arg AttachConnectionAuthParams) (string, error) {
+	row := q.db.QueryRow(ctx, attachConnectionAuth,
 		arg.AuthConfigID,
 		arg.Now,
 		arg.ID,
 		arg.WorkspaceID,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var kind string
+	err := row.Scan(&kind)
+	return kind, err
 }

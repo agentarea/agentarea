@@ -29,6 +29,7 @@ type input struct {
 	limit, offset int32
 	status        *string
 	pattern       *string
+	kind          string
 	instance      instanceInput
 	spec          specInput
 }
@@ -246,6 +247,12 @@ func listQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values {
 		pattern := "%" + v + "%"
 		in.pattern = &pattern
 	}
+	return pageQuery(q, in, errs)
+}
+
+// pageQuery is a list's limit and offset, bounded as list_connections' are.
+func pageQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values {
+	in.limit, in.offset = defaultListLimit, 0
 	if v, ok := last(q, "limit"); ok {
 		n, fe := httpx.ValidateInt(v, httpx.IntBounds{Ge: 1, HasGe: true, Le: maxListLimit, HasLe: true}, "query", "limit")
 		if fe != nil {

@@ -227,16 +227,16 @@ of the second one's id. Your server receives the raw `<tool>` name in
 `tools/call`, never the qualified one, so renaming affects only what the model,
 the event stream and policy rules written against `tool:mcp__…` see. Such a rule
 can deny the tool or require approval for it, but an `allow` must name the tool
-as `tool:mcp:<instance id>:<tool>`: see
+as `tool:conn:<instance id>:<tool>`: see
 [Policy syntax](/reference/policy-syntax#target-selectors).
 
 **Compatibility.** Names of instances whose name is ASCII did not change. An
 instance with a non-ASCII name was previously offered as `mcp__` followed by one
 `_` per non-ASCII character; it now gets the readable label above. Running tasks
-keep the names they started with. Rules written as `tool:mcp:<instance id>:<tool>`
+keep the names they started with. Rules written as `tool:conn:<instance id>:<tool>`
 (what approval toggles write) are unaffected; a hand-written rule that targeted
 the old underscore name must be rewritten to the new name or, better, to
-`tool:mcp:<instance id>:<tool>`. Client MCP endpoints apply the same label to a
+`tool:conn:<instance id>:<tool>`. Client MCP endpoints apply the same label to a
 non-ASCII instance name when the member has no `namespace_prefix`.
 
 ## Idempotency

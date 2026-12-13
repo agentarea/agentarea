@@ -142,7 +142,8 @@ func tools(o wirejson.Object, errs *[]httpx.FieldError) (out []domain.Tool, set 
 	}
 	out = []domain.Tool{}
 	for i, it := range arr {
-		if t, ok := service.ParseTool(it, []any{"body", "tools", i}, errs); ok {
+		if t, ok := service.ParseTool(service.FromWire(it), []any{"body", "tools", i}, errs); ok {
+			t.Kind = service.WireKind(it)
 			out = append(out, t)
 		}
 	}

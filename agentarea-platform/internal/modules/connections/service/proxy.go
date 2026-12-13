@@ -12,6 +12,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpserver"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/toolname"
@@ -21,7 +22,7 @@ import (
 func errProxyNotFound() error { return &domain.NotFound{Msg: "MCP instance not found"} }
 
 // LocateConnection is bind_mcp_instance_workspace: the workspace of the MCP
-// instance (first) or API connection the proxy URL names, which p must reach,
+// instance or API connection the proxy URL names, which p must reach,
 // by its root or by folders (ProxyAccess then decides per connection). A
 // malformed, unknown or foreign id is "MCP instance not found".
 func (s *Service) LocateConnection(ctx context.Context, p authn.Principal, raw string) (uuid.UUID, string, error) {
@@ -78,20 +79,24 @@ func (s *Service) ProxyAccess(ctx context.Context, c authn.Caller, id uuid.UUID)
 // names an API connection of c's workspace instead.
 func (s *Service) ProxyTarget(ctx context.Context, c authn.Caller, id uuid.UUID) (inst domain.Instance, isOpenAPI bool, err error) {
 	err = s.read(ctx, c, func(sess db.Session) error {
-		var ok bool
-		inst, ok, err = s.d.Instances.Get(ctx, sess, id)
-		if err != nil || ok {
-			return err
-		}
-		_, ok, err = s.d.Connections.Get(ctx, sess, id)
+		// The kind is the connection's (ADR-0071), not learnt by probing a kind's table.
+		kinds, err := s.d.Instances.Kinds(ctx, sess, []uuid.UUID{id})
 		if err != nil {
 			return err
 		}
-		if !ok {
-			return errProxyNotFound()
+		switch kinds[id] {
+		case api.KindMCP:
+			var ok bool
+			inst, ok, err = s.d.Instances.Get(ctx, sess, id)
+			if err == nil && !ok {
+				err = errProxyNotFound()
+			}
+			return err
+		case api.KindOpenAPI:
+			isOpenAPI = true
+			return nil
 		}
-		isOpenAPI = true
-		return nil
+		return errProxyNotFound()
 	})
 	return inst, isOpenAPI, err
 }
@@ -252,7 +257,7 @@ func (s *Service) JudgeProxyRequest(ctx context.Context, c authn.Caller, inst do
 	pdp := governanceapi.CompileToolRules(&policy)
 	for _, j := range judged {
 		tool := j.name
-		d := pdp.Decide(toolname.MCPToolTarget(instanceID, tool), governanceapi.ToolNames{
+		d := pdp.Decide(toolname.ToolTarget(instanceID, tool), governanceapi.ToolNames{
 			Restricting: []string{tool}, NameAllows: true, CallerReadOnly: readOnly, ToolReadOnly: j.readOnly,
 		})
 		if !d.Allowed() {

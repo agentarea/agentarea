@@ -44,11 +44,11 @@ func (k oauthKV) GetDel(_ context.Context, key string) (string, bool, error) {
 
 type oauthStore struct{}
 
-func (oauthStore) InsertOwnedAuth(context.Context, db.Session, uuid.UUID, string, domain.AuthConfigNew, string, uuid.UUID, time.Time) (domain.AuthConfig, error) {
+func (oauthStore) InsertOwnedAuth(context.Context, db.Session, uuid.UUID, string, domain.AuthConfigNew, uuid.UUID, time.Time) (domain.AuthConfig, error) {
 	return domain.AuthConfig{}, nil
 }
-func (oauthStore) AttachConnectionAuth(context.Context, db.Session, uuid.UUID, uuid.UUID, time.Time) (bool, error) {
-	return false, nil
+func (oauthStore) AttachConnectionAuth(context.Context, db.Session, uuid.UUID, uuid.UUID, time.Time) (string, error) {
+	return "", nil
 }
 
 type oauthGate struct{ authn.Gate }

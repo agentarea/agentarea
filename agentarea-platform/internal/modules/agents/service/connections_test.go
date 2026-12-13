@@ -12,9 +12,9 @@ func TestConnectionScansOverToolsJSON(t *testing.T) {
 	const id = "0b6f5c1e-5d1c-4a8e-9a55-1f0d3c2b7a10"
 	harness := "h"
 	all := []domain.Agent{
-		{ID: "a1", Name: "One", Slug: "one", Status: "active", Tools: []byte(`[{"type":"mcp","name":"` + id + `","settings":{"allowed_tools":[{"tool_name":"x"},"y",{"tool_name":""}]}},{"type":"mcp","name":"gh"}]`)},
-		{ID: "a2", Name: "Two", Slug: "two", Status: "archived", Tools: []byte(`[{"type":"mcp","name":"gh"}]`)},
-		{ID: "a3", Name: "Three", Slug: "three", Status: "active", HarnessClientID: &harness, Tools: []byte(`[{"type":"mcp","name":"gh"}]`)},
+		{ID: "a1", Name: "One", Slug: "one", Status: "active", Tools: []byte(`[{"type":"connection","name":"` + id + `","settings":{"allowed_tools":[{"tool_name":"x"},"y",{"tool_name":""}]}},{"type":"connection","name":"gh"}]`)},
+		{ID: "a2", Name: "Two", Slug: "two", Status: "archived", Tools: []byte(`[{"type":"connection","name":"gh"}]`)},
+		{ID: "a3", Name: "Three", Slug: "three", Status: "active", HarnessClientID: &harness, Tools: []byte(`[{"type":"connection","name":"gh"}]`)},
 		{ID: "a4", Name: "Four", Slug: "four", Status: "active", Tools: []byte(`{"not":"a list ` + id + `"}`)},
 		{ID: "a5", Name: "Five", Slug: "five", Status: "active", Tools: []byte(`[{"type":"builtin","name":"gh"}]`)},
 	}

@@ -77,9 +77,10 @@ var invalidToolChars = regexp.MustCompile(`[^a-zA-Z0-9_-]`)
 // Slugify is _slugify_name: characters invalid in a function name become underscores.
 func Slugify(name string) string { return invalidToolChars.ReplaceAllString(name, "_") }
 
-// ToolTarget is openapi_tool_target: the id-qualified name a policy rule allows an operation by.
+// ToolTarget is the id-qualified name a policy rule allows an operation by:
+// conn:<connection id>:<tool>, the one target of every connection's tools (ADR-0071).
 func ToolTarget(connectionID, toolName string) string {
-	return "openapi:" + connectionID + ":" + toolName
+	return "conn:" + connectionID + ":" + toolName
 }
 
 func expectObject(v any, where string) (wirejson.Object, error) {

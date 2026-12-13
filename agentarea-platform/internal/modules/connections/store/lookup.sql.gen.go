@@ -12,12 +12,45 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const connectionRefs = `-- name: ConnectionRefs :many
+SELECT id, name, kind FROM connections
+WHERE id = ANY($1::uuid[]) AND (workspace_id = $2 OR managed_by = 'platform')
+`
+
+type ConnectionRefsParams struct {
+	Ids         []uuid.UUID
+	WorkspaceID string
+}
+
+type ConnectionRefsRow struct {
+	ID   uuid.UUID
+	Name string
+	Kind string
+}
+
+func (q *Queries) ConnectionRefs(ctx context.Context, arg ConnectionRefsParams) ([]ConnectionRefsRow, error) {
+	rows, err := q.db.Query(ctx, connectionRefs, arg.Ids, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ConnectionRefsRow
+	for rows.Next() {
+		var i ConnectionRefsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Kind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const connectionsCreatedBy = `-- name: ConnectionsCreatedBy :many
-SELECT i.id FROM mcp_server_instances i WHERE i.workspace_id = $1::text AND i.created_by = $2::text
-    AND i.created_at <= $3::timestamp
-UNION ALL
-SELECT o.id FROM openapi_connections o WHERE o.workspace_id = $1::text AND o.created_by = $2::text
-    AND o.created_at <= $3::timestamp
+SELECT c.id FROM connections c WHERE c.workspace_id = $1::text AND c.created_by = $2::text
+    AND c.created_at <= $3::timestamp
 `
 
 type ConnectionsCreatedByParams struct {
@@ -46,10 +79,48 @@ func (q *Queries) ConnectionsCreatedBy(ctx context.Context, arg ConnectionsCreat
 	return items, nil
 }
 
+const connectionsNamed = `-- name: ConnectionsNamed :many
+SELECT id, created_by, managed_by FROM connections
+WHERE name = $1 AND ($2::text = '' OR kind = $2::text) AND (workspace_id = $3 OR managed_by = 'platform')
+ORDER BY created_at DESC
+`
+
+type ConnectionsNamedParams struct {
+	Name        string
+	Kind        string
+	WorkspaceID string
+}
+
+type ConnectionsNamedRow struct {
+	ID        uuid.UUID
+	CreatedBy string
+	ManagedBy pgtype.Text
+}
+
+func (q *Queries) ConnectionsNamed(ctx context.Context, arg ConnectionsNamedParams) ([]ConnectionsNamedRow, error) {
+	rows, err := q.db.Query(ctx, connectionsNamed, arg.Name, arg.Kind, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ConnectionsNamedRow
+	for rows.Next() {
+		var i ConnectionsNamedRow
+		if err := rows.Scan(&i.ID, &i.CreatedBy, &i.ManagedBy); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mCPInstanceExists = `-- name: MCPInstanceExists :one
 SELECT EXISTS (
-    SELECT 1 FROM mcp_server_instances
-    WHERE id = $1 AND (workspace_id = $2 OR managed_by = 'platform')
+    SELECT 1 FROM connections
+    WHERE id = $1 AND kind = 'mcp' AND (workspace_id = $2 OR managed_by = 'platform')
 )::bool
 `
 
@@ -66,8 +137,8 @@ func (q *Queries) MCPInstanceExists(ctx context.Context, arg MCPInstanceExistsPa
 }
 
 const mCPInstanceFlags = `-- name: MCPInstanceFlags :many
-SELECT id, managed_by FROM mcp_server_instances
-WHERE id = ANY($1::uuid[]) AND (workspace_id = $2 OR managed_by = 'platform')
+SELECT id, managed_by FROM connections
+WHERE id = ANY($1::uuid[]) AND kind = 'mcp' AND (workspace_id = $2 OR managed_by = 'platform')
 `
 
 type MCPInstanceFlagsParams struct {
@@ -101,8 +172,8 @@ func (q *Queries) MCPInstanceFlags(ctx context.Context, arg MCPInstanceFlagsPara
 }
 
 const mCPInstanceNames = `-- name: MCPInstanceNames :many
-SELECT id, name FROM mcp_server_instances
-WHERE id = ANY($1::uuid[]) AND (workspace_id = $2 OR managed_by = 'platform')
+SELECT id, name FROM connections
+WHERE id = ANY($1::uuid[]) AND kind = 'mcp' AND (workspace_id = $2 OR managed_by = 'platform')
 `
 
 type MCPInstanceNamesParams struct {
@@ -135,46 +206,9 @@ func (q *Queries) MCPInstanceNames(ctx context.Context, arg MCPInstanceNamesPara
 	return items, nil
 }
 
-const mCPInstancesNamed = `-- name: MCPInstancesNamed :many
-SELECT id, created_by, managed_by FROM mcp_server_instances
-WHERE name = $1 AND (workspace_id = $2 OR managed_by = 'platform')
-ORDER BY created_at DESC
-`
-
-type MCPInstancesNamedParams struct {
-	Name        string
-	WorkspaceID string
-}
-
-type MCPInstancesNamedRow struct {
-	ID        uuid.UUID
-	CreatedBy string
-	ManagedBy pgtype.Text
-}
-
-func (q *Queries) MCPInstancesNamed(ctx context.Context, arg MCPInstancesNamedParams) ([]MCPInstancesNamedRow, error) {
-	rows, err := q.db.Query(ctx, mCPInstancesNamed, arg.Name, arg.WorkspaceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []MCPInstancesNamedRow
-	for rows.Next() {
-		var i MCPInstancesNamedRow
-		if err := rows.Scan(&i.ID, &i.CreatedBy, &i.ManagedBy); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const openAPIConnectionFlags = `-- name: OpenAPIConnectionFlags :many
-SELECT id, managed_by FROM openapi_connections
-WHERE id = ANY($1::uuid[]) AND (workspace_id = $2 OR managed_by = 'platform')
+SELECT id, managed_by FROM connections
+WHERE id = ANY($1::uuid[]) AND kind = 'openapi' AND (workspace_id = $2 OR managed_by = 'platform')
 `
 
 type OpenAPIConnectionFlagsParams struct {
@@ -208,8 +242,8 @@ func (q *Queries) OpenAPIConnectionFlags(ctx context.Context, arg OpenAPIConnect
 }
 
 const openAPIConnectionNames = `-- name: OpenAPIConnectionNames :many
-SELECT id, name FROM openapi_connections
-WHERE id = ANY($1::uuid[]) AND (workspace_id = $2 OR managed_by = 'platform')
+SELECT id, name FROM connections
+WHERE id = ANY($1::uuid[]) AND kind = 'openapi' AND (workspace_id = $2 OR managed_by = 'platform')
 `
 
 type OpenAPIConnectionNamesParams struct {

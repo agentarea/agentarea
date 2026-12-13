@@ -103,22 +103,18 @@ func QualifyMCPToolName(label, raw string) string {
 	return name[:MaxToolNameLength-len(digest)-1] + "_" + digest
 }
 
-// MCPToolTarget is mcp_tool_target: how a policy rule names one tool of one server.
-func MCPToolTarget(serverRef, raw string) string { return "mcp:" + serverRef + ":" + raw }
+// ToolTarget is how a policy rule names one tool of one connection, of either
+// kind: conn:<connection id or name>:<tool> (ADR-0071: one target for both kinds).
+func ToolTarget(connectionRef, tool string) string { return "conn:" + connectionRef + ":" + tool }
 
 // MCPNarrowingNames is mcp_tool_narrowing_names: names that may deny a tool
 // or hold it for approval, never allow it.
 func MCPNarrowingNames(instanceName, raw string) []string {
 	var names []string
 	if instanceName != "" {
-		names = append(names, MCPToolTarget(instanceName, raw), QualifyMCPToolName(instanceName, raw))
+		names = append(names, ToolTarget(instanceName, raw), QualifyMCPToolName(instanceName, raw))
 	}
 	return append(names, raw)
-}
-
-// OpenAPIToolTarget is openapi_tool_target: the id-qualified name of one operation.
-func OpenAPIToolTarget(connectionID, tool string) string {
-	return "openapi:" + connectionID + ":" + tool
 }
 
 // AggregateNamespace is MCPAggregatorProxy._get_namespace: the link's prefix,

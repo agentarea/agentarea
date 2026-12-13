@@ -125,7 +125,7 @@ func oaHarnessWith(t *testing.T, graph oaGraph) (*httptest.Server, *oaStore, *wo
 		Admin: func(context.Context) error { return nil },
 	}
 	svc := service.New(service.Deps{Stamps: service.NewStamps(), Verdicts: service.NewVerdicts(),
-		DB: memDB{}, Auth: w, Links: worldLinks{w}, Connections: st, OpenAPIWrites: st, Instances: worldInstances{w: w},
+		DB: memDB{}, Auth: w, Links: worldLinks{w}, Connections: st, OpenAPIWrites: st, Instances: kindInstances{worldInstances: worldInstances{w: w}, st: st},
 		Secrets: worldSecrets{w}, Catalog: func(scope.Workspace, ksecrets.Actor) ksecrets.Catalog { return worldCatalog{} },
 		Graph: graph, Out: oaOut{&netguard.Guard{Policy: policy}},
 	})

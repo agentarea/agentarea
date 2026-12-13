@@ -22,9 +22,7 @@ const INITIALS_MARK =
 
 /** A ref that resolved to nothing — the runtime skips it, so say so. */
 function isUnresolved(tool: AgentToolIcon): boolean {
-  return (
-    (tool.kind === "mcp" || tool.kind === "openapi") && !tool.resolved
-  );
+  return "resolved" in tool && !tool.resolved;
 }
 
 function toolTitle(tool: AgentToolIcon): string {
@@ -36,7 +34,9 @@ function ToolChip({ tool }: { tool: AgentToolIcon }) {
     const icon = getBuiltinToolIcon(tool.toolName);
     return (
       <div className={CIRCLE} title={tool.label}>
-        {createElement(icon, { className: "h-3.5 w-3.5 text-muted-foreground" })}
+        {createElement(icon, {
+          className: "h-3.5 w-3.5 text-muted-foreground",
+        })}
       </div>
     );
   }
@@ -162,7 +162,9 @@ export function AgentToolIcons({
   const extra = tools.length - shown.length;
 
   return (
-    <div className={cn("z-10 flex -space-x-1.5 rtl:space-x-reverse", className)}>
+    <div
+      className={cn("z-10 flex -space-x-1.5 rtl:space-x-reverse", className)}
+    >
       {shown.map((tool, index) => (
         <ToolChip key={index} tool={tool} />
       ))}

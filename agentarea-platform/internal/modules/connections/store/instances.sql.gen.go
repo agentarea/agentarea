@@ -13,9 +13,7 @@ import (
 )
 
 const connectionWorkspace = `-- name: ConnectionWorkspace :many
-SELECT id, workspace_id, 'mcp'::text AS kind FROM mcp_server_instances WHERE mcp_server_instances.id = $1
-UNION ALL
-SELECT id, workspace_id, 'openapi'::text AS kind FROM openapi_connections WHERE openapi_connections.id = $1
+SELECT id, workspace_id, kind::text AS kind FROM connections WHERE id = $1
 `
 
 type ConnectionWorkspaceRow struct {
@@ -45,7 +43,7 @@ func (q *Queries) ConnectionWorkspace(ctx context.Context, id uuid.UUID) ([]Conn
 }
 
 const deleteInstance = `-- name: DeleteInstance :execrows
-DELETE FROM mcp_server_instances WHERE id = $1 AND workspace_id = $2
+DELETE FROM connections WHERE id = $1 AND workspace_id = $2 AND kind = 'mcp'
 `
 
 type DeleteInstanceParams struct {
@@ -62,11 +60,11 @@ func (q *Queries) DeleteInstance(ctx context.Context, arg DeleteInstanceParams) 
 }
 
 const getInstance = `-- name: GetInstance :one
-SELECT id, workspace_id, created_by, name, description, server_spec_id, transport, json_spec,
-       verification, last_dispatch, tools, events, auth_config_id, managed_by, cost,
-       created_at, updated_at
-FROM mcp_server_instances
-WHERE id = $1 AND (workspace_id = $2 OR managed_by = 'platform')
+SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
+       i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
+       c.created_at, c.updated_at
+FROM connections c JOIN mcp_server_instances i ON i.id = c.id
+WHERE c.id = $1 AND (c.workspace_id = $2 OR c.managed_by = 'platform')
 `
 
 type GetInstanceParams struct {
@@ -120,11 +118,11 @@ func (q *Queries) GetInstance(ctx context.Context, arg GetInstanceParams) (GetIn
 }
 
 const getInstancesByIDs = `-- name: GetInstancesByIDs :many
-SELECT id, workspace_id, created_by, name, description, server_spec_id, transport, json_spec,
-       verification, last_dispatch, tools, events, auth_config_id, managed_by, cost,
-       created_at, updated_at
-FROM mcp_server_instances
-WHERE id = ANY($1::uuid[]) AND (workspace_id = $2 OR managed_by = 'platform')
+SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
+       i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
+       c.created_at, c.updated_at
+FROM connections c JOIN mcp_server_instances i ON i.id = c.id
+WHERE c.id = ANY($1::uuid[]) AND (c.workspace_id = $2 OR c.managed_by = 'platform')
 `
 
 type GetInstancesByIDsParams struct {
@@ -191,16 +189,21 @@ func (q *Queries) GetInstancesByIDs(ctx context.Context, arg GetInstancesByIDsPa
 }
 
 const insertInstance = `-- name: InsertInstance :one
-INSERT INTO mcp_server_instances (
-    id, workspace_id, created_by, name, description, server_spec_id, transport, json_spec,
-    verification, auth_config_id, network_scope, cost, created_at, updated_at
-) VALUES (
-    $1, $2, $3, $4, $5, $6, $7,
-    $8, $9, $10, 'private', $11, $12, $12
+WITH c AS (
+    INSERT INTO connections (id, workspace_id, kind, created_by, name, description, auth_config_id, cost, created_at, updated_at)
+    VALUES ($1, $2, 'mcp', $3, $4, $5, $6,
+            $7, $8, $8)
+    RETURNING id, workspace_id, created_by, name, description, last_dispatch, auth_config_id, managed_by, cost,
+              created_at, updated_at
+), i AS (
+    INSERT INTO mcp_server_instances (id, server_spec_id, transport, json_spec, verification, network_scope)
+    SELECT c.id, $9::text, $10::text, $11::jsonb, $12::jsonb, 'private' FROM c
+    RETURNING id, server_spec_id, transport, json_spec, verification, tools, events
 )
-RETURNING id, workspace_id, created_by, name, description, server_spec_id, transport, json_spec,
-          verification, last_dispatch, tools, events, auth_config_id, managed_by, cost,
-          created_at, updated_at
+SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
+       i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
+       c.created_at, c.updated_at
+FROM c JOIN i ON i.id = c.id
 `
 
 type InsertInstanceParams struct {
@@ -209,13 +212,13 @@ type InsertInstanceParams struct {
 	CreatedBy    string
 	Name         string
 	Description  pgtype.Text
+	AuthConfigID uuid.NullUUID
+	Cost         []byte
+	Now          pgtype.Timestamp
 	ServerSpecID string
 	Transport    string
 	JsonSpec     []byte
 	Verification []byte
-	AuthConfigID uuid.NullUUID
-	Cost         []byte
-	Now          pgtype.Timestamp
 }
 
 type InsertInstanceRow struct {
@@ -245,13 +248,13 @@ func (q *Queries) InsertInstance(ctx context.Context, arg InsertInstanceParams) 
 		arg.CreatedBy,
 		arg.Name,
 		arg.Description,
+		arg.AuthConfigID,
+		arg.Cost,
+		arg.Now,
 		arg.ServerSpecID,
 		arg.Transport,
 		arg.JsonSpec,
 		arg.Verification,
-		arg.AuthConfigID,
-		arg.Cost,
-		arg.Now,
 	)
 	var i InsertInstanceRow
 	err := row.Scan(
@@ -278,8 +281,8 @@ func (q *Queries) InsertInstance(ctx context.Context, arg InsertInstanceParams) 
 
 const instanceNameTaken = `-- name: InstanceNameTaken :one
 SELECT EXISTS (
-    SELECT 1 FROM mcp_server_instances
-    WHERE workspace_id = $1 AND name = $2 AND id <> $3
+    SELECT 1 FROM connections
+    WHERE workspace_id = $1 AND kind = 'mcp' AND name = $2 AND id <> $3
 )::bool
 `
 
@@ -320,12 +323,12 @@ func (q *Queries) InterruptStaleVerifications(ctx context.Context, arg Interrupt
 
 const listInstances = `-- name: ListInstances :many
 
-SELECT id, workspace_id, created_by, name, description, server_spec_id, transport, json_spec,
-       verification, last_dispatch, tools, events, auth_config_id, managed_by, cost,
-       created_at, updated_at
-FROM mcp_server_instances
-WHERE workspace_id = $1 OR managed_by = 'platform'
-ORDER BY created_at, id
+SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
+       i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
+       c.created_at, c.updated_at
+FROM connections c JOIN mcp_server_instances i ON i.id = c.id
+WHERE c.workspace_id = $1 OR c.managed_by = 'platform'
+ORDER BY c.created_at, c.id
 `
 
 type ListInstancesRow struct {
@@ -348,6 +351,8 @@ type ListInstancesRow struct {
 	UpdatedAt    pgtype.Timestamp
 }
 
+// An MCP instance is a connection of kind mcp: the connections row and its
+// mcp_server_instances detail row, one id (ADR-0071).
 // Instances visible to a workspace: its own and the platform-managed ones.
 // Writes re-assert the strict workspace filter.
 func (q *Queries) ListInstances(ctx context.Context, workspaceID string) ([]ListInstancesRow, error) {
@@ -389,10 +394,11 @@ func (q *Queries) ListInstances(ctx context.Context, workspaceID string) ([]List
 }
 
 const listNeverAttempted = `-- name: ListNeverAttempted :many
-SELECT id, workspace_id, managed_by FROM mcp_server_instances
-WHERE (transport IN ('docker', 'command') OR managed_by = 'platform')
-  AND verification->>'status' = 'never_attempted'
-ORDER BY created_at, id
+SELECT c.id, c.workspace_id, c.managed_by
+FROM connections c JOIN mcp_server_instances i ON i.id = c.id
+WHERE (i.transport IN ('docker', 'command') OR c.managed_by = 'platform')
+  AND i.verification->>'status' = 'never_attempted'
+ORDER BY c.created_at, c.id
 LIMIT $1::int
 `
 
@@ -423,11 +429,11 @@ func (q *Queries) ListNeverAttempted(ctx context.Context, maxRows int32) ([]List
 }
 
 const lockInstance = `-- name: LockInstance :one
-SELECT id, workspace_id, created_by, name, description, server_spec_id, transport, json_spec,
-       verification, last_dispatch, tools, events, auth_config_id, managed_by, cost,
-       created_at, updated_at
-FROM mcp_server_instances
-WHERE id = $1 AND (workspace_id = $2 OR managed_by = 'platform')
+SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
+       i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
+       c.created_at, c.updated_at
+FROM connections c JOIN mcp_server_instances i ON i.id = c.id
+WHERE c.id = $1 AND (c.workspace_id = $2 OR c.managed_by = 'platform')
 FOR UPDATE
 `
 
@@ -482,9 +488,9 @@ func (q *Queries) LockInstance(ctx context.Context, arg LockInstanceParams) (Loc
 }
 
 const setInstanceAuthConfig = `-- name: SetInstanceAuthConfig :execrows
-UPDATE mcp_server_instances
+UPDATE connections
 SET auth_config_id = $1, updated_at = $2
-WHERE id = $3 AND workspace_id = $4
+WHERE id = $3 AND workspace_id = $4 AND kind = 'mcp'
 `
 
 type SetInstanceAuthConfigParams struct {
@@ -508,9 +514,10 @@ func (q *Queries) SetInstanceAuthConfig(ctx context.Context, arg SetInstanceAuth
 }
 
 const setInstanceDiscovery = `-- name: SetInstanceDiscovery :execrows
-UPDATE mcp_server_instances
+UPDATE mcp_server_instances i
 SET verification = $1, tools = $2, events = $3
-WHERE id = $4 AND (workspace_id = $5 OR managed_by = 'platform')
+FROM connections c
+WHERE c.id = i.id AND i.id = $4 AND (c.workspace_id = $5 OR c.managed_by = 'platform')
 `
 
 type SetInstanceDiscoveryParams struct {
@@ -536,9 +543,12 @@ func (q *Queries) SetInstanceDiscovery(ctx context.Context, arg SetInstanceDisco
 }
 
 const setInstanceJSONSpec = `-- name: SetInstanceJSONSpec :execrows
-UPDATE mcp_server_instances
-SET json_spec = $1, updated_at = $2
-WHERE id = $3 AND workspace_id = $4
+WITH c AS (
+    UPDATE connections SET updated_at = $2
+    WHERE connections.id = $3 AND connections.workspace_id = $4 AND connections.kind = 'mcp'
+    RETURNING connections.id
+)
+UPDATE mcp_server_instances i SET json_spec = $1 FROM c WHERE i.id = c.id
 `
 
 type SetInstanceJSONSpecParams struct {
@@ -562,9 +572,9 @@ func (q *Queries) SetInstanceJSONSpec(ctx context.Context, arg SetInstanceJSONSp
 }
 
 const setInstanceLastDispatch = `-- name: SetInstanceLastDispatch :execrows
-UPDATE mcp_server_instances
+UPDATE connections
 SET last_dispatch = $1
-WHERE id = $2 AND (workspace_id = $3 OR managed_by = 'platform')
+WHERE id = $2 AND kind = 'mcp' AND (workspace_id = $3 OR managed_by = 'platform')
 `
 
 type SetInstanceLastDispatchParams struct {
@@ -582,9 +592,10 @@ func (q *Queries) SetInstanceLastDispatch(ctx context.Context, arg SetInstanceLa
 }
 
 const setInstanceVerification = `-- name: SetInstanceVerification :execrows
-UPDATE mcp_server_instances
+UPDATE mcp_server_instances i
 SET verification = $1
-WHERE id = $2 AND (workspace_id = $3 OR managed_by = 'platform')
+FROM connections c
+WHERE c.id = i.id AND i.id = $2 AND (c.workspace_id = $3 OR c.managed_by = 'platform')
 `
 
 type SetInstanceVerificationParams struct {
@@ -603,16 +614,19 @@ func (q *Queries) SetInstanceVerification(ctx context.Context, arg SetInstanceVe
 }
 
 const updateInstance = `-- name: UpdateInstance :execrows
-UPDATE mcp_server_instances
-SET name = $1, description = $2, json_spec = $3,
-    cost = $4, updated_at = $5
-WHERE id = $6 AND workspace_id = $7
+WITH c AS (
+    UPDATE connections
+    SET name = $2, description = $3, cost = $4, updated_at = $5
+    WHERE connections.id = $6 AND connections.workspace_id = $7 AND connections.kind = 'mcp'
+    RETURNING connections.id
+)
+UPDATE mcp_server_instances i SET json_spec = $1 FROM c WHERE i.id = c.id
 `
 
 type UpdateInstanceParams struct {
+	JsonSpec    []byte
 	Name        string
 	Description pgtype.Text
-	JsonSpec    []byte
 	Cost        []byte
 	Now         pgtype.Timestamp
 	ID          uuid.UUID
@@ -621,9 +635,9 @@ type UpdateInstanceParams struct {
 
 func (q *Queries) UpdateInstance(ctx context.Context, arg UpdateInstanceParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateInstance,
+		arg.JsonSpec,
 		arg.Name,
 		arg.Description,
-		arg.JsonSpec,
 		arg.Cost,
 		arg.Now,
 		arg.ID,

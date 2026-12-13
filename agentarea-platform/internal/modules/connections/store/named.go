@@ -10,7 +10,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 )
 
-// NamedInstance is an MCP server instance carrying a name, as binding reads it.
+// NamedInstance is a connection carrying a name, as binding reads it.
 type NamedInstance struct {
 	ID        uuid.UUID
 	CreatedBy string
@@ -32,9 +32,10 @@ func (Lookup) CreatedBy(ctx context.Context, s db.Session, userID string, before
 	return out, nil
 }
 
-// MCPInstancesNamed are the instances visible to the session's workspace named name, newest first.
-func (Lookup) MCPInstancesNamed(ctx context.Context, s db.Session, name string) ([]NamedInstance, error) {
-	rows, err := New(s.Q()).MCPInstancesNamed(ctx, MCPInstancesNamedParams{Name: name, WorkspaceID: s.Workspace().ID()})
+// ConnectionsNamed are the connections of kind ("" for either) visible to the
+// session's workspace named name, newest first.
+func (Lookup) ConnectionsNamed(ctx context.Context, s db.Session, name, kind string) ([]NamedInstance, error) {
+	rows, err := New(s.Q()).ConnectionsNamed(ctx, ConnectionsNamedParams{Name: name, Kind: kind, WorkspaceID: s.Workspace().ID()})
 	if err != nil {
 		return nil, err
 	}

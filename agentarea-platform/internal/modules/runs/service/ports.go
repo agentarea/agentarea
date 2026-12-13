@@ -72,7 +72,7 @@ func agentSpec(d agentsapi.Definition) api.AgentSpec {
 			}
 			spec.Tools[i] = api.ToolConfig{Type: t.Type, Name: t.Name, Settings: api.ToolConfigSettings{
 				DisabledMethods: st.DisabledMethods, ImageModelID: st.ImageModelID, VideoModelID: st.VideoModelID, Models: models,
-				AllowedTools: st.AllowedTools, OpenAPIConnectionID: st.OpenAPIConnectionID, LoadMode: st.LoadMode,
+				AllowedTools: st.AllowedTools, LoadMode: st.LoadMode,
 				DescriptionOverride: st.DescriptionOverride, DelegateAgentID: st.AgentID, A2AURL: st.A2AURL, AuthSecretName: st.AuthSecretName,
 			}}
 		}

@@ -87,6 +87,7 @@ func Mount(r chi.Router, errs *httpx.Errors, e Edge, s *Server, ports Ports) {
 		return
 	}
 	mountOpenAPIWrites(g)
+	mountConnections(g)
 	on := func(rq request, mws ...func(http.Handler) http.Handler) chi.Router {
 		return base.With(append(mws, rq.middleware(errs))...)
 	}

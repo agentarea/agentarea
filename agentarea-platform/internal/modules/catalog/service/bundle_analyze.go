@@ -456,7 +456,19 @@ func policyAsRule(p BundlePolicy, subjectID string) catalogapi.BundleRule {
 		subjectType = "workspace"
 	}
 	return catalogapi.BundleRule{Enabled: p.Enabled, Priority: p.Priority, SubjectType: subjectType, SubjectID: subjectID,
-		Target: p.Target, Effect: p.Effect, Params: nonNilObject(p.Params), Condition: p.Condition}
+		Target: connTarget(p.Target), Effect: p.Effect, Params: nonNilObject(p.Params), Condition: p.Condition}
+}
+
+// connTarget names a v1 folder's connection tool rule (tool:mcp:… or
+// tool:openapi:…) by the one connection target, tool:conn:… (ADR-0071). It goes
+// with bundle v1, when the CLI converts a folder before it sends it.
+func connTarget(target string) string {
+	for _, old := range []string{"tool:mcp:", "tool:openapi:"} {
+		if rest, ok := strings.CutPrefix(target, old); ok {
+			return "tool:conn:" + rest
+		}
+	}
+	return target
 }
 
 // plainJSON is v with every object as map[string]any.

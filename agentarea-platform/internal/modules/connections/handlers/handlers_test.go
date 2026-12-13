@@ -119,6 +119,19 @@ func (i worldInstances) Get(_ context.Context, _ db.Session, id uuid.UUID) (doma
 	return domain.Instance{ID: id.String()}, i.w.instances[id], nil
 }
 
+// Kinds reads each id's kind from the world: an API connection or an MCP server.
+func (i worldInstances) Kinds(_ context.Context, _ db.Session, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := map[uuid.UUID]string{}
+	for _, id := range ids {
+		if _, ok := i.w.conns[id]; ok {
+			out[id] = "openapi"
+		} else if i.w.instances[id] {
+			out[id] = "mcp"
+		}
+	}
+	return out, nil
+}
+
 // worldConns adapts the connection reads to service.ConnectionStore.
 type worldConns struct{ *world }
 

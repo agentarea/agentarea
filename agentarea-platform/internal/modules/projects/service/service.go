@@ -10,6 +10,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/domain"
 )
 
@@ -137,10 +138,10 @@ func (s *Service) withLinks(ctx context.Context, sess db.Session, ps []domain.Pr
 	if err != nil {
 		return err
 	}
-	var skills, mcps, agents []string
+	var skills, conns, agents []string
 	for _, l := range links {
 		skills = append(skills, l.Skills...)
-		mcps = append(mcps, l.MCPInstances...)
+		conns = append(conns, l.Connections...)
 		agents = append(agents, l.Agents...)
 	}
 	ws := sess.Workspace()
@@ -148,7 +149,7 @@ func (s *Service) withLinks(ctx context.Context, sess db.Session, ps []domain.Pr
 	if err != nil {
 		return err
 	}
-	mcpNames, err := s.d.Connections.MCPInstanceNames(ctx, ws, mcps)
+	connRefs, err := s.d.Connections.Connections(ctx, ws, conns)
 	if err != nil {
 		return err
 	}
@@ -159,10 +160,20 @@ func (s *Service) withLinks(ctx context.Context, sess db.Session, ps []domain.Pr
 	for i := range ps {
 		l := links[ps[i].ID]
 		ps[i].Skills = refs(l.Skills, skillNames)
-		ps[i].MCPInstances = refs(l.MCPInstances, mcpNames)
+		ps[i].Connections = connectionRefs(l.Connections, connRefs)
 		ps[i].Agents = refs(l.Agents, agentNames)
 	}
 	return nil
+}
+
+func connectionRefs(ids []string, found map[string]connectionsapi.ConnectionRef) []domain.Ref {
+	out := []domain.Ref{}
+	for _, id := range ids {
+		if r, ok := found[id]; ok {
+			out = append(out, domain.Ref{ID: id, Name: r.Name, Kind: r.Kind})
+		}
+	}
+	return out
 }
 
 func refs(ids []string, names map[string]string) []domain.Ref {
@@ -268,14 +279,27 @@ func (s *Service) childExists(ctx context.Context, ws scope.Workspace, k domain.
 	switch k {
 	case domain.LinkSkill:
 		return s.d.Agents.SkillExists(ctx, ws, id)
+	case domain.LinkConnection:
+		kind, err := s.connectionKind(ctx, ws, id)
+		return kind != "", err
 	case domain.LinkMCPInstance:
-		return s.d.Connections.MCPInstanceExists(ctx, ws, id)
+		kind, err := s.connectionKind(ctx, ws, id)
+		return kind == "mcp", err
 	case domain.LinkAgent:
 	}
 	return s.d.Agents.AgentExists(ctx, ws, id)
 }
 
-// Link is add_skill, add_mcp_instance and add_agent: the project, then the
+// connectionKind is the kind of the connection id ws sees, "" for none.
+func (s *Service) connectionKind(ctx context.Context, ws scope.Workspace, id string) (string, error) {
+	found, err := s.d.Connections.Connections(ctx, ws, []string{id})
+	if err != nil {
+		return "", err
+	}
+	return found[id].Kind, nil
+}
+
+// Link is add_skill, add_connection and add_agent: the project, then the
 // child, each resolved in the workspace (404 NotFoundError otherwise), then
 // an idempotent insert.
 func (s *Service) Link(ctx context.Context, ws scope.Workspace, k domain.LinkKind, project uuid.UUID, child string) error {
@@ -303,7 +327,7 @@ func (s *Service) Link(ctx context.Context, ws scope.Workspace, k domain.LinkKin
 }
 
 // Unlink is remove_*: only the project is resolved; removing a link that
-// does not exist is a no-op. An MCP instance unlinked is no longer shared
+// does not exist is a no-op. A connection unlinked is no longer shared
 // into the folder; the share goes first, so a failure leaves less access.
 func (s *Service) Unlink(ctx context.Context, ws scope.Workspace, k domain.LinkKind, project, child uuid.UUID) error {
 	err := s.read(ctx, ws, func(sess db.Session) error {
@@ -314,6 +338,16 @@ func (s *Service) Unlink(ctx context.Context, ws scope.Workspace, k domain.LinkK
 		return err
 	}
 	if k == domain.LinkMCPInstance {
+		// The /mcp-instances routes unlink an MCP server only; a link that does not exist stays a no-op.
+		kind, err := s.connectionKind(ctx, ws, child.String())
+		if err != nil {
+			return err
+		}
+		if kind != "" && kind != "mcp" {
+			return &domain.NotFoundError{Label: k.Label()}
+		}
+	}
+	if k == domain.LinkConnection || k == domain.LinkMCPInstance {
 		if err := authz.UnshareFromFolder(ctx, s.d.Graph, child.String(), project.String()); err != nil {
 			return err
 		}

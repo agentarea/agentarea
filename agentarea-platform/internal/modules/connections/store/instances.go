@@ -305,7 +305,21 @@ type Owner struct {
 	Kind        string
 }
 
-// ConnectionOwners is every row the id names: an MCP instance first.
+// Kinds maps each id of ids the session sees, of either kind, to its kind
+// (ADR-0071: the kind is read from the connection, never by probing a kind's table).
+func (Instances) Kinds(ctx context.Context, s db.Session, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	rows, err := New(s.Q()).ConnectionRefs(ctx, ConnectionRefsParams{WorkspaceID: s.Workspace().ID(), Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.Kind
+	}
+	return out, nil
+}
+
+// ConnectionOwners is the workspace and kind of the connection id names, in any workspace.
 func (Instances) ConnectionOwners(ctx context.Context, q db.Querier, id uuid.UUID) ([]Owner, error) {
 	rows, err := New(q).ConnectionWorkspace(ctx, id)
 	if err != nil {

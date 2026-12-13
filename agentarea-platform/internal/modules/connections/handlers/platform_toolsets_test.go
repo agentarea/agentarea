@@ -24,9 +24,10 @@ func TestToolWritesCheckTheRoutesRelation(t *testing.T) {
 	c := authn.Caller{Principal: authn.Principal{UserID: "member"}, Workspace: ws}
 	w := &world{allow: false, conns: map[uuid.UUID]domain.Connection{}}
 	svc := service.New(service.Deps{Stamps: service.NewStamps(), Verdicts: service.NewVerdicts(), DB: memDB{},
-		Connections: worldConns{w}, Graph: worldGraph{w}})
+		Connections: worldConns{w}, Instances: worldInstances{w: w}, Graph: worldGraph{w}})
 	ctx := context.Background()
 	id := uuid.NewString()
+	w.conns[uuid.MustParse(id)] = domain.Connection{ID: id, CreatedBy: "someone-else"}
 	openapi := OpenAPIToolset{Svc: svc}
 	mcp := MCPServersToolset{Svc: svc}
 	for name, call := range map[string]func(string) error{

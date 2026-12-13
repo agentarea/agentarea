@@ -17,9 +17,9 @@ import (
 func TestBundleToolsAfterKeepsDelegateSettingsAndMovesTheAgentID(t *testing.T) {
 	old, fresh, kept := "agent-old", "agent-new", "agent-ui"
 	confirm, override := true, "Hand finished drafts to the writer"
-	allowed := []domain.MCPPermission{{ToolName: "send"}}
+	allowed := []domain.ToolPermission{{ToolName: "send"}}
 	current := []domain.Tool{
-		{Type: domain.ToolMCP, Name: "mcp-1", Settings: &domain.Settings{MCPAllowed: &allowed}},
+		{Type: domain.ToolConnection, Name: "mcp-1", Settings: &domain.Settings{Allowed: &allowed}},
 		{Type: domain.ToolAgent, Name: "writer", Settings: &domain.Settings{AgentID: &old, RequiresUserConfirmation: &confirm, DescriptionOverride: &override}},
 		{Type: domain.ToolAgent, Name: "editor", Settings: &domain.Settings{AgentID: &old}},
 		{Type: domain.ToolAgent, Name: "helper", Settings: &domain.Settings{AgentID: &kept}},
@@ -58,13 +58,12 @@ func TestBundleToolsAfterRenamesADelegateByItsAgentID(t *testing.T) {
 
 func TestBundleOpenAPIToolNamesItsConnection(t *testing.T) {
 	id := "conn-1"
-	got := bundleTool(catalogapi.BundleTool{Type: "openapi", Name: id, ConnectionID: &id})
-	if got.Type != domain.ToolOpenAPI || got.Name != id || got.Settings == nil || got.Settings.OpenAPIConnectionID == nil ||
-		*got.Settings.OpenAPIConnectionID != id {
+	got := bundleTool(catalogapi.BundleTool{Type: "openapi", Name: "petstore", ConnectionID: &id})
+	if got != (domain.Tool{Type: domain.ToolConnection, Name: id}) {
 		t.Fatalf("tool = %+v", got)
 	}
-	added := bundleToolsAfter(nil, catalogapi.BundleAgentUpdate{Tools: []catalogapi.BundleTool{{Type: "openapi", Name: id, ConnectionID: &id}}})
-	if len(added) != 1 || added[0].Settings == nil || *added[0].Settings.OpenAPIConnectionID != id {
+	added := bundleToolsAfter(nil, catalogapi.BundleAgentUpdate{Tools: []catalogapi.BundleTool{{Type: "openapi", Name: "petstore", ConnectionID: &id}}})
+	if len(added) != 1 || added[0] != (domain.Tool{Type: domain.ToolConnection, Name: id}) {
 		t.Fatalf("added = %+v", added)
 	}
 }

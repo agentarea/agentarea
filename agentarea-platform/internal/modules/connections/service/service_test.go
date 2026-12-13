@@ -41,7 +41,7 @@ func (m *memAuth) Get(_ context.Context, _ db.Session, id uuid.UUID) (domain.Aut
 func (m *memAuth) OwnedByConnection(_ context.Context, _ db.Session, conn uuid.UUID) ([]domain.AuthConfig, error) {
 	var out []domain.AuthConfig
 	for _, a := range m.rows {
-		if a.OpenAPIConnID != nil && *a.OpenAPIConnID == conn.String() {
+		if a.ConnectionID != nil && *a.ConnectionID == conn.String() {
 			out = append(out, a)
 		}
 	}
@@ -132,7 +132,18 @@ func (m *memConns) Delete(_ context.Context, _ db.Session, id uuid.UUID) (bool, 
 
 type memInstances struct {
 	InstanceStore
-	ids map[uuid.UUID]bool
+	ids   map[uuid.UUID]bool
+	kinds map[uuid.UUID]string
+}
+
+func (m memInstances) Kinds(_ context.Context, _ db.Session, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := map[uuid.UUID]string{}
+	for _, id := range ids {
+		if k := m.kinds[id]; k != "" {
+			out[id] = k
+		}
+	}
+	return out, nil
 }
 
 func (m memInstances) Get(_ context.Context, _ db.Session, id uuid.UUID) (domain.Instance, bool, error) {
@@ -351,7 +362,7 @@ func TestDeleteConnectionOwnedRemovesSecrets(t *testing.T) {
 		URLVariables: []string{"tenant"}}
 	authID := uuid.New()
 	key := "mcp_auth_cred:" + authID.String()
-	f.auth.rows[authID] = domain.AuthConfig{ID: authID.String(), SecretKey: &key, OpenAPIConnID: strPtr(connID.String())}
+	f.auth.rows[authID] = domain.AuthConfig{ID: authID.String(), SecretKey: &key, ConnectionID: strPtr(connID.String())}
 	f.secrets.values["openapi:"+connID.String()+":header:X-Key"] = "v"
 	f.secrets.values["openapi:"+connID.String()+":url_var:tenant"] = "t"
 	f.secrets.values[key] = "{}"
@@ -436,8 +447,10 @@ func TestConnectionRightsAreTheGraphsBits(t *testing.T) {
 	f.conns.rows[mine] = domain.Connection{ID: mine.String(), CreatedBy: "owner"}
 	f.conns.rows[platformID] = domain.Connection{ID: platformID.String(), ManagedBy: &platform}
 	var batches [][]authz.CheckItem
+	kinds := map[uuid.UUID]string{theirs: "openapi", mine: "openapi", platformID: "openapi"}
 	f.svc = New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), DB: memDB{}, Connections: f.conns, Auth: f.auth, Secrets: f.secrets,
-		Catalog: func(scope.Workspace, ksecrets.Actor) ksecrets.Catalog { return f.catalog },
+		Instances: memInstances{kinds: kinds},
+		Catalog:   func(scope.Workspace, ksecrets.Actor) ksecrets.Catalog { return f.catalog },
 		Graph: editGraph{batches: &batches, writable: map[string]bool{
 			subject + "#" + mine.String(): true, subject + "#" + platformID.String(): true,
 		}, manageable: map[string]bool{
@@ -479,7 +492,7 @@ func TestConnectionRightsAreTheGraphsBits(t *testing.T) {
 		t.Fatalf("reader's edit: %v", err)
 	}
 	f.svc = New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), DB: memDB{}, Connections: f.conns, Auth: f.auth, Secrets: f.secrets,
-		Graph: memGraph{}})
+		Instances: memInstances{kinds: kinds}, Graph: memGraph{}})
 	if err := f.svc.RequireConnectionEdit(ctx, f.caller, platformID); !errors.Is(err, ErrPlatformConnection) {
 		t.Fatalf("platform edit: %v", err)
 	}

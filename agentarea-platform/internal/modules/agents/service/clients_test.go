@@ -112,6 +112,17 @@ func (f clientFakeConnections) OpenAPIConnectionNames(ctx context.Context, ws sc
 	return f.MCPInstanceNames(ctx, ws, ids)
 }
 
+// Kinds calls every connection it names an MCP server.
+func (f clientFakeConnections) Kinds(_ context.Context, _ scope.Workspace, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, id := range ids {
+		if _, ok := f.names[id]; ok {
+			out[id] = "mcp"
+		}
+	}
+	return out, nil
+}
+
 type clientFakePresence struct{}
 
 func (clientFakePresence) Online(_ context.Context, ids []string) (map[string]bool, error) {
@@ -196,7 +207,7 @@ func TestClientsLifecycle(t *testing.T) {
 		t.Errorf("personal instance: %v", err)
 	}
 	for _, inst := range []string{mcpOwn, mcpPlatform} {
-		clientExec(t, d, c.Workspace, `INSERT INTO mcp_server_instances (id, server_spec_id, name, workspace_id, created_by, transport) VALUES ($1, 's', 'n', $2, 'u', 'url')`, inst, c.Workspace.ID())
+		clientExec(t, d, c.Workspace, `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'n', $2, 'u') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport) SELECT id, 's', 'url' FROM c`, inst, c.Workspace.ID())
 	}
 	g.mu.Lock()
 	g.objects[mcpOwn] = true
@@ -217,6 +228,17 @@ func TestClientsLifecycle(t *testing.T) {
 	}
 	if err := x.RemoveToolset(ctx, c, id, "agentarea/runs"); err != nil {
 		t.Fatal(err)
+	}
+	// ADR-0071: an unknown connection is not found as a connection, and the
+	// per-kind routes keep to their kind.
+	if err := x.AddConnection(ctx, c, id, mcpForeign, nil, nil); !errors.As(err, &nf) || nf.Message != "Connection not found" {
+		t.Errorf("add an unknown connection: %v", err)
+	}
+	if err := x.RemoveOpenAPIConnection(ctx, c, id, uuid.MustParse(mcpOwn)); !errors.As(err, &nf) || nf.Message != "OpenAPI connection not found" {
+		t.Errorf("an MCP server removed as an API connection: %v", err)
+	}
+	if v, err = x.Get(ctx, c, id); err != nil || len(v.MCPInstances) != 2 {
+		t.Fatalf("a refused removal removed: %+v %v", v.MCPInstances, err)
 	}
 
 	audit := &fakeAudit{}

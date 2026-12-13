@@ -1,15 +1,16 @@
 package domain
 
-// Tool types of ToolConfig's discriminated union.
+// Tool types of ToolConfig's discriminated union. A connection of either kind
+// is one type named by the connection's id; the run reads the kind from the
+// connection (ADR-0071).
 const (
-	ToolCode    = "code"
-	ToolMCP     = "mcp"
-	ToolAgent   = "agent"
-	ToolOpenAPI = "openapi"
+	ToolCode       = "code"
+	ToolConnection = "connection"
+	ToolAgent      = "agent"
 )
 
-// MCPPermission is one MCP tool an agent may call.
-type MCPPermission struct {
+// ToolPermission is one tool of a connection an agent may call.
+type ToolPermission struct {
 	ToolName                 string
 	RequiresUserConfirmation *bool
 }
@@ -30,13 +31,11 @@ type Settings struct {
 	ImageModelID             *string
 	VideoModelID             *string
 	Models                   *[]ToolModel
-	MCPAllowed               *[]MCPPermission
+	Allowed                  *[]ToolPermission
 	DescriptionOverride      *string
 	AgentID                  *string
 	A2AURL                   *string
 	AuthSecretName           *string
-	OpenAPIConnectionID      *string
-	OpenAPIAllowed           *[]string
 	LoadMode                 *string
 }
 
@@ -45,7 +44,12 @@ type Tool struct {
 	Type     string
 	Name     string
 	Settings *Settings
+	// Kind is the connection kind a request named a connection entry by
+	// ("mcp" or "openapi" from the API's per-kind tool types, "" for a
+	// connection entry): a name binds to a connection of that kind only. It
+	// is never stored or rendered.
+	Kind string
 }
 
 // ToolTypes lists the union's tags in declaration order.
-func ToolTypes() []string { return []string{ToolCode, ToolMCP, ToolAgent, ToolOpenAPI} }
+func ToolTypes() []string { return []string{ToolCode, ToolConnection, ToolAgent} }
