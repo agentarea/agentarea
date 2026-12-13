@@ -51,8 +51,25 @@ func TestTheMigrationRewritesRecordedBundlesToV2(t *testing.T) {
 		schema_version, status, canonical) VALUES ($1, now(), now(), 'ws', 'u1', 'team', '0.1.0', 'installed', $2)`, id, bundleV1); err != nil {
 		t.Fatal(err)
 	}
+	// A row already in v2 is left as it is.
+	already := uuid.NewString()
+	if _, err := d.ExecContext(ctx, `INSERT INTO installed_bundles (id, created_at, updated_at, workspace_id, created_by, name,
+		schema_version, status, canonical) VALUES ($1, now(), now(), 'ws', 'u1', 'team-v2', '2', 'installed', $2)`, already, bundleV2); err != nil {
+		t.Fatal(err)
+	}
+	var v2Before string
+	if err := d.QueryRowContext(ctx, `SELECT canonical::text FROM installed_bundles WHERE id = $1`, already).Scan(&v2Before); err != nil {
+		t.Fatal(err)
+	}
 	if err := Migrate(ctx, d, Core()); err != nil {
 		t.Fatal(err)
+	}
+	var v2After string
+	if err := d.QueryRowContext(ctx, `SELECT canonical::text FROM installed_bundles WHERE id = $1`, already).Scan(&v2After); err != nil {
+		t.Fatal(err)
+	}
+	if v2After != v2Before {
+		t.Errorf("a v2 row changed:\n got %s\nwant %s", v2After, v2Before)
 	}
 	var version, canonical string
 	if err := d.QueryRowContext(ctx, `SELECT schema_version, canonical::text FROM installed_bundles WHERE id = $1`, id).
