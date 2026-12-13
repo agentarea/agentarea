@@ -3991,6 +3991,7 @@
     "iframeTitle": "MCP App",
     "closePanel": "Close panel",
     "openAppError": "Could not open this app.",
+    "back": "Back",
     "folderAppEmptyTitle": "No app to open",
     "folderAppEmptyDescription": "This connection has no interactive app, or it has not been verified yet.",
     "pin": "Pin to sidebar",
