@@ -1,7 +1,7 @@
 ---
 title: Deploy agents from a folder
 type: guide
-description: "Describe a team of agents, their MCP servers, skills, policies and schedules as files, and deploy them into a workspace with the CLI."
+description: "Describe a team of agents, their connections, skills, policies and schedules as files, and deploy them into a workspace with the CLI."
 prerequisites:
   - /concepts/integration/bundles
 related:
@@ -14,7 +14,7 @@ last_updated: 2026-11-26
 
 A bundle folder is a directory with `agentarea.yaml` at its root. That file
 names the [bundle](/concepts/integration/bundles) and says which files belong
-to it: any number of agents, plus the MCP servers, skills, policies, schedules
+to it: any number of agents, plus the connections, skills, policies, schedules
 and channels they use. `agentarea deploy` installs the folder into one
 workspace, and the next deploy updates that same install. Use a folder when the
 agents are a project you keep in version control; use the raw bundle document
@@ -36,14 +36,14 @@ files live is up to you: each section lists them by glob.
 ```yaml
 # agentarea.yaml
 name: acme-content
-schema_version: 1
+schema_version: 2
 setup:
   model: {label: Model instance, required: true}
   bot_token: {label: Telegram bot token, type: secret, required: true}
 defaults:
   model: ${setup.model}
 agents: {include: ./agents/*.md, exclude: ./agents/drafts/*}
-mcp: {include: ./mcp/*.yaml}
+connections: {include: ./connections/*.yaml}
 skills: {include: ./skills/*/}
 policies: {include: ./policies/*.yaml}
 schedules: {include: ./schedules/*.md}
@@ -56,12 +56,12 @@ targets:
 | Key | Holds | Required |
 |---|---|---|
 | `name` | The bundle's name in the workspace | Yes |
-| `schema_version` | `1`; any other value is refused | Yes |
+| `schema_version` | `2`; any other value is refused. A `1` folder is bundle v1: [convert it](#convert-a-bundle-v1-folder) | Yes |
 | `display_name`, `description` | Shown for the bundle | No |
 | `setup` | Values asked at deploy, keyed by setup key: `label` (required), `type` (`string`, `secret`, `number`, `boolean`, `select`), `required`, `help`, `default`, `options`, `min`, `max` | No |
 | `defaults` | `model`, `reasoning_effort`, `reasoning_max_tokens` and `limits` for every agent that does not set its own | No |
 | `targets` | Named workspaces to deploy to, each with its own `setup` values | No |
-| `agents`, `mcp`, `skills`, `openapi`, `policies`, `schedules`, `channels`, `streams`, `tasks`, `projects` | One section per kind of object | At least one |
+| `agents`, `connections`, `skills`, `policies`, `schedules`, `channels`, `streams`, `tasks`, `projects` | One section per kind of object | At least one |
 | `workspace` | `policies` that bind every agent of the workspace — see [workspace policies](#workspace-policies) | No |
 
 Each section is a mapping:
@@ -76,14 +76,15 @@ A file that no `include` selects is not deployed; the plan lists it as
 `ignored`. A file two sections select is an error. There is no default glob: an
 `agentarea.yaml` without includes or inline objects fails.
 
-Agents, schedules and tasks are Markdown files with YAML front matter. MCP
-servers, OpenAPI connections, policies, channels, streams and projects are
-YAML files (`.yaml` or `.yml`). A skill is a
+Agents, schedules and tasks are Markdown files with YAML front matter.
+Connections, policies, channels, streams and projects are YAML files (`.yaml`
+or `.yml`). A skill is a
 directory holding `SKILL.md`; its glob may name the directory or the
 `SKILL.md`.
 
 An object's key is the `name` written inside it, not its file name. It matches
-`[a-zA-Z][a-zA-Z0-9_-]*`, two objects of the same kind may not share it, and a
+`[a-zA-Z][a-zA-Z0-9_-]*`, two objects of the same kind may not share it (an MCP
+server and an API connection are both connections, so they may not either), and a
 file whose name differs from its `name` gets a warning. Moving a file does not
 change the object; changing its `name` does — see
 [rename an object](#rename-an-object).
@@ -112,7 +113,7 @@ change the object; changing its `name` does — see
     description: Writes posts from the editor's brief
     model: ${setup.model}
     skills: [brand-voice]
-    mcp: [sheets]
+    connections: [sheets]
     delegates: [publisher]
     limits: {run_usd: 2}
     builtin_tools: {ask_human_form: false}
@@ -128,15 +129,14 @@ change the object; changing its `name` does — see
     | `reasoning_effort` or `reasoning_max_tokens` | A reasoning level the model lists, or a token budget. Not both |
     | `client` | The id of a Codex or Claude Code client whose runner runs the agent's tasks |
     | `toolsets` | Built-in toolsets, such as `agentarea/shell`. An entry is a name, or a mapping of `name` and the toolset's settings |
-    | `skills`, `mcp` | Keys of skills and MCP servers of this bundle the agent uses |
-    | `openapi` | Keys of OpenAPI connections of this bundle the agent calls |
+    | `skills` | Keys of skills of this bundle the agent uses |
+    | `connections` | Keys of connections of this bundle the agent calls: MCP servers and API connections alike |
     | `delegates` | Keys of agents of this bundle this agent may hand work to. A delegate's result gives its `task_id`; passing it back continues that task instead of starting a new one. A delegate works in a sandbox of its own, started with a copy of this agent's files and attachments; every file it creates or changes comes back at the same path when it finishes (package caches such as `node_modules` stay with it). If another delegate wrote that path in the meantime, the file comes back as `name (2).ext` and the result says so |
     | `limits` | `monthly_<cur>` and `run_<cur>`: the agent's monthly spend cap and the budget of one run. `tasks`: how many times other agents may delegate to it, counted per value of a task metadata key (below) |
     | `builtin_tools` | `ask_human_form: false` switches off the built-in form tool |
 
-    Skills, MCP servers, OpenAPI connections and delegates are listed on each
-    agent and never
-    inherited: `defaults` refuses `skills`, `mcp`, `delegates` and `toolsets`,
+    Skills, connections and delegates are listed on each agent and never
+    inherited: `defaults` refuses `skills`, `connections`, `delegates` and `toolsets`,
     so every grant of access is a line in that agent's file. A delegate that
     is not an agent of the bundle, or agents that delegate in a cycle, fail
     the plan.
@@ -181,12 +181,15 @@ change the object; changing its `name` does — see
     `limits` key overrides the one from `defaults`, and `null` drops it.
   </Step>
 
-  <Step title="Add MCP servers">
-    One YAML file per server. Name a server from the catalog by its id and
-    give it the credentials it asks for:
+  <Step title="Add connections">
+    A connection is an MCP server (`kind: mcp`) or an
+    [API connection](#openapi-connections) (`kind: openapi`); `kind` is
+    required. One YAML file per connection. Name an MCP server from the
+    catalog by its id and give it the credentials it asks for:
 
     ```yaml
-    # mcp/sheets.yaml
+    # connections/sheets.yaml
+    kind: mcp
     name: sheets
     display_name: Google Sheets
     catalog: io.github.owner/sheets
@@ -211,7 +214,8 @@ change the object; changing its `name` does — see
     hand, or through OAuth), name it and mark it `existing`:
 
     ```yaml
-    # mcp/sentry.yaml
+    # connections/sentry.yaml
+    kind: mcp
     name: sentry
     display_name: cx-sentry   # the server's name in the workspace; defaults to name
     existing: true
@@ -386,10 +390,10 @@ change the object; changing its `name` does — see
     ```text
     Creates bundle acme-content
     Agents:
-      agent      skills       mcp     openapi  delegates  approvals
-      lead       none         none    none     writer     none
-      writer     brand-voice  sheets  none     publisher  approval tool:publish_post by anyone who may act on the run
-      publisher  none         none    none     none       approval tool:publish_post by anyone who may act on the run
+      agent      skills       connections  delegates  approvals
+      lead       none         none         writer     none
+      writer     brand-voice  sheets       publisher  approval tool:publish_post by anyone who may act on the run
+      publisher  none         none         none       approval tool:publish_post by anyone who may act on the run
     Create:
       agent       lead
       agent       writer
@@ -492,10 +496,12 @@ and [transform a stream with a processor](/guides/triggers/transform-a-stream-wi
 ## OpenAPI connections
 
 An OpenAPI connection gives agents the operations of an HTTP API as tools.
-One YAML file per API; an agent lists the keys it calls under `openapi`.
+It is a connection with `kind: openapi`, one YAML file per API, and an agent
+lists the keys it calls under `connections` with its MCP servers.
 
 ```yaml
-# openapi/crm.yaml
+# connections/crm.yaml
+kind: openapi
 name: crm
 display_name: CRM
 base_url: https://crm.example.com/api
@@ -506,6 +512,7 @@ headers:
 
 | Field | Meaning |
 |---|---|
+| `kind` | `openapi`. Required |
 | `base_url` | Where requests go. Required |
 | `spec_url` or `spec` | The OpenAPI document, by URL or inline; exactly one |
 | `headers`, `query`, `variables` | Values sent with every call: a literal, `${setup.<key>}`, or `${secret.<name>}` alone |
@@ -521,8 +528,8 @@ again.
 </Warning>
 
 A connection the workspace already has is linked by name with
-`existing: true` and nothing else, as for an MCP server: `name: checko` and
-`existing: true` give agents listing `openapi: [checko]` the workspace's
+`kind: openapi` and `existing: true` and nothing else, as for an MCP server:
+`name: checko` and `existing: true` give agents listing `connections: [checko]` the workspace's
 `checko` connection, unchanged.
 
 ## Saved tasks
@@ -547,7 +554,7 @@ with [`task`](#steps). See
 
 ## Projects
 
-A project groups agents, MCP servers and skills of the bundle by key.
+A project groups agents, connections and skills of the bundle by key.
 
 ```yaml
 # projects/sales.yaml
@@ -556,7 +563,7 @@ display_name: Sales
 description: Everything the sales team uses
 instructions: Prefer the CRM over spreadsheets.
 agents: [lead, writer]
-mcp: [sheets]
+connections: [sheets]
 skills: [brand-voice]
 ```
 
@@ -690,7 +697,7 @@ renamed_from: writer
 You write posts for Acme from the brief the editor gives you.
 ```
 
-Every kind takes `renamed_from`: agents, MCP servers, skills (in `SKILL.md`),
+Every kind takes `renamed_from`: agents, connections, skills (in `SKILL.md`),
 OpenAPI connections, policies, workspace policies, schedules, channels,
 streams, tasks and projects. The plan shows the object as an update with
 `renamed writer → copywriter`, and whatever referred to the old key — another
@@ -700,6 +707,30 @@ the object is created new. Two objects claiming one old key, or an old key the
 bundle still declares, block the plan. Once the rename is deployed,
 `renamed_from` can be removed.
 
+## Convert a bundle v1 folder
+
+Bundle v1, `schema_version: 1`, listed MCP servers under `mcp:` and API
+connections under `openapi:`, and an agent named them `mcp` and `openapi`. The
+platform reads only v2 and refuses a v1 folder. `agentarea deploy` converts a
+v1 folder before it sends it, without touching the files, and says which ones
+it converted. To rewrite the folder itself:
+
+```bash
+agentarea convert acme-content
+```
+
+- `mcp:` and `openapi:` become one `connections:` section, and each of their
+  files and inline objects gets its `kind`;
+- an agent's `mcp` and `openapi`, and a project's `mcp`, become `connections`;
+- a policy target `tool:mcp:<server>:<tool>` or
+  `tool:openapi:<connection>:<tool>` becomes `tool:conn:<connection>:<tool>`;
+- `schema_version` becomes `2`.
+
+Only changed files are written, comments kept; a v2 folder is left as it is.
+An MCP server and an API connection with the same key are refused: rename one
+first. The first deploy after the conversion shows the agents and projects
+that list connections as updated, once.
+
 ## Moving from agent.yaml
 
 A folder with `agent.yaml` and `instructions.md` instead of `agentarea.yaml`
@@ -707,9 +738,10 @@ still deploys as one agent, with a deprecation warning. A folder with both
 files is refused. To move a deployed one-agent folder without creating a
 second agent:
 
-1. Write `agentarea.yaml` with the same `name` and one include per
-   subdirectory you keep (`mcp`, `skills`, `schedules`, `channels`,
-   `policies`).
+1. Write `agentarea.yaml` with `schema_version: 2`, the same `name` and one
+   include per subdirectory you keep: `connections` for `mcp/` (add
+   `kind: mcp` to each of its files), `skills`, `schedules`, `channels`,
+   `policies`.
 2. Move the fields of `agent.yaml` into the front matter of
    `agents/<name>.md`, and `instructions.md` into its body.
 3. Add `renamed_from: agent` to that front matter. The old layout's agent had
@@ -737,7 +769,7 @@ its own `.agentarea/deployments.json`.
 ```text
 acme/
 ├── agentarea.yaml   name, teams, shared, links
-├── shared/      mcp/telegram.yaml  skills/brand-voice/SKILL.md
+├── shared/      connections/telegram.yaml  skills/brand-voice/SKILL.md
 ├── marketing/   agentarea.yaml  agents/writer.md
 └── sales/       agentarea.yaml  agents/closer.md
 ```
@@ -767,7 +799,7 @@ organization root, as if the file sat in the team folder:
 
 ```yaml
 # sales/agentarea.yaml
-mcp: {include: [./mcp/*.yaml, ./shared/mcp/telegram.yaml]}
+connections: {include: [./connections/*.yaml, ./shared/connections/telegram.yaml]}
 skills: {include: ./shared/skills/*/}
 ```
 
@@ -813,6 +845,11 @@ see [start a task](/guides/tasks/start-a-task).
   <Accordion title="Deploy fails with No agentarea.yaml">
     The folder root has neither `agentarea.yaml` nor `agent.yaml`. Run
     `agentarea init <dir>`, or deploy the folder that holds the entry file.
+  </Accordion>
+  <Accordion title="Deploy says the folder is bundle v1">
+    `schema_version: 1` folders list MCP servers and API connections in
+    separate sections. Run `agentarea convert <dir>` and commit the result;
+    see [convert a bundle v1 folder](#convert-a-bundle-v1-folder).
   </Accordion>
   <Accordion title="A file was not deployed">
     No `include` selects it, and the plan lists it as `ignored`. Widen the

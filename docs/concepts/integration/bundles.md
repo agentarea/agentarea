@@ -35,18 +35,21 @@ part-way through, after resources have already been created.
 
 ### One fully-inlined document, referenced by key
 
-Schema version `0.1.0`. Every entity has a `key` — a stable in-document
+Schema version `2`. Every entity has a `key` — a stable in-document
 identifier matching `[a-zA-Z][a-zA-Z0-9_]*` — and entities reference each other
-by key, never by database id. An agent lists `mcps: [github]` and `skills:
-[triage]`; an automation names `agent: triage_bot`. The installer resolves keys
+by key, never by database id. An agent lists `connections: [github]` and `skills:
+[triage]`; an automation names `agent: triage_bot`; a policy names a
+connection's tool `tool:conn:github:create_issue`. A v1 document
+(`0.1.0`, with `mcps` and `openapi`) is refused; the CLI converts a v1 folder
+([convert a bundle v1 folder](/guides/agents/deploy-from-a-folder#convert-a-bundle-v1-folder)). The installer resolves keys
 to real ids at install time, which is what makes the document portable.
 
 | Section | Becomes |
 |---|---|
 | `setup` | The form the user fills in. The only place user-supplied values enter. |
-| `mcps` | An MCP server spec plus a configured instance |
+| `connections` | MCP servers and API connections in one list: each entry's `kind` is `mcp` (an MCP server spec plus a configured instance) or `openapi` (an API connection), and the rest of it is that kind's fields. One set of keys across both kinds |
 | `skills` | A skill, from inline content or a GitHub URL |
-| `agents` | An agent with its instruction, model, MCP tools, and skills |
+| `agents` | An agent with its instruction, model, connections, and skills |
 | `channels` | An inbound trigger so messages reach an agent and replies come back |
 | `automations` | A cron trigger that runs an agent on a schedule |
 | `policies` | Governance rules bound to the workspace or to one of the bundle's agents |
@@ -64,8 +67,9 @@ setup:
     type: secret
     required: true
 
-mcps:
-  - key: github
+connections:
+  - kind: mcp
+    key: github
     name: GitHub
     json_spec: { type: url, endpoint_url: https://api.githubcopilot.com/mcp/ }
     bindings:
@@ -97,8 +101,9 @@ setup:
     type: secret
     required: true
 
-mcps:
-  - key: app
+connections:
+  - kind: mcp
+    key: app
     name: My app tools
     json_spec: { type: url, endpoint_url: https://app.example.com/mcp }
     bindings:
@@ -302,11 +307,11 @@ preview, moves those failures to a point where nothing has been created yet.
   `python`, `python3`, `node`, `bunx`, `deno`. A command that is a local path or
   references `${CLAUDE_PLUGIN_ROOT}` is skipped with a reason recorded, not
   failed. Docker and URL MCPs are always accepted.
-- **Channels are Telegram only** and **automations are cron only** in `0.1.0`.
+- **Channels are Telegram only** and **automations are cron only** in a bundle.
   The schema is a closed literal in both cases, so anything else fails
   validation.
 - **Skills support inline content and GitHub only.** Zip and S3 import are not in
-  `0.1.0`.
+  a bundle.
 - **Export screening is heuristic.** A credential in plain MCP configuration
   that matches none of the rules above (a short token in an unnamed positional
   argument, for example) is exported as written. Store credentials as secret
@@ -328,6 +333,6 @@ preview, moves those failures to a point where nothing has been created yet.
     How a bundle reaches a workspace as a catalog item
   </Card>
   <Card title="MCP" icon="plug" href="/concepts/integration/mcp">
-    What the `mcps` section provisions
+    What a connection of kind `mcp` provisions
   </Card>
 </Columns>

@@ -174,8 +174,10 @@ it is a property of the sandbox runtime, not of the agent.
   skills.** `text-processing` is always present, `tool-execution` appears when
   the agent has any tools, `task-planning` when `planning` is set. Attached
   skills are not enumerated there — see [A2A](/concepts/agents/a2a).
-- **A bundle pins one schema version.** `schema_version` must equal `0.1.0`
-  exactly; there is no forward or backward compatibility range.
+- **A bundle pins one schema version.** `schema_version` must equal `2`
+  exactly; there is no forward or backward compatibility range. A v1 bundle is
+  refused, and the CLI converts a v1 folder
+  ([convert a bundle v1 folder](/guides/agents/deploy-from-a-folder#convert-a-bundle-v1-folder)).
 - **Approval reconciliation is scoped to the tools you send.** Rules are
   reconciled to exactly the ticked targets in the submitted config, so a write
   that omits a tool removes its approval rule.

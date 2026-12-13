@@ -444,14 +444,14 @@ function describe(
     };
     n("agents", "agent");
     n("skills", "skill");
-    n("mcps", "connection");
+    n("connections", "connection");
     n("channels", "channel");
     n("automations", "automation");
     return {
       ...base,
       title: str(spec.display_name) || str(spec.name) || item.name,
       category: serverCategory ?? str(meta?.category),
-      integrations: arr(spec.mcps)
+      integrations: arr(spec.connections)
         .map((m) => String(m.name ?? ""))
         .filter(Boolean),
       meta: counts,

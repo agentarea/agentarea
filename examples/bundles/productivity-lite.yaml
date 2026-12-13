@@ -6,7 +6,7 @@
 #
 # Try it: paste this at /bundles/import, or deep-link
 #   https://app.agentarea.ai/bundles/import?src=<url-to-this-file>
-schema_version: "0.1.0"
+schema_version: "2"
 name: productivity-lite
 display_name: Productivity Lite
 description: >-

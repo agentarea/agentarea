@@ -42,9 +42,9 @@ in the dashboard or from Claude Code.
 
 ### The organization is a folder
 
-An agent is a Markdown file: the front matter says which model it runs on, which MCP
-servers, skills and colleagues it may use, and what it may spend; the body is its
-instructions. A team is a folder of agents with the MCP servers, skills, policies,
+An agent is a Markdown file: the front matter says which model it runs on, which
+connections (MCP servers and APIs), skills and colleagues it may use, and what it may
+spend; the body is its instructions. A team is a folder of agents with the connections, skills, policies,
 schedules and channels they use, deployed into one workspace. An organization is a
 folder of teams. Keep it in git, and every grant of access is a line in a diff someone
 reviews. Credentials never live in the folder.
@@ -52,13 +52,13 @@ reviews. Credentials never live in the folder.
 ```text
 acme/
 ├── agentarea.yaml              which team deploys to which workspace
-├── shared/                     MCP servers and skills any team may include
-│   ├── mcp/telegram.yaml
+├── shared/                     connections and skills any team may include
+│   ├── connections/telegram.yaml
 │   └── skills/brand-voice/SKILL.md
 ├── support/
 │   ├── agentarea.yaml          the team: its setup values and which files belong to it
 │   ├── agents/                 support.md  analyst.md
-│   ├── mcp/stripe.yaml
+│   ├── connections/stripe.yaml   kind: mcp
 │   ├── policies/refunds.yaml
 │   ├── channels/support-bot.yaml
 │   └── schedules/weekly-report.md
@@ -72,7 +72,7 @@ acme/
 name: support
 description: Answers customers and refunds when the policy allows it
 model: ${setup.model}
-mcp: [stripe, telegram]
+connections: [stripe, telegram]
 skills: [brand-voice]
 delegates: [analyst]
 limits: {monthly_usd: 200, run_usd: 2}
@@ -87,7 +87,7 @@ The suffix in `limits` is the deployment's billing currency.
 # support/policies/refunds.yaml: a refund waits until Alice approves it
 name: refunds
 subject: support
-target: tool:mcp:stripe:create_refund
+target: tool:conn:stripe:create_refund
 effect: approval
 approvers: [alice@acme.com]
 ```

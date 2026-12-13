@@ -220,6 +220,7 @@ def _url_mcp(key: str, name: str, endpoint_url: str) -> dict[str, Any]:
     so no auth config is baked into the bundle.
     """
     return {
+        "kind": "mcp",
         "key": key,
         "name": name,
         "json_spec": {"type": "url", "endpoint_url": endpoint_url},
@@ -234,6 +235,7 @@ def _stdio_mcp(key: str, name: str, command: str, args: list[str]) -> dict[str, 
     container start, long after the install reports success.
     """
     return {
+        "kind": "mcp",
         "key": key,
         "name": name,
         "json_spec": {"type": "command", "command": command, "args": args},
@@ -250,14 +252,14 @@ def _bundle(
     capabilities: list[str],
     setup: list[dict[str, Any]] | None = None,
     skills: list[dict[str, Any]] | None = None,
-    mcps: list[dict[str, Any]] | None = None,
+    connections: list[dict[str, Any]] | None = None,
     agents: list[dict[str, Any]] | None = None,
     channels: list[dict[str, Any]] | None = None,
     automations: list[dict[str, Any]] | None = None,
     policies: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     bundle: dict[str, Any] = {
-        "schema_version": "0.1.0",
+        "schema_version": "2",
         "name": name,
         "display_name": display_name,
         "description": description.strip(),
@@ -271,8 +273,8 @@ def _bundle(
         bundle["setup"] = setup
     if skills:
         bundle["skills"] = skills
-    if mcps:
-        bundle["mcps"] = mcps
+    if connections:
+        bundle["connections"] = connections
     if agents:
         bundle["agents"] = agents
     if channels:
@@ -327,7 +329,7 @@ BUNDLES: list[dict[str, Any]] = [
             _skill("incident_triage", "Incident Triage", "# Incident Triage\nClassify an incident by severity (S1-S4), summarize impact, and propose the next concrete action. Be terse and decisive."),
             _skill("status_digest", "Status Digest", "# Status Digest\nProduce a short daily digest: what changed, what's at risk, and what needs a human. Lead with the one thing that matters most."),
         ],
-        mcps=[
+        connections=[
             _stdio_mcp("web", "Web Fetch", "uvx", ["mcp-server-fetch"]),
         ],
         agents=[
@@ -335,7 +337,7 @@ BUNDLES: list[dict[str, Any]] = [
                 "watcher",
                 "Ops Pulse Watcher",
                 "You are an operations watcher. Triage incidents, fetch status pages when asked, and produce crisp digests. Never take destructive actions; if something looks risky, ask for human approval.",
-                mcps=["web"],
+                connections=["web"],
                 skills=["incident_triage", "status_digest"],
             )
         ],
@@ -521,11 +523,11 @@ BUNDLES: list[dict[str, Any]] = [
         skills=[
             _skill("triage_rules", "Triage Rules", "# Triage Rules\nGroup by urgency; draft routine replies."),
         ],
-        mcps=[
+        connections=[
             _url_mcp("mail", "Mail Connector", "https://mcp.example.com/mail"),
         ],
         agents=[
-            _agent_def("triager", "Email Triager", "Triage the inbox and surface what needs attention.", skills=["triage_rules"], mcps=["mail"]),
+            _agent_def("triager", "Email Triager", "Triage the inbox and surface what needs attention.", skills=["triage_rules"], connections=["mail"]),
         ],
         automations=[
             {
@@ -676,7 +678,7 @@ BUNDLES: list[dict[str, Any]] = [
             _skill("release_digest", "Release Digest", "# Release Digest\nSummarize what shipped since the last digest: version, headline change, and whether it is breaking. Lead with anything that needs action today."),
             _skill("risk_callout", "Risk Callout", "# Risk Callout\nFor a release note, name the breaking changes, deprecations, and security fixes, and state the upgrade action for each. Say so explicitly when a release carries none."),
         ],
-        mcps=[
+        connections=[
             _stdio_mcp("web", "Web Fetch", "uvx", ["mcp-server-fetch"]),
         ],
         agents=[
@@ -684,7 +686,7 @@ BUNDLES: list[dict[str, Any]] = [
                 "radar",
                 "Release Radar",
                 "You track releases of the projects the team depends on. Fetch the release notes, separate breaking changes from routine ones, and state the upgrade action. Quote the version numbers you actually read; if a page cannot be fetched, say so instead of guessing.",
-                mcps=["web"],
+                connections=["web"],
                 skills=["release_digest", "risk_callout"],
             )
         ],
