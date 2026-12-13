@@ -10,6 +10,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/store"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
@@ -19,10 +20,12 @@ import (
 type batchGraph struct {
 	*recGraph
 	refuse map[string]bool
+	// denyAll refuses everything: no tuple, no grant.
+	denyAll *bool
 }
 
 func (g batchGraph) Check(_ context.Context, _, relation, _, id string) (bool, error) {
-	return !g.denied[id] && !g.refuse[relation+":"+id], nil
+	return !*g.denyAll && !g.denied[id] && !g.refuse[relation+":"+id], nil
 }
 
 func (g batchGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
@@ -37,7 +40,7 @@ func (g batchGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]
 // whose API connections are stored too.
 func unifiedFixture(t *testing.T) (*instFixture, batchGraph) {
 	f := newInstFixture(t)
-	g := batchGraph{recGraph: f.graph, refuse: map[string]bool{}}
+	g := batchGraph{recGraph: f.graph, refuse: map[string]bool{}, denyAll: new(bool)}
 	g.denied = map[string]bool{}
 	f.svc.d.Graph = g
 	f.svc.perms = authz.NewPermissions(g, nil)
@@ -90,7 +93,7 @@ func TestConnectionsOfBothKindsListWithTheirRights(t *testing.T) {
 	g.denied[hidden] = true
 	g.refuse[authz.CanWrite+":"+api] = true
 
-	items, err := f.svc.Items(ctx, f.c, "")
+	items, _, err := f.svc.Items(ctx, f.c, "", 100, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +108,7 @@ func TestConnectionsOfBothKindsListWithTheirRights(t *testing.T) {
 	if rights[mcp] != (Rights{CanEdit: true, CanManage: true}) || rights[api] != (Rights{CanManage: true}) || rights[managed] != (Rights{}) {
 		t.Fatalf("rights %+v", rights)
 	}
-	apis, err := f.svc.Items(ctx, f.c, "openapi")
+	apis, _, err := f.svc.Items(ctx, f.c, "openapi", 100, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,8 +120,12 @@ func TestConnectionsOfBothKindsListWithTheirRights(t *testing.T) {
 	if err != nil || it.Kind != "openapi" || it.Rights != (Rights{CanManage: true}) {
 		t.Fatalf("item %+v %v", it, err)
 	}
-	if _, err := f.svc.Item(ctx, f.c, uuid.MustParse(hidden)); !errors.Is(err, authz.ErrDenied) {
-		t.Fatalf("a connection the caller may not read: %v", err)
+	var notFound *domain.NotFound
+	if _, err := f.svc.Item(ctx, f.c, uuid.MustParse(hidden)); !errors.As(err, &notFound) {
+		t.Fatalf("a connection the caller may not read is not found: %v", err)
+	}
+	if _, err := f.svc.UpdateItem(ctx, f.c, uuid.MustParse(hidden), InstancePatchIn{}, ConnectionPatch{}); !errors.As(err, &notFound) {
+		t.Fatalf("a change to a connection the caller may not read: %v", err)
 	}
 	if err := f.svc.RequireConnectionEdit(ctx, f.c, uuid.MustParse(mcp)); err != nil {
 		t.Fatalf("edit an MCP server: %v", err)
@@ -130,8 +137,58 @@ func TestConnectionsOfBothKindsListWithTheirRights(t *testing.T) {
 	if err := f.svc.RequireConnectionEdit(ctx, f.c, uuid.MustParse(managed)); !errors.Is(err, ErrPlatformConnection) {
 		t.Fatalf("edit a platform connection: %v", err)
 	}
-	if err := f.svc.DeleteItem(ctx, f.c, uuid.MustParse(hidden)); !errors.Is(err, authz.ErrDenied) {
-		t.Fatalf("delete a connection the caller may not manage: %v", err)
+	if err := f.svc.DeleteItem(ctx, f.c, uuid.MustParse(hidden)); !errors.As(err, &notFound) {
+		t.Fatalf("delete a connection the caller may not read: %v", err)
+	}
+	g.refuse[authz.CanManage+":"+api] = true
+	if err := f.svc.DeleteItem(ctx, f.c, uuid.MustParse(api)); !errors.Is(err, authz.ErrDenied) {
+		t.Fatalf("delete a connection the caller may read but not manage: %v", err)
+	}
+	if err := f.svc.DeleteItem(ctx, f.c, uuid.MustParse(managed)); !errors.Is(err, ErrPlatformConnection) {
+		t.Fatalf("delete a platform connection: %v", err)
+	}
+}
+
+// A connection the platform manages has no tuples: with a graph that grants
+// nothing it still lists and opens, with no rights, and nothing else does.
+// A page counts every readable row, and only its own rows are built.
+func TestPlatformConnectionsListWithoutTuplesAndPagesCount(t *testing.T) {
+	f, g := unifiedFixture(t)
+	ctx := context.Background()
+	platform := "platform"
+	mine := f.apiConnection(t, "Mine", nil, "null")
+	managed := f.apiConnection(t, "Search", &platform, "null")
+	*g.denyAll = true
+	items, total, err := f.svc.Items(ctx, f.c, "", 100, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := itemIDs(items, mine, managed); total != len(items) || !slices.Equal(got, []string{"openapi:" + managed}) {
+		t.Fatalf("listed %v of %d", got, total)
+	}
+	for _, it := range items {
+		if !it.platformManaged() {
+			t.Fatalf("listed %s with no grant", it.ID())
+		}
+	}
+	it, err := f.svc.Item(ctx, f.c, uuid.MustParse(managed))
+	if err != nil || it.Rights != (Rights{}) {
+		t.Fatalf("platform connection %+v %v", it, err)
+	}
+
+	*g.denyAll = false
+	f.apiConnection(t, "Other", nil, "null")
+	all, n, err := f.svc.Items(ctx, f.c, "openapi", 1000, 0)
+	if err != nil || n != len(all) || n < 3 {
+		t.Fatalf("all: %d of %d %v", len(all), n, err)
+	}
+	page, total, err := f.svc.Items(ctx, f.c, "openapi", 1, 1)
+	if err != nil || total != n || len(page) != 1 || page[0].ID() != all[1].ID() {
+		t.Fatalf("page %v of %d %v", page, total, err)
+	}
+	past, total, err := f.svc.Items(ctx, f.c, "openapi", 10, n)
+	if err != nil || total != n || len(past) != 0 {
+		t.Fatalf("past the end %v of %d %v", past, total, err)
 	}
 }
 

@@ -26,8 +26,8 @@ func (p platformConnections) h() handlers.ConnectionsToolset {
 	return handlers.ConnectionsToolset{Svc: p.m.svc}
 }
 
-func (p platformConnections) List(ctx context.Context, c authn.Caller, kind string) ([]json.RawMessage, error) {
-	return p.h().List(ctx, c, kind)
+func (p platformConnections) List(ctx context.Context, c authn.Caller, kind string, limit, offset int) ([]json.RawMessage, int, error) {
+	return p.h().List(ctx, c, kind, limit, offset)
 }
 
 func (p platformConnections) Get(ctx context.Context, c authn.Caller, id string) (json.RawMessage, error) {

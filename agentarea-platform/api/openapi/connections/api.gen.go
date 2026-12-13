@@ -323,6 +323,14 @@ type ConnectionCreate struct {
 // ConnectionCreateKind defines model for ConnectionCreate.Kind.
 type ConnectionCreateKind string
 
+// ConnectionList One page of connections and how many the caller may read.
+type ConnectionList struct {
+	Items []ConnectionResponse `json:"items"`
+
+	// Total Every connection the caller may read, of the kind asked for.
+	Total int `json:"total"`
+}
+
 // ConnectionResponse A connection of either kind (ADR-0071): its own fields, the caller's rights on it, and its kind's fields in the object named by its kind; the other kind's object is null.
 type ConnectionResponse struct {
 	AuthConfigId *string `json:"auth_config_id"`
@@ -1031,7 +1039,9 @@ type OauthConsentV1OauthConsentGetParams struct {
 // ListConnectionsV1ConnectionsGetParams defines parameters for ListConnectionsV1ConnectionsGet.
 type ListConnectionsV1ConnectionsGetParams struct {
 	// Kind Only connections of this kind; both when omitted.
-	Kind *ListConnectionsV1ConnectionsGetParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Kind   *ListConnectionsV1ConnectionsGetParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Limit  *int                                       `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int                                       `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // ListConnectionsV1ConnectionsGetParamsKind defines parameters for ListConnectionsV1ConnectionsGet.
@@ -2379,6 +2389,32 @@ func (siw *ServerInterfaceWrapper) ListConnectionsV1ConnectionsGet(w http.Respon
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
 		}
 		return
 	}
@@ -5047,7 +5083,7 @@ type ListConnectionsV1ConnectionsGetResponseObject interface {
 	VisitListConnectionsV1ConnectionsGetResponse(w http.ResponseWriter) error
 }
 
-type ListConnectionsV1ConnectionsGet200JSONResponse []ConnectionResponse
+type ListConnectionsV1ConnectionsGet200JSONResponse ConnectionList
 
 func (response ListConnectionsV1ConnectionsGet200JSONResponse) VisitListConnectionsV1ConnectionsGetResponse(w http.ResponseWriter) error {
 

@@ -12992,6 +12992,23 @@ export type SidebarPins = {
     pins: Array<SidebarPin>;
 };
 /**
+ * ConnectionList
+ *
+ * One page of connections and how many the caller may read.
+ */
+export type ConnectionList = {
+    /**
+     * Items
+     */
+    items: Array<ConnectionResponse>;
+    /**
+     * Total
+     *
+     * Every connection the caller may read, of the kind asked for.
+     */
+    total: number;
+};
+/**
  * ConnectionResponse
  *
  * A connection of either kind (ADR-0071): its own fields, the caller's rights on it, and its kind's fields in the object named by its kind; the other kind's object is null.
@@ -23015,6 +23032,14 @@ export type ListConnectionsV1ConnectionsGetData = {
          * Only connections of this kind; both when omitted.
          */
         kind?: 'mcp' | 'openapi' | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
     };
     url: '/v1/workspaces/{workspace}/connections/';
 };
@@ -23027,11 +23052,9 @@ export type ListConnectionsV1ConnectionsGetErrors = {
 export type ListConnectionsV1ConnectionsGetError = ListConnectionsV1ConnectionsGetErrors[keyof ListConnectionsV1ConnectionsGetErrors];
 export type ListConnectionsV1ConnectionsGetResponses = {
     /**
-     * Response List Connections V1 Connections  Get
-     *
      * Successful Response
      */
-    200: Array<ConnectionResponse>;
+    200: ConnectionList;
 };
 export type ListConnectionsV1ConnectionsGetResponse = ListConnectionsV1ConnectionsGetResponses[keyof ListConnectionsV1ConnectionsGetResponses];
 export type CreateConnectionV1ConnectionsPostData = {

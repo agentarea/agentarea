@@ -43,16 +43,22 @@ func connectionTools(p connectionsapi.PlatformConnectionTools) map[string]toolDe
 	return map[string]toolDef{
 		"list": {title: "List connections", effect: effectRead, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
-				Kind string `json:"kind"`
+				Kind   string `json:"kind"`
+				Limit  *int   `json:"limit"`
+				Offset int    `json:"offset"`
 			}](args)
 			if err != nil {
 				return nil, err
 			}
-			items, err := p.List(ctx, c, in.Kind)
+			limit := 100
+			if in.Limit != nil {
+				limit = *in.Limit
+			}
+			items, total, err := p.List(ctx, c, in.Kind, max(1, min(limit, maxListed)), in.Offset)
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"items": items, "total": len(items)}, nil
+			return map[string]any{"items": items, "total": total}, nil
 		}},
 		"get": {title: "Get connection", effect: effectRead, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[connectionIDArgs](args)

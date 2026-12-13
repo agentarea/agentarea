@@ -129,7 +129,7 @@ func TestConnectionsRoutes(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(body, `"id":"`+id+`","kind":"openapi"`) || !strings.Contains(body, `"can_edit":false,"can_manage":true`) {
 		t.Fatalf("list: %d %s", code, body)
 	}
-	if code, body = call(t, s, http.MethodGet, "/connections/?kind=mcp", ""); code != http.StatusOK || body != "[]" {
+	if code, body = call(t, s, http.MethodGet, "/connections/?kind=mcp", ""); code != http.StatusOK || body != `{"items":[],"total":0}` {
 		t.Fatalf("MCP list: %d %s", code, body)
 	}
 	if code, body = call(t, s, http.MethodPatch, "/connections/"+id, `{"name":"cats"}`); code != http.StatusForbidden ||
@@ -142,11 +142,13 @@ func TestConnectionsRoutes(t *testing.T) {
 		t.Fatalf("patch: %d %s", code, body)
 	}
 	g.refuse[authz.CanRead+":"+id] = true
-	if code, body = call(t, s, http.MethodGet, "/connections/?kind=openapi", ""); code != http.StatusOK || body != "[]" {
+	if code, body = call(t, s, http.MethodGet, "/connections/?kind=openapi", ""); code != http.StatusOK || body != `{"items":[],"total":0}` {
 		t.Fatalf("an unreadable connection listed: %d %s", code, body)
 	}
-	if code, _ = call(t, s, http.MethodGet, "/connections/"+id, ""); code != http.StatusForbidden {
-		t.Fatalf("an unreadable connection shown: %d", code)
+	for _, m := range []string{http.MethodGet, http.MethodPatch, http.MethodDelete} {
+		if code, body = call(t, s, m, "/connections/"+id, `{"name":"x"}`); code != http.StatusNotFound || !strings.Contains(body, "Connection not found") {
+			t.Fatalf("%s of an unreadable connection: %d %s", m, code, body)
+		}
 	}
 	if len(st.rows) != 1 {
 		t.Fatalf("rows %d", len(st.rows))
@@ -167,8 +169,10 @@ func TestConnectionsRouteRefusals(t *testing.T) {
 			t.Errorf("%s: %d %s", c.body, code, body)
 		}
 	}
-	if code, _ := call(t, s, http.MethodGet, "/connections/?kind=ftp", ""); code != http.StatusUnprocessableEntity {
-		t.Errorf("kind filter: %d", code)
+	for _, q := range []string{"kind=ftp", "limit=0", "limit=1001", "offset=-1"} {
+		if code, _ := call(t, s, http.MethodGet, "/connections/?"+q, ""); code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d", q, code)
+		}
 	}
 	if code, _ := call(t, s, http.MethodGet, "/connections/"+uuid.NewString(), ""); code != http.StatusNotFound {
 		t.Errorf("unknown connection: %d", code)

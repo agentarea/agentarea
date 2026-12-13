@@ -408,9 +408,9 @@ func TestClientsToolset(t *testing.T) {
 // fakeConnections records each connections call and the document it got.
 type fakeConnections struct{ *recorder }
 
-func (f fakeConnections) List(_ context.Context, _ authn.Caller, kind string) ([]json.RawMessage, error) {
-	f.saw("list %q", kind)
-	return []json.RawMessage{json.RawMessage(`{"id":"k1","kind":"mcp"}`)}, nil
+func (f fakeConnections) List(_ context.Context, _ authn.Caller, kind string, limit, offset int) ([]json.RawMessage, int, error) {
+	f.saw("list %q %d %d", kind, limit, offset)
+	return []json.RawMessage{json.RawMessage(`{"id":"k1","kind":"mcp"}`)}, 7, nil
 }
 func (f fakeConnections) Get(_ context.Context, _ authn.Caller, id string) (json.RawMessage, error) {
 	f.saw("get %s", id)
@@ -437,8 +437,8 @@ func TestConnectionsToolset(t *testing.T) {
 	rec := &recorder{}
 	ts := toolsetNamed(t, Providers{Connections: fakeConnections{rec}}, "connections")
 	runToolCases(t, ts, rec, []toolCase{
-		{"connections_list", `{}`, `list ""`, `{"items":[{"id":"k1","kind":"mcp"}],"total":1}`, false},
-		{"connections_list", `{"kind":"openapi"}`, `list "openapi"`, `"total":1`, false},
+		{"connections_list", `{}`, `list "" 100 0`, `{"items":[{"id":"k1","kind":"mcp"}],"total":7}`, false},
+		{"connections_list", `{"kind":"openapi","limit":5000,"offset":20}`, `list "openapi" 1000 20`, `"total":7`, false},
 		{"connections_get", `{"connection_id":"gone"}`, "get gone", "Connection not found", true},
 		{"connections_create", `{"kind":"openapi","name":"Pets","openapi_json":"{\"base_url\":\"https://x\"}"}`,
 			`create {"kind":"openapi","name":"Pets","openapi":{"base_url":"https://x"}}`, `{"id":"k2"}`, false},

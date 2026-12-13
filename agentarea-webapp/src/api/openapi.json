@@ -23665,6 +23665,29 @@
         "title": "SidebarPins",
         "type": "object"
       },
+      "ConnectionList": {
+        "description": "One page of connections and how many the caller may read.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "description": "Every connection the caller may read, of the kind asked for.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ConnectionList",
+        "type": "object"
+      },
       "ConnectionResponse": {
         "title": "ConnectionResponse",
         "type": "object",
@@ -49617,7 +49640,7 @@
       "get": {
         "operationId": "list_connections_v1_connections__get",
         "summary": "List Connections",
-        "description": "The connections of either kind the caller may read: MCP servers and API connections (ADR-0071).",
+        "description": "One page of the connections of either kind the caller may read, MCP servers first, and how many there are (ADR-0071).",
         "parameters": [
           {
             "description": "Only connections of this kind; both when omitted.",
@@ -49642,6 +49665,30 @@
             }
           },
           {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
             "description": "Slug of the workspace the request acts in",
             "in": "path",
             "name": "workspace",
@@ -49660,11 +49707,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ConnectionResponse"
-                  },
-                  "title": "Response List Connections V1 Connections  Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/ConnectionList"
                 }
               }
             },

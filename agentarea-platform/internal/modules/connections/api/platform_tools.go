@@ -129,9 +129,9 @@ type OpenAPIDiscovery struct {
 // PlatformConnectionTools is what the platform connections toolset calls
 // (ADR-0071): a connection of either kind, each one the JSON object the
 // /connections API answers with. doc is a /connections create or patch body;
-// kind "" lists both kinds.
+// kind "" lists both kinds. List is one page and the total.
 type PlatformConnectionTools interface {
-	List(ctx context.Context, c authn.Caller, kind string) ([]json.RawMessage, error)
+	List(ctx context.Context, c authn.Caller, kind string, limit, offset int) ([]json.RawMessage, int, error)
 	Get(ctx context.Context, c authn.Caller, id string) (json.RawMessage, error)
 	Create(ctx context.Context, c authn.Caller, doc json.RawMessage) (json.RawMessage, error)
 	Update(ctx context.Context, c authn.Caller, id string, doc json.RawMessage) (json.RawMessage, error)

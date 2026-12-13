@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"math"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -65,55 +67,80 @@ func (s *Service) ConnectionKind(ctx context.Context, c authn.Caller, id uuid.UU
 		return "", err
 	}
 	if kind == "" {
-		return "", &domain.NotFound{Msg: "Connection not found"}
+		return "", errConnectionNotFound
 	}
 	return kind, nil
 }
 
-// Items is the connections of either kind the caller may read, kind "" for
-// both: each row the workspace sees is asked of the graph in one batch
-// (ADR-0070), then its rights in another. MCP servers come first, each kind
-// in its own list order.
-func (s *Service) Items(ctx context.Context, c authn.Caller, kind string) ([]Item, error) {
-	var items []Item
+// Items is one page of the connections of either kind the caller may read,
+// kind "" for both, and how many there are. Rows are selected in the DB and
+// each is asked of the graph in one batch (ADR-0070); a connection the
+// platform manages has no tuples and is readable by every workspace, as an
+// agent may use it. Only the page's rows are made views, and their rights
+// asked in one more batch. MCP servers come first, each kind in its own list
+// order.
+func (s *Service) Items(ctx context.Context, c authn.Caller, kind string, limit, offset int) ([]Item, int, error) {
+	var insts []domain.Instance
+	var members map[string]domain.Instance
+	var conns []domain.Connection
 	if kind == "" || kind == api.KindMCP {
-		views, err := s.ListInstances(ctx, c)
-		if err != nil {
-			return nil, err
-		}
-		for i := range views {
-			items = append(items, Item{Kind: api.KindMCP, Instance: &views[i]})
+		var err error
+		if insts, members, err = s.listInstances(ctx, c); err != nil {
+			return nil, 0, err
 		}
 	}
 	if kind == "" || kind == api.KindOpenAPI {
-		views, err := s.ListConnections(ctx, c, ConnectionFilter{}, maxItems, 0)
+		err := s.read(ctx, c, func(sess db.Session) (err error) {
+			conns, err = s.d.Connections.List(ctx, sess, ConnectionFilter{}, math.MaxInt32, 0)
+			return err
+		})
 		if err != nil {
-			return nil, err
-		}
-		for i := range views {
-			items = append(items, Item{Kind: api.KindOpenAPI, API: &views[i]})
+			return nil, 0, err
 		}
 	}
-	items, err := s.readable(ctx, c, items)
+	var asked []string
+	for _, r := range insts {
+		if !r.PlatformManaged() {
+			asked = append(asked, r.ID)
+		}
+	}
+	for _, r := range conns {
+		if !r.PlatformManaged() {
+			asked = append(asked, r.ID)
+		}
+	}
+	readable, err := s.readableIDs(ctx, c, asked)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return items, s.withRights(ctx, c, items)
+	insts = slices.DeleteFunc(insts, func(r domain.Instance) bool { return !r.PlatformManaged() && !readable[r.ID] })
+	conns = slices.DeleteFunc(conns, func(r domain.Connection) bool { return !r.PlatformManaged() && !readable[r.ID] })
+	total := len(insts) + len(conns)
+	from, to := min(offset, total), min(offset+limit, total)
+	pageInsts := insts[min(from, len(insts)):min(to, len(insts))]
+	pageConns := conns[max(from-len(insts), 0):max(to-len(insts), 0)]
+	items := make([]Item, 0, to-from)
+	iv, err := s.instanceViews(ctx, c, pageInsts, members)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range iv {
+		items = append(items, Item{Kind: api.KindMCP, Instance: &iv[i]})
+	}
+	cv, err := s.views(ctx, c, pageConns)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range cv {
+		items = append(items, Item{Kind: api.KindOpenAPI, API: &cv[i]})
+	}
+	return items, total, s.withRights(ctx, c, items)
 }
 
-// maxItems bounds the API connections one list reads.
-const maxItems = 1000
-
-// Item is the connection id of either kind, when the caller may read it.
+// Item is the connection id of either kind, when the caller may read it; one
+// it may not read is not found.
 func (s *Service) Item(ctx context.Context, c authn.Caller, id uuid.UUID) (Item, error) {
-	kind, err := s.ConnectionKind(ctx, c, id)
-	if err != nil {
-		return Item{}, err
-	}
-	if err := s.Require(ctx, c, "view", "connection", id.String()); err != nil {
-		return Item{}, err
-	}
-	it, err := s.itemOfKind(ctx, c, id, kind)
+	it, err := s.readableItem(ctx, c, id)
 	if err != nil {
 		return Item{}, err
 	}
@@ -123,6 +150,23 @@ func (s *Service) Item(ctx context.Context, c authn.Caller, id uuid.UUID) (Item,
 	}
 	return items[0], nil
 }
+
+// readableItem is the connection id when the caller may read it, else "not
+// found", as a folder app the caller cannot see is. A connection the platform
+// manages is readable by every workspace.
+func (s *Service) readableItem(ctx context.Context, c authn.Caller, id uuid.UUID) (Item, error) {
+	it, err := s.itemOf(ctx, c, id)
+	if err != nil || it.platformManaged() {
+		return it, err
+	}
+	err = s.Require(ctx, c, "view", "connection", id.String())
+	if errors.Is(err, authz.ErrDenied) {
+		return Item{}, errConnectionNotFound
+	}
+	return it, err
+}
+
+var errConnectionNotFound = &domain.NotFound{Msg: "Connection not found"}
 
 // itemOf is the connection id's row, without asking the graph.
 func (s *Service) itemOf(ctx context.Context, c authn.Caller, id uuid.UUID) (Item, error) {
@@ -175,17 +219,18 @@ func (s *Service) CreateItem(ctx context.Context, c authn.Caller, kind string, m
 	return s.Item(ctx, c, uuid.MustParse(id))
 }
 
-// UpdateItem changes the connection id by its kind's patch; the caller must
-// be able to edit it (RequireConnectionEdit).
+// UpdateItem changes the connection id by its kind's patch. One the caller
+// may not read is not found; one it may read but not edit is refused with
+// what is missing (RequireConnectionEdit).
 func (s *Service) UpdateItem(ctx context.Context, c authn.Caller, id uuid.UUID, mcp InstancePatchIn, openapi ConnectionPatch) (Item, error) {
-	kind, err := s.ConnectionKind(ctx, c, id)
+	it, err := s.readableItem(ctx, c, id)
 	if err != nil {
 		return Item{}, err
 	}
 	if err := s.RequireConnectionEdit(ctx, c, id); err != nil {
 		return Item{}, err
 	}
-	if kind == api.KindMCP {
+	if it.Kind == api.KindMCP {
 		_, err = s.UpdateInstance(ctx, c, id, mcp)
 	} else {
 		_, err = s.UpdateConnection(ctx, c, id, openapi)
@@ -196,17 +241,20 @@ func (s *Service) UpdateItem(ctx context.Context, c authn.Caller, id uuid.UUID, 
 	return s.Item(ctx, c, id)
 }
 
-// DeleteItem deletes the connection id of either kind; the caller must be
-// able to manage it.
+// DeleteItem deletes the connection id of either kind. One the caller may not
+// read is not found; the caller must be able to manage it.
 func (s *Service) DeleteItem(ctx context.Context, c authn.Caller, id uuid.UUID) error {
-	kind, err := s.ConnectionKind(ctx, c, id)
+	it, err := s.readableItem(ctx, c, id)
 	if err != nil {
 		return err
+	}
+	if it.platformManaged() {
+		return ErrPlatformConnection
 	}
 	if err := s.Require(ctx, c, "delete", "connection", id.String()); err != nil {
 		return err
 	}
-	if kind == api.KindMCP {
+	if it.Kind == api.KindMCP {
 		return s.DeleteInstance(ctx, c, id)
 	}
 	return s.DeleteConnection(ctx, c, id)
@@ -229,16 +277,15 @@ func (s *Service) RequireConnectionEdit(ctx context.Context, c authn.Caller, id 
 	return ErrCannotEditConnection
 }
 
-// readable is items without those the caller may not read: every row asked
-// about itself in one batch check.
-func (s *Service) readable(ctx context.Context, c authn.Caller, items []Item) ([]Item, error) {
+// readableIDs is which of ids the caller may read: every row asked about
+// itself in one batch check.
+func (s *Service) readableIDs(ctx context.Context, c authn.Caller, ids []string) (map[string]bool, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
 	bc, ok := s.d.Graph.(authz.BatchChecker)
 	if !ok {
 		return nil, errNoGraphBatch
-	}
-	ids := make([]string, len(items))
-	for i, it := range items {
-		ids[i] = it.ID()
 	}
 	allowed, err := authz.ReadableOf(ctx, bc, c.GraphSubject(), ids)
 	if err != nil {
@@ -248,13 +295,7 @@ func (s *Service) readable(ctx context.Context, c authn.Caller, items []Item) ([
 	for _, id := range allowed {
 		keep[id] = true
 	}
-	out := make([]Item, 0, len(allowed))
-	for _, it := range items {
-		if keep[it.ID()] {
-			out = append(out, it)
-		}
-	}
-	return out, nil
+	return keep, nil
 }
 
 // withRights sets each item's Rights: every row asked about itself in one

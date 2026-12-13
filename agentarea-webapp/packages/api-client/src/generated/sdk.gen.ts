@@ -6427,7 +6427,7 @@ export const setMyPinsV1MePinsPut = <ThrowOnError extends boolean = false>(optio
 /**
  * List Connections
  *
- * The connections of either kind the caller may read: MCP servers and API connections (ADR-0071).
+ * One page of the connections of either kind the caller may read, MCP servers first, and how many there are (ADR-0071).
  */
 export const listConnectionsV1ConnectionsGet = <ThrowOnError extends boolean = false>(options?: Options<ListConnectionsV1ConnectionsGetData, ThrowOnError>): RequestResult<ListConnectionsV1ConnectionsGetResponses, ListConnectionsV1ConnectionsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListConnectionsV1ConnectionsGetResponses, ListConnectionsV1ConnectionsGetErrors, ThrowOnError>({
     security: [{

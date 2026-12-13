@@ -571,6 +571,7 @@ export type {
   ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostResponse,
   ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostResponses,
   ConnectionCreate,
+  ConnectionList,
   ConnectionResponse,
   ConnectionSharingRequest,
   ConnectionUpdate,

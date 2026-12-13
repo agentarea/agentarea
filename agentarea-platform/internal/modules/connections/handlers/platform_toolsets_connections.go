@@ -29,23 +29,23 @@ func connectionID(id string) (uuid.UUID, error) {
 	return u, nil
 }
 
-func (t ConnectionsToolset) List(ctx context.Context, c authn.Caller, kind string) ([]json.RawMessage, error) {
+func (t ConnectionsToolset) List(ctx context.Context, c authn.Caller, kind string, limit, offset int) ([]json.RawMessage, int, error) {
 	if kind != "" && kind != api.KindMCP && kind != api.KindOpenAPI {
-		return nil, errors.New("kind must be 'mcp' or 'openapi'")
+		return nil, 0, errors.New("kind must be 'mcp' or 'openapi'")
 	}
-	items, err := t.Svc.Items(ctx, c, kind)
+	items, total, err := t.Svc.Items(ctx, c, kind, limit, max(offset, 0))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	out := make([]json.RawMessage, 0, len(items))
 	for _, it := range items {
 		raw, err := itemRaw(it)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		out = append(out, raw)
 	}
-	return out, nil
+	return out, total, nil
 }
 
 func (t ConnectionsToolset) Get(ctx context.Context, c authn.Caller, id string) (json.RawMessage, error) {

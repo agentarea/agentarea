@@ -72,25 +72,28 @@ func mountConnections(g group) {
 			return h(w, r, svc)
 		}))
 	}
-	route(request{query: kindQuery}, http.MethodGet, p+"/", listItems)
+	route(request{query: itemsQuery}, http.MethodGet, p+"/", listItems)
 	route(request{}, http.MethodPost, p+"/", createItem)
 	route(request{pathUUIDs: id}, http.MethodGet, p+"/{connection_id}", getItem)
 	route(request{pathUUIDs: id}, http.MethodPatch, p+"/{connection_id}", updateItem)
 	route(request{pathUUIDs: id}, http.MethodDelete, p+"/{connection_id}", deleteItem)
 }
 
-// kindQuery is ?kind=mcp|openapi, absent for both.
-func kindQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values {
+// itemsQuery is ?kind=mcp|openapi (absent for both) and the page, limit and
+// offset, bounded as the API connections list's are.
+func itemsQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values {
+	out := pageQuery(q, in, errs)
 	v, ok := last(q, "kind")
 	if !ok || v == "" {
-		return url.Values{}
+		return out
 	}
 	if v != api.KindMCP && v != api.KindOpenAPI {
 		*errs = append(*errs, httpx.ValueError("kind must be 'mcp' or 'openapi'", "query", "kind"))
 		return nil
 	}
 	in.kind = v
-	return url.Values{"kind": {v}}
+	out.Set("kind", v)
+	return out
 }
 
 func listItems(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
@@ -98,7 +101,8 @@ func listItems(w http.ResponseWriter, r *http.Request, svc *service.Service) err
 	if err != nil {
 		return err
 	}
-	items, err := svc.Items(r.Context(), c, inputFrom(r.Context()).kind)
+	in := inputFrom(r.Context())
+	items, total, err := svc.Items(r.Context(), c, in.kind, int(in.limit), int(in.offset))
 	if err != nil {
 		return err
 	}
@@ -106,7 +110,7 @@ func listItems(w http.ResponseWriter, r *http.Request, svc *service.Service) err
 	for _, it := range items {
 		out = append(out, itemJSON(it))
 	}
-	return response{status: http.StatusOK, body: out}.visit(w)
+	return response{status: http.StatusOK, body: wirejson.Object{{Key: "items", Value: out}, {Key: "total", Value: total}}}.visit(w)
 }
 
 func getItem(w http.ResponseWriter, r *http.Request, svc *service.Service) error {

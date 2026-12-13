@@ -4894,7 +4894,7 @@
    },
    {
     "name": "connections_list",
-    "description": "List connections, MCP servers and API connections alike, that you may read, each with `can_edit` and `can_manage`.",
+    "description": "List one page of the connections, MCP servers and API connections alike, that you may read, each with `can_edit` and `can_manage`, and how many there are (`total`).",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -4907,6 +4907,18 @@
        "description": "`mcp` or `openapi` to list one kind; empty for both.",
        "title": "Kind",
        "type": "string"
+      },
+      "limit": {
+       "default": 100,
+       "description": "Page size, at most 1000.",
+       "title": "Limit",
+       "type": "integer"
+      },
+      "offset": {
+       "default": 0,
+       "description": "Connections to skip, for paging.",
+       "title": "Offset",
+       "type": "integer"
       }
      },
      "required": [
@@ -10640,7 +10652,7 @@
    },
    {
     "name": "connections_list",
-    "description": "List connections, MCP servers and API connections alike, that you may read, each with `can_edit` and `can_manage`.",
+    "description": "List one page of the connections, MCP servers and API connections alike, that you may read, each with `can_edit` and `can_manage`, and how many there are (`total`).",
     "inputSchema": {
      "properties": {
       "kind": {
@@ -10648,6 +10660,18 @@
        "description": "`mcp` or `openapi` to list one kind; empty for both.",
        "title": "Kind",
        "type": "string"
+      },
+      "limit": {
+       "default": 100,
+       "description": "Page size, at most 1000.",
+       "title": "Limit",
+       "type": "integer"
+      },
+      "offset": {
+       "default": 0,
+       "description": "Connections to skip, for paging.",
+       "title": "Offset",
+       "type": "integer"
       }
      },
      "required": [],

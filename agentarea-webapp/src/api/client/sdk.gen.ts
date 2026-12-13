@@ -13576,7 +13576,7 @@ export const setMyPinsV1MePinsPut = <ThrowOnError extends boolean = false>(
 /**
  * List Connections
  *
- * The connections of either kind the caller may read: MCP servers and API connections (ADR-0071).
+ * One page of the connections of either kind the caller may read, MCP servers first, and how many there are (ADR-0071).
  */
 export const listConnectionsV1ConnectionsGet = <
   ThrowOnError extends boolean = false,

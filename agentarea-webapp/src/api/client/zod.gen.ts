@@ -5753,6 +5753,16 @@ export const zConnectionResponse = z.object({
 });
 
 /**
+ * ConnectionList
+ *
+ * One page of connections and how many the caller may read.
+ */
+export const zConnectionList = z.object({
+  items: z.array(zConnectionResponse),
+  total: z.int(),
+});
+
+/**
  * ConnectionCreate
  */
 export const zConnectionCreate = z.object({
@@ -9496,15 +9506,14 @@ export const zSetMyPinsV1MePinsPutResponse = zSidebarPins;
 
 export const zListConnectionsV1ConnectionsGetQuery = z.object({
   kind: z.enum(["mcp", "openapi"]).nullish(),
+  limit: z.int().gte(1).lte(1000).optional().default(100),
+  offset: z.int().gte(0).lte(1000000000).optional().default(0),
 });
 
 /**
- * Response List Connections V1 Connections  Get
- *
  * Successful Response
  */
-export const zListConnectionsV1ConnectionsGetResponse =
-  z.array(zConnectionResponse);
+export const zListConnectionsV1ConnectionsGetResponse = zConnectionList;
 
 export const zCreateConnectionV1ConnectionsPostBody = zConnectionCreate;
 
