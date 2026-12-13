@@ -1411,6 +1411,10 @@ func bundleFrom(c *checker, v any, loc []any) (Bundle, bool) {
 	before := c.count()
 	out := Bundle{SchemaVersion: BundleSchemaVersion}
 	if v, ok := f.get("schema_version"); ok {
+		// A YAML or JSON bundle may write the version as the number 2.
+		if n, isNumber := v.(json.Number); isNumber && string(n) == BundleSchemaVersion {
+			v = BundleSchemaVersion
+		}
 		if s, ok := c.str(v, 0, 0, f.at("schema_version")); ok {
 			if s != BundleSchemaVersion {
 				c.valueError(fmt.Sprintf("schema_version '%s' is not supported; this platform reads only bundle v2, schema_version '%s', "+

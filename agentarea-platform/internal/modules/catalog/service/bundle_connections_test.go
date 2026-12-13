@@ -167,3 +167,15 @@ func sortedPair(a, b string) []string {
 	}
 	return []string{a, b}
 }
+
+func TestASchemaVersionWrittenAsTheNumberTwoParses(t *testing.T) {
+	for _, src := range []string{"schema_version: 2\nname: n\n", `{"schema_version": 2, "name": "n"}`} {
+		b, err := ParseBundle(src)
+		if err != nil || b.SchemaVersion != BundleSchemaVersion {
+			t.Fatalf("%s: %+v %v", src, b.SchemaVersion, err)
+		}
+	}
+	if _, err := ParseBundle("schema_version: 1\nname: n\n"); err == nil {
+		t.Fatal("schema_version 1 parsed")
+	}
+}
