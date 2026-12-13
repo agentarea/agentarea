@@ -1,0 +1,172 @@
+schema_version: 0.1.0
+name: saas-startup
+display_name: SaaS startup
+description: >-
+  A small SaaS team run by agents. Lead generation finds companies that fit your ideal customer
+  profile in Apollo and records them in HubSpot, outreach drafts the first letters — each sent only
+  after you approve it — content designs the week's posts in Canva, support answers customers without
+  any access to billing, and an analyst reports the funnel weekly.
+  Try it: run the saved task "Try: answer a customer question".
+  Telegram is optional: to answer customers there, connect a Telegram bot (its token from @BotFather) to the Customer support agent after install.
+metadata:
+  developer: AgentArea
+  category: organizations
+  capabilities:
+  - interactive
+  - write
+policies:
+- key: letters_need_approval
+  subject: outreach
+  target: '*'
+  effect: approval
+  message: Every letter to a lead waits for your approval.
+- key: leadgen_budget
+  subject: leadgen
+  target: spend
+  effect: cap
+  billing_currency: USD
+  params:
+    amount_usd: '2.00'
+    period: run
+  message: One round of lead search costs at most $2.
+- key: team_budget
+  subject: workspace
+  target: spend
+  effect: cap
+  billing_currency: USD
+  params:
+    amount_usd: '150.00'
+    period: month
+  message: All agents together spend at most $150 a month.
+- key: support_stays_short
+  subject: support
+  target: execution
+  effect: cap
+  params:
+    max_tool_calls_total: 30
+  message: One support answer takes at most 30 tool calls.
+- key: no_file_deletes
+  subject: workspace
+  target: tool:workspace_files_delete
+  effect: deny
+  message: No agent deletes workspace files.
+setup:
+- key: model
+  label: Model
+  type: string
+  required: false
+  help: The platform default model is preselected; pick another from your workspace if you like.
+skills:
+- key: brand_voice
+  name: Brand voice
+  source_type: content
+  content: "# Brand voice\n\n- Short sentences, plain words, no hype.\n- One idea per post; end with a\
+    \ question or a clear next step.\n- Never promise features that are not shipped. Invent no customer,\n\
+    \  testimonial or number.\n"
+mcps:
+- key: apollo
+  name: Apollo
+  json_spec:
+    type: url
+    endpoint_url: https://mcp.apollo.io/mcp
+- key: hubspot
+  name: HubSpot
+  json_spec:
+    type: url
+    endpoint_url: https://mcp.hubspot.com
+- key: gmail
+  name: Gmail (SaaS startup)
+  json_spec:
+    type: url
+    endpoint_url: https://gmailmcp.googleapis.com/mcp/v1
+- key: canva
+  name: Canva
+  json_spec:
+    type: url
+    endpoint_url: https://mcp.canva.com/mcp
+agents:
+- key: leadgen
+  name: Lead generation
+  model: ${setup.model}
+  instruction: 'Find companies that match the ideal customer profile (edit this line
+
+    to describe yours: B2B SaaS companies with 10-200 employees). For each
+
+    one record why it fits and a contact role worth reaching, and create
+
+    the company in the CRM unless it is already there.'
+  mcps:
+  - apollo
+  - hubspot
+- key: outreach
+  name: Lead outreach
+  model: ${setup.model}
+  instruction: 'Write the first letter to new leads from the CRM: two short
+
+    paragraphs, one specific reason you are writing, one question. Send
+
+    it from the shared mailbox and log it on the contact.'
+  mcps:
+  - gmail
+  - hubspot
+  skills:
+  - brand_voice
+- key: content
+  name: Content
+  model: ${setup.model}
+  instruction: 'Prepare next week''s social posts: three posts and three stories,
+
+    each with a caption and a design in Canva. Leave them as drafts; a
+
+    person publishes.'
+  mcps:
+  - canva
+  skills:
+  - brand_voice
+  toolsets:
+  - agentarea/context
+- key: support
+  name: Customer support
+  model: ${setup.model}
+  instruction: 'Answer customer questions from the documentation in the workspace.
+
+    If you are not sure, or the customer asks about billing or refunds,
+
+    say a person will reply and stop.'
+  toolsets:
+  - agentarea/context
+- key: analyst
+  name: Funnel analyst
+  model: ${setup.model}
+  instruction: 'Every Monday summarize last week from the CRM: new leads, letters
+
+    sent, replies, and deals that moved. Keep it to one screen.'
+  mcps:
+  - hubspot
+  toolsets:
+  - agentarea/shell
+automations:
+- key: morning_leads
+  cron: 0 7 * * 1-5
+  agent: leadgen
+  prompt: Find today's leads that match the ideal customer profile.
+- key: weekly_content
+  cron: 0 9 * * 1
+  agent: content
+  prompt: Prepare next week's posts.
+- key: monday_report
+  cron: 0 8 * * 1
+  agent: analyst
+  prompt: Prepare last week's funnel report.
+tasks:
+- key: try_customer_question
+  name: 'Try: answer a customer question'
+  agent: support
+  prompt: |
+    For this one question, use the demo documentation below instead of the workspace's files.
+    Answer the customer in the chat.
+    Documentation: Starter is $29 a month with 3 seats. Team is $99 a month with 15 seats, and
+    more seats cost $8 each. Single sign-on (SSO) is on Team only. Export your data under
+    Settings → Export, as CSV or JSON.
+    Customer: "Hi, we're on Starter with 3 people. We want to add 2 more and set up SSO. What do
+    we need? Also, can you refund last month? We barely used it."

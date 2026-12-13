@@ -1,0 +1,126 @@
+schema_version: 0.1.0
+name: online-store
+display_name: Online store
+description: >-
+  A small online store run by agents. Support answers buyers, the orders agent watches payments and
+  disputes in Stripe, marketing builds email campaigns in Klaviyo, and an analyst reports sales
+  weekly. Refunds are never made by an agent, and a campaign is sent only after you approve it.
+  Try it: run the saved task "Try: answer a buyer".
+  Telegram is optional: to answer buyers there, connect a Telegram bot (its token from @BotFather) to the Buyer support agent after install.
+metadata:
+  developer: AgentArea
+  category: organizations
+  capabilities:
+  - interactive
+  - write
+policies:
+- key: no_refunds
+  subject: workspace
+  target: tool:create_refund
+  effect: deny
+  message: Refunds are made by a person, never by an agent.
+- key: campaigns_need_approval
+  subject: marketing
+  target: '*'
+  effect: approval
+  message: No campaign is sent without your approval.
+- key: store_budget
+  subject: workspace
+  target: spend
+  effect: cap
+  billing_currency: USD
+  params:
+    amount_usd: '250.00'
+    period: month
+  message: The store's agents spend at most $250 a month.
+- key: support_stays_short
+  subject: support
+  target: execution
+  effect: cap
+  params:
+    max_tool_calls_total: 30
+  message: One answer to a buyer takes at most 30 tool calls.
+- key: no_file_deletes
+  subject: workspace
+  target: tool:workspace_files_delete
+  effect: deny
+  message: No agent deletes workspace files.
+setup:
+- key: model
+  label: Model
+  type: string
+  required: false
+  help: The platform default model is preselected; pick another from your workspace if you like.
+mcps:
+- key: stripe
+  name: Stripe (Online store)
+  json_spec:
+    type: url
+    endpoint_url: https://mcp.stripe.com
+- key: klaviyo
+  name: Klaviyo
+  json_spec:
+    type: url
+    endpoint_url: https://mcp.klaviyo.com/mcp
+agents:
+- key: support
+  name: Buyer support
+  model: ${setup.model}
+  instruction: 'Answer buyers'' questions about products, delivery and returns from
+
+    the store''s documents in the workspace. For refunds or payment
+
+    problems, collect the order number and say a person will reply.'
+  toolsets:
+  - agentarea/context
+- key: orders
+  name: Orders
+  model: ${setup.model}
+  instruction: 'Each morning check yesterday''s payments, failed payments and new
+
+    disputes in Stripe and write a short list of what needs a person.'
+  mcps:
+  - stripe
+  toolsets:
+  - agentarea/context
+- key: marketing
+  name: Marketing
+  model: ${setup.model}
+  instruction: 'Prepare the week''s email campaign in Klaviyo for the segment you are
+
+    given: subject, body, products. Leave it ready to send.'
+  mcps:
+  - klaviyo
+  toolsets:
+  - agentarea/context
+- key: analyst
+  name: Sales analyst
+  model: ${setup.model}
+  instruction: 'Every Monday summarize last week''s sales from Stripe: revenue,
+
+    orders, refunds, disputes, and the change from the week before.'
+  mcps:
+  - stripe
+  toolsets:
+  - agentarea/shell
+automations:
+- key: morning_orders
+  cron: 0 6 * * *
+  agent: orders
+  prompt: Check yesterday's payments and disputes.
+- key: monday_sales
+  cron: 0 7 * * 1
+  agent: analyst
+  prompt: Prepare last week's sales report.
+tasks:
+- key: try_answer_buyer
+  name: 'Try: answer a buyer'
+  agent: support
+  prompt: |
+    For this one question, use the demo store rules below instead of the workspace's files.
+    Answer the buyer in the chat.
+    Store rules: returns within 30 days of delivery, unworn and in the original box; returns are
+    free inside the EU; the refund reaches the card 5–7 days after the return arrives. Delivery
+    takes 2–4 working days.
+    Buyer: "I got the sneakers from order #48213 on the 2nd and they're a size too small. Can I
+    send them back? And please refund my card right now."

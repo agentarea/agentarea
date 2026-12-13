@@ -1,0 +1,135 @@
+schema_version: 0.1.0
+name: recruiting-agency
+display_name: Recruiting agency
+description: >-
+  A recruiting agency run by agents. The sourcer finds candidates for a role brief, the screener
+  scores each one against every requirement with evidence, outreach writes to candidates, and the
+  account manager sends the client a shortlist and a weekly pipeline update. No letter goes to a
+  candidate and no list reaches the client until you approve it.
+  Try it: run the saved task "Try: screen a demo candidate".
+metadata:
+  developer: AgentArea
+  category: organizations
+  capabilities:
+  - interactive
+  - write
+policies:
+- key: candidate_letters_need_approval
+  subject: outreach
+  target: '*'
+  effect: approval
+  message: No letter goes to a candidate without your approval.
+- key: client_lists_need_approval
+  subject: account
+  target: '*'
+  effect: approval
+  message: No shortlist reaches the client until you approve it.
+- key: sourcing_budget
+  subject: sourcer
+  target: spend
+  effect: cap
+  billing_currency: USD
+  params:
+    amount_usd: '2.00'
+    period: run
+  message: One round of sourcing costs at most $2.
+- key: agency_budget
+  subject: workspace
+  target: spend
+  effect: cap
+  billing_currency: USD
+  params:
+    amount_usd: '200.00'
+    period: month
+  message: The agency spends at most $200 a month.
+- key: no_file_deletes
+  subject: workspace
+  target: tool:workspace_files_delete
+  effect: deny
+  message: No agent deletes workspace files.
+setup:
+- key: model
+  label: Model
+  type: string
+  required: false
+  help: The platform default model is preselected; pick another from your workspace if you like.
+skills:
+- key: screening_rules
+  name: Screening rules
+  source_type: content
+  content: "# Screening rules\n\n- Score every requirement of the brief separately: met, partly, not met.\n\
+    - Quote the evidence from the profile next to each score.\n- Never infer age, gender, ethnicity, health\
+    \ or family status, and never\n  use them in a score.\n"
+mcps:
+- key: notion
+  name: Notion
+  json_spec:
+    type: url
+    endpoint_url: https://mcp.notion.com/mcp
+- key: gmail
+  name: Gmail (Recruiting agency)
+  json_spec:
+    type: url
+    endpoint_url: https://gmailmcp.googleapis.com/mcp/v1
+agents:
+- key: sourcer
+  name: Sourcer
+  model: ${setup.model}
+  instruction: 'For each open role in the Notion pipeline, search public profiles for
+
+    people who match the brief and add them to the role''s candidate list
+
+    with a link and one line on why they fit.'
+  mcps:
+  - notion
+  toolsets:
+  - agentarea/web
+- key: screener
+  name: Screener
+  model: ${setup.model}
+  instruction: 'Screen new candidates against the role brief using the screening
+
+    rules and write the result on the candidate''s page.'
+  mcps:
+  - notion
+  skills:
+  - screening_rules
+- key: outreach
+  name: Candidate outreach
+  model: ${setup.model}
+  instruction: 'Write to candidates who passed screening: who the client is, why
+
+    this person, and one question. Log the letter on their page.'
+  mcps:
+  - gmail
+  - notion
+- key: account
+  name: Recruiting account manager
+  model: ${setup.model}
+  instruction: 'Each Friday send the client the shortlist for each open role and a
+
+    short pipeline update.'
+  mcps:
+  - gmail
+  - notion
+automations:
+- key: daily_sourcing
+  cron: 0 6 * * 1-5
+  agent: sourcer
+  prompt: Source candidates for open roles.
+- key: friday_update
+  cron: 0 14 * * 5
+  agent: account
+  prompt: Send clients the weekly update.
+tasks:
+- key: try_screen_candidate
+  name: 'Try: screen a demo candidate'
+  agent: screener
+  prompt: |
+    Screen this demo candidate against the brief with the screening rules. Do not use Notion for
+    this one: answer in the chat.
+    Brief, Senior backend engineer: 5+ years of Go or Rust in production; PostgreSQL at scale;
+    has run an on-call rotation; English at work level; can work CET hours.
+    Profile: "Backend engineer, 7 years. 2019–2026 at a payments company: Go services, PostgreSQL
+    (2 TB, partitioning, logical replication), led the team's on-call and incident reviews.
+    Before that 2 years of Python. Based in Lisbon. Talks: GopherCon EU 2024 (in English)."
