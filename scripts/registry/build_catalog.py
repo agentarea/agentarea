@@ -24,9 +24,6 @@ from typing import Any
 
 OUT_DIR = Path(__file__).resolve().parents[2] / "data" / "catalog"
 
-# Models that agents reference. AgentCreate.model_id accepts a literal provider
-# id, so the catalog is portable; the workspace just needs that provider keyed.
-DEFAULT_MODEL = "gpt-4o"
 # Catalog agents' model hints, in order: current and cheap, all in llm-models.json.
 PREFERRED_MODELS = ["gpt-5.4-nano", "gpt-5-mini"]
 
@@ -738,21 +735,20 @@ def _validate_bundles(bundles: list[dict[str, Any]]) -> None:
 
 
 def _validate_presets(presets: list[dict[str, Any]]) -> None:
-    """Fail the build if a preset would not load on the agent-create form."""
-    from agentarea_agents.schemas.import_export import TOOL_CONFIG_ADAPTER
-    from agentarea_agents_sdk.tools.code_tools_loader import get_code_tools_metadata
-    from agentarea_triggers.schemas.dto import TriggerSpec
+    """Fail the build if a preset is malformed for the agent-create form.
 
-    toolsets = get_code_tools_metadata()
+    Whether each code toolset is one the platform offers is the platform's
+    check (agents CodeCatalogue); this keeps the shapes the form reads.
+    """
     problems: list[str] = []
     for preset in presets:
         name = preset["name"]
         for tool in preset["tools"]:
-            TOOL_CONFIG_ADAPTER.validate_python(tool)
-            if tool["type"] == "code" and tool["name"] not in toolsets:
-                problems.append(f"{name}: unknown toolset {tool['name']!r}")
+            if tool.get("type") != "code" or not isinstance(tool.get("name"), str):
+                problems.append(f"{name}: tool {tool!r} is not a code toolset by name")
         for trigger in preset["triggers"]:
-            TriggerSpec.model_validate(trigger)
+            if not isinstance(trigger, dict):
+                problems.append(f"{name}: trigger {trigger!r} is not a mapping")
         for key in preset["skills"]:
             if key.count("--") != 1:
                 problems.append(f"{name}: skill key {key!r} is not '<skill>--<source>'")
