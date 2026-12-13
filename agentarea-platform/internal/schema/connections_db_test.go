@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -303,21 +305,23 @@ func TestAgentToolsNameConnectionsByID(t *testing.T) {
 		VALUES ($1, 'A', 'active', $2, 'u1', 'a', $3)`, agent, s.ws, tools); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.ExecContext(ctx, `INSERT INTO policies (id, subject_type, subject_id, target, effect, workspace_id, created_by)
-		VALUES (gen_random_uuid(), 'agent', $1, 'tool:petstore', 'approval', $2, 'u1')`, agent, s.ws); err != nil {
-		t.Fatal(err)
+	for _, target := range []string{"tool:petstore", "tool:GitHub", "tool:Nobody"} {
+		if _, err := d.ExecContext(ctx, `INSERT INTO policies (id, subject_type, subject_id, target, effect, workspace_id, created_by)
+			VALUES (gen_random_uuid(), 'agent', $1, $3, 'approval', $2, 'u1')`, agent, s.ws, target); err != nil {
+			t.Fatal(err)
+		}
 	}
-	read := func() (got []any, target string) {
+	read := func() (got []any, targets string) {
 		t.Helper()
 		var raw string
-		if err := d.QueryRowContext(ctx, `SELECT a.tools::text, p.target FROM agents a JOIN policies p ON p.subject_id = a.id::text
-			WHERE a.id = $1`, agent).Scan(&raw, &target); err != nil {
+		if err := d.QueryRowContext(ctx, `SELECT a.tools::text, (SELECT string_agg(p.target, ' ' ORDER BY p.target COLLATE "C") FROM policies p
+			WHERE p.subject_id = a.id::text) FROM agents a WHERE a.id = $1`, agent).Scan(&raw, &targets); err != nil {
 			t.Fatal(err)
 		}
 		if err := json.Unmarshal([]byte(raw), &got); err != nil {
 			t.Fatal(err)
 		}
-		return got, target
+		return got, targets
 	}
 	decode := func(v string) []any {
 		var out []any
@@ -339,8 +343,9 @@ func TestAgentToolsNameConnectionsByID(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("tools\n got %v\nwant %v", got, want)
 	}
-	if target != "tool:"+s.api {
-		t.Errorf("approval rule %q", target)
+	// An entry's own toggle holds each tool of its connection (ADR-0071).
+	if want := sortedJoin("tool:conn:"+s.api+":*", "tool:conn:"+s.mcp+":*", "tool:conn:Nobody:*"); target != want {
+		t.Errorf("approval rules %q, want %q", target, want)
 	}
 
 	set := Core()
@@ -364,8 +369,9 @@ func TestAgentToolsNameConnectionsByID(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("tools after Down\n got %v\nwant %v", got, want)
 	}
-	if target != "tool:Petstore" {
-		t.Errorf("approval rule after Down %q", target)
+	// The MCP server's toggle goes back to its entry's name, which is its id.
+	if want := sortedJoin("tool:Petstore", "tool:"+s.mcp, "tool:Nobody"); target != want {
+		t.Errorf("approval rules after Down %q, want %q", target, want)
 	}
 }
 
@@ -521,4 +527,9 @@ func TestRunningTasksSnapshotsTakeOneName(t *testing.T) {
 	if got := read(running); got != old {
 		t.Errorf("running task after Down\n got %s\nwant %s", got, old)
 	}
+}
+
+func sortedJoin(s ...string) string {
+	slices.Sort(s)
+	return strings.Join(s, " ")
 }

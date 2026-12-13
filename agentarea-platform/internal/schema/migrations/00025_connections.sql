@@ -256,18 +256,20 @@ LANGUAGE sql STABLE AS $$
 $$;
 -- +goose StatementEnd
 
--- An API connection's own approval toggle was a rule on its entry's name; the
--- entry is now named by the connection's id.
+-- An entry's own approval toggle was a rule on the entry's name. It now holds
+-- every tool of the connection, tool:conn:<connection>:*, which the run
+-- matches against each tool's conn: names. An MCP server's toggle matched
+-- none of its tools before.
 UPDATE public.policies p
-SET target = 'tool:' || r.id
+SET target = 'tool:conn:' || r.id || ':*'
 FROM (
     SELECT a.id::text AS agent_id,
         regexp_replace(e->>'name', '^.*/', '') AS old,
         pg_temp.connection_entry(a.workspace_id, e)->>'name' AS id
     FROM public.agents a, json_array_elements(a.tools) AS e0(raw), LATERAL (SELECT e0.raw::jsonb AS e) x
-    WHERE json_typeof(a.tools) = 'array' AND e->>'type' = 'openapi'
+    WHERE json_typeof(a.tools) = 'array' AND e->>'type' IN ('mcp', 'openapi')
 ) r
-WHERE p.subject_type = 'agent' AND p.subject_id = r.agent_id AND p.target = 'tool:' || r.old AND r.old <> r.id;
+WHERE p.subject_type = 'agent' AND p.subject_id = r.agent_id AND p.target = 'tool:' || r.old;
 
 UPDATE public.agents a
 SET tools = (
@@ -345,11 +347,17 @@ LANGUAGE sql STABLE AS $$
 $$;
 -- +goose StatementEnd
 
+-- An entry's own toggle goes back to a rule on the entry's old name: an API
+-- connection's name, else what the entry is named.
 UPDATE public.policies p
-SET target = 'tool:' || c.name
-FROM public.agents a, json_array_elements(a.tools) AS e, public.connections c
-WHERE json_typeof(a.tools) = 'array' AND e->>'type' = 'connection' AND c.kind = 'openapi' AND c.id::text = e->>'name'
-  AND p.subject_type = 'agent' AND p.subject_id = a.id::text AND p.target = 'tool:' || c.id::text;
+SET target = 'tool:' || r.old
+FROM (
+    SELECT a.id::text AS agent_id, e->>'name' AS name,
+        coalesce((SELECT c.name FROM public.connections c WHERE c.kind = 'openapi' AND c.id::text = e->>'name'), e->>'name') AS old
+    FROM public.agents a, json_array_elements(a.tools) AS e
+    WHERE json_typeof(a.tools) = 'array' AND e->>'type' = 'connection'
+) r
+WHERE p.subject_type = 'agent' AND p.subject_id = r.agent_id AND p.target = 'tool:conn:' || r.name || ':*';
 
 UPDATE public.agents a
 SET tools = (
