@@ -33,43 +33,79 @@ func costError(err error) error {
 	return err
 }
 
-// ToolCost is mcp_tool_connection and openapi_tool_connection read when the call is made.
-func (s *Service) ToolCost(ctx context.Context, ws scope.Workspace, b runsapi.ToolBinding) (*runsapi.ToolCost, error) {
-	switch {
-	case b.Source == "mcp" && b.MCP != nil:
-		return s.mcpToolCost(ctx, ws, b.MCP.InstanceID, b.MCP.RawName)
-	case b.Source == "openapi" && b.OpenAPI != nil:
-		return s.openAPIToolCost(ctx, ws, b.OpenAPI.ConnectionID, b.OpenAPI.OperationID)
-	}
-	return nil, nil
+// costTerms are what a connection says about the price of one of its tools:
+// the connector it names, the payers that connector allows, the tool's
+// declared cost, the connection's own cost and who pays for it.
+type costTerms struct {
+	connector         string
+	platformManaged   bool
+	payers            any
+	declaration, cost map[string]any
+	fromCatalog       bool
 }
 
-func (s *Service) mcpToolCost(ctx context.Context, ws scope.Workspace, instanceID, tool string) (*runsapi.ToolCost, error) {
-	id, err := uuid.Parse(instanceID)
+// ToolCost is the price of a connection's tool, read when the call is made.
+// One path for either kind (ADR-0071): the connection is named by its id and
+// its kind is read from the row; only where the declaration lives differs.
+func (s *Service) ToolCost(ctx context.Context, ws scope.Workspace, b runsapi.ToolBinding) (*runsapi.ToolCost, error) {
+	var ref, tool string
+	switch {
+	case b.MCP != nil:
+		ref, tool = b.MCP.InstanceID, b.MCP.RawName
+	case b.OpenAPI != nil:
+		ref, tool = b.OpenAPI.ConnectionID, b.OpenAPI.OperationID
+	default:
+		return nil, nil
+	}
+	id, err := uuid.Parse(ref)
 	if err != nil {
 		return nil, nil
 	}
+	var kind string
+	if err := s.readWS(ctx, ws, func(sess db.Session) error {
+		kinds, err := s.d.Instances.Kinds(ctx, sess, []uuid.UUID{id})
+		kind = kinds[id]
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	var t costTerms
+	var found bool
+	switch kind {
+	case "mcp":
+		t, found, err = s.mcpCostTerms(ctx, ws, id, tool)
+	case "openapi":
+		t, found, err = s.openAPICostTerms(ctx, ws, id, tool)
+	}
+	if err != nil || !found {
+		return nil, err
+	}
+	return toolCost(t.connector, t.platformManaged, t.payers, t.declaration, t.cost, t.fromCatalog)
+}
+
+func (s *Service) mcpCostTerms(ctx context.Context, ws scope.Workspace, id uuid.UUID, tool string) (costTerms, bool, error) {
 	var inst domain.Instance
 	var found bool
+	var err error
 	if err := s.readWS(ctx, ws, func(sess db.Session) error {
 		inst, found, err = s.d.Instances.Get(ctx, sess, id)
 		return err
 	}); err != nil || !found {
-		return nil, err
+		return costTerms{}, false, err
 	}
 	if s.d.Specs == nil {
-		return nil, &domain.Unavailable{Msg: "MCP server specs are not available"}
+		return costTerms{}, false, &domain.Unavailable{Msg: "MCP server specs are not available"}
 	}
 	spec, found, err := s.d.Specs.CatalogJSONSpec(ctx, ws, inst.ServerSpecID)
 	if err != nil {
-		return nil, err
+		return costTerms{}, false, err
 	}
 	if !found {
 		spec = nil
 	}
 	declaration, err := mcpDeclarationOf(spec, tool)
 	if err != nil {
-		return nil, costError(err)
+		return costTerms{}, false, costError(err)
 	}
 	connector := manualConnector(inst.ID)
 	var payers any
@@ -80,25 +116,23 @@ func (s *Service) mcpToolCost(ctx context.Context, ws scope.Workspace, instanceI
 		metadata, _ := spec["metadata"].(map[string]any)
 		payers = metadata[metaPayers]
 	}
-	return toolCost(connector, inst.PlatformManaged(), payers, declaration, inst.Cost, spec != nil)
+	return costTerms{connector: connector, platformManaged: inst.PlatformManaged(), payers: payers,
+		declaration: declaration, cost: inst.Cost, fromCatalog: spec != nil}, true, nil
 }
 
-func (s *Service) openAPIToolCost(ctx context.Context, ws scope.Workspace, connectionID, operation string) (*runsapi.ToolCost, error) {
-	id, err := uuid.Parse(connectionID)
-	if err != nil {
-		return nil, nil
-	}
+func (s *Service) openAPICostTerms(ctx context.Context, ws scope.Workspace, id uuid.UUID, operation string) (costTerms, bool, error) {
 	var conn domain.Connection
 	var found bool
+	var err error
 	if err := s.readWS(ctx, ws, func(sess db.Session) error {
 		conn, found, err = s.d.OpenAPIWrites.Full(ctx, sess, id)
 		return err
 	}); err != nil || !found {
-		return nil, err
+		return costTerms{}, false, err
 	}
 	catalog, err := s.openAPICatalogSpec(ctx, ws, conn)
 	if err != nil {
-		return nil, err
+		return costTerms{}, false, err
 	}
 	spec := catalog
 	if spec == nil && conn.SpecContent != nil {
@@ -114,12 +148,12 @@ func (s *Service) openAPIToolCost(ctx context.Context, ws scope.Workspace, conne
 		}
 		ops, err := openapispec.ParseOperations(doc, configured)
 		if err != nil {
-			return nil, costError(invalid(err))
+			return costTerms{}, false, costError(invalid(err))
 		}
 		for _, op := range ops {
 			if op.Name == operation {
 				if declaration, err = declarationObject(op.Cost); err != nil {
-					return nil, err
+					return costTerms{}, false, err
 				}
 				break
 			}
@@ -127,9 +161,10 @@ func (s *Service) openAPIToolCost(ctx context.Context, ws scope.Workspace, conne
 	}
 	connector, err := s.openAPIConnector(ctx, ws, conn)
 	if err != nil {
-		return nil, err
+		return costTerms{}, false, err
 	}
-	return toolCost(connector, conn.PlatformManaged(), payers, declaration, conn.Cost, catalog != nil)
+	return costTerms{connector: connector, platformManaged: conn.PlatformManaged(), payers: payers,
+		declaration: declaration, cost: conn.Cost, fromCatalog: catalog != nil}, true, nil
 }
 
 // openAPIConnector is catalog_connector: the catalog id of the item the connection was made

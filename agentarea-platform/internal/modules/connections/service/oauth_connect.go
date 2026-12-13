@@ -1137,6 +1137,7 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 	if err != nil {
 		return "", err
 	}
+	var attached string
 	err = s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
 		key, err := s.storeCredentials(ctx, sess, c, a.ID, creds)
 		if err != nil {
@@ -1155,15 +1156,12 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 				return err
 			}
 		}
-		if flow.TargetKind == kindMCPInstance {
-			_, err := s.d.Instances.SetAuthConfig(ctx, sess, connID, &authID, s.d.Now())
-			return err
-		}
 		if s.d.OAuthStore == nil {
 			return &domain.Unavailable{Msg: "OAuth connect is not available"}
 		}
-		ok, err := s.d.OAuthStore.AttachConnectionAuth(ctx, sess, connID, authID, s.d.Now())
-		if err == nil && !ok {
+		// One target for either kind (ADR-0071): the kind is the row's.
+		attached, err = s.d.OAuthStore.AttachConnectionAuth(ctx, sess, connID, authID, s.d.Now())
+		if err == nil && attached == "" {
 			err = domain.ErrConnectionNotFound()
 		}
 		return err
@@ -1172,7 +1170,7 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 		return "", err
 	}
 	s.d.Log.InfoContext(ctx, "OAuth connect complete", "target_kind", flow.TargetKind, "connection_id", flow.ConnectionID, "auth_config_id", a.ID)
-	if flow.TargetKind == kindMCPInstance {
+	if attached == "mcp" {
 		s.VerifyInBackground(c.Workspace, connID)
 	}
 	s.countOAuth(s.oauthProvider(authConfigIssuer(a.Config)), "succeeded")

@@ -29,11 +29,11 @@ func TestOAuthConnectWrites(t *testing.T) {
 	if a.ConnectionID == nil || *a.ConnectionID != conn.String() {
 		t.Fatalf("owned auth = %+v", a)
 	}
-	if ok, err := o.AttachConnectionAuth(ctx, other, conn, id, now); err != nil || ok {
-		t.Fatalf("another workspace attached: ok=%v err=%v", ok, err)
+	if kind, err := o.AttachConnectionAuth(ctx, other, conn, id, now); err != nil || kind != "" {
+		t.Fatalf("another workspace attached: kind=%q err=%v", kind, err)
 	}
-	if ok, err := o.AttachConnectionAuth(ctx, s, conn, id, now); err != nil || !ok {
-		t.Fatalf("attach ok=%v err=%v", ok, err)
+	if kind, err := o.AttachConnectionAuth(ctx, s, conn, id, now); err != nil || kind != "openapi" {
+		t.Fatalf("attach kind=%q err=%v", kind, err)
 	}
 	var status string
 	var auth uuid.UUID
@@ -42,5 +42,18 @@ func TestOAuthConnectWrites(t *testing.T) {
 	}
 	if status != "active" || auth != id {
 		t.Fatalf("connection status=%s auth=%s", status, auth)
+	}
+
+	// An MCP server signs in through the same write (ADR-0071: one OAuth target).
+	mcp := uuid.New()
+	if _, err := pool.Exec(ctx, `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'srv', $2, 'u1') RETURNING id)
+		INSERT INTO mcp_server_instances (id, server_spec_id, transport) SELECT id, 'spec', 'url' FROM c`, mcp, s.Workspace().ID()); err != nil {
+		t.Fatal(err)
+	}
+	if kind, err := o.AttachConnectionAuth(ctx, s, mcp, id, now); err != nil || kind != "mcp" {
+		t.Fatalf("attach MCP kind=%q err=%v", kind, err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT auth_config_id FROM connections WHERE id = $1`, mcp).Scan(&auth); err != nil || auth != id {
+		t.Fatalf("MCP server auth=%s err=%v", auth, err)
 	}
 }

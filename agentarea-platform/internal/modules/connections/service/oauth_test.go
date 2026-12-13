@@ -138,11 +138,16 @@ func (a *oaAuth) InsertOwnedAuth(_ context.Context, _ db.Session, id uuid.UUID, 
 type oaOAuthStore struct {
 	*oaAuth
 	attached map[uuid.UUID]uuid.UUID
+	inst     *oaInstances
 }
 
-func (s *oaOAuthStore) AttachConnectionAuth(_ context.Context, _ db.Session, conn, auth uuid.UUID, _ time.Time) (bool, error) {
+func (s *oaOAuthStore) AttachConnectionAuth(_ context.Context, _ db.Session, conn, auth uuid.UUID, _ time.Time) (string, error) {
+	if _, ok := s.inst.rows[conn]; ok {
+		s.inst.attached[conn] = auth
+		return "mcp", nil
+	}
 	s.attached[conn] = auth
-	return true, nil
+	return "openapi", nil
 }
 
 type oaOut struct{ rt http.RoundTripper }
@@ -290,10 +295,11 @@ func newOAuthFixture(t *testing.T, p *oauthProvider, cfg Config) *oauthFixture {
 		t.Fatal(err)
 	}
 	auth := &oaAuth{rows: map[uuid.UUID]domain.AuthConfig{}}
+	inst := &oaInstances{rows: map[uuid.UUID]domain.Instance{}, attached: map[uuid.UUID]uuid.UUID{}}
 	f := &oauthFixture{
-		auth: auth, store: &oaOAuthStore{oaAuth: auth, attached: map[uuid.UUID]uuid.UUID{}},
+		auth: auth, store: &oaOAuthStore{oaAuth: auth, attached: map[uuid.UUID]uuid.UUID{}, inst: inst},
 		secrets: &oaSecrets{values: map[string]string{}}, kv: &oaKV{m: map[string]string{}},
-		inst:  &oaInstances{rows: map[uuid.UUID]domain.Instance{}, attached: map[uuid.UUID]uuid.UUID{}},
+		inst:  inst,
 		conns: oaConns{rows: map[uuid.UUID]domain.Connection{}}, items: oaItems{},
 		specs:  oaSpecs{rows: map[string]catalogapi.MCPSpec{}},
 		caller: authn.Caller{Principal: authn.Principal{UserID: "owner", AccessibleWorkspaces: []string{ws.ID()}}, Workspace: ws},

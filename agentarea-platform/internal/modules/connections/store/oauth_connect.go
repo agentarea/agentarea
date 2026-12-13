@@ -27,12 +27,15 @@ func (OAuthConnect) InsertOwnedAuth(ctx context.Context, s db.Session, id uuid.U
 	return authFrom(r)
 }
 
-// AttachConnectionAuth signs an API connection in with the auth config and
-// marks it active; false when the workspace has no such connection.
-func (OAuthConnect) AttachConnectionAuth(ctx context.Context, s db.Session, connectionID, authConfigID uuid.UUID, now time.Time) (bool, error) {
-	n, err := New(s.Q()).AttachConnectionAuth(ctx, AttachConnectionAuthParams{
-		ID: connectionID, WorkspaceID: s.Workspace().ID(),
-		AuthConfigID: uuid.NullUUID{UUID: authConfigID, Valid: true}, Now: naive(now),
+// AttachConnectionAuth signs a connection of either kind in with the auth
+// config (an API connection is active from then on) and returns its kind;
+// "" when the workspace has no such connection.
+func (OAuthConnect) AttachConnectionAuth(ctx context.Context, s db.Session, connectionID, authConfigID uuid.UUID, now time.Time) (string, error) {
+	kind, err := New(s.Q()).AttachConnectionAuth(ctx, AttachConnectionAuthParams{
+		ID: connectionID, WorkspaceID: s.Workspace().ID(), AuthConfigID: uuid.NullUUID{UUID: authConfigID, Valid: true}, Now: naive(now),
 	})
-	return n > 0, err
+	if IsNoRows(err) {
+		return "", nil
+	}
+	return kind, err
 }

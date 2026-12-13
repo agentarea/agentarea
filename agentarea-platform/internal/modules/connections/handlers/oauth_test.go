@@ -47,8 +47,8 @@ type oauthStore struct{}
 func (oauthStore) InsertOwnedAuth(context.Context, db.Session, uuid.UUID, string, domain.AuthConfigNew, uuid.UUID, time.Time) (domain.AuthConfig, error) {
 	return domain.AuthConfig{}, nil
 }
-func (oauthStore) AttachConnectionAuth(context.Context, db.Session, uuid.UUID, uuid.UUID, time.Time) (bool, error) {
-	return false, nil
+func (oauthStore) AttachConnectionAuth(context.Context, db.Session, uuid.UUID, uuid.UUID, time.Time) (string, error) {
+	return "", nil
 }
 
 type oauthGate struct{ authn.Gate }

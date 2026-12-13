@@ -203,7 +203,7 @@ type KV interface {
 // openapi_connection), and an API connection's credential attached (status active).
 type OAuthStore interface {
 	InsertOwnedAuth(ctx context.Context, s db.Session, id uuid.UUID, createdBy string, n domain.AuthConfigNew, owner uuid.UUID, now time.Time) (domain.AuthConfig, error)
-	AttachConnectionAuth(ctx context.Context, s db.Session, connectionID, authConfigID uuid.UUID, now time.Time) (bool, error)
+	AttachConnectionAuth(ctx context.Context, s db.Session, connectionID, authConfigID uuid.UUID, now time.Time) (string, error)
 }
 
 // CatalogAPIItem is a one-click API catalog item (CatalogApiItem).
