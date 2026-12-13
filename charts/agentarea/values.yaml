@@ -141,6 +141,29 @@ global:
       # extension can name its own command, which must also run the core
       # migrations.
       command: ["agentarea", "migrate"]
+      # Pods that run the agentarea image (backend, worker, event service, MCP
+      # manager, operator) start an init container that runs
+      # `agentarea check-migrations` until the database holds every migration
+      # the pod's image ships. This lets a breaking migration roll out by plain
+      # auto-deploy: new pods wait for the migration Job, and old pods keep
+      # serving (Deployment rolling update) until the new ones are ready.
+      waitForMigrations:
+        # -- Make pods wait for the schema before they start. Turn off when
+        # migrations are applied outside the chart (jobs.dbMigration.enabled=false)
+        # or by a step that runs after the pods start.
+        enabled: true
+        # -- Give up after this long; the pod then restarts the init container.
+        timeout: 600s
+        # -- Seconds between checks.
+        interval: 3
+        # -- Resources for the init container.
+        resources:
+          limits:
+            cpu: 200m
+            memory: 128Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
 
   # Redis client configuration consumed by AgentArea services.
   #

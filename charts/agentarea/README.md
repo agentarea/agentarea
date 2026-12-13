@@ -113,6 +113,10 @@ The following table lists configurable parameters of the chart and their default
 | global.database.migrations.runAtStartup | bool | `true` |  |
 | global.database.migrations.initializationTimeout | string | `"300s"` |  |
 | global.database.migrations.command | list | `["agentarea","migrate"]` | Command the migration job runs in the agentarea image. An installed extension can name its own command, which must also run the core migrations. |
+| global.database.migrations.waitForMigrations.enabled | bool | `true` | Make pods wait for the schema before they start. Turn off when migrations are applied outside the chart (jobs.dbMigration.enabled=false) or by a step that runs after the pods start. |
+| global.database.migrations.waitForMigrations.timeout | string | `"600s"` | Give up after this long; the pod then restarts the init container. |
+| global.database.migrations.waitForMigrations.interval | int | `3` | Seconds between checks. |
+| global.database.migrations.waitForMigrations.resources | object | `{"limits":{"cpu":"200m","memory":"128Mi"},"requests":{"cpu":"50m","memory":"64Mi"}}` | Resources for the init container. |
 | global.redis.host | string | `""` |  |
 | global.redis.port | int | `6379` |  |
 | global.redis.url | string | `""` |  |

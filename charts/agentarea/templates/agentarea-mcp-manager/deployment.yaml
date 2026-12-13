@@ -32,6 +32,10 @@ spec:
       {{- end }}
       {{- end }}
       {{- include "agentarea.imagePullSecrets" . | nindent 6 }}
+      {{- with include "agentarea.waitForMigrations" . }}
+      initContainers:
+        {{- . | nindent 8 }}
+      {{- end }}
       containers:
         - name: mcp-manager
           image: {{ include "agentarea.image" . | quote }}

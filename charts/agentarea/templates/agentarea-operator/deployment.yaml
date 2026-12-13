@@ -53,6 +53,10 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       {{- include "agentarea.imagePullSecrets" . | nindent 6 }}
+      {{- with include "agentarea.waitForMigrations" . }}
+      initContainers:
+        {{- . | nindent 8 }}
+      {{- end }}
       containers:
         - name: operator
           image: {{ include "agentarea.image" . | quote }}
