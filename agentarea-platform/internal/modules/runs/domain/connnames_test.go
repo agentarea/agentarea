@@ -84,3 +84,25 @@ func TestAConnectionToolRuleByServerNameStillMatches(t *testing.T) {
 		t.Errorf("approval on the whole connection: %v", action)
 	}
 }
+
+// A policy carried from before the migration meets conn: bindings, and the
+// other way round: the match makes both sides one name.
+func TestPolicyMatchingMakesKindNamesOne(t *testing.T) {
+	conn := ToolNames{Aliases: []string{"conn:i1:push"}}
+	old := ToolNames{Aliases: []string{"mcp:i1:push"}}
+	for name, c := range map[string]struct {
+		p api.Policy
+		n ToolNames
+	}{
+		"old policy, new binding": {api.Policy{Tools: &api.ToolsPolicy{Denied: []string{"mcp:i1:push"}}}, conn},
+		"new policy, old binding": {api.Policy{Tools: &api.ToolsPolicy{Denied: []string{"conn:i1:push"}}}, old},
+	} {
+		if action, _ := DecideToolPolicy(c.p, "push", c.n); action != ToolDeny {
+			t.Errorf("%s: %v", name, action)
+		}
+	}
+	p := api.Policy{Approval: &api.ApprovalPolicy{ApproversByTool: map[string][]string{"openapi:i1:*": {"user:a"}}}}
+	if got := ApproversForTool(p, "push", conn.Aliases); len(got) != 1 || got[0] != "user:a" {
+		t.Errorf("approvers %v", got)
+	}
+}

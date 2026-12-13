@@ -312,9 +312,7 @@ func (r *agentRun) onContinueExecution(ctx workflow.Context, grant api.ContinueE
 	if err != nil {
 		return api.ContinueExecutionResult{}, nonRetryable(err.Error(), ErrGovernanceSnapshotPersist)
 	}
-	res := r.commitContinuation(grant)
-	r.connNames(ctx)
-	return res, nil
+	return r.commitContinuation(grant), nil
 }
 
 func (r *agentRun) prepareContinuation(g api.ContinueExecution) string {

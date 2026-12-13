@@ -15,8 +15,11 @@ var kindToolName = regexp.MustCompile(`^(tool:)?(mcp|openapi):`)
 // (mcp:<connection>:<tool>, openapi:<connection>:<tool>) written as the one
 // name, conn:<connection>:<tool> (ADR-0071). The migration renamed the stored
 // rules and the snapshots of runs still going, but a run started before it
-// still carries its policy in workflow state, and that policy is matched
-// against bindings that name tools conn:. Applying it twice gives the same
+// still carries its policy, and may carry bindings, in workflow state with
+// the old names, while a reload or a continuation brings in conn: ones.
+// DecideToolPolicy and ApproversForTool apply it to both sides of every match
+// instead of rewriting workflow state: it reads no history, so a replay of
+// any history decides as the first run did. Applying it twice gives the same
 // result, and it does not change p.
 //
 // Delete in stage 3 of ADR-0071, once no run started before the migration can
@@ -60,6 +63,12 @@ func connName(n string) string { return kindToolName.ReplaceAllString(n, "${1}co
 // ConnToolNames is ConnPolicyNames for a binding's own names of its tool.
 // Delete with it.
 func ConnToolNames(names []string) []string { return connNames(names) }
+
+// connNames is n with its names written as ConnToolNames writes them.
+func (n ToolNames) connNames() ToolNames {
+	n.Aliases, n.Restricting = connNames(n.Aliases), connNames(n.Restricting)
+	return n
+}
 
 // connNames keeps nil nil: an absent allowlist allows every tool, an empty one none.
 func connNames(names []string) []string {
