@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 )
 
@@ -54,7 +55,7 @@ func connectionTools(p connectionsapi.PlatformConnectionTools) map[string]toolDe
 			if in.Limit != nil {
 				limit = *in.Limit
 			}
-			items, total, err := p.List(ctx, c, in.Kind, max(1, min(limit, maxListed)), in.Offset)
+			items, total, err := p.List(ctx, c, in.Kind, max(1, min(limit, maxListed)), min(max(in.Offset, 0), httpx.MaxOffset))
 			if err != nil {
 				return nil, err
 			}

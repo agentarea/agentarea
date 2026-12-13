@@ -116,7 +116,9 @@ func (s *Service) Items(ctx context.Context, c authn.Caller, kind string, limit,
 	insts = slices.DeleteFunc(insts, func(r domain.Instance) bool { return !r.PlatformManaged() && !readable[r.ID] })
 	conns = slices.DeleteFunc(conns, func(r domain.Connection) bool { return !r.PlatformManaged() && !readable[r.ID] })
 	total := len(insts) + len(conns)
-	from, to := min(offset, total), min(offset+limit, total)
+	// to is counted from from, so an offset near the int bound cannot overflow.
+	from := min(offset, total)
+	to := from + min(limit, total-from)
 	pageInsts := insts[min(from, len(insts)):min(to, len(insts))]
 	pageConns := conns[max(from-len(insts), 0):max(to-len(insts), 0)]
 	items := make([]Item, 0, to-from)

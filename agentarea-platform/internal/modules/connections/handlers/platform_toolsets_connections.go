@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
@@ -33,7 +34,7 @@ func (t ConnectionsToolset) List(ctx context.Context, c authn.Caller, kind strin
 	if kind != "" && kind != api.KindMCP && kind != api.KindOpenAPI {
 		return nil, 0, errors.New("kind must be 'mcp' or 'openapi'")
 	}
-	items, total, err := t.Svc.Items(ctx, c, kind, limit, max(offset, 0))
+	items, total, err := t.Svc.Items(ctx, c, kind, limit, min(max(offset, 0), httpx.MaxOffset))
 	if err != nil {
 		return nil, 0, err
 	}

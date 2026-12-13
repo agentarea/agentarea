@@ -439,6 +439,7 @@ func TestConnectionsToolset(t *testing.T) {
 	runToolCases(t, ts, rec, []toolCase{
 		{"connections_list", `{}`, `list "" 100 0`, `{"items":[{"id":"k1","kind":"mcp"}],"total":7}`, false},
 		{"connections_list", `{"kind":"openapi","limit":5000,"offset":20}`, `list "openapi" 1000 20`, `"total":7`, false},
+		{"connections_list", `{"offset":9223372036854775807}`, `list "" 100 1000000000`, `"total":7`, false},
 		{"connections_get", `{"connection_id":"gone"}`, "get gone", "Connection not found", true},
 		{"connections_create", `{"kind":"openapi","name":"Pets","openapi_json":"{\"base_url\":\"https://x\"}"}`,
 			`create {"kind":"openapi","name":"Pets","openapi":{"base_url":"https://x"}}`, `{"id":"k2"}`, false},

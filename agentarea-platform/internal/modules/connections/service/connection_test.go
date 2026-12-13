@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"math"
 	"errors"
 	"slices"
 	"testing"
@@ -189,6 +190,10 @@ func TestPlatformConnectionsListWithoutTuplesAndPagesCount(t *testing.T) {
 	past, total, err := f.svc.Items(ctx, f.c, "openapi", 10, n)
 	if err != nil || total != n || len(past) != 0 {
 		t.Fatalf("past the end %v of %d %v", past, total, err)
+	}
+	// An offset near the int bound pages past the end; offset+limit does not overflow.
+	if far, total, err := f.svc.Items(ctx, f.c, "openapi", 1000, math.MaxInt-10); err != nil || total != n || len(far) != 0 {
+		t.Fatalf("far past the end %v of %d %v", far, total, err)
 	}
 }
 
