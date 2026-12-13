@@ -3,10 +3,12 @@ package service
 import (
 	"encoding/json"
 	"errors"
+	"os"
 	"testing"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/openapispec"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
@@ -88,4 +90,49 @@ func mustDecodeMap(t *testing.T, raw string) any {
 		t.Fatal(err)
 	}
 	return m
+}
+
+// Every tool of a connector the platform pays for must price itself before it
+// runs: the call is held on the workspace's balance, and a hold needs a rate or
+// an estimate (ADR-0038). testdata/platform_paid_specs.json is the cost part of
+// the catalog specs the RU PlatformConnections run on (agentarea-backoffice
+// catalog/openapi/yandex-search-api.json and checko.json); refresh it when a
+// platform-paid connector or tool is added there.
+func TestEveryPlatformPaidToolDeclaresACostToHold(t *testing.T) {
+	raw, err := os.ReadFile("testdata/platform_paid_specs.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var connectors map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &connectors); err != nil {
+		t.Fatal(err)
+	}
+	tools := 0
+	for connector, doc := range connectors {
+		// As the operator stores it on the platform connection and the store reads it back.
+		spec := mustUnmarshal(t, string(doc))
+		ops, err := openapispec.ParseOperations(spec, nil)
+		if err != nil || len(ops) == 0 {
+			t.Fatalf("%s: %d operations, %v", connector, len(ops), err)
+		}
+		for _, op := range ops {
+			payers, declaration, err := specCost(spec, op.Name, nil)
+			if err != nil {
+				t.Fatalf("%s#%s: %v", connector, op.Name, err)
+			}
+			c, err := toolCost(connector, true, payers, declaration, nil, true)
+			if err != nil {
+				t.Fatalf("%s#%s is refused: %v", connector, op.Name, err)
+			}
+			_, hasEstimate := c.Declaration["estimate"]
+			rate, _ := c.Declaration["rate"].(map[string]any)
+			if c.Payer != "platform" || (rate["amount"] == nil && !hasEstimate) {
+				t.Fatalf("%s#%s declares nothing to hold: %+v", connector, op.Name, c)
+			}
+			tools++
+		}
+	}
+	if _, ok := connectors["ru.yandex/search-api/openapi"]; !ok || tools < 18 {
+		t.Fatalf("the fixture lost platform-paid tools: %d connectors, %d tools", len(connectors), tools)
+	}
 }
