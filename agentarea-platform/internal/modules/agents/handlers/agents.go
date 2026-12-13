@@ -100,8 +100,9 @@ func boolNil(b *bool) any {
 	return *b
 }
 
-// toolsJSON is AgentResponse.tools: null for no tools, [] for a legacy dict.
-func toolsJSON(raw []byte, tools []domain.Tool) any {
+// toolsJSON is AgentResponse.tools: null for no tools, [] for a legacy dict;
+// a connection tool is rendered as kinds says its connection is.
+func toolsJSON(raw []byte, tools []domain.Tool, kinds map[string]string) any {
 	t := strings.TrimSpace(string(raw))
 	switch {
 	case t == "" || t == "null" || t == "[]":
@@ -114,7 +115,7 @@ func toolsJSON(raw []byte, tools []domain.Tool) any {
 	}
 	out := make([]any, len(tools))
 	for i, tl := range tools {
-		out[i] = service.ToolResponse(tl)
+		out[i] = service.ToolWire(tl, kinds)
 	}
 	return out
 }
@@ -136,8 +137,35 @@ func answerCheckJSON(raw []byte) any {
 		{Key: "rewrite_instruction", Value: orNil(v.RewriteInstruction)}}
 }
 
+// agentJSONs are the views as AgentResponse renders them, with one read of
+// the kinds of the connections their tools name.
+func (s *Server) agentJSONs(ctx context.Context, c authn.Caller, withSkills bool, vs ...service.View) ([]any, error) {
+	tools := make([][]domain.Tool, len(vs))
+	for i, v := range vs {
+		tools[i] = v.Tools
+	}
+	kinds, err := s.svc.ToolKinds(ctx, c.Workspace, tools...)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]any, len(vs))
+	for i, v := range vs {
+		out[i] = agentJSON(v, withSkills, kinds)
+	}
+	return out, nil
+}
+
+// oneAgentJSON is agentJSONs of one view.
+func (s *Server) oneAgentJSON(ctx context.Context, c authn.Caller, v service.View, withSkills bool) (any, error) {
+	out, err := s.agentJSONs(ctx, c, withSkills, v)
+	if err != nil {
+		return nil, err
+	}
+	return out[0], nil
+}
+
 // agentJSON is AgentResponse in its field order.
-func agentJSON(v service.View, withSkills bool) wirejson.Object {
+func agentJSON(v service.View, withSkills bool, kinds map[string]string) wirejson.Object {
 	a := v.Agent
 	var client any
 	if v.Client != nil {
@@ -160,7 +188,7 @@ func agentJSON(v service.View, withSkills bool) wirejson.Object {
 		{Key: "id", Value: a.ID}, {Key: "slug", Value: a.Slug}, {Key: "name", Value: a.Name}, {Key: "status", Value: a.Status},
 		{Key: "description", Value: orNil(a.Description)}, {Key: "instruction", Value: orNil(a.Instruction)},
 		{Key: "model_id", Value: orNil(a.ModelID)}, {Key: "client_id", Value: orNil(a.ClientID)}, {Key: "client", Value: client},
-		{Key: "tools", Value: toolsJSON(a.Tools, v.Tools)}, {Key: "planning", Value: boolNil(a.Planning)},
+		{Key: "tools", Value: toolsJSON(a.Tools, v.Tools, kinds)}, {Key: "planning", Value: boolNil(a.Planning)},
 		{Key: "a2ui_enabled", Value: boolNil(a.A2UIEnabled)}, {Key: "reasoning_effort", Value: orNil(a.ReasoningEffort)},
 		{Key: "reasoning_max_tokens", Value: reasoningTokens}, {Key: "answer_check", Value: answerCheckJSON(a.AnswerCheck)},
 		{Key: "agent_type", Value: a.AgentType}, {Key: "skills", Value: skills}, {Key: "is_catalog", Value: a.IsCatalog},
@@ -178,9 +206,9 @@ func (s *Server) list(ctx context.Context) (gen.ListAgentsV1AgentsGetResponseObj
 	if err != nil {
 		return nil, err
 	}
-	out := make([]any, len(vs))
-	for i, v := range vs {
-		out[i] = agentJSON(v, false)
+	out, err := s.agentJSONs(ctx, c, false, vs...)
+	if err != nil {
+		return nil, err
 	}
 	return ok(out), nil
 }
@@ -206,7 +234,11 @@ func (s *Server) CreateAgentV1AgentsPost(ctx context.Context, _ gen.CreateAgentV
 	if err != nil {
 		return nil, err
 	}
-	return ok(agentJSON(v, false)), nil
+	body, err := s.oneAgentJSON(ctx, c, v, false)
+	if err != nil {
+		return nil, err
+	}
+	return ok(body), nil
 }
 
 func (s *Server) GetAgentV1AgentsAgentIdGet(ctx context.Context, rq gen.GetAgentV1AgentsAgentIdGetRequestObject) (gen.GetAgentV1AgentsAgentIdGetResponseObject, error) {
@@ -218,7 +250,11 @@ func (s *Server) GetAgentV1AgentsAgentIdGet(ctx context.Context, rq gen.GetAgent
 	if err != nil {
 		return nil, err
 	}
-	return ok(agentJSON(v, true)), nil
+	body, err := s.oneAgentJSON(ctx, c, v, true)
+	if err != nil {
+		return nil, err
+	}
+	return ok(body), nil
 }
 
 func (s *Server) UpdateAgentV1AgentsAgentIdPatch(ctx context.Context, rq gen.UpdateAgentV1AgentsAgentIdPatchRequestObject) (gen.UpdateAgentV1AgentsAgentIdPatchResponseObject, error) {
@@ -230,7 +266,11 @@ func (s *Server) UpdateAgentV1AgentsAgentIdPatch(ctx context.Context, rq gen.Upd
 	if err != nil {
 		return nil, err
 	}
-	return ok(agentJSON(v, true)), nil
+	body, err := s.oneAgentJSON(ctx, c, v, true)
+	if err != nil {
+		return nil, err
+	}
+	return ok(body), nil
 }
 
 func (s *Server) DeleteAgentV1AgentsAgentIdDelete(ctx context.Context, rq gen.DeleteAgentV1AgentsAgentIdDeleteRequestObject) (gen.DeleteAgentV1AgentsAgentIdDeleteResponseObject, error) {
@@ -253,7 +293,11 @@ func (s *Server) RestoreAgentV1AgentsAgentIdRestorePost(ctx context.Context, rq 
 	if err != nil {
 		return nil, err
 	}
-	return ok(agentJSON(v, true)), nil
+	body, err := s.oneAgentJSON(ctx, c, v, true)
+	if err != nil {
+		return nil, err
+	}
+	return ok(body), nil
 }
 
 var _ = authz.TypeResource

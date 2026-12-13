@@ -67,7 +67,7 @@ func TestUpdateBodyTellsAbsentFromNull(t *testing.T) {
 
 func TestResponseTools(t *testing.T) {
 	for raw, want := range map[string]string{"": "null", "[]": "null", "{}": "null", `{"a":1}`: "[]"} {
-		b, _ := wirejson.Marshal(toolsJSON([]byte(raw), nil), wirejson.Compact)
+		b, _ := wirejson.Marshal(toolsJSON([]byte(raw), nil, nil), wirejson.Compact)
 		if string(b) != want {
 			t.Errorf("toolsJSON(%q) = %s, want %s", raw, b, want)
 		}

@@ -74,7 +74,7 @@ func (sp agentSpec) tools(errs *fieldErrs) []domain.Tool {
 	}
 	out := []domain.Tool{}
 	for i, t := range l {
-		if tool, ok := ParseTool(t, []any{"tools", i}, errs); ok {
+		if tool, ok := ParseTool(FromWire(t), []any{"tools", i}, errs); ok {
 			out = append(out, tool)
 		}
 	}
@@ -145,7 +145,7 @@ func (x CatalogAgents) PresetsJSON(ctx context.Context, c authn.Caller) (any, er
 		}
 		toolsJSON := make([]any, len(tools))
 		for i, t := range tools {
-			toolsJSON[i] = ToolResponse(t)
+			toolsJSON[i] = ToolWire(t, nil)
 		}
 		instruction := ""
 		if s := sp.str("instruction"); s != nil {

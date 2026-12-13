@@ -138,7 +138,7 @@ func (s *Service) requireUsable(ctx context.Context, c authn.Caller, tools, prev
 		if prev[id] {
 			continue
 		}
-		platform, err := s.platformConnection(ctx, c, tools, id)
+		platform, err := s.platformConnection(ctx, c, id)
 		if err != nil {
 			return err
 		}
@@ -156,18 +156,18 @@ func (s *Service) requireUsable(ctx context.Context, c authn.Caller, tools, prev
 	return nil
 }
 
-// platformConnection reports whether id, attached in tools, is a connection the platform manages.
-func (s *Service) platformConnection(ctx context.Context, c authn.Caller, tools []domain.Tool, id string) (bool, error) {
+// platformConnection reports whether id is a connection the platform manages, as its kind reads it.
+func (s *Service) platformConnection(ctx context.Context, c authn.Caller, id string) (bool, error) {
 	if s.d.Attachable == nil {
 		return false, nil
 	}
+	kinds, err := s.d.Attachable.Kinds(ctx, c.Workspace, []string{id})
+	if err != nil {
+		return false, err
+	}
 	look := s.d.Attachable.MCPInstance
-	for _, t := range tools {
-		if t.Type == domain.ToolOpenAPI && t.Settings != nil && t.Settings.OpenAPIConnectionID != nil &&
-			isUUID(*t.Settings.OpenAPIConnectionID) && uuid.MustParse(*t.Settings.OpenAPIConnectionID).String() == id {
-			look = s.d.Attachable.OpenAPIConnection
-			break
-		}
+	if kinds[id] == wireOpenAPI {
+		look = s.d.Attachable.OpenAPIConnection
 	}
 	found, platform, err := look(ctx, c.Workspace, id)
 	return found && platform, err
@@ -253,19 +253,13 @@ func applyTargets(tools []domain.Tool, targets []string) []domain.Tool {
 		if t.Settings != nil {
 			st = *t.Settings
 		}
-		if t.Type == domain.ToolMCP {
-			if t.Settings == nil {
-				out[i] = t
-				continue
+		if t.Type == domain.ToolConnection && st.Allowed != nil {
+			perms := make([]domain.ToolPermission, len(*st.Allowed))
+			for j, p := range *st.Allowed {
+				ticked := has["tool:conn:"+t.Name+":"+p.ToolName] || has["tool:"+p.ToolName]
+				perms[j] = domain.ToolPermission{ToolName: p.ToolName, RequiresUserConfirmation: &ticked}
 			}
-			if st.MCPAllowed != nil {
-				perms := make([]domain.MCPPermission, len(*st.MCPAllowed))
-				for j, p := range *st.MCPAllowed {
-					ticked := has["tool:conn:"+t.Name+":"+p.ToolName] || has["tool:"+p.ToolName]
-					perms[j] = domain.MCPPermission{ToolName: p.ToolName, RequiresUserConfirmation: &ticked}
-				}
-				st.MCPAllowed = &perms
-			}
+			st.Allowed = &perms
 		} else if t.Name != "" {
 			st.RequiresUserConfirmation = ptr(has["tool:"+t.Name[strings.LastIndex(t.Name, "/")+1:]])
 		}

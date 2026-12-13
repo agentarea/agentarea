@@ -74,7 +74,12 @@ func (s *Service) RunTools(ctx context.Context, req api.RunToolsRequest) (api.Ru
 		return api.RunToolSet{}, errors.New("run tool resolution needs the authorization graph")
 	}
 	configs := slices.Clone(req.Agent.Tools)
-	if err := s.requireUsable(ctx, ws, req.Agent, configs); err != nil {
+	// A selected connection is an MCP server, which a kind not found reads as.
+	kinds, err := s.configKinds(ctx, ws, configs)
+	if err != nil {
+		return api.RunToolSet{}, err
+	}
+	if err := s.requireUsable(ctx, ws, req.Agent, configs, kinds); err != nil {
 		return api.RunToolSet{}, err
 	}
 	if configs, err = s.withSelected(ctx, ws, req.UserID, configs, req.MCPInstanceIDs); err != nil {
@@ -92,10 +97,8 @@ func (s *Service) RunTools(ctx context.Context, req api.RunToolsRequest) (api.Ru
 		switch c.Type {
 		case "code":
 			err = s.codeTools(ctx, r, c)
-		case "mcp":
-			err = s.mcpTools(ctx, ws, r, c)
-		case "openapi":
-			err = s.openAPITools(ctx, ws, req.Agent, r, c)
+		case "connection":
+			err = s.connectionTools(ctx, ws, req.Agent, r, c, kinds)
 		case "agent":
 			// Delegates, local and remote, are offered by runs.
 		default:
@@ -108,28 +111,48 @@ func (s *Service) RunTools(ctx context.Context, req api.RunToolsRequest) (api.Ru
 	return r.out, nil
 }
 
-// connectionRef is the connection an MCP or OpenAPI config names by id (_tool_connection).
-func connectionRef(c runsapi.ToolConfig) (kind, id string, ok bool) {
-	switch c.Type {
-	case "mcp":
-		kind, id = "mcp_instance", c.Name
-	case "openapi":
-		kind, id = "openapi_connection", c.Settings.OpenAPIConnectionID
-	default:
+// configKinds is the kind of each connection the configs name by id, of those ws sees.
+func (s *Service) configKinds(ctx context.Context, ws scope.Workspace, configs []runsapi.ToolConfig) (map[string]string, error) {
+	var ids []uuid.UUID
+	for _, c := range configs {
+		if id, err := uuid.Parse(c.Name); err == nil && c.Type == "connection" {
+			ids = append(ids, id)
+		}
+	}
+	out := map[string]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	err := s.readWS(ctx, ws, func(sess db.Session) error {
+		found, err := s.d.Instances.Kinds(ctx, sess, ids)
+		for id, k := range found {
+			out[id.String()] = k
+		}
+		return err
+	})
+	return out, err
+}
+
+// connectionRef is the connection a connection config names by id
+// (_tool_connection), with its graph object kind; one ws does not see is an
+// MCP instance's, which no agent may use.
+func connectionRef(c runsapi.ToolConfig, kinds map[string]string) (kind, id string, ok bool) {
+	parsed, err := uuid.Parse(c.Name)
+	if c.Type != "connection" || err != nil {
 		return "", "", false
 	}
-	parsed, err := uuid.Parse(id)
-	if err != nil {
-		return "", "", false
+	kind = "mcp_instance"
+	if kinds[parsed.String()] == "openapi" {
+		kind = "openapi_connection"
 	}
 	return kind, parsed.String(), true
 }
 
 // requireUsable is _require_usable_connections: the agent may call through
 // each connection it names, unless the platform manages it.
-func (s *Service) requireUsable(ctx context.Context, ws scope.Workspace, agent runsapi.AgentSpec, configs []runsapi.ToolConfig) error {
+func (s *Service) requireUsable(ctx context.Context, ws scope.Workspace, agent runsapi.AgentSpec, configs []runsapi.ToolConfig, kinds map[string]string) error {
 	for _, c := range configs {
-		kind, id, ok := connectionRef(c)
+		kind, id, ok := connectionRef(c, kinds)
 		if !ok {
 			continue
 		}
@@ -223,7 +246,7 @@ func (s *Service) withSelected(ctx context.Context, ws scope.Workspace, starter 
 		}
 		inherited := false
 		for i, c := range configs {
-			if c.Type != "mcp" {
+			if c.Type != "connection" {
 				continue
 			}
 			if c.Name == inst.Name {
@@ -237,7 +260,7 @@ func (s *Service) withSelected(ctx context.Context, ws scope.Workspace, starter 
 			}
 		}
 		if !inherited {
-			configs = append(configs, runsapi.ToolConfig{Type: "mcp", Name: inst.ID})
+			configs = append(configs, runsapi.ToolConfig{Type: "connection", Name: inst.ID})
 		}
 	}
 	return configs, nil
@@ -359,6 +382,16 @@ func toolSchema(t map[string]any) map[string]any {
 // mcpTools is McpToolBuilder: the instance the config names by id, its
 // pinned, model-visible tools narrowed by allowed_tools, under
 // mcp__<server>__<tool>.
+// connectionTools offers the tools of the connection c names, as its kind
+// offers them; an id ws does not see offers none.
+func (s *Service) connectionTools(ctx context.Context, ws scope.Workspace, agent runsapi.AgentSpec, r *runTools, c runsapi.ToolConfig, kinds map[string]string) error {
+	if id, err := uuid.Parse(c.Name); err == nil && kinds[id.String()] == "openapi" {
+		c.Name = id.String()
+		return s.openAPITools(ctx, ws, agent, r, c)
+	}
+	return s.mcpTools(ctx, ws, r, c)
+}
+
 func (s *Service) mcpTools(ctx context.Context, ws scope.Workspace, r *runTools, c runsapi.ToolConfig) error {
 	id, err := uuid.Parse(c.Name)
 	if err != nil {
@@ -429,62 +462,38 @@ func (s *Service) mcpTools(ctx context.Context, ws scope.Workspace, r *runTools,
 	return nil
 }
 
-// openAPIConnection is _resolve_openapi_connection: by id, else the
-// connection with exactly that name, among those the agent may use. A match
-// it may not use refuses the run.
-func (s *Service) openAPIConnection(ctx context.Context, ws scope.Workspace, agent runsapi.AgentSpec, ref string) (domain.Connection, bool, error) {
-	var matches []domain.Connection
+// openAPIConnection is the API connection id names, when ws sees it; one the
+// agent may not use refuses the run.
+func (s *Service) openAPIConnection(ctx context.Context, ws scope.Workspace, agent runsapi.AgentSpec, id uuid.UUID) (domain.Connection, bool, error) {
+	var conn domain.Connection
+	var found bool
 	err := s.readWS(ctx, ws, func(sess db.Session) error {
-		if id, err := uuid.Parse(ref); err == nil {
-			c, ok, err := s.d.Connections.Get(ctx, sess, id)
-			if err != nil || ok {
-				matches = append(matches, c)
-				return err
-			}
-		}
-		pattern := ref
-		rows, err := s.d.Connections.List(ctx, sess, ConnectionFilter{Pattern: &pattern}, 1000, 0)
-		if err != nil {
-			return err
-		}
-		for _, c := range rows {
-			if c.Name == ref {
-				matches = append(matches, c)
-			}
-		}
-		return nil
+		var err error
+		conn, found, err = s.d.Connections.Get(ctx, sess, id)
+		return err
 	})
+	if err != nil || !found {
+		return domain.Connection{}, false, err
+	}
+	allowed, err := s.agentMayUse(ctx, agent.ID, "openapi_connection", conn.ID, func() (bool, error) { return conn.PlatformManaged(), nil })
 	if err != nil {
 		return domain.Connection{}, false, err
 	}
-	for _, c := range matches {
-		allowed, err := s.agentMayUse(ctx, agent.ID, "openapi_connection", c.ID, func() (bool, error) { return c.PlatformManaged(), nil })
-		if err != nil {
-			return domain.Connection{}, false, err
-		}
-		if allowed {
-			return c, true, nil
-		}
+	if !allowed {
+		return domain.Connection{}, false, notLent(agent, conn.ID)
 	}
-	if len(matches) > 0 {
-		return domain.Connection{}, false, notLent(agent, matches[0].ID)
-	}
-	return domain.Connection{}, false, nil
+	return conn, true, nil
 }
 
 // openAPITools is OpenApiToolBuilder: the connection's operations narrowed
 // by allowed_tools, explicit or, with load_mode searchable, held back for load_tools.
 func (s *Service) openAPITools(ctx context.Context, ws scope.Workspace, agent runsapi.AgentSpec, r *runTools, c runsapi.ToolConfig) error {
-	ref := c.Settings.OpenAPIConnectionID
-	if ref == "" {
-		ref = c.Name
-	}
-	conn, ok, err := s.openAPIConnection(ctx, ws, agent, ref)
+	conn, ok, err := s.openAPIConnection(ctx, ws, agent, uuid.MustParse(c.Name))
 	if err != nil {
 		return err
 	}
 	if !ok {
-		s.d.Log.WarnContext(ctx, "OpenAPI connection not found", "connection", ref)
+		s.d.Log.WarnContext(ctx, "OpenAPI connection not found", "connection", c.Name)
 		r.out.OpenAPIOperationTools[c.Name] = []string{}
 		return nil
 	}
@@ -493,7 +502,7 @@ func (s *Service) openAPITools(ctx context.Context, ws scope.Workspace, agent ru
 	if conn.Description != nil && *conn.Description != "" {
 		desc = *conn.Description
 	}
-	provider := runsapi.ToolProvider{Name: c.Name, ProviderType: "openapi", Description: desc}
+	provider := runsapi.ToolProvider{Name: conn.Name, ProviderType: "openapi", Description: desc}
 	names := []string{}
 	for _, op := range connectionOperations(conn) {
 		if c.Settings.AllowedTools != nil && !slices.Contains(c.Settings.AllowedTools, op.Operation) {

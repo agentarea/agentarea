@@ -239,9 +239,8 @@ func BuildTopology(in GraphInput) Topology {
 	for _, a := range in.Agents {
 		live[a.ID] = true
 	}
-	openapiByName, openapiIDs := map[string]string{}, map[string]bool{}
+	openapiIDs := map[string]bool{}
 	for _, c := range in.OpenAPI {
-		openapiByName[c.Name] = c.ID
 		openapiIDs[c.ID] = true
 	}
 	egress := map[string]bool{}
@@ -293,16 +292,18 @@ func BuildTopology(in GraphInput) Topology {
 					t.Edges = append(t.Edges, edge(a.ID, bound, RelDelegatesTo))
 				}
 				continue
-			case "openapi":
-				cv, _ := settings.Get("openapi_connection_id")
+			case "connection":
+				// A connection entry names its connection by id (ADR-0071); an API
+				// connection's is a uses_openapi edge.
+				name, _ := objStr(tool, "name")
 				target := ""
-				if id := idText(cv); id != "" && openapiIDs[id] {
+				if id := idText(name); id != "" && openapiIDs[id] {
 					target = id
-				} else {
-					name, _ := objStr(tool, "name")
-					target = openapiByName[name]
 				}
-				if target != "" && !seenOpenAPI[target] {
+				if target == "" {
+					break
+				}
+				if !seenOpenAPI[target] {
 					seenOpenAPI[target] = true
 					t.Edges = append(t.Edges, edge(a.ID, target, RelUsesOpenAPI))
 				}

@@ -596,7 +596,7 @@ func TestConsumersConfirmToolsFromApprovalRules(t *testing.T) {
 		{AgentID: "a1", AgentName: "One", ServerRef: "fs", EnabledTools: []string{"read", "write"}},
 		{AgentID: "a2", AgentName: "Two", ServerRef: v.Instance.ID, EnabledTools: []string{"read"}},
 	}}
-	f.svc.d.Approvals = fakeApprovals{"a1": {"tool:mcp:fs:write"}, "a2": {"tool:read"}}
+	f.svc.d.Approvals = fakeApprovals{"a1": {"tool:conn:fs:write"}, "a2": {"tool:read"}}
 	got, err := f.svc.Consumers(ctx, f.c, uuid.MustParse(v.Instance.ID))
 	if err != nil {
 		t.Fatal(err)

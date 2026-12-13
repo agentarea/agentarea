@@ -15,7 +15,7 @@ func parse(t *testing.T, raw string) (domain.Tool, []httpx.FieldError) {
 		t.Fatal(err)
 	}
 	var errs []httpx.FieldError
-	tool, _ := ParseTool(v, []any{"body", "tools", 0}, &errs)
+	tool, _ := ParseTool(FromWire(v), []any{"body", "tools", 0}, &errs)
 	return tool, errs
 }
 
@@ -25,13 +25,34 @@ func TestToolRoundTrip(t *testing.T) {
 		t.Fatal(errs)
 	}
 	stored, _ := wirejson.Marshal(ToolStored(tool), wirejson.Compact)
-	want := `{"name":"srv","type":"mcp","settings":{"allowed_tools":[{"tool_name":"a"},{"tool_name":"b","requires_user_confirmation":true}]}}`
+	want := `{"name":"srv","type":"connection","settings":{"allowed_tools":[{"tool_name":"a"},{"tool_name":"b","requires_user_confirmation":true}]}}`
 	if string(stored) != want {
 		t.Errorf("stored %s", stored)
 	}
-	resp, _ := wirejson.Marshal(ToolResponse(tool), wirejson.Compact)
+	resp, _ := wirejson.Marshal(ToolWire(tool, nil), wirejson.Compact)
 	wantResp := `{"name":"srv","type":"mcp","settings":{"requires_user_confirmation":null,"allowed_tools":[{"tool_name":"a","requires_user_confirmation":null},{"tool_name":"b","requires_user_confirmation":true}]}}`
 	if string(resp) != wantResp {
+		t.Errorf("response %s", resp)
+	}
+}
+
+// An API connection's entry comes in named by its connection's id, is stored
+// as a connection entry, and goes out again as the openapi entry it was
+// (ADR-0071 stage 1 keeps the API's two types).
+func TestAPIConnectionToolRoundTrip(t *testing.T) {
+	id := "6f1c2d3e-0000-4000-8000-000000000001"
+	tool, errs := parse(t, `{"type":"openapi","name":"petstore","settings":{"openapi_connection_id":"`+id+`","allowed_tools":["list"],"load_mode":"searchable"}}`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	stored, _ := wirejson.Marshal(ToolStored(tool), wirejson.Compact)
+	if want := `{"name":"` + id + `","type":"connection","settings":{"allowed_tools":[{"tool_name":"list"}],"load_mode":"searchable"}}`; string(stored) != want {
+		t.Errorf("stored %s", stored)
+	}
+	resp, _ := wirejson.Marshal(ToolWire(tool, map[string]string{id: "openapi"}), wirejson.Compact)
+	want := `{"name":"` + id + `","type":"openapi","settings":{"requires_user_confirmation":null,"openapi_connection_id":"` + id +
+		`","allowed_tools":["list"],"load_mode":"searchable"}}`
+	if string(resp) != want {
 		t.Errorf("response %s", resp)
 	}
 }

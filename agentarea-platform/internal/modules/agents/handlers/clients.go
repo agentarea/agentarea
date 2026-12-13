@@ -252,7 +252,11 @@ func (s *Server) HarnessAgentV1ClientsClientIdAgentPost(ctx context.Context, rq 
 	if err != nil {
 		return nil, err
 	}
-	return ok(agentJSON(v, false)), nil
+	body, err := s.oneAgentJSON(ctx, c, v, false)
+	if err != nil {
+		return nil, err
+	}
+	return ok(body), nil
 }
 
 func (s *Server) IssueRunnerKeyV1ClientsClientIdRunnerKeysPost(ctx context.Context, rq gen.IssueRunnerKeyV1ClientsClientIdRunnerKeysPostRequestObject) (gen.IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponseObject, error) {

@@ -119,10 +119,10 @@ func TestUntickedTargets(t *testing.T) {
 	got := untickedTargets([]domain.Tool{
 		{Type: domain.ToolCode, Name: "agentarea/shell", Settings: &domain.Settings{RequiresUserConfirmation: &no}},
 		{Type: domain.ToolCode, Name: "agentarea/files", Settings: &domain.Settings{RequiresUserConfirmation: &yes}},
-		{Type: domain.ToolMCP, Name: "srv", Settings: &domain.Settings{MCPAllowed: &[]domain.MCPPermission{
+		{Type: domain.ToolConnection, Name: "srv", Settings: &domain.Settings{Allowed: &[]domain.ToolPermission{
 			{ToolName: "read"}, {ToolName: "write", RequiresUserConfirmation: &yes}}}},
 	})
-	if want := []string{"tool:conn:srv:read", "tool:read", "tool:shell"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"tool:conn:srv:read", "tool:read", "tool:shell", "tool:srv"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 }

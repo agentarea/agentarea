@@ -112,6 +112,17 @@ func (f clientFakeConnections) OpenAPIConnectionNames(ctx context.Context, ws sc
 	return f.MCPInstanceNames(ctx, ws, ids)
 }
 
+// Kinds calls every connection it names an MCP server.
+func (f clientFakeConnections) Kinds(_ context.Context, _ scope.Workspace, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, id := range ids {
+		if _, ok := f.names[id]; ok {
+			out[id] = "mcp"
+		}
+	}
+	return out, nil
+}
+
 type clientFakePresence struct{}
 
 func (clientFakePresence) Online(_ context.Context, ids []string) (map[string]bool, error) {

@@ -71,7 +71,7 @@ func mcpUses(all []domain.Agent, id, name string) []api.AgentConnectionUse {
 		}
 		for _, raw := range tools {
 			tc, ok := raw.(map[string]any)
-			if !ok || tc["type"] != "mcp" {
+			if !ok || tc["type"] != domain.ToolConnection {
 				continue
 			}
 			ref := pyStr(tc["name"])

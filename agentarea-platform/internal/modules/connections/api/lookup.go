@@ -55,4 +55,6 @@ type Attachable interface {
 	MCPInstance(ctx context.Context, ws scope.Workspace, id string) (found, platform bool, err error)
 	OpenAPIConnection(ctx context.Context, ws scope.Workspace, id string) (found, platform bool, err error)
 	OpenAPIConnectionNames(ctx context.Context, ws scope.Workspace, ids []string) (map[string]string, error)
+	// Kinds maps each id of ids ws sees to its connection's kind (KindMCP or KindOpenAPI).
+	Kinds(ctx context.Context, ws scope.Workspace, ids []string) (map[string]string, error)
 }

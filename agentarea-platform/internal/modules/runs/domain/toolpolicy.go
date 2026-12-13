@@ -128,7 +128,7 @@ func configAliases(cfg *api.RunConfig, tool string) []string {
 			if i := strings.LastIndex(c.Name, "/"); c.Name[i+1:] == tool {
 				out = append(out, c.Name)
 			}
-		case "openapi":
+		case "connection":
 			ops := openAPIOperationsFor(c, tool)
 			resolved := slices.Contains(cfg.OpenAPIOperationTools[c.Name], tool)
 			if len(ops) == 0 && !resolved {
@@ -136,9 +136,6 @@ func configAliases(cfg *api.RunConfig, tool string) []string {
 			}
 			out = append(out, ops...)
 			out = append(out, c.Name)
-			if c.Settings.OpenAPIConnectionID != "" {
-				out = append(out, c.Settings.OpenAPIConnectionID)
-			}
 		}
 	}
 	return dedupeExcept(out, []string{tool})

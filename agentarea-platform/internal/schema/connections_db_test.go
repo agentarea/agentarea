@@ -3,6 +3,8 @@ package schema
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/google/uuid"
@@ -278,5 +280,93 @@ func TestConnectionToolRulesTakeOneName(t *testing.T) {
 	}
 	if got := read(held); !got["pending tool:mcp:"+s.mcp+":push"] {
 		t.Errorf("approvals after Down %v", got)
+	}
+}
+
+// An agent's mcp and openapi entries become connection entries named by the
+// connection's id with one allow list; an API connection's own approval rule
+// follows its entry's new name. Down gives each entry its kind back.
+func TestAgentToolsNameConnectionsByID(t *testing.T) {
+	d := freshDB(t)
+	ctx := context.Background()
+	before := Core()
+	before.UpTo = beforeConnections
+	if err := Migrate(ctx, d, before); err != nil {
+		t.Fatal(err)
+	}
+	s := seedTwoKinds(ctx, t, d)
+	agent := uuid.NewString()
+	tools := `[{"type": "code", "name": "agentarea/shell"},
+		{"type": "mcp", "name": "` + s.mcp + `", "settings": {"allowed_tools": ["push", {"tool_name": "pull"}]}},
+		{"type": "mcp", "name": "GitHub"},
+		{"type": "openapi", "name": "petstore", "settings": {"openapi_connection_id": "` + s.api + `", "allowed_tools": ["list"], "load_mode": "searchable"}},
+		{"type": "mcp", "name": "Nobody"}]`
+	if _, err := d.ExecContext(ctx, `INSERT INTO agents (id, name, status, workspace_id, created_by, slug, tools)
+		VALUES ($1, 'A', 'active', $2, 'u1', 'a', $3)`, agent, s.ws, tools); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.ExecContext(ctx, `INSERT INTO policies (id, subject_type, subject_id, target, effect, workspace_id, created_by)
+		VALUES (gen_random_uuid(), 'agent', $1, 'tool:petstore', 'approval', $2, 'u1')`, agent, s.ws); err != nil {
+		t.Fatal(err)
+	}
+	read := func() (got []any, target string) {
+		t.Helper()
+		var raw string
+		if err := d.QueryRowContext(ctx, `SELECT a.tools::text, p.target FROM agents a JOIN policies p ON p.subject_id = a.id::text
+			WHERE a.id = $1`, agent).Scan(&raw, &target); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(raw), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got, target
+	}
+	decode := func(v string) []any {
+		var out []any
+		if err := json.Unmarshal([]byte(v), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	if err := Migrate(ctx, d, Core()); err != nil {
+		t.Fatal(err)
+	}
+	got, target := read()
+	want := decode(`[{"type": "code", "name": "agentarea/shell"},
+		{"type": "connection", "name": "` + s.mcp + `", "settings": {"allowed_tools": [{"tool_name": "push"}, {"tool_name": "pull"}]}},
+		{"type": "connection", "name": "` + s.mcp + `"},
+		{"type": "connection", "name": "` + s.api + `", "settings": {"allowed_tools": [{"tool_name": "list"}], "load_mode": "searchable"}},
+		{"type": "connection", "name": "Nobody"}]`)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("tools\n got %v\nwant %v", got, want)
+	}
+	if target != "tool:"+s.api {
+		t.Errorf("approval rule %q", target)
+	}
+
+	set := Core()
+	store, err := database.NewStore(database.DialectPostgres, set.VersionTable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider("", d, set.Migrations, goose.WithStore(store), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, beforeConnections+2); err != nil {
+		t.Fatal(err)
+	}
+	got, target = read()
+	want = decode(`[{"type": "code", "name": "agentarea/shell"},
+		{"type": "mcp", "name": "` + s.mcp + `", "settings": {"allowed_tools": [{"tool_name": "push"}, {"tool_name": "pull"}]}},
+		{"type": "mcp", "name": "` + s.mcp + `"},
+		{"type": "openapi", "name": "Petstore", "settings": {"openapi_connection_id": "` + s.api + `", "allowed_tools": ["list"], "load_mode": "searchable"}},
+		{"type": "mcp", "name": "Nobody"}]`)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("tools after Down\n got %v\nwant %v", got, want)
+	}
+	if target != "tool:Petstore" {
+		t.Errorf("approval rule after Down %q", target)
 	}
 }

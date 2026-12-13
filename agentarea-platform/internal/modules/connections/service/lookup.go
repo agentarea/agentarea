@@ -133,6 +133,16 @@ func (l *Lookup) OpenAPIConnectionNames(ctx context.Context, ws scope.Workspace,
 	return out, err
 }
 
+// Kinds is Connections' kinds.
+func (l *Lookup) Kinds(ctx context.Context, ws scope.Workspace, ids []string) (map[string]string, error) {
+	refs, err := l.Connections(ctx, ws, ids)
+	out := make(map[string]string, len(refs))
+	for id, r := range refs {
+		out[id] = r.Kind
+	}
+	return out, err
+}
+
 // Connections maps each id of ids ws sees, of either kind, to its name and kind.
 func (l *Lookup) Connections(ctx context.Context, ws scope.Workspace, ids []string) (map[string]api.ConnectionRef, error) {
 	out := map[string]api.ConnectionRef{}

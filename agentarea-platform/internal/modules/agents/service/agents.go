@@ -145,7 +145,7 @@ func toolsFromColumn(raw []byte) []domain.Tool {
 
 func mcpNamed(tools []domain.Tool) bool {
 	for _, t := range tools {
-		if t.Type == domain.ToolMCP && t.Name != "" && !isUUID(t.Name) {
+		if t.Type == domain.ToolConnection && t.Name != "" && !isUUID(t.Name) {
 			return true
 		}
 	}
@@ -160,7 +160,7 @@ func (s *Service) bindMCP(ctx context.Context, c authn.Caller, tools []domain.To
 		return &UnwiredError{Feature: "binding an MCP tool by connection name"}
 	}
 	for i, t := range tools {
-		if t.Type != domain.ToolMCP || t.Name == "" || isUUID(t.Name) {
+		if t.Type != domain.ToolConnection || t.Name == "" || isUUID(t.Name) {
 			continue
 		}
 		id, err := s.d.Connections.BindMCPName(ctx, c, t.Name, refuseUnbound)
@@ -185,18 +185,19 @@ func liftApprovals(tools []domain.Tool) ([]string, []domain.Tool) {
 			continue
 		}
 		st := *t.Settings
-		if t.Type == domain.ToolMCP {
-			if st.MCPAllowed != nil {
-				perms := make([]domain.MCPPermission, len(*st.MCPAllowed))
-				for j, p := range *st.MCPAllowed {
-					if p.RequiresUserConfirmation != nil && *p.RequiresUserConfirmation && p.ToolName != "" && t.Name != "" {
-						set["tool:conn:"+t.Name+":"+p.ToolName] = true
-					}
-					perms[j] = domain.MCPPermission{ToolName: p.ToolName}
+		// A connection's tools are ticked one by one; the entry's own tick holds
+		// every tool it offers (a connection's id is one of its tools' names).
+		if t.Type == domain.ToolConnection && st.Allowed != nil {
+			perms := make([]domain.ToolPermission, len(*st.Allowed))
+			for j, p := range *st.Allowed {
+				if p.RequiresUserConfirmation != nil && *p.RequiresUserConfirmation && p.ToolName != "" && t.Name != "" {
+					set["tool:conn:"+t.Name+":"+p.ToolName] = true
 				}
-				st.MCPAllowed = &perms
+				perms[j] = domain.ToolPermission{ToolName: p.ToolName}
 			}
-		} else if st.RequiresUserConfirmation != nil && *st.RequiresUserConfirmation && t.Name != "" {
+			st.Allowed = &perms
+		}
+		if st.RequiresUserConfirmation != nil && *st.RequiresUserConfirmation && t.Name != "" {
 			set["tool:"+t.Name[strings.LastIndex(t.Name, "/")+1:]] = true
 		}
 		st.RequiresUserConfirmation = nil
@@ -226,15 +227,8 @@ func (s *Service) syncApprovals(ctx context.Context, sess db.Session, c authn.Ca
 func connectionIDs(tools []domain.Tool) map[string]bool {
 	out := map[string]bool{}
 	for _, t := range tools {
-		switch t.Type {
-		case domain.ToolMCP:
-			if isUUID(t.Name) {
-				out[uuid.MustParse(t.Name).String()] = true
-			}
-		case domain.ToolOpenAPI:
-			if t.Settings != nil && t.Settings.OpenAPIConnectionID != nil && isUUID(*t.Settings.OpenAPIConnectionID) {
-				out[uuid.MustParse(*t.Settings.OpenAPIConnectionID).String()] = true
-			}
+		if t.Type == domain.ToolConnection && isUUID(t.Name) {
+			out[uuid.MustParse(t.Name).String()] = true
 		}
 	}
 	return out
@@ -691,17 +685,13 @@ func (s *Service) skillsExist(ctx context.Context, sess db.Session, ids []string
 func untickedTargets(tools []domain.Tool) []string {
 	set := map[string]bool{}
 	for _, t := range tools {
-		if t.Type == domain.ToolMCP {
-			if t.Settings == nil || t.Settings.MCPAllowed == nil {
-				continue
-			}
-			for _, p := range *t.Settings.MCPAllowed {
+		if t.Type == domain.ToolConnection && t.Settings != nil && t.Settings.Allowed != nil {
+			for _, p := range *t.Settings.Allowed {
 				if (p.RequiresUserConfirmation != nil && *p.RequiresUserConfirmation) || p.ToolName == "" || t.Name == "" {
 					continue
 				}
 				set["tool:conn:"+t.Name+":"+p.ToolName], set["tool:"+p.ToolName] = true, true
 			}
-			continue
 		}
 		if t.Settings != nil && t.Settings.RequiresUserConfirmation != nil && *t.Settings.RequiresUserConfirmation || t.Name == "" {
 			continue

@@ -109,7 +109,7 @@ func edgeIDs(t Topology) []string {
 
 func TestBuildTopologyEdges(t *testing.T) {
 	tools := json.RawMessage(`[{"type":"agent","settings":{"agent_id":"a2"}},{"type":"agent","settings":{"agent_id":"gone"}},
-		{"type":"openapi","name":"Billing","settings":{}},{"type":"mcp","server_id":"m1"},{"type":"mcp","tool_server_id":"m1"}]`)
+		{"type":"connection","name":"o1","settings":{}},{"type":"mcp","server_id":"m1"},{"type":"mcp","tool_server_id":"m1"}]`)
 	topo := BuildTopology(GraphInput{
 		Agents: []GraphAgent{{ID: "a1", Name: "One", Status: "active", Tools: tools,
 			Skills: []GraphRef{{ID: "s-egress", Name: "Web"}, {ID: "s-local", Name: "Notes"}}}, {ID: "a2", Name: "Two", Status: "active"}},

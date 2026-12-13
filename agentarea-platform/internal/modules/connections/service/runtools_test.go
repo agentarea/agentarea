@@ -21,7 +21,20 @@ import (
 
 type rtInstances struct {
 	InstanceStore
-	rows map[string]domain.Instance
+	rows  map[string]domain.Instance
+	conns *memConns
+}
+
+func (m rtInstances) Kinds(_ context.Context, _ db.Session, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := map[uuid.UUID]string{}
+	for _, id := range ids {
+		if _, ok := m.rows[id.String()]; ok {
+			out[id] = "mcp"
+		} else if _, ok := m.conns.rows[id]; ok {
+			out[id] = "openapi"
+		}
+	}
+	return out, nil
 }
 
 func (m rtInstances) Get(_ context.Context, _ db.Session, id uuid.UUID) (domain.Instance, bool, error) {
@@ -69,7 +82,8 @@ type rtFixture struct {
 }
 
 func newRTFixture() *rtFixture {
-	f := &rtFixture{insts: rtInstances{rows: map[string]domain.Instance{}}, conns: &memConns{rows: map[uuid.UUID]domain.Connection{}},
+	conns := &memConns{rows: map[uuid.UUID]domain.Connection{}}
+	f := &rtFixture{insts: rtInstances{rows: map[string]domain.Instance{}, conns: conns}, conns: conns,
 		graph: rtGraph{allowed: map[string]bool{}}, ws: uuid.NewString()}
 	f.svc = New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), DB: memDB{}, Instances: f.insts, Connections: f.conns, Graph: f.graph})
 	return f
@@ -94,8 +108,8 @@ func TestRunToolsMCPNamesPinningAndVisibility(t *testing.T) {
 	f.graph.allowed["Agent:agent-1#"+a] = true
 	f.graph.allowed["Agent:agent-1#"+b] = true
 	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{
-		{Type: "mcp", Name: a, Settings: runsapi.ToolConfigSettings{AllowedTools: []string{"search", "board", "widget"}}},
-		{Type: "mcp", Name: b},
+		{Type: "connection", Name: a, Settings: runsapi.ToolConfigSettings{AllowedTools: []string{"search", "board", "widget"}}},
+		{Type: "connection", Name: b},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +147,7 @@ func TestRunToolsOffersPinnedToolsWhateverTheLastVerification(t *testing.T) {
 		Error: &domain.VerificationError{Code: CodeMCPError, Message: "Could not connect to the MCP server"}}
 	f.insts.rows[a] = inst
 	f.graph.allowed["Agent:agent-1#"+a] = true
-	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{{Type: "mcp", Name: a}, {Type: "mcp", Name: "by-name"}}})
+	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{{Type: "connection", Name: a}, {Type: "connection", Name: "by-name"}}})
 	if err != nil || len(got.Tools) != 1 || got.Tools[0].Name != "mcp__x__t" || len(got.Withheld) != 0 {
 		t.Fatalf("got %+v err %v", got, err)
 	}
@@ -145,7 +159,7 @@ func TestRunToolsWithholdsABundleThatLostAMember(t *testing.T) {
 	f.insts.rows[a] = domain.Instance{ID: a, Name: "b", Transport: domain.TransportBundle, Tools: []any{tool("t", nil)}, ToolsSet: true,
 		JSONSpec: map[string]any{"members": []any{uuid.NewString()}}}
 	f.graph.allowed["Agent:agent-1#"+a] = true
-	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{{Type: "mcp", Name: a}}})
+	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{{Type: "connection", Name: a}}})
 	if err != nil || len(got.Tools) != 0 || len(got.Withheld) != 1 || got.Withheld[0].ID != a || got.Withheld[0].Name != "b" ||
 		!strings.Contains(got.Withheld[0].Reason, "not found") {
 		t.Fatalf("got %+v err %v", got, err)
@@ -156,7 +170,7 @@ func TestRunToolsRefusesAnUnlentConnection(t *testing.T) {
 	f := newRTFixture()
 	a := uuid.NewString()
 	f.insts.rows[a] = succeeded(a, "mine", tool("t", nil))
-	_, err := f.resolve(t, runsapi.AgentSpec{Name: "bot", Tools: []runsapi.ToolConfig{{Type: "mcp", Name: a}}})
+	_, err := f.resolve(t, runsapi.AgentSpec{Name: "bot", Tools: []runsapi.ToolConfig{{Type: "connection", Name: a}}})
 	if !errors.Is(err, api.ErrToolsRefused) || !strings.Contains(err.Error(), "was not lent") {
 		t.Fatalf("err %v", err)
 	}
@@ -164,7 +178,7 @@ func TestRunToolsRefusesAnUnlentConnection(t *testing.T) {
 	inst := f.insts.rows[a]
 	inst.ManagedBy = &managed
 	f.insts.rows[a] = inst
-	if _, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{{Type: "mcp", Name: a}}}); err != nil {
+	if _, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{{Type: "connection", Name: a}}}); err != nil {
 		t.Fatalf("platform connection refused: %v", err)
 	}
 }
@@ -176,7 +190,7 @@ func TestRunToolsSelectedInstances(t *testing.T) {
 	f.insts.rows[b] = succeeded(b, "other", tool("x", nil))
 	f.graph.allowed["User:u1#"+a] = true
 	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{
-		{Type: "mcp", Name: "crm", Settings: runsapi.ToolConfigSettings{AllowedTools: []string{"find"}}},
+		{Type: "connection", Name: "crm", Settings: runsapi.ToolConfigSettings{AllowedTools: []string{"find"}}},
 	}}, a)
 	if err != nil {
 		t.Fatal(err)
@@ -199,7 +213,7 @@ func TestRunToolsOpenAPISplitAndCodeToolsets(t *testing.T) {
 		AvailableTools: []domain.Tool{{Name: "get forecast", Description: "Forecast"}, {Name: "alerts"}}}
 	f.graph.allowed["Agent:agent-1#"+id.String()] = true
 	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{
-		{Type: "openapi", Name: "weather", Settings: runsapi.ToolConfigSettings{OpenAPIConnectionID: id.String(), LoadMode: "searchable"}},
+		{Type: "connection", Name: id.String(), Settings: runsapi.ToolConfigSettings{LoadMode: "searchable"}},
 		{Type: "code", Name: "agentarea/files", Settings: runsapi.ToolConfigSettings{DisabledMethods: []string{"search_files"}}},
 		{Type: "code", Name: "agentarea/shell"},
 		{Type: "code", Name: "agentarea/agents"},
@@ -208,7 +222,7 @@ func TestRunToolsOpenAPISplitAndCodeToolsets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(got.OpenAPIOperationTools["weather"], []string{"get_forecast", "alerts"}) {
+	if !slices.Equal(got.OpenAPIOperationTools[id.String()], []string{"get_forecast", "alerts"}) {
 		t.Fatalf("operations %v", got.OpenAPIOperationTools)
 	}
 	if len(got.SearchableTools) != 2 || got.SearchableTools[0].Name != "get_forecast" || got.SearchableTools[1].Description != "OpenAPI operation alerts" {
@@ -246,8 +260,8 @@ func TestRunToolsRefusesADuplicateToolName(t *testing.T) {
 		f.graph.allowed["Agent:agent-1#"+id.String()] = true
 	}
 	_, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{
-		{Type: "openapi", Name: "a", Settings: runsapi.ToolConfigSettings{OpenAPIConnectionID: one.String()}},
-		{Type: "openapi", Name: "b", Settings: runsapi.ToolConfigSettings{OpenAPIConnectionID: two.String()}},
+		{Type: "connection", Name: one.String()},
+		{Type: "connection", Name: two.String()},
 	}})
 	if !errors.Is(err, api.ErrToolsRefused) || !strings.Contains(err.Error(), `as "list"`) {
 		t.Fatalf("err %v", err)
@@ -275,7 +289,7 @@ func TestRunToolsPinsAnUnpinnedInstanceOverMCP(t *testing.T) {
 	fake.mu.Unlock()
 
 	got, err := f.svc.RunTools(ctx, api.RunToolsRequest{WorkspaceID: f.c.Workspace.ID(), UserID: "owner", AgentID: "a1",
-		Agent: runsapi.AgentSpec{ID: "a1", Tools: []runsapi.ToolConfig{{Type: "mcp", Name: id}}}})
+		Agent: runsapi.AgentSpec{ID: "a1", Tools: []runsapi.ToolConfig{{Type: "connection", Name: id}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +311,7 @@ func TestRunToolsPinsAnUnpinnedInstanceOverMCP(t *testing.T) {
 	fake.methods = nil
 	fake.mu.Unlock()
 	if _, err := f.svc.RunTools(ctx, api.RunToolsRequest{WorkspaceID: f.c.Workspace.ID(), UserID: "owner", AgentID: "a1",
-		Agent: runsapi.AgentSpec{ID: "a1", Tools: []runsapi.ToolConfig{{Type: "mcp", Name: id}}}}); err != nil {
+		Agent: runsapi.AgentSpec{ID: "a1", Tools: []runsapi.ToolConfig{{Type: "connection", Name: id}}}}); err != nil {
 		t.Fatal(err)
 	}
 	fake.mu.Lock()
@@ -307,22 +321,21 @@ func TestRunToolsPinsAnUnpinnedInstanceOverMCP(t *testing.T) {
 	}
 }
 
-// Python resolved an OpenAPI config with no openapi_connection_id by name
-// (or by an id in its name) across the workspace with no permission check,
-// so a run could call through someone's personal connection; only a
-// connection the agent may use (or a platform one) resolves now.
+// Python resolved an OpenAPI config across the workspace with no permission
+// check, so a run could call through someone's personal connection; only a
+// connection the agent may use (or a platform one) resolves now. The entry
+// names it by id, and the run reads its kind from the connection (ADR-0071).
 func TestRunToolsOpenAPIResolvesOnlyConnectionsTheAgentMayUse(t *testing.T) {
 	f := newRTFixture()
 	id := uuid.New()
 	f.conns.rows[id] = domain.Connection{ID: id.String(), Name: "Weather", AvailableTools: []domain.Tool{{Name: "forecast"}}}
-	for _, c := range []runsapi.ToolConfig{{Type: "openapi", Name: "Weather"}, {Type: "openapi", Name: id.String()}} {
-		_, err := f.resolve(t, runsapi.AgentSpec{Name: "bot", Tools: []runsapi.ToolConfig{c}})
-		if !errors.Is(err, api.ErrToolsRefused) || !strings.Contains(err.Error(), "was not lent") {
-			t.Fatalf("%s: err %v", c.Name, err)
-		}
+	entry := runsapi.ToolConfig{Type: "connection", Name: id.String()}
+	_, err := f.resolve(t, runsapi.AgentSpec{Name: "bot", Tools: []runsapi.ToolConfig{entry}})
+	if !errors.Is(err, api.ErrToolsRefused) || !strings.Contains(err.Error(), "was not lent") {
+		t.Fatalf("err %v", err)
 	}
 	f.graph.allowed["Agent:agent-1#"+id.String()] = true
-	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{{Type: "openapi", Name: "Weather"}}})
+	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{entry}})
 	if err != nil || got.Bindings["forecast"].OpenAPI == nil {
 		t.Fatalf("lent connection: %+v %v", got.Bindings, err)
 	}
