@@ -13,6 +13,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/domain"
 )
 
@@ -144,8 +145,8 @@ func (f *fakeStore) Link(_ context.Context, _ db.Session, k domain.LinkKind, pro
 	switch k {
 	case domain.LinkSkill:
 		l.Skills = add(l.Skills)
-	case domain.LinkMCPInstance:
-		l.MCPInstances = add(l.MCPInstances)
+	case domain.LinkConnection:
+		l.Connections = add(l.Connections)
 	case domain.LinkAgent:
 		l.Agents = add(l.Agents)
 	}
@@ -163,8 +164,8 @@ func (f *fakeStore) Unlink(_ context.Context, _ db.Session, k domain.LinkKind, p
 	switch k {
 	case domain.LinkSkill:
 		l.Skills = drop(l.Skills)
-	case domain.LinkMCPInstance:
-		l.MCPInstances = drop(l.MCPInstances)
+	case domain.LinkConnection:
+		l.Connections = drop(l.Connections)
 	case domain.LinkAgent:
 		l.Agents = drop(l.Agents)
 	}
@@ -172,7 +173,8 @@ func (f *fakeStore) Unlink(_ context.Context, _ db.Session, k domain.LinkKind, p
 }
 
 // lookups names what the workspace can see.
-type lookups struct{ names map[string]string }
+// lookups names what it holds; a connection is an MCP server unless kinds says otherwise.
+type lookups struct{ names, kinds map[string]string }
 
 func (l lookups) exists(id string) (bool, error) { _, ok := l.names[id]; return ok, nil }
 
@@ -207,6 +209,18 @@ func (l lookups) SkillNames(_ context.Context, _ scope.Workspace, ids []string) 
 }
 func (l lookups) MCPInstanceNames(_ context.Context, _ scope.Workspace, ids []string) (map[string]string, error) {
 	return l.named(ids)
+}
+func (l lookups) Connections(_ context.Context, _ scope.Workspace, ids []string) (map[string]connectionsapi.ConnectionRef, error) {
+	named, err := l.named(ids)
+	out := map[string]connectionsapi.ConnectionRef{}
+	for id, n := range named {
+		kind := connectionsapi.KindMCP
+		if k, ok := l.kinds[id]; ok {
+			kind = k
+		}
+		out[id] = connectionsapi.ConnectionRef{Name: n, Kind: kind}
+	}
+	return out, err
 }
 
 func setup(t *testing.T, names map[string]string) (*Service, *fakeStore, scope.Workspace, scope.Workspace) {
@@ -363,7 +377,7 @@ func TestLinkChecksProjectThenChildAndListsOnlyVisibleChildren(t *testing.T) {
 	id := uuid.MustParse(p.ID)
 	notFound(t, svc.Link(ctx, ws, domain.LinkAgent, uuid.New(), agent), "Project")
 	notFound(t, svc.Link(ctx, ws, domain.LinkAgent, id, uuid.NewString()), "Agent")
-	notFound(t, svc.Link(ctx, ws, domain.LinkMCPInstance, id, "junk"), "MCP instance")
+	notFound(t, svc.Link(ctx, ws, domain.LinkConnection, id, "junk"), "Connection")
 	if err := svc.Link(ctx, ws, domain.LinkAgent, id, agent); err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +391,7 @@ func TestLinkChecksProjectThenChildAndListsOnlyVisibleChildren(t *testing.T) {
 	}
 	if !slices.Equal(got.Agents, []domain.Ref{{ID: agent, Name: "Helper"}}) ||
 		!slices.Equal(got.Skills, []domain.Ref{{ID: skill, Name: "Search"}}) ||
-		got.MCPInstances == nil || len(got.MCPInstances) != 0 {
+		got.Connections == nil || len(got.Connections) != 0 {
 		t.Fatalf("links %+v", got)
 	}
 }

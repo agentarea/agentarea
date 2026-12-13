@@ -71,3 +71,19 @@ func (Lookup) OpenAPIConnectionNames(ctx context.Context, s db.Session, ids []uu
 	}
 	return out, nil
 }
+
+// ConnectionRef is a connection's name and kind.
+type ConnectionRef struct{ Name, Kind string }
+
+// ConnectionRefs maps each id the session sees, of either kind, to its name and kind.
+func (Lookup) ConnectionRefs(ctx context.Context, s db.Session, ids []uuid.UUID) (map[uuid.UUID]ConnectionRef, error) {
+	rows, err := New(s.Q()).ConnectionRefs(ctx, ConnectionRefsParams{WorkspaceID: s.Workspace().ID(), Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]ConnectionRef, len(rows))
+	for _, r := range rows {
+		out[r.ID] = ConnectionRef{Name: r.Name, Kind: r.Kind}
+	}
+	return out, nil
+}

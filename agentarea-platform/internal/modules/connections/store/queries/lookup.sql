@@ -28,3 +28,7 @@ ORDER BY created_at DESC;
 -- name: ConnectionsCreatedBy :many
 SELECT c.id FROM connections c WHERE c.workspace_id = @workspace_id::text AND c.created_by = @created_by::text
     AND c.created_at <= @before::timestamp;
+
+-- name: ConnectionRefs :many
+SELECT id, name, kind FROM connections
+WHERE id = ANY(@ids::uuid[]) AND (workspace_id = @workspace_id OR managed_by = 'platform');

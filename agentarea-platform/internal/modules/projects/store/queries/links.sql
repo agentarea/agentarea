@@ -11,7 +11,7 @@ SELECT l.project_id, l.agent_id AS child_id FROM project_agents l
 JOIN projects p ON p.id = l.project_id AND p.workspace_id = @workspace_id
 WHERE l.project_id = ANY(@project_ids::uuid[]);
 
--- name: MCPInstanceLinks :many
+-- name: ConnectionLinks :many
 SELECT l.project_id, l.connection_id AS child_id FROM project_connections l
 JOIN projects p ON p.id = l.project_id AND p.workspace_id = @workspace_id
 WHERE l.project_id = ANY(@project_ids::uuid[]);
@@ -26,7 +26,7 @@ INSERT INTO project_agents (project_id, agent_id)
 SELECT p.id, @child_id FROM projects p WHERE p.workspace_id = @workspace_id AND p.id = @project_id
 ON CONFLICT DO NOTHING;
 
--- name: AddMCPInstance :exec
+-- name: AddConnection :exec
 INSERT INTO project_connections (project_id, connection_id)
 SELECT p.id, @child_id FROM projects p WHERE p.workspace_id = @workspace_id AND p.id = @project_id
 ON CONFLICT DO NOTHING;
@@ -41,7 +41,7 @@ DELETE FROM project_agents l USING projects p
 WHERE p.id = l.project_id AND p.workspace_id = @workspace_id
   AND l.project_id = @project_id AND l.agent_id = @child_id;
 
--- name: RemoveMCPInstance :exec
+-- name: RemoveConnection :exec
 DELETE FROM project_connections l USING projects p
 WHERE p.id = l.project_id AND p.workspace_id = @workspace_id
   AND l.project_id = @project_id AND l.connection_id = @child_id;

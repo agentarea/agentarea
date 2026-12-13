@@ -19,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/service"
 )
@@ -85,6 +86,9 @@ func (noLookups) AgentIDBySlug(context.Context, scope.Workspace, string) (string
 	return "", false, nil
 }
 func (noLookups) MCPInstanceNames(context.Context, scope.Workspace, []string) (map[string]string, error) {
+	return nil, nil
+}
+func (noLookups) Connections(context.Context, scope.Workspace, []string) (map[string]connectionsapi.ConnectionRef, error) {
 	return nil, nil
 }
 
@@ -202,7 +206,7 @@ func TestCreateStripsAndRendersInPythonOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	prefix := `{"id":"` + p["id"].(string) + `","workspace_id":"` + p["workspace_id"].(string) +
-		`","created_by":"owner","name":"Roadmap","description":"d","instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"agents":[],"can_write":true,"can_manage":true,"last_activity_at":null}`
+		`","created_by":"owner","name":"Roadmap","description":"d","instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"connections":[],"agents":[],"can_write":true,"can_manage":true,"last_activity_at":null}`
 	if body != prefix {
 		t.Fatalf("body %s", body)
 	}
@@ -261,8 +265,8 @@ func TestAFolderOnlyCallerSeesAndChangesOnlyWhatTheGraphGrants(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(body, `"name":"Viewed"`) || !strings.Contains(body, `"name":"Edited"`) || strings.Contains(body, "Hidden") {
 		t.Fatalf("list: %d %s", status, body)
 	}
-	if !strings.Contains(body, `"name":"Viewed","description":null,"instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"agents":[],"can_write":false,"can_manage":false`) ||
-		!strings.Contains(body, `"name":"Edited","description":null,"instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"agents":[],"can_write":true,"can_manage":false`) {
+	if !strings.Contains(body, `"name":"Viewed","description":null,"instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"connections":[],"agents":[],"can_write":false,"can_manage":false`) ||
+		!strings.Contains(body, `"name":"Edited","description":null,"instructions":null,"parent_project_id":null,"skills":[],"mcp_instances":[],"connections":[],"agents":[],"can_write":true,"can_manage":false`) {
 		t.Fatalf("rights: %s", body)
 	}
 	for _, c := range []struct {

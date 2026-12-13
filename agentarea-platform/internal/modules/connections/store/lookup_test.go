@@ -62,3 +62,29 @@ func TestLookupSeesTheWorkspaceAndPlatformInstances(t *testing.T) {
 		t.Fatalf("names %v %v", names, err)
 	}
 }
+
+// A connection of either kind answers with its kind; another workspace's does not answer.
+func TestConnectionRefsNameBothKinds(t *testing.T) {
+	ctx := context.Background()
+	pool, s, other := session(t)
+	mcp, api, foreign := uuid.New(), uuid.New(), uuid.New()
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'GitHub', $2, 'u') RETURNING id)
+			INSERT INTO mcp_server_instances (id, server_spec_id, transport) SELECT id, 'spec', 'url' FROM c`, []any{mcp, s.Workspace().ID()}},
+		{`WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'openapi', 'Petstore', $2, 'u') RETURNING id)
+			INSERT INTO openapi_connections (id, base_url) SELECT id, 'https://pets.test' FROM c`, []any{api, s.Workspace().ID()}},
+		{`WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'openapi', 'Theirs', $2, 'u') RETURNING id)
+			INSERT INTO openapi_connections (id, base_url) SELECT id, 'https://x.test' FROM c`, []any{foreign, other.Workspace().ID()}},
+	} {
+		if _, err := pool.Exec(ctx, q.sql, q.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := Lookup{}.ConnectionRefs(ctx, s, []uuid.UUID{mcp, api, foreign})
+	if err != nil || len(got) != 2 || got[mcp] != (ConnectionRef{Name: "GitHub", Kind: "mcp"}) || got[api] != (ConnectionRef{Name: "Petstore", Kind: "openapi"}) {
+		t.Fatalf("refs %v %v", got, err)
+	}
+}

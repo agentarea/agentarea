@@ -26,11 +26,11 @@ func projectRefusal(err error) error {
 }
 
 func links(spec catalogapi.BundleProjectSpec) map[domain.LinkKind][]string {
-	return map[domain.LinkKind][]string{domain.LinkAgent: spec.AgentIDs, domain.LinkMCPInstance: spec.MCPInstanceIDs, domain.LinkSkill: spec.SkillIDs}
+	return map[domain.LinkKind][]string{domain.LinkAgent: spec.AgentIDs, domain.LinkConnection: spec.MCPInstanceIDs, domain.LinkSkill: spec.SkillIDs}
 }
 
 func linkKinds() []domain.LinkKind {
-	return []domain.LinkKind{domain.LinkAgent, domain.LinkMCPInstance, domain.LinkSkill}
+	return []domain.LinkKind{domain.LinkAgent, domain.LinkConnection, domain.LinkSkill}
 }
 
 func (b BundleProjects) ProjectName(ctx context.Context, c authn.Caller, id string) (string, bool, error) {

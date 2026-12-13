@@ -177,7 +177,7 @@ func TestLinksAreIdempotentAndWorkspaceScoped(t *testing.T) {
 	for _, l := range []struct {
 		k  domain.LinkKind
 		id uuid.UUID
-	}{{domain.LinkSkill, skill}, {domain.LinkAgent, agent}, {domain.LinkMCPInstance, mcp}, {domain.LinkSkill, skill}} {
+	}{{domain.LinkSkill, skill}, {domain.LinkAgent, agent}, {domain.LinkConnection, mcp}, {domain.LinkSkill, skill}} {
 		if err := p.Link(ctx, s, l.k, id, l.id); err != nil {
 			t.Fatal(err)
 		}
@@ -190,7 +190,7 @@ func TestLinksAreIdempotentAndWorkspaceScoped(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := links[id.String()]
-	if l == nil || len(l.Skills) != 1 || len(l.Agents) != 1 || len(l.MCPInstances) != 1 || l.Agents[0] != agent.String() {
+	if l == nil || len(l.Skills) != 1 || len(l.Agents) != 1 || len(l.Connections) != 1 || l.Agents[0] != agent.String() {
 		t.Fatalf("links %+v", l)
 	}
 	if got, err := p.AgentProjects(ctx, s, agent); err != nil || len(got) != 1 || got[0] != id {

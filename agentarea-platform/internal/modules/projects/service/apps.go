@@ -14,11 +14,11 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/domain"
 )
 
-// An app is an MCP instance linked to a folder. Linking does not share it:
+// An app is a connection, of either kind, linked to a folder. Linking does not share it:
 // its manager shares it into the folder (resource#shared_in), and then
 // whoever holds an app role on the folder may open it (ADR-0066).
 
-var errNoApps = errors.New("projects: no apps port to read MCP instances through")
+var errNoApps = errors.New("projects: no apps port to read connections through")
 
 func errAppNotFound() error { return &domain.NotFoundError{Label: "App"} }
 
@@ -48,31 +48,31 @@ func (s *Service) appAccess(ctx context.Context, subject string, ids []string) (
 	return out, nil
 }
 
-// WithAppAccess sets on each MCP instance linked to p whether it is shared
+// WithAppAccess sets on each connection linked to p whether it is shared
 // into p and what the caller may do with it.
 func (s *Service) WithAppAccess(ctx context.Context, c authn.Caller, p *domain.Project) error {
-	if len(p.MCPInstances) == 0 {
+	if len(p.Connections) == 0 {
 		return nil
 	}
 	shared, err := authz.SharedIntoFolder(ctx, s.d.Graph, p.ID)
 	if err != nil {
 		return err
 	}
-	ids := make([]string, len(p.MCPInstances))
-	for i, r := range p.MCPInstances {
+	ids := make([]string, len(p.Connections))
+	for i, r := range p.Connections {
 		ids[i] = r.ID
 	}
 	access, err := s.appAccess(ctx, c.GraphSubject(), ids)
 	if err != nil {
 		return err
 	}
-	for i := range p.MCPInstances {
-		p.MCPInstances[i].App = &domain.AppAccess{Shared: shared[ids[i]], Access: access[i]}
+	for i := range p.Connections {
+		p.Connections[i].App = &domain.AppAccess{Shared: shared[ids[i]], Access: access[i]}
 	}
 	return nil
 }
 
-// linked reports whether the folder links the MCP instance.
+// linked reports whether the folder links the connection.
 func (s *Service) linked(ctx context.Context, c authn.Caller, projectID, instanceID uuid.UUID) (bool, error) {
 	var ok bool
 	err := s.read(ctx, c.Workspace, func(sess db.Session) error {
@@ -81,14 +81,14 @@ func (s *Service) linked(ctx context.Context, c authn.Caller, projectID, instanc
 			return err
 		}
 		l := links[projectID.String()]
-		ok = l != nil && slices.Contains(l.MCPInstances, instanceID.String())
+		ok = l != nil && slices.Contains(l.Connections, instanceID.String())
 		return nil
 	})
 	return ok, err
 }
 
-// ShareApp shares an MCP instance linked to the folder into it, or takes the
-// share back. The caller manages the folder and the instance; a personal
+// ShareApp shares a connection linked to the folder into it, or takes the
+// share back. The caller manages the folder and the connection; a personal
 // connection is shared only by whoever added it, a workspace admin included.
 func (s *Service) ShareApp(ctx context.Context, c authn.Caller, projectID, instanceID uuid.UUID, shared bool) error {
 	if err := s.Authorize(ctx, c, projectID, false); err != nil {
@@ -103,12 +103,12 @@ func (s *Service) ShareApp(ctx context.Context, c authn.Caller, projectID, insta
 		return domain.ErrCannotManageFolder
 	}
 	id := instanceID.String()
-	exists, err := s.d.Connections.MCPInstanceExists(ctx, c.Workspace, id)
+	exists, err := s.connectionExists(ctx, c.Workspace, id)
 	if err != nil {
 		return err
 	}
 	if !exists {
-		return &domain.NotFoundError{Label: domain.LinkMCPInstance.Label()}
+		return &domain.NotFoundError{Label: domain.LinkConnection.Label()}
 	}
 	personal, err := authz.PersonalConnectionIDs(ctx, s.d.Graph, []string{id})
 	if err != nil {
@@ -139,10 +139,10 @@ func (s *Service) ShareApp(ctx context.Context, c authn.Caller, projectID, insta
 	return authz.ShareIntoFolder(ctx, s.d.Graph, id, projectID.String())
 }
 
-// FolderApp is an MCP instance linked to the folder as its app page renders
+// FolderApp is a connection linked to the folder as its app page renders
 // it, and what the caller may do with it. The caller reads the folder and
-// holds connections.get on the instance; a folder guest holds it through an
-// app role once the instance is shared into a folder. Anything else is not found.
+// holds connections.get on the connection; a folder guest holds it through an
+// app role once the connection is shared into a folder. Anything else is not found.
 func (s *Service) FolderApp(ctx context.Context, c authn.Caller, projectID, instanceID uuid.UUID) (connectionsapi.App, string, error) {
 	if s.d.Apps == nil {
 		return connectionsapi.App{}, "", errNoApps

@@ -12,6 +12,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const connectionRefs = `-- name: ConnectionRefs :many
+SELECT id, name, kind FROM connections
+WHERE id = ANY($1::uuid[]) AND (workspace_id = $2 OR managed_by = 'platform')
+`
+
+type ConnectionRefsParams struct {
+	Ids         []uuid.UUID
+	WorkspaceID string
+}
+
+type ConnectionRefsRow struct {
+	ID   uuid.UUID
+	Name string
+	Kind string
+}
+
+func (q *Queries) ConnectionRefs(ctx context.Context, arg ConnectionRefsParams) ([]ConnectionRefsRow, error) {
+	rows, err := q.db.Query(ctx, connectionRefs, arg.Ids, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ConnectionRefsRow
+	for rows.Next() {
+		var i ConnectionRefsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Kind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const connectionsCreatedBy = `-- name: ConnectionsCreatedBy :many
 SELECT c.id FROM connections c WHERE c.workspace_id = $1::text AND c.created_by = $2::text
     AND c.created_at <= $3::timestamp

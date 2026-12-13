@@ -27,13 +27,13 @@ func (Projects) Links(ctx context.Context, s db.Session, ids []uuid.UUID) (map[s
 		l := out[r.ProjectID.String()]
 		l.Skills = append(l.Skills, r.ChildID.String())
 	}
-	mcps, err := q.MCPInstanceLinks(ctx, MCPInstanceLinksParams{WorkspaceID: ws, ProjectIds: ids})
+	conns, err := q.ConnectionLinks(ctx, ConnectionLinksParams{WorkspaceID: ws, ProjectIds: ids})
 	if err != nil {
 		return nil, err
 	}
-	for _, r := range mcps {
+	for _, r := range conns {
 		l := out[r.ProjectID.String()]
-		l.MCPInstances = append(l.MCPInstances, r.ChildID.String())
+		l.Connections = append(l.Connections, r.ChildID.String())
 	}
 	agents, err := q.AgentLinks(ctx, AgentLinksParams{WorkspaceID: ws, ProjectIds: ids})
 	if err != nil {
@@ -52,8 +52,8 @@ func (Projects) Link(ctx context.Context, s db.Session, k domain.LinkKind, proje
 	switch k {
 	case domain.LinkSkill:
 		return q.AddSkill(ctx, AddSkillParams{ChildID: child, WorkspaceID: ws, ProjectID: project})
-	case domain.LinkMCPInstance:
-		return q.AddMCPInstance(ctx, AddMCPInstanceParams{ChildID: child, WorkspaceID: ws, ProjectID: project})
+	case domain.LinkConnection:
+		return q.AddConnection(ctx, AddConnectionParams{ChildID: child, WorkspaceID: ws, ProjectID: project})
 	case domain.LinkAgent:
 	}
 	return q.AddAgent(ctx, AddAgentParams{ChildID: child, WorkspaceID: ws, ProjectID: project})
@@ -65,8 +65,8 @@ func (Projects) Unlink(ctx context.Context, s db.Session, k domain.LinkKind, pro
 	switch k {
 	case domain.LinkSkill:
 		return q.RemoveSkill(ctx, RemoveSkillParams{WorkspaceID: ws, ProjectID: project, ChildID: child})
-	case domain.LinkMCPInstance:
-		return q.RemoveMCPInstance(ctx, RemoveMCPInstanceParams{WorkspaceID: ws, ProjectID: project, ChildID: child})
+	case domain.LinkConnection:
+		return q.RemoveConnection(ctx, RemoveConnectionParams{WorkspaceID: ws, ProjectID: project, ChildID: child})
 	case domain.LinkAgent:
 	}
 	return q.RemoveAgent(ctx, RemoveAgentParams{WorkspaceID: ws, ProjectID: project, ChildID: child})

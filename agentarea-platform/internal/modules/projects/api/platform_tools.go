@@ -22,6 +22,8 @@ const (
 	LinkSkill       = "skill"
 	LinkAgent       = "agent"
 	LinkMCPInstance = "mcp_instance"
+	// LinkConnection links a connection of either kind (ADR-0071).
+	LinkConnection = "connection"
 )
 
 // PlatformProjects is what the platform projects toolset calls
