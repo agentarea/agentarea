@@ -29,6 +29,7 @@ type input struct {
 	limit, offset int32
 	status        *string
 	pattern       *string
+	kind          string
 	instance      instanceInput
 	spec          specInput
 }

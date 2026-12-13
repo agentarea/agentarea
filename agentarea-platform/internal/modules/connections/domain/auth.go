@@ -13,19 +13,19 @@ const (
 // AuthConfig is an mcp_auth_configs row without its credentials, which live
 // in the secret store under SecretKey.
 type AuthConfig struct {
-	ID            string
-	WorkspaceID   string
-	CreatedBy     string
-	Name          string
-	Description   *string
-	AuthType      string
-	Config        map[string]any
-	SecretKey     *string
+	ID          string
+	WorkspaceID string
+	CreatedBy   string
+	Name        string
+	Description *string
+	AuthType    string
+	Config      map[string]any
+	SecretKey   *string
 	// ConnectionID is the connection, of either kind, that minted the config
 	// and deletes it with itself; nil for a config a person made.
 	ConnectionID *string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // SecretKey is the secret store name of an auth config's credentials.
