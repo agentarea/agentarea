@@ -150,7 +150,7 @@ func TestLiveOpenAPITool(t *testing.T) {
 	}}}).Expect(http.StatusCreated).Object()
 	a := agent(t, w, map[string]any{"name": "Weather", "instruction": "Use the weather tool to answer weather questions.",
 		"model_id": liveModel(t, w),
-		"tools":    []any{map[string]any{"type": "openapi", "name": "Weather", "settings": map[string]any{"openapi_connection_id": conn["id"]}}}})
+		"tools":    []any{map[string]any{"type": "connection", "name": conn["id"]}}})
 	id := start(t, w, a, "What's the weather in Oslo right now? Give temperature and conditions.")
 	task := wait(t, w, a, id, completed)
 	report(t, w, a, id, task)

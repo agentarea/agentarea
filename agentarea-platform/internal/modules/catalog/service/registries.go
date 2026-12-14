@@ -501,6 +501,20 @@ func (s *Service) facets(ctx context.Context, registryType, name string, spec, t
 	return f
 }
 
+// presetSpecErr refuses an agent item's spec whose tools a preset could not read.
+func (s *Service) presetSpecErr(r domain.Registry, spec []byte) error {
+	if r.RegistryType != domain.TypeAgents {
+		return nil
+	}
+	if s.d.PresetTools == nil {
+		return &ConfigurationError{Msg: fmt.Sprintf("Registry %s holds agents but this catalog has no way to check them", r.ID)}
+	}
+	if err := s.d.PresetTools(spec); err != nil {
+		return valueErr("spec: %s", err)
+	}
+	return nil
+}
+
 func managed(r domain.Registry) error {
 	if r.SourceType != "managed" {
 		return valueErr("Catalog items can only be written to a managed registry")
@@ -521,6 +535,9 @@ func (s *Service) CreateCatalogItem(ctx context.Context, ws scope.Workspace, reg
 			return &NotFoundError{Detail: "Registry " + registryID + " not found"}
 		}
 		if err := managed(r); err != nil {
+			return err
+		}
+		if err := s.presetSpecErr(r, n.Spec); err != nil {
 			return err
 		}
 		if _, exists, err := st.ItemByExternalID(ctx, sess, registryID, n.ExternalID); err != nil {
@@ -580,6 +597,9 @@ func (s *Service) UpdateCatalogItem(ctx context.Context, ws scope.Workspace, id 
 		}
 		if p.Spec.Set {
 			spec = p.Spec.Value
+			if err := s.presetSpecErr(r, spec); err != nil {
+				return err
+			}
 		}
 		if p.Tags.Set {
 			tags = p.Tags.Value

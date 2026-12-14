@@ -607,34 +607,3 @@ func TestBundleRedeployRecordsOrphans(t *testing.T) {
 		t.Fatalf("last = %+v, admin %d", last, f.admin)
 	}
 }
-
-// The legacy one-agent layout: every MCP and skill of the folder lands on the one agent.
-func TestLoadLegacyBundleFolder(t *testing.T) {
-	files := StrPairs{
-		{"agent.yaml", "\nname: researcher\ndisplay_name: Researcher\ndescription: Finds things out\nmodel: gpt-4o\ntoolsets: [agentarea/shell]\n" +
-			"setup:\n  - {key: token, label: Token, type: secret, required: true}\n"},
-		{"instructions.md", "Be thorough.\n"},
-		{"skills/audit/SKILL.md", "---\nname: Site Audit\n---\n# Audit\n"},
-		{"skills/plain/SKILL.md", "# Plain\n"},
-		{"mcp/github.yaml", "name: GitHub\njson_spec: {type: command, command: npx, args: [-y, gh]}\nbindings: {GH_TOKEN: '${setup.token}'}\n"},
-		{"schedules/daily.md", "---\ncron: '0 9 * * *'\ntimezone: Europe/Berlin\nenabled: true\n---\nWrite the morning report.\n"},
-		{"channels/inbox.yaml", "type: telegram\nname: Inbox\nprompt: Answer it\n"},
-		{"policies/no_email.yaml", "target: 'tool:send_email'\neffect: deny\n"},
-		{"README.md", "# hi"},
-	}
-	b, issues, err := LoadBundleFolder(files)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := b.Agents[0]
-	if len(b.Agents) != 1 || a.Key != RootAgentKey || a.Name != "researcher" || a.Instruction != "Be thorough.\n" ||
-		!reflect.DeepEqual(a.Connections, []string{"github"}) || !reflect.DeepEqual(a.Skills, []string{"audit", "plain"}) ||
-		b.Skills[0].Name != "Site Audit" || b.Automations[0].Agent != RootAgentKey || b.Channels[0].Agent != RootAgentKey ||
-		len(b.Policies) != 1 || b.Policies[0].Subject != RootAgentKey {
-		t.Errorf("bundle = %+v", b)
-	}
-	if len(issues) != 2 || issues[0].Severity != SeverityWarn || !strings.Contains(issues[0].Message, "deprecated") ||
-		issues[1].Message != "README.md: not part of the agent folder layout; not installed" || issues[1].EntityKey != nil {
-		t.Errorf("issues = %+v", issues)
-	}
-}

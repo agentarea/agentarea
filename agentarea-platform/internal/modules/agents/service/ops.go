@@ -166,7 +166,7 @@ func (s *Service) platformConnection(ctx context.Context, c authn.Caller, id str
 		return false, err
 	}
 	look := s.d.Attachable.MCPInstance
-	if kinds[id] == wireOpenAPI {
+	if kinds[id] == "openapi" {
 		look = s.d.Attachable.OpenAPIConnection
 	}
 	found, platform, err := look(ctx, c.Workspace, id)

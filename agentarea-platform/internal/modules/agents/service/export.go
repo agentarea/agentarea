@@ -111,41 +111,7 @@ func (m *Misc) exportAgents(ctx context.Context, c authn.Caller) ([]domain.Expor
 	if err != nil {
 		return nil, err
 	}
-	return out, m.exportKinds(ctx, c, out)
-}
-
-// exportKinds gives each connection entry its connection's kind, mcp or
-// openapi, which the export reads to pick the MCP servers it writes as the
-// bundle's connections (ADR-0071); a connection not found is an MCP server's,
-// which the export refuses as before.
-func (m *Misc) exportKinds(ctx context.Context, c authn.Caller, agents []domain.ExportAgent) error {
-	var ids []string
-	for _, a := range agents {
-		for _, t := range a.Tools {
-			if t.Type == domain.ToolConnection && isUUID(t.Name) {
-				ids = append(ids, t.Name)
-			}
-		}
-	}
-	kinds := map[string]string{}
-	if len(ids) > 0 && m.s.d.Attachable != nil {
-		var err error
-		if kinds, err = m.s.d.Attachable.Kinds(ctx, c.Workspace, ids); err != nil {
-			return err
-		}
-	}
-	for _, a := range agents {
-		for i, t := range a.Tools {
-			if t.Type != domain.ToolConnection {
-				continue
-			}
-			a.Tools[i].Type = wireMCP
-			if kinds[t.Name] == wireOpenAPI {
-				a.Tools[i].Type = wireOpenAPI
-			}
-		}
-	}
-	return nil
+	return out, nil
 }
 
 // exportTools reads the stored tools column as the export does: a legacy

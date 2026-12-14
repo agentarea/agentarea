@@ -18,12 +18,12 @@ import { tag } from "./tags.js";
 
 const ws = (suffix) => `${BASE_URL}/v1/workspaces/${encodeURIComponent(WORKSPACE)}${suffix}`;
 
-function findOurMcpInstanceName() {
+function findOurMcpConnectionId() {
   const res = get(`${ws("/connections/")}?kind=mcp`, "list_for_attach", tag("agent_lifecycle", "list_for_attach"));
   if (res.status !== 200) return null;
   const instances = (res.json() || {}).items || [];
   const ours = instances.find((i) => isOurs(i.name));
-  return ours ? ours.name : null;
+  return ours ? ours.id : null;
 }
 
 export const agentLifecycle = {
@@ -46,8 +46,8 @@ export const agentLifecycle = {
       check(readRes, { "agent read -> 200": (r) => r.status === 200 });
 
       const skill = createSkill();
-      const mcpName = findOurMcpInstanceName();
-      const tools = mcpName ? [{ type: "mcp", name: mcpName }] : [];
+      const mcpId = findOurMcpConnectionId();
+      const tools = mcpId ? [{ type: "connection", name: mcpId }] : [];
       const updateBody = tools.length ? { tools } : {};
       if (skill && skill.id) updateBody.skill_ids = [skill.id];
 

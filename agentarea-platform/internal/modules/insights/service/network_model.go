@@ -239,9 +239,12 @@ func BuildTopology(in GraphInput) Topology {
 	for _, a := range in.Agents {
 		live[a.ID] = true
 	}
-	openapiIDs := map[string]bool{}
+	openapiIDs, mcpIDs := map[string]bool{}, map[string]bool{}
 	for _, c := range in.OpenAPI {
 		openapiIDs[c.ID] = true
+	}
+	for _, i := range in.Instances {
+		mcpIDs[i.ID] = true
 	}
 	egress := map[string]bool{}
 	for _, s := range in.Skills {
@@ -293,32 +296,18 @@ func BuildTopology(in GraphInput) Topology {
 				}
 				continue
 			case "connection":
-				// A connection entry names its connection by id (ADR-0071); an API
-				// connection's is a uses_openapi edge.
+				// A connection entry names its connection by id (ADR-0071): an MCP
+				// server's is a uses_mcp edge, an API connection's a uses_openapi one.
 				name, _ := objStr(tool, "name")
-				target := ""
-				if id := idText(name); id != "" && openapiIDs[id] {
-					target = id
+				id := idText(name)
+				switch {
+				case mcpIDs[id] && !seenMCP[id]:
+					seenMCP[id] = true
+					t.Edges = append(t.Edges, edge(a.ID, id, RelUsesMCP))
+				case openapiIDs[id] && !seenOpenAPI[id]:
+					seenOpenAPI[id] = true
+					t.Edges = append(t.Edges, edge(a.ID, id, RelUsesOpenAPI))
 				}
-				if target == "" {
-					break
-				}
-				if !seenOpenAPI[target] {
-					seenOpenAPI[target] = true
-					t.Edges = append(t.Edges, edge(a.ID, target, RelUsesOpenAPI))
-				}
-				continue
-			}
-			var server string
-			for _, k := range []string{"tool_server_id", "server_id", "mcp_instance_id"} {
-				v, _ := tool.Get(k)
-				if server = idText(v); server != "" {
-					break
-				}
-			}
-			if server != "" && !seenMCP[server] {
-				seenMCP[server] = true
-				t.Edges = append(t.Edges, edge(a.ID, server, RelUsesMCP))
 			}
 		}
 	}

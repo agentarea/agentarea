@@ -29,7 +29,7 @@ func TestScrubEventDataRemovesCredentialsAtAnyDepth(t *testing.T) {
 			"auth":        map[string]any{"token": map[string]any{"value": "t"}},
 			"empty_token": nil,
 		},
-		"raw_data": map[string]any{"headers": map[string]any{"Authorization": "Bearer x", "X-Api-Key": "k", "Accept": "*/*"}},
+		"payload": map[string]any{"headers": map[string]any{"Authorization": "Bearer x", "X-Api-Key": "k", "Accept": "*/*"}},
 	}
 	got := scrubEventData(in)
 	want := map[string]any{
@@ -40,7 +40,7 @@ func TestScrubEventDataRemovesCredentialsAtAnyDepth(t *testing.T) {
 			"auth":        map[string]any{"token": removedMarker},
 			"empty_token": nil,
 		},
-		"raw_data": map[string]any{"headers": map[string]any{"Authorization": removedMarker, "X-Api-Key": removedMarker, "Accept": "*/*"}},
+		"payload": map[string]any{"headers": map[string]any{"Authorization": removedMarker, "X-Api-Key": removedMarker, "Accept": "*/*"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("scrubbed = %#v", got)

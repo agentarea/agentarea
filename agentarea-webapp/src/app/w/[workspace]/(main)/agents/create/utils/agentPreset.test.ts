@@ -15,12 +15,7 @@ const preset: AgentPresetResponse = {
       name: "agentarea/web",
       settings: { disabled_methods: ["fetch"], requires_user_confirmation: true },
     },
-    { type: "mcp", name: "github", settings: { allowed_tools: null } },
-    {
-      type: "openapi",
-      name: "crm",
-      settings: { openapi_connection_id: "crm-id", allowed_tools: [] },
-    },
+    { type: "connection", name: "github", settings: { allowed_tools: null } },
   ],
   skills: [
     { id: "11111111-1111-4111-8111-111111111111", name: "triage", description: null },
@@ -38,11 +33,13 @@ const preset: AgentPresetResponse = {
 
 describe("presetFormValues", () => {
   it("replaces instruction, tools, catalog skills and triggers with the preset's", () => {
+    // A preset's connection entries name connections the create call binds,
+    // so the form carries them as they came.
     const values = presetFormValues(preset);
 
     expect(values.instruction).toBe(preset.instruction);
     expect(values.tools_config).toEqual({
-      mcp_server_configs: [{ mcp_server_id: "github", allowed_tools: null }],
+      mcp_server_configs: [],
       builtin_tools: [
         {
           tool_name: "agentarea/shell",
@@ -55,15 +52,10 @@ describe("presetFormValues", () => {
           requires_user_confirmation: true,
         },
       ],
-      openapi_configs: [
-        {
-          openapi_connection_id: "crm-id",
-          allowed_tools: [],
-          load_mode: undefined,
-          requires_user_confirmation: false,
-        },
+      openapi_configs: [],
+      carried_tools: [
+        { type: "connection", name: "github", settings: { allowed_tools: null } },
       ],
-      carried_tools: [],
     });
     expect(values.skills).toEqual([
       {

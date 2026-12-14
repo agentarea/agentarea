@@ -398,7 +398,7 @@ def main() -> int:
         Scenario(
             name="postgres_mcp_query",
             instruction=f"Use the Postgres MCP exactly. {base}",
-            tools=[{"type": "mcp", "name": mcp_name}],
+            tools=[{"type": "connection", "name": mcp_id}],
             prompt=(
                 f"Call activate_tool_source for source_name '{mcp_name}'. Then call query exactly once "
                 "with sql 'SELECT count(*) AS item_count, sum(qty) AS total_qty FROM codex_smoke_items;'. "

@@ -30,15 +30,9 @@ describe("resolveAgentToolIcons", () => {
     });
   });
 
-  it("resolves an OpenAPI tool to its connection by id", () => {
+  it("resolves an API connection entry to its connection by id", () => {
     const [icon] = resolveAgentToolIcons(
-      agentWith([
-        {
-          type: "openapi",
-          name: "Yandex Metrica — Read Only",
-          settings: { openapi_connection_id: "c1" },
-        },
-      ]),
+      agentWith([{ type: "connection", name: "c1", kind: "openapi" }]),
       {
         openApiConnections: [
           {
@@ -58,38 +52,15 @@ describe("resolveAgentToolIcons", () => {
     });
   });
 
-  it("resolves an OpenAPI tool by connection name when no id is stored", () => {
+  it("marks a connection entry the workspace does not see unresolved", () => {
     const [icon] = resolveAgentToolIcons(
-      agentWith([{ type: "openapi", name: "Instantly — Outreach" }]),
-      {
-        openApiConnections: [
-          {
-            id: "c2",
-            name: "Instantly — Outreach",
-            base_url: "https://api.instantly.ai",
-          },
-        ],
-      }
-    );
-
-    expect(icon).toMatchObject({ resolved: true, initials: "IN" });
-  });
-
-  it("marks an OpenAPI tool unresolved when its connection is gone", () => {
-    const [icon] = resolveAgentToolIcons(
-      agentWith([
-        {
-          type: "openapi",
-          name: "Deleted API",
-          settings: { openapi_connection_id: "gone" },
-        },
-      ]),
+      agentWith([{ type: "connection", name: "gone", missing: true }]),
       { openApiConnections: [] }
     );
 
     expect(icon).toEqual({
-      kind: "openapi",
-      label: "Deleted API",
+      kind: "connection",
+      label: "gone",
       resolved: false,
     });
   });
@@ -102,9 +73,9 @@ describe("resolveAgentToolIcons", () => {
     expect(icon).toEqual({ kind: "agent", label: "BizDev — Score" });
   });
 
-  it("marks an MCP ref that matches no instance or server as unresolved", () => {
+  it("marks an MCP server entry that matches no instance or server as unresolved", () => {
     const [icon] = resolveAgentToolIcons(
-      agentWith([{ type: "mcp", name: "dangling-ref" }])
+      agentWith([{ type: "connection", name: "dangling-ref", kind: "mcp" }])
     );
 
     expect(icon).toEqual({

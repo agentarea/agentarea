@@ -137,7 +137,7 @@
        "title": "Model Id"
       },
       "tools": {
-       "description": "Tool configs, each {\"type\": \"code\"|\"mcp\"|\"agent\"|\"openapi\", \"name\": str, \"settings\"?: object}. Built-in toolsets are {\"type\": \"code\", \"name\": \"agentarea/shell\"}; an MCP server is its connection id with type mcp. Pass [] for none.",
+       "description": "Tool configs, each {\"type\": \"code\"|\"connection\"|\"agent\", \"name\": str, \"settings\"?: object}. Built-in toolsets are {\"type\": \"code\", \"name\": \"agentarea/shell\"}; an MCP server or an API connection is {\"type\": \"connection\", \"name\": \"<connection id>\"}. Pass [] for none.",
        "items": {
         "additionalProperties": true,
         "type": "object"
@@ -380,7 +380,7 @@
         }
        ],
        "default": null,
-       "description": "Tool configs, each {\"type\": \"code\"|\"mcp\"|\"agent\"|\"openapi\", \"name\": str, \"settings\"?: object}. Built-in toolsets are {\"type\": \"code\", \"name\": \"agentarea/shell\"}; an MCP server is its connection id with type mcp. Replaces the whole list; omit to keep the current tools.",
+       "description": "Tool configs, each {\"type\": \"code\"|\"connection\"|\"agent\", \"name\": str, \"settings\"?: object}. Built-in toolsets are {\"type\": \"code\", \"name\": \"agentarea/shell\"}; an MCP server or an API connection is {\"type\": \"connection\", \"name\": \"<connection id>\"}. Replaces the whole list; omit to keep the current tools.",
        "title": "Tools"
       },
       "reasoning_effort": {
@@ -3419,7 +3419,7 @@
    },
    {
     "name": "streams_create_forward",
-    "description": "Copy every matching event of this stream into the output streams.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
+    "description": "Copy every matching event of this stream into the output streams.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"body.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -5843,7 +5843,7 @@
        "title": "Model Id"
       },
       "tools": {
-       "description": "Tool configs, each {\"type\": \"code\"|\"mcp\"|\"agent\"|\"openapi\", \"name\": str, \"settings\"?: object}. Built-in toolsets are {\"type\": \"code\", \"name\": \"agentarea/shell\"}; an MCP server is its connection id with type mcp. Pass [] for none.",
+       "description": "Tool configs, each {\"type\": \"code\"|\"connection\"|\"agent\", \"name\": str, \"settings\"?: object}. Built-in toolsets are {\"type\": \"code\", \"name\": \"agentarea/shell\"}; an MCP server or an API connection is {\"type\": \"connection\", \"name\": \"<connection id>\"}. Pass [] for none.",
        "items": {
         "additionalProperties": true,
         "type": "object"
@@ -6060,7 +6060,7 @@
         }
        ],
        "default": null,
-       "description": "Tool configs, each {\"type\": \"code\"|\"mcp\"|\"agent\"|\"openapi\", \"name\": str, \"settings\"?: object}. Built-in toolsets are {\"type\": \"code\", \"name\": \"agentarea/shell\"}; an MCP server is its connection id with type mcp. Replaces the whole list; omit to keep the current tools.",
+       "description": "Tool configs, each {\"type\": \"code\"|\"connection\"|\"agent\", \"name\": str, \"settings\"?: object}. Built-in toolsets are {\"type\": \"code\", \"name\": \"agentarea/shell\"}; an MCP server or an API connection is {\"type\": \"connection\", \"name\": \"<connection id>\"}. Replaces the whole list; omit to keep the current tools.",
        "title": "Tools"
       },
       "reasoning_effort": {
@@ -8647,7 +8647,7 @@
    },
    {
     "name": "streams_create_forward",
-    "description": "Copy every matching event of this stream into the output streams.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
+    "description": "Copy every matching event of this stream into the output streams.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"body.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
     "inputSchema": {
      "properties": {
       "stream_id": {

@@ -119,6 +119,9 @@ type Deps struct {
 	// PlatformSecrets resolves a manifest's credentials reference; nil
 	// fails a reconcile entry that names one.
 	PlatformSecrets api.PlatformSecrets
+	// PresetTools checks an agent item's spec the way agents reads a
+	// preset's tools; nil fails the sync of an agents registry.
+	PresetTools func(spec []byte) error
 }
 
 // CatalogConnections is readable_catalog_connections: per catalog item, the

@@ -74,12 +74,27 @@ func (sp agentSpec) tools(errs *fieldErrs) []domain.Tool {
 	}
 	out := []domain.Tool{}
 	for i, t := range l {
-		if tool, ok := ParseTool(FromWire(t), []any{"tools", i}, errs); ok {
-			tool.Kind = WireKind(t)
+		if tool, ok := ParseTool(t, []any{"tools", i}, errs); ok {
 			out = append(out, tool)
 		}
 	}
 	return out
+}
+
+// CheckPresetTools refuses a catalog agent spec whose tools a preset could
+// not read, naming each entry ToolConfig refuses.
+func CheckPresetTools(spec []byte) error {
+	sp, err := parseAgentSpec(catalogapi.CatalogItem{Spec: spec})
+	if err != nil {
+		return err
+	}
+	var errs fieldErrs
+	sp.tools(&errs)
+	if len(errs) > 0 {
+		b, _ := json.Marshal(errs)
+		return fmt.Errorf("malformed tools: %s", b)
+	}
+	return nil
 }
 
 // PresetMalformedError is a preset the response model refuses: the route answers 500.
@@ -145,16 +160,10 @@ func (x CatalogAgents) PresetsJSON(ctx context.Context, c authn.Caller) (any, er
 				{Key: "description", Value: strOrNil(found.Description)}})
 		}
 		// A preset is not installed, so its entries name connections as its
-		// spec does, each with the kind the spec gave it.
-		specKinds := map[string]string{}
-		for _, t := range tools {
-			if t.Kind != "" {
-				specKinds[t.Name] = t.Kind
-			}
-		}
+		// spec does, bound when the agent is made from it.
 		toolsJSON := make([]any, len(tools))
 		for i, t := range tools {
-			toolsJSON[i] = ToolWire(t, specKinds)
+			toolsJSON[i] = ToolResponse(t)
 		}
 		instruction := ""
 		if s := sp.str("instruction"); s != nil {

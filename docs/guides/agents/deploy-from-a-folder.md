@@ -56,7 +56,7 @@ targets:
 | Key | Holds | Required |
 |---|---|---|
 | `name` | The bundle's name in the workspace | Yes |
-| `schema_version` | `2`; any other value is refused. A `1` folder is bundle v1: [convert it](#convert-a-bundle-v1-folder) | Yes |
+| `schema_version` | `2`; any other value is refused | Yes |
 | `display_name`, `description` | Shown for the bundle | No |
 | `setup` | Values asked at deploy, keyed by setup key: `label` (required), `type` (`string`, `secret`, `number`, `boolean`, `select`), `required`, `help`, `default`, `options`, `min`, `max` | No |
 | `defaults` | `model`, `reasoning_effort`, `reasoning_max_tokens` and `limits` for every agent that does not set its own | No |
@@ -99,8 +99,7 @@ change the object; changing its `name` does — see
     ```
 
     This writes `agentarea.yaml` with one `model` setup field and an `agents`
-    include, and `agents/acme-content.md`. It refuses to overwrite either file,
-    or a folder that has an `agent.yaml`.
+    include, and `agents/acme-content.md`. It refuses to overwrite either file.
   </Step>
 
   <Step title="Write the agents">
@@ -707,70 +706,6 @@ the object is created new. Two objects claiming one old key, or an old key the
 bundle still declares, block the plan. Once the rename is deployed,
 `renamed_from` can be removed.
 
-## Convert a bundle v1 folder
-
-Bundle v1, `schema_version: 1`, listed MCP servers under `mcp:` and API
-connections under `openapi:`, and an agent named them `mcp` and `openapi`. The
-platform reads only v2 and refuses a v1 folder. `agentarea deploy` converts a
-v1 folder before it sends it, without touching the files, and says which ones
-it converted. To rewrite the folder itself:
-
-```bash
-agentarea convert acme-content
-```
-
-- `mcp:` and `openapi:` become one `connections:` section, and each of their
-  files and inline objects gets its `kind`;
-- an agent's `mcp` and `openapi`, and a project's `mcp`, become `connections`;
-- a policy target `tool:mcp:<server>:<tool>` or
-  `tool:openapi:<connection>:<tool>` becomes `tool:conn:<connection>:<tool>`;
-- `schema_version` becomes `2`.
-
-Only changed files are written, comments kept; a v2 folder is left as it is.
-An MCP server and an API connection with the same key are refused: rename one
-first. A deploy of the converted folder into an install made in v1 plans what
-did not change as unchanged: the platform moved its record of that install to
-v2 as well, so edits made in the app since are not overwritten.
-
-A bundle file, the one-document form an import link or the catalog serves,
-converts the same way. Its v1 is `schema_version: 0.1.0`, with `mcps` and
-`openapi` lists:
-
-```bash
-agentarea convert team.yaml
-```
-
-The two lists become one `connections` list, MCP servers first, each with its
-`kind`; an agent's `mcps` and `openapi` and a project's `mcp` become their
-`connections`; policy targets and `schema_version` change as in a folder. The
-rest of the file keeps its text.
-
-## Moving from agent.yaml
-
-A folder with `agent.yaml` and `instructions.md` instead of `agentarea.yaml`
-still deploys as one agent, with a deprecation warning. A folder with both
-files is refused. To move a deployed one-agent folder without creating a
-second agent:
-
-1. Write `agentarea.yaml` with `schema_version: 2`, the same `name` and one
-   include per subdirectory you keep: `connections` for `mcp/` (add
-   `kind: mcp` to each of its files), `skills`, `schedules`, `channels`,
-   `policies`.
-2. Move the fields of `agent.yaml` into the front matter of
-   `agents/<name>.md`, and `instructions.md` into its body.
-3. Add `renamed_from: agent` to that front matter. The old layout's agent had
-   the key `agent`; without `renamed_from` the plan blocks, since the deploy
-   would create a second agent and leave the first `orphaned`.
-4. In the old layout an object's key was its file or directory name, and `name`
-   was the name shown. Set `name` to the old key and move the shown name to
-   `display_name`, or the object is deployed as new.
-5. Give every schedule and channel `agent: <name>` and every policy
-   `subject: <name>`; nothing binds to the one agent by default any more.
-6. Run `agentarea deploy . --dry-run`. The folder has no
-   `.agentarea/deployments.json` yet, so a terminal asks whether to deploy
-   into the existing bundle of that name; in CI pass `--into <name>`. Check
-   that the plan updates, rather than creates, what the old folder installed.
-
 ## Organization folder
 
 An organization folder deploys several bundles, each into its own workspace,
@@ -857,13 +792,8 @@ see [start a task](/guides/tasks/start-a-task).
 
 <AccordionGroup>
   <Accordion title="Deploy fails with No agentarea.yaml">
-    The folder root has neither `agentarea.yaml` nor `agent.yaml`. Run
-    `agentarea init <dir>`, or deploy the folder that holds the entry file.
-  </Accordion>
-  <Accordion title="Deploy says the folder is bundle v1">
-    `schema_version: 1` folders list MCP servers and API connections in
-    separate sections. Run `agentarea convert <dir>` and commit the result;
-    see [convert a bundle v1 folder](#convert-a-bundle-v1-folder).
+    The folder root has no `agentarea.yaml`. Run `agentarea init <dir>`, or
+    deploy the folder that holds the entry file.
   </Accordion>
   <Accordion title="A file was not deployed">
     No `include` selects it, and the plan lists it as `ignored`. Widen the

@@ -17,10 +17,8 @@ import {
 	setRuntimeWorkspace,
 } from '../services/apiRuntime.js';
 import {
-	LEGACY_MANIFEST_FILE,
 	MANIFEST_FILE,
 	decideExisting,
-	folderFormat,
 	formatBundlePlan,
 	isDeployRunning,
 	isPlanChanged,
@@ -65,7 +63,6 @@ import {
 	splitSetValues,
 	teamSharedFiles,
 } from '../services/org.js';
-import {convertFolder} from '../services/convert.js';
 
 const interactive = () =>
 	Boolean(process.stdin.isTTY) && Boolean(process.stderr.isTTY);
@@ -106,19 +103,6 @@ function setupPrompt(field: SetupField, team?: string): string {
 	return `${team ? `[${team}] ` : ''}${field.label} [${field.key}]${help}: `;
 }
 
-/** Say that a v1 folder was converted to v2 for this deploy, not on disk. */
-function noteConverted(changed: string[], what: string, dir: string): void {
-	if (changed.length === 0) {
-		return;
-	}
-
-	console.error(
-		`note: ${what} is bundle v1; sending it as v2 (${changed.join(
-			', ',
-		)} converted in memory). Run \`agentarea convert ${dir}\` to rewrite it on disk.`,
-	);
-}
-
 const confirmed = (answer: string) => /^y(es)?$/i.test(answer.trim());
 
 /**
@@ -141,8 +125,7 @@ export async function runInit(
 
 	await fs.mkdir(root, {recursive: true});
 	const existing: string[] = [];
-	const guarded = [...Object.keys(files), LEGACY_MANIFEST_FILE];
-	for (const name of guarded) {
+	for (const name of Object.keys(files)) {
 		// eslint-disable-next-line no-await-in-loop
 		const stat = await fs.stat(path.join(root, name)).catch(() => undefined);
 		if (stat) {
@@ -479,20 +462,10 @@ export async function runDeploy(
 		const sets = parseSetFlags(flags['set']);
 		const folder = await readAgentFolder(root);
 		skipped = folder.skipped;
-		const format = folderFormat(folder.files);
-		const converted = convertFolder(folder.files);
-		noteConverted(converted.changed, root, dir ?? '.');
-		if (!format) {
+		if (folder.files[MANIFEST_FILE] === undefined) {
+			const named = dir ?? '.';
 			throw new Error(
-				`No ${MANIFEST_FILE} in ${root}. Run \`agentarea init ${
-					dir ?? '.'
-				}\` to scaffold one.`,
-			);
-		}
-
-		if (format === 'legacy') {
-			console.error(
-				`warning: ${LEGACY_MANIFEST_FILE} is the old one-agent layout and will stop being read; move the folder to ${MANIFEST_FILE} (see \`agentarea init\`).`,
+				`No ${MANIFEST_FILE} in ${named}. Run \`agentarea init ${named}\` to scaffold one.`,
 			);
 		}
 
@@ -523,7 +496,7 @@ export async function runDeploy(
 		});
 		target = {
 			root,
-			files: converted.files,
+			files: folder.files,
 			workspace,
 			given: resolved.setup,
 			deployments,
@@ -624,12 +597,10 @@ async function runOrgDeploy(
 				);
 			}
 
-			const merged = mergeShared(
+			const files = mergeShared(
 				folder.files,
 				teamSharedFiles(manifest, shared),
 			);
-			const {files, changed} = convertFolder(merged);
-			noteConverted(changed, `team ${team.name}`, root);
 			folders.push({team, teamRoot, files, keys: declaredSetupKeys(manifest)});
 		}
 

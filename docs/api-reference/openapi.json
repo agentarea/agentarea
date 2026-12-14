@@ -535,15 +535,13 @@
             "title": "Skill Ids"
           },
           "tools": {
-            "description": "Tools attached to the agent (code/mcp/agent/openapi). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.",
+            "description": "Tools attached to the agent (code/connection/agent). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.",
             "items": {
               "discriminator": {
                 "mapping": {
                   "agent": "#/components/schemas/AgentToolConfig",
                   "code": "#/components/schemas/CodeToolConfig",
-                  "connection": "#/components/schemas/ConnectionToolConfig",
-                  "mcp": "#/components/schemas/McpToolConfig-Input",
-                  "openapi": "#/components/schemas/OpenApiToolConfig"
+                  "connection": "#/components/schemas/ConnectionToolConfig"
                 },
                 "propertyName": "type"
               },
@@ -552,13 +550,7 @@
                   "$ref": "#/components/schemas/CodeToolConfig"
                 },
                 {
-                  "$ref": "#/components/schemas/McpToolConfig-Input"
-                },
-                {
                   "$ref": "#/components/schemas/AgentToolConfig"
-                },
-                {
-                  "$ref": "#/components/schemas/OpenApiToolConfig"
                 },
                 {
                   "$ref": "#/components/schemas/ConnectionToolConfig"
@@ -696,9 +688,7 @@
                 "mapping": {
                   "agent": "#/components/schemas/AgentToolConfig",
                   "code": "#/components/schemas/CodeToolConfig",
-                  "connection": "#/components/schemas/ConnectionToolConfig",
-                  "mcp": "#/components/schemas/McpToolConfig-Output",
-                  "openapi": "#/components/schemas/OpenApiToolConfig"
+                  "connection": "#/components/schemas/ConnectionToolConfig"
                 },
                 "propertyName": "type"
               },
@@ -707,13 +697,7 @@
                   "$ref": "#/components/schemas/CodeToolConfig"
                 },
                 {
-                  "$ref": "#/components/schemas/McpToolConfig-Output"
-                },
-                {
                   "$ref": "#/components/schemas/AgentToolConfig"
-                },
-                {
-                  "$ref": "#/components/schemas/OpenApiToolConfig"
                 },
                 {
                   "$ref": "#/components/schemas/ConnectionToolConfig"
@@ -787,6 +771,12 @@
               }
             ]
           },
+          "can_invoke": {
+            "default": false,
+            "description": "Whether the caller may run the agent.",
+            "title": "Can Invoke",
+            "type": "boolean"
+          },
           "client": {
             "anyOf": [
               {
@@ -839,6 +829,12 @@
           "is_catalog": {
             "default": false,
             "title": "Is Catalog",
+            "type": "boolean"
+          },
+          "is_platform": {
+            "default": false,
+            "description": "The workspace's built-in AgentArea agent: it answers a chat that names no agent and is never archived.",
+            "title": "Is Platform",
             "type": "boolean"
           },
           "model_id": {
@@ -931,9 +927,7 @@
                     "mapping": {
                       "agent": "#/components/schemas/AgentToolConfig",
                       "code": "#/components/schemas/CodeToolConfig",
-                      "connection": "#/components/schemas/ConnectionToolConfig",
-                      "mcp": "#/components/schemas/McpToolConfig-Output",
-                      "openapi": "#/components/schemas/OpenApiToolConfig"
+                      "connection": "#/components/schemas/ConnectionToolConfig"
                     },
                     "propertyName": "type"
                   },
@@ -942,13 +936,7 @@
                       "$ref": "#/components/schemas/CodeToolConfig"
                     },
                     {
-                      "$ref": "#/components/schemas/McpToolConfig-Output"
-                    },
-                    {
                       "$ref": "#/components/schemas/AgentToolConfig"
-                    },
-                    {
-                      "$ref": "#/components/schemas/OpenApiToolConfig"
                     },
                     {
                       "$ref": "#/components/schemas/ConnectionToolConfig"
@@ -1259,9 +1247,7 @@
                     "mapping": {
                       "agent": "#/components/schemas/AgentToolConfig",
                       "code": "#/components/schemas/CodeToolConfig",
-                      "connection": "#/components/schemas/ConnectionToolConfig",
-                      "mcp": "#/components/schemas/McpToolConfig-Input",
-                      "openapi": "#/components/schemas/OpenApiToolConfig"
+                      "connection": "#/components/schemas/ConnectionToolConfig"
                     },
                     "propertyName": "type"
                   },
@@ -1270,13 +1256,7 @@
                       "$ref": "#/components/schemas/CodeToolConfig"
                     },
                     {
-                      "$ref": "#/components/schemas/McpToolConfig-Input"
-                    },
-                    {
                       "$ref": "#/components/schemas/AgentToolConfig"
-                    },
-                    {
-                      "$ref": "#/components/schemas/OpenApiToolConfig"
                     },
                     {
                       "$ref": "#/components/schemas/ConnectionToolConfig"
@@ -1370,7 +1350,7 @@
                 "type": "null"
               }
             ],
-            "description": "A bundle folder: relative POSIX path -> UTF-8 file text, rooted at agentarea.yaml (or the deprecated agent.yaml). 5MB total.",
+            "description": "A bundle folder: relative POSIX path -> UTF-8 file text, rooted at agentarea.yaml. 5MB total.",
             "title": "Files"
           },
           "into": {
@@ -2479,7 +2459,7 @@
             "default": "2",
             "title": "Schema Version",
             "type": "string",
-            "description": "The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder."
+            "description": "The bundle format: 2, whose MCP servers and API connections are one connections list."
           },
           "setup": {
             "items": {
@@ -2608,7 +2588,7 @@
             "default": "2",
             "title": "Schema Version",
             "type": "string",
-            "description": "The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder."
+            "description": "The bundle format: 2, whose MCP servers and API connections are one connections list."
           },
           "setup": {
             "items": {
@@ -5330,8 +5310,18 @@
         "type": "object"
       },
       "ConnectionToolConfig": {
-        "description": "A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.",
+        "description": "A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.",
         "properties": {
+          "kind": {
+            "description": "The connection's kind; absent when it is missing.",
+            "enum": [
+              "mcp",
+              "openapi"
+            ],
+            "readOnly": true,
+            "title": "Kind",
+            "type": "string"
+          },
           "missing": {
             "description": "The workspace sees no connection by this name; the run skips the entry.",
             "readOnly": true,
@@ -9699,64 +9689,6 @@
         "title": "McpInstanceAssociationBody",
         "type": "object"
       },
-      "McpToolConfig-Input": {
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "settings": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/McpToolSettings"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "type": {
-            "const": "mcp",
-            "default": "mcp",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "McpToolConfig",
-        "type": "object"
-      },
-      "McpToolConfig-Output": {
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "settings": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/McpToolSettings"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "type": {
-            "const": "mcp",
-            "default": "mcp",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "McpToolConfig",
-        "type": "object"
-      },
       "McpToolPermission": {
         "description": "A single MCP tool the agent may call.\n\nReplaces the old ``list[Any]`` for ``allowed_tools`` (the former FIXME).\n``requires_user_confirmation`` is transport only: the API translates it into\nan agent-scoped approval policy rule and does not persist it here, so it is\n``None`` at rest and reconstituted from rules on read.",
         "properties": {
@@ -9780,38 +9712,6 @@
           "tool_name"
         ],
         "title": "McpToolPermission",
-        "type": "object"
-      },
-      "McpToolSettings": {
-        "description": "Settings for an MCP server tool (a subset of the server's tools).",
-        "properties": {
-          "allowed_tools": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/McpToolPermission"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Allowed Tools"
-          },
-          "requires_user_confirmation": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requires User Confirmation"
-          }
-        },
-        "title": "McpToolSettings",
         "type": "object"
       },
       "MemberRemovalPendingResponse": {
@@ -12162,93 +12062,6 @@
           "inputSchema"
         ],
         "title": "OpenAPIToolResponse",
-        "type": "object"
-      },
-      "OpenApiToolConfig": {
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "settings": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/OpenApiToolSettings"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "type": {
-            "const": "openapi",
-            "default": "openapi",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "OpenApiToolConfig",
-        "type": "object"
-      },
-      "OpenApiToolSettings": {
-        "description": "Settings for an OpenAPI connection tool.\n\n``load_mode`` picks schema disclosure: \"explicit\" inlines every operation's\nschema into each LLM call (legacy); \"searchable\" defers them behind a\n``load_tools`` meta-tool. Honored only for openapi tools \u2014 which is exactly\nwhy it lives here and nowhere else.",
-        "properties": {
-          "allowed_tools": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Allowed Tools"
-          },
-          "load_mode": {
-            "anyOf": [
-              {
-                "enum": [
-                  "explicit",
-                  "searchable"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Load Mode"
-          },
-          "openapi_connection_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Openapi Connection Id"
-          },
-          "requires_user_confirmation": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requires User Confirmation"
-          }
-        },
-        "title": "OpenApiToolSettings",
         "type": "object"
       },
       "OutcomeResponse": {
@@ -20527,7 +20340,7 @@
                 "type": "null"
               }
             ],
-            "description": "Which events of the stream fire it: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\": \"opened\"}}. Empty means every event.",
+            "description": "Which events of the stream fire it: {\"kinds\": [\"push\"], \"fields\": {\"body.action\": \"opened\"}}. Empty means every event.",
             "title": "Event Filter"
           },
           "failure_threshold": {
@@ -21132,7 +20945,7 @@
                 "type": "null"
               }
             ],
-            "description": "Which events of the stream fire it: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\": \"opened\"}}. Empty means every event.",
+            "description": "Which events of the stream fire it: {\"kinds\": [\"push\"], \"fields\": {\"body.action\": \"opened\"}}. Empty means every event.",
             "title": "Event Filter"
           },
           "failure_threshold": {

@@ -79,7 +79,7 @@ func TestAnAgentPaysA402FromItsWallet(t *testing.T) {
 	}).Expect(http.StatusCreated).Object()
 	agent := w.Owner.Post(t, w.Path("/agents/"), map[string]any{
 		"name": "Payer", "instruction": "Answer the question.", "model_id": inst["id"],
-		"tools": []any{map[string]any{"type": "openapi", "name": "Paid answers", "settings": map[string]any{"openapi_connection_id": conn["id"]}}},
+		"tools": []any{map[string]any{"type": "connection", "name": conn["id"]}},
 	}).Expect(http.StatusOK, http.StatusCreated).Object()["id"].(string)
 	wallet := w.Path("/agents/" + agent + "/wallet")
 	w.Owner.Post(t, wallet, map[string]any{

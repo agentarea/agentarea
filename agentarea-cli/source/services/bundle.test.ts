@@ -2,7 +2,6 @@ import test from 'ava';
 import type {BundleAgent, ImportPreview} from '@agentarea/api-client';
 import {
 	decideExisting,
-	folderFormat,
 	formatAgentMatrix,
 	formatBundleHeader,
 	formatApproval,
@@ -27,12 +26,6 @@ const preview = (overrides: Partial<ImportPreview> = {}): ImportPreview => ({
 	entities: [],
 	issues: [],
 	...overrides,
-});
-
-test('folderFormat prefers agentarea.yaml and recognises the legacy agent.yaml', t => {
-	t.is(folderFormat({'agentarea.yaml': '', 'agent.yaml': ''}), 'bundle');
-	t.is(folderFormat({'agent.yaml': ''}), 'legacy');
-	t.is(folderFormat({'agents/a.md': ''}), undefined);
 });
 
 const manifest = [

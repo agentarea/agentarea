@@ -13,17 +13,6 @@ import type {
 import {formatPlan} from './agentFolder.js';
 
 export const MANIFEST_FILE = 'agentarea.yaml';
-export const LEGACY_MANIFEST_FILE = 'agent.yaml';
-
-export function folderFormat(
-	files: Record<string, string>,
-): 'bundle' | 'legacy' | undefined {
-	if (MANIFEST_FILE in files) {
-		return 'bundle';
-	}
-
-	return LEGACY_MANIFEST_FILE in files ? 'legacy' : undefined;
-}
 
 /**
  * The workspace and setup values `--target <name>` selects from the manifest's

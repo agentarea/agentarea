@@ -200,25 +200,12 @@ func TestLoadTeamFolderRefusals(t *testing.T) {
 			"agentarea.yaml: schema_version is required; this platform reads schema_version: 2"},
 		{"unknown schema version", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "schema_version: 2", "schema_version: 3", 1)),
 			"agentarea.yaml:2: schema_version 3 is not supported; this platform reads schema_version: 2"},
-		{"v1 folder", with(teamFiles(), "agentarea.yaml", strings.Replace(strings.Replace(teamEntry, "schema_version: 2", "schema_version: 1", 1),
-			"connections: {include: ./connections/*.yaml}", "mcp: {include: ./connections/*.yaml}", 1)),
-			"agentarea.yaml:2: schema_version 1 is bundle v1, with mcp: and openapi: sections; this platform reads only schema_version: 2, " +
-				"where MCP servers and API connections are one connections: section with a kind; " + convertHint},
-		{"v1 section in a v2 folder", entry("openapi: {include: ./api/*.yaml}\n"), "agentarea.yaml:18: unknown key 'openapi'; agentarea.yaml takes " +
-			"name, schema_version, display_name, description, setup, defaults, targets, agents, connections, skills, policies, schedules, channels, " +
-			"streams, tasks, projects, workspace"},
 		{"connection without kind", with(teamFiles(), "connections/sheets.yaml", "name: sheets\ncatalog: com.google/sheets\n"),
 			"connections/sheets.yaml: kind is required: mcp for an MCP server, openapi for an API connection"},
 		{"connection of another kind", with(teamFiles(), "connections/sheets.yaml", "kind: graphql\nname: sheets\n"),
 			"connections/sheets.yaml:1: kind 'graphql' is not a connection kind; write mcp for an MCP server or openapi for an API connection"},
 		{"one key, two kinds", with(teamFiles(), "connections/sheets2.yaml", "kind: openapi\nname: sheets\nexisting: true\n"),
 			"two connections are named 'sheets': connections/sheets.yaml and connections/sheets2.yaml"},
-		{"v1 agent field", with(teamFiles(), "agents/lead.md", "---\nname: lead\nmcp: [sheets]\n---\nYou lead.\n"),
-			"agents/lead.md:3: unknown agent field 'mcp'; agent takes name, display_name, description, model, reasoning_effort, " +
-				"reasoning_max_tokens, client, toolsets, skills, connections, delegates, limits, builtin_tools, renamed_from"},
-		{"v1 policy target", with(teamFiles(), "policies/publish-approval.yaml", "name: p\nsubject: writer\ntarget: 'tool:mcp:telegram:send'\neffect: deny\n"),
-			"policies/publish-approval.yaml:3: 1 validation error for BundlePolicy\ntarget\n  Value error, target 'tool:mcp:telegram:send' is the v1 name " +
-				"of a connection's tool; write tool:conn:telegram:send (" + convertHint + ") [type=value_error]"},
 		{"no name", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "name: acme-content\n", "", 1)),
 			"agentarea.yaml: name is required: the bundle's name in the workspace"},
 		{"unknown top-level key", entry("hooks: {}\n"), "agentarea.yaml:18: unknown key 'hooks'; agentarea.yaml takes name, schema_version, display_name, description, setup, " +
@@ -261,8 +248,6 @@ func TestLoadTeamFolderRefusals(t *testing.T) {
 			"schedules/mwf-posts.md: selected by both schedules and channels"},
 		{"bad include", entry("channels: {include: 3}\n"), "agentarea.yaml:18: channels.include must be a glob or a list of globs"},
 		{"escaping glob", entry("channels: {include: ../x/*.yaml}\n"), "agentarea.yaml:18: channels.include '../x/*.yaml' must stay inside the folder"},
-		{"both layouts", with(teamFiles(), "agent.yaml", "name: x\n"),
-			"agent.yaml and agentarea.yaml are both at the folder root; keep agentarea.yaml and move the agent into agents/"},
 		{"bad yaml", with(teamFiles(), "connections/sheets.yaml", "name: [\n"), "connections/sheets.yaml: "},
 	}
 	for _, c := range cases {
@@ -288,21 +273,10 @@ func TestLoadTeamFolderRefusals(t *testing.T) {
 	}
 }
 
-func TestLoadLegacyFolderWarnsDeprecated(t *testing.T) {
-	_, issues, err := LoadBundleFolder(StrPairs{{"agent.yaml", "name: a\nmodel: m\n"}, {"instructions.md", "Hi"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(issues) != 1 || issues[0].Severity != SeverityWarn ||
-		issues[0].Message != "agent.yaml: this one-agent layout is deprecated; move to agentarea.yaml with agents/*.md (ADR-0060)" {
-		t.Fatalf("issues = %+v", issues)
-	}
-}
-
-func TestLegacyFolderRefusesWorkspacePolicy(t *testing.T) {
-	_, _, err := LoadBundleFolder(StrPairs{{"agent.yaml", "name: a\nmodel: m\n"},
-		{"policies/budget.yaml", "subject: workspace\ntarget: spend\neffect: cap\nparams: {amount_usd: 5}\n"}})
-	if err == nil || !strings.HasPrefix(err.Error(), "policies/budget.yaml: policy 'budget': subject 'workspace' is refused") {
+func TestLoadFolderWithoutEntryRefused(t *testing.T) {
+	_, _, err := LoadBundleFolder(StrPairs{{"agents/a.md", "---\nname: a\n---\nHi\n"}})
+	var pe *BundleParseError
+	if !errors.As(err, &pe) || pe.Msg != "agentarea.yaml: missing; the folder root must hold agentarea.yaml" {
 		t.Fatalf("err = %v", err)
 	}
 }

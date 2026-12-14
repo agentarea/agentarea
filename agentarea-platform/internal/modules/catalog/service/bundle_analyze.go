@@ -666,7 +666,7 @@ func (a *bundleAnalyzer) analyze(ctx context.Context, b *Bundle) (ImportPreview,
 	a.approverNames, a.approverRefs = map[string][]string{}, map[string][]string{}
 	a.pkg = b
 	renames, renameIssues := renamesOf(b, a.prior)
-	issues = append(append(issues, legacyAgentKept(b, a.prior)...), renameIssues...)
+	issues = append(issues, renameIssues...)
 	a.prior = a.prior.renamed(renames)
 	a.values = effectiveSetup(b, a.supplied, a.prior)
 

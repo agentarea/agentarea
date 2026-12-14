@@ -8,7 +8,7 @@ import {
 /**
  * Resolves an agent's MCP tool reference to a concrete instance/server.
  *
- * An agent stores MCP tools as `{ type: "mcp", name: <ref> }`. The runtime reaches
+ * An agent stores an MCP server as `{ type: "connection", name: <ref> }`. The runtime reaches
  * a connection by its instance UUID only (`ToolManager._discover_instance_tools`):
  * connection names are not unique, so a name is bound to an id when the agent is
  * saved, and only while exactly one connection carries it. A ref that is still a

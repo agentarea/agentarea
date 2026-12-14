@@ -25,8 +25,8 @@ func TestBundleToolsAfterKeepsDelegateSettingsAndMovesTheAgentID(t *testing.T) {
 		{Type: domain.ToolAgent, Name: "helper", Settings: &domain.Settings{AgentID: &kept}},
 	}
 	got := bundleToolsAfter(current, catalogapi.BundleAgentUpdate{
-		Tools:        []catalogapi.BundleTool{{Type: "mcp", Name: "mcp-1"}, {Type: "agent", Name: "writer", AgentID: &fresh}},
-		ManagedTools: []catalogapi.BundleTool{{Type: "mcp", Name: "mcp-1"}, {Type: "agent", Name: "writer"}, {Type: "agent", Name: "editor"}},
+		Tools:        []catalogapi.BundleTool{{Type: "connection", Name: "mcp-1"}, {Type: "agent", Name: "writer", AgentID: &fresh}},
+		ManagedTools: []catalogapi.BundleTool{{Type: "connection", Name: "mcp-1"}, {Type: "agent", Name: "writer"}, {Type: "agent", Name: "editor"}},
 	})
 	want := []domain.Tool{
 		current[0],
@@ -53,18 +53,6 @@ func TestBundleToolsAfterRenamesADelegateByItsAgentID(t *testing.T) {
 	want := []domain.Tool{{Type: domain.ToolAgent, Name: "c", Settings: &domain.Settings{AgentID: &b, RequiresUserConfirmation: &confirm}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("tools = %+v", got)
-	}
-}
-
-func TestBundleOpenAPIToolNamesItsConnection(t *testing.T) {
-	id := "conn-1"
-	got := bundleTool(catalogapi.BundleTool{Type: "openapi", Name: "petstore", ConnectionID: &id})
-	if got != (domain.Tool{Type: domain.ToolConnection, Name: id}) {
-		t.Fatalf("tool = %+v", got)
-	}
-	added := bundleToolsAfter(nil, catalogapi.BundleAgentUpdate{Tools: []catalogapi.BundleTool{{Type: "openapi", Name: "petstore", ConnectionID: &id}}})
-	if len(added) != 1 || added[0] != (domain.Tool{Type: domain.ToolConnection, Name: id}) {
-		t.Fatalf("added = %+v", added)
 	}
 }
 

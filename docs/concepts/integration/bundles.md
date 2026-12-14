@@ -39,9 +39,7 @@ Schema version `2`. Every entity has a `key` — a stable in-document
 identifier matching `[a-zA-Z][a-zA-Z0-9_]*` — and entities reference each other
 by key, never by database id. An agent lists `connections: [github]` and `skills:
 [triage]`; an automation names `agent: triage_bot`; a policy names a
-connection's tool `tool:conn:github:create_issue`. A v1 document
-(`0.1.0`, with `mcps` and `openapi`) is refused; the CLI converts a v1 file
-or folder ([convert a bundle v1 folder](/guides/agents/deploy-from-a-folder#convert-a-bundle-v1-folder)). The installer resolves keys
+connection's tool `tool:conn:github:create_issue`. The installer resolves keys
 to real ids at install time, which is what makes the document portable.
 
 | Section | Becomes |

@@ -37,8 +37,9 @@ export function CatalogAgentPreview({
   let mcpCount = 0;
   let openapiCount = 0;
   for (const tool of agent.tools ?? []) {
-    if (tool.type === "mcp") mcpCount += 1;
-    else if (tool.type === "openapi") openapiCount += 1;
+    if (tool.type !== "connection") continue;
+    if (tool.kind === "mcp") mcpCount += 1;
+    else if (tool.kind === "openapi") openapiCount += 1;
   }
   const connectionsCount = mcpCount + openapiCount;
 

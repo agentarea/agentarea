@@ -1,8 +1,6 @@
 package service
 
 import (
-	"fmt"
-
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 )
 
@@ -57,19 +55,6 @@ func connectionKindOf(c *checker, o wirejson.Object, loc []any) (string, bool) {
 		return "", false
 	}
 	return c.literal(v, "literal_error", connectionKinds(), join(loc, "kind"))
-}
-
-// v1Fields refuses the v1 fields names of o, which v2 lists under connections,
-// and adds them to known so they are not reported twice.
-func (c *checker) v1Fields(o wirejson.Object, known *[]string, loc []any, who string, names ...string) {
-	for _, n := range names {
-		if _, ok := o.Get(n); !ok {
-			continue
-		}
-		c.valueError(fmt.Sprintf("%s: '%s' is bundle v1; v2 names MCP servers and API connections under connections, "+
-			"each connection with kind mcp or openapi; %s", who, n, convertHint), join(loc, n))
-		*known = append(*known, n)
-	}
 }
 
 // connectionsDump is the bundle's connections list: each with its kind first.

@@ -89,9 +89,9 @@ func TestConnectionRefsNameBothKinds(t *testing.T) {
 	}
 }
 
-// A name binds within its kind: an API connection named like an MCP server is
-// not one of the MCP servers of that name (ADR-0071).
-func TestConnectionsNamedKeepsToItsKind(t *testing.T) {
+// A name binds across kinds: an API connection and an MCP server of one name
+// are both connections of that name (ADR-0071).
+func TestConnectionsNamedSpansKinds(t *testing.T) {
 	ctx := context.Background()
 	pool, s, _ := session(t)
 	mcp, api := uuid.New(), uuid.New()
@@ -104,19 +104,17 @@ func TestConnectionsNamedKeepsToItsKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	var l Lookup
-	for kind, want := range map[string][]uuid.UUID{"mcp": {mcp}, "openapi": {api}, "": {api, mcp}} {
-		got, err := l.ConnectionsNamed(ctx, s, "crm", kind)
-		if err != nil || len(got) != len(want) {
-			t.Fatalf("%q: %+v %v", kind, got, err)
+	got, err := l.ConnectionsNamed(ctx, s, "crm")
+	if err != nil || len(got) != 2 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	for _, id := range []uuid.UUID{api, mcp} {
+		found := false
+		for _, g := range got {
+			found = found || g.ID == id
 		}
-		for _, id := range want {
-			found := false
-			for _, g := range got {
-				found = found || g.ID == id
-			}
-			if !found {
-				t.Fatalf("%q: %v missing from %+v", kind, id, got)
-			}
+		if !found {
+			t.Fatalf("%v missing from %+v", id, got)
 		}
 	}
 }

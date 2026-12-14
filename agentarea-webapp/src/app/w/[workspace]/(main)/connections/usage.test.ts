@@ -6,10 +6,7 @@ import {
   type ConnectionKey,
 } from "./usage";
 
-function agent(
-  name: string,
-  tools: AgentResponse["tools"]
-): AgentResponse {
+function agent(name: string, tools: AgentResponse["tools"]): AgentResponse {
   return {
     id: `id-${name}`,
     name,
@@ -19,26 +16,25 @@ function agent(
   } as AgentResponse;
 }
 
-const connections = [
-  { id: "11111111-1111-1111-1111-111111111111", name: "github", kind: "mcp" },
-  { id: "22222222-2222-2222-2222-222222222222", name: "stripe", kind: "mcp" },
-] as const satisfies ConnectionKey[];
+const GITHUB = "11111111-1111-1111-1111-111111111111";
+const STRIPE = "22222222-2222-2222-2222-222222222222";
+const connections = [{ id: GITHUB }, { id: STRIPE }] satisfies ConnectionKey[];
 
 describe("buildConnectionUsage", () => {
-  it("matches a connection referenced by name as well as by id", () => {
+  it("counts the agents whose connection entry names it", () => {
     const usage = buildConnectionUsage(
       [
-        agent("by-id", [
+        agent("a", [
           {
-            type: "mcp",
-            name: "11111111-1111-1111-1111-111111111111",
+            type: "connection",
+            name: GITHUB,
             settings: { allowed_tools: [{ tool_name: "create_issue" }] },
           },
         ]),
-        agent("by-name", [
+        agent("b", [
           {
-            type: "mcp",
-            name: "github",
+            type: "connection",
+            name: GITHUB,
             settings: { allowed_tools: [{ tool_name: "list_issues" }] },
           },
         ]),
@@ -46,11 +42,7 @@ describe("buildConnectionUsage", () => {
       connections
     );
 
-    expect(usage["11111111-1111-1111-1111-111111111111"]).toEqual({
-      agents: 2,
-      grantedTools: 2,
-      folders: [],
-    });
+    expect(usage[GITHUB]).toEqual({ agents: 2, grantedTools: 2, folders: [] });
   });
 
   it("counts distinct granted tools, not grants", () => {
@@ -58,8 +50,8 @@ describe("buildConnectionUsage", () => {
       [
         agent("a", [
           {
-            type: "mcp",
-            name: "github",
+            type: "connection",
+            name: GITHUB,
             settings: {
               allowed_tools: [
                 { tool_name: "create_issue" },
@@ -70,8 +62,8 @@ describe("buildConnectionUsage", () => {
         ]),
         agent("b", [
           {
-            type: "mcp",
-            name: "github",
+            type: "connection",
+            name: GITHUB,
             settings: { allowed_tools: [{ tool_name: "create_issue" }] },
           },
         ]),
@@ -79,16 +71,20 @@ describe("buildConnectionUsage", () => {
       connections
     );
 
-    expect(usage["11111111-1111-1111-1111-111111111111"].grantedTools).toBe(2);
+    expect(usage[GITHUB].grantedTools).toBe(2);
   });
 
   it("reports an unrestricted grant as null instead of a number", () => {
     const usage = buildConnectionUsage(
-      [agent("wildcard", [{ type: "mcp", name: "github", settings: null }])],
+      [
+        agent("wildcard", [
+          { type: "connection", name: GITHUB, settings: null },
+        ]),
+      ],
       connections
     );
 
-    expect(usage["11111111-1111-1111-1111-111111111111"]).toEqual({
+    expect(usage[GITHUB]).toEqual({
       agents: 1,
       grantedTools: null,
       folders: [],
@@ -97,30 +93,25 @@ describe("buildConnectionUsage", () => {
 
   it("leaves untouched connections at zero", () => {
     const usage = buildConnectionUsage(
-      [agent("a", [{ type: "mcp", name: "github", settings: null }])],
+      [agent("a", [{ type: "connection", name: GITHUB, settings: null }])],
       connections
     );
 
-    expect(usage["22222222-2222-2222-2222-222222222222"]).toEqual({
-      agents: 0,
-      grantedTools: 0,
-      folders: [],
-    });
+    expect(usage[STRIPE]).toEqual({ agents: 0, grantedTools: 0, folders: [] });
   });
 
-  it("ignores non-MCP tool configs that share a connection name", () => {
+  it("ignores an entry that names no connection by id, and other tool types", () => {
     const usage = buildConnectionUsage(
       [
-        agent("coder", [
-          { type: "code", name: "github" } as NonNullable<
-            AgentResponse["tools"]
-          >[number],
+        agent("by-name", [
+          { type: "connection", name: "github", settings: null },
         ]),
+        agent("coder", [{ type: "code", name: GITHUB }]),
       ],
       connections
     );
 
-    expect(usage["11111111-1111-1111-1111-111111111111"].agents).toBe(0);
+    expect(usage[GITHUB].agents).toBe(0);
   });
 });
 
@@ -147,7 +138,11 @@ describe("readLastDispatch", () => {
 
   it("unwraps a structured error object", () => {
     expect(
-      readLastDispatch({ status: "failed", at: null, error: { message: "boom" } })
+      readLastDispatch({
+        status: "failed",
+        at: null,
+        error: { message: "boom" },
+      })
     ).toEqual({ status: "failed", at: null, error: "boom" });
   });
 });
@@ -155,63 +150,12 @@ describe("readLastDispatch", () => {
 describe("connection folders", () => {
   it("names the folders a connection is linked into", () => {
     const usage = buildConnectionUsage([], connections, [
-      { name: "CTRM-BA", connections: [{ id: connections[0].id }] },
-      { name: "Sales", connections: [{ id: connections[0].id }] },
+      { name: "CTRM-BA", connections: [{ id: GITHUB }] },
+      { name: "Sales", connections: [{ id: GITHUB }] },
       { name: "Empty", connections: [] },
     ]);
 
-    expect(usage[connections[0].id].folders).toEqual(["CTRM-BA", "Sales"]);
-    expect(usage[connections[1].id].folders).toEqual([]);
-  });
-
-  it("counts an API connection's agents and folders under its own kind", () => {
-    const api: ConnectionKey = {
-      id: "33333333-3333-3333-3333-333333333333",
-      name: "github",
-      kind: "openapi",
-    };
-    const usage = buildConnectionUsage(
-      [
-        agent("api", [{ type: "openapi", name: "github", settings: null }]),
-        agent("mcp", [{ type: "mcp", name: "github", settings: null }]),
-      ],
-      [...connections, api],
-      [{ name: "Ops", connections: [{ id: api.id }] }]
-    );
-
-    expect(usage[api.id]).toEqual({
-      agents: 1,
-      grantedTools: null,
-      folders: ["Ops"],
-    });
-    expect(usage[connections[0].id].agents).toBe(1);
-  });
-
-  it("counts a connection entry against a connection of either kind by id", () => {
-    const api: ConnectionKey = {
-      id: "33333333-3333-3333-3333-333333333333",
-      name: "crm",
-      kind: "openapi",
-    };
-    const usage = buildConnectionUsage(
-      [
-        agent("both", [
-          { type: "connection", name: api.id, settings: null },
-          {
-            type: "connection",
-            name: connections[1].id,
-            settings: { allowed_tools: [{ tool_name: "refund" }] },
-          },
-        ]),
-        agent("by-name", [{ type: "connection", name: "crm", settings: null }]),
-      ],
-      [...connections, api]
-    );
-
-    expect(usage[api.id]).toMatchObject({ agents: 1, grantedTools: null });
-    expect(usage[connections[1].id]).toMatchObject({
-      agents: 1,
-      grantedTools: 1,
-    });
+    expect(usage[GITHUB].folders).toEqual(["CTRM-BA", "Sales"]);
+    expect(usage[STRIPE].folders).toEqual([]);
   });
 });

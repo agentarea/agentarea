@@ -18,9 +18,6 @@ import (
 // with a kind (ADR-0071).
 const BundleSchemaVersion = "2"
 
-// convertHint is how a v1 bundle becomes v2: the CLI converts it.
-const convertHint = "the AgentArea CLI converts v1: run 'agentarea convert <folder>' or 'agentarea convert <bundle file>', or deploy a folder with 'agentarea deploy', which converts it before it sends it"
-
 // BundleMaxNameLength is the String(255) the created entities' names land in.
 const BundleMaxNameLength = 255
 
@@ -883,7 +880,6 @@ func bundleAgentFrom(c *checker, v any, loc []any) (BundleAgent, bool) {
 	out.RenamedFrom = c.renamedFrom(f)
 	known := []string{"key", "name", "description", "instruction", "model", "connections", "skills", "toolsets", "delegates",
 		"reasoning_effort", "reasoning_max_tokens", "client", "renamed_from"}
-	c.v1Fields(o, &known, loc, "agent '"+out.Key+"'", "mcps", "openapi")
 	c.extra(o, known, loc)
 	if c.count() > before {
 		return out, false
@@ -1198,7 +1194,6 @@ func bundleProjectFrom(c *checker, v any, loc []any) (BundleProject, bool) {
 	}
 	out.RenamedFrom = c.renamedFrom(f)
 	known := []string{"key", "name", "description", "instructions", "agents", "connections", "skills", "renamed_from"}
-	c.v1Fields(o, &known, loc, "project '"+out.Key+"'", "mcp")
 	c.extra(o, known, loc)
 	return out, c.count() == before
 }
@@ -1247,12 +1242,6 @@ func bundlePolicyFrom(c *checker, v any, loc []any) (BundlePolicy, bool) {
 	out := BundlePolicy{Key: c.entityKey(f, "policy"), Params: wirejson.Object{}, Enabled: true}
 	out.Subject = c.requiredStr(f, "subject", 1, 0)
 	out.Target = c.requiredStr(f, "target", 1, 0)
-	for _, old := range []string{"tool:mcp:", "tool:openapi:"} {
-		if rest, ok := strings.CutPrefix(out.Target, old); ok {
-			c.valueError(fmt.Sprintf("target '%s' is the v1 name of a connection's tool; write tool:conn:%s (%s)", out.Target, rest, convertHint),
-				f.at("target"))
-		}
-	}
 	if v, ok := f.get("effect"); !ok {
 		c.missing(f.at("effect"))
 	} else {
@@ -1417,8 +1406,7 @@ func bundleFrom(c *checker, v any, loc []any) (Bundle, bool) {
 		}
 		if s, ok := c.str(v, 0, 0, f.at("schema_version")); ok {
 			if s != BundleSchemaVersion {
-				c.valueError(fmt.Sprintf("schema_version '%s' is not supported; this platform reads only bundle v2, schema_version '%s', "+
-					"whose MCP servers and API connections are one connections list with a kind; %s", s, BundleSchemaVersion, convertHint), f.at("schema_version"))
+				c.valueError(fmt.Sprintf("schema_version must be %s", BundleSchemaVersion), f.at("schema_version"))
 			}
 			out.SchemaVersion = s
 		}
@@ -1446,7 +1434,6 @@ func bundleFrom(c *checker, v any, loc []any) (Bundle, bool) {
 	out.Projects = listOf(c, f, "projects", bundleProjectFrom)
 	known := []string{"schema_version", "name", "display_name", "description", "metadata", "setup", "connections", "skills",
 		"agents", "channels", "automations", "policies", "streams", "tasks", "projects"}
-	c.v1Fields(o, &known, loc, "the bundle", "mcps", "openapi")
 	c.extra(o, known, loc)
 	return out, c.count() == before
 }

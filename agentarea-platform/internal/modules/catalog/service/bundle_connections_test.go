@@ -69,17 +69,10 @@ func TestAV2BundleRoundTrips(t *testing.T) {
 	}
 }
 
-// A v1 bundle is refused with what to do: the server reads only v2.
-func TestAV1BundleIsRefusedWithTheConversion(t *testing.T) {
+// A bundle of another schema version or with a connection of no known kind is refused.
+func TestBundleShapeRefused(t *testing.T) {
 	cases := []struct{ name, src, want string }{
-		{"schema version", "schema_version: \"0.1.0\"\nname: x\n", "schema_version '0.1.0' is not supported; this platform reads only bundle v2"},
-		{"mcps", "name: x\nmcps: [{key: s, name: S, catalog: c}]\n", "the bundle: 'mcps' is bundle v1"},
-		{"openapi", "name: x\nopenapi: []\n", "the bundle: 'openapi' is bundle v1"},
-		{"agent mcps", "name: x\nagents: [{key: a, name: A, mcps: [s]}]\n", "agent 'a': 'mcps' is bundle v1"},
-		{"agent openapi", "name: x\nagents: [{key: a, name: A, openapi: [s]}]\n", "agent 'a': 'openapi' is bundle v1"},
-		{"project mcp", "name: x\nprojects: [{key: p, name: P, mcp: [s]}]\n", "project 'p': 'mcp' is bundle v1"},
-		{"policy target", "name: x\nagents: [{key: a, name: A}]\npolicies: [{key: p, subject: a, target: 'tool:openapi:crm:list', effect: deny}]\n",
-			"target 'tool:openapi:crm:list' is the v1 name of a connection's tool; write tool:conn:crm:list"},
+		{"schema version", "schema_version: \"0.1.0\"\nname: x\n", "schema_version must be 2"},
 		{"no kind", "name: x\nconnections: [{key: s, name: S, catalog: c}]\n", "connections.0.kind\n  Field required"},
 		{"unknown kind", "name: x\nconnections: [{kind: graphql, key: s, name: S}]\n", "connections.0.kind\n  Input should be 'mcp' or 'openapi'"},
 	}
@@ -88,9 +81,6 @@ func TestAV1BundleIsRefusedWithTheConversion(t *testing.T) {
 			_, err := ParseBundle(c.src)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("err = %v\nwant %q", err, c.want)
-			}
-			if strings.Contains(c.want, "bundle v1") && !strings.Contains(err.Error(), "agentarea convert") {
-				t.Fatalf("err = %v names no conversion", err)
 			}
 		})
 	}
@@ -138,7 +128,7 @@ func TestBothKindsInstallFromOneConnectionsList(t *testing.T) {
 	if mcpID == "" || apiID == "" {
 		t.Fatalf("entities = %+v", res.Entities)
 	}
-	if !reflect.DeepEqual(tools, []string{"openapi:" + apiID, "mcp:" + mcpID}) {
+	if !reflect.DeepEqual(tools, []string{"connection:" + apiID, "connection:" + mcpID}) {
 		t.Fatalf("agent tools = %v", tools)
 	}
 	var project string

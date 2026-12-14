@@ -276,7 +276,7 @@ func catalogDeps(e *edge, d coreDeps, m *moduleSet) catalog.Deps {
 			return d.secretCatalog(nil, ws, actor)
 		},
 		Uses: lateItemUses{m: m}, Credentials: registryCredentials(d.DB, d.Secrets), PlatformSecrets: platformSecrets{db: d.DB, f: d.Secrets},
-		Mirror: m.agents.CatalogMirror()}
+		Mirror: m.agents.CatalogMirror(), PresetTools: agentsservice.CheckPresetTools}
 	cd.Connections = catalogConnections{x: m.connections.CatalogConnections()}
 	pricing := catalogPricing{pricing: func() money.CustomerPricing { return money.USDAtProviderCost{} }, log: d.Log}
 	if d.Extensions != nil {

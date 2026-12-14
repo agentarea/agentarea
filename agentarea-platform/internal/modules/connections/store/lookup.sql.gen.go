@@ -87,13 +87,12 @@ func (q *Queries) ConnectionsCreatedBy(ctx context.Context, arg ConnectionsCreat
 
 const connectionsNamed = `-- name: ConnectionsNamed :many
 SELECT id, created_by, managed_by FROM connections
-WHERE name = $1 AND ($2::text = '' OR kind = $2::text) AND (workspace_id = $3 OR managed_by = 'platform')
+WHERE name = $1 AND (workspace_id = $2 OR managed_by = 'platform')
 ORDER BY created_at DESC
 `
 
 type ConnectionsNamedParams struct {
 	Name        string
-	Kind        string
 	WorkspaceID string
 }
 
@@ -104,7 +103,7 @@ type ConnectionsNamedRow struct {
 }
 
 func (q *Queries) ConnectionsNamed(ctx context.Context, arg ConnectionsNamedParams) ([]ConnectionsNamedRow, error) {
-	rows, err := q.db.Query(ctx, connectionsNamed, arg.Name, arg.Kind, arg.WorkspaceID)
+	rows, err := q.db.Query(ctx, connectionsNamed, arg.Name, arg.WorkspaceID)
 	if err != nil {
 		return nil, err
 	}

@@ -25,8 +25,8 @@ func newAgentLoans(l connectionsapi.Loans) agentsservice.Connections {
 	return agentLoans{l: l}
 }
 
-func (a agentLoans) BindName(ctx context.Context, c authn.Caller, name, kind string, refuseUnbound bool) (string, error) {
-	id, err := a.l.BindName(ctx, c, name, kind, refuseUnbound)
+func (a agentLoans) BindName(ctx context.Context, c authn.Caller, name string, refuseUnbound bool) (string, error) {
+	id, err := a.l.BindName(ctx, c, name, refuseUnbound)
 	var ne *connectionsapi.MCPNameError
 	if errors.As(err, &ne) {
 		return "", &agentsdomain.InvalidError{Code: agentsdomain.CodeInvalidMCPTool, Detail: ne.Detail}

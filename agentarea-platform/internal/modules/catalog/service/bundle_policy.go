@@ -112,14 +112,3 @@ func policiesOf(c *checker, f fields, agents []BundleAgent) []BundlePolicy {
 	}
 	return out
 }
-
-// policyRefusal is why a bundle may not install p, with the field to blame; "" when it may.
-func policyRefusal(p BundlePolicy) (field, msg string) {
-	switch {
-	case p.Subject == "workspace":
-		return "subject", policySubjectRefused(p.Key)
-	case p.Effect == "allow":
-		return "effect", policyEffectRefused(p.Key)
-	}
-	return "", ""
-}

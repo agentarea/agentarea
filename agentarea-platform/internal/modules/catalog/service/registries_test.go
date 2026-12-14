@@ -30,7 +30,15 @@ type fakeRegistries struct {
 	search     []domain.Item
 	created    []domain.NewItem
 	facets     []domain.Facets
+	updated    []domain.ItemPatch
 	searched   []string
+}
+
+func (f *fakeRegistries) UpdateItem(_ context.Context, _ db.Session, id string, p domain.ItemPatch, fc domain.Facets, _ time.Time) (domain.Item, bool, error) {
+	f.updated = append(f.updated, p)
+	f.facets = append(f.facets, fc)
+	it, ok := f.items[id]
+	return it, ok, nil
 }
 
 func (f *fakeRegistries) Get(_ context.Context, _ db.Session, id string) (domain.Registry, bool, error) {
@@ -194,5 +202,32 @@ func TestCreateCatalogItem(t *testing.T) {
 	f := st.facets[0]
 	if f.Category != "Data" || f.Protocol != "mcp" || f.Hosting != "vendor" || f.Pricing != "free" || !f.Featured || f.SortKey != "srv" {
 		t.Fatalf("facets = %+v", f)
+	}
+}
+
+func TestAnAgentItemAPresetCannotReadIsRefusedAndNotStored(t *testing.T) {
+	st := &fakeRegistries{
+		registries: map[string]domain.Registry{"a": {ID: "a", SourceType: "managed", RegistryType: domain.TypeAgents}},
+		items:      map[string]domain.Item{"i": {ID: "i", RegistryID: "a", ExternalID: "kept", Name: "kept"}},
+	}
+	s, w := newService(st, true), ws(t)
+	s.d.PresetTools = refuseMCPTools
+	ctx := context.Background()
+	bad := json.RawMessage(`{"tools":[{"type":"mcp","name":"srv"}]}`)
+	if _, err := s.CreateCatalogItem(ctx, w, "a", domain.NewItem{ExternalID: "x", Name: "x", Spec: bad}); valueMsg(t, err) != "spec: malformed tools" {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateCatalogItem(ctx, w, "i", domain.ItemPatch{Spec: domain.Field[json.RawMessage]{Value: bad, Set: true}}); valueMsg(t, err) != "spec: malformed tools" {
+		t.Fatal(err)
+	}
+	if len(st.created) != 0 || len(st.updated) != 0 {
+		t.Fatalf("stored: created %v, updated %v", st.created, st.updated)
+	}
+	good := json.RawMessage(`{"tools":[{"type":"code","name":"agentarea/shell"}]}`)
+	if _, err := s.CreateCatalogItem(ctx, w, "a", domain.NewItem{ExternalID: "x", Name: "x", Spec: good}); err != nil || len(st.created) != 1 {
+		t.Fatalf("good create: %v", err)
+	}
+	if _, err := s.UpdateCatalogItem(ctx, w, "i", domain.ItemPatch{Spec: domain.Field[json.RawMessage]{Value: good, Set: true}}); err != nil || len(st.updated) != 1 {
+		t.Fatalf("good update: %v", err)
 	}
 }

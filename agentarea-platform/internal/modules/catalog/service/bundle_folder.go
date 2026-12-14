@@ -253,10 +253,6 @@ func (l *folderLoad) load() error {
 	if !ok {
 		return l.entry.fail(nil, "schema_version is required; this platform reads schema_version: %s", folderSchemaVersion)
 	}
-	if n, isNumber := v.(json.Number); isNumber && string(n) == "1" {
-		return l.entry.fail([]any{"schema_version"}, "schema_version 1 is bundle v1, with mcp: and openapi: sections; this platform reads only "+
-			"schema_version: %s, where MCP servers and API connections are one connections: section with a kind; %s", folderSchemaVersion, convertHint)
-	}
 	if n, isNumber := v.(json.Number); !isNumber || string(n) != folderSchemaVersion {
 		return l.entry.fail([]any{"schema_version"}, "schema_version %s is not supported; this platform reads schema_version: %s", pyStr(v), folderSchemaVersion)
 	}

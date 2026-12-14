@@ -18,7 +18,7 @@ import (
 
 // NamedStore reads connections by name (store.Lookup).
 type NamedStore interface {
-	ConnectionsNamed(ctx context.Context, s db.Session, name, kind string) ([]store.NamedInstance, error)
+	ConnectionsNamed(ctx context.Context, s db.Session, name string) ([]store.NamedInstance, error)
 	CreatedBy(ctx context.Context, s db.Session, userID string, before time.Time) ([]string, error)
 }
 
@@ -37,15 +37,14 @@ type Loans struct {
 
 var _ api.Loans = Loans{}
 
-// BindName is the name half of AgentService._bind_mcp_tools. A name is
-// matched against connections of kind only, so an entry a request names as
-// an API connection never binds to an MCP server (ADR-0071).
-func (l Loans) BindName(ctx context.Context, c authn.Caller, name, kind string, refuseUnbound bool) (string, error) {
+// BindName is the name half of AgentService._bind_mcp_tools: a name is
+// matched against connections of either kind (ADR-0071).
+func (l Loans) BindName(ctx context.Context, c authn.Caller, name string, refuseUnbound bool) (string, error) {
 	s, release, err := l.DB.Read(ctx, c.Workspace)
 	if err != nil {
 		return "", err
 	}
-	matches, err := l.Store.ConnectionsNamed(ctx, s, name, kind)
+	matches, err := l.Store.ConnectionsNamed(ctx, s, name)
 	release()
 	if err != nil || len(matches) == 0 {
 		return "", err
@@ -57,13 +56,9 @@ func (l Loans) BindName(ctx context.Context, c authn.Caller, name, kind string, 
 	if !refuseUnbound {
 		return "", nil
 	}
-	label := map[string]string{api.KindMCP: "MCP connection", api.KindOpenAPI: "API connection"}[kind]
-	if label == "" {
-		label = "connection"
-	}
-	reason := fmt.Sprintf("the %s named '%s' was added by someone else", label, name)
+	reason := fmt.Sprintf("the connection named '%s' was added by someone else", name)
 	if len(matches) > 1 {
-		reason = fmt.Sprintf("%d %ss here are named '%s'", len(matches), label, name)
+		reason = fmt.Sprintf("%d connections here are named '%s'", len(matches), name)
 	}
 	return "", &api.MCPNameError{Detail: reason + "; name the one to use by its id."}
 }

@@ -233,6 +233,9 @@ func (s *Service) sync(ctx context.Context, r domain.Registry, force bool) (Sync
 	if mirrors && s.d.Mirror == nil {
 		return SyncStats{}, &ConfigurationError{Msg: fmt.Sprintf("Registry %s mirrors its content but this sync has no store for it", r.ID)}
 	}
+	if r.RegistryType == domain.TypeAgents && s.d.PresetTools == nil {
+		return SyncStats{}, &ConfigurationError{Msg: fmt.Sprintf("Registry %s holds agents but this sync has no way to check them", r.ID)}
+	}
 	token := ""
 	if r.SourceType == "github" || mirrors {
 		t, err := s.credentials(ctx, r)
@@ -566,6 +569,11 @@ func (s *Service) syncItem(ctx context.Context, ws scope.Workspace, r domain.Reg
 	row, err := s.syncedRow(r, e)
 	if err != nil {
 		return itemResult{}, err
+	}
+	if r.RegistryType == domain.TypeAgents {
+		if err := s.d.PresetTools(row.Spec); err != nil {
+			return itemResult{}, entryErr("agent %s: %s", PyRepr(e.Name), err)
+		}
 	}
 	var res itemResult
 	err = s.d.DB.Write(ctx, ws, func(ctx context.Context, sess db.Session) error {

@@ -1862,9 +1862,10 @@ export const zConnectionToolSettings = z.object({
 /**
  * ConnectionToolConfig
  *
- * A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.
+ * A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.
  */
 export const zConnectionToolConfig = z.object({
+  kind: z.enum(["mcp", "openapi"]).readonly().optional(),
   missing: z.boolean().readonly().optional(),
   name: z.string(),
   settings: zConnectionToolSettings.nullish(),
@@ -1872,31 +1873,58 @@ export const zConnectionToolConfig = z.object({
 });
 
 /**
- * McpToolSettings
+ * AgentResponse
+ */
+export const zAgentResponse = z.object({
+  a2a_url: z.string().nullish(),
+  a2ui_enabled: z.boolean().nullish(),
+  agent_type: z.string().optional().default("stateless"),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  can_invoke: z.boolean().optional().default(false),
+  client: zAgentClientSummary.nullish(),
+  client_id: z.uuid().nullish(),
+  description: z.string().nullish(),
+  id: z.uuid(),
+  instruction: z.string().nullish(),
+  is_catalog: z.boolean().optional().default(false),
+  is_platform: z.boolean().optional().default(false),
+  model_id: z.string().nullish(),
+  name: z.string(),
+  planning: z.boolean().nullish(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  registry_item_id: z.string().nullish(),
+  skills: z.array(z.record(z.string(), z.unknown())).nullish(),
+  slug: z.string(),
+  status: z.string(),
+  tools: z
+    .array(z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig]))
+    .nullish(),
+  update_available: z.boolean().optional().default(false),
+});
+
+/**
+ * AgentUpdate
  *
- * Settings for an MCP server tool (a subset of the server's tools).
+ * Patch payload for an agent. All fields optional — unset = unchanged.
  */
-export const zMcpToolSettings = z.object({
-  allowed_tools: z.array(zMcpToolPermission).nullish(),
-  requires_user_confirmation: z.boolean().nullish(),
-});
-
-/**
- * McpToolConfig
- */
-export const zMcpToolConfigInput = z.object({
-  name: z.string(),
-  settings: zMcpToolSettings.nullish(),
-  type: z.literal("mcp").optional().default("mcp"),
-});
-
-/**
- * McpToolConfig
- */
-export const zMcpToolConfigOutput = z.object({
-  name: z.string(),
-  settings: zMcpToolSettings.nullish(),
-  type: z.literal("mcp").optional().default("mcp"),
+export const zAgentUpdate = z.object({
+  a2ui_enabled: z.boolean().nullish(),
+  agent_type: z.enum(["stateless", "stateful"]).optional(),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  capabilities: z.array(z.string()).nullish(),
+  client_id: z.uuid().nullish(),
+  description: z.string().max(1000).nullish(),
+  instruction: z.string().max(20000).nullish(),
+  model_id: z.string().nullish(),
+  name: z.string().min(1).max(255).optional(),
+  planning: z.boolean().nullish(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  skill_ids: z.array(z.uuid()).nullish(),
+  tools: z
+    .array(z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig]))
+    .nullish(),
 });
 
 /**
@@ -2401,103 +2429,6 @@ export const zOpenApiToolResponse = z.object({
   description: z.string(),
   inputSchema: z.record(z.string(), z.unknown()),
   name: z.string(),
-});
-
-/**
- * OpenApiToolSettings
- *
- * Settings for an OpenAPI connection tool.
- *
- * ``load_mode`` picks schema disclosure: "explicit" inlines every operation's
- * schema into each LLM call (legacy); "searchable" defers them behind a
- * ``load_tools`` meta-tool. Honored only for openapi tools — which is exactly
- * why it lives here and nowhere else.
- */
-export const zOpenApiToolSettings = z.object({
-  allowed_tools: z.array(z.string()).nullish(),
-  load_mode: z.enum(["explicit", "searchable"]).nullish(),
-  openapi_connection_id: z.string().nullish(),
-  requires_user_confirmation: z.boolean().nullish(),
-});
-
-/**
- * OpenApiToolConfig
- */
-export const zOpenApiToolConfig = z.object({
-  name: z.string(),
-  settings: zOpenApiToolSettings.nullish(),
-  type: z.literal("openapi").optional().default("openapi"),
-});
-
-/**
- * AgentResponse
- */
-export const zAgentResponse = z.object({
-  a2a_url: z.string().nullish(),
-  a2ui_enabled: z.boolean().nullish(),
-  agent_type: z.string().optional().default("stateless"),
-  answer_check: zAnswerCheckPolicy.nullish(),
-  can_invoke: z.boolean().optional().default(false),
-  client: zAgentClientSummary.nullish(),
-  client_id: z.uuid().nullish(),
-  description: z.string().nullish(),
-  id: z.uuid(),
-  instruction: z.string().nullish(),
-  is_catalog: z.boolean().optional().default(false),
-  is_platform: z.boolean().optional().default(false),
-  model_id: z.string().nullish(),
-  name: z.string(),
-  planning: z.boolean().nullish(),
-  reasoning_effort: z.string().nullish(),
-  reasoning_max_tokens: z.int().nullish(),
-  registry_item_id: z.string().nullish(),
-  skills: z.array(z.record(z.string(), z.unknown())).nullish(),
-  slug: z.string(),
-  status: z.string(),
-  tools: z
-    .array(
-      z.union([
-        zCodeToolConfig,
-        zMcpToolConfigOutput,
-        zAgentToolConfig,
-        zOpenApiToolConfig,
-        zConnectionToolConfig,
-      ])
-    )
-    .nullish(),
-  update_available: z.boolean().optional().default(false),
-});
-
-/**
- * AgentUpdate
- *
- * Patch payload for an agent. All fields optional — unset = unchanged.
- */
-export const zAgentUpdate = z.object({
-  a2ui_enabled: z.boolean().nullish(),
-  agent_type: z.enum(["stateless", "stateful"]).optional(),
-  answer_check: zAnswerCheckPolicy.nullish(),
-  capabilities: z.array(z.string()).nullish(),
-  client_id: z.uuid().nullish(),
-  description: z.string().max(1000).nullish(),
-  instruction: z.string().max(20000).nullish(),
-  model_id: z.string().nullish(),
-  name: z.string().min(1).max(255).optional(),
-  planning: z.boolean().nullish(),
-  reasoning_effort: z.string().nullish(),
-  reasoning_max_tokens: z.int().nullish(),
-  skill_ids: z.array(z.uuid()).nullish(),
-  tools: z
-    .array(
-      z.union([
-        zCodeToolConfig,
-        zMcpToolConfigInput,
-        zAgentToolConfig,
-        zOpenApiToolConfig,
-        zConnectionToolConfig,
-      ])
-    )
-    .nullish(),
 });
 
 /**
@@ -4894,13 +4825,7 @@ export const zAgentCreateRequest = z.object({
   reasoning_max_tokens: z.int().nullish(),
   skill_ids: z.array(z.uuid()).nullish(),
   tools: z.array(
-    z.union([
-      zCodeToolConfig,
-      zMcpToolConfigInput,
-      zAgentToolConfig,
-      zOpenApiToolConfig,
-      zConnectionToolConfig,
-    ])
+    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig])
   ),
   triggers: z.array(zTriggerSpec).optional(),
 });
@@ -4918,13 +4843,7 @@ export const zAgentPresetResponse = z.object({
   preferred_models: z.array(z.string()).optional(),
   skills: z.array(zPresetSkillResponse),
   tools: z.array(
-    z.union([
-      zCodeToolConfig,
-      zMcpToolConfigOutput,
-      zAgentToolConfig,
-      zOpenApiToolConfig,
-      zConnectionToolConfig,
-    ])
+    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig])
   ),
   triggers: z.array(zTriggerSpec),
   unavailable_skills: z.array(z.string()).optional(),
@@ -5832,7 +5751,7 @@ export const zProjectResponse = z.object({
 /**
  * ConnectionToolConfig
  *
- * A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.
+ * A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.
  */
 export const zConnectionToolConfigWritable = z.object({
   name: z.string(),
@@ -5859,13 +5778,7 @@ export const zAgentCreateRequestWritable = z.object({
   reasoning_max_tokens: z.int().nullish(),
   skill_ids: z.array(z.uuid()).nullish(),
   tools: z.array(
-    z.union([
-      zCodeToolConfig,
-      zMcpToolConfigInput,
-      zAgentToolConfig,
-      zOpenApiToolConfig,
-      zConnectionToolConfigWritable,
-    ])
+    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfigWritable])
   ),
   triggers: z.array(zTriggerSpec).optional(),
 });
@@ -5883,13 +5796,7 @@ export const zAgentPresetResponseWritable = z.object({
   preferred_models: z.array(z.string()).optional(),
   skills: z.array(zPresetSkillResponse),
   tools: z.array(
-    z.union([
-      zCodeToolConfig,
-      zMcpToolConfigOutput,
-      zAgentToolConfig,
-      zOpenApiToolConfig,
-      zConnectionToolConfigWritable,
-    ])
+    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfigWritable])
   ),
   triggers: z.array(zTriggerSpec),
   unavailable_skills: z.array(z.string()).optional(),
@@ -5924,9 +5831,7 @@ export const zAgentResponseWritable = z.object({
     .array(
       z.union([
         zCodeToolConfig,
-        zMcpToolConfigOutput,
         zAgentToolConfig,
-        zOpenApiToolConfig,
         zConnectionToolConfigWritable,
       ])
     )
@@ -5957,9 +5862,7 @@ export const zAgentUpdateWritable = z.object({
     .array(
       z.union([
         zCodeToolConfig,
-        zMcpToolConfigInput,
         zAgentToolConfig,
-        zOpenApiToolConfig,
         zConnectionToolConfigWritable,
       ])
     )

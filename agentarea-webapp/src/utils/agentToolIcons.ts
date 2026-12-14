@@ -23,8 +23,7 @@ export type AgentToolIcon =
   | { kind: "builtin"; toolName: string; label: string }
   | { kind: "mcp"; src?: string; label: string; resolved: boolean }
   | { kind: "openapi"; initials?: string; label: string; resolved: boolean }
-  // A connection entry: the API sends one only for a connection the workspace
-  // does not see.
+  // A connection entry of no known kind: the workspace does not see its connection.
   | { kind: "connection"; label: string; resolved: false }
   | { kind: "agent"; label: string };
 
@@ -61,7 +60,7 @@ export function resolveAgentToolIcons(
         toolName: tool.name,
         label: getBuiltinToolLabel(tool.name),
       });
-    } else if (tool.type === "mcp") {
+    } else if (tool.type === "connection" && tool.kind === "mcp") {
       const res = resolveMcpRef(tool.name, mcpInstances, mcpServers);
       icons.push({
         kind: "mcp",
@@ -69,16 +68,8 @@ export function resolveAgentToolIcons(
         label: res.displayName,
         resolved: res.status !== "unresolved",
       });
-    } else if (tool.type === "openapi") {
-      // Agents reference a connection by id (webapp flow) or by name (bundle
-      // installs) — mirror both, the same way MCP refs are resolved.
-      const connectionId = tool.settings?.openapi_connection_id;
-      const lower = tool.name.toLowerCase();
-      const connection =
-        (connectionId
-          ? openApiConnections.find((c) => c.id === connectionId)
-          : undefined) ??
-        openApiConnections.find((c) => c.name?.toLowerCase() === lower);
+    } else if (tool.type === "connection" && tool.kind === "openapi") {
+      const connection = openApiConnections.find((c) => c.id === tool.name);
       icons.push({
         kind: "openapi",
         label: connection?.name ?? tool.name,

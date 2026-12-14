@@ -39,12 +39,6 @@ const cli = meow(
 	                            --yes). A folder whose agentarea.yaml has
 	                            teams: deploys each team to its workspace
 	                            (--only-team <name>)
-	  convert [dir|file]        Rewrite a bundle v1 folder, or a v1 bundle
-	                            file (schema_version 0.1.0), as v2 on disk:
-	                            one connections section (kind: mcp or
-	                            openapi), agents' and projects' connections,
-	                            tool:conn: policy targets. deploy converts a
-	                            v1 folder in memory before it sends it
 	  connect codex|claude      Connect a harness to its client bundle
 	                            (creates the client if it does not exist)
 	  mcp sync                  Same, addressing an existing client by id
