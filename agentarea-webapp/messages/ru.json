@@ -1314,7 +1314,7 @@
         "connectUrl": "URL для подключения",
         "connectUrlHint": "Через этот адрес подключаются MCP-клиенты.",
         "endpoint": "Адрес сервера",
-        "headers": "Заголовки",
+        "headers": "Заголовки (Headers)",
         "noHeaders": "Своих заголовков нет",
         "image": "Docker-образ",
         "command": "Команда"
@@ -1418,7 +1418,7 @@
         "hint": "Значения сохраняются на сервере, чтобы он сразу запустился. По умолчанию переменные хранятся как секреты; откройте замок, чтобы хранить значение открыто и видеть его потом. Оставьте значение пустым, чтобы только объявить поле."
       },
       "headers": {
-        "label": "Заголовки",
+        "label": "Заголовки (Headers)",
         "add": "Добавить заголовок",
         "hint": "Заголовки для аутентификации или настройки. Их значения хранятся как секреты."
       },
@@ -1484,13 +1484,13 @@
       "specLink": "Спецификация",
       "specPasted": "Вставлена как JSON, перечитать не откуда",
       "baseUrlByPlatform": "Предоставлено платформой",
-      "headersTitle": "Заголовки",
-      "queryParamsTitle": "Параметры запроса",
+      "headersTitle": "Заголовки (Headers)",
+      "queryParamsTitle": "Параметры URL (Query String)",
       "stats": {
         "fromSpecUrl": "из спецификации по ссылке",
         "fromSpecJson": "из вставленной спецификации",
-        "headers": "Заголовки",
-        "queryParams": "Параметры запроса",
+        "headers": "Заголовки (Headers)",
+        "queryParams": "Параметры URL (Query String)",
         "secretCount": "{count, plural, =0 {без шифрования} one {# зашифрован} few {# зашифрованы} many {# зашифрованы} other {# зашифрованы}}"
       },
       "createdTitle": "Создано новое подключение «{name}»",
@@ -3368,10 +3368,10 @@
     "baseUrlHint": "Базовый URL для API запросов",
     "baseUrlAbsoluteRequired": "Введите абсолютный базовый URL с HTTP или HTTPS.",
     "description": "Описание",
-    "customHeaders": "Пользовательские заголовки",
+    "customHeaders": "Заголовки (Headers)",
     "addHeader": "Добавить заголовок",
     "headersHint": "Добавьте заголовки для аутентификации или пользовательских требований API.",
-    "customQueryParams": "Параметры запроса",
+    "customQueryParams": "Параметры URL (Query String)",
     "addQueryParam": "Добавить параметр",
     "queryParamsHint": "Для API, которые принимают ключ в URL, например ?api_key=. Значения с замком хранятся зашифрованными и не возвращаются.",
     "createConnection": "Создать подключение",
