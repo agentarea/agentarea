@@ -103,7 +103,7 @@
     "createAgent": "Create Agent",
     "tasks": "Tasks",
     "skills": "Skills",
-    "mcpServers": "MCP Servers",
+    "mcpServers": "Connections",
     "addMcpServer": "Add MCP Server",
     "settings": "Settings",
     "workplace": "Workplace",
@@ -224,7 +224,7 @@
     "tasks": "Tasks",
     "llms": "LLM Models",
     "llmBrowse": "Browse",
-    "mcp": "MCP Servers",
+    "mcp": "Connections",
     "mcpServers": "Servers",
     "projects": "Projects",
     "context": "Context",
@@ -753,8 +753,8 @@
         "selectModel": "Select a model",
         "noModels": "No LLM models configured. Please add models in Admin → Model Instances"
       },
-      "toolsMcp": "Tools (MCP Servers)",
-      "toolsMcpDescription": "Select an MCP Server to add to your agent.",
+      "toolsMcp": "Tools",
+      "toolsMcpDescription": "Pick built-in tools and connections for your agent.",
       "addTool": "Add Tool",
       "selectedTools": "Selected {count, plural, =0 {0 Tools} one {# Tool} other {# Tools}}",
       "selected": "Selected",
@@ -803,7 +803,7 @@
       "agentTriggersNoteDescription": "Select when you want your agent to be activated. You can add multiple triggers.",
       "trigger": "Trigger",
       "agentTools": "Tools",
-      "agentToolsDescription": "Add MCP servers to enable tools for your agent.",
+      "agentToolsDescription": "Add built-in tools or connections to give your agent tools.",
       "agentName": "Name",
       "agentNamePlaceholder": "Enter agent name",
       "description": "Description / Goal",
@@ -969,9 +969,9 @@
   "MCPServersPage": {
     "title": "Connections",
     "description": "Connect MCP servers and OpenAPI services that provide tools and capabilities to your agents",
-    "noServers": "No connections found",
-    "addServer": "Add Connection",
-    "emptyDescription": "Add MCP servers or OpenAPI connections to your workspace",
+    "noServers": "No connections yet",
+    "addServer": "Add connection",
+    "emptyDescription": "A connection is an outside system — an MCP server or an OpenAPI service — whose tools your agents are allowed to call.",
     "createCustomButton": "Add Connection",
     "myConnections": "My Connections",
     "myActiveServers": "My Connections",
@@ -1008,7 +1008,7 @@
     "createInstance": {
       "breadcrumb": "Create instance",
       "breadcrumbWithName": "Create {serverName} instance",
-      "back": "Back to MCP Servers",
+      "back": "Back to Connections",
       "actions": {
         "createInstance": "Create Instance",
         "creating": "Creating...",
@@ -1235,7 +1235,7 @@
         }
       },
       "consumers": {
-        "empty": "No agents attach this MCP server yet.",
+        "empty": "No agents use this connection yet.",
         "allTools": "all tools",
         "heading": "Used by",
         "toolCount": "{count, plural, one {# tool} other {# tools}}"
@@ -1518,6 +1518,13 @@
       "description": "You can view this connection but not change it. Ask its creator or a manager of its folder for edit access.",
       "platformBadge": "Platform",
       "platformDescription": "This connection is provided by the platform; no one in this workspace can change it."
+    },
+    "noMatches": "No matching connections",
+    "noMatchesDescription": "No connections match your search query: \"{query}\"",
+    "emptyHints": {
+      "mcp": "Add an MCP server",
+      "openapi": "Connect an OpenAPI service from its spec",
+      "catalog": "Install a ready-made connection from the catalog"
     }
   },
   "Models": {
@@ -3431,7 +3438,7 @@
     "skillsHeading": "Skills",
     "thisRun": "This run",
     "manageSkillsLink": "Manage skills",
-    "manageMcpsLink": "Manage MCP servers",
+    "manageMcpsLink": "Manage connections",
     "appliesInstantly": "Changes apply instantly",
     "nothingFound": "Try something other than “{query}”.",
     "emptySkillsTitle": "No skills yet",

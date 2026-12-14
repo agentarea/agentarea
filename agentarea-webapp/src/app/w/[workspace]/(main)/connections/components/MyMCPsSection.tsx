@@ -105,6 +105,7 @@ export function MyMCPsSection({
   hasNoData = false,
 }: MyMCPsSectionProps) {
   const t = useTranslations("MCPServersPage");
+  const tCommon = useTranslations("Common");
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const router = useWorkspaceRouter();
@@ -330,24 +331,24 @@ export function MyMCPsSection({
     return (
       <div className="py-1">
         <EmptyState
-          title={hasNoData ? "No connections yet" : "No matching connections"}
+          title={hasNoData ? t("noServers") : t("noMatches")}
           visual={<ConnectionsScene />}
           variant={hasNoData ? undefined : "noMatches"}
           description={
             hasNoData
-              ? "A connection is an outside system — an MCP server or an OpenAPI service — whose tools your agents are allowed to call."
-              : `No connections match your search query: "${searchQuery}"`
+              ? t("emptyDescription")
+              : t("noMatchesDescription", { query: searchQuery })
           }
           hints={
             hasNoData
               ? [
-                  { text: "Add an MCP server", href: "/connections/add" },
+                  { text: t("emptyHints.mcp"), href: "/connections/add" },
                   {
-                    text: "Connect an OpenAPI service from its spec",
+                    text: t("emptyHints.openapi"),
                     href: "/connections/add-openapi",
                   },
                   {
-                    text: "Install a ready-made connection from the catalog",
+                    text: t("emptyHints.catalog"),
                     href: "/explore?type=connections",
                   },
                 ]
@@ -355,8 +356,8 @@ export function MyMCPsSection({
           }
           action={
             hasNoData
-              ? { label: "Add connection", href: "/connections/add" }
-              : { label: "Clear search", href: "/connections" }
+              ? { label: t("addServer"), href: "/connections/add" }
+              : { label: tCommon("clearSearch"), href: "/connections" }
           }
         />
         {hasNoData && <CatalogSuggestions type="connections" />}
