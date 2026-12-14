@@ -17,7 +17,7 @@ func codePlanes() map[string]string {
 		"agentarea/skills": "build", "agentarea/projects": "build", "agentarea/clients": "federate",
 		"agentarea/members": "govern", "agentarea/policies": "govern", "agentarea/triggers": "build",
 		"agentarea/streams": "build", "agentarea/stream_events": "operate", "agentarea/inbox": "operate",
-		"agentarea/mcp_servers": "build", "agentarea/providers": "build",
+		"agentarea/mcp_servers": "build", "agentarea/connections": "build", "agentarea/providers": "build",
 		"agentarea/models": "build", "agentarea/secrets": "build", "agentarea/audit": "observe",
 		"agentarea/network": "observe", "agentarea/workspace_config": "build", "agentarea/messages": "operate",
 	}

@@ -43,6 +43,7 @@ by the namespace.
 | `agentarea/inbox` | operate | Inspect runs awaiting human input |
 | `agentarea/messages` | operate | Write first to a workspace member through a messenger stream |
 | `agentarea/mcp_servers` | build | Register and manage MCP server specs, the definitions connections are made from |
+| `agentarea/connections` | build | List, create, change and delete connections, MCP servers and API connections alike, and discover their tools |
 | `agentarea/providers` | build | Manage LLM provider configurations |
 | `agentarea/models` | build | Inspect model specifications and model instances |
 | `agentarea/secrets` | build | Manage workspace secrets, by name |
