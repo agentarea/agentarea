@@ -294,6 +294,17 @@ export function OAuthConnectPanel({
         {connectLabel}
       </Button>
     );
+    const ownAppLink = canUseOwnApp(preflight) && (
+      <Button
+        variant="link"
+        size="xs"
+        className="h-auto px-0 text-muted-foreground"
+        onClick={() => setUseOwnApp(true)}
+        disabled={isConnecting}
+      >
+        {ownApp ? t("replaceOwnApp") : t("useOwnApp")}
+      </Button>
+    );
     return (
       <div className={bare ? "space-y-4" : "space-y-2"}>
         <Row bare={bare}>
@@ -327,7 +338,12 @@ export function OAuthConnectPanel({
           {!bare && button}
         </Row>
         {scopePicker}
-        {bare && button}
+        {bare && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {button}
+            {ownAppLink}
+          </div>
+        )}
         {state.installUrl && (
           <AppInstallAction url={state.installUrl} prominent={installNext} />
         )}
@@ -346,17 +362,7 @@ export function OAuthConnectPanel({
               }
             />
           )}
-        {canUseOwnApp(preflight) && (
-          <Button
-            variant="link"
-            size="xs"
-            className="h-auto px-0 text-muted-foreground"
-            onClick={() => setUseOwnApp(true)}
-            disabled={isConnecting}
-          >
-            {ownApp ? t("replaceOwnApp") : t("useOwnApp")}
-          </Button>
-        )}
+        {!bare && ownAppLink && <div>{ownAppLink}</div>}
         {connectError && <ErrorLine message={connectError} />}
       </div>
     );
