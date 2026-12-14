@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -513,6 +514,40 @@ func oaTokenURLSafe(n int) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+// accountChoiceParams make a known authorization server, keyed by its
+// authorize host, ask which account to sign in with. A second connection or a
+// reconnect is often meant for another account, and a server that reuses its
+// browser session would silently hand back the same one. A host not listed
+// gets nothing: many servers refuse a parameter they do not know. A listed
+// prompt must accept OIDC's space-separated list, as oaAuthorizeExtras joins
+// a declared prompt onto it.
+func accountChoiceParams(host string) map[string]string {
+	switch host {
+	case "oauth.yandex.ru", "oauth.yandex.com":
+		return map[string]string{"force_confirm": "yes"}
+	case "accounts.google.com":
+		return map[string]string{"prompt": "select_account consent"}
+	}
+	return nil
+}
+
+// oaAuthorizeExtras is the profile's declared params over its host's account
+// choice. A declared prompt adds the host's values to its own, unless it asks
+// for none, which stands alone.
+func oaAuthorizeExtras(p oauthProfile) map[string]string {
+	out := map[string]string{}
+	if u, err := url.Parse(p.AuthorizationEndpoint); err == nil {
+		maps.Copy(out, accountChoiceParams(strings.ToLower(u.Hostname())))
+	}
+	for k, v := range p.AuthorizeParams {
+		if k == "prompt" && out[k] != "" && !slices.Contains(strings.Fields(v), "none") {
+			v = strings.Join(oaDedupe(append(strings.Fields(out[k]), strings.Fields(v)...)), " ")
+		}
+		out[k] = v
+	}
+	return out
+}
+
 // oaAuthorizeURL is build_authorize_url: OAuth 2.1 + PKCE, the resource
 // indicator, offline_access when the server lists it, then the extras.
 func oaAuthorizeURL(p oauthProfile, clientID, redirectURI, challenge, state string, scopes []string) string {
@@ -533,13 +568,14 @@ func oaAuthorizeURL(p oauthProfile, clientID, redirectURI, challenge, state stri
 	if p.Resource != "" {
 		pairs = append(pairs, [2]string{"resource", p.Resource})
 	}
-	keys := make([]string, 0, len(p.AuthorizeParams))
-	for k := range p.AuthorizeParams {
+	extra := oaAuthorizeExtras(p)
+	keys := make([]string, 0, len(extra))
+	for k := range extra {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		pairs = append(pairs, [2]string{k, p.AuthorizeParams[k]})
+		pairs = append(pairs, [2]string{k, extra[k]})
 	}
 	parts := make([]string, len(pairs))
 	for i, kv := range pairs {
