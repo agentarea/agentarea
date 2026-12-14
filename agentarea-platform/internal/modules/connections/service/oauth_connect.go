@@ -1117,7 +1117,7 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 		return "", err
 	}
 	var a domain.AuthConfig
-	var creds map[string]any
+	var creds, answer map[string]any
 	err = s.read(ctx, c, func(sess db.Session) error {
 		got, ok, err := s.d.Auth.Get(ctx, sess, authID)
 		if err != nil {
@@ -1129,7 +1129,7 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 		}
 		a = got
 		m := s.d.Secrets.Manager(sess, c.UserID)
-		creds, err = s.exchangeCode(ctx, m, a, r.Code, flow.CodeVerifier)
+		creds, answer, err = s.exchangeCode(ctx, m, a, r.Code, flow.CodeVerifier)
 		return err
 	})
 	var ex *exchangeError
@@ -1140,6 +1140,9 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 	if err != nil {
 		return "", err
 	}
+	// Read before the write: a sign-in to another account must not keep the
+	// one before it, so an account not read is cleared.
+	account := s.upstreamAccount(ctx, a, answer)
 	var attached string
 	err = s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
 		key, err := s.storeCredentials(ctx, sess, c, a.ID, creds)
@@ -1149,12 +1152,7 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 		if err := s.d.Auth.SetSecretKey(ctx, sess, authID, key, s.d.Now()); err != nil {
 			return err
 		}
-		if flow.Scopes != nil {
-			cfg := make(map[string]any, len(a.Config)+1)
-			for k, v := range a.Config {
-				cfg[k] = v
-			}
-			cfg["scopes"] = flow.Scopes
+		if cfg, changed := signedInConfig(a.Config, flow.Scopes, account); changed {
 			if err := s.d.Auth.Update(ctx, sess, authID, nil, nil, cfg, s.d.Now()); err != nil {
 				return err
 			}
@@ -1193,8 +1191,8 @@ type exchangeError struct{ reason string }
 func (e *exchangeError) Error() string { return "oauth code exchange: " + e.reason }
 
 // exchangeCode is complete_authorization without the write: the credentials
-// with the tokens a PKCE code redeems.
-func (s *Service) exchangeCode(ctx context.Context, m secretGetter, a domain.AuthConfig, code, verifier string) (map[string]any, error) {
+// with the tokens a PKCE code redeems, and the token endpoint's answer.
+func (s *Service) exchangeCode(ctx context.Context, m secretGetter, a domain.AuthConfig, code, verifier string) (map[string]any, map[string]any, error) {
 	creds, err := oaLoadCredentials(ctx, m, a)
 	var clientID, secret string
 	if err == nil {
@@ -1214,12 +1212,12 @@ func (s *Service) exchangeCode(ctx context.Context, m secretGetter, a domain.Aut
 	}
 	if err != nil {
 		s.d.Log.WarnContext(ctx, "OAuth code exchange failed", "auth_config_id", a.ID, "error", err)
-		return nil, &exchangeError{reason: "token_exchange_failed"}
+		return nil, nil, &exchangeError{reason: "token_exchange_failed"}
 	}
 	access := oaPyStr(data["access_token"])
 	if access == "" {
 		s.d.Log.WarnContext(ctx, "OAuth code exchange returned no access token", "auth_config_id", a.ID, "error", oaFirstNonEmpty(oaPyStr(data["error"]), "no error given"))
-		return nil, &exchangeError{reason: "no_access_token"}
+		return nil, nil, &exchangeError{reason: "no_access_token"}
 	}
 	creds["access_token"] = access
 	creds["refresh_token"] = oaPyStr(data["refresh_token"])
@@ -1230,7 +1228,7 @@ func (s *Service) exchangeCode(ctx context.Context, m secretGetter, a domain.Aut
 		creds["scope"] = ""
 	}
 	s.setExpiry(creds, data["expires_in"])
-	return creds, nil
+	return creds, data, nil
 }
 
 // OAuthConnectReady reports whether the connect flow's ports are wired.

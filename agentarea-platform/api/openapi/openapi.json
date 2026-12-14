@@ -23928,6 +23928,18 @@
             "title": "Is Owner",
             "type": "boolean"
           },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "The upstream account the connection last signed in as (an email or login), read from the provider at sign-in; null when none was read or it does not sign in."
+          },
           "can_edit": {
             "title": "Can Edit",
             "type": "boolean",
@@ -23984,6 +23996,7 @@
           "last_dispatch",
           "personal",
           "is_owner",
+          "account",
           "can_edit",
           "can_manage",
           "created_at",

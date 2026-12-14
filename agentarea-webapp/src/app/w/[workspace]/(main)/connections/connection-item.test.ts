@@ -24,6 +24,7 @@ function connection(
     last_dispatch: null,
     personal: false,
     is_owner: true,
+    account: null,
     can_edit: true,
     can_manage: true,
     created_at: "2026-12-01T10:00:00Z",

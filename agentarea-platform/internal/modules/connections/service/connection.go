@@ -23,6 +23,9 @@ type Item struct {
 	Instance *InstanceView
 	API      *ConnectionView
 	Rights
+	// Account is the upstream account its sign-in signed in as, "" when
+	// none was read or it does not sign in.
+	Account string
 }
 
 // ID is the connection's id.
@@ -159,7 +162,10 @@ func (s *Service) Items(ctx context.Context, c authn.Caller, kind string, limit,
 	for i := range cv {
 		items = append(items, Item{Kind: api.KindOpenAPI, API: &cv[i]})
 	}
-	return items, total, s.withRights(ctx, c, items)
+	if err := s.withRights(ctx, c, items); err != nil {
+		return nil, 0, err
+	}
+	return items, total, s.withAccounts(ctx, c, items)
 }
 
 // Item is the connection id of either kind, when the caller may read it; one
@@ -171,6 +177,9 @@ func (s *Service) Item(ctx context.Context, c authn.Caller, id uuid.UUID) (Item,
 	}
 	items := []Item{it}
 	if err := s.withRights(ctx, c, items); err != nil {
+		return Item{}, err
+	}
+	if err := s.withAccounts(ctx, c, items); err != nil {
 		return Item{}, err
 	}
 	return items[0], nil
@@ -321,6 +330,44 @@ func (s *Service) readableIDs(ctx context.Context, c authn.Caller, ids []string)
 		keep[id] = true
 	}
 	return keep, nil
+}
+
+// authConfigID is the item's auth config, "" without one.
+func (i Item) authConfigID() string {
+	var id *string
+	if i.Instance != nil {
+		id = i.Instance.Instance.AuthConfigID
+	} else if i.API != nil {
+		id = i.API.Connection.AuthConfigID
+	}
+	if id == nil {
+		return ""
+	}
+	return *id
+}
+
+// withAccounts sets each item's Account from its auth config, every config
+// of the workspace read in one query. A platform row's config lives in no
+// workspace, so it shows none.
+func (s *Service) withAccounts(ctx context.Context, c authn.Caller, items []Item) error {
+	if !slices.ContainsFunc(items, func(it Item) bool { return it.authConfigID() != "" }) {
+		return nil
+	}
+	var configs []domain.AuthConfig
+	if err := s.read(ctx, c, func(sess db.Session) (err error) {
+		configs, err = s.d.Auth.List(ctx, sess)
+		return err
+	}); err != nil {
+		return err
+	}
+	accounts := make(map[string]string, len(configs))
+	for _, a := range configs {
+		accounts[a.ID] = AccountOf(a)
+	}
+	for i := range items {
+		items[i].Account = accounts[items[i].authConfigID()]
+	}
+	return nil
 }
 
 // withRights sets each item's Rights: every row asked about itself in one

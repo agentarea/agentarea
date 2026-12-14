@@ -123,6 +123,10 @@ func TestConnectionsRoutes(t *testing.T) {
 		api["name"] != nil || got["can_edit"] != true || got["can_manage"] != true {
 		t.Fatalf("created %s", body)
 	}
+	// Never signed in: the account is there, and null.
+	if account, ok := got["account"]; !ok || account != nil {
+		t.Fatalf("account in %s", body)
+	}
 	id, _ := got["id"].(string)
 
 	g.refuse[authz.CanWrite+":"+id] = true

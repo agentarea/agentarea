@@ -50,7 +50,12 @@ func itemJSON(it service.Item) wirejson.Object {
 			own = append(own, m)
 		}
 	}
+	var account any
+	if it.Account != "" {
+		account = it.Account
+	}
 	out = append(out,
+		wirejson.Member{Key: "account", Value: account},
 		wirejson.Member{Key: "can_edit", Value: it.CanEdit},
 		wirejson.Member{Key: "can_manage", Value: it.CanManage})
 	var mcp, openapi any

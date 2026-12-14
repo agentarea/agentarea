@@ -162,9 +162,13 @@ export function MyMCPsSection({
     [rows, filter, groupBy]
   );
 
-  // Under the name, where a remote connection points; a server the platform
-  // runs itself has nothing worth a line.
+  // Under the name, the account it is signed in as, else where a remote
+  // connection points; a server the platform runs itself has nothing worth a line.
   const rowSubtitle = (item: TableRow): string => {
+    const account = (item._instance ?? item._connection)?.account;
+    if (account) {
+      return t("instanceDetail.authorization.signedInAs", { account });
+    }
     if (item._type === "openapi" && item._connection) {
       return hostOf(item._connection.base_url);
     }

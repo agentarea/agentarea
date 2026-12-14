@@ -13128,6 +13128,12 @@ export type ConnectionResponse = {
      */
     is_owner: boolean;
     /**
+     * Account
+     *
+     * The upstream account the connection last signed in as (an email or login), read from the provider at sign-in; null when none was read or it does not sign in.
+     */
+    account: string | null;
+    /**
      * Can Edit
      *
      * Whether the caller may change the connection; never for one the platform manages.

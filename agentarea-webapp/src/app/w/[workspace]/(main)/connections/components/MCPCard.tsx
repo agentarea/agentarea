@@ -122,10 +122,24 @@ function getMCPIcon(name: string) {
   return Server;
 }
 
-/** A card's usage facts: the agents that attach the connection and the folders it is in. */
-function useUsageFacts(usage: ConnectionUsage | undefined): CardFact[] {
+/**
+ * A card's facts: the account it is signed in as, then its usage (the agents
+ * that attach the connection and the folders it is in).
+ */
+function useCardFacts(
+  usage: ConnectionUsage | undefined,
+  account?: string | null
+): CardFact[] {
   const t = useTranslations("MCPServersPage.table");
+  const tAuth = useTranslations("MCPServersPage.instanceDetail.authorization");
   const facts: CardFact[] = [];
+  if (account) {
+    facts.push({
+      key: "account",
+      value: tAuth("signedInAs", { account }),
+      label: tAuth("signedInAs", { account }),
+    });
+  }
   if (usage && usage.agents > 0) {
     facts.push({
       key: "agents",
@@ -158,7 +172,7 @@ export function MCPInstanceCard({
     last_dispatch: instance.last_dispatch,
     toolCount,
   });
-  const facts = useUsageFacts(usage);
+  const facts = useCardFacts(usage, instance.account);
 
   const providerIcon = getMCPConnectionIconSrc(instance, serverSpec);
   const displayTitle = getMCPConnectionTitle(instance, serverSpec);
@@ -275,7 +289,7 @@ export function OpenAPIConnectionCard({
   usage,
   rights,
 }: OpenAPIConnectionCardProps) {
-  const facts = useUsageFacts(usage);
+  const facts = useCardFacts(usage, connection.account);
   const tState = useTranslations("MCPServersPage.state");
   const toolCount = connection.available_tools.length;
   const connectionState = getOpenApiConnectionState(

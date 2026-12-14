@@ -5754,6 +5754,7 @@ export const zConnectionResponse = z.object({
   last_dispatch: z.record(z.string(), z.unknown()).nullable(),
   personal: z.boolean(),
   is_owner: z.boolean(),
+  account: z.string().nullable(),
   can_edit: z.boolean(),
   can_manage: z.boolean(),
   created_at: z.string(),

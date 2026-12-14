@@ -25,9 +25,14 @@ export interface MCPServer extends MCPServerResponse {
  */
 export interface MCPInstance extends MCPServerInstanceResponse {
   endpoint_url?: string;
+  /** The upstream account its sign-in signed in as (`ConnectionResponse.account`). */
+  account?: string | null;
 }
 
-export type OpenAPIConnection = OpenApiConnectionResponse;
+export interface OpenAPIConnection extends OpenApiConnectionResponse {
+  /** The upstream account its sign-in signed in as (`ConnectionResponse.account`). */
+  account?: string | null;
+}
 
 /**
  * Unified connection item for the combined list

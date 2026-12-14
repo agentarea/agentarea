@@ -181,25 +181,34 @@ export default function MCPInstanceSettings({
           />
         )}
 
-        {canEdit && isUrlType && (
+        {((canEdit && isUrlType) || instance.account) && (
           <SectionCard>
             <SectionCardHead
               icon={<KeyRound />}
               title={t("authorization.title")}
             />
-            <div className="space-y-2 px-[15px] py-3">
-              {authorization.reachableButUnauthorized && (
-                <p className="note">{t("oauth.unauthorizedNote")}</p>
-              )}
-              <OAuthConnectPanel
-                target={{ kind: "instance", instanceId: instance.id }}
-                isUrlType={isUrlType}
-                onStateChange={setOauthState}
-                onConnectStart={() => setOauthError(null)}
-                installNext={installNext}
-                bare
+            {instance.account && (
+              <FactRow
+                title={t("authorization.signedInAs", {
+                  account: instance.account,
+                })}
               />
-            </div>
+            )}
+            {canEdit && isUrlType && (
+              <div className="space-y-2 px-[15px] py-3">
+                {authorization.reachableButUnauthorized && (
+                  <p className="note">{t("oauth.unauthorizedNote")}</p>
+                )}
+                <OAuthConnectPanel
+                  target={{ kind: "instance", instanceId: instance.id }}
+                  isUrlType={isUrlType}
+                  onStateChange={setOauthState}
+                  onConnectStart={() => setOauthError(null)}
+                  installNext={installNext}
+                  bare
+                />
+              </div>
+            )}
           </SectionCard>
         )}
 

@@ -9,6 +9,7 @@ import FormError from "@/components/FormError";
 import NoticeBanner from "@/components/NoticeBanner";
 import {
   EmptyRow,
+  FactRow,
   SectionCard,
   SectionCardHead,
 } from "@/components/Overview/OverviewCard";
@@ -124,6 +125,7 @@ export default function OpenAPIConnectionSettings({
     (Boolean(connection.auth_config_id) || connection.status === "pending");
   // The API says whether the caller may change it; without it the page only shows.
   const canEdit = connection.can_edit ?? false;
+  const offersSignIn = canEdit && signsInWithOAuth && !justConnected;
 
   return (
     <div className="h-full overflow-y-auto bg-muted/20 px-4 py-5 font-inter">
@@ -159,22 +161,31 @@ export default function OpenAPIConnectionSettings({
 
         {/* Just signed in: the banner says it is connected, and no sign-in
             is offered until the page is opened again. */}
-        {canEdit && signsInWithOAuth && !justConnected && (
+        {(offersSignIn || connection.account) && (
           <SectionCard>
             <SectionCardHead
               icon={<KeyRound />}
               title={tDetail("authorization.title")}
             />
-            <div className="space-y-2 px-[15px] py-3">
-              <OAuthConnectPanel
-                target={{
-                  kind: "api_connection",
-                  connectionId: connection.id,
-                }}
-                isUrlType
-                bare
+            {connection.account && (
+              <FactRow
+                title={tDetail("authorization.signedInAs", {
+                  account: connection.account,
+                })}
               />
-            </div>
+            )}
+            {offersSignIn && (
+              <div className="space-y-2 px-[15px] py-3">
+                <OAuthConnectPanel
+                  target={{
+                    kind: "api_connection",
+                    connectionId: connection.id,
+                  }}
+                  isUrlType
+                  bare
+                />
+              </div>
+            )}
           </SectionCard>
         )}
 

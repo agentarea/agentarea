@@ -336,6 +336,8 @@ type ConnectionList struct {
 
 // ConnectionResponse A connection of either kind (ADR-0071): its own fields, the caller's rights on it, and its kind's fields in the object named by its kind; the other kind's object is null.
 type ConnectionResponse struct {
+	// Account The upstream account the connection last signed in as (an email or login), read from the provider at sign-in; null when none was read or it does not sign in.
+	Account      *string `json:"account"`
 	AuthConfigId *string `json:"auth_config_id"`
 
 	// CanEdit Whether the caller may change the connection; never for one the platform manages.

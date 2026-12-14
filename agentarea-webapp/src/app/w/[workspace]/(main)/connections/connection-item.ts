@@ -41,7 +41,8 @@ export function readMcpInstance(item: ConnectionResponse): MCPInstance | null {
     ...item.mcp,
     ...ownFields(item),
   });
-  return parsed.success ? parsed.data : null;
+  // The kind's schema has no account: it is the connection's own field.
+  return parsed.success ? { ...parsed.data, account: item.account } : null;
 }
 
 /**
@@ -70,7 +71,7 @@ export function readOpenApiConnection(
     can_edit: item.can_edit,
     can_manage: item.can_manage,
   });
-  return parsed.success ? parsed.data : null;
+  return parsed.success ? { ...parsed.data, account: item.account } : null;
 }
 
 /**
