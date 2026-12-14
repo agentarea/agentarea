@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import {
-  listMCPServerInstances,
+  listConnections,
   listSkills,
   listStreams,
   listStreamSources,
@@ -28,11 +28,11 @@ export async function loadWorkplaceSuggestions(
   agents: { id: string; name: string }[]
 ): Promise<WorkplaceSuggestion[]> {
   try {
-    const [t, streamsResult, mcpResult, skillsResult, typesResult] =
+    const [t, streamsResult, connectionsResult, skillsResult, typesResult] =
       await Promise.all([
         getTranslations("Workplace.suggestions"),
         listStreams(),
-        listMCPServerInstances(),
+        listConnections(),
         listSkills(),
         listStreamSourceTypes(),
       ]);
@@ -66,7 +66,7 @@ export async function loadWorkplaceSuggestions(
         availableChannels: channels
           .filter((type) => !isConnected(type))
           .map(toChannel),
-        mcpCount: (mcpResult.data ?? []).length,
+        connectionCount: (connectionsResult.data ?? []).length,
         skillCount: (skillsResult.data ?? []).length,
         agents,
       },

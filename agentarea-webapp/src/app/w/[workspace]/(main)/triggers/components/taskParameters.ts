@@ -8,7 +8,8 @@ export type NormalizedTaskParameters = {
   text: string;
   files: string[];
   skills: TaskParameterRef[];
-  mcps: TaskParameterRef[];
+  /** Connections of either kind, read from `connections` or its older names. */
+  connections: TaskParameterRef[];
   rest: Record<string, unknown>;
 };
 
@@ -16,6 +17,7 @@ const STRUCTURED_KEYS = new Set([
   "text",
   "files",
   "skills",
+  "connections",
   "mcps",
   "mcp",
   "mcp_servers",
@@ -73,7 +75,9 @@ export function normalizeTaskParameters(
     text: typeof source.text === "string" ? source.text : "",
     files: normalizeFiles(source.files),
     skills: normalizeRefs(source.skills),
-    mcps: normalizeRefs(source.mcps ?? source.mcp ?? source.mcp_servers),
+    connections: normalizeRefs(
+      source.connections ?? source.mcps ?? source.mcp ?? source.mcp_servers
+    ),
     rest,
   };
 }
@@ -82,7 +86,7 @@ export function composeTaskParameters({
   text,
   files,
   skills,
-  mcps,
+  connections,
   rest,
 }: NormalizedTaskParameters): Record<string, unknown> {
   const next: Record<string, unknown> = { ...rest };
@@ -110,14 +114,14 @@ export function composeTaskParameters({
     delete next.skills;
   }
 
-  if (mcps.length > 0) {
-    next.mcps = mcps.map(({ id, name, description }) => ({
+  if (connections.length > 0) {
+    next.connections = connections.map(({ id, name, description }) => ({
       id,
       ...(name ? { name } : {}),
       ...(description ? { description } : {}),
     }));
   } else {
-    delete next.mcps;
+    delete next.connections;
   }
 
   return next;

@@ -47,7 +47,7 @@ func ExtractedKeyAllowed(params map[string]any, key string) bool {
 		return false
 	}
 	switch key {
-	case "mcps", "mcp", "mcp_servers", "skills", "files":
+	case "connections", "mcps", "mcp", "mcp_servers", "skills", "files":
 		return false
 	}
 	return true

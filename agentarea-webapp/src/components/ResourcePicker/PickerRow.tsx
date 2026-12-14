@@ -42,6 +42,7 @@ export function PickerRow({
   pending = false,
   onToggle,
   end,
+  badge,
 }: {
   /** What goes on the tile: a glyph, or a logo. */
   icon?: ReactNode;
@@ -57,6 +58,8 @@ export function PickerRow({
   onToggle: () => void;
   /** What the row does instead of ticking, e.g. "Configure →". */
   end?: ReactNode;
+  /** A short label after the title, e.g. a connection's kind. */
+  badge?: ReactNode;
 }) {
   return (
     <InteractiveListRow
@@ -96,9 +99,12 @@ export function PickerRow({
       }
     >
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-medium leading-5 text-foreground">
-          {title}
-        </p>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <p className="truncate text-[13px] font-medium leading-5 text-foreground">
+            {title}
+          </p>
+          {badge}
+        </div>
         {subtitle ? (
           <p className="truncate text-xs leading-4 text-muted-foreground">
             {subtitle}

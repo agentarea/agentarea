@@ -27,6 +27,8 @@ type ResourcePickerListProps<T extends { id: string }> = {
   extractIconSrc?: (item: T) => string | null | undefined;
   /** The entity's own avatar, in place of the tile. */
   renderAvatar?: (item: T) => ReactNode;
+  /** A short label after a row's title, e.g. a connection's kind. */
+  extractBadge?: (item: T) => ReactNode;
   loading: boolean;
   failed: boolean;
   onRefresh: () => void;
@@ -62,6 +64,7 @@ export function ResourcePickerList<T extends { id: string }>({
   extractIcon,
   extractIconSrc,
   renderAvatar,
+  extractBadge,
   loading,
   failed,
   onRefresh,
@@ -169,6 +172,7 @@ export function ResourcePickerList<T extends { id: string }>({
                   )
                 }
                 title={extractTitle(item)}
+                badge={extractBadge?.(item)}
                 subtitle={extractSubtitle?.(item)}
               />
               {/* Its own box, indented to the row's text. */}

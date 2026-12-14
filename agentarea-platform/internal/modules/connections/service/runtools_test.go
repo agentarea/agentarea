@@ -101,7 +101,7 @@ func (f *rtFixture) resolve(t *testing.T, agent runsapi.AgentSpec, selected ...s
 		agent.ID = "agent-1"
 	}
 	return f.svc.RunTools(context.Background(), api.RunToolsRequest{WorkspaceID: f.ws, UserID: "u1", AgentID: agent.ID,
-		Agent: agent, MCPInstanceIDs: selected})
+		Agent: agent, ConnectionIDs: selected})
 }
 
 func TestRunToolsMCPNamesPinningAndVisibility(t *testing.T) {
@@ -209,6 +209,39 @@ func TestRunToolsSelectedInstances(t *testing.T) {
 	}
 	if _, err := f.resolve(t, runsapi.AgentSpec{}, uuid.NewString()); !errors.Is(err, api.ErrToolsNotFound) {
 		t.Fatalf("missing connection: %v", err)
+	}
+}
+
+// A run selected only MCP servers, so an API connection picked for it was
+// refused as an unknown MCP server; any connection the starter may use is
+// added now, on the starter's right, and one they may not use refuses the run.
+func TestRunToolsSelectedAPIConnections(t *testing.T) {
+	f := newRTFixture()
+	mine, theirs := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{mine, theirs} {
+		f.conns.rows[id] = domain.Connection{ID: id.String(), Name: "api-" + id.String()[:4], AvailableTools: []domain.Tool{{Name: "list " + id.String()[:4]}}}
+	}
+	mcp := uuid.NewString()
+	f.insts.rows[mcp] = succeeded(mcp, "crm", tool("find", nil))
+	f.graph.allowed["User:u1#"+mine.String()] = true
+	f.graph.allowed["User:u1#"+mcp] = true
+	got, err := f.resolve(t, runsapi.AgentSpec{Name: "bot"}, mine.String(), mcp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	op := "list_" + mine.String()[:4]
+	if b := got.Bindings[op]; b.OpenAPI == nil || b.OpenAPI.ConnectionID != mine.String() {
+		t.Fatalf("selected API connection not bound: %+v", got.Bindings)
+	}
+	if got.Bindings["mcp__crm__find"].MCP == nil {
+		t.Fatalf("selected MCP server not bound beside it: %+v", got.Bindings)
+	}
+	_, err = f.resolve(t, runsapi.AgentSpec{Name: "bot"}, theirs.String())
+	if !errors.Is(err, api.ErrToolsRefused) || !strings.Contains(err.Error(), "someone else's personal connection") {
+		t.Fatalf("someone else's API connection: %v", err)
+	}
+	if _, err := f.resolve(t, runsapi.AgentSpec{}, "not-an-id"); !errors.Is(err, api.ErrToolsNotFound) {
+		t.Fatalf("malformed reference: %v", err)
 	}
 }
 

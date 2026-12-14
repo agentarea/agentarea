@@ -40,7 +40,7 @@ func TestADecisionModelAnswersTheConditionAsAChoice(t *testing.T) {
 
 func TestExtractedParametersNeverOverrideOrGrantResources(t *testing.T) {
 	params := map[string]any{"trigger_id": "t1"}
-	for _, k := range []string{"trigger_id", "mcps", "skills", "files"} {
+	for _, k := range []string{"trigger_id", "connections", "mcps", "skills", "files"} {
 		if domain.ExtractedKeyAllowed(params, k) {
 			t.Errorf("%s may be extracted", k)
 		}

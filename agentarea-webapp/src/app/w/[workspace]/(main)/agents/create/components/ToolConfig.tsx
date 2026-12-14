@@ -16,15 +16,14 @@ import { OpenAPIConnectionMark } from "@/app/w/[workspace]/(main)/connections/co
 import type { OpenAPIConnection } from "@/app/w/[workspace]/(main)/connections/types";
 import AccordionControl from "@/components/AccordionControl";
 import ConfigSheet from "@/components/ConfigSheet";
+import { ConnectionKindBadge } from "@/components/ConnectionKindBadge";
 import FormError from "@/components/FormError";
 import FormLabel from "@/components/FormLabel/FormLabel";
-import ConnectionsScene from "@/components/illustrations/ConnectionsScene";
 import ToolsScene from "@/components/illustrations/ToolsScene";
 import { InfoHint } from "@/components/InfoHint";
 import { MCPInstanceConfigForm } from "@/components/MCPInstanceConfigForm";
 import { PickerPanel } from "@/components/ResourcePicker/PickerPanel";
 import { ResourcePickerList } from "@/components/ResourcePicker/ResourcePicker";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CountSegmentedControl } from "@/components/ui/count-segmented-control";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
@@ -53,11 +52,14 @@ import {
   hasCodeToolModelSettings,
 } from "./CodeToolModelSettings";
 import {
+  ConnectionsToolsTab,
+  type ToolConnection,
+} from "./ConnectionsToolsTab";
+import {
   enabledMcpToolCount,
   McpToolSettings,
   type McpToolState,
 } from "./McpToolSettings";
-import { McpToolsTab } from "./McpToolsTab";
 import { MethodsList } from "./MethodsList";
 import type { Method } from "./MethodsList";
 import { SelectedItemRow, SelectedItems } from "./SelectedItemRow";
@@ -174,9 +176,7 @@ const ToolConfig = ({
     if (hasToolErrors) setAccordionValue("tools");
   }, [hasToolErrors]);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const [toolTab, setToolTab] = useState<"builtin" | "openapi" | "mcp">(
-    "builtin"
-  );
+  const [toolTab, setToolTab] = useState<"builtin" | "connections">("builtin");
   const [toolQuery, setToolQuery] = useState("");
   // Methods unticked on a toolset not added yet; an added one keeps them in
   // its own disabled_methods.
@@ -221,7 +221,6 @@ const ToolConfig = ({
       keys.includes(key) ? keys.filter((open) => open !== key) : [...keys, key]
     );
   const tMcp = useTranslations("MCPServersPage.createInstance");
-  const tPickers = useTranslations("Pickers");
   const tCommon = useTranslations("Common");
 
   // Configure server overlay (like marketplace, but in sheet)
@@ -710,6 +709,28 @@ const ToolConfig = ({
     }
   };
 
+  // One list of the workspace's connections, of both kinds (ADR-0071). The
+  // agent payload still keeps each kind's settings apart, so a pick lands in
+  // the kind's own form field.
+  const connectionItems: ToolConnection[] = [
+    ...activeInstances.map((instance) => ({
+      id: instance.id,
+      kind: "mcp" as const,
+      name: instance.name || instance.id,
+      instance,
+    })),
+    ...openapiConnections.map((connection) => ({
+      id: connection.id,
+      kind: "openapi" as const,
+      name: connection.name,
+      connection,
+    })),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+  const selectedConnectionIds = [
+    ...toolFields.map((item) => item.mcp_server_id),
+    ...(openapiFields ?? []).map((field) => field.openapi_connection_id),
+  ];
+
   const note = useMemo(() => <p>{t("create.agentToolsLead")}</p>, [t]);
 
   const title = useMemo(
@@ -764,23 +785,14 @@ const ToolConfig = ({
                       count: visibleBuiltinToolFields.length || undefined,
                     },
                     {
-                      value: "openapi",
-                      label: "OpenAPI",
-                      count: openapiFields?.length || undefined,
-                    },
-                    {
-                      value: "mcp",
-                      label: "MCP",
-                      count: toolFields.length || undefined,
+                      value: "connections",
+                      label: t("create.toolsTabConnections"),
+                      count: selectedConnectionIds.length || undefined,
                     },
                   ]}
                 />
               }
-              manageText={
-                toolTab === "mcp"
-                  ? tPickers("manageMcpsLink")
-                  : t("create.manageConnections")
-              }
+              manageText={t("create.manageConnections")}
               manageHref={toolTab === "builtin" ? undefined : "/connections"}
             >
               {toolTab === "builtin" && (
@@ -814,61 +826,36 @@ const ToolConfig = ({
                   renderExpanded={renderBuiltinMethods}
                 />
               )}
-              {toolTab === "openapi" && (
-                <ResourcePickerList
+              {toolTab === "connections" && (
+                <ConnectionsToolsTab
                   query={toolQuery}
-                  heading={t("create.openAPIConnections")}
-                  items={openapiConnections}
-                  selectedIds={(openapiFields || []).map(
-                    (field) => field.openapi_connection_id
-                  )}
-                  onAdd={(connection) => handleAddOpenapiConnection(connection)}
-                  onRemove={(connection) =>
-                    handleRemoveOpenapiConnection(connection.id)
-                  }
-                  extractTitle={(connection) => connection.name}
-                  extractSubtitle={(connection) =>
-                    [
-                      connection.base_url,
-                      t("create.openapiOperations", {
-                        count: connection.available_tools?.length ?? 0,
-                      }),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  }
-                  renderAvatar={(connection) => (
-                    <OpenAPIConnectionMark
-                      connection={connection}
-                      className="h-8 w-8 rounded-[9px] text-[10px]"
-                    />
-                  )}
-                  loading={loadingOpenapiConnections}
-                  failed={Boolean(openapiLoadError)}
-                  onRefresh={loadOpenapiConnections}
-                  emptyVisual={<ConnectionsScene />}
-                  emptyTitle={t("create.noOpenapiConnections")}
-                  emptyHint={t("create.noOpenapiConnectionsHint")}
-                  createText={t("create.connectOpenapi")}
-                  createHref="/connections"
-                  renderExpanded={(connection) =>
-                    renderOpenapiOperations(connection.id)
-                  }
-                />
-              )}
-              {toolTab === "mcp" && (
-                <McpToolsTab
-                  query={toolQuery}
-                  instances={activeInstances}
+                  connections={connectionItems}
                   servers={mcpServers}
-                  selectedIds={toolFields.map((item) => item.mcp_server_id)}
-                  onAdd={(instance) => handleAddTools([instance])}
-                  onRemove={(instance) => handleRemoveTool(instance.id)}
+                  selectedIds={selectedConnectionIds}
+                  onAdd={(item) =>
+                    item.kind === "mcp"
+                      ? handleAddTools([item.instance])
+                      : handleAddOpenapiConnection(item.connection)
+                  }
+                  onRemove={(item) =>
+                    item.kind === "mcp"
+                      ? handleRemoveTool(item.id)
+                      : handleRemoveOpenapiConnection(item.id)
+                  }
                   onConfigure={handleAddConfigurationTools}
-                  instanceIconSrc={instanceIconSrc}
-                  instanceSubtitle={(instance) => {
+                  extractSubtitle={(item) => {
+                    if (item.kind === "openapi") {
+                      return [
+                        item.connection.base_url,
+                        t("create.openapiOperations", {
+                          count: item.connection.available_tools?.length ?? 0,
+                        }),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ");
+                    }
                     const res = resolveMcpRef(
-                      instance.id,
+                      item.id,
                       activeInstances,
                       mcpServers
                     );
@@ -876,7 +863,28 @@ const ToolConfig = ({
                       ? (res.server?.name ?? null)
                       : null;
                   }}
+                  extractIconSrc={(item) =>
+                    item.kind === "mcp"
+                      ? instanceIconSrc(item.instance)
+                      : undefined
+                  }
+                  renderAvatar={(item) =>
+                    item.kind === "openapi" ? (
+                      <OpenAPIConnectionMark
+                        connection={item.connection}
+                        className="h-8 w-8 rounded-[9px] text-[10px]"
+                      />
+                    ) : undefined
+                  }
+                  renderExpanded={(item) =>
+                    item.kind === "openapi"
+                      ? renderOpenapiOperations(item.id)
+                      : null
+                  }
                   serverIconSrc={serverIconSrc}
+                  loading={loadingOpenapiConnections}
+                  failed={Boolean(openapiLoadError)}
+                  onRefresh={loadOpenapiConnections}
                 />
               )}
             </PickerPanel>
@@ -1004,9 +1012,7 @@ const ToolConfig = ({
                   }
                   title={trigger.name}
                   badge={
-                    <Badge variant="outline" className="shrink-0 self-center">
-                      MCP
-                    </Badge>
+                    <ConnectionKindBadge kind="mcp" className="self-center" />
                   }
                   subtitle={trigger.description}
                   end={
@@ -1081,9 +1087,10 @@ const ToolConfig = ({
                   }
                   title={displayName}
                   badge={
-                    <Badge variant="outline" className="shrink-0 self-center">
-                      OpenAPI
-                    </Badge>
+                    <ConnectionKindBadge
+                      kind="openapi"
+                      className="self-center"
+                    />
                   }
                   subtitle={connection?.base_url}
                   end={

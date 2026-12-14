@@ -6,6 +6,7 @@ import { ArrowUpRight, ChevronRight, FileText, Network, X } from "lucide-react";
 import type {
   AgentResponse,
   McpServerInstanceResponse,
+  OpenApiConnectionResponse,
 } from "@/api/client/types.gen";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { fileBasename } from "@/components/Chat/utils/fileIcon";
@@ -35,8 +36,9 @@ type TriggerExecutionContextProps = {
   selectedAgentId: string;
   agents: AgentResponse[];
   availableMcps: McpServerInstanceResponse[];
+  availableOpenApi: OpenApiConnectionResponse[];
   availableSkills: TaskParameterRef[];
-  selectedMcps: TaskParameterRef[];
+  selectedConnections: TaskParameterRef[];
   selectedSkills: TaskParameterRef[];
   selectedFiles: string[];
   resourcesLoading: boolean;
@@ -44,7 +46,7 @@ type TriggerExecutionContextProps = {
   refreshKey: number;
   orchestratorControl: ReactNode;
   fileControl: ReactNode;
-  onRemoveMcp: (id: string) => void;
+  onRemoveConnection: (id: string) => void;
   onRemoveSkill: (id: string) => void;
   onRemoveFile: (path: string) => void;
   onClearFiles: () => void;
@@ -144,8 +146,9 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
   const resources = buildExecutionResources({ ...props, agent });
   const pending = agentPending || props.resourcesLoading;
   const resourceErrorLabels = props.resourceErrors.flatMap((key) => {
-    if (key === "mcps" || key === "skills" || key === "files")
-      return [t(`execution.${key}`)];
+    if (key === "mcps" || key === "connections")
+      return [t("execution.connections")];
+    if (key === "skills" || key === "files") return [t(`execution.${key}`)];
     return [];
   });
   const origin = (resource: ExecutionResource) =>
@@ -175,7 +178,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
   // can, but ones saved back then still do, and an edit must not quietly drop
   // them — so they stay listed, removable, and labelled as the leftovers they
   // are rather than looking like something this form still offers.
-  const carriedOver = [...resources.mcps, ...resources.skills].some(
+  const carriedOver = [...resources.connections, ...resources.skills].some(
     (resource) => resource.taskRefIds.length > 0
   );
 
@@ -279,22 +282,27 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
           )}
 
           <InfoPanelSection
-            title={t("execution.mcps")}
+            title={t("execution.connections")}
             contentClassName="space-y-0.5 text-xs"
           >
             {!pending &&
               !current?.error &&
               !props.resourceErrors.includes("mcps") &&
-              resources.mcps.length === 0 &&
-              empty("execution.noMcps")}
-            {resources.mcps.map((resource) => (
+              !props.resourceErrors.includes("connections") &&
+              resources.connections.length === 0 &&
+              empty("execution.noConnections")}
+            {resources.connections.map((resource) => (
               <InfoPanelRow
                 key={resource.id}
-                avatar={tile("mcp", resource.id)}
+                avatar={tile(
+                  resource.kind === "openapi" ? "tool" : "mcp",
+                  resource.id
+                )}
                 name={resource.name}
                 sub={subLine(
                   [
                     origin(resource),
+                    resource.kind === "openapi" && "OpenAPI",
                     resource.settings?.requires_user_confirmation &&
                       t("execution.approval"),
                     // Locked down to nothing: no list to unfold, but worth
@@ -313,7 +321,9 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
                     : undefined
                 }
                 newTab
-                trailing={removeButton(remove(resource, props.onRemoveMcp))}
+                trailing={removeButton(
+                  remove(resource, props.onRemoveConnection)
+                )}
               >
                 {agent &&
                   !pending &&
@@ -454,16 +464,8 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
                   avatar={tile("tool", tool.id)}
                   name={tool.name}
                   sub={subLine([
-                    tool.type === "openapi"
-                      ? "OpenAPI"
-                      : t("execution.builtin"),
+                    t("execution.builtin"),
                     tool.approval && t("execution.approval"),
-                    tool.type === "openapi" &&
-                      (tool.allowedTools === null
-                        ? t("execution.allTools")
-                        : tool.allowedTools.length === 0
-                          ? t("execution.noTools")
-                          : tool.allowedTools.join(", ")),
                     tool.disabledMethods.length > 0 &&
                       `${t("execution.disabledMethods")}: ${tool.disabledMethods.join(", ")}`,
                   ])}

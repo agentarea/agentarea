@@ -2,6 +2,9 @@ package api
 
 // The task parameters a run reads for itself. A key read anywhere is named here, so TaskAsk can leave exactly these out of what the model is told.
 const (
+	// ParamConnections selects connections of either kind for one run (ADR-0071);
+	// ParamMCPs, ParamMCP and ParamMCPServers are its older names, still read.
+	ParamConnections       = "connections"
 	ParamMCPs              = "mcps"
 	ParamMCP               = "mcp"
 	ParamMCPServers        = "mcp_servers"
@@ -33,8 +36,14 @@ func ReservedTaskParameters() []string {
 // RunReadParameters are the other task parameters a run reads.
 func RunReadParameters() []string {
 	return []string{
-		ParamMCPs, ParamMCP, ParamMCPServers, ParamSkills, ParamFiles, ParamAttachments, ParamModelOverride,
+		ParamConnections, ParamMCPs, ParamMCP, ParamMCPServers, ParamSkills, ParamFiles, ParamAttachments, ParamModelOverride,
 		ParamReasoningEffort, ParamReasoningMaxToken, ParamSuccessCriteria, ParamInteraction, ParamMaxIterations,
 		ParamTriggerID, ParamTriggerType, ParamSource,
 	}
+}
+
+// ConnectionParams are the keys a run's selected connections are read from, in
+// order: the first one present is the selection.
+func ConnectionParams() []string {
+	return []string{ParamConnections, ParamMCPs, ParamMCP, ParamMCPServers}
 }

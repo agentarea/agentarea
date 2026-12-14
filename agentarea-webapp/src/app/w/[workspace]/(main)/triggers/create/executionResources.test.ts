@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   AgentResponse,
   McpServerInstanceResponse,
+  OpenApiConnectionResponse,
 } from "@/api/client/types.gen";
 import { buildExecutionResources } from "./executionResources";
 
@@ -25,6 +26,13 @@ const mcp: McpServerInstanceResponse = {
   tools: [{ name: "list_issues" }, { name: "delete_repository" }],
 };
 
+const crm = {
+  id: "55555555-5555-4555-8555-555555555555",
+  name: "CRM",
+  base_url: "https://crm.example",
+  available_tools: [{ name: "list_contacts" }, { name: "delete_contact" }],
+} as OpenApiConnectionResponse;
+
 const base = {
   agent,
   agents: [agent],
@@ -32,7 +40,7 @@ const base = {
   availableSkills: [
     { id: "44444444-4444-4444-8444-444444444444", name: "Triage" },
   ],
-  selectedMcps: [],
+  selectedConnections: [],
   selectedSkills: [],
 };
 
@@ -40,10 +48,13 @@ describe("automation execution resources", () => {
   it("marks name-only task selections unavailable even if a workspace name matches", () => {
     const result = buildExecutionResources({
       ...base,
-      selectedMcps: [{ id: mcp.name }],
+      selectedConnections: [{ id: mcp.name }],
       selectedSkills: [{ id: "Triage" }],
     });
-    expect(result.mcps[0]).toMatchObject({ unavailable: true, tools: [] });
+    expect(result.connections[0]).toMatchObject({
+      unavailable: true,
+      tools: [],
+    });
     expect(result.skills[0]).toMatchObject({ unavailable: true });
   });
 
@@ -56,11 +67,11 @@ describe("automation execution resources", () => {
     const result = buildExecutionResources({
       ...base,
       agent: { ...agent, tools: [{ type: "mcp", name: mcp.name, settings }] },
-      selectedMcps: [{ id: mcp.id }, { id: mcp.id }],
+      selectedConnections: [{ id: mcp.id }, { id: mcp.id }],
     });
 
-    expect(result.mcps).toHaveLength(1);
-    expect(result.mcps[0]).toMatchObject({
+    expect(result.connections).toHaveLength(1);
+    expect(result.connections[0]).toMatchObject({
       id: mcp.id,
       name: mcp.name,
       inherited: true,
@@ -91,7 +102,7 @@ describe("automation execution resources", () => {
         ],
       },
     });
-    expect(result.mcps[0].tools).toEqual([
+    expect(result.connections[0].tools).toEqual([
       { name: "list_issues", approval: true, unavailable: false },
       { name: "removed_tool", approval: true, unavailable: true },
     ]);
@@ -108,21 +119,28 @@ describe("automation execution resources", () => {
         ],
       },
     });
-    expect(result.mcps[0]).toMatchObject({ restricted: true, tools: [] });
-    expect(result.capabilities[0]).toMatchObject({ allowedTools: [] });
+    expect(result.connections[0]).toMatchObject({
+      restricted: true,
+      tools: [],
+    });
+    expect(result.connections[1]).toMatchObject({
+      kind: "openapi",
+      restricted: true,
+      tools: [],
+    });
   });
 
   it("shows an unrestricted task addition with concrete tools and removable task origin", () => {
     const result = buildExecutionResources({
       ...base,
-      selectedMcps: [{ id: mcp.id }],
+      selectedConnections: [{ id: mcp.id }],
     });
-    expect(result.mcps[0]).toMatchObject({
+    expect(result.connections[0]).toMatchObject({
       inherited: false,
       restricted: false,
       taskRefIds: [mcp.id],
     });
-    expect(result.mcps[0].tools.map((tool) => tool.name)).toEqual([
+    expect(result.connections[0].tools.map((tool) => tool.name)).toEqual([
       "list_issues",
       "delete_repository",
     ]);
@@ -131,9 +149,9 @@ describe("automation execution resources", () => {
   it("does not treat an unresolved MCP name as an available connection", () => {
     const result = buildExecutionResources({
       ...base,
-      selectedMcps: [{ id: "deleted-id", name: "Deleted MCP" }],
+      selectedConnections: [{ id: "deleted-id", name: "Deleted MCP" }],
     });
-    expect(result.mcps[0]).toMatchObject({
+    expect(result.connections[0]).toMatchObject({
       id: "deleted-id",
       name: "Deleted MCP",
       unavailable: true,
@@ -217,6 +235,7 @@ describe("automation execution resources", () => {
   it("retains built-in method exclusions and OpenAPI operation restrictions", () => {
     const result = buildExecutionResources({
       ...base,
+      availableOpenApi: [crm],
       agent: {
         ...agent,
         tools: [
@@ -227,8 +246,9 @@ describe("automation execution resources", () => {
           },
           {
             type: "openapi",
-            name: "CRM",
+            name: crm.id,
             settings: {
+              openapi_connection_id: crm.id,
               allowed_tools: ["list_contacts"],
               requires_user_confirmation: true,
             },
@@ -237,13 +257,40 @@ describe("automation execution resources", () => {
       },
     });
     expect(result.capabilities).toMatchObject([
-      { name: "file_tools", type: "code", disabledMethods: ["delete_file"] },
+      { name: "file_tools", disabledMethods: ["delete_file"] },
+    ]);
+    // An API connection is a connection, listed beside the MCP servers.
+    expect(result.connections).toMatchObject([
       {
+        id: crm.id,
+        kind: "openapi",
         name: "CRM",
-        type: "openapi",
-        allowedTools: ["list_contacts"],
-        approval: true,
+        inherited: true,
+        unavailable: false,
+        restricted: true,
+        tools: [{ name: "list_contacts", approval: true, unavailable: false }],
       },
+    ]);
+  });
+
+  it("resolves a task's API connection read from connections", () => {
+    const result = buildExecutionResources({
+      ...base,
+      availableOpenApi: [crm],
+      selectedConnections: [{ id: crm.id.toUpperCase() }],
+    });
+    expect(result.connections).toMatchObject([
+      {
+        id: crm.id,
+        kind: "openapi",
+        inherited: false,
+        unavailable: false,
+        restricted: false,
+      },
+    ]);
+    expect(result.connections[0].tools.map((tool) => tool.name)).toEqual([
+      "list_contacts",
+      "delete_contact",
     ]);
   });
 

@@ -23,6 +23,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - Skill membership model for fine-grained agent capability sharing
 - OAuth link flow for connecting external MCP providers to workspaces
 - A task webhook can subscribe to chosen event types with `webhook.events` (delegations, approvals, input requests, budget). Without it the webhook is sent the three terminal events, as before.
+- A task can be given connections of either kind for one run with `parameters.connections`, a list of connection ids. An API connection selected this way is called on the starter's right, as an MCP server already was. The older names `mcps`, `mcp` and `mcp_servers` are still read; when more than one is sent, `connections` is used. The web app sends `connections`, and its task, agent and trigger pickers list connections of both kinds.
 
 ### Changed
 - MCP manager proxy layer refactored for direct container routing (removed intermediate registry)

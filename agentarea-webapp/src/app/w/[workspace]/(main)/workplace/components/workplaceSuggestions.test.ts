@@ -29,7 +29,7 @@ const slack = {
 const bare = {
   connectedChannels: [],
   availableChannels: [telegram, slack],
-  mcpCount: 0,
+  connectionCount: 0,
   skillCount: 0,
   agents: [],
 };
@@ -85,7 +85,7 @@ describe("what an empty workplace offers", () => {
     const suggestions = build({
       connectedChannels: [telegram],
       availableChannels: [slack],
-      mcpCount: 2,
+      connectionCount: 2,
       skillCount: 1,
       agents: [{ id: "a1", name: "Triage" }],
     });
@@ -96,7 +96,7 @@ describe("what an empty workplace offers", () => {
     const suggestions = build({
       ...bare,
       connectedChannels: [telegram, slack],
-      mcpCount: 1,
+      connectionCount: 1,
       skillCount: 1,
     });
     const catchUp = suggestions.find((s) => s.label === "Catch up on Telegram");
@@ -108,7 +108,7 @@ describe("what an empty workplace offers", () => {
     const suggestions = build({
       ...bare,
       connectedChannels: [telegram],
-      mcpCount: 1,
+      connectionCount: 1,
       skillCount: 1,
       agents: [
         { id: "a1", name: "Inbox triage" },
@@ -127,7 +127,7 @@ describe("what an empty workplace offers", () => {
   it("leads with setup even once some of the workspace is filled in", () => {
     const suggestions = build({
       ...bare,
-      mcpCount: 1,
+      connectionCount: 1,
       skillCount: 1,
     });
     expect(suggestions[0]?.href).toBe("/events");

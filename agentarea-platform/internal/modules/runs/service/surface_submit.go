@@ -35,11 +35,13 @@ func continuedSession(params map[string]any) (key, triggerID string) {
 // run is frozen with; ok false when one is malformed.
 func selectionKey(params map[string]any) (string, bool) {
 	var groups []string
-	for _, kind := range []string{"mcps", "skills", "files"} {
+	for _, kind := range []string{api.ParamConnections, api.ParamSkills, api.ParamFiles} {
 		value := params[kind]
-		if kind == "mcps" && value == nil {
-			if value = params["mcp"]; value == nil {
-				value = params["mcp_servers"]
+		if kind == api.ParamConnections {
+			for _, k := range api.ConnectionParams() {
+				if value = params[k]; value != nil {
+					break
+				}
 			}
 		}
 		if value == nil {

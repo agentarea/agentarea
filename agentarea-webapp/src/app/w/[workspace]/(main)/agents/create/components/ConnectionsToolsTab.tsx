@@ -1,20 +1,29 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowRight } from "lucide-react";
 import type { McpServerResponse } from "@/api/client/types.gen";
-import EmptyState from "@/components/EmptyState";
+import type { OpenAPIConnection } from "@/app/w/[workspace]/(main)/connections/types";
+import { ConnectionKindBadge } from "@/components/ConnectionKindBadge";
 import ConnectionsScene from "@/components/illustrations/ConnectionsScene";
-import {
-  PICKER_BARE_EMPTY_STATE,
-  PickerRow,
-} from "@/components/ResourcePicker/PickerRow";
+import { PickerRow } from "@/components/ResourcePicker/PickerRow";
 import { ResourcePickerList } from "@/components/ResourcePicker/ResourcePicker";
 import { MenuSectionLabel } from "@/components/ui/menu-row";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import type { McpInstance } from "@/lib/mcp/resolveMcpRef";
 
 const McpIcon = ENTITY_ICONS.mcp;
+
+/** A connection the agent can be given, of either kind (ADR-0071). */
+export type ToolConnection =
+  | { id: string; kind: "mcp"; name: string; instance: McpInstance }
+  | {
+      id: string;
+      kind: "openapi";
+      name: string;
+      connection: OpenAPIConnection;
+    };
 
 /** A server's logo on the row tile, or the MCP glyph when it has none. */
 function mcpTile(src: string | null | undefined) {
@@ -30,32 +39,43 @@ function mcpTile(src: string | null | undefined) {
 }
 
 /**
- * The MCP tab of the agent's tools sheet: the workspace's connected servers to
- * tick, then the catalog, where a server is configured before it can be
- * attached — so its row opens the setup instead of ticking.
+ * The connections tab of the agent's tools sheet: the workspace's connections
+ * of both kinds in one list to tick, then the MCP catalog, where a server is
+ * configured before it can be attached — so its row opens the setup instead
+ * of ticking.
  */
-export function McpToolsTab({
+export function ConnectionsToolsTab({
   query,
-  instances,
+  connections,
   servers,
   selectedIds,
   onAdd,
   onRemove,
   onConfigure,
-  instanceIconSrc,
-  instanceSubtitle,
+  extractSubtitle,
+  extractIconSrc,
+  renderAvatar,
+  renderExpanded,
   serverIconSrc,
+  loading,
+  failed,
+  onRefresh,
 }: {
   query: string;
-  instances: McpInstance[];
+  connections: ToolConnection[];
   servers: McpServerResponse[];
   selectedIds: string[];
-  onAdd: (instance: McpInstance) => void;
-  onRemove: (instance: McpInstance) => void;
+  onAdd: (connection: ToolConnection) => void;
+  onRemove: (connection: ToolConnection) => void;
   onConfigure: (server: McpServerResponse) => void;
-  instanceIconSrc: (instance: McpInstance) => string | undefined;
-  instanceSubtitle: (instance: McpInstance) => string | null;
+  extractSubtitle: (connection: ToolConnection) => ReactNode;
+  extractIconSrc: (connection: ToolConnection) => string | undefined;
+  renderAvatar: (connection: ToolConnection) => ReactNode;
+  renderExpanded: (connection: ToolConnection) => ReactNode;
   serverIconSrc: (server: McpServerResponse) => string | undefined;
+  loading: boolean;
+  failed: boolean;
+  onRefresh: () => void;
 }) {
   const t = useTranslations("AgentsPage.create");
   const needle = query.trim().toLowerCase();
@@ -67,45 +87,36 @@ export function McpToolsTab({
       )
     : servers;
 
-  if (!instances.length && !servers.length) {
-    return (
-      <div className="flex h-full flex-col justify-center">
-        <EmptyState
-          className={PICKER_BARE_EMPTY_STATE}
-          // A panel inside the agent form: a small picture.
-          visual={<ConnectionsScene />}
-          visualSize="sm"
-          title={t("noMcpServers")}
-          description={t("noAvailableMcpServersDescription")}
-        />
-      </div>
-    );
-  }
-
   return (
     <>
-      {instances.length > 0 && (
-        <ResourcePickerList
-          query={query}
-          heading={t("activeMcpServers")}
-          items={instances}
-          selectedIds={selectedIds}
-          onAdd={onAdd}
-          onRemove={onRemove}
-          extractTitle={(instance) => instance.name || instance.id}
-          extractSubtitle={instanceSubtitle}
-          extractIcon={() => <McpIcon strokeWidth={1.85} />}
-          extractIconSrc={instanceIconSrc}
-          loading={false}
-          failed={false}
-          onRefresh={() => undefined}
-          emptyVisual={<ConnectionsScene />}
-          emptyTitle={t("noMcpServers")}
-          inline
-        />
-      )}
+      <ResourcePickerList
+        query={query}
+        heading={t("connectionsHeading")}
+        items={connections}
+        selectedIds={selectedIds}
+        onAdd={onAdd}
+        onRemove={onRemove}
+        extractTitle={(connection) => connection.name || connection.id}
+        extractSubtitle={extractSubtitle}
+        extractIcon={() => <McpIcon strokeWidth={1.85} />}
+        extractIconSrc={extractIconSrc}
+        renderAvatar={renderAvatar}
+        extractBadge={(connection) => (
+          <ConnectionKindBadge kind={connection.kind} />
+        )}
+        loading={loading}
+        failed={failed}
+        onRefresh={onRefresh}
+        emptyVisual={<ConnectionsScene />}
+        emptyTitle={t("noConnections")}
+        emptyHint={t("noConnectionsHint")}
+        createText={t("addConnection")}
+        createHref="/connections"
+        inline={catalog.length > 0}
+        renderExpanded={renderExpanded}
+      />
       {catalog.length > 0 && (
-        <div className={instances.length ? "mt-3" : undefined}>
+        <div className="mt-3">
           <div className="px-3">
             <MenuSectionLabel>
               {t("availableMcpServers")} ({catalog.length})

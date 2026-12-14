@@ -113,7 +113,7 @@ export async function TriggerOverview({ triggerId }: { triggerId: string }) {
     agent: agent ? { id: agent.slug || agent.id, name: agent.name } : null,
     taskText: taskParameters.text,
     skills: taskParameters.skills,
-    mcps: taskParameters.mcps,
+    connections: taskParameters.connections,
     files: taskParameters.files,
     cron: isCron
       ? {
