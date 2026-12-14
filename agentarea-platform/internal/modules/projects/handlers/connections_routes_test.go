@@ -40,7 +40,7 @@ func (k kindedConnections) Connections(_ context.Context, _ scope.Workspace, ids
 	return out, nil
 }
 
-// MCPInstanceExists answers the /mcp-instances routes: an MCP server only.
+// MCPInstanceExists is true for an MCP server only.
 func (k kindedConnections) MCPInstanceExists(_ context.Context, _ scope.Workspace, id string) (bool, error) {
 	return k.kinds[id] == "mcp", nil
 }
@@ -77,7 +77,6 @@ func (l *linkStore) Unlink(_ context.Context, _ db.Session, _ domain.LinkKind, _
 // ADR-0071: /connections links a connection of either kind into a folder and
 // answers 404 for one the workspace does not see or the caller may not use
 // (someone else's personal connection); the platform's need no grant.
-// /mcp-instances still refuses an API connection.
 func TestFolderConnectionsTakeEitherKind(t *testing.T) {
 	ws, err := scope.NewWorkspace(uuid.NewString(), "acme")
 	if err != nil {
@@ -108,9 +107,6 @@ func TestFolderConnectionsTakeEitherKind(t *testing.T) {
 
 	p := "/projects/" + folder.String()
 	body := func(id uuid.UUID) string { return `{"id":"` + id.String() + `"}` }
-	if status, out := call(t, s, http.MethodPost, p+"/mcp-instances", body(api)); status != http.StatusNotFound {
-		t.Fatalf("an API connection through /mcp-instances: %d %s", status, out)
-	}
 	if status, out := call(t, s, http.MethodPost, p+"/connections", body(theirs)); status != http.StatusNotFound || !strings.Contains(out, "Connection not found") {
 		t.Errorf("someone else's personal connection: %d %s", status, out)
 	}

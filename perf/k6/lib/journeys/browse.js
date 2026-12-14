@@ -4,10 +4,10 @@
 //
 //   dashboard        1 call                              GET .../dashboard
 //   agents           6-way parallel (AgentsContent.tsx)   agents/, model-instances/,
-//                                                          mcp-server-instances/, mcp-servers/,
-//                                                          openapi-connections/, tasks/
+//                                                          connections/?kind=mcp, mcp-servers/,
+//                                                          connections/?kind=openapi, tasks/
 //   connections      mcp-servers/ awaited, THEN 3-way     (MCPServersContent.tsx)
-//                    parallel: mcp-server-instances/, openapi-connections/, agents/
+//                    parallel: connections/?kind=mcp, connections/?kind=openapi, agents/
 //   explore_*        1 call each, one browseCatalog per   (explore/page.tsx) — 5 variants:
 //                    view (no batching in the real page)  default/sort/type/search/deep-page
 //   skills           1 call                               GET .../skills
@@ -77,7 +77,7 @@ export const pages = [
             tags: tag("browse", "model_instances", "agents"),
           },
           {
-            path: ws("/mcp-server-instances/"),
+            path: `${ws("/connections/")}?kind=mcp&limit=1000&offset=0`,
             name: "mcp_instances",
             tags: tag("browse", "mcp_instances", "agents"),
           },
@@ -87,7 +87,7 @@ export const pages = [
             tags: tag("browse", "mcp_servers", "agents"),
           },
           {
-            path: ws("/openapi-connections/"),
+            path: `${ws("/connections/")}?kind=openapi&limit=1000&offset=0`,
             name: "openapi_connections",
             tags: tag("browse", "openapi_connections", "agents"),
           },
@@ -108,12 +108,12 @@ export const pages = [
         );
         batchGet([
           {
-            path: ws("/mcp-server-instances/"),
+            path: `${ws("/connections/")}?kind=mcp&limit=1000&offset=0`,
             name: "mcp_instances",
             tags: tag("browse", "mcp_instances", "connections"),
           },
           {
-            path: ws("/openapi-connections/"),
+            path: `${ws("/connections/")}?kind=openapi&limit=1000&offset=0`,
             name: "openapi_connections",
             tags: tag("browse", "openapi_connections", "connections"),
           },

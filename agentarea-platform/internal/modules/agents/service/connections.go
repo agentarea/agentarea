@@ -50,7 +50,7 @@ func naming(all []domain.Agent, id string) []string {
 	return out
 }
 
-// MCPConsumers is the agent scan of GET /mcp-server-instances/{id}/consumers.
+// MCPConsumers is the agent scan of GET /connections/{id}/consumers for an MCP server.
 func (t AgentTools) MCPConsumers(ctx context.Context, ws scope.Workspace, id, name string) ([]api.AgentConnectionUse, error) {
 	all, err := t.agents(ctx, ws)
 	if err != nil {

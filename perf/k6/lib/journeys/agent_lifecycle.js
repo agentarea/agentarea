@@ -19,9 +19,9 @@ import { tag } from "./tags.js";
 const ws = (suffix) => `${BASE_URL}/v1/workspaces/${encodeURIComponent(WORKSPACE)}${suffix}`;
 
 function findOurMcpInstanceName() {
-  const res = get(ws("/mcp-server-instances/"), "list_for_attach", tag("agent_lifecycle", "list_for_attach"));
+  const res = get(`${ws("/connections/")}?kind=mcp`, "list_for_attach", tag("agent_lifecycle", "list_for_attach"));
   if (res.status !== 200) return null;
-  const instances = res.json() || [];
+  const instances = (res.json() || {}).items || [];
   const ours = instances.find((i) => isOurs(i.name));
   return ours ? ours.name : null;
 }

@@ -27,8 +27,8 @@ export const NAMES = {
   HEALTH: "GET /health",
   WORKSPACES: "GET /v1/workspaces",
   MCP_SERVERS: "GET /v1/workspaces/WS/mcp-servers/",
-  MCP_SERVER_INSTANCES: "GET /v1/workspaces/WS/mcp-server-instances/",
-  OPENAPI_CONNECTIONS: "GET /v1/workspaces/WS/openapi-connections/",
+  MCP_SERVER_INSTANCES: "GET /v1/workspaces/WS/connections/ kind=mcp",
+  OPENAPI_CONNECTIONS: "GET /v1/workspaces/WS/connections/ kind=openapi",
   AGENTS: "GET /v1/workspaces/WS/agents/",
   CATALOG_SKILLS: "GET /v1/workspaces/WS/registries/catalog/browse skills",
   CATALOG_SKILLS_SORT_NAME: "GET /v1/workspaces/WS/registries/catalog/browse skills sort_name",
@@ -83,8 +83,8 @@ export const pages = [
       timedPage("connections", () => {
         get(`${ws("/mcp-servers/")}?page_size=100`, NAMES.MCP_SERVERS);
         batchGet([
-          { path: ws("/mcp-server-instances/"), name: NAMES.MCP_SERVER_INSTANCES },
-          { path: ws("/openapi-connections/"), name: NAMES.OPENAPI_CONNECTIONS },
+          { path: `${ws("/connections/")}?kind=mcp&limit=1000&offset=0`, name: NAMES.MCP_SERVER_INSTANCES },
+          { path: `${ws("/connections/")}?kind=openapi&limit=1000&offset=0`, name: NAMES.OPENAPI_CONNECTIONS },
           { path: ws("/agents/"), name: NAMES.AGENTS },
         ]);
       }),
