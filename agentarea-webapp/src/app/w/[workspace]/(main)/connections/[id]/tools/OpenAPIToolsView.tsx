@@ -10,7 +10,7 @@ import SectionLoadError from "@/components/SectionLoadError";
 import ToolbarRefreshButton from "@/components/ToolbarRefreshButton";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
-import { discoverOpenAPIToolsAction } from "@/lib/server-actions";
+import { discoverConnectionToolsAction } from "@/lib/server-actions";
 import { ToolsTable, ToolsToolbar } from "../../components/ToolsTable";
 import type { ToolPoliciesResult } from "../../toolPolicyData";
 import type { OpenAPIConnection } from "../../types";
@@ -49,7 +49,7 @@ export default function OpenAPIToolsView({
     setRefreshing(true);
     setError(null);
     try {
-      const result = await discoverOpenAPIToolsAction(connection.id);
+      const result = await discoverConnectionToolsAction(connection.id);
       if (result.error) {
         setError(apiErrorMessage(result, t("errors.discoverFailed")));
         return;

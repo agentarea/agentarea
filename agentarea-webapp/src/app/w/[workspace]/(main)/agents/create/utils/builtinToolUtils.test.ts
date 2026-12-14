@@ -14,9 +14,6 @@ describe("getBuiltinToolLabel", () => {
 
   it("keeps initialisms the backend spells in caps", () => {
     expect(getBuiltinToolLabel("agentarea/mcp_servers")).toBe("MCP Servers");
-    expect(getBuiltinToolLabel("agentarea/openapi_connections")).toBe(
-      "OpenAPI Connections"
-    );
   });
 
   it("reads pre-namespace names still stored on older agents", () => {

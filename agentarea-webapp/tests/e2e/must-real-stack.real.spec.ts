@@ -301,7 +301,7 @@ test.describe("must functional requirements real stack", () => {
       let serverId: string | undefined;
       let instanceId: string | undefined;
       try {
-        const invalid = await authedRequest(request, user, "post", "/v1/mcp-server-instances/validate", {
+        const invalid = await authedRequest(request, user, "post", "/v1/connections/mcp/validate", {
           data: { type: "url" },
         });
         await expectOk(invalid);
@@ -318,21 +318,24 @@ test.describe("must functional requirements real stack", () => {
         await expectOk(server);
         serverId = (await server.json()).id;
 
-        const instance = await authedRequest(request, user, "post", "/v1/mcp-server-instances/", {
+        const instance = await authedRequest(request, user, "post", "/v1/connections/", {
           data: {
+            kind: "mcp",
             name: uniqueLabel("pw-fr07-instance"),
             description: "Playwright command MCP instance",
-            server_spec_id: serverId,
-            json_spec: { type: "command", command: ["node", "--version"], environment: {} },
+            mcp: {
+              server_spec_id: serverId,
+              json_spec: { type: "command", command: ["node", "--version"], environment: {} },
+            },
           },
           timeout: 20_000,
         });
         expect([201, 202]).toContain(instance.status());
         const instancePayload = await instance.json();
         instanceId = instancePayload.id;
-        expect(instancePayload.verification).toBeDefined();
+        expect(instancePayload.mcp.verification).toBeDefined();
 
-        let verification = instancePayload.verification;
+        let verification = instancePayload.mcp.verification;
         for (let attempt = 0; attempt < 10; attempt += 1) {
           if (verification?.status && verification.status !== "never_attempted") {
             break;
@@ -342,10 +345,10 @@ test.describe("must functional requirements real stack", () => {
             request,
             user,
             "get",
-            `/v1/mcp-server-instances/${instanceId}`
+            `/v1/connections/${instanceId}`
           );
           await expectOk(detail);
-          verification = (await detail.json()).verification;
+          verification = (await detail.json()).mcp.verification;
         }
         expect(["in_progress", "succeeded", "failed"]).toContain(verification?.status);
       } finally {
@@ -354,7 +357,7 @@ test.describe("must functional requirements real stack", () => {
             request,
             user,
             "delete",
-            `/v1/mcp-server-instances/${instanceId}`
+            `/v1/connections/${instanceId}`
           ).catch(() => undefined);
         }
         if (serverId) {
@@ -374,7 +377,7 @@ test.describe("must functional requirements real stack", () => {
       let connectionId: string | undefined;
       let agentId: string | undefined;
       try {
-        const preview = await authedRequest(request, user, "post", "/v1/openapi-connections/preview-spec", {
+        const preview = await authedRequest(request, user, "post", "/v1/connections/openapi/preview-spec", {
           data: { spec_content: openApiSpec },
         });
         await expectOk(preview);
@@ -388,25 +391,28 @@ test.describe("must functional requirements real stack", () => {
           request,
           user,
           "post",
-          "/v1/openapi-connections/preview-spec",
+          "/v1/connections/openapi/preview-spec",
           { data: { spec_content: { openapi: "2.0.0", info: { title: "Bad" }, paths: {} } } }
         );
         expect(invalid.status()).toBe(400);
 
-        const connection = await authedRequest(request, user, "post", "/v1/openapi-connections/", {
+        const connection = await authedRequest(request, user, "post", "/v1/connections/", {
           data: {
+            kind: "openapi",
             name: uniqueLabel("pw-fr08-openapi"),
-            base_url: "https://example.com",
             description: "Playwright OpenAPI connection",
-            spec_content: openApiSpec,
-            custom_headers: [{ name: "Authorization", value: "Bearer secret-value" }],
+            openapi: {
+              base_url: "https://example.com",
+              spec_content: openApiSpec,
+              custom_headers: [{ name: "Authorization", value: "Bearer secret-value" }],
+            },
           },
         });
         expect(connection.status()).toBe(201);
         const connectionPayload = await connection.json();
         connectionId = connectionPayload.id;
         expect(
-          connectionPayload.available_tools.some((tool: { name: string }) => tool.name === "listPets")
+          connectionPayload.openapi.available_tools.some((tool: { name: string }) => tool.name === "listPets")
         ).toBe(true);
         expect(JSON.stringify(connectionPayload)).not.toContain("secret-value");
 
@@ -430,7 +436,7 @@ test.describe("must functional requirements real stack", () => {
             request,
             user,
             "delete",
-            `/v1/openapi-connections/${connectionId}`
+            `/v1/connections/${connectionId}`
           ).catch(() => undefined);
         }
         await deleteKratosUser(user.identityId);

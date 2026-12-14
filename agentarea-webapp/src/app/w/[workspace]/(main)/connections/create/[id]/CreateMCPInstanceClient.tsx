@@ -59,7 +59,7 @@ import { VerifyingModal } from "../../components/VerifyingModal";
 // Types
 // ---------------------------------------------------------------------------
 
-/** Shape of `POST /mcp-server-instances/validate-connection`. */
+/** Shape of `POST /connections/mcp/validate-connection`. */
 interface ValidationResult {
   valid: boolean;
   errors?: string[];

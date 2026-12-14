@@ -1,8 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import {
-  getMCPInstanceToolPolicies,
-  getOpenAPIConnectionToolPolicies,
-} from "@/lib/api";
+import { getConnectionToolPolicies } from "@/lib/api";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { getViewerCapabilities } from "@/lib/workspace-context";
 import type { ToolPolicyState } from "./tool-policy";
@@ -28,10 +25,7 @@ export async function loadToolPolicies(connection: {
     getTranslations("MCPServersPage.instanceDetail.errors"),
   ]);
   try {
-    const result =
-      connection.kind === "mcp"
-        ? await getMCPInstanceToolPolicies(connection.id)
-        : await getOpenAPIConnectionToolPolicies(connection.id);
+    const result = await getConnectionToolPolicies(connection.id);
     if (result.error || !result.data) {
       return {
         policies: null,

@@ -11,7 +11,7 @@ import ToolbarRefreshButton from "@/components/ToolbarRefreshButton";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import type { MCPInstanceConsumer } from "@/lib/api";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
-import { discoverMCPInstanceToolsAction as discoverMCPInstanceTools } from "@/lib/server-actions";
+import { discoverConnectionToolsAction } from "@/lib/server-actions";
 import { ToolsTable, ToolsToolbar } from "../../components/ToolsTable";
 import type { ToolPoliciesResult } from "../../toolPolicyData";
 import type { MCPInstance } from "../../types";
@@ -60,7 +60,7 @@ export default function InstanceToolsView({
     setIsRefreshing(true);
     setDiscovery(null);
     try {
-      const response = await discoverMCPInstanceTools(instance.id);
+      const response = await discoverConnectionToolsAction(instance.id);
       if (response.error) {
         setDiscovery({
           kind: "failed",

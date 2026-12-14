@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { zGetMcpServerInstanceV1McpServerInstancesInstanceIdGetPath } from "@/api/client/zod.gen";
+import { zGetConnectionV1ConnectionsConnectionIdGetPath } from "@/api/client/zod.gen";
 import { getMCPServerInstance } from "@/lib/api";
 import { apiErrorMessage, getApiStatus } from "@/lib/api-errors";
 import { readMcpAppUiResource } from "@/lib/apps/mcp/proxy-client";
@@ -20,12 +20,12 @@ export async function GET(
 ) {
   const { instanceId, toolName } = await params;
   const path =
-    zGetMcpServerInstanceV1McpServerInstancesInstanceIdGetPath.safeParse({
-      instance_id: instanceId,
+    zGetConnectionV1ConnectionsConnectionIdGetPath.safeParse({
+      connection_id: instanceId,
     });
   if (!path.success) return failure("Invalid MCP connection id", 400);
 
-  const instance = await getMCPServerInstance(path.data.instance_id);
+  const instance = await getMCPServerInstance(path.data.connection_id);
   if (!instance.data) {
     const status = getApiStatus(instance) ?? 502;
     return failure(

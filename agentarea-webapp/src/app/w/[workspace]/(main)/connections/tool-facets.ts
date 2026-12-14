@@ -31,7 +31,7 @@ export interface ToolRow {
 
 /**
  * An agent that attaches this connection, as returned by
- * `GET /v1/mcp-server-instances/{id}/consumers`.
+ * `GET /v1/connections/{id}/consumers`.
  */
 export interface ToolsTableConsumer {
   agent_id: string;

@@ -3,7 +3,7 @@ import type { AgentResponse } from "@/api/client/types.gen";
 /**
  * How a connection is actually used by the workspace's agents, derived from the
  * agents' own tool configs. Mirrors the reverse lookup the
- * `/mcp-server-instances/{id}/consumers` endpoint performs per instance —
+ * `/connections/{id}/consumers` endpoint performs per instance —
  * computed here from one `listAgents()` call so the list page does not issue
  * one full agent scan per row.
  */

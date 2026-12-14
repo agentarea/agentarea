@@ -12,7 +12,7 @@ export type AuthMode =
   | "both" // OAuth or manual, user picks
   | "error"; // probe failed → retry, or Force create from the subheader
 
-/** The slice of `POST /mcp-server-instances/validate-connection` this reads. */
+/** The slice of `POST /connections/mcp/validate-connection` this reads. */
 export interface ValidationOutcome {
   valid: boolean;
   errors?: string[];
