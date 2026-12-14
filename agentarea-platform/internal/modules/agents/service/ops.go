@@ -224,7 +224,7 @@ func (s *Service) views(ctx context.Context, ws scope.Workspace, agents []domain
 	}
 	out := make([]View, len(agents))
 	for i, a := range agents {
-		v := View{Agent: a, Tools: toolsFromColumn(a.Tools)}
+		v := View{Agent: a, Tools: toolsFromColumn(a.Tools), Platform: a.ID == PlatformAgentID(ws.ID())}
 		if t := targets[a.ID]; len(t) > 0 && len(v.Tools) > 0 {
 			v.Tools = applyTargets(v.Tools, t)
 		}
@@ -282,6 +282,10 @@ func (s *Service) List(ctx context.Context, c authn.Caller) ([]View, error) {
 	}); err != nil {
 		return nil, err
 	}
+	all, err := s.withPlatform(ctx, c, all)
+	if err != nil {
+		return nil, err
+	}
 	readable, err := authz.ReadableResourceIDs(ctx, s.d.Graph, c.GraphSubject())
 	if err != nil {
 		return nil, err
@@ -292,7 +296,11 @@ func (s *Service) List(ctx context.Context, c authn.Caller) ([]View, error) {
 			shown = append(shown, a)
 		}
 	}
-	return s.views(ctx, c.Workspace, shown)
+	vs, err := s.views(ctx, c.Workspace, shown)
+	if err != nil {
+		return nil, err
+	}
+	return vs, s.markInvocable(ctx, c, vs)
 }
 
 func (s *Service) load(ctx context.Context, ws scope.Workspace, id uuid.UUID, withSkills bool) (domain.Agent, bool, error) {
@@ -330,6 +338,10 @@ func (s *Service) Get(ctx context.Context, c authn.Caller, identifier string) (V
 		return View{}, err
 	}
 	v, err := s.views(ctx, c.Workspace, []domain.Agent{a})
+	if err != nil {
+		return View{}, err
+	}
+	v[0].CanInvoke, err = s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanInvoke, authz.TypeResource, a.ID)
 	return v[0], err
 }
 
@@ -528,6 +540,9 @@ func (s *Service) Archive(ctx context.Context, c authn.Caller, identifier string
 	id, err := s.resolveNeeding(ctx, c, identifier, "delete")
 	if err != nil {
 		return err
+	}
+	if id.String() == PlatformAgentID(c.Workspace.ID()) {
+		return ErrPlatformAgent
 	}
 	return s.setStatus(ctx, c, id, domain.StatusActive, domain.StatusArchived, "agent.archive")
 }

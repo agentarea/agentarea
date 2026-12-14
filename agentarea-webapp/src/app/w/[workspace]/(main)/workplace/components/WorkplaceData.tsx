@@ -76,15 +76,20 @@ export async function WorkplaceData({
 
   type AgentWithDisplay = AgentResponse & { icon?: string | null };
   const runOptions = await loadRunOptions();
-  const agents =
-    (agentsData as AgentWithDisplay[] | undefined)?.map((agent) => ({
-      id: String(agent.id),
-      name: agent.name,
-      description: agent.description,
-      icon: agent.icon ?? null,
-      modelId: agent.model_id ?? null,
-      client: agent.client ?? null,
-    })) || [];
+  // Only the agents the viewer may run: picking one they may not only ends in
+  // "Permission denied" on send. The workspace's AgentArea agent comes first.
+  const runnable = ((agentsData as AgentWithDisplay[] | undefined) ?? []).filter(
+    (agent) => agent.can_invoke
+  );
+  const agents = runnable.map((agent) => ({
+    id: String(agent.id),
+    name: agent.name,
+    description: agent.description,
+    icon: agent.icon ?? null,
+    modelId: agent.model_id ?? null,
+    client: agent.client ?? null,
+  }));
+  const platformAgentId = runnable.find((agent) => agent.is_platform)?.id;
 
   const projects =
     (projectsData as ProjectResponse[] | undefined)?.map((project) => ({
@@ -122,8 +127,13 @@ export async function WorkplaceData({
     agents.map(({ id, name }) => ({ id, name }))
   );
 
+  // A link may name the agent; otherwise the chat goes to the AgentArea agent,
+  // and only a workspace without one falls back to the first agent.
   const defaultAgent =
-    agents.find((agent) => agent.id === agentId) ?? agents[0] ?? null;
+    agents.find((agent) => agent.id === agentId) ??
+    agents.find((agent) => agent.id === platformAgentId) ??
+    agents[0] ??
+    null;
 
   // Only the onboarding screen asks whether a model exists, and it is the
   // screen nobody sees twice — so the read happens on that branch alone

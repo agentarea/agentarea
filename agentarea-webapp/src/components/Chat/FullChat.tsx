@@ -227,6 +227,15 @@ export default function FullChat({
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const cardContainerRef = React.useRef<HTMLDivElement>(null);
 
+  // Typing is what this screen is for: the cursor waits in the composer, after
+  // any text a link put there.
+  React.useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+
   const {
     selectedFiles,
     fileInputRef,

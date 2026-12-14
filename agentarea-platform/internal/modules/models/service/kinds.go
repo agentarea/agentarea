@@ -3,11 +3,13 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/store"
 )
 
 var (
@@ -49,4 +51,37 @@ func (s *Service) InstanceName(ctx context.Context, ws scope.Workspace, id strin
 		levels = v.Provider.ReasoningEfforts
 	}
 	return api.InstanceName{ID: v.ID, Name: v.Name, ModelName: v.Model.ModelName, Kind: v.Model.Kind, ReasoningLevels: levels}, true, nil
+}
+
+// DefaultChatModel is the chat model a workspace's platform agent starts on:
+// a platform model tagged default when the workspace sees one, else the
+// newest active chat instance it sees. found is false when it sees none.
+func (s *Service) DefaultChatModel(ctx context.Context, ws scope.Workspace) (string, bool, error) {
+	sess, release, err := s.d.DB.Read(ctx, ws)
+	if err != nil {
+		return "", false, err
+	}
+	defer release()
+	active := true
+	ins, err := s.st.Instances(ctx, sess, store.InstanceFilter{IsActive: &active})
+	if err != nil {
+		return "", false, err
+	}
+	views, err := s.instanceViews(ctx, sess, ws, ins)
+	if err != nil {
+		return "", false, err
+	}
+	first := ""
+	for _, v := range views {
+		if v.Model == nil || v.Model.Kind != "chat" {
+			continue
+		}
+		if slices.Contains(v.Tags, "default") {
+			return v.ID, true, nil
+		}
+		if first == "" {
+			first = v.ID
+		}
+	}
+	return first, first != "", nil
 }
