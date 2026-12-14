@@ -171,6 +171,8 @@ interface FullChatProps {
   badgeSuggestions?: BadgeSuggestion[] | Promise<BadgeSuggestion[]>;
   /** Text the composer opens with, e.g. a saved task's. */
   initialInput?: string;
+  /** Connections already attached when the composer opens, e.g. from "Try in chat". */
+  initialConnections?: TaskResourceRef[];
 }
 
 /**
@@ -193,6 +195,7 @@ export default function FullChat({
   availableTaskPolicies = [],
   runOptions,
   initialInput = "",
+  initialConnections = [],
 }: FullChatProps) {
   const t = useTranslations("Chat");
   const { user } = useAuth();
@@ -209,9 +212,8 @@ export default function FullChat({
   const [selectedTaskPolicyId, setSelectedTaskPolicyId] = React.useState<
     string | null
   >(null);
-  const [taskConnections, setTaskConnections] = React.useState<
-    TaskResourceRef[]
-  >([]);
+  const [taskConnections, setTaskConnections] =
+    React.useState<TaskResourceRef[]>(initialConnections);
   const [taskSkills, setTaskSkills] = React.useState<TaskResourceRef[]>([]);
   const [scheduledAt, setScheduledAt] = React.useState<Date | null>(null);
   const where = runOptions

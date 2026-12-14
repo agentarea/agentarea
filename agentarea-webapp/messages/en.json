@@ -966,6 +966,7 @@
     }
   },
   "MCPServersPage": {
+    "tryInChat": "Try in chat",
     "title": "Connections",
     "description": "Connect MCP servers and OpenAPI services that provide tools and capabilities to your agents",
     "noServers": "No connections yet",

@@ -7,7 +7,12 @@ import type {
 import { getAgents } from "@/components/actions";
 import { WorkplaceChat } from "@/components/Chat/WorkplaceChat";
 import { WorkplaceOnboarding } from "@/components/Chat/WorkplaceOnboarding";
-import { listModelInstances, listPolicies, listProjects } from "@/lib/api";
+import {
+  getConnection,
+  listModelInstances,
+  listPolicies,
+  listProjects,
+} from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { loadRunOptions } from "@/lib/run-options";
 import { getViewerCapabilities } from "@/lib/workspace-context";
@@ -30,11 +35,14 @@ import { loadWorkplaceSuggestions } from "./loadWorkplaceSuggestions";
 export async function WorkplaceData({
   agentId,
   prompt,
+  connectionId,
 }: {
   /** The agent to start with, when the link names one. */
   agentId?: string;
   /** Text to put in the composer, when the link carries one. */
   prompt?: string;
+  /** A connection to attach to the first task, when the link names one. */
+  connectionId?: string;
 } = {}) {
   const [tPage, tAdmin, { canAdminister }] = await Promise.all([
     getTranslations("WorkplacePage"),
@@ -42,12 +50,21 @@ export async function WorkplaceData({
     getViewerCapabilities(),
   ]);
 
-  const [{ data: agentsData, error }, { data: projectsData }, policiesRes] =
-    await Promise.all([
-      getAgents(),
-      listProjects(),
-      canAdminister ? listPolicies({ enabled: true }) : null,
-    ]);
+  const [
+    { data: agentsData, error },
+    { data: projectsData },
+    policiesRes,
+    connectionRes,
+  ] = await Promise.all([
+    getAgents(),
+    listProjects(),
+    canAdminister ? listPolicies({ enabled: true }) : null,
+    connectionId ? getConnection(connectionId) : null,
+  ]);
+  // A connection the caller cannot read is simply not attached.
+  const initialConnections = connectionRes?.data
+    ? [{ id: connectionRes.data.id, name: connectionRes.data.name }]
+    : undefined;
 
   if (error) {
     return (
@@ -115,6 +132,7 @@ export async function WorkplaceData({
     <WorkplaceChat
       initialAgent={defaultAgent}
       initialInput={prompt}
+      initialConnections={initialConnections}
       availableAgents={agents}
       availableProjects={projects}
       availableTaskPolicies={taskPolicies}

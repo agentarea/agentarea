@@ -42,13 +42,14 @@ export default async function ConnectionLayout({ params, children }: Props) {
           { label: t("title"), href: "/connections" },
           { label: connection.name, href: `/connections/${id}` },
         ],
-        // Deleting needs manage on the connection; without it there is no control.
-        controls: connection.can_manage ? (
+        // Deleting needs manage on the connection; trying it in a chat does not.
+        controls: (
           <ConnectionHeaderControls
             connectionId={connection.id}
             connectionName={connection.name}
+            canManage={Boolean(connection.can_manage)}
           />
-        ) : undefined,
+        ),
       }}
       className="p-0"
       subheader={
