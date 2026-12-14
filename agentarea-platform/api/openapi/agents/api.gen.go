@@ -550,16 +550,22 @@ type AgentPresetResponse_Tools_Item struct {
 
 // AgentResponse defines model for AgentResponse.
 type AgentResponse struct {
-	A2aUrl             *string                     `json:"a2a_url"`
-	A2uiEnabled        *bool                       `json:"a2ui_enabled"`
-	AgentType          *string                     `json:"agent_type,omitempty"`
-	AnswerCheck        *AnswerCheckPolicy          `json:"answer_check"`
-	Client             *AgentClientSummary         `json:"client"`
-	ClientId           *openapi_types.UUID         `json:"client_id"`
-	Description        *string                     `json:"description"`
-	Id                 openapi_types.UUID          `json:"id"`
-	Instruction        *string                     `json:"instruction"`
-	IsCatalog          *bool                       `json:"is_catalog,omitempty"`
+	A2aUrl      *string            `json:"a2a_url"`
+	A2uiEnabled *bool              `json:"a2ui_enabled"`
+	AgentType   *string            `json:"agent_type,omitempty"`
+	AnswerCheck *AnswerCheckPolicy `json:"answer_check"`
+
+	// CanInvoke Whether the caller may run the agent.
+	CanInvoke   *bool               `json:"can_invoke,omitempty"`
+	Client      *AgentClientSummary `json:"client"`
+	ClientId    *openapi_types.UUID `json:"client_id"`
+	Description *string             `json:"description"`
+	Id          openapi_types.UUID  `json:"id"`
+	Instruction *string             `json:"instruction"`
+	IsCatalog   *bool               `json:"is_catalog,omitempty"`
+
+	// IsPlatform The workspace's built-in AgentArea agent: it answers a chat that names no agent and is never archived.
+	IsPlatform         *bool                       `json:"is_platform,omitempty"`
 	ModelId            *string                     `json:"model_id"`
 	Name               string                      `json:"name"`
 	Planning           *bool                       `json:"planning"`

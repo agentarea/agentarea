@@ -467,6 +467,12 @@ export type AgentResponse = {
    */
   agent_type?: string;
   answer_check?: AnswerCheckPolicy | null;
+  /**
+   * Can Invoke
+   *
+   * Whether the caller may run the agent.
+   */
+  can_invoke?: boolean;
   client?: AgentClientSummary | null;
   /**
    * Client Id
@@ -488,6 +494,12 @@ export type AgentResponse = {
    * Is Catalog
    */
   is_catalog?: boolean;
+  /**
+   * Is Platform
+   *
+   * The workspace's built-in AgentArea agent: it answers a chat that names no agent and is never archived.
+   */
+  is_platform?: boolean;
   /**
    * Model Id
    */
@@ -13981,6 +13993,12 @@ export type AgentResponseWritable = {
    */
   agent_type?: string;
   answer_check?: AnswerCheckPolicy | null;
+  /**
+   * Can Invoke
+   *
+   * Whether the caller may run the agent.
+   */
+  can_invoke?: boolean;
   client?: AgentClientSummary | null;
   /**
    * Client Id
@@ -14002,6 +14020,12 @@ export type AgentResponseWritable = {
    * Is Catalog
    */
   is_catalog?: boolean;
+  /**
+   * Is Platform
+   *
+   * The workspace's built-in AgentArea agent: it answers a chat that names no agent and is never archived.
+   */
+  is_platform?: boolean;
   /**
    * Model Id
    */

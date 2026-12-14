@@ -787,6 +787,12 @@
               }
             ]
           },
+          "can_invoke": {
+            "default": false,
+            "description": "Whether the caller may run the agent.",
+            "title": "Can Invoke",
+            "type": "boolean"
+          },
           "client": {
             "anyOf": [
               {
@@ -839,6 +845,12 @@
           "is_catalog": {
             "default": false,
             "title": "Is Catalog",
+            "type": "boolean"
+          },
+          "is_platform": {
+            "default": false,
+            "description": "The workspace's built-in AgentArea agent: it answers a chat that names no agent and is never archived.",
+            "title": "Is Platform",
             "type": "boolean"
           },
           "model_id": {

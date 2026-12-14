@@ -85,6 +85,10 @@ type View struct {
 	Client *store.ClientSummary
 	Online bool
 	A2AURL *string
+	// Platform marks the workspace's built-in AgentArea agent; CanInvoke is
+	// whether the caller may run the agent. Both are filled by List and Get.
+	Platform  bool
+	CanInvoke bool
 }
 
 func (s *Service) read(ctx context.Context, ws scope.Workspace, fn func(db.Session) error) error {
