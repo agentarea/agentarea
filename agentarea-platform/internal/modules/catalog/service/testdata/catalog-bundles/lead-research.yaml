@@ -31,8 +31,8 @@ policies:
   target: execution
   effect: cap
   params:
-    max_tool_calls_total: 40
-  message: One lead profile makes at most 40 tool calls.
+    max_tool_calls_total: 80
+  message: One lead profile makes at most 80 tool calls.
 - key: monthly_budget
   subject: workspace
   target: spend
