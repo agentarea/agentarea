@@ -1,4 +1,4 @@
-schema_version: 0.1.0
+schema_version: "2"
 name: design-bureau
 display_name: Design bureau
 description: >-
@@ -72,8 +72,9 @@ skills:
     - Output a table: item, unit, quantity, rate, total, source document.
 
     '
-mcps:
-- key: gmail
+connections:
+- kind: mcp
+  key: gmail
   name: Gmail (Design bureau)
   json_spec:
     type: url
@@ -81,6 +82,7 @@ mcps:
 agents:
 - key: intake
   name: Request intake
+  description: Collects each client request into a brief in the project folder
   model: ${setup.model}
   instruction: 'You take new requests from clients. Collect the scope, the object,
 
@@ -91,6 +93,7 @@ agents:
   - agentarea/context
 - key: estimator
   name: Estimator
+  description: Prepares cost estimates from the brief and the specification
   model: ${setup.model}
   instruction: 'You prepare cost estimates. Read the brief and the specification in
 
@@ -104,6 +107,7 @@ agents:
   - agentarea/shell
 - key: procurement
   name: Procurement
+  description: Collects current supplier prices into one comparison table
   model: ${setup.model}
   instruction: 'You collect supplier prices for the materials in an estimate. Search
 
@@ -115,18 +119,19 @@ agents:
   - agentarea/context
 - key: dispatch
   name: Dispatch
+  description: Sends approved estimates and supplier price requests by email
   model: ${setup.model}
   instruction: 'You send approved estimates to clients and price requests to
 
     suppliers by email. Attach exactly the files you are given and add
 
     nothing that is not in them.'
-  mcps:
-  - gmail
+  connections: [gmail]
   toolsets:
   - agentarea/context
 - key: digest
   name: Weekly digest
+  description: Sums up the week's requests, estimates and blockers every Friday
   model: ${setup.model}
   instruction: 'Every Friday summarize the week: new requests, estimates in progress,
 

@@ -9,7 +9,7 @@ rest as on the international one (billing in USD).
 
 - Source: [`agentarea/agentarea-backoffice`](https://github.com/agentarea/agentarea-backoffice),
   `catalog/bundles/*.yaml` on `main`.
-- Published to: `s3://agentarea-mcp-registry/registry/system/bundles/` by the backoffice.
+- Published to: `s3://agentarea-mcp-registry/registry/system/v2/bundles/` by the backoffice.
 
 Do not edit these files here. Change the bundle in agentarea-backoffice, then
 refresh the copies. From `agentarea-platform/`:

@@ -1,4 +1,4 @@
-schema_version: 0.1.0
+schema_version: "2"
 name: recruiting-agency
 display_name: Recruiting agency
 description: >-
@@ -60,13 +60,15 @@ skills:
   content: "# Screening rules\n\n- Score every requirement of the brief separately: met, partly, not met.\n\
     - Quote the evidence from the profile next to each score.\n- Never infer age, gender, ethnicity, health\
     \ or family status, and never\n  use them in a score.\n"
-mcps:
-- key: notion
+connections:
+- kind: mcp
+  key: notion
   name: Notion
   json_spec:
     type: url
     endpoint_url: https://mcp.notion.com/mcp
-- key: gmail
+- kind: mcp
+  key: gmail
   name: Gmail (Recruiting agency)
   json_spec:
     type: url
@@ -74,44 +76,42 @@ mcps:
 agents:
 - key: sourcer
   name: Sourcer
+  description: Finds candidates for every open role
   model: ${setup.model}
   instruction: 'For each open role in the Notion pipeline, search public profiles for
 
     people who match the brief and add them to the role''s candidate list
 
     with a link and one line on why they fit.'
-  mcps:
-  - notion
+  connections: [notion]
   toolsets:
   - agentarea/web
 - key: screener
   name: Screener
+  description: Scores each candidate against every requirement with evidence from the profile
   model: ${setup.model}
   instruction: 'Screen new candidates against the role brief using the screening
 
     rules and write the result on the candidate''s page.'
-  mcps:
-  - notion
+  connections: [notion]
   skills:
   - screening_rules
 - key: outreach
   name: Candidate outreach
+  description: Writes to candidates who passed screening
   model: ${setup.model}
   instruction: 'Write to candidates who passed screening: who the client is, why
 
     this person, and one question. Log the letter on their page.'
-  mcps:
-  - gmail
-  - notion
+  connections: [gmail, notion]
 - key: account
   name: Recruiting account manager
+  description: Sends the client shortlists and a weekly pipeline update
   model: ${setup.model}
   instruction: 'Each Friday send the client the shortlist for each open role and a
 
     short pipeline update.'
-  mcps:
-  - gmail
-  - notion
+  connections: [gmail, notion]
 automations:
 - key: daily_sourcing
   cron: 0 6 * * 1-5

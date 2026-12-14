@@ -1,4 +1,4 @@
-schema_version: 0.1.0
+schema_version: "2"
 name: ru-customer-support
 display_name: Поддержка клиентов
 description: >-
