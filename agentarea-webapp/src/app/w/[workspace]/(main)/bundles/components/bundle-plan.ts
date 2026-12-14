@@ -314,8 +314,9 @@ export function agentsWithoutModel(
 
 /**
  * Analyzer findings that still apply. The analyzer reads the bundle as shipped,
- * where an agent may name no model; the install sends the model picked here,
- * so that finding is settled by the picker, not by the bundle.
+ * where an agent may name no model, or name it through an optional setup field
+ * that has no value yet (`model: ${setup.model}`); the install sends the model
+ * picked here, so that finding is settled by the picker, not by the bundle.
  */
 export function openIssues(
   preview: ImportPreview,
@@ -326,7 +327,10 @@ export function openIssues(
       !(
         issue.entity_key &&
         edit.agentModels[issue.entity_key] &&
-        / has no model$/.test(issue.message)
+        (/ has no model$/.test(issue.message) ||
+          issue.message.startsWith(
+            `agent '${issue.entity_key}': model needs setup field(s) `
+          ))
       ) && !(edit.into && issue.code === "bundle_exists")
   );
 }
