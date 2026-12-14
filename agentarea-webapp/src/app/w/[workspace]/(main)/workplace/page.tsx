@@ -19,6 +19,9 @@ export default async function WorkplacePage({
   const params = await searchParams;
   const agentId = typeof params.agent === "string" ? params.agent : undefined;
   const prompt = typeof params.prompt === "string" ? params.prompt : undefined;
+  // "Try in chat" on a connection opens here as ?connection=<id>, attached.
+  const connectionId =
+    typeof params.connection === "string" ? params.connection : undefined;
 
   return (
     <AuthGuard>
@@ -29,7 +32,11 @@ export default async function WorkplacePage({
         className="p-0"
       >
         <Suspense fallback={<WorkplaceSkeleton />}>
-          <WorkplaceData agentId={agentId} prompt={prompt} />
+          <WorkplaceData
+            agentId={agentId}
+            prompt={prompt}
+            connectionId={connectionId}
+          />
         </Suspense>
       </ContentBlock>
     </AuthGuard>

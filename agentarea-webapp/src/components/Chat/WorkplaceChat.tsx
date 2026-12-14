@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Sparkles } from "lucide-react";
 import { useWorkspacePath } from "@/hooks/useWorkspaceNavigation";
 import type { RunOptions } from "@/lib/run-targets";
+import type { TaskResourceRef } from "../ResourcePicker/TaskResourceAttach";
 import type { BadgeSuggestion } from "./componets/BadgeSuggestions";
 import { ChatWelcome } from "./componets/ChatWelcome";
 import FullChat, {
@@ -17,6 +18,8 @@ interface WorkplaceChatProps {
   initialAgent: Agent;
   /** Text the composer opens with. */
   initialInput?: string;
+  /** Connections attached when the chat opens. */
+  initialConnections?: TaskResourceRef[];
   availableAgents: Agent[];
   availableProjects?: ProjectOption[];
   availableTaskPolicies?: TaskPolicyOption[];
@@ -31,6 +34,7 @@ interface WorkplaceChatProps {
 export function WorkplaceChat({
   initialAgent,
   initialInput,
+  initialConnections,
   availableAgents,
   availableProjects,
   availableTaskPolicies,
@@ -67,6 +71,7 @@ export function WorkplaceChat({
     <FullChat
       agent={selectedAgent}
       initialInput={initialInput}
+      initialConnections={initialConnections}
       availableAgents={availableAgents}
       onAgentChange={setSelectedAgent}
       availableProjects={availableProjects}
