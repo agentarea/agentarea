@@ -361,8 +361,7 @@ func (r *agentRun) prepareContinuation(g api.ContinueExecution) string {
 	if nextCalls, _ := intLimit(nextExec.MaxToolCallsTotal); nextCalls != curCalls+g.AdditionalToolCalls {
 		return "policy_revision_mismatch"
 	}
-	// A run from before ADR-0071's migration carries per-kind tool names; the re-read snapshot has conn: names.
-	if !reflect.DeepEqual(withoutLimits(domain.ConnPolicyNames(r.cfg.Policy)), withoutLimits(domain.ConnPolicyNames(next))) {
+	if !reflect.DeepEqual(withoutLimits(r.cfg.Policy), withoutLimits(next)) {
 		return "unexpected_policy_dimension_change"
 	}
 	return ""

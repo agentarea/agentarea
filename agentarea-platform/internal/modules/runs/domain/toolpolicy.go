@@ -166,7 +166,6 @@ func dedupeExcept(names, except []string) []string {
 // DecideToolPolicy is the task-policy part of the tool PDP (decide_tool_policy):
 // default allow, then denied, the allowlist and the approval rules subtract.
 func DecideToolPolicy(p api.Policy, tool string, n ToolNames) (ToolAction, string) {
-	p, n = ConnPolicyNames(p), n.connNames()
 	var names []string
 	if n.NameAllows {
 		names = append(names, tool)
@@ -266,7 +265,6 @@ func fnmatchRegexp(pat string) string {
 // ApproversForTool are the subjects allowed to approve a tool: per-tool
 // approvers win, then the global list, then none (any member).
 func ApproversForTool(p api.Policy, tool string, aliases []string) []string {
-	p, aliases = ConnPolicyNames(p), ConnToolNames(aliases)
 	a := p.Approval
 	if a == nil {
 		return []string{}
