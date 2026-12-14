@@ -10,7 +10,7 @@ import {
 } from "@/components/Overview/OverviewCard";
 import { Input } from "@/components/ui/input";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
-import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
+import { apiErrorDetail, formatApiError } from "@/lib/api-errors";
 import { updateConnectionAction } from "../[id]/actions";
 import { SectionEditAction } from "./SectionEditAction";
 
@@ -52,7 +52,9 @@ export function ConnectionNameSection({
     try {
       const result = await updateConnectionAction(connectionId, { name: next });
       if (result.error) {
-        setError(apiErrorMessage(result, t("saveFailed")));
+        // A refusal says why in the API's words: a 409 names the policies
+        // that still refer to the current name.
+        setError(apiErrorDetail(result, t("saveFailed")));
         return;
       }
       close();

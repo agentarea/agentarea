@@ -27,6 +27,21 @@ type ToolPolicies interface {
 	Effective(ctx context.Context, ws scope.Workspace, userID string) (Policy, error)
 }
 
+// ToolRuleRef is one enabled rule that denies a tool or holds it for
+// approval (escalation_rules, approvers_by_tool), of any subject.
+type ToolRuleRef struct {
+	ID, Effect, SubjectType, SubjectID string
+	// Tool is the rule's tool target value: a name or an fnmatch pattern.
+	Tool string
+}
+
+// ToolRuleRefs reads the rules a tool's name may be denied or held by.
+type ToolRuleRefs interface {
+	// RestrictingToolRules is every enabled deny and approval rule of the
+	// caller's workspace that targets a named tool (tool:<name>, not "*").
+	RestrictingToolRules(ctx context.Context, c authn.Caller) ([]ToolRuleRef, error)
+}
+
 // ApprovalTargets reads agents' approval rules (approval_targets_for_agents).
 type ApprovalTargets interface {
 	// Targets are the targets of the enabled approval rules of each of

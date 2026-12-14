@@ -173,6 +173,10 @@ type AuditWriter = governanceapi.AuditWriter
 // WorkspaceRule is one enabled workspace-subject policy rule (governance/api).
 type WorkspaceRule = governanceapi.WorkspaceRule
 
+// ToolRuleRefs is governance's read of the enabled deny and approval rules
+// on named tools, which a rename must not orphan.
+type ToolRuleRefs = governanceapi.ToolRuleRefs
+
 // ToolPolicies is governance's read of the policy layers (workspace_tool_policy
 // and the workspace+user effective policy).
 type ToolPolicies = governanceapi.ToolPolicies

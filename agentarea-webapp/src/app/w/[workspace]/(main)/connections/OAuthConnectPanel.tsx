@@ -260,10 +260,10 @@ export function OAuthConnectPanel({
     ? t("reconnect")
     : (actionLabel ?? t("connect"));
   const canConnect = canAuthorize({ state, credentials, scopes });
-  const buttonSize = bare ? "lg" : compact ? "xs" : "sm";
-  // Signed in already: signing in again is a quiet option beside the status,
-  // never the page's main action, or a fresh connection looks unfinished.
-  const inlineButton = !bare || (state.kind === "ready" && state.connected);
+  // Signed in already: signing in again is a quiet option, never the page's
+  // main action, or a fresh connection looks unfinished.
+  const quiet = state.kind === "ready" && state.connected;
+  const buttonSize = bare ? (quiet ? "sm" : "lg") : compact ? "xs" : "sm";
   const scopePicker = choice && scopes && (
     <OAuthScopePicker
       offered={choice.offered}
@@ -284,9 +284,9 @@ export function OAuthConnectPanel({
         : t("readyDetail");
     const button = (
       <Button
-        size={inlineButton ? (compact ? "xs" : "sm") : buttonSize}
+        size={buttonSize}
         variant={state.connected ? "outline" : "default"}
-        className={inlineButton ? undefined : "w-full"}
+        className={bare && !quiet ? "w-full" : undefined}
         onClick={handleConnect}
         isLoading={isConnecting}
         disabled={isConnecting || !canConnect}
@@ -324,10 +324,10 @@ export function OAuthConnectPanel({
             </p>
             <p className="text-xs text-muted-foreground">{detail}</p>
           </div>
-          {inlineButton && button}
+          {!bare && button}
         </Row>
         {scopePicker}
-        {!inlineButton && button}
+        {bare && button}
         {state.installUrl && (
           <AppInstallAction url={state.installUrl} prominent={installNext} />
         )}

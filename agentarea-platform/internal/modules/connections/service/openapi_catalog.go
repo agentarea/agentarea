@@ -65,12 +65,8 @@ func (s *Service) ConnectCatalogAPI(ctx context.Context, c authn.Caller, id uuid
 	if err != nil {
 		return ConnectionView{}, invalid(err)
 	}
-	name, err := s.catalogConnectionName(ctx, c, form.Item.ID, form.Item.Name)
-	if err != nil {
-		return ConnectionView{}, err
-	}
 	spec := form.Item.Spec
-	in := ConnectionCreate{Name: name, Description: form.Item.Description}
+	in := ConnectionCreate{Name: s.catalogConnectionName(ctx, c, form.Item.ID, form.Item.Name), Description: form.Item.Description}
 	if openapispec.Truthy(spec["base_url"]) {
 		in.BaseURL = oaPyStr(spec["base_url"])
 	}
@@ -92,17 +88,21 @@ func (s *Service) ConnectCatalogAPI(ctx context.Context, c authn.Caller, id uuid
 
 // catalogConnectionName names a new connection from a catalog item: the
 // item's name for the first, "<name> N" once the caller already reads some,
-// so a second account is never mistaken for the first.
-func (s *Service) catalogConnectionName(ctx context.Context, c authn.Caller, itemID uuid.UUID, base string) (string, error) {
+// so a second account is never mistaken for the first. The name is a
+// convenience: when the connections cannot be read, the connect goes on
+// under the item's name.
+func (s *Service) catalogConnectionName(ctx context.Context, c authn.Caller, itemID uuid.UUID, base string) string {
 	existing, err := s.CatalogConnections(ctx, c, []string{itemID.String()})
 	if err != nil {
-		return "", err
+		s.d.Log.WarnContext(ctx, "Could not read the catalog item's connections to name a new one; using the item's name",
+			"catalog_item_id", itemID, "error", err)
+		return base
 	}
 	names := make([]string, 0, len(existing[itemID.String()]))
 	for _, e := range existing[itemID.String()] {
 		names = append(names, e.Name)
 	}
-	return nextConnectionName(base, names), nil
+	return nextConnectionName(base, names)
 }
 
 // nextConnectionName is base when nothing is made from the item yet, else

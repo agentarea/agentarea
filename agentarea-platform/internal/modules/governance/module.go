@@ -85,6 +85,9 @@ func (m *Module) RunPolicies() api.RunPolicies { return m.svc }
 // ToolPolicies is what connections reads of the policy layers.
 func (m *Module) ToolPolicies() api.ToolPolicies { return m.svc }
 
+// ToolRuleRefs reads the deny and approval rules on named tools.
+func (m *Module) ToolRuleRefs() api.ToolRuleRefs { return m.svc }
+
 // ApprovalTargets reads agents' approval rules.
 func (m *Module) ApprovalTargets() api.ApprovalTargets { return m.svc }
 

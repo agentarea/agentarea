@@ -53,6 +53,8 @@ type Deps struct {
 	Policies service.ToolPolicies
 	// Approvals reads agents' approval rules (governance) for /consumers.
 	Approvals service.AgentApprovals
+	// RuleRefs reads governance's deny and approval rules on named tools.
+	RuleRefs service.ToolRuleRefs
 	// APIItems is catalog's one-click API items.
 	APIItems catalogapi.APIItems
 	// Out is the outbound HTTP; KV the OAuth state store (Redis).
@@ -113,6 +115,7 @@ type Later struct {
 	Specs     service.Specs
 	Policies  service.ToolPolicies
 	Approvals service.AgentApprovals
+	RuleRefs  service.ToolRuleRefs
 	Audit     service.AuditWriter
 	// APIItems is catalog's one-click API items (OpenAPI from-catalog, OAuth connect).
 	APIItems catalogapi.APIItems
@@ -133,6 +136,7 @@ type Toolsets = mcpserver.Providers
 // serving or starting anything of the module.
 func (m *Module) Use(l Later) {
 	m.d.Specs, m.d.Policies, m.d.Approvals, m.d.Audit = l.Specs, l.Policies, l.Approvals, l.Audit
+	m.d.RuleRefs = l.RuleRefs
 	m.d.APIItems = l.APIItems
 	m.egressExits = l.EgressExits
 	m.toolsets = l.Toolsets
@@ -181,7 +185,7 @@ func (m *Module) build() {
 	m.svc = service.New(service.Deps{
 		DB: d.DB, Auth: store.Auth{}, Links: store.Links{}, Connections: store.OpenAPI{}, OpenAPIWrites: store.OpenAPI{},
 		Instances: store.Instances{}, Secrets: d.Secrets, Catalog: d.Catalog, Graph: d.Graph,
-		Specs: d.Specs, Runtime: d.Runtime, Agents: d.Agents, Policies: d.Policies, Approvals: d.Approvals, Out: d.Out, KV: d.KV,
+		Specs: d.Specs, Runtime: d.Runtime, Agents: d.Agents, Policies: d.Policies, Approvals: d.Approvals, RuleRefs: d.RuleRefs, Out: d.Out, KV: d.KV,
 		Config: d.Config, Stamps: m.stamps, Verdicts: m.verdicts, Admin: d.Admin, APIURL: d.APIURL, AppURL: d.AppURL, Log: d.Log, Now: d.Now,
 		ClientBundles: d.ClientBundles, Audit: d.Audit, Counter: d.Counter,
 		Wallets:      m.wallets,

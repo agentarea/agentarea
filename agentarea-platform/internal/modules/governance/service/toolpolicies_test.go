@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/domain"
@@ -55,5 +56,43 @@ func TestApprovalTargetsPerAgent(t *testing.T) {
 	}
 	if len(got) != 2 || len(got["a1"]) != 2 || got["a2"][0] != "tool:z" {
 		t.Fatalf("targets %v", got)
+	}
+}
+
+// Every subject's enabled deny and approval rules on a named tool, and no
+// other: a rename of a connection reads them so it orphans none.
+func TestRestrictingToolRulesAcrossSubjects(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	add := func(target, effect, subject string, enabled bool) {
+		r := wsRule(f.ws, target, effect, obj())
+		if subject != "" {
+			r.SubjectType, r.SubjectID = "agent", subject
+		}
+		r.Enabled = enabled
+		if _, err := f.sv.CreateRule(ctx, f.caller, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("tool:conn:Pets:list", "deny", "", true)
+	add("tool:conn:Pets:*", "approval", "a1", true)
+	add("tool:conn:Pets:get", "deny", "", false)
+	add("tool:conn:Pets:put", "allow", "", true)
+	add("tool:*", "approval", "", true)
+	got, err := f.sv.RestrictingToolRules(ctx, f.caller)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tools []string
+	for _, r := range got {
+		tools = append(tools, r.Effect+" "+r.SubjectType+" "+r.Tool)
+	}
+	if len(got) != 2 || tools[0] == tools[1] {
+		t.Fatalf("rules %v", tools)
+	}
+	for _, want := range []string{"deny workspace conn:Pets:list", "approval agent conn:Pets:*"} {
+		if !slices.Contains(tools, want) {
+			t.Fatalf("rules %v, want %q", tools, want)
+		}
 	}
 }

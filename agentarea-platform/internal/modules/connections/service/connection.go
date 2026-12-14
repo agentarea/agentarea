@@ -255,6 +255,9 @@ func (s *Service) UpdateItem(ctx context.Context, c authn.Caller, id uuid.UUID, 
 	if err := s.RequireConnectionEdit(ctx, c, id); err != nil {
 		return Item{}, err
 	}
+	if err := s.checkRename(ctx, c, it, mcp, openapi); err != nil {
+		return Item{}, err
+	}
 	if it.Kind == api.KindMCP {
 		_, err = s.UpdateInstance(ctx, c, id, mcp)
 	} else {

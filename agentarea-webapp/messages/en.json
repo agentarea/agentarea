@@ -1494,6 +1494,7 @@
       },
       "createdTitle": "Created a new connection, “{name}”",
       "createdDetail": "You're signed in and agents can use it now. Rename it below to tell it apart from your other accounts.",
+      "createdKeyDetail": "Your keys are saved and agents can use it now. Rename it below to tell it apart from your other accounts.",
       "signedInTitle": "Signed in to “{name}”",
       "signedInDetail": "The connection is authorized again. There's no need to sign in again."
     },

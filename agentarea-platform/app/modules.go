@@ -238,7 +238,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		ClientRunnerKeys: clientRunnerKeys{k: m.identity.RunnerKeys()},
 		Approvals:        m.governance.AgentApprovals(), Catalog: m.catalog.Installs(), InstallPolicy: m.governance.InstallPolicy()})
 	m.connections.Use(connections.Later{Specs: m.catalog.MCPSpecs(), APIItems: m.catalog.APIItems(), Policies: m.governance.ToolPolicies(),
-		Approvals: m.governance.ApprovalTargets(), Audit: m.governance.Audit(),
+		Approvals: m.governance.ApprovalTargets(), RuleRefs: m.governance.ToolRuleRefs(), Audit: m.governance.Audit(),
 		Toolsets: m.platformToolsets(), EgressExits: m.governance.EgressExitBinding()})
 	m.insights = insights.New(insights.Deps{DB: d.DB, Workspace: e.Workspace, Principal: e.Principal, Admin: e.Admin, Config: d.Insights, Log: d.Log,
 		Balance: func() money.BalanceSource {

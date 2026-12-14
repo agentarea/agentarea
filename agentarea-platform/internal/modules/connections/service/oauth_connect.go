@@ -536,11 +536,7 @@ func (s *Service) catalogTarget(ctx context.Context, c authn.Caller, id uuid.UUI
 		},
 		ensure: func(context.Context) error { return nil },
 		create: func(ctx context.Context) (string, uuid.UUID, error) {
-			connName, err := s.catalogConnectionName(ctx, c, item.ID, item.Name)
-			if err != nil {
-				return "", uuid.Nil, err
-			}
-			in := ConnectionCreate{Name: connName, Description: item.Description, AllowedAuthOrigins: allowed, Status: "pending"}
+			in := ConnectionCreate{Name: s.catalogConnectionName(ctx, c, item.ID, item.Name), Description: item.Description, AllowedAuthOrigins: allowed, Status: "pending"}
 			if domain.Truthy(item.Spec["base_url"]) {
 				in.BaseURL = oaPyStr(item.Spec["base_url"])
 			}

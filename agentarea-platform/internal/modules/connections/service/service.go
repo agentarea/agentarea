@@ -40,8 +40,11 @@ type Deps struct {
 	Policies ToolPolicies
 	// Approvals is agents' approval rule targets (governance).
 	Approvals AgentApprovals
-	Out       Outbound
-	KV        KV
+	// RuleRefs is governance's deny and approval rules on named tools; a
+	// rename is refused while one names the connection (nil refuses every rename).
+	RuleRefs ToolRuleRefs
+	Out      Outbound
+	KV       KV
 	// OAuthStore is the OAuth connect flow's writes; CatalogItems catalog's
 	// one-click API items (nil: catalog-item sign-ins answer 503).
 	OAuthStore   OAuthStore

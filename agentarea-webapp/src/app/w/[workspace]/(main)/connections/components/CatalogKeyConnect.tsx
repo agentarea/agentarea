@@ -44,7 +44,7 @@ export function CatalogKeyConnect({
         return;
       }
       router.replace(
-        returnPath ?? `${connectionHref(result.data)}/settings?created=1`
+        returnPath ?? `${connectionHref(result.data)}/settings?created=key`
       );
     });
   }

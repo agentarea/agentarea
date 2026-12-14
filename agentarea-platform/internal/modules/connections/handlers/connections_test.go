@@ -92,6 +92,7 @@ func itemsHarness(t *testing.T) (*httptest.Server, *oaStore, itemsGraph) {
 	g := itemsGraph{oaGraph: oaGraph{personal: map[string]bool{}}, refuse: map[string]bool{}}
 	svc := service.New(service.Deps{Stamps: service.NewStamps(), Verdicts: service.NewVerdicts(),
 		DB: memDB{}, Auth: w, Links: worldLinks{w}, Connections: listingStore{st}, OpenAPIWrites: st,
+		RuleRefs:  noRuleRefs{},
 		Instances: kindInstances{worldInstances: worldInstances{w: w}, st: st},
 		Secrets:   worldSecrets{w}, Catalog: func(scope.Workspace, ksecrets.Actor) ksecrets.Catalog { return worldCatalog{} },
 		Graph: g, Out: oaOut{&netguard.Guard{Policy: policy}},

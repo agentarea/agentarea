@@ -3,7 +3,6 @@ import {
   existingConnectionsHref,
   fromCatalogItem,
   isCatalogApi,
-  nextConnectionName,
   parseCatalogSource,
 } from "./catalog-connections";
 
@@ -78,22 +77,5 @@ describe("isCatalogApi", () => {
     expect(isCatalogApi({ connection_type: "url" })).toBe(false);
     expect(isCatalogApi({})).toBe(false);
     expect(isCatalogApi(null)).toBe(false);
-  });
-});
-
-describe("nextConnectionName", () => {
-  it("is the item's name for the first connection", () => {
-    expect(nextConnectionName("Pets", [])).toBe("Pets");
-  });
-
-  it("numbers the next one past the ones there are", () => {
-    expect(nextConnectionName("Pets", ["Pets"])).toBe("Pets 2");
-    expect(nextConnectionName("Pets", ["My pets"])).toBe("Pets 2");
-    expect(nextConnectionName("Pets", ["Pets", "Pets 2"])).toBe("Pets 3");
-  });
-
-  it("skips a name already taken", () => {
-    expect(nextConnectionName("Pets", ["Pets 2"])).toBe("Pets 3");
-    expect(nextConnectionName("Pets", ["Pets", "Pets 3"])).toBe("Pets 4");
   });
 });

@@ -8,6 +8,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/domain"
 )
 
 var _ api.ToolPolicies = (*Service)(nil)
@@ -38,6 +39,32 @@ func (sv *Service) Workspace(ctx context.Context, c authn.Caller) ([]api.Workspa
 // Effective resolves the workspace and user layers.
 func (sv *Service) Effective(ctx context.Context, ws scope.Workspace, userID string) (api.Policy, error) {
 	return sv.Resolve(ctx, api.RunPrincipal{Workspace: ws, UserID: userID}, nil)
+}
+
+var _ api.ToolRuleRefs = (*Service)(nil)
+
+// RestrictingToolRules is the workspace's enabled deny and approval rules on a named tool.
+func (sv *Service) RestrictingToolRules(ctx context.Context, c authn.Caller) ([]api.ToolRuleRef, error) {
+	var out []api.ToolRuleRef
+	err := sv.read(ctx, c.Workspace, func(s db.Session) error {
+		enabled := true
+		rows, err := sv.d.Policies.List(ctx, s, Filter{Enabled: &enabled})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			if r.Effect != "deny" && r.Effect != "approval" {
+				continue
+			}
+			kind, value, hasValue, err := domain.ParseTarget(r.Target)
+			if err != nil || kind != "tool" || !hasValue || value == "*" {
+				continue
+			}
+			out = append(out, api.ToolRuleRef{ID: r.ID, Effect: r.Effect, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Tool: value})
+		}
+		return nil
+	})
+	return out, err
 }
 
 var _ api.ApprovalTargets = (*Service)(nil)
