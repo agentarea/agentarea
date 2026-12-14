@@ -32,10 +32,10 @@ func (Lookup) CreatedBy(ctx context.Context, s db.Session, userID string, before
 	return out, nil
 }
 
-// ConnectionsNamed are the connections of kind ("" for either) visible to the
+// ConnectionsNamed are the connections of either kind visible to the
 // session's workspace named name, newest first.
-func (Lookup) ConnectionsNamed(ctx context.Context, s db.Session, name, kind string) ([]NamedInstance, error) {
-	rows, err := New(s.Q()).ConnectionsNamed(ctx, ConnectionsNamedParams{Name: name, Kind: kind, WorkspaceID: s.Workspace().ID()})
+func (Lookup) ConnectionsNamed(ctx context.Context, s db.Session, name string) ([]NamedInstance, error) {
+	rows, err := New(s.Q()).ConnectionsNamed(ctx, ConnectionsNamedParams{Name: name, WorkspaceID: s.Workspace().ID()})
 	if err != nil {
 		return nil, err
 	}

@@ -175,7 +175,7 @@ func TestAnAgentTaskRunsEndToEnd(t *testing.T) {
 	}).Expect(http.StatusCreated).Object()
 	agent := w.Owner.Post(t, w.Path("/agents/"), map[string]any{
 		"name": "E2E", "instruction": "Answer the question.", "model_id": inst["id"],
-		"tools": []any{map[string]any{"type": "openapi", "name": "Answers", "settings": map[string]any{"openapi_connection_id": conn["id"]}}},
+		"tools": []any{map[string]any{"type": "connection", "name": conn["id"]}},
 	}).Expect(http.StatusOK, http.StatusCreated).Object()["id"].(string)
 
 	tasks := "/agents/" + agent + "/tasks/"

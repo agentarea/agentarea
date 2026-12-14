@@ -85,6 +85,24 @@ func (e CodeToolConfigType) Valid() bool {
 	}
 }
 
+// Defines values for ConnectionToolConfigKind.
+const (
+	ConnectionToolConfigKindMcp     ConnectionToolConfigKind = "mcp"
+	ConnectionToolConfigKindOpenapi ConnectionToolConfigKind = "openapi"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionToolConfigKind enum.
+func (e ConnectionToolConfigKind) Valid() bool {
+	switch e {
+	case ConnectionToolConfigKindMcp:
+		return true
+	case ConnectionToolConfigKindOpenapi:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectionToolConfigType.
 const (
 	Connection ConnectionToolConfigType = "connection"
@@ -102,79 +120,16 @@ func (e ConnectionToolConfigType) Valid() bool {
 
 // Defines values for ConnectionToolSettingsLoadMode.
 const (
-	ConnectionToolSettingsLoadModeExplicit   ConnectionToolSettingsLoadMode = "explicit"
-	ConnectionToolSettingsLoadModeSearchable ConnectionToolSettingsLoadMode = "searchable"
+	Explicit   ConnectionToolSettingsLoadMode = "explicit"
+	Searchable ConnectionToolSettingsLoadMode = "searchable"
 )
 
 // Valid indicates whether the value is a known member of the ConnectionToolSettingsLoadMode enum.
 func (e ConnectionToolSettingsLoadMode) Valid() bool {
 	switch e {
-	case ConnectionToolSettingsLoadModeExplicit:
+	case Explicit:
 		return true
-	case ConnectionToolSettingsLoadModeSearchable:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for McpToolConfigInputType.
-const (
-	McpToolConfigInputTypeMcp McpToolConfigInputType = "mcp"
-)
-
-// Valid indicates whether the value is a known member of the McpToolConfigInputType enum.
-func (e McpToolConfigInputType) Valid() bool {
-	switch e {
-	case McpToolConfigInputTypeMcp:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for McpToolConfigOutputType.
-const (
-	McpToolConfigOutputTypeMcp McpToolConfigOutputType = "mcp"
-)
-
-// Valid indicates whether the value is a known member of the McpToolConfigOutputType enum.
-func (e McpToolConfigOutputType) Valid() bool {
-	switch e {
-	case McpToolConfigOutputTypeMcp:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for OpenApiToolConfigType.
-const (
-	Openapi OpenApiToolConfigType = "openapi"
-)
-
-// Valid indicates whether the value is a known member of the OpenApiToolConfigType enum.
-func (e OpenApiToolConfigType) Valid() bool {
-	switch e {
-	case Openapi:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for OpenApiToolSettingsLoadMode.
-const (
-	OpenApiToolSettingsLoadModeExplicit   OpenApiToolSettingsLoadMode = "explicit"
-	OpenApiToolSettingsLoadModeSearchable OpenApiToolSettingsLoadMode = "searchable"
-)
-
-// Valid indicates whether the value is a known member of the OpenApiToolSettingsLoadMode enum.
-func (e OpenApiToolSettingsLoadMode) Valid() bool {
-	switch e {
-	case OpenApiToolSettingsLoadModeExplicit:
-		return true
-	case OpenApiToolSettingsLoadModeSearchable:
+	case Searchable:
 		return true
 	default:
 		return false
@@ -513,7 +468,7 @@ type AgentCreateRequest struct {
 	// SkillIds UUIDs of skills to attach to the agent.
 	SkillIds *[]openapi_types.UUID `json:"skill_ids"`
 
-	// Tools Tools attached to the agent (code/mcp/agent/openapi). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
+	// Tools Tools attached to the agent (code/connection/agent). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
 	Tools []AgentCreateRequest_Tools_Item `json:"tools"`
 
 	// Triggers Triggers that start the agent: cron schedules, or stream triggers on a stream whose sources are webhooks and polled providers. Created with the agent; if any cannot be created, neither the agent nor any trigger is kept.
@@ -803,14 +758,20 @@ type CollectionUpdateRequest struct {
 	Name        *string `json:"name"`
 }
 
-// ConnectionToolConfig A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.
+// ConnectionToolConfig A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.
 type ConnectionToolConfig struct {
+	// Kind The connection's kind; absent when it is missing.
+	Kind *ConnectionToolConfigKind `json:"kind,omitempty"`
+
 	// Missing The workspace sees no connection by this name; the run skips the entry.
 	Missing  *bool                     `json:"missing,omitempty"`
 	Name     string                    `json:"name"`
 	Settings *ConnectionToolSettings   `json:"settings"`
 	Type     *ConnectionToolConfigType `json:"type,omitempty"`
 }
+
+// ConnectionToolConfigKind The connection's kind; absent when it is missing.
+type ConnectionToolConfigKind string
 
 // ConnectionToolConfigType defines model for ConnectionToolConfig.Type.
 type ConnectionToolConfigType string
@@ -850,26 +811,6 @@ type McpInstanceAssociationBody struct {
 	NamespacePrefix *string   `json:"namespace_prefix"`
 }
 
-// McpToolConfigInput defines model for McpToolConfig-Input.
-type McpToolConfigInput struct {
-	Name     string                  `json:"name"`
-	Settings *McpToolSettings        `json:"settings"`
-	Type     *McpToolConfigInputType `json:"type,omitempty"`
-}
-
-// McpToolConfigInputType defines model for McpToolConfigInput.Type.
-type McpToolConfigInputType string
-
-// McpToolConfigOutput defines model for McpToolConfig-Output.
-type McpToolConfigOutput struct {
-	Name     string                   `json:"name"`
-	Settings *McpToolSettings         `json:"settings"`
-	Type     *McpToolConfigOutputType `json:"type,omitempty"`
-}
-
-// McpToolConfigOutputType defines model for McpToolConfigOutput.Type.
-type McpToolConfigOutputType string
-
 // McpToolPermission A single MCP tool the agent may call.
 //
 // Replaces the old “list[Any]“ for “allowed_tools“ (the former FIXME).
@@ -880,38 +821,6 @@ type McpToolPermission struct {
 	RequiresUserConfirmation *bool  `json:"requires_user_confirmation"`
 	ToolName                 string `json:"tool_name"`
 }
-
-// McpToolSettings Settings for an MCP server tool (a subset of the server's tools).
-type McpToolSettings struct {
-	AllowedTools             *[]McpToolPermission `json:"allowed_tools"`
-	RequiresUserConfirmation *bool                `json:"requires_user_confirmation"`
-}
-
-// OpenApiToolConfig defines model for OpenApiToolConfig.
-type OpenApiToolConfig struct {
-	Name     string                 `json:"name"`
-	Settings *OpenApiToolSettings   `json:"settings"`
-	Type     *OpenApiToolConfigType `json:"type,omitempty"`
-}
-
-// OpenApiToolConfigType defines model for OpenApiToolConfig.Type.
-type OpenApiToolConfigType string
-
-// OpenApiToolSettings Settings for an OpenAPI connection tool.
-//
-// “load_mode“ picks schema disclosure: "explicit" inlines every operation's
-// schema into each LLM call (legacy); "searchable" defers them behind a
-// “load_tools“ meta-tool. Honored only for openapi tools — which is exactly
-// why it lives here and nowhere else.
-type OpenApiToolSettings struct {
-	AllowedTools             *[]string                    `json:"allowed_tools"`
-	LoadMode                 *OpenApiToolSettingsLoadMode `json:"load_mode"`
-	OpenapiConnectionId      *string                      `json:"openapi_connection_id"`
-	RequiresUserConfirmation *bool                        `json:"requires_user_confirmation"`
-}
-
-// OpenApiToolSettingsLoadMode defines model for OpenApiToolSettings.LoadMode.
-type OpenApiToolSettingsLoadMode string
 
 // PaginatedResponseSkillResponse defines model for PaginatedResponse_SkillResponse_.
 type PaginatedResponseSkillResponse struct {
@@ -1494,40 +1403,6 @@ func (t *AgentCreateRequest_Tools_Item) MergeCodeToolConfig(v CodeToolConfig) er
 	return err
 }
 
-// AsMcpToolConfigInput returns the union data inside the AgentCreateRequest_Tools_Item as a McpToolConfigInput
-func (t AgentCreateRequest_Tools_Item) AsMcpToolConfigInput() (McpToolConfigInput, error) {
-	var body McpToolConfigInput
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMcpToolConfigInput overwrites any union data inside the AgentCreateRequest_Tools_Item as the provided McpToolConfigInput
-func (t *AgentCreateRequest_Tools_Item) FromMcpToolConfigInput(v McpToolConfigInput) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"mcp"}`))
-	t.union = b
-	return err
-}
-
-// MergeMcpToolConfigInput performs a merge with any union data inside the AgentCreateRequest_Tools_Item, using the provided McpToolConfigInput
-func (t *AgentCreateRequest_Tools_Item) MergeMcpToolConfigInput(v McpToolConfigInput) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"mcp"}`))
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
 // AsAgentToolConfig returns the union data inside the AgentCreateRequest_Tools_Item as a AgentToolConfig
 func (t AgentCreateRequest_Tools_Item) AsAgentToolConfig() (AgentToolConfig, error) {
 	var body AgentToolConfig
@@ -1553,40 +1428,6 @@ func (t *AgentCreateRequest_Tools_Item) MergeAgentToolConfig(v AgentToolConfig) 
 		return err
 	}
 	b, err = runtime.JSONMerge(b, []byte(`{"type":"agent"}`))
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsOpenApiToolConfig returns the union data inside the AgentCreateRequest_Tools_Item as a OpenApiToolConfig
-func (t AgentCreateRequest_Tools_Item) AsOpenApiToolConfig() (OpenApiToolConfig, error) {
-	var body OpenApiToolConfig
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromOpenApiToolConfig overwrites any union data inside the AgentCreateRequest_Tools_Item as the provided OpenApiToolConfig
-func (t *AgentCreateRequest_Tools_Item) FromOpenApiToolConfig(v OpenApiToolConfig) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"openapi"}`))
-	t.union = b
-	return err
-}
-
-// MergeOpenApiToolConfig performs a merge with any union data inside the AgentCreateRequest_Tools_Item, using the provided OpenApiToolConfig
-func (t *AgentCreateRequest_Tools_Item) MergeOpenApiToolConfig(v OpenApiToolConfig) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"openapi"}`))
 	if err != nil {
 		return err
 	}
@@ -1650,10 +1491,6 @@ func (t AgentCreateRequest_Tools_Item) ValueByDiscriminator() (interface{}, erro
 		return t.AsCodeToolConfig()
 	case "connection":
 		return t.AsConnectionToolConfig()
-	case "mcp":
-		return t.AsMcpToolConfigInput()
-	case "openapi":
-		return t.AsOpenApiToolConfig()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -1703,40 +1540,6 @@ func (t *AgentPresetResponse_Tools_Item) MergeCodeToolConfig(v CodeToolConfig) e
 	return err
 }
 
-// AsMcpToolConfigOutput returns the union data inside the AgentPresetResponse_Tools_Item as a McpToolConfigOutput
-func (t AgentPresetResponse_Tools_Item) AsMcpToolConfigOutput() (McpToolConfigOutput, error) {
-	var body McpToolConfigOutput
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMcpToolConfigOutput overwrites any union data inside the AgentPresetResponse_Tools_Item as the provided McpToolConfigOutput
-func (t *AgentPresetResponse_Tools_Item) FromMcpToolConfigOutput(v McpToolConfigOutput) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"mcp"}`))
-	t.union = b
-	return err
-}
-
-// MergeMcpToolConfigOutput performs a merge with any union data inside the AgentPresetResponse_Tools_Item, using the provided McpToolConfigOutput
-func (t *AgentPresetResponse_Tools_Item) MergeMcpToolConfigOutput(v McpToolConfigOutput) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"mcp"}`))
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
 // AsAgentToolConfig returns the union data inside the AgentPresetResponse_Tools_Item as a AgentToolConfig
 func (t AgentPresetResponse_Tools_Item) AsAgentToolConfig() (AgentToolConfig, error) {
 	var body AgentToolConfig
@@ -1762,40 +1565,6 @@ func (t *AgentPresetResponse_Tools_Item) MergeAgentToolConfig(v AgentToolConfig)
 		return err
 	}
 	b, err = runtime.JSONMerge(b, []byte(`{"type":"agent"}`))
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsOpenApiToolConfig returns the union data inside the AgentPresetResponse_Tools_Item as a OpenApiToolConfig
-func (t AgentPresetResponse_Tools_Item) AsOpenApiToolConfig() (OpenApiToolConfig, error) {
-	var body OpenApiToolConfig
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromOpenApiToolConfig overwrites any union data inside the AgentPresetResponse_Tools_Item as the provided OpenApiToolConfig
-func (t *AgentPresetResponse_Tools_Item) FromOpenApiToolConfig(v OpenApiToolConfig) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"openapi"}`))
-	t.union = b
-	return err
-}
-
-// MergeOpenApiToolConfig performs a merge with any union data inside the AgentPresetResponse_Tools_Item, using the provided OpenApiToolConfig
-func (t *AgentPresetResponse_Tools_Item) MergeOpenApiToolConfig(v OpenApiToolConfig) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"openapi"}`))
 	if err != nil {
 		return err
 	}
@@ -1859,10 +1628,6 @@ func (t AgentPresetResponse_Tools_Item) ValueByDiscriminator() (interface{}, err
 		return t.AsCodeToolConfig()
 	case "connection":
 		return t.AsConnectionToolConfig()
-	case "mcp":
-		return t.AsMcpToolConfigOutput()
-	case "openapi":
-		return t.AsOpenApiToolConfig()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -1912,40 +1677,6 @@ func (t *AgentResponse_Tools_Item) MergeCodeToolConfig(v CodeToolConfig) error {
 	return err
 }
 
-// AsMcpToolConfigOutput returns the union data inside the AgentResponse_Tools_Item as a McpToolConfigOutput
-func (t AgentResponse_Tools_Item) AsMcpToolConfigOutput() (McpToolConfigOutput, error) {
-	var body McpToolConfigOutput
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMcpToolConfigOutput overwrites any union data inside the AgentResponse_Tools_Item as the provided McpToolConfigOutput
-func (t *AgentResponse_Tools_Item) FromMcpToolConfigOutput(v McpToolConfigOutput) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"mcp"}`))
-	t.union = b
-	return err
-}
-
-// MergeMcpToolConfigOutput performs a merge with any union data inside the AgentResponse_Tools_Item, using the provided McpToolConfigOutput
-func (t *AgentResponse_Tools_Item) MergeMcpToolConfigOutput(v McpToolConfigOutput) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"mcp"}`))
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
 // AsAgentToolConfig returns the union data inside the AgentResponse_Tools_Item as a AgentToolConfig
 func (t AgentResponse_Tools_Item) AsAgentToolConfig() (AgentToolConfig, error) {
 	var body AgentToolConfig
@@ -1971,40 +1702,6 @@ func (t *AgentResponse_Tools_Item) MergeAgentToolConfig(v AgentToolConfig) error
 		return err
 	}
 	b, err = runtime.JSONMerge(b, []byte(`{"type":"agent"}`))
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsOpenApiToolConfig returns the union data inside the AgentResponse_Tools_Item as a OpenApiToolConfig
-func (t AgentResponse_Tools_Item) AsOpenApiToolConfig() (OpenApiToolConfig, error) {
-	var body OpenApiToolConfig
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromOpenApiToolConfig overwrites any union data inside the AgentResponse_Tools_Item as the provided OpenApiToolConfig
-func (t *AgentResponse_Tools_Item) FromOpenApiToolConfig(v OpenApiToolConfig) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"openapi"}`))
-	t.union = b
-	return err
-}
-
-// MergeOpenApiToolConfig performs a merge with any union data inside the AgentResponse_Tools_Item, using the provided OpenApiToolConfig
-func (t *AgentResponse_Tools_Item) MergeOpenApiToolConfig(v OpenApiToolConfig) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"openapi"}`))
 	if err != nil {
 		return err
 	}
@@ -2068,10 +1765,6 @@ func (t AgentResponse_Tools_Item) ValueByDiscriminator() (interface{}, error) {
 		return t.AsCodeToolConfig()
 	case "connection":
 		return t.AsConnectionToolConfig()
-	case "mcp":
-		return t.AsMcpToolConfigOutput()
-	case "openapi":
-		return t.AsOpenApiToolConfig()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -2121,40 +1814,6 @@ func (t *AgentUpdate_Tools_Item) MergeCodeToolConfig(v CodeToolConfig) error {
 	return err
 }
 
-// AsMcpToolConfigInput returns the union data inside the AgentUpdate_Tools_Item as a McpToolConfigInput
-func (t AgentUpdate_Tools_Item) AsMcpToolConfigInput() (McpToolConfigInput, error) {
-	var body McpToolConfigInput
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMcpToolConfigInput overwrites any union data inside the AgentUpdate_Tools_Item as the provided McpToolConfigInput
-func (t *AgentUpdate_Tools_Item) FromMcpToolConfigInput(v McpToolConfigInput) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"mcp"}`))
-	t.union = b
-	return err
-}
-
-// MergeMcpToolConfigInput performs a merge with any union data inside the AgentUpdate_Tools_Item, using the provided McpToolConfigInput
-func (t *AgentUpdate_Tools_Item) MergeMcpToolConfigInput(v McpToolConfigInput) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"mcp"}`))
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
 // AsAgentToolConfig returns the union data inside the AgentUpdate_Tools_Item as a AgentToolConfig
 func (t AgentUpdate_Tools_Item) AsAgentToolConfig() (AgentToolConfig, error) {
 	var body AgentToolConfig
@@ -2180,40 +1839,6 @@ func (t *AgentUpdate_Tools_Item) MergeAgentToolConfig(v AgentToolConfig) error {
 		return err
 	}
 	b, err = runtime.JSONMerge(b, []byte(`{"type":"agent"}`))
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsOpenApiToolConfig returns the union data inside the AgentUpdate_Tools_Item as a OpenApiToolConfig
-func (t AgentUpdate_Tools_Item) AsOpenApiToolConfig() (OpenApiToolConfig, error) {
-	var body OpenApiToolConfig
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromOpenApiToolConfig overwrites any union data inside the AgentUpdate_Tools_Item as the provided OpenApiToolConfig
-func (t *AgentUpdate_Tools_Item) FromOpenApiToolConfig(v OpenApiToolConfig) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"openapi"}`))
-	t.union = b
-	return err
-}
-
-// MergeOpenApiToolConfig performs a merge with any union data inside the AgentUpdate_Tools_Item, using the provided OpenApiToolConfig
-func (t *AgentUpdate_Tools_Item) MergeOpenApiToolConfig(v OpenApiToolConfig) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	b, err = runtime.JSONMerge(b, []byte(`{"type":"openapi"}`))
 	if err != nil {
 		return err
 	}
@@ -2277,10 +1902,6 @@ func (t AgentUpdate_Tools_Item) ValueByDiscriminator() (interface{}, error) {
 		return t.AsCodeToolConfig()
 	case "connection":
 		return t.AsConnectionToolConfig()
-	case "mcp":
-		return t.AsMcpToolConfigInput()
-	case "openapi":
-		return t.AsOpenApiToolConfig()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}

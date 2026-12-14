@@ -411,7 +411,7 @@ func TestAnExistingMCPIsLinkedNeverWritten(t *testing.T) {
 		t.Fatalf("entity %+v, names %v, updates %v, verified %v", e, mcps.names, mcps.updates, mcps.verified)
 	}
 	tools := f.agents.created[0].Tools
-	if len(tools) != 1 || tools[0].Type != "mcp" || tools[0].Name != "inst-sentry" {
+	if len(tools) != 1 || tools[0].Type != "connection" || tools[0].Name != "inst-sentry" {
 		t.Fatalf("agent tools = %+v", tools)
 	}
 

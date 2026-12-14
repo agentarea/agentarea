@@ -22,32 +22,21 @@ export interface FolderLinks {
   connections?: { id: string }[] | null;
 }
 
-/** A connection as usage keys it: an agent names it by id or name, under its kind's tool type. */
+/** A connection as usage keys it: an agent's connection entry names it by id. */
 export interface ConnectionKey {
   id: string;
-  name: string;
-  kind: "mcp" | "openapi";
 }
 
 /**
- * A raw agent tool-config references a connection by UUID or by name, under
- * the tool type of its kind — the same rule the backend applies in
- * `_mcp_config_matches`. Names are matched within a kind only. A
- * `connection` entry (ADR-0071) names a connection of either kind by its id.
+ * An agent's `connection` entry names a connection of either kind by its id
+ * (ADR-0071); an entry naming no connection of the list counts for none.
  */
 export function buildConnectionUsage(
   agents: AgentResponse[],
   connectionKeys: ConnectionKey[],
   folders: FolderLinks[] = []
 ): Record<string, ConnectionUsage> {
-  const keyById = new Map<string, string>();
   const ids = new Set(connectionKeys.map((connection) => connection.id));
-  for (const connection of connectionKeys) {
-    keyById.set(`${connection.kind}:${connection.id}`, connection.id);
-    if (connection.name) {
-      keyById.set(`${connection.kind}:${connection.name}`, connection.id);
-    }
-  }
 
   const grantedByConnection = new Map<string, Set<string>>();
   const agentsByConnection = new Map<string, number>();
@@ -57,20 +46,9 @@ export function buildConnectionUsage(
     // One agent may list the same connection once; count it once per config.
     const seen = new Set<string>();
     for (const toolConfig of agent.tools ?? []) {
-      if (
-        toolConfig.type !== "mcp" &&
-        toolConfig.type !== "openapi" &&
-        toolConfig.type !== "connection"
-      ) {
-        continue;
-      }
-      const connectionId =
-        toolConfig.type === "connection"
-          ? ids.has(toolConfig.name)
-            ? toolConfig.name
-            : undefined
-          : keyById.get(`${toolConfig.type}:${toolConfig.name}`);
-      if (!connectionId || seen.has(connectionId)) continue;
+      if (toolConfig.type !== "connection") continue;
+      const connectionId = toolConfig.name;
+      if (!ids.has(connectionId) || seen.has(connectionId)) continue;
       seen.add(connectionId);
       agentsByConnection.set(
         connectionId,
@@ -84,11 +62,8 @@ export function buildConnectionUsage(
       }
       const granted =
         grantedByConnection.get(connectionId) ?? new Set<string>();
-      // An API connection's settings list operation names; an MCP server's, permissions.
       for (const permission of allowed) {
-        granted.add(
-          typeof permission === "string" ? permission : permission.tool_name
-        );
+        granted.add(permission.tool_name);
       }
       grantedByConnection.set(connectionId, granted);
     }

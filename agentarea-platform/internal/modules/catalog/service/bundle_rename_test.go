@@ -8,14 +8,17 @@ import (
 	"testing"
 )
 
-// The Acme channel: a one-agent folder (agent key "agent") moved to agentarea.yaml.
-func acmeLegacy() StrPairs {
-	return StrPairs{
-		{"agent.yaml", "name: acme-channel\nmodel: us-model\n"},
-		{"instructions.md", "Run the channel."},
-		{"policies/instagram-off.yaml", "target: 'tool:instagram_post'\neffect: deny\n"},
-		{"policies/telegram-publish-approval.yaml", "target: 'tool:telegram_send'\neffect: approval\n"},
-	}
+// The Acme channel as an install of the one-agent folder layout recorded it
+// (agent key "agent"), before it moved to agentarea.yaml.
+func acmeLegacy(t *testing.T) Bundle {
+	return mustParse(t, `
+name: acme-channel
+agents:
+  - {key: agent, name: acme-channel, model: us-model, instruction: Run the channel.}
+policies:
+  - {key: instagram-off, subject: agent, target: "tool:instagram_post", effect: deny}
+  - {key: telegram-publish-approval, subject: agent, target: "tool:telegram_send", effect: approval}
+`)
 }
 
 func acmeTeam(agentFront string) StrPairs {
@@ -59,7 +62,7 @@ func planned(p ImportPreview) []string {
 
 func TestAcmeMovesToAgentareaYAMLByRenamedFrom(t *testing.T) {
 	f := newDeployFixture(t)
-	legacy := loadFolder(t, acmeLegacy())
+	legacy := acmeLegacy(t)
 	_, first, err := f.install(t, &legacy, nil)
 	if err != nil {
 		t.Fatal(err)

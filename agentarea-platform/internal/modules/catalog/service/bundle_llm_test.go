@@ -83,8 +83,9 @@ func TestBundleLLMToolsetModelErrors(t *testing.T) {
 }
 
 func TestBundleFolderAgentTakesLLMModels(t *testing.T) {
-	b, _, err := LoadBundleFolder(StrPairs{{"agent.yaml", "name: r\nmodel: m\ntoolsets:\n  - name: agentarea/llm\n" +
-		"    models: [gemini-flash, {name: argon, reasoning_max_tokens: 2048}]\n"}, {"instructions.md", "Go.\n"}})
+	b, _, err := LoadBundleFolder(StrPairs{{"agentarea.yaml", "name: r\nschema_version: 2\nagents: {include: ./agents/*.md}\n"},
+		{"agents/r.md", "---\nname: r\nmodel: m\ntoolsets:\n  - name: agentarea/llm\n" +
+			"    models: [gemini-flash, {name: argon, reasoning_max_tokens: 2048}]\n---\nGo.\n"}})
 	want := []BundleToolset{{Name: "agentarea/llm", Models: []BundleToolsetModel{{Name: "gemini-flash"}, {Name: "argon", ReasoningMaxTokens: i64(2048)}}}}
 	if err != nil || !reflect.DeepEqual(b.Agents[0].Toolsets, want) {
 		t.Fatalf("toolsets = %+v, %v", b.Agents[0].Toolsets, err)

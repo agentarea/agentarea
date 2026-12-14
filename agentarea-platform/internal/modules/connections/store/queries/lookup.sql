@@ -22,7 +22,7 @@ WHERE id = ANY(@ids::uuid[]) AND kind = 'openapi' AND (workspace_id = @workspace
 
 -- name: ConnectionsNamed :many
 SELECT id, created_by, managed_by FROM connections
-WHERE name = @name AND (@kind::text = '' OR kind = @kind::text) AND (workspace_id = @workspace_id OR managed_by = 'platform')
+WHERE name = @name AND (workspace_id = @workspace_id OR managed_by = 'platform')
 ORDER BY created_at DESC;
 
 -- name: ConnectionsCreatedBy :many

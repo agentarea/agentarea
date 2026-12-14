@@ -3,8 +3,7 @@ import type {
   AgentResponse,
   AgentUpdate,
   CodeToolConfig,
-  McpToolConfigOutput,
-  OpenApiToolConfig,
+  ConnectionToolConfig,
 } from "@/api/client/types.gen";
 import type {
   AgentFormValues,
@@ -15,11 +14,16 @@ import type {
 
 type AgentTool = NonNullable<AgentResponse["tools"]>[number];
 
-const FORM_TOOL_TYPES: ReadonlySet<AgentTool["type"]> = new Set([
-  "mcp",
-  "openapi",
-  "code",
-]);
+/** A connection entry of the kind the form edits it as; one of no known kind is carried. */
+function isConnectionOf(
+  kind: NonNullable<ConnectionToolConfig["kind"]>
+): (t: AgentTool) => t is ConnectionToolConfig {
+  return (t): t is ConnectionToolConfig =>
+    t.type === "connection" && t.kind === kind;
+}
+
+const isMcpConnection = isConnectionOf("mcp");
+const isOpenApiConnection = isConnectionOf("openapi");
 
 function toFormSkill(skill: Record<string, unknown>): AgentSkill {
   const { id, name, description } = skill;
@@ -49,27 +53,22 @@ export function toToolsConfig(
   tools: AgentTool[]
 ): AgentFormValues["tools_config"] {
   return {
-    mcp_server_configs: tools
-      .filter((t): t is McpToolConfigOutput => t.type === "mcp")
-      .map((t) => ({
-        mcp_server_id: t.name,
-        allowed_tools:
-          t.settings?.allowed_tools?.map((tool) => ({
-            tool_name: tool.tool_name,
-            requires_user_confirmation:
-              tool.requires_user_confirmation ?? false,
-          })) ?? null,
-      })),
-    openapi_configs: tools
-      .filter((t): t is OpenApiToolConfig => t.type === "openapi")
-      .map((t) => ({
-        // Legacy entries stored the display name in `name`.
-        openapi_connection_id: t.settings?.openapi_connection_id ?? t.name,
-        allowed_tools: t.settings?.allowed_tools ?? null,
-        load_mode: t.settings?.load_mode ?? undefined,
-        requires_user_confirmation:
-          t.settings?.requires_user_confirmation ?? false,
-      })),
+    mcp_server_configs: tools.filter(isMcpConnection).map((t) => ({
+      mcp_server_id: t.name,
+      allowed_tools:
+        t.settings?.allowed_tools?.map((tool) => ({
+          tool_name: tool.tool_name,
+          requires_user_confirmation: tool.requires_user_confirmation ?? false,
+        })) ?? null,
+    })),
+    openapi_configs: tools.filter(isOpenApiConnection).map((t) => ({
+      openapi_connection_id: t.name,
+      allowed_tools:
+        t.settings?.allowed_tools?.map((tool) => tool.tool_name) ?? null,
+      load_mode: t.settings?.load_mode ?? undefined,
+      requires_user_confirmation:
+        t.settings?.requires_user_confirmation ?? false,
+    })),
     builtin_tools: tools
       .filter((t): t is CodeToolConfig => t.type === "code")
       .map((t) => ({
@@ -82,7 +81,9 @@ export function toToolsConfig(
         ...toModelIds(t.settings ?? {}),
         ...(t.settings?.models ? { models: t.settings.models } : {}),
       })),
-    carried_tools: tools.filter((t) => !FORM_TOOL_TYPES.has(t.type)),
+    carried_tools: tools.filter(
+      (t) => t.type !== "code" && !isMcpConnection(t) && !isOpenApiConnection(t)
+    ),
   };
 }
 
@@ -137,7 +138,7 @@ export function toToolsPayload(
         requires_user_confirmation: tool.requires_user_confirmation ?? false,
       })) ?? null;
     tools.push({
-      type: "mcp",
+      type: "connection",
       name: mcp.mcp_server_id,
       settings: { allowed_tools: allowed },
     });
@@ -145,11 +146,11 @@ export function toToolsPayload(
 
   for (const openapi of toolsConfig.openapi_configs ?? []) {
     tools.push({
-      type: "openapi",
+      type: "connection",
       name: openapi.openapi_connection_id,
       settings: {
-        openapi_connection_id: openapi.openapi_connection_id,
-        allowed_tools: openapi.allowed_tools ?? null,
+        allowed_tools:
+          openapi.allowed_tools?.map((tool_name) => ({ tool_name })) ?? null,
         load_mode: openapi.load_mode,
         requires_user_confirmation: openapi.requires_user_confirmation ?? null,
       },

@@ -1,7 +1,7 @@
 import type {
   AgentResponse,
+  ConnectionToolSettings,
   McpServerInstanceResponse,
-  McpToolSettings,
   OpenApiConnectionResponse,
 } from "@/api/client/types.gen";
 import { resolveMcpRef } from "@/lib/mcp/resolveMcpRef";
@@ -18,7 +18,7 @@ export type ExecutionResource = {
 /** A connection of either kind (ADR-0071) the run gets, from the agent or the task. */
 export type ExecutionConnection = ExecutionResource & {
   kind: "mcp" | "openapi";
-  settings: McpToolSettings | null;
+  settings: ConnectionToolSettings | null;
   tools: Array<{ name: string; approval: boolean; unavailable: boolean }>;
   restricted: boolean;
 };
@@ -52,8 +52,9 @@ export function buildExecutionResources({
   const addConnection = (
     ref: TaskParameterRef,
     inherited: boolean,
-    settings: McpToolSettings | null = null,
-    // The agent's entry says its kind; a task's reference is resolved.
+    settings: ConnectionToolSettings | null = null,
+    // The agent's entry says its kind, unless its connection is missing; a
+    // task's reference is resolved.
     declared?: ExecutionConnection["kind"]
   ) => {
     const resolvable = inherited || TASK_RESOURCE_ID.test(ref.id);
@@ -130,23 +131,8 @@ export function buildExecutionResources({
   };
 
   for (const tool of agent?.tools ?? []) {
-    if (tool.type === "mcp")
-      addConnection({ id: tool.name }, true, tool.settings ?? null, "mcp");
-    if (tool.type === "openapi") {
-      // An API connection's operations are names; as a tool list they read
-      // like an MCP server's, with the approval set on the whole connection.
-      const allowed = tool.settings?.allowed_tools ?? null;
-      addConnection(
-        { id: tool.settings?.openapi_connection_id ?? tool.name },
-        true,
-        {
-          requires_user_confirmation:
-            tool.settings?.requires_user_confirmation ?? null,
-          allowed_tools: allowed?.map((name) => ({ tool_name: name })) ?? null,
-        },
-        "openapi"
-      );
-    }
+    if (tool.type === "connection")
+      addConnection({ id: tool.name }, true, tool.settings ?? null, tool.kind);
   }
   selectedConnections.forEach((ref) => addConnection(ref, false));
 

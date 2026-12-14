@@ -261,8 +261,6 @@ func TestLoadTeamFolderRefusals(t *testing.T) {
 			"schedules/mwf-posts.md: selected by both schedules and channels"},
 		{"bad include", entry("channels: {include: 3}\n"), "agentarea.yaml:18: channels.include must be a glob or a list of globs"},
 		{"escaping glob", entry("channels: {include: ../x/*.yaml}\n"), "agentarea.yaml:18: channels.include '../x/*.yaml' must stay inside the folder"},
-		{"both layouts", with(teamFiles(), "agent.yaml", "name: x\n"),
-			"agent.yaml and agentarea.yaml are both at the folder root; keep agentarea.yaml and move the agent into agents/"},
 		{"bad yaml", with(teamFiles(), "connections/sheets.yaml", "name: [\n"), "connections/sheets.yaml: "},
 	}
 	for _, c := range cases {
@@ -288,21 +286,12 @@ func TestLoadTeamFolderRefusals(t *testing.T) {
 	}
 }
 
-func TestLoadLegacyFolderWarnsDeprecated(t *testing.T) {
-	_, issues, err := LoadBundleFolder(StrPairs{{"agent.yaml", "name: a\nmodel: m\n"}, {"instructions.md", "Hi"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(issues) != 1 || issues[0].Severity != SeverityWarn ||
-		issues[0].Message != "agent.yaml: this one-agent layout is deprecated; move to agentarea.yaml with agents/*.md (ADR-0060)" {
-		t.Fatalf("issues = %+v", issues)
-	}
-}
-
-func TestLegacyFolderRefusesWorkspacePolicy(t *testing.T) {
-	_, _, err := LoadBundleFolder(StrPairs{{"agent.yaml", "name: a\nmodel: m\n"},
-		{"policies/budget.yaml", "subject: workspace\ntarget: spend\neffect: cap\nparams: {amount_usd: 5}\n"}})
-	if err == nil || !strings.HasPrefix(err.Error(), "policies/budget.yaml: policy 'budget': subject 'workspace' is refused") {
+// The one-agent agent.yaml layout is not read: the folder is refused with where to move it.
+func TestLoadOneAgentFolderRefused(t *testing.T) {
+	_, _, err := LoadBundleFolder(StrPairs{{"agent.yaml", "name: a\nmodel: m\n"}, {"instructions.md", "Hi"}})
+	var pe *BundleParseError
+	if !errors.As(err, &pe) || pe.Msg != "agentarea.yaml: missing; the folder root must hold agentarea.yaml; "+
+		"the one-agent agent.yaml layout is no longer read: move the agent to agents/<key>.md under an agentarea.yaml (ADR-0060)" {
 		t.Fatalf("err = %v", err)
 	}
 }

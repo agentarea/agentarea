@@ -25,18 +25,18 @@ describe("toToolsPayload", () => {
     });
 
     expect(tools).toMatchObject([
-      { type: "mcp", settings: { allowed_tools: null } },
-      { type: "mcp", settings: { allowed_tools: [] } },
+      { type: "connection", settings: { allowed_tools: null } },
+      { type: "connection", settings: { allowed_tools: [] } },
       {
-        type: "mcp",
+        type: "connection",
         settings: {
           allowed_tools: [
             { tool_name: "list_issues", requires_user_confirmation: false },
           ],
         },
       },
-      { type: "openapi", settings: { allowed_tools: null } },
-      { type: "openapi", settings: { allowed_tools: [] } },
+      { type: "connection", settings: { allowed_tools: null } },
+      { type: "connection", settings: { allowed_tools: [] } },
     ]);
   });
 
@@ -116,8 +116,9 @@ const delegation = {
 
 const tools: NonNullable<AgentResponse["tools"]> = [
   {
-    type: "mcp",
+    type: "connection",
     name: "agentarea-github",
+    kind: "mcp",
     settings: {
       allowed_tools: [
         { tool_name: "list_issues", requires_user_confirmation: false },
@@ -126,11 +127,11 @@ const tools: NonNullable<AgentResponse["tools"]> = [
     },
   },
   {
-    type: "openapi",
+    type: "connection",
     name: "crm-connection-id",
+    kind: "openapi",
     settings: {
-      openapi_connection_id: "crm-connection-id",
-      allowed_tools: ["createLead"],
+      allowed_tools: [{ tool_name: "createLead" }],
       load_mode: "searchable",
       requires_user_confirmation: true,
     },
@@ -180,8 +181,12 @@ describe("fromAgent -> toAgentUpdate", () => {
   it("round-trips every tool, load_mode, skill and a2ui_enabled", () => {
     const update = toAgentUpdate(fromAgent(agent));
 
+    // A connection's kind is the response's to give; the update names it only.
+    const sent = tools.map((tool) =>
+      tool.type === "connection" ? { ...tool, kind: undefined } : tool
+    );
     expect(update.tools).toHaveLength(tools.length);
-    expect(update.tools).toEqual(expect.arrayContaining(tools));
+    expect(update.tools).toEqual(expect.arrayContaining(sent));
     expect(update.skill_ids).toEqual([
       "skill-lead-scoring",
       "skill-reply-drafts",

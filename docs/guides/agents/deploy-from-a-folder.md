@@ -99,8 +99,7 @@ change the object; changing its `name` does — see
     ```
 
     This writes `agentarea.yaml` with one `model` setup field and an `agents`
-    include, and `agents/acme-content.md`. It refuses to overwrite either file,
-    or a folder that has an `agent.yaml`.
+    include, and `agents/acme-content.md`. It refuses to overwrite either file.
   </Step>
 
   <Step title="Write the agents">
@@ -711,9 +710,8 @@ bundle still declares, block the plan. Once the rename is deployed,
 
 Bundle v1, `schema_version: 1`, listed MCP servers under `mcp:` and API
 connections under `openapi:`, and an agent named them `mcp` and `openapi`. The
-platform reads only v2 and refuses a v1 folder. `agentarea deploy` converts a
-v1 folder before it sends it, without touching the files, and says which ones
-it converted. To rewrite the folder itself:
+platform reads only v2, and `agentarea deploy` refuses a v1 folder before it
+sends anything, naming the command that rewrites it:
 
 ```bash
 agentarea convert acme-content
@@ -748,9 +746,9 @@ rest of the file keeps its text.
 ## Moving from agent.yaml
 
 A folder with `agent.yaml` and `instructions.md` instead of `agentarea.yaml`
-still deploys as one agent, with a deprecation warning. A folder with both
-files is refused. To move a deployed one-agent folder without creating a
-second agent:
+is the old one-agent layout, which is no longer read: a deploy refuses it. To
+move a one-agent folder that was deployed before without creating a second
+agent:
 
 1. Write `agentarea.yaml` with `schema_version: 2`, the same `name` and one
    include per subdirectory you keep: `connections` for `mcp/` (add
@@ -857,8 +855,10 @@ see [start a task](/guides/tasks/start-a-task).
 
 <AccordionGroup>
   <Accordion title="Deploy fails with No agentarea.yaml">
-    The folder root has neither `agentarea.yaml` nor `agent.yaml`. Run
-    `agentarea init <dir>`, or deploy the folder that holds the entry file.
+    The folder root has no `agentarea.yaml`. Run `agentarea init <dir>`, or
+    deploy the folder that holds the entry file. A folder with `agent.yaml`
+    uses the old one-agent layout: see
+    [moving from agent.yaml](#moving-from-agentyaml).
   </Accordion>
   <Accordion title="Deploy says the folder is bundle v1">
     `schema_version: 1` folders list MCP servers and API connections in

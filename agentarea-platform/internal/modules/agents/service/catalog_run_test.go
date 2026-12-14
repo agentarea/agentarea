@@ -19,9 +19,9 @@ type runBindConnections struct {
 	refused []bool
 }
 
-func (f *runBindConnections) BindName(_ context.Context, _ authn.Caller, name, kind string, refuseUnbound bool) (string, error) {
+func (f *runBindConnections) BindName(_ context.Context, _ authn.Caller, name string, refuseUnbound bool) (string, error) {
 	f.refused = append(f.refused, refuseUnbound)
-	return f.bound[kind+":"+name], nil
+	return f.bound[name], nil
 }
 
 type runPolicyBy struct {
@@ -41,10 +41,10 @@ func (p *runPolicyBy) RequireAllowed(_ context.Context, c authn.Caller, _, _ str
 func TestCatalogDefinitionRunsAnUninstalledCatalogAgentFromItsDefinition(t *testing.T) {
 	ctx := context.Background()
 	_, _, s, c := clientSetup(t)
-	conns := &runBindConnections{bound: map[string]string{"mcp:github": "11111111-2222-3333-4444-555555555555", "mcp:petstore": "66666666-2222-3333-4444-555555555555"}}
+	conns := &runBindConnections{bound: map[string]string{"github": "11111111-2222-3333-4444-555555555555"}}
 	s.UseConnections(conns)
 	item := agentItem("Researcher", `{"instruction":"Find things","description":"From spec","planning":true,
-		"tools":[{"type":"mcp","name":"github"},{"type":"code","name":"agentarea/files"},{"type":"openapi","name":"petstore"}]}`)
+		"tools":[{"type":"connection","name":"github"},{"type":"code","name":"agentarea/files"},{"type":"connection","name":"petstore"}]}`)
 	items := &agentFakeItems{agents: map[string]catalogapi.CatalogItem{item.ID: item}}
 	policy := &runPolicyBy{}
 	x := CatalogRun{S: s, Items: items, Policy: policy}
@@ -57,8 +57,7 @@ func TestCatalogDefinitionRunsAnUninstalledCatalogAgentFromItsDefinition(t *test
 		!def.Planning || def.AgentType != "stateless" || def.ModelID != "" || def.Archived || def.RegistryItemID != item.ID || len(def.Skills) != 0 {
 		t.Fatalf("definition %+v", def)
 	}
-	// An API connection named in the spec binds to an API connection only,
-	// never to the MCP server of that name (ADR-0071).
+	// A connection the spec names binds by name; one no connection carries keeps its name.
 	if len(def.Tools) != 3 || def.Tools[0].Name != "11111111-2222-3333-4444-555555555555" || def.Tools[1].Name != "agentarea/files" || def.Tools[2].Name != "petstore" {
 		t.Fatalf("tools %+v", def.Tools)
 	}

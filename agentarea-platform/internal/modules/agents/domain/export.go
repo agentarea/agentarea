@@ -200,7 +200,7 @@ func exportMCPs(instances []ExportMCP, setup *exportSetup) ([]any, map[string]st
 	builtin := map[string]bool{}
 	for _, inst := range instances {
 		if inst.Builtin {
-			builtin[inst.ID], builtin[inst.Name] = true, true
+			builtin[inst.ID] = true
 			continue
 		}
 		key := ExportBundleKey("mcp", inst.Name, inst.ID)
@@ -479,24 +479,16 @@ func exportAgents(agents []ExportAgent, skillKeys, mcpKeys map[string]string, bu
 				if !has(toolsets, t.Name) {
 					toolsets = append(toolsets, t.Name)
 				}
-			case "mcp":
+			case ToolConnection:
 				k, ok := mcpKeys[t.Name]
 				if !ok {
-					if builtinMCP[t.Name] {
-						continue
-					}
-					return nil, nil, exportInvalid("MCP '%s' attached to agent '%s' could not be exported: it is not an MCP connection of this workspace", t.Name, a.Name)
+					k, ok = apiKeys[t.Name]
 				}
-				if !has(connections, k) {
-					connections = append(connections, k)
-				}
-			case "openapi":
-				k, ok := apiKeys[t.Name]
 				if !ok {
-					if builtinAPI[t.Name] {
+					if builtinMCP[t.Name] || builtinAPI[t.Name] {
 						continue
 					}
-					return nil, nil, exportInvalid("API connection '%s' attached to agent '%s' could not be exported: it is not an API connection of this workspace", t.Name, a.Name)
+					return nil, nil, exportInvalid("Connection '%s' attached to agent '%s' could not be exported: it is not a connection of this workspace", t.Name, a.Name)
 				}
 				if !has(connections, k) {
 					connections = append(connections, k)

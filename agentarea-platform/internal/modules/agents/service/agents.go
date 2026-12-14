@@ -167,7 +167,7 @@ func (s *Service) bindMCP(ctx context.Context, c authn.Caller, tools []domain.To
 		if t.Type != domain.ToolConnection || t.Name == "" || isUUID(t.Name) {
 			continue
 		}
-		id, err := s.d.Connections.BindName(ctx, c, t.Name, t.Kind, refuseUnbound)
+		id, err := s.d.Connections.BindName(ctx, c, t.Name, refuseUnbound)
 		if err != nil {
 			return err
 		}

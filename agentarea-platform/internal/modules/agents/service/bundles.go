@@ -36,24 +36,8 @@ func bundleRefusal(err error) error {
 	return err
 }
 
-// storedBundleTool is a folder's MCP server or API connection as the agent
-// saves it, a connection entry named by the connection's id (ADR-0071); any
-// other tool as it is.
-func storedBundleTool(t catalogapi.BundleTool) catalogapi.BundleTool {
-	if t.Type != wireMCP && t.Type != wireOpenAPI {
-		return t
-	}
-	t.Type = domain.ToolConnection
-	if t.ConnectionID != nil {
-		t.Name = *t.ConnectionID
-	}
-	t.ConnectionID = nil
-	return t
-}
-
 // bundleTool is a folder's tool as the agent saves it.
 func bundleTool(t catalogapi.BundleTool) domain.Tool {
-	t = storedBundleTool(t)
 	out := domain.Tool{Type: t.Type, Name: t.Name}
 	switch {
 	case t.AgentID != nil:
@@ -179,7 +163,6 @@ func (b BundleAgents) CreateAgent(ctx context.Context, c authn.Caller, in catalo
 // and keeps the settings set on it; only its name and agent id follow the folder.
 // A code toolset the folder declares takes the folder's image, video and called models.
 func bundleToolsAfter(current []domain.Tool, in catalogapi.BundleAgentUpdate) []domain.Tool {
-	in.Tools, in.ManagedTools = storedBundleTools(in.Tools), storedBundleTools(in.ManagedTools)
 	type ref struct{ typ, name string }
 	managed, wanted := map[ref]bool{}, map[ref]bool{}
 	managedAgents := map[string]bool{}
@@ -250,17 +233,6 @@ func bundleToolsAfter(current []domain.Tool, in catalogapi.BundleAgentUpdate) []
 		tools = []domain.Tool{}
 	}
 	return tools
-}
-
-func storedBundleTools(l []catalogapi.BundleTool) []catalogapi.BundleTool {
-	if l == nil {
-		return nil
-	}
-	out := make([]catalogapi.BundleTool, len(l))
-	for i, t := range l {
-		out[i] = storedBundleTool(t)
-	}
-	return out
 }
 
 // UpdateAgent applies the folder to the agent: the tools and skills it

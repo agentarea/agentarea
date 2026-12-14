@@ -148,6 +148,8 @@ interface MemberOption {
 interface ToolConfigLike {
   type?: string | null;
   name?: string | null;
+  /** A connection entry's kind; absent when the workspace does not see it. */
+  kind?: string | null;
   settings?: {
     allowed_tools?: unknown;
     disabled_methods?: unknown;
@@ -351,7 +353,8 @@ function buildToolCatalog(
 
     for (const tool of agent.tools ?? []) {
       const name = str(tool?.name);
-      if (tool?.type === "mcp") {
+      const kind = tool?.type === "connection" ? tool.kind : null;
+      if (kind === "mcp") {
         const ref = resolveMcpRef(name, mcpInstances, mcpServers);
         const unrestricted = tool.settings?.allowed_tools == null;
         const allowedTools = asToolNames(tool.settings?.allowed_tools);
@@ -377,7 +380,7 @@ function buildToolCatalog(
             });
           }
         }
-      } else if (tool?.type === "openapi") {
+      } else if (kind === "openapi") {
         const connection = openapiById.get(name);
         const unrestricted = tool.settings?.allowed_tools == null;
         const allowedTools = asToolNames(tool.settings?.allowed_tools);

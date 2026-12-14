@@ -1,11 +1,13 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 )
 
@@ -123,6 +125,37 @@ func ToolResponse(t domain.Tool) wirejson.Object {
 	return append(o, wirejson.Member{Key: "settings", Value: settingsObject(t, false)})
 }
 
+// ToolView is ToolResponse of an agent's tool with what the workspace knows
+// of a connection entry's connection: its kind ("mcp" or "openapi") when kinds
+// names it, else missing, which the run skips.
+func ToolView(t domain.Tool, kinds map[string]string) wirejson.Object {
+	o := ToolResponse(t)
+	if t.Type != domain.ToolConnection {
+		return o
+	}
+	if kind, ok := kinds[t.Name]; ok {
+		return append(o, wirejson.Member{Key: "kind", Value: kind})
+	}
+	return append(o, wirejson.Member{Key: "missing", Value: true})
+}
+
+// ToolKinds is the kind of each connection the tools name, of those ws sees;
+// none when nothing tells connections apart.
+func (s *Service) ToolKinds(ctx context.Context, ws scope.Workspace, tools ...[]domain.Tool) (map[string]string, error) {
+	var ids []string
+	for _, l := range tools {
+		for _, t := range l {
+			if t.Type == domain.ToolConnection && isUUID(t.Name) {
+				ids = append(ids, t.Name)
+			}
+		}
+	}
+	if len(ids) == 0 || s.d.Attachable == nil {
+		return map[string]string{}, nil
+	}
+	return s.d.Attachable.Kinds(ctx, ws, ids)
+}
+
 // Stored is model_dump(exclude_none=True): what the tools column holds.
 func ToolStored(t domain.Tool) wirejson.Object {
 	o := wirejson.Object{{Key: "name", Value: t.Name}, {Key: "type", Value: t.Type}}
@@ -205,8 +238,12 @@ func ParseTool(v any, loc []any, errs *fieldErrs) (domain.Tool, bool) {
 		valid = valid || t == tagStr
 	}
 	if !valid {
-		*errs = append(*errs, httpx.FieldError{Type: "union_tag_invalid", Loc: loc,
-			Msg: "Input tag '" + tagStr + "' found using 'type' does not match any of the expected tags: 'code', 'connection', 'agent'"})
+		msg := "Input tag '" + tagStr + "' found using 'type' does not match any of the expected tags: 'code', 'connection', 'agent'"
+		if tagStr == "mcp" || tagStr == "openapi" {
+			// The per-kind types a connection had before it was one entity (ADR-0071).
+			msg += `; an MCP server or an API connection is {"type": "connection", "name": "<connection id>"}`
+		}
+		*errs = append(*errs, httpx.FieldError{Type: "union_tag_invalid", Loc: loc, Msg: msg})
 		return domain.Tool{}, false
 	}
 	loc = append(append([]any{}, loc...), tagStr)
@@ -346,8 +383,6 @@ func parsePermissions(o wirejson.Object, loc []any, errs *fieldErrs) *[]domain.T
 	for i, it := range arr {
 		il := append(append([]any{}, l...), i)
 		switch x := it.(type) {
-		case string:
-			out = append(out, domain.ToolPermission{ToolName: x})
 		case wirejson.Object:
 			name, hasName := x.Get("tool_name")
 			ns, isStr := name.(string)

@@ -43,8 +43,8 @@ const cli = meow(
 	                            file (schema_version 0.1.0), as v2 on disk:
 	                            one connections section (kind: mcp or
 	                            openapi), agents' and projects' connections,
-	                            tool:conn: policy targets. deploy converts a
-	                            v1 folder in memory before it sends it
+	                            tool:conn: policy targets. deploy refuses a
+	                            v1 folder and names this command
 	  connect codex|claude      Connect a harness to its client bundle
 	                            (creates the client if it does not exist)
 	  mcp sync                  Same, addressing an existing client by id

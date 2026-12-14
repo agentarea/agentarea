@@ -1,7 +1,7 @@
 import {promises as fs} from 'node:fs';
 import path from 'node:path';
 import {readAgentFolder} from '../services/agentFolder.js';
-import {MANIFEST_FILE, folderFormat} from '../services/bundle.js';
+import {MANIFEST_FILE} from '../services/bundle.js';
 import {convertBundleDocument, convertFolder} from '../services/convert.js';
 import {
 	ORG_FILE,
@@ -20,7 +20,7 @@ async function conversions(root: string): Promise<Map<string, string>> {
 		.catch(() => undefined);
 	if (manifest === undefined || !isOrgManifest(manifest)) {
 		const folder = await readAgentFolder(root);
-		if (!folderFormat(folder.files)) {
+		if (!(MANIFEST_FILE in folder.files)) {
 			throw new Error(`No ${MANIFEST_FILE} in ${root}.`);
 		}
 

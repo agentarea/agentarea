@@ -139,8 +139,8 @@ func TestExportBundleErrors(t *testing.T) {
 		in   ExportInput
 		want string
 	}{
-		{ExportInput{Agents: []ExportAgent{{ID: "a", Name: "Agent", Tools: []ExportTool{{Type: "mcp", Name: "deleted-connection", HasName: true}}}}},
-			"MCP 'deleted-connection' attached to agent 'Agent' could not be exported: it is not an MCP connection of this workspace"},
+		{ExportInput{Agents: []ExportAgent{{ID: "a", Name: "Agent", Tools: []ExportTool{{Type: "connection", Name: "deleted-connection", HasName: true}}}}},
+			"Connection 'deleted-connection' attached to agent 'Agent' could not be exported: it is not a connection of this workspace"},
 		{ExportInput{Agents: []ExportAgent{{ID: "a", Name: "Agent", Skills: []ExportAgentSkill{{ID: "s", Name: "Gone"}}}}},
 			"Skill 'Gone' attached to agent 'Agent' could not be exported"},
 		{ExportInput{MCPs: []ExportMCP{{ID: "m", Name: "Odd", Spec: YAMLMap{{"type", "stdio"}}}}},
@@ -162,7 +162,7 @@ func TestExportBundleErrors(t *testing.T) {
 func TestExportBundleBuiltinMCPIsSkipped(t *testing.T) {
 	b, err := ExportBundle(ExportInput{
 		MCPs:   []ExportMCP{{ID: "m", Name: "Platform Search", Builtin: true, EnvVars: []string{"AGENTAREA_PLATFORM_TOKEN"}}},
-		Agents: []ExportAgent{{ID: "a", Name: "Agent", Tools: []ExportTool{{Type: "mcp", Name: "Platform Search", HasName: true}}}},
+		Agents: []ExportAgent{{ID: "a", Name: "Agent", Tools: []ExportTool{{Type: "connection", Name: "m", HasName: true}}}},
 	}, func(string, ...any) {})
 	if err != nil {
 		t.Fatal(err)
@@ -266,8 +266,8 @@ func TestExportBundleWritesAPIConnections(t *testing.T) {
 			{ID: "c2", Name: "Pets", BaseURL: "https://pets.test", Spec: spec},
 			{ID: "c3", Name: "Platform", Builtin: true},
 		},
-		Agents: []ExportAgent{{ID: "a", Name: "Agent", Tools: []ExportTool{{Type: "openapi", Name: "c1", HasName: true},
-			{Type: "openapi", Name: "c3", HasName: true}, {Type: "openapi", Name: "c2", HasName: true}}}},
+		Agents: []ExportAgent{{ID: "a", Name: "Agent", Tools: []ExportTool{{Type: "connection", Name: "c1", HasName: true},
+			{Type: "connection", Name: "c3", HasName: true}, {Type: "connection", Name: "c2", HasName: true}}}},
 	}, func(string, ...any) {})
 	if err != nil {
 		t.Fatal(err)

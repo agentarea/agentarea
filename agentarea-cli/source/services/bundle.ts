@@ -13,16 +13,38 @@ import type {
 import {formatPlan} from './agentFolder.js';
 
 export const MANIFEST_FILE = 'agentarea.yaml';
-export const LEGACY_MANIFEST_FILE = 'agent.yaml';
 
-export function folderFormat(
+/**
+ * Why a folder cannot be deployed as it is, naming what to run or change; a
+ * v2 bundle folder gives undefined. `dir` is the folder as the user named it.
+ */
+export function folderRefusal(
 	files: Record<string, string>,
-): 'bundle' | 'legacy' | undefined {
-	if (MANIFEST_FILE in files) {
-		return 'bundle';
+	dir: string,
+): string | undefined {
+	const manifest = files[MANIFEST_FILE];
+	if (manifest === undefined) {
+		const layout =
+			'agent.yaml' in files
+				? '; the one-agent agent.yaml layout is no longer read: move the agent to agents/<key>.md under an agentarea.yaml'
+				: '';
+		return `No ${MANIFEST_FILE} in ${dir}${layout}. Run \`agentarea init ${dir}\` to scaffold one.`;
 	}
 
-	return LEGACY_MANIFEST_FILE in files ? 'legacy' : undefined;
+	let parsed: unknown;
+	try {
+		parsed = parseYaml(manifest);
+	} catch (error) {
+		return `${MANIFEST_FILE}: ${(error as Error).message}`;
+	}
+
+	const version = (parsed as {schema_version?: unknown} | undefined)
+		?.schema_version;
+	if (Number(version) === 1) {
+		return `${MANIFEST_FILE} is bundle v1 (schema_version: 1), and the server reads v2 only. Run \`agentarea convert ${dir}\` to rewrite it as v2, then deploy.`;
+	}
+
+	return undefined;
 }
 
 /**

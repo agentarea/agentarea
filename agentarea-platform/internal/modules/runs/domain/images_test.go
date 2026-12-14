@@ -82,7 +82,7 @@ func TestAttachToolImagesSendsAPDFAsAFileWhereTheProviderReadsOne(t *testing.T) 
 }
 
 func TestAgentConfigHashIgnoresToolOrder(t *testing.T) {
-	a := []any{map[string]any{"type": "mcp", "name": "a"}, map[string]any{"type": "code", "name": "b"}}
+	a := []any{map[string]any{"type": "connection", "name": "a"}, map[string]any{"type": "code", "name": "b"}}
 	b := []any{a[1], a[0]}
 	h1 := AgentConfigHash("be kind", "m1", a, false, "", []string{"s2", "s1"})
 	if h2 := AgentConfigHash("be kind", "m1", b, false, "", []string{"s1", "s2"}); h1 != h2 || !strings.HasPrefix(h1, "v2:") {

@@ -13,10 +13,6 @@ import (
 func (o BundleOpenAPI) specKey() string      { return o.Key }
 func (o BundleOpenAPI) renamedFrom() *string { return o.RenamedFrom }
 
-func openAPITool(id string) catalogapi.BundleTool {
-	return catalogapi.BundleTool{Type: "openapi", Name: id, ConnectionID: strp(id)}
-}
-
 func openAPIDetail(o BundleOpenAPI) string {
 	if o.SpecURL != nil {
 		return "spec at " + *o.SpecURL

@@ -2,7 +2,7 @@ import test from 'ava';
 import type {BundleAgent, ImportPreview} from '@agentarea/api-client';
 import {
 	decideExisting,
-	folderFormat,
+	folderRefusal,
 	formatAgentMatrix,
 	formatBundleHeader,
 	formatApproval,
@@ -29,10 +29,26 @@ const preview = (overrides: Partial<ImportPreview> = {}): ImportPreview => ({
 	...overrides,
 });
 
-test('folderFormat prefers agentarea.yaml and recognises the legacy agent.yaml', t => {
-	t.is(folderFormat({'agentarea.yaml': '', 'agent.yaml': ''}), 'bundle');
-	t.is(folderFormat({'agent.yaml': ''}), 'legacy');
-	t.is(folderFormat({'agents/a.md': ''}), undefined);
+test('folderRefusal passes a v2 folder and refuses v1 with the convert command', t => {
+	t.is(
+		folderRefusal({'agentarea.yaml': 'schema_version: 2\n'}, 'acme'),
+		undefined,
+	);
+	t.regex(
+		folderRefusal({'agentarea.yaml': 'schema_version: 1\n'}, 'acme') ?? '',
+		/bundle v1.*`agentarea convert acme`/,
+	);
+});
+
+test('folderRefusal names the agent.yaml layout as no longer read', t => {
+	t.regex(
+		folderRefusal({'agent.yaml': 'name: a\n'}, 'acme') ?? '',
+		/^No agentarea\.yaml in acme; the one-agent agent\.yaml layout is no longer read/,
+	);
+	t.regex(
+		folderRefusal({'agents/a.md': ''}, 'acme') ?? '',
+		/^No agentarea\.yaml in acme\. Run `agentarea init acme`/,
+	);
 });
 
 const manifest = [

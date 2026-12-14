@@ -66,7 +66,12 @@ describe("automation execution resources", () => {
     };
     const result = buildExecutionResources({
       ...base,
-      agent: { ...agent, tools: [{ type: "mcp", name: mcp.name, settings }] },
+      agent: {
+        ...agent,
+        tools: [
+          { type: "connection", name: mcp.name, settings, missing: true },
+        ],
+      },
       selectedConnections: [{ id: mcp.id }, { id: mcp.id }],
     });
 
@@ -89,8 +94,9 @@ describe("automation execution resources", () => {
         ...agent,
         tools: [
           {
-            type: "mcp",
+            type: "connection",
             name: mcp.id,
+            kind: "mcp",
             settings: {
               requires_user_confirmation: true,
               allowed_tools: [
@@ -114,8 +120,18 @@ describe("automation execution resources", () => {
       agent: {
         ...agent,
         tools: [
-          { type: "mcp", name: mcp.id, settings: { allowed_tools: [] } },
-          { type: "openapi", name: "CRM", settings: { allowed_tools: [] } },
+          {
+            type: "connection",
+            name: mcp.id,
+            kind: "mcp",
+            settings: { allowed_tools: [] },
+          },
+          {
+            type: "connection",
+            name: "CRM",
+            kind: "openapi",
+            settings: { allowed_tools: [] },
+          },
         ],
       },
     });
@@ -245,11 +261,11 @@ describe("automation execution resources", () => {
             settings: { disabled_methods: ["delete_file"] },
           },
           {
-            type: "openapi",
+            type: "connection",
             name: crm.id,
+            kind: "openapi",
             settings: {
-              openapi_connection_id: crm.id,
-              allowed_tools: ["list_contacts"],
+              allowed_tools: [{ tool_name: "list_contacts" }],
               requires_user_confirmation: true,
             },
           },

@@ -49,8 +49,8 @@ func TestToolsMCPJSON(t *testing.T) {
 }
 
 func TestExportToolsReadsTheStoredColumn(t *testing.T) {
-	got := exportTools([]byte(`{"tools":[{"type":"code","name":"agentarea/math"},{"type":"mcp","name":null},"junk",{"type":"mcp","name":7}]}`))
-	want := []domain.ExportTool{{Type: "code", Name: "agentarea/math", HasName: true}, {Type: "mcp"}, {Type: "mcp", Name: "7", HasName: true}}
+	got := exportTools([]byte(`{"tools":[{"type":"code","name":"agentarea/math"},{"type":"connection","name":null},"junk",{"type":"connection","name":7}]}`))
+	want := []domain.ExportTool{{Type: "code", Name: "agentarea/math", HasName: true}, {Type: "connection"}, {Type: "connection", Name: "7", HasName: true}}
 	if len(got) != len(want) {
 		t.Fatalf("%+v", got)
 	}

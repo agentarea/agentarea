@@ -52,18 +52,7 @@ export const getConnectionsCached = cache(async () => {
       ? {}
       : buildConnectionUsage(
           agentsResponse.data,
-          [
-            ...instances.map((instance) => ({
-              id: instance.id,
-              name: instance.name,
-              kind: "mcp" as const,
-            })),
-            ...openApiConnections.map((connection) => ({
-              id: connection.id,
-              name: connection.name,
-              kind: "openapi" as const,
-            })),
-          ],
+          [...instances, ...openApiConnections].map(({ id }) => ({ id })),
           projectsResponse.data
         );
 

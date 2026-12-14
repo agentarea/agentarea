@@ -103,7 +103,7 @@ func boolNil(b *bool) any {
 }
 
 // toolsJSON is AgentResponse.tools: null for no tools, [] for a legacy dict;
-// a connection tool is rendered as kinds says its connection is.
+// a connection entry carries its connection's kind as kinds says it.
 func toolsJSON(raw []byte, tools []domain.Tool, kinds map[string]string) any {
 	t := strings.TrimSpace(string(raw))
 	switch {
@@ -117,7 +117,7 @@ func toolsJSON(raw []byte, tools []domain.Tool, kinds map[string]string) any {
 	}
 	out := make([]any, len(tools))
 	for i, tl := range tools {
-		out[i] = service.ToolWire(tl, kinds)
+		out[i] = service.ToolView(tl, kinds)
 	}
 	return out
 }

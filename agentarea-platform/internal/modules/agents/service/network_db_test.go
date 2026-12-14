@@ -32,7 +32,7 @@ func TestNetworkReadsAgentsSkillsAndMembers(t *testing.T) {
 	live, archived := uuid.NewString(), uuid.NewString()
 	agent := `INSERT INTO agents (id, name, status, workspace_id, created_by, slug, model_id, tools, created_at)
 		VALUES ($1, $2, $3, $4, 'u', $5, $6, $7::json, now() + $8 * interval '1 second')`
-	networkExec(t, d, ws, agent, live, "Scout", "active", id, "scout-"+live[:6], "m-1", `[{"type":"mcp","server_id":"x"}]`, 0)
+	networkExec(t, d, ws, agent, live, "Scout", "active", id, "scout-"+live[:6], "m-1", `[{"type":"connection","name":"x"}]`, 0)
 	networkExec(t, d, ws, agent, archived, "Old", "archived", id, "old-"+archived[:6], nil, nil, 1)
 	parent, child := uuid.NewString(), uuid.NewString()
 	skill := `INSERT INTO skills (id, name, workspace_id, created_by, slug, source_type, network_scope, created_at)

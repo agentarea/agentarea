@@ -44,11 +44,6 @@ type Tool struct {
 	Type     string
 	Name     string
 	Settings *Settings
-	// Kind is the connection kind a request named a connection entry by
-	// ("mcp" or "openapi" from the API's per-kind tool types, "" for a
-	// connection entry): a name binds to a connection of that kind only. It
-	// is never stored or rendered.
-	Kind string
 }
 
 // ToolTypes lists the union's tags in declaration order.

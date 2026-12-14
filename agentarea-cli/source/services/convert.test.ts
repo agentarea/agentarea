@@ -166,21 +166,6 @@ test('a section in its own folder keeps its include node', t => {
 	t.is(files['mcp/a.yaml'], 'kind: mcp\nname: a\ncatalog: c\n');
 });
 
-test('the one-agent layout has only its policy targets to change', t => {
-	const legacy = {
-		'agent.yaml': 'name: helper\n',
-		'mcp/github.yaml': 'catalog: io.github/github\n',
-		'policies/gate.yaml': 'target: tool:openapi:crm:list\neffect: deny\n',
-	};
-	const {files, changed} = convertFolder(legacy);
-	t.deepEqual(changed, ['policies/gate.yaml']);
-	t.is(
-		files['policies/gate.yaml'],
-		'target: tool:conn:crm:list\neffect: deny\n',
-	);
-	t.is(files['mcp/github.yaml'], legacy['mcp/github.yaml']);
-});
-
 test('an organization manifest is not a bundle', t => {
 	const org = {
 		'agentarea.yaml':

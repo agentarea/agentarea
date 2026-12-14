@@ -186,9 +186,9 @@ func TestOpenAPIInstallWiresTheAgentAndRedeploysInPlace(t *testing.T) {
 	}
 	var tools []string
 	for _, tool := range f.agents.created[0].Tools {
-		tools = append(tools, tool.Type+":"+tool.Name+"="+*tool.ConnectionID)
+		tools = append(tools, tool.Type+":"+tool.Name)
 	}
-	if !reflect.DeepEqual(tools, []string{"openapi:openapi-1=openapi-1", "openapi:openapi-2=openapi-2"}) {
+	if !reflect.DeepEqual(tools, []string{"connection:openapi-1", "connection:openapi-2"}) {
 		t.Fatalf("agent tools = %v", tools)
 	}
 

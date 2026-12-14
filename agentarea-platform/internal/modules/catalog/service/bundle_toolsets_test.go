@@ -79,14 +79,9 @@ func TestBundleFolderAgentTakesToolsetSettings(t *testing.T) {
 		t.Fatalf("agents = %+v", b.Agents)
 	}
 
-	legacy := StrPairs{{"agent.yaml", "name: r\nmodel: m\ntoolsets:\n  - {name: agentarea/media, video_model: veo-3}\n"}, {"instructions.md", "Go.\n"}}
-	b, _, err = LoadBundleFolder(legacy)
-	if err != nil || !reflect.DeepEqual(b.Agents[0].Toolsets, []BundleToolset{{Name: "agentarea/media", VideoModel: strp("veo-3")}}) {
-		t.Fatalf("legacy = %+v, %v", b.Agents, err)
-	}
-	_, _, err = LoadBundleFolder(StrPairs{{"agent.yaml", "name: r\ntoolsets: [{name: agentarea/media, image: x}]\n"}, {"instructions.md", "Go.\n"}})
+	_, _, err = LoadBundleFolder(with(teamFiles(), "agents/lead.md", "---\nname: lead\ntoolsets: [{name: agentarea/media, image: x}]\n---\nYou lead.\n"))
 	var pe *BundleParseError
-	if !errors.As(err, &pe) || !strings.HasPrefix(pe.Msg, "agent.yaml: ") || !strings.Contains(pe.Msg, "toolsets.0.image") {
+	if !errors.As(err, &pe) || !strings.HasPrefix(pe.Msg, "agents/lead.md") || !strings.Contains(pe.Msg, "image") {
 		t.Fatalf("err = %v", err)
 	}
 }

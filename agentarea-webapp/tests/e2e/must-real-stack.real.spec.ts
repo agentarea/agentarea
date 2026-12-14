@@ -422,13 +422,20 @@ test.describe("must functional requirements real stack", () => {
             description: "Agent with OpenAPI tool",
             instruction: "Use the attached OpenAPI tool when needed.",
             model_id: (await seedModelChain(request, user, "pw-fr08")).modelInstanceId,
-            tools: [{ type: "openapi", name: "listPets", settings: { connection_id: connectionId } }],
+            tools: [
+              { type: "connection", name: connectionId, settings: { allowed_tools: [{ tool_name: "listPets" }] } },
+            ],
           },
         });
         await expectOk(agent);
         const agentPayload = await agent.json();
         agentId = agentPayload.id;
-        expect(agentPayload.tools.some((tool: { type: string }) => tool.type === "openapi")).toBe(true);
+        expect(
+          agentPayload.tools.some(
+            (tool: { type: string; name: string; kind?: string }) =>
+              tool.type === "connection" && tool.name === connectionId && tool.kind === "openapi"
+          )
+        ).toBe(true);
       } finally {
         await deleteAgent(request, user, agentId);
         if (connectionId) {

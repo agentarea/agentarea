@@ -901,6 +901,11 @@ func (in *bundleInstaller) tools(ctx context.Context, a BundleAgent, others []ca
 	return append(code, others...), nil
 }
 
+// connectionTool is an agent's entry for a connection of either kind, named by its id.
+func connectionTool(id string) catalogapi.BundleTool {
+	return catalogapi.BundleTool{Type: "connection", Name: id}
+}
+
 // installAgents writes the agents delegates first, so a delegate tool names an agent that exists.
 func (in *bundleInstaller) installAgents(ctx context.Context) error {
 	w := in.w
@@ -910,9 +915,9 @@ func (in *bundleInstaller) installAgents(ctx context.Context) error {
 		var tools []catalogapi.BundleTool
 		for _, ref := range a.Connections {
 			if id, ok := in.mcpIDs[ref]; ok {
-				tools = append(tools, catalogapi.BundleTool{Type: "mcp", Name: id})
+				tools = append(tools, connectionTool(id))
 			} else if id, ok := in.openapiIDs[ref]; ok {
-				tools = append(tools, openAPITool(id))
+				tools = append(tools, connectionTool(id))
 			}
 		}
 		for _, ref := range a.Delegates {
@@ -1020,10 +1025,10 @@ func (in *bundleInstaller) updateAgent(ctx context.Context, id string, a BundleA
 			u.ManagedTools = append(u.ManagedTools, catalogapi.BundleTool{Type: "code", Name: t.Name})
 		}
 		for _, mid := range in.linkedBefore(KindMCP, in.prior.bundle.connectionRefs(before.Connections, KindMCP)) {
-			u.ManagedTools = append(u.ManagedTools, catalogapi.BundleTool{Type: "mcp", Name: mid})
+			u.ManagedTools = append(u.ManagedTools, connectionTool(mid))
 		}
 		for _, oid := range in.linkedBefore(KindOpenAPI, in.prior.bundle.connectionRefs(before.Connections, KindOpenAPI)) {
-			u.ManagedTools = append(u.ManagedTools, openAPITool(oid))
+			u.ManagedTools = append(u.ManagedTools, connectionTool(oid))
 		}
 		for _, d := range before.Delegates {
 			u.ManagedTools = append(u.ManagedTools, catalogapi.BundleTool{Type: "agent", Name: d, AgentID: linkedID(&in.prior.result, KindAgent, d)})

@@ -345,9 +345,9 @@ export type AgentCreateRequest = {
     /**
      * Tools
      *
-     * Tools attached to the agent (code/mcp/agent/openapi). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
+     * Tools attached to the agent (code/connection/agent). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
      */
-    tools: Array<CodeToolConfig | McpToolConfigInput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfig>;
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig>;
     /**
      * Triggers
      *
@@ -427,7 +427,7 @@ export type AgentPresetResponse = {
     /**
      * Tools
      */
-    tools: Array<CodeToolConfig | McpToolConfigOutput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfig>;
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig>;
     /**
      * Triggers
      */
@@ -529,7 +529,7 @@ export type AgentResponse = {
     /**
      * Tools
      */
-    tools?: Array<CodeToolConfig | McpToolConfigOutput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfig> | null;
+    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig> | null;
     /**
      * Update Available
      */
@@ -667,7 +667,7 @@ export type AgentUpdate = {
     /**
      * Tools
      */
-    tools?: Array<CodeToolConfig | McpToolConfigInput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfig> | null;
+    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig> | null;
 };
 
 /**
@@ -3097,9 +3097,15 @@ export type ConnectionSharingRequest = {
 /**
  * ConnectionToolConfig
  *
- * A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.
+ * A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.
  */
 export type ConnectionToolConfig = {
+    /**
+     * Kind
+     *
+     * The connection's kind; absent when it is missing.
+     */
+    readonly kind?: 'mcp' | 'openapi';
     /**
      * Missing
      *
@@ -5607,36 +5613,6 @@ export type McpInstanceAssociationBody = {
 };
 
 /**
- * McpToolConfig
- */
-export type McpToolConfigInput = {
-    /**
-     * Name
-     */
-    name: string;
-    settings?: McpToolSettings | null;
-    /**
-     * Type
-     */
-    type?: 'mcp';
-};
-
-/**
- * McpToolConfig
- */
-export type McpToolConfigOutput = {
-    /**
-     * Name
-     */
-    name: string;
-    settings?: McpToolSettings | null;
-    /**
-     * Type
-     */
-    type?: 'mcp';
-};
-
-/**
  * McpToolPermission
  *
  * A single MCP tool the agent may call.
@@ -5655,22 +5631,6 @@ export type McpToolPermission = {
      * Tool Name
      */
     tool_name: string;
-};
-
-/**
- * McpToolSettings
- *
- * Settings for an MCP server tool (a subset of the server's tools).
- */
-export type McpToolSettings = {
-    /**
-     * Allowed Tools
-     */
-    allowed_tools?: Array<McpToolPermission> | null;
-    /**
-     * Requires User Confirmation
-     */
-    requires_user_confirmation?: boolean | null;
 };
 
 /**
@@ -6887,50 +6847,6 @@ export type OpenApiToolResponse = {
      * Name
      */
     name: string;
-};
-
-/**
- * OpenApiToolConfig
- */
-export type OpenApiToolConfig = {
-    /**
-     * Name
-     */
-    name: string;
-    settings?: OpenApiToolSettings | null;
-    /**
-     * Type
-     */
-    type?: 'openapi';
-};
-
-/**
- * OpenApiToolSettings
- *
- * Settings for an OpenAPI connection tool.
- *
- * ``load_mode`` picks schema disclosure: "explicit" inlines every operation's
- * schema into each LLM call (legacy); "searchable" defers them behind a
- * ``load_tools`` meta-tool. Honored only for openapi tools — which is exactly
- * why it lives here and nowhere else.
- */
-export type OpenApiToolSettings = {
-    /**
-     * Allowed Tools
-     */
-    allowed_tools?: Array<string> | null;
-    /**
-     * Load Mode
-     */
-    load_mode?: 'explicit' | 'searchable' | null;
-    /**
-     * Openapi Connection Id
-     */
-    openapi_connection_id?: string | null;
-    /**
-     * Requires User Confirmation
-     */
-    requires_user_confirmation?: boolean | null;
 };
 
 /**
@@ -13801,9 +13717,9 @@ export type AgentCreateRequestWritable = {
     /**
      * Tools
      *
-     * Tools attached to the agent (code/mcp/agent/openapi). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
+     * Tools attached to the agent (code/connection/agent). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
      */
-    tools: Array<CodeToolConfig | McpToolConfigInput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfigWritable>;
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable>;
     /**
      * Triggers
      *
@@ -13845,7 +13761,7 @@ export type AgentPresetResponseWritable = {
     /**
      * Tools
      */
-    tools: Array<CodeToolConfig | McpToolConfigOutput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfigWritable>;
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable>;
     /**
      * Triggers
      */
@@ -13947,7 +13863,7 @@ export type AgentResponseWritable = {
     /**
      * Tools
      */
-    tools?: Array<CodeToolConfig | McpToolConfigOutput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfigWritable> | null;
+    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable> | null;
     /**
      * Update Available
      */
@@ -14018,13 +13934,13 @@ export type AgentUpdateWritable = {
     /**
      * Tools
      */
-    tools?: Array<CodeToolConfig | McpToolConfigInput | AgentToolConfig | OpenApiToolConfig | ConnectionToolConfigWritable> | null;
+    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable> | null;
 };
 
 /**
  * ConnectionToolConfig
  *
- * A connection entry, named by the connection's id. A response renders one only for a connection the workspace does not see, with missing set: the run skips it. A request may send one back as it came.
+ * A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.
  */
 export type ConnectionToolConfigWritable = {
     /**

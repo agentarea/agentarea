@@ -138,7 +138,7 @@ func TestBothKindsInstallFromOneConnectionsList(t *testing.T) {
 	if mcpID == "" || apiID == "" {
 		t.Fatalf("entities = %+v", res.Entities)
 	}
-	if !reflect.DeepEqual(tools, []string{"openapi:" + apiID, "mcp:" + mcpID}) {
+	if !reflect.DeepEqual(tools, []string{"connection:" + apiID, "connection:" + mcpID}) {
 		t.Fatalf("agent tools = %v", tools)
 	}
 	var project string

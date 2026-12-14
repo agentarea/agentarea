@@ -21,7 +21,6 @@ import {globRegExp} from './org.js';
  */
 
 const ENTRY_FILE = 'agentarea.yaml';
-const LEGACY_FILE = 'agent.yaml';
 const KINDS = {mcp: 'mcp', openapi: 'openapi'} as const;
 type Kind = keyof typeof KINDS;
 
@@ -448,25 +447,6 @@ function convertBundle(files: Record<string, string>): FolderConversion {
 	return {files: out, changed: [...changed].sort()};
 }
 
-/** The deprecated one-agent layout: only its policies' targets change. */
-function convertLegacy(files: Record<string, string>): FolderConversion {
-	const out: Record<string, string> = {...files};
-	const changed: string[] = [];
-	for (const file of Object.keys(files).sort()) {
-		if (!/^policies\/[^/]+\.ya?ml$/.test(file)) {
-			continue;
-		}
-
-		const text = rewrite(file, files[file]!, convertTarget);
-		if (text !== undefined && text !== files[file]) {
-			out[file] = text;
-			changed.push(file);
-		}
-	}
-
-	return {files: out, changed};
-}
-
 /**
  * A bundle file in v2: the one-document form an import link or the catalog
  * serves. v1 (schema_version 0.1.0) lists MCP servers under `mcps` and API
@@ -805,10 +785,6 @@ function spliceBundleFile(text: string): string | undefined {
 export function convertFolder(files: Record<string, string>): FolderConversion {
 	if (ENTRY_FILE in files) {
 		return convertBundle(files);
-	}
-
-	if (LEGACY_FILE in files) {
-		return convertLegacy(files);
 	}
 
 	return {files, changed: []};
