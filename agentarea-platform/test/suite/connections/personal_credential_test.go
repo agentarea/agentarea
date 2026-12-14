@@ -24,11 +24,11 @@ func refused(detail string) map[string]any {
 // point the connection at another host and receive the member's credential.
 func TestPersonalOpenAPIConnectionCredentialIsTheCreators(t *testing.T) {
 	w := h.NewWorkspace(t)
-	base := w.Path("/openapi-connections/")
-	id := str(t, w.Member.Post(t, base, map[string]any{
-		"name": "CRM", "base_url": publicBase, "spec_content": petstore(),
+	base := w.Path("/connections/")
+	id := str(t, w.Member.Post(t, base, apiConnection("CRM", map[string]any{
+		"base_url": publicBase, "spec_content": petstore(),
 		"custom_headers": []any{map[string]any{"name": "X-Api-Key", "value": "member-key"}},
-	}).Expect(http.StatusCreated).Object(), "id")
+	})).Expect(http.StatusCreated).Object(), "id")
 	path := base + id
 
 	for _, body := range []map[string]any{
@@ -39,23 +39,24 @@ func TestPersonalOpenAPIConnectionCredentialIsTheCreators(t *testing.T) {
 		{"custom_query_params": []any{map[string]any{"name": "key", "value": "admin-key", "secret": true}}},
 		{"url_variables": []any{}},
 	} {
-		w.Owner.Patch(t, path, body).Expect(http.StatusForbidden).Match(refused(notCredentialOwner))
+		w.Owner.Patch(t, path, map[string]any{"openapi": body}).Expect(http.StatusForbidden).Match(refused(notCredentialOwner))
 	}
+	baseURL := func(p map[string]any) any { return obj(t, p, "openapi")["base_url"] }
 	w.Owner.Post(t, path+"/discover-tools", nil).Expect(http.StatusForbidden).Match(refused(notCredentialUser))
-	if got := w.Member.Get(t, path).Expect(http.StatusOK).Object(); got["base_url"] != publicBase {
-		t.Fatalf("a refused patch moved the connection: %v", got["base_url"])
+	if got := w.Member.Get(t, path).Expect(http.StatusOK).Object(); baseURL(got) != publicBase {
+		t.Fatalf("a refused patch moved the connection: %v", baseURL(got))
 	}
 
 	if p := w.Owner.Patch(t, path, map[string]any{"name": "CRM v2", "description": "renamed"}).Expect(http.StatusOK).Object(); p["name"] != "CRM v2" {
 		t.Fatalf("an editor's rename %v", p)
 	}
-	if p := w.Member.Patch(t, path, map[string]any{"base_url": "https://8.8.8.8/v1"}).Expect(http.StatusOK).Object(); p["base_url"] != "https://8.8.8.8/v1" {
+	if p := w.Member.Patch(t, path, map[string]any{"openapi": map[string]any{"base_url": "https://8.8.8.8/v1"}}).Expect(http.StatusOK).Object(); baseURL(p) != "https://8.8.8.8/v1" {
 		t.Fatalf("the creator's patch %v", p)
 	}
 	w.Member.Post(t, path+"/discover-tools", nil).Expect(http.StatusOK)
 
 	w.Member.Put(t, path+"/sharing", map[string]any{"shared": true}).Expect(http.StatusOK)
-	if p := w.Owner.Patch(t, path, map[string]any{"base_url": publicBase}).Expect(http.StatusOK).Object(); p["base_url"] != publicBase {
+	if p := w.Owner.Patch(t, path, map[string]any{"openapi": map[string]any{"base_url": publicBase}}).Expect(http.StatusOK).Object(); baseURL(p) != publicBase {
 		t.Fatalf("an editor's patch of a workspace connection %v", p)
 	}
 	w.Owner.Post(t, path+"/discover-tools", nil).Expect(http.StatusOK)
@@ -65,22 +66,21 @@ func TestPersonalInstanceCredentialIsTheCreators(t *testing.T) {
 	w := h.NewWorkspace(t)
 	inst := urlInstance(t, w.Member, w, "Search", map[string]any{"X-Api-Key": "member-key", "X-Region": "eu"})
 	id := str(t, inst, "id")
-	path := w.Path("/mcp-server-instances/" + id)
+	path := w.Path("/connections/" + id)
 	region := func() any {
 		t.Helper()
-		return obj(t, obj(t, w.Member.Get(t, path).Expect(http.StatusOK).Object(), "json_spec"), "headers")["X-Region"]
+		return obj(t, obj(t, obj(t, w.Member.Get(t, path).Expect(http.StatusOK).Object(), "mcp"), "json_spec"), "headers")["X-Region"]
 	}
-	moved := map[string]any{"json_spec": map[string]any{"headers": map[string]any{"X-Api-Key": "admin-key", "X-Region": "us"}}}
+	moved := map[string]any{"mcp": map[string]any{"json_spec": map[string]any{"headers": map[string]any{"X-Api-Key": "admin-key", "X-Region": "us"}}}}
 
 	w.Owner.Patch(t, path, moved).Expect(http.StatusForbidden).Match(refused(notCredentialOwner))
-	w.Owner.Patch(t, path, map[string]any{"context_secret": "admin-context-secret-0123456789abcdef"}).
+	w.Owner.Patch(t, path, map[string]any{"mcp": map[string]any{"context_secret": "admin-context-secret-0123456789abcdef"}}).
 		Expect(http.StatusForbidden).Match(refused(notCredentialOwner))
-	w.Owner.Patch(t, w.Path("/mcp-servers/"+str(t, inst, "server_spec_id")), map[string]any{"remote_url": "https://elsewhere.invalid/mcp"}).
+	w.Owner.Patch(t, w.Path("/mcp-servers/"+str(t, obj(t, inst, "mcp"), "server_spec_id")), map[string]any{"remote_url": "https://elsewhere.invalid/mcp"}).
 		Expect(http.StatusForbidden).Match(refused(redirectsPersonal))
 	for _, route := range []string{"/verify", "/discover-tools", "/test-auth"} {
 		w.Owner.Post(t, path+route, nil).Expect(http.StatusForbidden).Match(refused(notCredentialUser))
 	}
-	w.Owner.Post(t, path+"/oauth-link", map[string]any{}).Expect(http.StatusForbidden).Match(refused(notCredentialUser))
 	if r := region(); r != "eu" {
 		t.Fatalf("a refused patch changed the headers: X-Region %v", r)
 	}
@@ -93,9 +93,8 @@ func TestPersonalInstanceCredentialIsTheCreators(t *testing.T) {
 		t.Fatalf("the creator's patch: X-Region %v", r)
 	}
 	w.Member.Post(t, path+"/test-auth", nil).Expect(http.StatusBadRequest)
-	w.Member.Post(t, path+"/oauth-link", map[string]any{}).Expect(http.StatusNotImplemented)
 
 	w.Member.Put(t, path+"/sharing", map[string]any{"shared": true}).Expect(http.StatusOK)
-	w.Owner.Patch(t, path, map[string]any{"json_spec": map[string]any{"headers": map[string]any{"X-Region": "eu"}}}).Expect(http.StatusOK)
+	w.Owner.Patch(t, path, map[string]any{"mcp": map[string]any{"json_spec": map[string]any{"headers": map[string]any{"X-Region": "eu"}}}}).Expect(http.StatusOK)
 	w.Owner.Post(t, path+"/test-auth", nil).Expect(http.StatusBadRequest)
 }

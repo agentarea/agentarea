@@ -881,13 +881,6 @@ type McpToolSettings struct {
 	RequiresUserConfirmation *bool                `json:"requires_user_confirmation"`
 }
 
-// OpenAPIConnectionAssociationBody Attach an OpenAPI connection, or replace how an attached one is served.
-type OpenAPIConnectionAssociationBody struct {
-	AllowedTools    *[]string `json:"allowed_tools"`
-	Id              string    `json:"id"`
-	NamespacePrefix *string   `json:"namespace_prefix"`
-}
-
 // OpenApiToolConfig defines model for OpenApiToolConfig.
 type OpenApiToolConfig struct {
 	Name     string                 `json:"name"`
@@ -1424,12 +1417,6 @@ type UpdateClientV1ClientsClientIdPatchJSONRequestBody = ClientUpdate
 
 // AddConnectionToClientV1ClientsClientIdConnectionsPostJSONRequestBody defines body for AddConnectionToClientV1ClientsClientIdConnectionsPost for application/json ContentType.
 type AddConnectionToClientV1ClientsClientIdConnectionsPostJSONRequestBody = McpInstanceAssociationBody
-
-// AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostJSONRequestBody defines body for AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost for application/json ContentType.
-type AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostJSONRequestBody = McpInstanceAssociationBody
-
-// AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostJSONRequestBody defines body for AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost for application/json ContentType.
-type AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostJSONRequestBody = OpenAPIConnectionAssociationBody
 
 // AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostJSONRequestBody defines body for AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost for application/json ContentType.
 type AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostJSONRequestBody = PlatformToolsetAssociationBody
@@ -2504,18 +2491,6 @@ type ServerInterface interface {
 	// RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete Remove Connection From Client
 	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id})
 	RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, connectionId openapi_types.UUID)
-	// AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost Add Mcp Instance To Client
-	// (POST /v1/workspaces/{workspace}/clients/{client_id}/mcp-instances)
-	AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID)
-	// RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete Remove Mcp Instance From Client
-	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/mcp-instances/{mcp_instance_id})
-	RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, mcpInstanceId openapi_types.UUID)
-	// AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost Add Openapi Connection To Client
-	// (POST /v1/workspaces/{workspace}/clients/{client_id}/openapi-connections)
-	AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID)
-	// RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete Remove Openapi Connection From Client
-	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/openapi-connections/{connection_id})
-	RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, connectionId openapi_types.UUID)
 	// AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost Add Platform Toolset To Client
 	// (POST /v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets)
 	AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID)
@@ -2786,30 +2761,6 @@ func (_ Unimplemented) AddConnectionToClientV1ClientsClientIdConnectionsPost(w h
 // RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete Remove Connection From Client
 // (DELETE /v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id})
 func (_ Unimplemented) RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, connectionId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost Add Mcp Instance To Client
-// (POST /v1/workspaces/{workspace}/clients/{client_id}/mcp-instances)
-func (_ Unimplemented) AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete Remove Mcp Instance From Client
-// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/mcp-instances/{mcp_instance_id})
-func (_ Unimplemented) RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, mcpInstanceId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost Add Openapi Connection To Client
-// (POST /v1/workspaces/{workspace}/clients/{client_id}/openapi-connections)
-func (_ Unimplemented) AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete Remove Openapi Connection From Client
-// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/openapi-connections/{connection_id})
-func (_ Unimplemented) RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, connectionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3863,164 +3814,6 @@ func (siw *ServerInterfaceWrapper) RemoveConnectionFromClientV1ClientsClientIdCo
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete(w, r, workspace, clientId, connectionId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost operation middleware
-func (siw *ServerInterfaceWrapper) AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspace" -------------
-	var workspace string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "client_id" -------------
-	var clientId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "client_id", chi.URLParam(r, "client_id"), &clientId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "client_id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost(w, r, workspace, clientId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete operation middleware
-func (siw *ServerInterfaceWrapper) RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspace" -------------
-	var workspace string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "client_id" -------------
-	var clientId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "client_id", chi.URLParam(r, "client_id"), &clientId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "client_id", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "mcp_instance_id" -------------
-	var mcpInstanceId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "mcp_instance_id", chi.URLParam(r, "mcp_instance_id"), &mcpInstanceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mcp_instance_id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete(w, r, workspace, clientId, mcpInstanceId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost operation middleware
-func (siw *ServerInterfaceWrapper) AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspace" -------------
-	var workspace string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "client_id" -------------
-	var clientId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "client_id", chi.URLParam(r, "client_id"), &clientId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "client_id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost(w, r, workspace, clientId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete operation middleware
-func (siw *ServerInterfaceWrapper) RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspace" -------------
-	var workspace string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "client_id" -------------
-	var clientId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "client_id", chi.URLParam(r, "client_id"), &clientId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "client_id", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "connection_id" -------------
-	var connectionId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete(w, r, workspace, clientId, connectionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5766,18 +5559,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id}", wrapper.RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/mcp-instances", wrapper.AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost)
-	})
-	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/mcp-instances/{mcp_instance_id}", wrapper.RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/openapi-connections", wrapper.AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost)
-	})
-	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/openapi-connections/{connection_id}", wrapper.RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete)
-	})
-	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets", wrapper.AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost)
 	})
 	r.Group(func(r chi.Router) {
@@ -6789,134 +6570,6 @@ func (response RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionI
 type RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete422JSONResponse HTTPValidationError
 
 func (response RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete422JSONResponse) VisitRemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostRequestObject struct {
-	Workspace string             `json:"workspace"`
-	ClientId  openapi_types.UUID `json:"client_id"`
-	Body      *AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostJSONRequestBody
-}
-
-type AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponseObject interface {
-	VisitAddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponse(w http.ResponseWriter) error
-}
-
-type AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost204Response struct {
-}
-
-func (response AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost204Response) VisitAddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost422JSONResponse HTTPValidationError
-
-func (response AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost422JSONResponse) VisitAddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteRequestObject struct {
-	Workspace     string             `json:"workspace"`
-	ClientId      openapi_types.UUID `json:"client_id"`
-	McpInstanceId openapi_types.UUID `json:"mcp_instance_id"`
-}
-
-type RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponseObject interface {
-	VisitRemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponse(w http.ResponseWriter) error
-}
-
-type RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete204Response struct {
-}
-
-func (response RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete204Response) VisitRemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete422JSONResponse HTTPValidationError
-
-func (response RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete422JSONResponse) VisitRemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostRequestObject struct {
-	Workspace string             `json:"workspace"`
-	ClientId  openapi_types.UUID `json:"client_id"`
-	Body      *AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostJSONRequestBody
-}
-
-type AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponseObject interface {
-	VisitAddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponse(w http.ResponseWriter) error
-}
-
-type AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost204Response struct {
-}
-
-func (response AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost204Response) VisitAddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost422JSONResponse HTTPValidationError
-
-func (response AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost422JSONResponse) VisitAddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteRequestObject struct {
-	Workspace    string             `json:"workspace"`
-	ClientId     openapi_types.UUID `json:"client_id"`
-	ConnectionId openapi_types.UUID `json:"connection_id"`
-}
-
-type RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponseObject interface {
-	VisitRemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error
-}
-
-type RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete204Response struct {
-}
-
-func (response RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete204Response) VisitRemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete422JSONResponse HTTPValidationError
-
-func (response RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete422JSONResponse) VisitRemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -8407,18 +8060,6 @@ type StrictServerInterface interface {
 	// RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete Remove Connection From Client
 	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id})
 	RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete(ctx context.Context, request RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteRequestObject) (RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponseObject, error)
-	// AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost Add Mcp Instance To Client
-	// (POST /v1/workspaces/{workspace}/clients/{client_id}/mcp-instances)
-	AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost(ctx context.Context, request AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostRequestObject) (AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponseObject, error)
-	// RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete Remove Mcp Instance From Client
-	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/mcp-instances/{mcp_instance_id})
-	RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete(ctx context.Context, request RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteRequestObject) (RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponseObject, error)
-	// AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost Add Openapi Connection To Client
-	// (POST /v1/workspaces/{workspace}/clients/{client_id}/openapi-connections)
-	AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost(ctx context.Context, request AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostRequestObject) (AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponseObject, error)
-	// RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete Remove Openapi Connection From Client
-	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/openapi-connections/{connection_id})
-	RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete(ctx context.Context, request RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteRequestObject) (RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponseObject, error)
 	// AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost Add Platform Toolset To Client
 	// (POST /v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets)
 	AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost(ctx context.Context, request AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostRequestObject) (AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostResponseObject, error)
@@ -9276,130 +8917,6 @@ func (sh *strictHandler) RemoveConnectionFromClientV1ClientsClientIdConnectionsC
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponseObject); ok {
 		if err := validResponse.VisitRemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost operation middleware
-func (sh *strictHandler) AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
-	var request AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostRequestObject
-
-	request.Workspace = workspace
-	request.ClientId = clientId
-
-	var body AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost(ctx, request.(AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponseObject); ok {
-		if err := validResponse.VisitAddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete operation middleware
-func (sh *strictHandler) RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, mcpInstanceId openapi_types.UUID) {
-	var request RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteRequestObject
-
-	request.Workspace = workspace
-	request.ClientId = clientId
-	request.McpInstanceId = mcpInstanceId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete(ctx, request.(RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponseObject); ok {
-		if err := validResponse.VisitRemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost operation middleware
-func (sh *strictHandler) AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
-	var request AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostRequestObject
-
-	request.Workspace = workspace
-	request.ClientId = clientId
-
-	var body AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost(ctx, request.(AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponseObject); ok {
-		if err := validResponse.VisitAddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete operation middleware
-func (sh *strictHandler) RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, connectionId openapi_types.UUID) {
-	var request RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteRequestObject
-
-	request.Workspace = workspace
-	request.ClientId = clientId
-	request.ConnectionId = connectionId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete(ctx, request.(RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponseObject); ok {
-		if err := validResponse.VisitRemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

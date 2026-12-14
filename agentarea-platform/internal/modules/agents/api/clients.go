@@ -32,13 +32,9 @@ type Clients interface {
 	Delete(ctx context.Context, c authn.Caller, clientID string) (bool, error)
 	AddSkill(ctx context.Context, c authn.Caller, clientID, skillID string) error
 	RemoveSkill(ctx context.Context, c authn.Caller, clientID, skillID string) error
-	// AddMCPInstance attaches an instance or replaces how it is served; nil allowed serves all its tools.
-	AddMCPInstance(ctx context.Context, c authn.Caller, clientID, instanceID string, namespacePrefix *string, allowedTools []string) error
-	RemoveMCPInstance(ctx context.Context, c authn.Caller, clientID, instanceID string) error
-	AddOpenAPIConnection(ctx context.Context, c authn.Caller, clientID, connectionID string, namespacePrefix *string, allowedTools []string) error
-	RemoveOpenAPIConnection(ctx context.Context, c authn.Caller, clientID, connectionID string) error
-	// AddConnection attaches a connection of either kind (ADR-0071), as
-	// AddMCPInstance and AddOpenAPIConnection do; RemoveConnection detaches it.
+	// AddConnection attaches a connection of either kind (ADR-0071) or
+	// replaces how it is served; nil allowed serves all its tools.
+	// RemoveConnection detaches it.
 	AddConnection(ctx context.Context, c authn.Caller, clientID, connectionID string, namespacePrefix *string, allowedTools []string) error
 	RemoveConnection(ctx context.Context, c authn.Caller, clientID, connectionID string) error
 	// AddPlatformToolset attaches a toolset by name or namespace and returns its namespace.

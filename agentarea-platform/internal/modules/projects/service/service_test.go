@@ -145,7 +145,7 @@ func (f *fakeStore) Link(_ context.Context, _ db.Session, k domain.LinkKind, pro
 	switch k {
 	case domain.LinkSkill:
 		l.Skills = add(l.Skills)
-	case domain.LinkConnection, domain.LinkMCPInstance:
+	case domain.LinkConnection:
 		l.Connections = add(l.Connections)
 	case domain.LinkAgent:
 		l.Agents = add(l.Agents)
@@ -164,7 +164,7 @@ func (f *fakeStore) Unlink(_ context.Context, _ db.Session, k domain.LinkKind, p
 	switch k {
 	case domain.LinkSkill:
 		l.Skills = drop(l.Skills)
-	case domain.LinkConnection, domain.LinkMCPInstance:
+	case domain.LinkConnection:
 		l.Connections = drop(l.Connections)
 	case domain.LinkAgent:
 		l.Agents = drop(l.Agents)

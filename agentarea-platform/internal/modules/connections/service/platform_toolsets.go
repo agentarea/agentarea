@@ -34,24 +34,6 @@ func (s *Service) allConnections(ctx context.Context, c authn.Caller, f Connecti
 	return rows, err
 }
 
-// ConnectionsPage is list_connections: the page [offset, offset+limit) of
-// the connections whose name or description holds search, and their total.
-func (s *Service) ConnectionsPage(ctx context.Context, c authn.Caller, search string, limit, offset int) ([]ConnectionView, int, error) {
-	var f ConnectionFilter
-	if search != "" {
-		p := "%" + search + "%"
-		f.Pattern = &p
-	}
-	rows, err := s.allConnections(ctx, c, f)
-	if err != nil {
-		return nil, 0, err
-	}
-	offset = min(max(offset, 0), len(rows))
-	page := rows[offset:min(offset+max(limit, 0), len(rows))]
-	views, err := s.views(ctx, c, page)
-	return views, len(rows), err
-}
-
 // ConnectPageURL is connect_page_url: the page a person opens to connect id.
 func (s *Service) ConnectPageURL(slug, id string) (string, error) {
 	if strings.TrimRight(s.d.AppURL, "/") == "" {

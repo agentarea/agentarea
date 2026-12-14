@@ -176,7 +176,7 @@ func TestProjectsToolset(t *testing.T) {
 		{"projects_delete", `{"project_id":"p1"}`, "delete p1", `{"deleted":false}`, false},
 		{"projects_add_skill", `{"project_id":"p1","skill_id":"s1"}`, "link skill p1 s1", `{"added":true}`, false},
 		{"projects_remove_agent", `{"project_id":"p1","agent_id":"a1"}`, "unlink agent p1 a1", `{"removed":true}`, false},
-		{"projects_add_mcp_instance", `{"project_id":"p1","mcp_instance_id":"m1"}`, "link mcp_instance p1 m1", `{"added":true}`, false},
+		{"projects_add_connection", `{"project_id":"p1","connection_id":"m1"}`, "link connection p1 m1", `{"added":true}`, false},
 	})
 }
 

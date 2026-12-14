@@ -67,10 +67,6 @@ func discoverError(err error) error {
 	return httpx.HTTPError(http.StatusInternalServerError, "Failed to discover tools").Wrap(err)
 }
 
-func connectionCreated(w http.ResponseWriter, v service.ConnectionView) error {
-	return response{status: http.StatusCreated, body: connectionJSON(v)}.visit(w)
-}
-
 func previewSpec(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
 	type preview struct {
 		url  *string
@@ -93,85 +89,6 @@ func previewSpec(w http.ResponseWriter, r *http.Request, svc *service.Service) e
 		{Key: "base_url", Value: orNil(p.Info.BaseURL)},
 		{Key: "version", Value: orNil(p.Info.Version)},
 		{Key: "tools", Value: oaTools(p.Tools)},
-	}}.visit(w)
-}
-
-func createConnection(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
-	c, err := caller(r.Context())
-	if err != nil {
-		return err
-	}
-	in, _, err := oaRead(r, connectionCreateBody)
-	if err != nil {
-		return err
-	}
-	v, err := svc.CreateConnection(r.Context(), c, in, nil)
-	if err != nil {
-		return err
-	}
-	return connectionCreated(w, v)
-}
-
-func updateConnection(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
-	c, err := caller(r.Context())
-	if err != nil {
-		return err
-	}
-	p, o, err := oaRead(r, connectionPatchBody)
-	if err != nil {
-		return err
-	}
-	if len(o) == 0 {
-		return httpx.BadRequest("No fields to update")
-	}
-	v, err := svc.UpdateConnection(r.Context(), c, pathID(r, "connection_id"), p)
-	if err != nil {
-		return err
-	}
-	return response{status: http.StatusOK, body: connectionJSON(v)}.visit(w)
-}
-
-func setConnectionSharing(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
-	c, err := caller(r.Context())
-	if err != nil {
-		return err
-	}
-	shared, _, err := oaRead(r, oaSharingBody)
-	if err != nil {
-		return err
-	}
-	v, err := svc.SetConnectionSharing(r.Context(), c, pathID(r, "connection_id"), shared)
-	if err != nil {
-		return err
-	}
-	return response{status: http.StatusOK, body: connectionJSON(v)}.visit(w)
-}
-
-func connectionToolPolicies(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
-	c, err := caller(r.Context())
-	if err != nil {
-		return err
-	}
-	ps, err := svc.ConnectionToolPolicies(r.Context(), c, pathID(r, "connection_id"))
-	if err != nil {
-		return policyRefused(err)
-	}
-	return response{status: http.StatusOK, body: wirejson.Object{{Key: "tools", Value: instanceToolPoliciesJSON(ps)}}}.visit(w)
-}
-
-func discoverConnectionTools(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
-	c, err := caller(r.Context())
-	if err != nil {
-		return err
-	}
-	d, err := svc.DiscoverTools(r.Context(), c, pathID(r, "connection_id"))
-	if err != nil {
-		return discoverError(err)
-	}
-	return response{status: http.StatusOK, body: wirejson.Object{
-		{Key: "connection_id", Value: d.ConnectionID},
-		{Key: "tools_discovered", Value: len(d.Tools)},
-		{Key: "tools", Value: oaTools(d.Tools)},
 	}}.visit(w)
 }
 
@@ -222,5 +139,9 @@ func connectCatalogAPI(w http.ResponseWriter, r *http.Request, svc *service.Serv
 	if err != nil {
 		return catalogError(err)
 	}
-	return connectionCreated(w, v)
+	it, err := svc.Item(r.Context(), c, uuid.MustParse(v.Connection.ID))
+	if err != nil {
+		return err
+	}
+	return response{status: http.StatusCreated, body: itemJSON(it)}.visit(w)
 }

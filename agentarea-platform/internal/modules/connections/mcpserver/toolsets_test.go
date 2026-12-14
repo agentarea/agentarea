@@ -112,22 +112,6 @@ func (f fakeClients) RemoveSkill(_ context.Context, _ authn.Caller, id, skill st
 	f.saw("remove_skill %s %s", id, skill)
 	return nil
 }
-func (f fakeClients) AddMCPInstance(_ context.Context, _ authn.Caller, id, inst string, prefix *string, allowed []string) error {
-	f.saw("add_mcp %s %s %v %v", id, inst, prefix, allowed)
-	return nil
-}
-func (f fakeClients) RemoveMCPInstance(_ context.Context, _ authn.Caller, id, inst string) error {
-	f.saw("remove_mcp %s %s", id, inst)
-	return nil
-}
-func (f fakeClients) AddOpenAPIConnection(_ context.Context, _ authn.Caller, id, conn string, prefix *string, allowed []string) error {
-	f.saw("add_openapi %s %s %s %v", id, conn, *prefix, allowed)
-	return nil
-}
-func (f fakeClients) RemoveOpenAPIConnection(_ context.Context, _ authn.Caller, id, conn string) error {
-	f.saw("remove_openapi %s %s", id, conn)
-	return nil
-}
 func (f fakeClients) AddConnection(_ context.Context, _ authn.Caller, id, conn string, prefix *string, allowed []string) error {
 	f.saw("add_connection %s %s %v %v", id, conn, prefix != nil, allowed)
 	return nil
@@ -394,10 +378,6 @@ func TestClientsToolset(t *testing.T) {
 		{"clients_delete", `{"client_id":"c1"}`, "delete c1", `{"deleted":true}`, false},
 		{"clients_add_skill", `{"client_id":"c1","skill_id":"s1"}`, "add_skill c1 s1", `{"added":true}`, false},
 		{"clients_remove_skill", `{"client_id":"c1","skill_id":"s1"}`, "remove_skill c1 s1", `{"removed":true}`, false},
-		{"clients_add_mcp_instance", `{"client_id":"c1","mcp_instance_id":"m1"}`, "add_mcp c1 m1 <nil> []", `{"added":true}`, false},
-		{"clients_remove_mcp_instance", `{"client_id":"c1","mcp_instance_id":"m1"}`, "remove_mcp c1 m1", `{"removed":true}`, false},
-		{"clients_add_openapi_connection", `{"client_id":"c1","openapi_connection_id":"o1","namespace_prefix":"crm","allowed_tools":["a"]}`, "add_openapi c1 o1 crm [a]", `{"added":true}`, false},
-		{"clients_remove_openapi_connection", `{"client_id":"c1","openapi_connection_id":"o1"}`, "remove_openapi c1 o1", `{"removed":true}`, false},
 		{"clients_add_connection", `{"client_id":"c1","connection_id":"k1","allowed_tools":["a"]}`, "add_connection c1 k1 false [a]", `{"added":true}`, false},
 		{"clients_remove_connection", `{"client_id":"c1","connection_id":"k1"}`, "remove_connection c1 k1", `{"removed":true}`, false},
 		{"clients_add_platform_toolset", `{"client_id":"c1","toolset":"runs","disabled_methods":["cancel"]}`, "add_toolset c1 runs [cancel]", `{"added":"agentarea/runs"}`, false},
@@ -431,6 +411,17 @@ func (f fakeConnections) Delete(_ context.Context, _ authn.Caller, id string) er
 	f.saw("delete %s", id)
 	return nil
 }
+func (f fakeConnections) DiscoverTools(_ context.Context, _ authn.Caller, id string) (json.RawMessage, *connectionsapi.ConnectAction, error) {
+	f.saw("discover %s", id)
+	switch id {
+	case "gone":
+		return nil, nil, connectionsapi.ErrNotFound
+	case "locked":
+		return json.RawMessage(`{"connection_id":"locked","tools":[],"verification":{"status":"failed"}}`),
+			&connectionsapi.ConnectAction{URL: "u", Message: "m"}, nil
+	}
+	return json.RawMessage(`{"connection_id":"` + id + `","tools":[{"name":"a"}],"verification":null}`), nil, nil
+}
 
 // ADR-0071: one toolset makes, lists and changes connections of either kind.
 func TestConnectionsToolset(t *testing.T) {
@@ -448,6 +439,10 @@ func TestConnectionsToolset(t *testing.T) {
 			`update k1 {"cost":{"source":"free"},"name":"New"}`, `{"id":"k1"}`, false},
 		{"connections_update", `{"connection_id":"k1","kind":"mcp"}`, "", "kind cannot change", true},
 		{"connections_delete", `{"connection_id":"k1"}`, "delete k1", `{"deleted":true}`, false},
+		{"connections_discover_tools", `{"connection_id":"k1"}`, "discover k1", `{"connection_id":"k1","tools":[{"name":"a"}],"verification":null}`, false},
+		{"connections_discover_tools", `{"connection_id":"locked"}`, "discover locked",
+			`{"action_required":{"message":"m","type":"connect","url":"u"},"connection_id":"locked","tools":[],"verification":{"status":"failed"}}`, false},
+		{"connections_discover_tools", `{"connection_id":"gone"}`, "discover gone", "Connection not found", true},
 	})
 }
 
@@ -588,7 +583,7 @@ func TestSkillsImportFromGitHub(t *testing.T) {
 func TestContractToolsCarryTitlesAndHints(t *testing.T) {
 	ts := toolsetNamed(t, Providers{Clients: fakeClients{&recorder{}}}, "clients")
 	tools, _ := ts.Tools(context.Background(), authn.Principal{})
-	if len(tools) != 15 {
+	if len(tools) != 11 {
 		t.Fatalf("clients tools = %d", len(tools))
 	}
 	byName := map[string]mcpserve.Tool{}

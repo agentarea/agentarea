@@ -27,8 +27,6 @@ type input struct {
 	patch         domain.AuthConfigPatch
 	link          linkNew
 	limit, offset int32
-	status        *string
-	pattern       *string
 	kind          string
 	instance      instanceInput
 	spec          specInput
@@ -234,20 +232,6 @@ func last(q url.Values, key string) (string, bool) {
 		return "", false
 	}
 	return vs[len(vs)-1], true
-}
-
-// listQuery is list_connections' query: status and search are optional and
-// empty means none; limit and offset are bounded.
-func listQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values {
-	in.limit, in.offset = defaultListLimit, 0
-	if v, ok := last(q, "status"); ok && v != "" {
-		in.status = &v
-	}
-	if v, ok := last(q, "search"); ok && v != "" {
-		pattern := "%" + v + "%"
-		in.pattern = &pattern
-	}
-	return pageQuery(q, in, errs)
 }
 
 // pageQuery is a list's limit and offset, bounded as list_connections' are.

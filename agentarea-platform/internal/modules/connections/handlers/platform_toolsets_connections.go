@@ -12,11 +12,15 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
+	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 )
 
 // ConnectionsToolset is api.PlatformConnectionTools over the connections
 // service: the /connections routes as tools, answering as they do.
-type ConnectionsToolset struct{ Svc *service.Service }
+type ConnectionsToolset struct {
+	Svc   *service.Service
+	Slugs identityapi.WorkspaceSlugs
+}
 
 var _ api.PlatformConnectionTools = ConnectionsToolset{}
 
@@ -95,4 +99,60 @@ func (t ConnectionsToolset) Delete(ctx context.Context, c authn.Caller, id strin
 		return err
 	}
 	return t.Svc.DeleteItem(ctx, c, u)
+}
+
+// DiscoverTools is POST /connections/{id}/discover-tools as a tool: the
+// caller must be able to edit the connection and send its credential. An MCP
+// server is verified; one that waits on a sign-in or a key also gets the
+// action that asks for it, probed, with its verification as stored after.
+func (t ConnectionsToolset) DiscoverTools(ctx context.Context, c authn.Caller, id string) (json.RawMessage, *api.ConnectAction, error) {
+	u, err := connectionID(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := t.Svc.RequireConnectionEdit(ctx, c, u); err != nil {
+		return nil, nil, toolRefusal(err)
+	}
+	if err := t.Svc.RequireCredentialUse(ctx, c, "connection", u.String()); err != nil {
+		return nil, nil, err
+	}
+	kind, err := t.Svc.ConnectionKind(ctx, c, u)
+	if err != nil {
+		return nil, nil, err
+	}
+	var out wirejson.Object
+	var action *api.ConnectAction
+	if kind == api.KindMCP {
+		tools, verification, err := t.Svc.DiscoverInstanceTools(ctx, c.Workspace, u)
+		if err != nil {
+			return nil, nil, err
+		}
+		v, err := t.Svc.InstanceViewOf(ctx, c, u, false)
+		if err != nil {
+			return nil, nil, err
+		}
+		action, err = t.Svc.InstanceConnectAction(ctx, c, v.Instance, true, slugOf(ctx, t.Slugs, c))
+		if err != nil {
+			return nil, nil, err
+		}
+		var shown any = verification
+		if action != nil {
+			if v, err = t.Svc.InstanceViewOf(ctx, c, u, false); err != nil {
+				return nil, nil, err
+			}
+			shown = shownVerification(v)
+		}
+		if tools == nil {
+			tools = []any{}
+		}
+		out = wirejson.Object{{Key: "connection_id", Value: u.String()}, {Key: "tools", Value: tools}, {Key: "verification", Value: shown}}
+	} else {
+		d, err := t.Svc.DiscoverTools(ctx, c, u)
+		if err != nil {
+			return nil, nil, err
+		}
+		out = wirejson.Object{{Key: "connection_id", Value: d.ConnectionID}, {Key: "tools", Value: oaTools(d.Tools)}, {Key: "verification", Value: nil}}
+	}
+	raw, err := wirejson.Marshal(out, wirejson.Compact)
+	return raw, action, err
 }

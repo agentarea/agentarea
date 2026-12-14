@@ -41,8 +41,9 @@ type Ports struct {
 }
 
 // Mount registers the ported routes. The admin groups are the auth configs and
-// the OAuth links; the OpenAPI group is the list, get and delete. The ported
-// routes sit under /v1/workspaces/{workspace}.
+// the OAuth links; /connections, which serves a connection of either kind and
+// everything done with one (ADR-0071), needs the graph and the secret store.
+// The ported routes sit under /v1/workspaces/{workspace}.
 func Mount(r chi.Router, errs *httpx.Errors, e Edge, s *Server, ports Ports) {
 	w := &gen.ServerInterfaceWrapper{
 		Handler: gen.NewStrictHandlerWithOptions(s, nil, gen.StrictHTTPServerOptions{
@@ -70,13 +71,10 @@ func Mount(r chi.Router, errs *httpx.Errors, e Edge, s *Server, ports Ports) {
 	adminOn(request{pathUUIDs: []string{"config_id"}}).Delete(p+"/mcp-auth-configs/{config_id}", w.DeleteMcpAuthConfigV1McpAuthConfigsConfigIdDelete)
 
 	adminOn(request{body: linkBody}).Post(p+"/mcp-oauth-links/", w.CreateOauthLinkV1McpOauthLinksPost)
-	adminOn(request{pathUUIDs: []string{"instance_id"}}).Get(p+"/mcp-oauth-links/instance/{instance_id}", w.ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGet)
 	adminOn(request{pathUUIDs: []string{"link_id"}}).Get(p+"/mcp-oauth-links/{link_id}", w.GetOauthLinkV1McpOauthLinksLinkIdGet)
 	adminOn(request{pathUUIDs: []string{"link_id"}}).Delete(p+"/mcp-oauth-links/{link_id}", w.RevokeOauthLinkV1McpOauthLinksLinkIdDelete)
 
-	g := group{r: r, errs: errs, e: e, s: s, w: w, base: base, adminOn: adminOn, ports: ports}
-	mountInstances(g)
-	mountVerify(g)
+	g := group{r: r, errs: errs, e: e, s: s, w: w, base: base, adminOn: adminOn, admin: admin, ports: ports}
 	mountOAuthConnect(g)
 	mountOAuthAS(g)
 	mountOAuthConsent(g)
@@ -86,16 +84,8 @@ func Mount(r chi.Router, errs *httpx.Errors, e Edge, s *Server, ports Ports) {
 	if !ports.OpenAPI {
 		return
 	}
-	mountOpenAPIWrites(g)
 	mountConnections(g)
-	on := func(rq request, mws ...func(http.Handler) http.Handler) chi.Router {
-		return base.With(append(mws, rq.middleware(errs))...)
-	}
-	id := []string{"connection_id"}
-	on(request{query: listQuery}).Get(p+"/openapi-connections/", w.ListConnectionsV1OpenapiConnectionsGet)
-	on(request{pathUUIDs: id}).Get(p+"/openapi-connections/{connection_id}", w.GetConnectionV1OpenapiConnectionsConnectionIdGet)
-	on(request{pathUUIDs: id}, requires(s, errs, "delete", "openapi_connection", "connection_id")).
-		Delete(p+"/openapi-connections/{connection_id}", w.DeleteConnectionV1OpenapiConnectionsConnectionIdDelete)
+	mountConnectionOps(g)
 }
 
 // requires is route_authz.requires(permission, id_param=param): it runs before
@@ -106,8 +96,8 @@ func requires(s *Server, errs *httpx.Errors, permission, resourceType, param str
 	})
 }
 
-// editsConnection is requires("edit") on an OpenAPI connection, refused in
-// words that say what is missing and who can grant it.
+// editsConnection is requires("edit") on a connection of either kind, refused
+// in words that say what is missing and who can grant it.
 func editsConnection(s *Server, errs *httpx.Errors, param string) func(http.Handler) http.Handler {
 	return checks(errs, param, func(ctx context.Context, c authn.Caller, id string) error {
 		return s.svc.RequireConnectionEdit(ctx, c, uuid.MustParse(id))

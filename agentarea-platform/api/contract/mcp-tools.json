@@ -1524,37 +1524,6 @@
     "toolset": "projects"
    },
    {
-    "name": "projects_add_mcp_instance",
-    "description": "Attach an MCP server instance to a project.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "project_id": {
-       "description": "Project id (UUID), from `projects_list` or `projects_create`.",
-       "title": "Project Id",
-       "type": "string"
-      },
-      "mcp_instance_id": {
-       "description": "MCP server instance id (UUID), from `mcp_servers_list`.",
-       "title": "Mcp Instance Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "project_id",
-      "mcp_instance_id"
-     ],
-     "title": "add_mcp_instanceArguments",
-     "type": "object"
-    },
-    "toolset": "projects"
-   },
-   {
     "name": "projects_add_connection",
     "description": "Attach a connection of either kind (an MCP server or an API connection) to a project.",
     "inputSchema": {
@@ -1793,37 +1762,6 @@
     "toolset": "projects"
    },
    {
-    "name": "projects_remove_mcp_instance",
-    "description": "Detach an MCP server instance from a project.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "project_id": {
-       "description": "Project id (UUID), from `projects_list` or `projects_create`.",
-       "title": "Project Id",
-       "type": "string"
-      },
-      "mcp_instance_id": {
-       "description": "MCP server instance id (UUID), from `mcp_servers_list`.",
-       "title": "Mcp Instance Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "project_id",
-      "mcp_instance_id"
-     ],
-     "title": "remove_mcp_instanceArguments",
-     "type": "object"
-    },
-    "toolset": "projects"
-   },
-   {
     "name": "projects_remove_connection",
     "description": "Detach a connection of either kind from a project.",
     "inputSchema": {
@@ -1963,59 +1901,6 @@
     "toolset": "projects"
    },
    {
-    "name": "clients_add_mcp_instance",
-    "description": "Attach an MCP instance to a client, optionally namespacing and narrowing its tools.\n\n``allowed_tools`` names the instance's tools the client serves; omit it to\nserve all of them. Re-attaching replaces both settings.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "client_id": {
-       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
-       "title": "Client Id",
-       "type": "string"
-      },
-      "mcp_instance_id": {
-       "description": "MCP server instance id (UUID), from `mcp_servers_list`.",
-       "title": "Mcp Instance Id",
-       "type": "string"
-      },
-      "namespace_prefix": {
-       "default": "",
-       "description": "Prefix put before the instance's tool names on the client's endpoint; empty for none.",
-       "title": "Namespace Prefix",
-       "type": "string"
-      },
-      "allowed_tools": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Names of the instance's tools the client serves, as `mcp_servers_get` lists them; omit to serve all of them.",
-       "title": "Allowed Tools"
-      }
-     },
-     "required": [
-      "workspace",
-      "client_id",
-      "mcp_instance_id"
-     ],
-     "title": "add_mcp_instanceArguments",
-     "type": "object"
-    },
-    "toolset": "clients"
-   },
-   {
     "name": "clients_add_connection",
     "description": "Attach a connection of either kind to a client, optionally namespacing and narrowing it. Re-attaching replaces both settings.",
     "inputSchema": {
@@ -2064,59 +1949,6 @@
       "connection_id"
      ],
      "title": "add_connectionArguments",
-     "type": "object"
-    },
-    "toolset": "clients"
-   },
-   {
-    "name": "clients_add_openapi_connection",
-    "description": "Attach an OpenAPI connection to a client, optionally namespacing and narrowing it.\n\nThe workspace's own connections and the platform's can be attached.\n``allowed_tools`` names the operations the client serves; omit it to serve\nall of them. Re-attaching replaces both settings.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "client_id": {
-       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
-       "title": "Client Id",
-       "type": "string"
-      },
-      "openapi_connection_id": {
-       "description": "OpenAPI connection id (UUID), from `openapi_connections_list`.",
-       "title": "Openapi Connection Id",
-       "type": "string"
-      },
-      "namespace_prefix": {
-       "default": "",
-       "description": "Prefix put before the connection's operation names on the client's endpoint; empty for none.",
-       "title": "Namespace Prefix",
-       "type": "string"
-      },
-      "allowed_tools": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Names of the connection's operations the client serves, as `openapi_connections_get` lists its tools; omit to serve all of them.",
-       "title": "Allowed Tools"
-      }
-     },
-     "required": [
-      "workspace",
-      "client_id",
-      "openapi_connection_id"
-     ],
-     "title": "add_openapi_connectionArguments",
      "type": "object"
     },
     "toolset": "clients"
@@ -2325,37 +2157,6 @@
     "toolset": "clients"
    },
    {
-    "name": "clients_remove_mcp_instance",
-    "description": "Detach an MCP instance from a client.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "client_id": {
-       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
-       "title": "Client Id",
-       "type": "string"
-      },
-      "mcp_instance_id": {
-       "description": "MCP server instance id (UUID), from the client's `mcp_instances` in `clients_get`.",
-       "title": "Mcp Instance Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "client_id",
-      "mcp_instance_id"
-     ],
-     "title": "remove_mcp_instanceArguments",
-     "type": "object"
-    },
-    "toolset": "clients"
-   },
-   {
     "name": "clients_remove_connection",
     "description": "Detach a connection of either kind from a client.",
     "inputSchema": {
@@ -2382,37 +2183,6 @@
       "connection_id"
      ],
      "title": "remove_connectionArguments",
-     "type": "object"
-    },
-    "toolset": "clients"
-   },
-   {
-    "name": "clients_remove_openapi_connection",
-    "description": "Detach an OpenAPI connection from a client.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "client_id": {
-       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
-       "title": "Client Id",
-       "type": "string"
-      },
-      "openapi_connection_id": {
-       "description": "OpenAPI connection id (UUID), from the client's `openapi_connections` in `clients_get`.",
-       "title": "Openapi Connection Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "client_id",
-      "openapi_connection_id"
-     ],
-     "title": "remove_openapi_connectionArguments",
      "type": "object"
     },
     "toolset": "clients"
@@ -4788,7 +4558,7 @@
    },
    {
     "name": "connections_create",
-    "description": "Create a connection. MCP servers and API connections are one kind of thing here (kind `mcp` or `openapi`). The kind's own fields go in `mcp_json` (as `mcp_servers_create` takes them: server_spec_id, json_spec, auth_config_id) or `openapi_json` (as `openapi_connections_create` takes them: base_url, spec_url, spec_content, custom_headers, ...).",
+    "description": "Create a connection. MCP servers and API connections are one kind of thing here (kind `mcp` or `openapi`). The kind's own fields go in `mcp_json` (server_spec_id, json_spec, auth_config_id) or `openapi_json` (base_url, spec_url, spec_content, custom_headers, ...).",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -4867,6 +4637,31 @@
       "connection_id"
      ],
      "title": "deleteArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
+   },
+   {
+    "name": "connections_discover_tools",
+    "description": "Read a connection's tools again, of either kind, and store them: an MCP server is verified (the answer carries its verification and, when it waits on a sign-in or a key, action_required with the link), an API connection's spec is fetched again (verification is null). Needs edit access and use of its credential.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list` or `connections_create`.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "connection_id"
+     ],
+     "title": "discover_toolsArguments",
      "type": "object"
     },
     "toolset": "connections"
@@ -5008,395 +4803,6 @@
     "toolset": "connections"
    },
    {
-    "name": "openapi_connections_create",
-    "description": "Create a new OpenAPI connection.\n\nArgs:\n    name: Display name for the connection (unique per workspace).\n    base_url: Base URL for API requests, e.g. ``https://api.example.com``.\n        The path may hold ``{name}`` placeholders filled from\n        ``url_variables_json``, e.g. ``https://api.telegram.org/bot{token}``.\n    description: Optional human-readable summary.\n    spec_url: URL to an OpenAPI 3.x JSON or YAML spec. Spec is fetched\n        and parsed eagerly at create time so the connection is ready.\n    spec_content_json: Inline OpenAPI 3.x spec as a JSON-encoded string.\n        Use instead of ``spec_url`` when the host is unreachable from\n        the API container.\n    auth_config_id: Optional MCPAuthConfig UUID for OAuth2 token rotation.\n    custom_headers_json: JSON-encoded array of ``{\"name\", \"value\"}``\n        header objects. Non-safe headers (e.g. Authorization) are stored\n        encrypted in the secret manager.\n    custom_query_params_json: JSON-encoded array of ``{\"name\", \"value\",\n        \"secret\"}`` objects sent in every request's query string, e.g. an\n        API key the upstream takes as ``?api_key=``. ``secret`` defaults to\n        true: the value is stored encrypted and never returned. A configured\n        parameter wins over a same-named one passed at call time.\n    url_variables_json: JSON-encoded array of ``{\"name\", \"value\"}`` objects,\n        one per ``{name}`` placeholder in ``base_url``. Values are stored\n        encrypted in the secret manager and never returned.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "name": {
-       "description": "Display name, 1-255 characters, unique per workspace.",
-       "title": "Name",
-       "type": "string"
-      },
-      "base_url": {
-       "description": "Base URL for API requests, e.g. 'https://api.example.com', at most 500 characters. The path may hold {name} placeholders filled from url_variables_json, e.g. 'https://api.telegram.org/bot{token}'.",
-       "title": "Base Url",
-       "type": "string"
-      },
-      "description": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Optional human-readable summary.",
-       "title": "Description"
-      },
-      "spec_url": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "URL of an OpenAPI 3.x JSON or YAML spec, fetched and parsed now. Give this or spec_content_json.",
-       "title": "Spec Url"
-      },
-      "spec_content_json": {
-       "default": "",
-       "description": "The OpenAPI 3.x spec itself as a JSON object string; use instead of spec_url when the spec host is unreachable from the platform.",
-       "title": "Spec Content Json",
-       "type": "string"
-      },
-      "auth_config_id": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "UUID of an MCP auth config whose OAuth2 tokens are minted and refreshed for the connection.",
-       "title": "Auth Config Id"
-      },
-      "custom_headers_json": {
-       "default": "",
-       "description": "JSON array of {\"name\": \"Authorization\", \"value\": \"Bearer ...\"} headers sent with every request; non-safe headers are stored encrypted.",
-       "title": "Custom Headers Json",
-       "type": "string"
-      },
-      "custom_query_params_json": {
-       "default": "",
-       "description": "JSON array of {\"name\": \"api_key\", \"value\": \"...\", \"secret\": true} query parameters sent with every request; secret (the default) values are stored encrypted and never returned.",
-       "title": "Custom Query Params Json",
-       "type": "string"
-      },
-      "url_variables_json": {
-       "default": "",
-       "description": "JSON array of {\"name\": \"token\", \"value\": \"...\"}, one per {name} placeholder in base_url; values are stored encrypted and never returned.",
-       "title": "Url Variables Json",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "name",
-      "base_url"
-     ],
-     "title": "createArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "openapi_connections_delete",
-    "description": "Delete an OpenAPI connection, its stored secrets and the OAuth auth config it connected with.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "connection_id": {
-       "description": "OpenAPI connection id, from `openapi_connections_list` or `openapi_connections_create`.",
-       "title": "Connection Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "connection_id"
-     ],
-     "title": "deleteArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "openapi_connections_discover_tools",
-    "description": "Re-fetch the OpenAPI spec and refresh the discovered tools list.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "connection_id": {
-       "description": "OpenAPI connection id, from `openapi_connections_list` or `openapi_connections_create`.",
-       "title": "Connection Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "connection_id"
-     ],
-     "title": "discover_toolsArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "openapi_connections_get",
-    "description": "Get details of an OpenAPI connection, including discovered tools. ``can_edit`` says whether you may update it and ``can_manage`` whether you may delete it; when false, ``openapi_connections_update`` or ``openapi_connections_delete`` is refused.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "connection_id": {
-       "description": "OpenAPI connection id, from `openapi_connections_list` or `openapi_connections_create`.",
-       "title": "Connection Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "connection_id"
-     ],
-     "title": "getArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "openapi_connections_list",
-    "description": "List OpenAPI connections in the workspace. Each carries ``can_edit`` and ``can_manage``: whether you may update or delete it.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "search": {
-       "default": "",
-       "description": "Case-insensitive text to match in names and descriptions; empty for all.",
-       "title": "Search",
-       "type": "string"
-      },
-      "limit": {
-       "default": 100,
-       "description": "Page size.",
-       "title": "Limit",
-       "type": "integer"
-      },
-      "offset": {
-       "default": 0,
-       "description": "Connections to skip, for paging.",
-       "title": "Offset",
-       "type": "integer"
-      }
-     },
-     "required": [
-      "workspace"
-     ],
-     "title": "listArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "openapi_connections_update",
-    "description": "Update fields on an existing OpenAPI connection. Only fields explicitly\nset are written. ``custom_headers_json`` replaces the full header set;\npass ``[]`` to clear all. ``custom_query_params_json`` replaces the full\n``[{\"name\", \"value\", \"secret\"}]`` query-parameter set the same way; an\nempty value for a secret parameter keeps the stored one. ``url_variables_json`` likewise replaces the\nfull ``[{\"name\", \"value\"}]`` set, which must match the ``{name}``\nplaceholders in ``base_url``. Secret values are stored encrypted in the\nsecret manager. Refused unless the connection's ``can_edit`` (from\n``openapi_connections_get`` or ``openapi_connections_list``) is true. Call ``discover_tools`` afterwards to refresh the\ndiscovered tools list when the spec changes. ``cost_json`` sets what a call\ncosts on a connection the workspace pays for, e.g. ``{\"source\": \"rate\",\n\"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}``; ``null`` restores the\nconnector's own.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "connection_id": {
-       "description": "OpenAPI connection id, from `openapi_connections_list` or `openapi_connections_create`.",
-       "title": "Connection Id",
-       "type": "string"
-      },
-      "name": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New display name, 1-255 characters; omit to keep.",
-       "title": "Name"
-      },
-      "description": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New summary; omit to keep.",
-       "title": "Description"
-      },
-      "base_url": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New base URL, may hold {name} placeholders; omit to keep.",
-       "title": "Base Url"
-      },
-      "spec_url": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New OpenAPI spec URL; omit to keep.",
-       "title": "Spec Url"
-      },
-      "spec_content_json": {
-       "default": "",
-       "description": "Replacement OpenAPI 3.x spec as a JSON object string. Empty keeps it.",
-       "title": "Spec Content Json",
-       "type": "string"
-      },
-      "auth_config_id": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "UUID of an MCP auth config whose OAuth2 tokens are minted and refreshed for the connection. An empty string detaches it; omit to keep.",
-       "title": "Auth Config Id"
-      },
-      "custom_headers_json": {
-       "default": "",
-       "description": "JSON array of {\"name\", \"value\"} replacing every header; [] clears them. Empty keeps them.",
-       "title": "Custom Headers Json",
-       "type": "string"
-      },
-      "custom_query_params_json": {
-       "default": "",
-       "description": "JSON array of {\"name\", \"value\", \"secret\"} replacing every query parameter; [] clears them, an empty value keeps a stored secret. Empty keeps them.",
-       "title": "Custom Query Params Json",
-       "type": "string"
-      },
-      "url_variables_json": {
-       "default": "",
-       "description": "JSON array of {\"name\", \"value\"} replacing every URL variable; must match the base_url placeholders. Empty keeps them.",
-       "title": "Url Variables Json",
-       "type": "string"
-      },
-      "cost_json": {
-       "default": "",
-       "description": "JSON object with the per-call cost, e.g. {\"source\": \"rate\", \"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}; the JSON null restores the connector's own. Empty keeps it.",
-       "title": "Cost Json",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "connection_id"
-     ],
-     "title": "updateArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "mcp_servers_create",
-    "description": "Create a new MCP server instance.\n\nArgs:\n    name: Display name for the instance (unique per workspace).\n    json_spec_json: JSON-encoded instance configuration (environment,\n        env_vars, headers). The transport comes from the server spec;\n        transport keys such as ``type`` are ignored.\n    description: Optional human-readable description.\n    server_spec_id: ID of an existing MCP server spec.\n    auth_config_id: Optional MCPAuthConfig UUID for OAuth/credentials.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "name": {
-       "description": "Display name, 1-255 characters, unique per workspace.",
-       "title": "Name",
-       "type": "string"
-      },
-      "json_spec_json": {
-       "description": "JSON object with the instance configuration: {\"environment\": {\"API_KEY\": \"...\"}, \"env_vars\": [\"API_KEY\"]} for a container, {\"headers\": {\"Authorization\": \"Bearer ...\"}} for a URL server. Variable names come from the spec's env_schema (`mcp_servers_get_spec`). Transport keys such as 'type' are ignored. Empty for {}.",
-       "title": "Json Spec Json",
-       "type": "string"
-      },
-      "server_spec_id": {
-       "description": "UUID of the spec to deploy. MCP server spec id, from `mcp_servers_list_specs` or `mcp_servers_create_spec`.",
-       "title": "Server Spec Id",
-       "type": "string"
-      },
-      "description": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Optional human-readable description.",
-       "title": "Description"
-      },
-      "auth_config_id": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Id of an MCP auth config (OAuth or credentials) to attach.",
-       "title": "Auth Config Id"
-      }
-     },
-     "required": [
-      "workspace",
-      "name",
-      "json_spec_json",
-      "server_spec_id"
-     ],
-     "title": "createArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
     "name": "mcp_servers_create_spec",
     "description": "Create a new MCP server spec (catalog template).\n\nArgs:\n    name: Human-readable spec name (unique per workspace).\n    description: Short summary of what this MCP server provides.\n    docker_image_url: Docker image URL for container-based servers.\n    remote_url: Remote endpoint URL for HTTP-based servers.\n    version: Semantic version string (default ``1.0.0``).\n    tags: Tags used for search and categorization.\n    is_public: If true, the spec is visible across workspaces.\n    env_schema_json: JSON-encoded array of env-var schema entries\n        (KeyValueInput; mark secrets with ``isSecret: true``).\n    cmd_json: JSON-encoded array overriding the container CMD.\n    json_spec_json: JSON-encoded raw ServerJSON spec from the registry.\n    registry_url: Source registry URL the spec was imported from.",
     "inputSchema": {
@@ -5513,31 +4919,6 @@
     "toolset": "mcp_servers"
    },
    {
-    "name": "mcp_servers_delete_instance",
-    "description": "Delete an MCP server instance.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "instance_id": {
-       "description": "MCP server instance id, from `mcp_servers_list` or `mcp_servers_create`.",
-       "title": "Instance Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "instance_id"
-     ],
-     "title": "delete_instanceArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
     "name": "mcp_servers_delete_spec",
     "description": "Delete an MCP server spec (template) by ID.",
     "inputSchema": {
@@ -5563,47 +4944,6 @@
     "toolset": "mcp_servers"
    },
    {
-    "name": "mcp_servers_get",
-    "description": "Get details of an MCP server instance.\n\nArgs:\n    instance_id: ID of the MCP server instance.\n    tools: Tool names to look up full details for (description and\n        annotations, without ``inputSchema``). Pass names exactly as\n        they appear in this call's own ``tools`` summary list \u2014 strip\n        any trailing ``\" (read-only)\"``/``\" (destructive)\"`` marker\n        first. Names that don't match any tool are reported under\n        ``unknown_tools`` instead of raising.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "instance_id": {
-       "description": "MCP server instance id, from `mcp_servers_list` or `mcp_servers_create`.",
-       "title": "Instance Id",
-       "type": "string"
-      },
-      "tools": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Tool names to return in full (description and annotations), as listed in this tool's `tools` output without the ' (read-only)' or ' (destructive)' suffix. Omit for names only.",
-       "title": "Tools"
-      }
-     },
-     "required": [
-      "workspace",
-      "instance_id"
-     ],
-     "title": "getArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
     "name": "mcp_servers_get_spec",
     "description": "Get an MCP server spec (template) by ID.",
     "inputSchema": {
@@ -5624,25 +4964,6 @@
       "spec_id"
      ],
      "title": "get_specArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
-    "name": "mcp_servers_list",
-    "description": "List all MCP server instances in the workspace.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace"
-     ],
-     "title": "listArguments",
      "type": "object"
     },
     "toolset": "mcp_servers"
@@ -5692,69 +5013,6 @@
       "workspace"
      ],
      "title": "list_specsArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
-    "name": "mcp_servers_update",
-    "description": "Update fields on an existing MCP server instance.\n\n``cost_json`` sets what a call costs on a connection the workspace pays for,\ne.g. ``{\"source\": \"rate\", \"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}``;\n``null`` restores the catalog's own.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "instance_id": {
-       "description": "MCP server instance id, from `mcp_servers_list` or `mcp_servers_create`.",
-       "title": "Instance Id",
-       "type": "string"
-      },
-      "name": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New display name, 1-255 characters; omit to keep.",
-       "title": "Name"
-      },
-      "description": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New description; omit to keep.",
-       "title": "Description"
-      },
-      "json_spec_json": {
-       "default": "",
-       "description": "JSON object replacing the instance configuration (\"environment\", \"env_vars\", \"headers\"); transport keys are refused. Empty keeps it.",
-       "title": "Json Spec Json",
-       "type": "string"
-      },
-      "cost_json": {
-       "default": "",
-       "description": "JSON object with the per-call cost, e.g. {\"source\": \"rate\", \"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}; the JSON null restores the catalog's own. Empty keeps it.",
-       "title": "Cost Json",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "instance_id"
-     ],
-     "title": "updateArguments",
      "type": "object"
     },
     "toolset": "mcp_servers"
@@ -5923,31 +5181,6 @@
     "toolset": "mcp_servers"
    },
    {
-    "name": "mcp_servers_verify",
-    "description": "Run end-to-end verification on an MCP server instance.\n\nProvisions (if needed), waits for readiness, and lists tools.\nReturns the fresh verification payload.",
-    "inputSchema": {
-     "properties": {
-      "workspace": {
-       "description": "Slug or id of the workspace to act in.",
-       "title": "Workspace",
-       "type": "string"
-      },
-      "instance_id": {
-       "description": "MCP server instance id, from `mcp_servers_list` or `mcp_servers_create`.",
-       "title": "Instance Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "workspace",
-      "instance_id"
-     ],
-     "title": "verifyArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
     "name": "tools_call",
     "description": "Run a tool of a workspace connector, as found by ``tools_search``.\n\nA tool marked destructive is not run until the user confirms: ask them,\nthen call again with ``confirm=true``. A connector still waiting on a\nsign-in or key answers with the link the user opens to connect it. A\ncall the workspace policy holds for approval answers with an approval\nlink: ask the user to open it and approve, then call again with exactly\nthe same arguments \u2014 it runs once per approval.\n\nArgs:\n    connector: The connector's id or name.\n    tool: The tool's name, exactly as ``tools_search`` returned it.\n    arguments: The tool's arguments, matching its ``inputSchema``.\n    confirm: True once the user confirmed running a destructive tool.",
     "inputSchema": {
@@ -6023,7 +5256,7 @@
         }
        ],
        "default": null,
-       "description": "Search only this connector: an MCP server instance id or name (`mcp_servers_list`) or an OpenAPI connection id or name (`openapi_connections_list`). Omit to search all.",
+       "description": "Search only this connector: a connection id or name (`connections_list`). Omit to search all.",
        "title": "Connector"
       },
       "limit": {
@@ -7789,31 +7022,6 @@
     "toolset": "projects"
    },
    {
-    "name": "projects_add_mcp_instance",
-    "description": "Attach an MCP server instance to a project.",
-    "inputSchema": {
-     "properties": {
-      "project_id": {
-       "description": "Project id (UUID), from `projects_list` or `projects_create`.",
-       "title": "Project Id",
-       "type": "string"
-      },
-      "mcp_instance_id": {
-       "description": "MCP server instance id (UUID), from `mcp_servers_list`.",
-       "title": "Mcp Instance Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "project_id",
-      "mcp_instance_id"
-     ],
-     "title": "add_mcp_instanceArguments",
-     "type": "object"
-    },
-    "toolset": "projects"
-   },
-   {
     "name": "projects_add_connection",
     "description": "Attach a connection of either kind (an MCP server or an API connection) to a project.",
     "inputSchema": {
@@ -8008,31 +7216,6 @@
     "toolset": "projects"
    },
    {
-    "name": "projects_remove_mcp_instance",
-    "description": "Detach an MCP server instance from a project.",
-    "inputSchema": {
-     "properties": {
-      "project_id": {
-       "description": "Project id (UUID), from `projects_list` or `projects_create`.",
-       "title": "Project Id",
-       "type": "string"
-      },
-      "mcp_instance_id": {
-       "description": "MCP server instance id (UUID), from `mcp_servers_list`.",
-       "title": "Mcp Instance Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "project_id",
-      "mcp_instance_id"
-     ],
-     "title": "remove_mcp_instanceArguments",
-     "type": "object"
-    },
-    "toolset": "projects"
-   },
-   {
     "name": "projects_remove_connection",
     "description": "Detach a connection of either kind from a project.",
     "inputSchema": {
@@ -8154,53 +7337,6 @@
     "toolset": "projects"
    },
    {
-    "name": "clients_add_mcp_instance",
-    "description": "Attach an MCP instance to a client, optionally namespacing and narrowing its tools.\n\n``allowed_tools`` names the instance's tools the client serves; omit it to\nserve all of them. Re-attaching replaces both settings.",
-    "inputSchema": {
-     "properties": {
-      "client_id": {
-       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
-       "title": "Client Id",
-       "type": "string"
-      },
-      "mcp_instance_id": {
-       "description": "MCP server instance id (UUID), from `mcp_servers_list`.",
-       "title": "Mcp Instance Id",
-       "type": "string"
-      },
-      "namespace_prefix": {
-       "default": "",
-       "description": "Prefix put before the instance's tool names on the client's endpoint; empty for none.",
-       "title": "Namespace Prefix",
-       "type": "string"
-      },
-      "allowed_tools": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Names of the instance's tools the client serves, as `mcp_servers_get` lists them; omit to serve all of them.",
-       "title": "Allowed Tools"
-      }
-     },
-     "required": [
-      "client_id",
-      "mcp_instance_id"
-     ],
-     "title": "add_mcp_instanceArguments",
-     "type": "object"
-    },
-    "toolset": "clients"
-   },
-   {
     "name": "clients_add_connection",
     "description": "Attach a connection of either kind to a client, optionally namespacing and narrowing it. Re-attaching replaces both settings.",
     "inputSchema": {
@@ -8243,53 +7379,6 @@
       "connection_id"
      ],
      "title": "add_connectionArguments",
-     "type": "object"
-    },
-    "toolset": "clients"
-   },
-   {
-    "name": "clients_add_openapi_connection",
-    "description": "Attach an OpenAPI connection to a client, optionally namespacing and narrowing it.\n\nThe workspace's own connections and the platform's can be attached.\n``allowed_tools`` names the operations the client serves; omit it to serve\nall of them. Re-attaching replaces both settings.",
-    "inputSchema": {
-     "properties": {
-      "client_id": {
-       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
-       "title": "Client Id",
-       "type": "string"
-      },
-      "openapi_connection_id": {
-       "description": "OpenAPI connection id (UUID), from `openapi_connections_list`.",
-       "title": "Openapi Connection Id",
-       "type": "string"
-      },
-      "namespace_prefix": {
-       "default": "",
-       "description": "Prefix put before the connection's operation names on the client's endpoint; empty for none.",
-       "title": "Namespace Prefix",
-       "type": "string"
-      },
-      "allowed_tools": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Names of the connection's operations the client serves, as `openapi_connections_get` lists its tools; omit to serve all of them.",
-       "title": "Allowed Tools"
-      }
-     },
-     "required": [
-      "client_id",
-      "openapi_connection_id"
-     ],
-     "title": "add_openapi_connectionArguments",
      "type": "object"
     },
     "toolset": "clients"
@@ -8460,31 +7549,6 @@
     "toolset": "clients"
    },
    {
-    "name": "clients_remove_mcp_instance",
-    "description": "Detach an MCP instance from a client.",
-    "inputSchema": {
-     "properties": {
-      "client_id": {
-       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
-       "title": "Client Id",
-       "type": "string"
-      },
-      "mcp_instance_id": {
-       "description": "MCP server instance id (UUID), from the client's `mcp_instances` in `clients_get`.",
-       "title": "Mcp Instance Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "client_id",
-      "mcp_instance_id"
-     ],
-     "title": "remove_mcp_instanceArguments",
-     "type": "object"
-    },
-    "toolset": "clients"
-   },
-   {
     "name": "clients_remove_connection",
     "description": "Detach a connection of either kind from a client.",
     "inputSchema": {
@@ -8505,31 +7569,6 @@
       "connection_id"
      ],
      "title": "remove_connectionArguments",
-     "type": "object"
-    },
-    "toolset": "clients"
-   },
-   {
-    "name": "clients_remove_openapi_connection",
-    "description": "Detach an OpenAPI connection from a client.",
-    "inputSchema": {
-     "properties": {
-      "client_id": {
-       "description": "Client id (UUID), from `clients_list` or `clients_create`.",
-       "title": "Client Id",
-       "type": "string"
-      },
-      "openapi_connection_id": {
-       "description": "OpenAPI connection id (UUID), from the client's `openapi_connections` in `clients_get`.",
-       "title": "Openapi Connection Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "client_id",
-      "openapi_connection_id"
-     ],
-     "title": "remove_openapi_connectionArguments",
      "type": "object"
     },
     "toolset": "clients"
@@ -10573,7 +9612,7 @@
    },
    {
     "name": "connections_create",
-    "description": "Create a connection. MCP servers and API connections are one kind of thing here (kind `mcp` or `openapi`). The kind's own fields go in `mcp_json` (as `mcp_servers_create` takes them: server_spec_id, json_spec, auth_config_id) or `openapi_json` (as `openapi_connections_create` takes them: base_url, spec_url, spec_content, custom_headers, ...).",
+    "description": "Create a connection. MCP servers and API connections are one kind of thing here (kind `mcp` or `openapi`). The kind's own fields go in `mcp_json` (server_spec_id, json_spec, auth_config_id) or `openapi_json` (base_url, spec_url, spec_content, custom_headers, ...).",
     "inputSchema": {
      "properties": {
       "kind": {
@@ -10640,6 +9679,25 @@
       "connection_id"
      ],
      "title": "deleteArguments",
+     "type": "object"
+    },
+    "toolset": "connections"
+   },
+   {
+    "name": "connections_discover_tools",
+    "description": "Read a connection's tools again, of either kind, and store them: an MCP server is verified (the answer carries its verification and, when it waits on a sign-in or a key, action_required with the link), an API connection's spec is fetched again (verification is null). Needs edit access and use of its credential.",
+    "inputSchema": {
+     "properties": {
+      "connection_id": {
+       "description": "Connection id (UUID), from `connections_list` or `connections_create`.",
+       "title": "Connection Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "connection_id"
+     ],
+     "title": "discover_toolsArguments",
      "type": "object"
     },
     "toolset": "connections"
@@ -10762,351 +9820,6 @@
     "toolset": "connections"
    },
    {
-    "name": "openapi_connections_create",
-    "description": "Create a new OpenAPI connection.\n\nArgs:\n    name: Display name for the connection (unique per workspace).\n    base_url: Base URL for API requests, e.g. ``https://api.example.com``.\n        The path may hold ``{name}`` placeholders filled from\n        ``url_variables_json``, e.g. ``https://api.telegram.org/bot{token}``.\n    description: Optional human-readable summary.\n    spec_url: URL to an OpenAPI 3.x JSON or YAML spec. Spec is fetched\n        and parsed eagerly at create time so the connection is ready.\n    spec_content_json: Inline OpenAPI 3.x spec as a JSON-encoded string.\n        Use instead of ``spec_url`` when the host is unreachable from\n        the API container.\n    auth_config_id: Optional MCPAuthConfig UUID for OAuth2 token rotation.\n    custom_headers_json: JSON-encoded array of ``{\"name\", \"value\"}``\n        header objects. Non-safe headers (e.g. Authorization) are stored\n        encrypted in the secret manager.\n    custom_query_params_json: JSON-encoded array of ``{\"name\", \"value\",\n        \"secret\"}`` objects sent in every request's query string, e.g. an\n        API key the upstream takes as ``?api_key=``. ``secret`` defaults to\n        true: the value is stored encrypted and never returned. A configured\n        parameter wins over a same-named one passed at call time.\n    url_variables_json: JSON-encoded array of ``{\"name\", \"value\"}`` objects,\n        one per ``{name}`` placeholder in ``base_url``. Values are stored\n        encrypted in the secret manager and never returned.",
-    "inputSchema": {
-     "properties": {
-      "name": {
-       "description": "Display name, 1-255 characters, unique per workspace.",
-       "title": "Name",
-       "type": "string"
-      },
-      "base_url": {
-       "description": "Base URL for API requests, e.g. 'https://api.example.com', at most 500 characters. The path may hold {name} placeholders filled from url_variables_json, e.g. 'https://api.telegram.org/bot{token}'.",
-       "title": "Base Url",
-       "type": "string"
-      },
-      "description": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Optional human-readable summary.",
-       "title": "Description"
-      },
-      "spec_url": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "URL of an OpenAPI 3.x JSON or YAML spec, fetched and parsed now. Give this or spec_content_json.",
-       "title": "Spec Url"
-      },
-      "spec_content_json": {
-       "default": "",
-       "description": "The OpenAPI 3.x spec itself as a JSON object string; use instead of spec_url when the spec host is unreachable from the platform.",
-       "title": "Spec Content Json",
-       "type": "string"
-      },
-      "auth_config_id": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "UUID of an MCP auth config whose OAuth2 tokens are minted and refreshed for the connection.",
-       "title": "Auth Config Id"
-      },
-      "custom_headers_json": {
-       "default": "",
-       "description": "JSON array of {\"name\": \"Authorization\", \"value\": \"Bearer ...\"} headers sent with every request; non-safe headers are stored encrypted.",
-       "title": "Custom Headers Json",
-       "type": "string"
-      },
-      "custom_query_params_json": {
-       "default": "",
-       "description": "JSON array of {\"name\": \"api_key\", \"value\": \"...\", \"secret\": true} query parameters sent with every request; secret (the default) values are stored encrypted and never returned.",
-       "title": "Custom Query Params Json",
-       "type": "string"
-      },
-      "url_variables_json": {
-       "default": "",
-       "description": "JSON array of {\"name\": \"token\", \"value\": \"...\"}, one per {name} placeholder in base_url; values are stored encrypted and never returned.",
-       "title": "Url Variables Json",
-       "type": "string"
-      }
-     },
-     "required": [
-      "name",
-      "base_url"
-     ],
-     "title": "createArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "openapi_connections_delete",
-    "description": "Delete an OpenAPI connection, its stored secrets and the OAuth auth config it connected with.",
-    "inputSchema": {
-     "properties": {
-      "connection_id": {
-       "description": "OpenAPI connection id, from `openapi_connections_list` or `openapi_connections_create`.",
-       "title": "Connection Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "connection_id"
-     ],
-     "title": "deleteArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "openapi_connections_discover_tools",
-    "description": "Re-fetch the OpenAPI spec and refresh the discovered tools list.",
-    "inputSchema": {
-     "properties": {
-      "connection_id": {
-       "description": "OpenAPI connection id, from `openapi_connections_list` or `openapi_connections_create`.",
-       "title": "Connection Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "connection_id"
-     ],
-     "title": "discover_toolsArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "openapi_connections_get",
-    "description": "Get details of an OpenAPI connection, including discovered tools. ``can_edit`` says whether you may update it and ``can_manage`` whether you may delete it; when false, ``openapi_connections_update`` or ``openapi_connections_delete`` is refused.",
-    "inputSchema": {
-     "properties": {
-      "connection_id": {
-       "description": "OpenAPI connection id, from `openapi_connections_list` or `openapi_connections_create`.",
-       "title": "Connection Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "connection_id"
-     ],
-     "title": "getArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "openapi_connections_list",
-    "description": "List OpenAPI connections in the workspace. Each carries ``can_edit`` and ``can_manage``: whether you may update or delete it.",
-    "inputSchema": {
-     "properties": {
-      "search": {
-       "default": "",
-       "description": "Case-insensitive text to match in names and descriptions; empty for all.",
-       "title": "Search",
-       "type": "string"
-      },
-      "limit": {
-       "default": 100,
-       "description": "Page size.",
-       "title": "Limit",
-       "type": "integer"
-      },
-      "offset": {
-       "default": 0,
-       "description": "Connections to skip, for paging.",
-       "title": "Offset",
-       "type": "integer"
-      }
-     },
-     "title": "listArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "openapi_connections_update",
-    "description": "Update fields on an existing OpenAPI connection. Only fields explicitly\nset are written. ``custom_headers_json`` replaces the full header set;\npass ``[]`` to clear all. ``custom_query_params_json`` replaces the full\n``[{\"name\", \"value\", \"secret\"}]`` query-parameter set the same way; an\nempty value for a secret parameter keeps the stored one. ``url_variables_json`` likewise replaces the\nfull ``[{\"name\", \"value\"}]`` set, which must match the ``{name}``\nplaceholders in ``base_url``. Secret values are stored encrypted in the\nsecret manager. Refused unless the connection's ``can_edit`` (from\n``openapi_connections_get`` or ``openapi_connections_list``) is true. Call ``discover_tools`` afterwards to refresh the\ndiscovered tools list when the spec changes. ``cost_json`` sets what a call\ncosts on a connection the workspace pays for, e.g. ``{\"source\": \"rate\",\n\"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}``; ``null`` restores the\nconnector's own.",
-    "inputSchema": {
-     "properties": {
-      "connection_id": {
-       "description": "OpenAPI connection id, from `openapi_connections_list` or `openapi_connections_create`.",
-       "title": "Connection Id",
-       "type": "string"
-      },
-      "name": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New display name, 1-255 characters; omit to keep.",
-       "title": "Name"
-      },
-      "description": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New summary; omit to keep.",
-       "title": "Description"
-      },
-      "base_url": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New base URL, may hold {name} placeholders; omit to keep.",
-       "title": "Base Url"
-      },
-      "spec_url": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New OpenAPI spec URL; omit to keep.",
-       "title": "Spec Url"
-      },
-      "spec_content_json": {
-       "default": "",
-       "description": "Replacement OpenAPI 3.x spec as a JSON object string. Empty keeps it.",
-       "title": "Spec Content Json",
-       "type": "string"
-      },
-      "auth_config_id": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "UUID of an MCP auth config whose OAuth2 tokens are minted and refreshed for the connection. An empty string detaches it; omit to keep.",
-       "title": "Auth Config Id"
-      },
-      "custom_headers_json": {
-       "default": "",
-       "description": "JSON array of {\"name\", \"value\"} replacing every header; [] clears them. Empty keeps them.",
-       "title": "Custom Headers Json",
-       "type": "string"
-      },
-      "custom_query_params_json": {
-       "default": "",
-       "description": "JSON array of {\"name\", \"value\", \"secret\"} replacing every query parameter; [] clears them, an empty value keeps a stored secret. Empty keeps them.",
-       "title": "Custom Query Params Json",
-       "type": "string"
-      },
-      "url_variables_json": {
-       "default": "",
-       "description": "JSON array of {\"name\", \"value\"} replacing every URL variable; must match the base_url placeholders. Empty keeps them.",
-       "title": "Url Variables Json",
-       "type": "string"
-      },
-      "cost_json": {
-       "default": "",
-       "description": "JSON object with the per-call cost, e.g. {\"source\": \"rate\", \"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}; the JSON null restores the connector's own. Empty keeps it.",
-       "title": "Cost Json",
-       "type": "string"
-      }
-     },
-     "required": [
-      "connection_id"
-     ],
-     "title": "updateArguments",
-     "type": "object"
-    },
-    "toolset": "openapi_connections"
-   },
-   {
-    "name": "mcp_servers_create",
-    "description": "Create a new MCP server instance.\n\nArgs:\n    name: Display name for the instance (unique per workspace).\n    json_spec_json: JSON-encoded instance configuration (environment,\n        env_vars, headers). The transport comes from the server spec;\n        transport keys such as ``type`` are ignored.\n    description: Optional human-readable description.\n    server_spec_id: ID of an existing MCP server spec.\n    auth_config_id: Optional MCPAuthConfig UUID for OAuth/credentials.",
-    "inputSchema": {
-     "properties": {
-      "name": {
-       "description": "Display name, 1-255 characters, unique per workspace.",
-       "title": "Name",
-       "type": "string"
-      },
-      "json_spec_json": {
-       "description": "JSON object with the instance configuration: {\"environment\": {\"API_KEY\": \"...\"}, \"env_vars\": [\"API_KEY\"]} for a container, {\"headers\": {\"Authorization\": \"Bearer ...\"}} for a URL server. Variable names come from the spec's env_schema (`mcp_servers_get_spec`). Transport keys such as 'type' are ignored. Empty for {}.",
-       "title": "Json Spec Json",
-       "type": "string"
-      },
-      "server_spec_id": {
-       "description": "UUID of the spec to deploy. MCP server spec id, from `mcp_servers_list_specs` or `mcp_servers_create_spec`.",
-       "title": "Server Spec Id",
-       "type": "string"
-      },
-      "description": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Optional human-readable description.",
-       "title": "Description"
-      },
-      "auth_config_id": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Id of an MCP auth config (OAuth or credentials) to attach.",
-       "title": "Auth Config Id"
-      }
-     },
-     "required": [
-      "name",
-      "json_spec_json",
-      "server_spec_id"
-     ],
-     "title": "createArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
     "name": "mcp_servers_create_spec",
     "description": "Create a new MCP server spec (catalog template).\n\nArgs:\n    name: Human-readable spec name (unique per workspace).\n    description: Short summary of what this MCP server provides.\n    docker_image_url: Docker image URL for container-based servers.\n    remote_url: Remote endpoint URL for HTTP-based servers.\n    version: Semantic version string (default ``1.0.0``).\n    tags: Tags used for search and categorization.\n    is_public: If true, the spec is visible across workspaces.\n    env_schema_json: JSON-encoded array of env-var schema entries\n        (KeyValueInput; mark secrets with ``isSecret: true``).\n    cmd_json: JSON-encoded array overriding the container CMD.\n    json_spec_json: JSON-encoded raw ServerJSON spec from the registry.\n    registry_url: Source registry URL the spec was imported from.",
     "inputSchema": {
@@ -11217,25 +9930,6 @@
     "toolset": "mcp_servers"
    },
    {
-    "name": "mcp_servers_delete_instance",
-    "description": "Delete an MCP server instance.",
-    "inputSchema": {
-     "properties": {
-      "instance_id": {
-       "description": "MCP server instance id, from `mcp_servers_list` or `mcp_servers_create`.",
-       "title": "Instance Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "instance_id"
-     ],
-     "title": "delete_instanceArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
     "name": "mcp_servers_delete_spec",
     "description": "Delete an MCP server spec (template) by ID.",
     "inputSchema": {
@@ -11255,41 +9949,6 @@
     "toolset": "mcp_servers"
    },
    {
-    "name": "mcp_servers_get",
-    "description": "Get details of an MCP server instance.\n\nArgs:\n    instance_id: ID of the MCP server instance.\n    tools: Tool names to look up full details for (description and\n        annotations, without ``inputSchema``). Pass names exactly as\n        they appear in this call's own ``tools`` summary list \u2014 strip\n        any trailing ``\" (read-only)\"``/``\" (destructive)\"`` marker\n        first. Names that don't match any tool are reported under\n        ``unknown_tools`` instead of raising.",
-    "inputSchema": {
-     "properties": {
-      "instance_id": {
-       "description": "MCP server instance id, from `mcp_servers_list` or `mcp_servers_create`.",
-       "title": "Instance Id",
-       "type": "string"
-      },
-      "tools": {
-       "anyOf": [
-        {
-         "items": {
-          "type": "string"
-         },
-         "type": "array"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "Tool names to return in full (description and annotations), as listed in this tool's `tools` output without the ' (read-only)' or ' (destructive)' suffix. Omit for names only.",
-       "title": "Tools"
-      }
-     },
-     "required": [
-      "instance_id"
-     ],
-     "title": "getArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
     "name": "mcp_servers_get_spec",
     "description": "Get an MCP server spec (template) by ID.",
     "inputSchema": {
@@ -11304,16 +9963,6 @@
       "spec_id"
      ],
      "title": "get_specArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
-    "name": "mcp_servers_list",
-    "description": "List all MCP server instances in the workspace.",
-    "inputSchema": {
-     "properties": {},
-     "title": "listArguments",
      "type": "object"
     },
     "toolset": "mcp_servers"
@@ -11355,63 +10004,6 @@
       }
      },
      "title": "list_specsArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
-    "name": "mcp_servers_update",
-    "description": "Update fields on an existing MCP server instance.\n\n``cost_json`` sets what a call costs on a connection the workspace pays for,\ne.g. ``{\"source\": \"rate\", \"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}``;\n``null`` restores the catalog's own.",
-    "inputSchema": {
-     "properties": {
-      "instance_id": {
-       "description": "MCP server instance id, from `mcp_servers_list` or `mcp_servers_create`.",
-       "title": "Instance Id",
-       "type": "string"
-      },
-      "name": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New display name, 1-255 characters; omit to keep.",
-       "title": "Name"
-      },
-      "description": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "New description; omit to keep.",
-       "title": "Description"
-      },
-      "json_spec_json": {
-       "default": "",
-       "description": "JSON object replacing the instance configuration (\"environment\", \"env_vars\", \"headers\"); transport keys are refused. Empty keeps it.",
-       "title": "Json Spec Json",
-       "type": "string"
-      },
-      "cost_json": {
-       "default": "",
-       "description": "JSON object with the per-call cost, e.g. {\"source\": \"rate\", \"rate\": {\"amount\": \"0.01\", \"currency\": \"USD\"}}; the JSON null restores the catalog's own. Empty keeps it.",
-       "title": "Cost Json",
-       "type": "string"
-      }
-     },
-     "required": [
-      "instance_id"
-     ],
-     "title": "updateArguments",
      "type": "object"
     },
     "toolset": "mcp_servers"
@@ -11574,25 +10166,6 @@
     "toolset": "mcp_servers"
    },
    {
-    "name": "mcp_servers_verify",
-    "description": "Run end-to-end verification on an MCP server instance.\n\nProvisions (if needed), waits for readiness, and lists tools.\nReturns the fresh verification payload.",
-    "inputSchema": {
-     "properties": {
-      "instance_id": {
-       "description": "MCP server instance id, from `mcp_servers_list` or `mcp_servers_create`.",
-       "title": "Instance Id",
-       "type": "string"
-      }
-     },
-     "required": [
-      "instance_id"
-     ],
-     "title": "verifyArguments",
-     "type": "object"
-    },
-    "toolset": "mcp_servers"
-   },
-   {
     "name": "tools_call",
     "description": "Run a tool of a workspace connector, as found by ``tools_search``.\n\nA tool marked destructive is not run until the user confirms: ask them,\nthen call again with ``confirm=true``. A connector still waiting on a\nsign-in or key answers with the link the user opens to connect it. A\ncall the workspace policy holds for approval answers with an approval\nlink: ask the user to open it and approve, then call again with exactly\nthe same arguments \u2014 it runs once per approval.\n\nArgs:\n    connector: The connector's id or name.\n    tool: The tool's name, exactly as ``tools_search`` returned it.\n    arguments: The tool's arguments, matching its ``inputSchema``.\n    confirm: True once the user confirmed running a destructive tool.",
     "inputSchema": {
@@ -11657,7 +10230,7 @@
         }
        ],
        "default": null,
-       "description": "Search only this connector: an MCP server instance id or name (`mcp_servers_list`) or an OpenAPI connection id or name (`openapi_connections_list`). Omit to search all.",
+       "description": "Search only this connector: a connection id or name (`connections_list`). Omit to search all.",
        "title": "Connector"
       },
       "limit": {

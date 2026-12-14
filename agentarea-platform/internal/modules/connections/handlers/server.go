@@ -1,5 +1,6 @@
-// Package handlers implements the connections routes that are ported: the
-// auth configs, the OAuth links and the OpenAPI connections' reads and delete.
+// Package handlers implements the connections routes: /connections (one
+// entity of either kind, ADR-0071), the auth configs, the OAuth links, the
+// MCP surfaces and the OAuth flows.
 package handlers
 
 import (
@@ -49,46 +50,6 @@ func caller(ctx context.Context) (authn.Caller, error) {
 
 // uuidOf is the path or body UUID, already validated by the middleware.
 func uuidOf(s string) uuid.UUID { return uuid.MustParse(s) }
-
-func (s *Server) ListConnectionsV1OpenapiConnectionsGet(ctx context.Context, _ gen.ListConnectionsV1OpenapiConnectionsGetRequestObject) (gen.ListConnectionsV1OpenapiConnectionsGetResponseObject, error) {
-	c, err := caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	in := inputFrom(ctx)
-	views, err := s.svc.ListConnections(ctx, c, service.ConnectionFilter{Status: in.status, Pattern: in.pattern}, in.limit, in.offset)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]any, 0, len(views))
-	for _, v := range views {
-		out = append(out, connectionJSON(v))
-	}
-	return response{status: http.StatusOK, body: out}, nil
-}
-
-func (s *Server) GetConnectionV1OpenapiConnectionsConnectionIdGet(ctx context.Context, rq gen.GetConnectionV1OpenapiConnectionsConnectionIdGetRequestObject) (gen.GetConnectionV1OpenapiConnectionsConnectionIdGetResponseObject, error) {
-	c, err := caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	v, err := s.svc.GetConnection(ctx, c, uuidOf(rq.ConnectionId.String()))
-	if err != nil {
-		return nil, err
-	}
-	return response{status: http.StatusOK, body: connectionJSON(v)}, nil
-}
-
-func (s *Server) DeleteConnectionV1OpenapiConnectionsConnectionIdDelete(ctx context.Context, rq gen.DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteRequestObject) (gen.DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteResponseObject, error) {
-	c, err := caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.svc.DeleteConnection(ctx, c, uuidOf(rq.ConnectionId.String())); err != nil {
-		return nil, err
-	}
-	return response{status: http.StatusNoContent}, nil
-}
 
 func (s *Server) ListMcpAuthConfigsV1McpAuthConfigsGet(ctx context.Context, _ gen.ListMcpAuthConfigsV1McpAuthConfigsGetRequestObject) (gen.ListMcpAuthConfigsV1McpAuthConfigsGetResponseObject, error) {
 	c, err := caller(ctx)
@@ -164,22 +125,6 @@ func (s *Server) CreateOauthLinkV1McpOauthLinksPost(ctx context.Context, _ gen.C
 		return nil, err
 	}
 	return response{status: http.StatusCreated, body: linkJSON(l)}, nil
-}
-
-func (s *Server) ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGet(ctx context.Context, rq gen.ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetRequestObject) (gen.ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetResponseObject, error) {
-	c, err := caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := s.svc.ListLinks(ctx, c, uuidOf(rq.InstanceId.String()))
-	if err != nil {
-		return nil, err
-	}
-	out := make([]any, 0, len(rows))
-	for _, l := range rows {
-		out = append(out, linkJSON(l))
-	}
-	return response{status: http.StatusOK, body: out}, nil
 }
 
 func (s *Server) GetOauthLinkV1McpOauthLinksLinkIdGet(ctx context.Context, rq gen.GetOauthLinkV1McpOauthLinksLinkIdGetRequestObject) (gen.GetOauthLinkV1McpOauthLinksLinkIdGetResponseObject, error) {

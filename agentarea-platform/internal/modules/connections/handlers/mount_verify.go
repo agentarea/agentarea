@@ -4,7 +4,6 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
@@ -12,93 +11,16 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 )
 
-// mountVerify routes verification, tool discovery, validation and the auth
-// probe of /mcp-server-instances.
-func mountVerify(g group) {
-	v := verifyRoutes{g: g}
-	with := func(rq request, mws ...func(http.Handler) http.Handler) chi.Router {
-		return g.base.With(append(mws, rq.middleware(g.errs))...)
-	}
-	edit := requires(g.s, g.errs, "edit", "mcp_instance", "instance_id")
-	sends := sendsCredential(g.s, g.errs, "mcp_instance", "instance_id")
-	p := httpx.WorkspacePrefix + "/mcp-server-instances"
-	id := []string{"instance_id"}
-
-	with(request{body: validateBody}).Post(p+"/validate", http.HandlerFunc(v.validate))
-	with(request{body: plainDictBody}).Post(p+"/validate-connection", http.HandlerFunc(v.validateConnection))
-	with(request{pathUUIDs: id}, edit, sends).Post(p+"/{instance_id}/verify", http.HandlerFunc(v.verify))
-	with(request{pathUUIDs: id}, edit, sends).Post(p+"/{instance_id}/discover-tools", http.HandlerFunc(v.discover))
-	with(request{pathUUIDs: id}, edit).Post(p+"/{instance_id}/probe", http.HandlerFunc(v.probe))
-}
-
-type verifyRoutes struct{ g group }
-
-func (v verifyRoutes) reply(w http.ResponseWriter, r *http.Request, body any) {
-	if err := (response{status: http.StatusOK, body: body}).visit(w); err != nil {
-		v.g.errs.Write(w, r, err)
-	}
-}
-
-func (v verifyRoutes) verify(w http.ResponseWriter, r *http.Request) {
+// validateMCP checks an MCP server's settings before a connection is made:
+// a URL server is asked for its tools; docker and command ones need nothing.
+func validateMCP(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
 	c, err := caller(r.Context())
 	if err != nil {
-		v.g.errs.Write(w, r, err)
-		return
-	}
-	id := uuidOf(chi.URLParam(r, "instance_id"))
-	res, err := v.g.s.svc.Verify(r.Context(), c.Workspace, id, true)
-	if err != nil {
-		v.g.errs.Write(w, r, err)
-		return
-	}
-	v.reply(w, r, wirejson.Object{{Key: "instance_id", Value: id.String()}, {Key: "verification", Value: res}})
-}
-
-func (v verifyRoutes) discover(w http.ResponseWriter, r *http.Request) {
-	c, err := caller(r.Context())
-	if err != nil {
-		v.g.errs.Write(w, r, err)
-		return
-	}
-	tools, res, err := v.g.s.svc.DiscoverInstanceTools(r.Context(), c.Workspace, uuidOf(chi.URLParam(r, "instance_id")))
-	if err != nil {
-		v.g.errs.Write(w, r, err)
-		return
-	}
-	if tools == nil {
-		tools = []any{}
-	}
-	v.reply(w, r, wirejson.Object{{Key: "tools", Value: tools}, {Key: "verification", Value: res}})
-}
-
-func (v verifyRoutes) probe(w http.ResponseWriter, r *http.Request) {
-	c, err := caller(r.Context())
-	if err != nil {
-		v.g.errs.Write(w, r, err)
-		return
-	}
-	res, err := v.g.s.svc.Probe(r.Context(), c.Workspace, uuidOf(chi.URLParam(r, "instance_id")))
-	if err != nil {
-		v.g.errs.Write(w, r, err)
-		return
-	}
-	out := wirejson.Object{{Key: "status", Value: res.Status}, {Key: "methods", Value: res.Methods}}
-	if res.HasHints {
-		out = append(out, wirejson.Member{Key: "hints", Value: res.Hints})
-	}
-	v.reply(w, r, out)
-}
-
-func (v verifyRoutes) validate(w http.ResponseWriter, r *http.Request) {
-	c, err := caller(r.Context())
-	if err != nil {
-		v.g.errs.Write(w, r, err)
-		return
+		return err
 	}
 	o, err := canonicalBody(r)
 	if err != nil {
-		v.g.errs.Write(w, r, err)
-		return
+		return err
 	}
 	kind, _ := o.Get("type")
 	switch kind {
@@ -106,30 +28,29 @@ func (v verifyRoutes) validate(w http.ResponseWriter, r *http.Request) {
 		endpoint, _ := o.Get("endpoint_url")
 		u, _ := endpoint.(string)
 		if u == "" {
-			v.reply(w, r, invalid("endpoint_url is required for type=url"))
-			return
+			return ok(w, invalid("endpoint_url is required for type=url"))
 		}
 		raw, _ := o.Get("headers")
-		v.reply(w, r, validationJSON(v.g.s.svc.ValidateConnection(r.Context(), c.Workspace, u, stringMap(raw), "")))
+		return ok(w, validationJSON(svc.ValidateConnection(r.Context(), c.Workspace, u, stringMap(raw), "")))
 	case "docker", "command":
-		v.reply(w, r, wirejson.Object{{Key: "valid", Value: true}, {Key: "errors", Value: []any{}}})
+		return ok(w, wirejson.Object{{Key: "valid", Value: true}, {Key: "errors", Value: []any{}}})
 	case "bundle":
-		v.reply(w, r, invalid("bundle is not a valid MCP server instance type"))
+		return ok(w, invalid("bundle is not a valid MCP server type"))
 	default:
-		v.reply(w, r, invalid("Unknown type: "+kind.(string)))
+		return ok(w, invalid("Unknown type: "+kind.(string)))
 	}
 }
 
-func (v verifyRoutes) validateConnection(w http.ResponseWriter, r *http.Request) {
+// validateMCPConnection lists the tools an MCP server at url serves with the
+// headers given, nothing stored.
+func validateMCPConnection(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
 	c, err := caller(r.Context())
 	if err != nil {
-		v.g.errs.Write(w, r, err)
-		return
+		return err
 	}
 	o, err := canonicalBody(r)
 	if err != nil {
-		v.g.errs.Write(w, r, err)
-		return
+		return err
 	}
 	raw, _ := o.Get("url")
 	u, _ := raw.(string)
@@ -142,7 +63,7 @@ func (v verifyRoutes) validateConnection(w http.ResponseWriter, r *http.Request)
 			}
 		}
 	}
-	v.reply(w, r, validationJSON(v.g.s.svc.ValidateConnection(r.Context(), c.Workspace, u, stringMap(headers), serverID)))
+	return ok(w, validationJSON(svc.ValidateConnection(r.Context(), c.Workspace, u, stringMap(headers), serverID)))
 }
 
 // canonicalBody is the body the request middleware validated and re-wrote.

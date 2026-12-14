@@ -687,8 +687,8 @@ func (s *Service) DiscoverTools(ctx context.Context, c authn.Caller, id uuid.UUI
 	return Discovery{ConnectionID: conn.ID, Tools: tools}, nil
 }
 
-// ConnectionToolPolicies is get_connection_tool_policies: each operation's
-// workspace default beside the PDP's verdict on openapi:<id>:<tool>.
+// ConnectionToolPolicies is an API connection's operations, each with the
+// workspace default beside the PDP's verdict on conn:<id>:<tool>.
 // governanceapi.ErrPolicyRefused when the workspace layer does not validate.
 func (s *Service) ConnectionToolPolicies(ctx context.Context, c authn.Caller, id uuid.UUID) ([]ToolPolicy, error) {
 	v, err := s.GetConnection(ctx, c, id)
@@ -702,19 +702,23 @@ func (s *Service) ConnectionToolPolicies(ctx context.Context, c authn.Caller, id
 	if err != nil {
 		return nil, err
 	}
-	pdp := governanceapi.CompileToolRules(&policy)
+	return apiToolPolicies(v.Connection, rules, governanceapi.CompileToolRules(&policy)), nil
+}
+
+// apiToolPolicies is each of conn's operations once, with its default and verdict.
+func apiToolPolicies(conn domain.Connection, rules []WorkspaceRule, pdp *governanceapi.ToolRules) []ToolPolicy {
 	seen := map[string]bool{}
 	out := []ToolPolicy{}
-	for _, t := range v.Connection.AvailableTools {
+	for _, t := range conn.AvailableTools {
 		if t.Name == "" || seen[t.Name] {
 			continue
 		}
 		seen[t.Name] = true
 		tool := openapispec.Slugify(t.Name)
-		target := openapispec.ToolTarget(v.Connection.ID, tool)
+		target := openapispec.ToolTarget(conn.ID, tool)
 		out = append(out, ToolPolicyOf(t.Name, "tool:"+target, target, []string{tool}, rules, pdp))
 	}
-	return out, nil
+	return out
 }
 
 // SetConnectionSharing is set_connection_sharing: the connection the

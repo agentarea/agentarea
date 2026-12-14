@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"math"
 	"sync"
 
 	"github.com/google/uuid"
@@ -10,12 +11,13 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/toolname"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 )
 
-// Consumer is MCPInstanceConsumer: an agent attaching the instance.
+// Consumer is ConnectionConsumer: an agent attaching the connection.
 type Consumer struct {
 	AgentID      string
 	AgentName    string
@@ -29,14 +31,19 @@ func mcpToolTicked(serverRef, tool string, targets map[string]bool) bool {
 	return targets["tool:"+toolname.ToolTarget(serverRef, tool)] || targets["tool:"+tool]
 }
 
-// Consumers is GET /consumers: the agents whose saved tools attach the
-// instance, with the tools they enabled and which of those need confirmation.
+// Consumers is GET /connections/{id}/consumers: the agents whose saved tools
+// attach the connection, of either kind, with the tools they enabled and
+// which of those need confirmation.
 func (s *Service) Consumers(ctx context.Context, c authn.Caller, id uuid.UUID) ([]Consumer, error) {
-	inst, err := s.GetInstance(ctx, c, id)
+	it, err := s.itemOf(ctx, c, id)
 	if err != nil {
 		return nil, err
 	}
-	uses, err := s.d.Agents.MCPConsumers(ctx, c.Workspace, inst.ID, inst.Name)
+	name := it.API.Connection.Name
+	if it.Instance != nil {
+		name = it.Instance.Instance.Name
+	}
+	uses, err := s.d.Agents.MCPConsumers(ctx, c.Workspace, id.String(), name)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +98,8 @@ func (s *Service) instanceToolPolicies(inst domain.Instance, rules []WorkspaceRu
 	return out
 }
 
-// InstanceToolPolicies is GET /{id}/tool-policies.
+// InstanceToolPolicies is an MCP server's tools beside the workspace's
+// default and the PDP's verdict on each.
 func (s *Service) InstanceToolPolicies(ctx context.Context, c authn.Caller, id uuid.UUID) ([]ToolPolicy, error) {
 	inst, err := s.GetInstance(ctx, c, id)
 	if err != nil {
@@ -104,15 +112,42 @@ func (s *Service) InstanceToolPolicies(ctx context.Context, c authn.Caller, id u
 	return s.instanceToolPolicies(inst, rules, governanceapi.CompileToolRules(&p)), nil
 }
 
-// InstanceTools is one instance's tools on the agent editor.
-type InstanceTools struct {
-	InstanceID string
-	Tools      []ToolPolicy
+// ConnectionTools is one connection's tools on the agent editor.
+type ConnectionTools struct {
+	ConnectionID string
+	Kind         string
+	Tools        []ToolPolicy
 }
 
-// WorkspaceToolPolicies is GET /tool-policies: every instance's tools in one read.
-func (s *Service) WorkspaceToolPolicies(ctx context.Context, c authn.Caller) ([]InstanceTools, error) {
-	rows, _, err := s.listInstances(ctx, c)
+// AllToolPolicies is GET /connections/tool-policies: the tools of every
+// connection the caller may read, of either kind, in one read. Rows are
+// selected in the DB and asked of the graph in one batch (ADR-0070); a
+// platform-managed one has no tuples and is readable by every workspace.
+func (s *Service) AllToolPolicies(ctx context.Context, c authn.Caller) ([]ConnectionTools, error) {
+	insts, _, err := s.listInstances(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	var conns []domain.Connection
+	err = s.read(ctx, c, func(sess db.Session) (err error) {
+		conns, err = s.d.Connections.List(ctx, sess, ConnectionFilter{}, math.MaxInt32, 0)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	var asked []string
+	for _, r := range insts {
+		if !r.PlatformManaged() {
+			asked = append(asked, r.ID)
+		}
+	}
+	for _, r := range conns {
+		if !r.PlatformManaged() {
+			asked = append(asked, r.ID)
+		}
+	}
+	readable, err := s.readableIDs(ctx, c, asked)
 	if err != nil {
 		return nil, err
 	}
@@ -121,9 +156,16 @@ func (s *Service) WorkspaceToolPolicies(ctx context.Context, c authn.Caller) ([]
 		return nil, err
 	}
 	pdp := governanceapi.CompileToolRules(&p)
-	out := make([]InstanceTools, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, InstanceTools{InstanceID: r.ID, Tools: s.instanceToolPolicies(r, rules, pdp)})
+	out := make([]ConnectionTools, 0, len(insts)+len(conns))
+	for _, r := range insts {
+		if r.PlatformManaged() || readable[r.ID] {
+			out = append(out, ConnectionTools{ConnectionID: r.ID, Kind: api.KindMCP, Tools: s.instanceToolPolicies(r, rules, pdp)})
+		}
+	}
+	for _, r := range conns {
+		if r.PlatformManaged() || readable[r.ID] {
+			out = append(out, ConnectionTools{ConnectionID: r.ID, Kind: api.KindOpenAPI, Tools: apiToolPolicies(r, rules, pdp)})
+		}
 	}
 	return out, nil
 }

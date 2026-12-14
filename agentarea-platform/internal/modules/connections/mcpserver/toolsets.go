@@ -42,7 +42,6 @@ type Providers struct {
 	WorkspaceFiles  sandboxapi.PlatformFiles
 	Inbox           runsapi.PlatformInbox
 	Messages        streamsapi.PlatformMessages
-	OpenAPI         connectionsapi.PlatformOpenAPI
 	MCPServers      connectionsapi.PlatformMCPServers
 	Connections     connectionsapi.PlatformConnectionTools
 	ConnectorTools  connectionsapi.PlatformConnectorTools
@@ -90,7 +89,7 @@ func (p Providers) specs(apiURL string) []toolsetSpec {
 			p.TaskDefs != nil, func() map[string]toolDef { return taskDefTools(p.TaskDefs) }},
 		{"skills", "Skills", "Manage workspace skills (multi-file authoring, GitHub import, archive upload).", "build", false,
 			p.Skills != nil, func() map[string]toolDef { return skillTools(p.Skills) }},
-		{"projects", "Projects", "Manage projects and their skills/agents/MCP instances.", "build", false,
+		{"projects", "Projects", "Manage projects and their skills, agents and connections.", "build", false,
 			p.Projects != nil, func() map[string]toolDef { return projectTools(p.Projects) }},
 		{"clients", "Registered Clients", "", "federate", false,
 			p.Clients != nil, func() map[string]toolDef { return clientTools(p.Clients) }},
@@ -110,11 +109,9 @@ func (p Providers) specs(apiURL string) []toolsetSpec {
 			p.Inbox != nil, func() map[string]toolDef { return inboxTools(p.Inbox) }},
 		{"messages", "Messages", "Write first to a workspace member through a messenger stream (Telegram).", "operate", false,
 			p.Messages != nil && p.Members != nil, func() map[string]toolDef { return messageTools(p.Messages, p.Members) }},
-		{"connections", "Connections", "Manage connections, MCP servers and API connections alike: list, create, change and delete them.", "build", false,
+		{"connections", "Connections", "Manage connections, MCP servers and API connections alike: list, create, change, delete them and discover their tools.", "build", false,
 			p.Connections != nil, func() map[string]toolDef { return connectionTools(p.Connections) }},
-		{"openapi_connections", "OpenAPI Connections", "Manage OpenAPI connections that expose external APIs as tools.", "build", false,
-			p.OpenAPI != nil, func() map[string]toolDef { return openAPITools(p.OpenAPI) }},
-		{"mcp_servers", "MCP Server Management", "Start, stop, and manage MCP server instances.", "build", false,
+		{"mcp_servers", "MCP Server Specs", "Register and manage MCP server specs, the definitions connections are made from.", "build", false,
 			p.MCPServers != nil, func() map[string]toolDef { return mcpServerTools(p.MCPServers) }},
 		{"tools", "Connector Tools", "Search the tools of the workspace's connectors and call them.", "operate", false,
 			p.ConnectorTools != nil, func() map[string]toolDef { return connectorTools(p.ConnectorTools) }},

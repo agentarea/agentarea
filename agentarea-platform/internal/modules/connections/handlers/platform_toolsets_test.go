@@ -13,9 +13,9 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 )
 
-// TestToolWritesCheckTheRoutesRelation: each @requires tool refuses a
-// malformed id and a caller the graph denies before touching anything; an
-// OpenAPI edit says who can grant it, or that no one can on a platform one.
+// TestToolWritesCheckTheRoutesRelation: each connections tool that writes
+// refuses a malformed id and a caller the graph denies before touching
+// anything; discovery on a platform connection says no one can edit it.
 func TestToolWritesCheckTheRoutesRelation(t *testing.T) {
 	ws, err := scope.NewWorkspace(uuid.NewString(), "acme")
 	if err != nil {
@@ -28,35 +28,27 @@ func TestToolWritesCheckTheRoutesRelation(t *testing.T) {
 	ctx := context.Background()
 	id := uuid.NewString()
 	w.conns[uuid.MustParse(id)] = domain.Connection{ID: id, CreatedBy: "someone-else"}
-	openapi := OpenAPIToolset{Svc: svc}
-	mcp := MCPServersToolset{Svc: svc}
+	conns := ConnectionsToolset{Svc: svc}
 	for name, call := range map[string]func(string) error{
-		"openapi update":   func(id string) error { _, err := openapi.Update(ctx, c, id, []byte(`{"name":"x"}`)); return err },
-		"openapi discover": func(id string) error { _, err := openapi.DiscoverTools(ctx, c, id); return err },
-		"openapi delete":   func(id string) error { _, err := openapi.Delete(ctx, c, id); return err },
-		"mcp update":       func(id string) error { _, err := mcp.Update(ctx, c, id, []byte(`{"name":"x"}`)); return err },
-		"mcp delete":       func(id string) error { _, err := mcp.Delete(ctx, c, id); return err },
-		"mcp verify":       func(id string) error { _, _, err := mcp.Verify(ctx, c, id); return err },
+		"update":   func(id string) error { _, err := conns.Update(ctx, c, id, []byte(`{"name":"x"}`)); return err },
+		"discover": func(id string) error { _, _, err := conns.DiscoverTools(ctx, c, id); return err },
+		"delete":   func(id string) error { return conns.Delete(ctx, c, id) },
 	} {
-		want := "Permission denied"
-		if name == "openapi update" || name == "openapi discover" {
+		want := "Connection not found"
+		if name == "discover" {
 			want = service.ErrCannotEditConnection.Error()
 		}
 		if err := call(id); err == nil || err.Error() != want {
 			t.Fatalf("%s: %v", name, err)
 		}
-		param := "instance_id"
-		if name[:7] == "openapi" {
-			param = "connection_id"
-		}
-		if err := call("jira"); err == nil || err.Error() != param+" must be a UUID" {
+		if err := call("jira"); err == nil || err.Error() != "connection_id must be a UUID" {
 			t.Fatalf("%s malformed: %v", name, err)
 		}
 	}
 	platform := domain.ManagedByPlatform
 	managed := uuid.New()
 	w.conns[managed] = domain.Connection{ID: managed.String(), ManagedBy: &platform}
-	if _, err := openapi.Update(ctx, c, managed.String(), []byte(`{"name":"x"}`)); !errors.Is(err, service.ErrPlatformConnection) {
-		t.Fatalf("platform update: %v", err)
+	if _, _, err := conns.DiscoverTools(ctx, c, managed.String()); !errors.Is(err, service.ErrPlatformConnection) {
+		t.Fatalf("platform discover: %v", err)
 	}
 }

@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"net/http"
+
 	"github.com/go-chi/chi/v5"
 
 	gen "github.com/agentarea/agentarea/agentarea-platform/api/openapi/connections"
@@ -17,5 +19,7 @@ type group struct {
 	w       *gen.ServerInterfaceWrapper
 	base    chi.Router
 	adminOn func(rq request) chi.Router
-	ports   Ports
+	// admin refuses a caller who is not the workspace's admin.
+	admin func(http.Handler) http.Handler
+	ports Ports
 }

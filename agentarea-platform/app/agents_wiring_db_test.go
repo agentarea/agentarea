@@ -134,10 +134,10 @@ func TestTheWiredClientsToolsetAttachesConnectionsAndShowsPresence(t *testing.T)
 	instance, conn := uuid.NewString(), uuid.NewString()
 	w.exec(t, `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'github', $2, 'u1') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, transport) SELECT id, 's', 'url' FROM c`, instance, w.c.Workspace.ID())
 	w.exec(t, `WITH c AS (INSERT INTO connections (id, kind, workspace_id, created_by, name) VALUES ($1, 'openapi', $2, 'u1', 'Petstore') RETURNING id) INSERT INTO openapi_connections (id, base_url) SELECT id, 'https://pets.test' FROM c`, conn, w.c.Workspace.ID())
-	if err := clients.AddMCPInstance(ctx, w.c, created.ID, instance, nil, nil); err != nil {
+	if err := clients.AddConnection(ctx, w.c, created.ID, instance, nil, nil); err != nil {
 		t.Fatalf("attach MCP instance: %v", err)
 	}
-	if err := clients.AddOpenAPIConnection(ctx, w.c, created.ID, conn, nil, []string{"listPets"}); err != nil {
+	if err := clients.AddConnection(ctx, w.c, created.ID, conn, nil, []string{"listPets"}); err != nil {
 		t.Fatalf("attach OpenAPI connection: %v", err)
 	}
 	if list, err := clients.List(ctx, w.c, 100, 0); err != nil || len(list) != 1 {

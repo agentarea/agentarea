@@ -49,20 +49,9 @@ type SpecListing struct {
 	Limit, Offset int
 }
 
-// MCPInstance is an MCP server instance as the mcp_servers toolset returns it.
-type MCPInstance struct {
-	ID, Name     string
-	Description  *string
-	Verification any
-	ServerSpecID string
-	LastDispatch map[string]any
-	Tools        []any
-	// ActionRequired is set while the instance waits on a sign-in or key.
-	ActionRequired *ConnectAction
-}
-
-// PlatformMCPServers is what the platform mcp_servers toolset calls
-// (tools/mcp_servers_toolset.py). Each method checks
+// PlatformMCPServers is what the platform mcp_servers toolset calls: the MCP
+// server specs, which are catalog entries, not connections (ADR-0071). Each
+// method checks
 // what the tool's authorization marker demands (the REST route's relation);
 // documents are checked with the REST bodies' rules. A refusal is an error
 // whose text the toolset reports.
@@ -79,55 +68,6 @@ type PlatformMCPServers interface {
 	DeleteSpec(ctx context.Context, c authn.Caller, specID string) (bool, error)
 	// ListSpecs is a page of the readable workspace specs then the catalog, and the total.
 	ListSpecs(ctx context.Context, c authn.Caller, q SpecListing) ([]MCPSpec, int, error)
-	// Create takes an MCPServerInstanceCreate document; the connect action is probed.
-	Create(ctx context.Context, c authn.Caller, doc json.RawMessage) (MCPInstance, error)
-	// Update takes an MCPServerInstanceUpdate document; ErrNotFound for an
-	// unknown instance; the connect action is probed.
-	Update(ctx context.Context, c authn.Caller, instanceID string, doc json.RawMessage) (MCPInstance, error)
-	List(ctx context.Context, c authn.Caller) ([]MCPInstance, error)
-	// Get returns ErrNotFound for an unknown instance; the connect action is
-	// read from what is recorded, never probed.
-	Get(ctx context.Context, c authn.Caller, instanceID string) (MCPInstance, error)
-	// Delete is false when there was no such instance.
-	Delete(ctx context.Context, c authn.Caller, instanceID string) (bool, error)
-	// Verify runs verification and returns the stored payload, and the
-	// probed connect action when the instance waits on a credential.
-	Verify(ctx context.Context, c authn.Caller, instanceID string) (verification any, action *ConnectAction, err error)
-}
-
-// NamedField is a configured header or query parameter: its name, never its value.
-type NamedField struct {
-	Name   string
-	Secret bool
-}
-
-// OpenAPITool is a tool discovered from a connection's spec.
-type OpenAPITool struct {
-	Name, Description string
-}
-
-// OpenAPIConnection is an OpenAPI connection as the toolset returns it.
-type OpenAPIConnection struct {
-	ID, Name    string
-	Description *string
-	// BaseURL is nil for a connection the platform provides.
-	BaseURL, SpecURL, AuthConfigID *string
-	CustomHeaders                  []NamedField
-	CustomQueryParams              []NamedField
-	URLVariables                   []string
-	Tools                          []OpenAPITool
-	Status                         string
-	LastDispatch                   map[string]any
-	// CanEdit is whether the caller may update the connection (the graph's
-	// can_write on it), CanManage whether it may delete it (can_manage);
-	// neither for one the platform manages.
-	CanEdit, CanManage bool
-}
-
-// OpenAPIDiscovery is what a discovery stored.
-type OpenAPIDiscovery struct {
-	ConnectionID string
-	Tools        []OpenAPITool
 }
 
 // PlatformConnectionTools is what the platform connections toolset calls
@@ -140,23 +80,10 @@ type PlatformConnectionTools interface {
 	Create(ctx context.Context, c authn.Caller, doc json.RawMessage) (json.RawMessage, error)
 	Update(ctx context.Context, c authn.Caller, id string, doc json.RawMessage) (json.RawMessage, error)
 	Delete(ctx context.Context, c authn.Caller, id string) error
-}
-
-// PlatformOpenAPI is what the platform openapi_connections toolset calls
-// (tools/openapi_connections_toolset.py); authorization and refusals as
-// PlatformMCPServers'.
-type PlatformOpenAPI interface {
-	// Create takes an OpenAPIConnectionCreate document.
-	Create(ctx context.Context, c authn.Caller, doc json.RawMessage) (OpenAPIConnection, error)
-	// List is a page of the connections matching search, and the total.
-	List(ctx context.Context, c authn.Caller, search string, limit, offset int) ([]OpenAPIConnection, int, error)
-	// Get returns ErrNotFound for an unknown connection.
-	Get(ctx context.Context, c authn.Caller, connectionID string) (OpenAPIConnection, error)
-	// Update takes an OpenAPIConnectionUpdate document; ErrNotFound for an unknown connection.
-	Update(ctx context.Context, c authn.Caller, connectionID string, doc json.RawMessage) (OpenAPIConnection, error)
-	DiscoverTools(ctx context.Context, c authn.Caller, connectionID string) (OpenAPIDiscovery, error)
-	// Delete is false when there was no such connection.
-	Delete(ctx context.Context, c authn.Caller, connectionID string) (bool, error)
+	// DiscoverTools reads the connection's tools again and answers as
+	// POST /connections/{id}/discover-tools does; an MCP server waiting on a
+	// sign-in or a key also carries ActionRequired.
+	DiscoverTools(ctx context.Context, c authn.Caller, id string) (json.RawMessage, *ConnectAction, error)
 }
 
 // ConnectorTool is one tool of a connector; Hint is "destructive",

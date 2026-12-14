@@ -284,8 +284,8 @@ func (s *Service) childExists(ctx context.Context, c authn.Caller, k domain.Link
 	case domain.LinkSkill:
 		ok, err = s.d.Agents.SkillExists(ctx, c.Workspace, id)
 		return ok, false, err
-	case domain.LinkConnection, domain.LinkMCPInstance:
-		return s.usableConnection(ctx, c, project, id, k == domain.LinkMCPInstance)
+	case domain.LinkConnection:
+		return s.usableConnection(ctx, c, project, id)
 	case domain.LinkAgent:
 	}
 	ok, err = s.d.Agents.AgentExists(ctx, c.Workspace, id)
@@ -293,20 +293,20 @@ func (s *Service) childExists(ctx context.Context, c authn.Caller, k domain.Link
 }
 
 // usableConnection reports whether the caller may link the connection id
-// into project (an MCP server only when mcpOnly): the workspace sees it, and
+// into project: the workspace sees it, and
 // the caller may use it, as attaching it to a client asks. A link makes the
 // connection reachable through the folder, so someone else's personal
 // connection is not found for the caller. The platform's connections are
 // everyone's. A link the folder already holds passes as held without the
 // use check: linking it again is a no-op that grants nothing, which is what
 // a bundle redeploy by another member does.
-func (s *Service) usableConnection(ctx context.Context, c authn.Caller, project uuid.UUID, id string, mcpOnly bool) (ok, held bool, err error) {
+func (s *Service) usableConnection(ctx context.Context, c authn.Caller, project uuid.UUID, id string) (ok, held bool, err error) {
 	found, err := s.d.Connections.Connections(ctx, c.Workspace, []string{id})
 	if err != nil {
 		return false, false, err
 	}
 	ref, ok := found[id]
-	if !ok || (mcpOnly && ref.Kind != "mcp") {
+	if !ok {
 		return false, false, nil
 	}
 	if ref.Platform {
@@ -377,17 +377,7 @@ func (s *Service) Unlink(ctx context.Context, ws scope.Workspace, k domain.LinkK
 	if err != nil {
 		return err
 	}
-	if k == domain.LinkMCPInstance {
-		// The /mcp-instances routes unlink an MCP server only; a link that does not exist stays a no-op.
-		kind, err := s.connectionKind(ctx, ws, child.String())
-		if err != nil {
-			return err
-		}
-		if kind != "" && kind != "mcp" {
-			return &domain.NotFoundError{Label: k.Label()}
-		}
-	}
-	if k == domain.LinkConnection || k == domain.LinkMCPInstance {
+	if k == domain.LinkConnection {
 		if err := authz.UnshareFromFolder(ctx, s.d.Graph, child.String(), project.String()); err != nil {
 			return err
 		}

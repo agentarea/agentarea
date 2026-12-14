@@ -408,27 +408,11 @@
   "router_file": "clients"
  },
  {
-  "operation_id": "add_mcp_instance_to_client_v1_clients__client_id__mcp_instances_post",
-  "router_file": "clients"
- },
- {
-  "operation_id": "remove_mcp_instance_from_client_v1_clients__client_id__mcp_instances__mcp_instance_id__delete",
-  "router_file": "clients"
- },
- {
   "operation_id": "add_connection_to_client_v1_clients__client_id__connections_post",
   "router_file": "clients"
  },
  {
   "operation_id": "remove_connection_from_client_v1_clients__client_id__connections__connection_id__delete",
-  "router_file": "clients"
- },
- {
-  "operation_id": "add_openapi_connection_to_client_v1_clients__client_id__openapi_connections_post",
-  "router_file": "clients"
- },
- {
-  "operation_id": "remove_openapi_connection_from_client_v1_clients__client_id__openapi_connections__connection_id__delete",
   "router_file": "clients"
  },
  {
@@ -596,10 +580,6 @@
   "router_file": "mcp_oauth_links"
  },
  {
-  "operation_id": "list_oauth_links_for_instance_v1_mcp_oauth_links_instance__instance_id__get",
-  "router_file": "mcp_oauth_links"
- },
- {
   "operation_id": "revoke_oauth_link_v1_mcp_oauth_links__link_id__delete",
   "router_file": "mcp_oauth_links"
  },
@@ -608,87 +588,63 @@
   "router_file": "mcp_oauth_links"
  },
  {
-  "operation_id": "list_mcp_server_instances_v1_mcp_server_instances__get",
+  "operation_id": "check_mcp_configuration_v1_connections_mcp_check_post",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "create_mcp_server_instance_v1_mcp_server_instances__post",
+  "operation_id": "get_mcp_containers_health_v1_connections_mcp_health_containers_get",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "check_mcp_server_instance_configuration_v1_mcp_server_instances_check_post",
+  "operation_id": "list_connections_tool_policies_v1_connections_tool_policies_get",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "get_containers_health_v1_mcp_server_instances_health_containers_get",
+  "operation_id": "validate_mcp_server_v1_connections_mcp_validate_post",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "list_mcp_server_instance_tool_policies_v1_mcp_server_instances_tool_policies_get",
+  "operation_id": "validate_mcp_connection_v1_connections_mcp_validate_connection_post",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "validate_instance_spec_v1_mcp_server_instances_validate_post",
+  "operation_id": "create_mcp_connection_with_spec_v1_connections_mcp_with_spec_post",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "validate_connection_v1_mcp_server_instances_validate_connection_post",
+  "operation_id": "list_connection_consumers_v1_connections__connection_id__consumers_get",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "create_mcp_server_connection_v1_mcp_server_instances_with_spec_post",
+  "operation_id": "discover_connection_tools_v1_connections__connection_id__discover_tools_post",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "delete_mcp_server_instance_v1_mcp_server_instances__instance_id__delete",
+  "operation_id": "get_connection_environment_v1_connections__connection_id__environment_get",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "get_mcp_server_instance_v1_mcp_server_instances__instance_id__get",
+  "operation_id": "list_connection_oauth_links_v1_connections__connection_id__oauth_links_get",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "update_mcp_server_instance_v1_mcp_server_instances__instance_id__patch",
+  "operation_id": "probe_connection_v1_connections__connection_id__probe_post",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "list_mcp_server_instance_consumers_v1_mcp_server_instances__instance_id__consumers_get",
+  "operation_id": "set_connection_sharing_v1_connections__connection_id__sharing_put",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "discover_mcp_server_instance_tools_v1_mcp_server_instances__instance_id__discover_tools_post",
+  "operation_id": "test_connection_auth_v1_connections__connection_id__test_auth_post",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "get_instance_environment_v1_mcp_server_instances__instance_id__environment_get",
+  "operation_id": "get_connection_tool_policies_v1_connections__connection_id__tool_policies_get",
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "create_oauth_link_v1_mcp_server_instances__instance_id__oauth_link_post",
-  "router_file": "mcp_server_instances"
- },
- {
-  "operation_id": "list_oauth_links_v1_mcp_server_instances__instance_id__oauth_links_get",
-  "router_file": "mcp_server_instances"
- },
- {
-  "operation_id": "probe_instance_auth_v1_mcp_server_instances__instance_id__probe_post",
-  "router_file": "mcp_server_instances"
- },
- {
-  "operation_id": "set_mcp_server_instance_sharing_v1_mcp_server_instances__instance_id__sharing_put",
-  "router_file": "mcp_server_instances"
- },
- {
-  "operation_id": "run_test_auth_v1_mcp_server_instances__instance_id__test_auth_post",
-  "router_file": "mcp_server_instances"
- },
- {
-  "operation_id": "get_mcp_server_instance_tool_policies_v1_mcp_server_instances__instance_id__tool_policies_get",
-  "router_file": "mcp_server_instances"
- },
- {
-  "operation_id": "verify_mcp_server_instance_v1_mcp_server_instances__instance_id__verify_post",
+  "operation_id": "verify_connection_v1_connections__connection_id__verify_post",
   "router_file": "mcp_server_instances"
  },
  {
@@ -812,47 +768,15 @@
   "router_file": "oauth_connect"
  },
  {
-  "operation_id": "list_connections_v1_openapi_connections__get",
+  "operation_id": "get_catalog_connect_form_v1_connections_openapi_from_catalog__catalog_item_id__get",
   "router_file": "openapi_connections"
  },
  {
-  "operation_id": "create_connection_v1_openapi_connections__post",
+  "operation_id": "connect_catalog_api_v1_connections_openapi_from_catalog__catalog_item_id__post",
   "router_file": "openapi_connections"
  },
  {
-  "operation_id": "get_catalog_connect_form_v1_openapi_connections_from_catalog__catalog_item_id__get",
-  "router_file": "openapi_connections"
- },
- {
-  "operation_id": "connect_catalog_api_v1_openapi_connections_from_catalog__catalog_item_id__post",
-  "router_file": "openapi_connections"
- },
- {
-  "operation_id": "preview_spec_v1_openapi_connections_preview_spec_post",
-  "router_file": "openapi_connections"
- },
- {
-  "operation_id": "delete_connection_v1_openapi_connections__connection_id__delete",
-  "router_file": "openapi_connections"
- },
- {
-  "operation_id": "get_connection_v1_openapi_connections__connection_id__get",
-  "router_file": "openapi_connections"
- },
- {
-  "operation_id": "update_connection_v1_openapi_connections__connection_id__patch",
-  "router_file": "openapi_connections"
- },
- {
-  "operation_id": "discover_tools_v1_openapi_connections__connection_id__discover_tools_post",
-  "router_file": "openapi_connections"
- },
- {
-  "operation_id": "set_connection_sharing_v1_openapi_connections__connection_id__sharing_put",
-  "router_file": "openapi_connections"
- },
- {
-  "operation_id": "get_connection_tool_policies_v1_openapi_connections__connection_id__tool_policies_get",
+  "operation_id": "preview_openapi_spec_v1_connections_openapi_preview_spec_post",
   "router_file": "openapi_connections"
  },
  {
@@ -928,14 +852,6 @@
   "router_file": "projects"
  },
  {
-  "operation_id": "add_mcp_instance_to_project_v1_projects__project_id__mcp_instances_post",
-  "router_file": "projects"
- },
- {
-  "operation_id": "remove_mcp_instance_from_project_v1_projects__project_id__mcp_instances__mcp_instance_id__delete",
-  "router_file": "projects"
- },
- {
   "operation_id": "add_connection_to_project_v1_projects__project_id__connections_post",
   "router_file": "projects"
  },
@@ -944,11 +860,11 @@
   "router_file": "projects"
  },
  {
-  "operation_id": "share_mcp_instance_into_project_v1_projects__project_id__shares_mcp_instances__instance_id__put",
+  "operation_id": "share_connection_into_project_v1_projects__project_id__shares_connections__connection_id__put",
   "router_file": "projects"
  },
  {
-  "operation_id": "unshare_mcp_instance_from_project_v1_projects__project_id__shares_mcp_instances__instance_id__delete",
+  "operation_id": "unshare_connection_from_project_v1_projects__project_id__shares_connections__connection_id__delete",
   "router_file": "projects"
  },
  {
