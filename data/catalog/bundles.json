@@ -1,7 +1,7 @@
 {
   "bundles": [
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "ops-pulse",
       "display_name": "Ops Pulse",
       "description": "A governed operations assistant: chat with it on Telegram, run a daily health check, and keep it locked to a safe, explicit set of tools.",
@@ -20,8 +20,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         },
         {
           "key": "telegram_bot_token",
@@ -45,8 +44,9 @@
           "content": "# Status Digest\nProduce a short daily digest: what changed, what's at risk, and what needs a human. Lead with the one thing that matters most.\n"
         }
       ],
-      "mcps": [
+      "connections": [
         {
+          "kind": "mcp",
           "key": "web",
           "name": "Web Fetch",
           "json_spec": {
@@ -65,7 +65,7 @@
           "name": "Ops Pulse Watcher",
           "model": "${setup.model}",
           "instruction": "You are an operations watcher. Triage incidents, fetch status pages when asked, and produce crisp digests. Never take destructive actions; if something looks risky, ask for human approval.",
-          "mcps": [
+          "connections": [
             "web"
           ],
           "skills": [
@@ -100,15 +100,8 @@
       ],
       "policies": [
         {
-          "key": "scope_tools",
-          "subject": "watcher",
-          "target": "tool:fetch",
-          "effect": "allow",
-          "message": "Ops Pulse may only use the Web Fetch tool."
-        },
-        {
           "key": "spend_cap",
-          "subject": "workspace",
+          "subject": "watcher",
           "target": "spend",
           "effect": "cap",
           "params": {
@@ -127,7 +120,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "productivity-lite",
       "display_name": "Productivity Lite",
       "description": "A lightweight assistant that plans your day and triages tasks.",
@@ -144,8 +137,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -176,7 +168,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "research-assistant",
       "display_name": "Research Assistant",
       "description": "Researches topics and writes cited summaries.",
@@ -193,8 +185,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -218,7 +209,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "content-studio",
       "display_name": "Content Studio",
       "description": "Plan, draft, and optimize marketing content.",
@@ -236,8 +227,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -276,7 +266,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "dev-workflow",
       "display_name": "Dev Workflow",
       "description": "Code review and DevOps helpers for engineering teams.",
@@ -293,8 +283,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -324,7 +313,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "customer-support",
       "display_name": "Customer Support",
       "description": "Front-line support assistant with an escalation policy.",
@@ -341,8 +330,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -367,12 +355,14 @@
       "policies": [
         {
           "key": "deny_refunds",
+          "subject": "support",
           "target": "tool:issue_refund",
           "effect": "deny",
           "message": "Never issue refunds autonomously."
         },
         {
           "key": "approve_escalation",
+          "subject": "support",
           "target": "tool:escalate",
           "effect": "approval",
           "message": "Confirm before escalating to a human."
@@ -380,7 +370,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "sales-outreach",
       "display_name": "Sales Outreach",
       "description": "Draft cold emails and follow-up sequences.",
@@ -398,8 +388,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -424,12 +413,14 @@
       "policies": [
         {
           "key": "approve_outreach",
+          "subject": "sdr",
           "target": "tool:send_email",
           "effect": "approval",
           "message": "Approve outreach emails before they send."
         },
         {
           "key": "cap_monthly_spend",
+          "subject": "sdr",
           "target": "spend",
           "effect": "cap",
           "params": {
@@ -441,7 +432,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "seo-toolkit",
       "display_name": "SEO Toolkit",
       "description": "Keyword-to-content recommendations and audits.",
@@ -458,8 +449,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -483,7 +473,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "data-insights",
       "display_name": "Data Insights",
       "description": "Analyze datasets and explain the method.",
@@ -500,8 +490,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -525,7 +514,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "inbox-zero",
       "display_name": "Inbox Zero",
       "description": "Triage your inbox via a connected mail MCP, with a daily summary.",
@@ -542,8 +531,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -554,8 +542,9 @@
           "content": "# Triage Rules\nGroup by urgency; draft routine replies.\n"
         }
       ],
-      "mcps": [
+      "connections": [
         {
+          "kind": "mcp",
           "key": "mail",
           "name": "Mail Connector",
           "json_spec": {
@@ -573,7 +562,7 @@
           "skills": [
             "triage_rules"
           ],
-          "mcps": [
+          "connections": [
             "mail"
           ]
         }
@@ -592,12 +581,14 @@
       "policies": [
         {
           "key": "approve_send_email",
+          "subject": "triager",
           "target": "tool:send_email",
           "effect": "approval",
           "message": "Ask before sending any email on your behalf."
         },
         {
           "key": "cap_monthly_spend",
+          "subject": "triager",
           "target": "spend",
           "effect": "cap",
           "params": {
@@ -609,7 +600,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "social-scheduler",
       "display_name": "Social Scheduler",
       "description": "Plan and draft a weekly social content calendar.",
@@ -627,8 +618,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -663,7 +653,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "meeting-companion",
       "display_name": "Meeting Companion",
       "description": "Turn raw meeting notes into summaries, decisions, and owner-tagged actions, then chase what is still open every Monday.",
@@ -681,8 +671,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -724,7 +713,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "finance-ops",
       "display_name": "Finance Ops",
       "description": "An invoice and expense assistant that drafts the paperwork but can never move money on its own.",
@@ -742,8 +731,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -789,6 +777,7 @@
         },
         {
           "key": "cap_monthly_spend",
+          "subject": "bookkeeper",
           "target": "spend",
           "effect": "cap",
           "params": {
@@ -800,7 +789,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "recruiting-screen",
       "display_name": "Recruiting Screener",
       "description": "Screen candidates against a role brief with a consistent rubric, and draft the outreach \u2014 with a human in the loop before anything is sent.",
@@ -818,8 +807,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         }
       ],
       "skills": [
@@ -858,6 +846,7 @@
         },
         {
           "key": "cap_monthly_spend",
+          "subject": "screener",
           "target": "spend",
           "effect": "cap",
           "params": {
@@ -869,7 +858,7 @@
       ]
     },
     {
-      "schema_version": "0.1.0",
+      "schema_version": "2",
       "name": "release-radar",
       "display_name": "Release Radar",
       "description": "Watches the dependencies you care about, posts a daily digest of what shipped and what looks risky, and answers follow-up questions on Telegram.",
@@ -888,8 +877,7 @@
           "label": "Model",
           "type": "string",
           "required": false,
-          "default": "gpt-4o",
-          "help": "Provider model id used by the bundle's agents."
+          "help": "The platform default model is preselected; pick another from your workspace if you like."
         },
         {
           "key": "telegram_bot_token",
@@ -913,8 +901,9 @@
           "content": "# Risk Callout\nFor a release note, name the breaking changes, deprecations, and security fixes, and state the upgrade action for each. Say so explicitly when a release carries none.\n"
         }
       ],
-      "mcps": [
+      "connections": [
         {
+          "kind": "mcp",
           "key": "web",
           "name": "Web Fetch",
           "json_spec": {
@@ -933,7 +922,7 @@
           "name": "Release Radar",
           "model": "${setup.model}",
           "instruction": "You track releases of the projects the team depends on. Fetch the release notes, separate breaking changes from routine ones, and state the upgrade action. Quote the version numbers you actually read; if a page cannot be fetched, say so instead of guessing.",
-          "mcps": [
+          "connections": [
             "web"
           ],
           "skills": [
@@ -969,6 +958,7 @@
       "policies": [
         {
           "key": "cap_monthly_spend",
+          "subject": "radar",
           "target": "spend",
           "effect": "cap",
           "params": {

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -78,8 +79,11 @@ func TestExportBundleScreensMCPCredentials(t *testing.T) {
 	if strings.Contains(text, "CANARY") {
 		t.Fatalf("credential leaked:\n%s", text)
 	}
-	mcps, _ := yamlGet(b, "mcps")
-	m := mcps.([]any)[0].(YAMLMap)
+	connections, _ := yamlGet(b, "connections")
+	m := connections.([]any)[0].(YAMLMap)
+	if kind, _ := yamlGet(m, "kind"); kind != "mcp" {
+		t.Errorf("kind = %v", kind)
+	}
 	spec, _ := yamlGet(m, "json_spec")
 	args, _ := yamlGet(spec.(YAMLMap), "args")
 	a := args.([]any)
@@ -121,10 +125,10 @@ func TestExportBundleSecretReferenceAndContextSecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mcps, _ := yamlGet(b, "mcps")
-	want := "- key: mcp_github_1\n  name: GitHub\n  json_spec:\n    type: url\n    endpoint_url: https://api.example.test/mcp\n" +
+	connections, _ := yamlGet(b, "connections")
+	want := "- kind: mcp\n  key: mcp_github_1\n  name: GitHub\n  json_spec:\n    type: url\n    endpoint_url: https://api.example.test/mcp\n" +
 		"  bindings:\n    Authorization: ${secret.gh-token}\n  context_secret: ${setup.setup_mcp_github_1_context_secret}\n"
-	if got := SafeDumpYAML(mcps); got != want {
+	if got := SafeDumpYAML(connections); got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
@@ -163,7 +167,7 @@ func TestExportBundleBuiltinMCPIsSkipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := SafeDumpYAML(b); strings.Contains(text, "AGENTAREA_PLATFORM_TOKEN") || !strings.Contains(text, "mcps: []") {
+	if text := SafeDumpYAML(b); strings.Contains(text, "AGENTAREA_PLATFORM_TOKEN") || !strings.Contains(text, "\nconnections: []") {
 		t.Fatalf("builtin MCP exported:\n%s", text)
 	}
 }
@@ -190,7 +194,7 @@ func TestExportBundleGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	const a = "agent_test_agent_11111111111111111111111111111111"
-	want := `schema_version: 0.1.0
+	want := `schema_version: '2'
 name: ws
 display_name: Test Workspace
 description: ''
@@ -202,7 +206,7 @@ setup:
   type: string
   required: true
   help: Choose a model available in the destination workspace.
-mcps: []
+connections: []
 skills:
 - key: skill_s_22222222222222222222222222222222
   name: S
@@ -216,7 +220,7 @@ agents:
   description: ''
   instruction: Do it
   model: ${setup.setup_model_` + a + `}
-  mcps: []
+  connections: []
   skills:
   - skill_s_22222222222222222222222222222222
   toolsets:
@@ -248,5 +252,96 @@ func TestExportTemplateArgsHeaderAndFlags(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("[%d] = %v, want %v", i, got[i], want[i])
 		}
+	}
+}
+
+func TestExportBundleWritesAPIConnections(t *testing.T) {
+	region, specURL, spec := "eu", "https://crm.test/openapi.json", YAMLMap{{"openapi", "3.0.0"}}
+	b, err := ExportBundle(ExportInput{
+		WorkspaceSlug: "ws",
+		OpenAPIs: []ExportOpenAPI{
+			{ID: "c1", Name: "CRM", BaseURL: "https://{tenant}.crm.test", SpecURL: &specURL,
+				Headers: []ExportParam{{Name: "Authorization", Secret: true}, {Name: "X-Region", Value: &region}},
+				Query:   []ExportParam{{Name: "api_key", Secret: true}}, Variables: []string{"tenant"}},
+			{ID: "c2", Name: "Pets", BaseURL: "https://pets.test", Spec: spec},
+			{ID: "c3", Name: "Platform", Builtin: true},
+		},
+		Agents: []ExportAgent{{ID: "a", Name: "Agent", Tools: []ExportTool{{Type: "openapi", Name: "c1", HasName: true},
+			{Type: "openapi", Name: "c3", HasName: true}, {Type: "openapi", Name: "c2", HasName: true}}}},
+	}, func(string, ...any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := SafeDumpYAML(b)
+	for _, want := range []string{
+		"- kind: openapi\n  key: openapi_crm_c1\n  name: CRM\n  description: ''\n  base_url: https://{tenant}.crm.test\n  spec_url: https://crm.test/openapi.json\n" +
+			"  headers:\n    Authorization: ${setup.setup_openapi_crm_c1_authorization}\n    X-Region: eu\n" +
+			"  query:\n    api_key: ${setup.setup_openapi_crm_c1_api_key}\n  variables:\n    tenant: ${setup.setup_openapi_crm_c1_tenant}\n",
+		"- kind: openapi\n  key: openapi_pets_c2\n  name: Pets\n  description: ''\n  base_url: https://pets.test\n  spec:\n    openapi: 3.0.0\n",
+		"  connections:\n  - openapi_crm_c1\n  - openapi_pets_c2\n",
+		"- key: setup_openapi_crm_c1_authorization\n  label: 'CRM: header Authorization'\n  type: secret\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "Platform") {
+		t.Errorf("platform connection exported:\n%s", text)
+	}
+}
+
+// A value that may be a credential never leaves the workspace: a query
+// parameter named like one becomes a secret setup field even when the
+// connection did not mark it secret, the base URL drops its userinfo and
+// moves its query string to query, and a spec URL with a query string gives
+// way to the stored spec. An auth config the bundle cannot carry is warned of.
+func TestExportBundleLeavesCredentialsOutOfURLsAndQueries(t *testing.T) {
+	plain, sig, specURL := "json", "s3cr3t-sig", "https://u:p3ss@crm.test/openapi.json?token=t0k3n" // pragma: allowlist secret
+	var warnings []string
+	b, err := ExportBundle(ExportInput{
+		WorkspaceSlug: "ws",
+		OpenAPIs: []ExportOpenAPI{{ID: "c1", Name: "CRM", BaseURL: "https://user:hunter2@{tenant}.crm.test/v1?apiKey=k3y&region=eu", // pragma: allowlist secret
+			SpecURL: &specURL, Spec: YAMLMap{{"openapi", "3.0.0"}}, Auth: true,
+			Query: []ExportParam{{Name: "Sig", Value: &sig}, {Name: "format", Value: &plain}}}},
+	}, func(msg string, args ...any) { warnings = append(warnings, fmt.Sprintf(msg, args...)) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := SafeDumpYAML(b)
+	for _, leak := range []string{"hunter2", "k3y", "s3cr3t-sig", "p3ss", "t0k3n", "spec_url"} {
+		if strings.Contains(text, leak) {
+			t.Errorf("%q exported:\n%s", leak, text)
+		}
+	}
+	want := "  base_url: https://{tenant}.crm.test/v1\n  spec:\n    openapi: 3.0.0\n  headers: {}\n" +
+		"  query:\n    apiKey: ${setup.setup_openapi_crm_c1_apikey}\n    region: eu\n    Sig: ${setup.setup_openapi_crm_c1_sig}\n    format: json\n"
+	if !strings.Contains(text, want) {
+		t.Errorf("missing %q in:\n%s", want, text)
+	}
+	joined := strings.Join(warnings, "\n")
+	for _, w := range []string{"credentials in its base URL", "stored spec", "without its authentication"} {
+		if !strings.Contains(joined, w) {
+			t.Errorf("no warning %q in %q", w, warnings)
+		}
+	}
+}
+
+// A spec URL that carries a credential and has no stored spec to replace it
+// fails the export rather than ship it; one with a plain query string loses it.
+func TestExportBundleRefusesASpecURLWithACredential(t *testing.T) {
+	export := func(specURL string) (string, error) {
+		b, err := ExportBundle(ExportInput{WorkspaceSlug: "ws",
+			OpenAPIs: []ExportOpenAPI{{ID: "c1", Name: "CRM", BaseURL: "https://crm.test", SpecURL: &specURL}}}, func(string, ...any) {})
+		if err != nil {
+			return "", err
+		}
+		return SafeDumpYAML(b), nil
+	}
+	if _, err := export("https://crm.test/openapi.json?access_token=t0k3n"); err == nil || !strings.Contains(err.Error(), "spec URL carries credentials") {
+		t.Fatalf("err = %v", err)
+	}
+	text, err := export("https://crm.test/openapi.json?format=json")
+	if err != nil || !strings.Contains(text, "  spec_url: https://crm.test/openapi.json\n") || strings.Contains(text, "format=json") {
+		t.Fatalf("%v\n%s", err, text)
 	}
 }

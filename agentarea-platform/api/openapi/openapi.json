@@ -2412,6 +2412,28 @@
             "title": "Channels",
             "type": "array"
           },
+          "connections": {
+            "description": "The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "mcp": "#/components/schemas/BundleMcp",
+                  "openapi": "#/components/schemas/BundleOpenAPI"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/BundleMcp"
+                },
+                {
+                  "$ref": "#/components/schemas/BundleOpenAPI"
+                }
+              ]
+            },
+            "title": "Connections",
+            "type": "array"
+          },
           "description": {
             "default": "",
             "title": "Description",
@@ -2429,13 +2451,6 @@
             ],
             "title": "Display Name"
           },
-          "mcps": {
-            "items": {
-              "$ref": "#/components/schemas/BundleMcp"
-            },
-            "title": "Mcps",
-            "type": "array"
-          },
           "metadata": {
             "$ref": "#/components/schemas/BundleMetadata"
           },
@@ -2445,13 +2460,6 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
-          },
-          "openapi": {
-            "items": {
-              "$ref": "#/components/schemas/BundleOpenAPI"
-            },
-            "title": "Openapi",
-            "type": "array"
           },
           "policies": {
             "items": {
@@ -2468,9 +2476,10 @@
             "type": "array"
           },
           "schema_version": {
-            "default": "0.1.0",
+            "default": "2",
             "title": "Schema Version",
-            "type": "string"
+            "type": "string",
+            "description": "The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder."
           },
           "setup": {
             "items": {
@@ -2532,6 +2541,28 @@
             "title": "Channels",
             "type": "array"
           },
+          "connections": {
+            "description": "The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "mcp": "#/components/schemas/BundleMcp",
+                  "openapi": "#/components/schemas/BundleOpenAPI"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/BundleMcp"
+                },
+                {
+                  "$ref": "#/components/schemas/BundleOpenAPI"
+                }
+              ]
+            },
+            "title": "Connections",
+            "type": "array"
+          },
           "description": {
             "default": "",
             "title": "Description",
@@ -2549,13 +2580,6 @@
             ],
             "title": "Display Name"
           },
-          "mcps": {
-            "items": {
-              "$ref": "#/components/schemas/BundleMcp"
-            },
-            "title": "Mcps",
-            "type": "array"
-          },
           "metadata": {
             "$ref": "#/components/schemas/BundleMetadata"
           },
@@ -2565,13 +2589,6 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
-          },
-          "openapi": {
-            "items": {
-              "$ref": "#/components/schemas/BundleOpenAPI"
-            },
-            "title": "Openapi",
-            "type": "array"
           },
           "policies": {
             "items": {
@@ -2588,9 +2605,10 @@
             "type": "array"
           },
           "schema_version": {
-            "default": "0.1.0",
+            "default": "2",
             "title": "Schema Version",
-            "type": "string"
+            "type": "string",
+            "description": "The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder."
           },
           "setup": {
             "items": {
@@ -2643,6 +2661,14 @@
             "description": "The id of a Codex or Claude Code client of the workspace whose runner runs the agent's tasks, or a ${setup.x} reference to one. Unset runs them on the platform.",
             "title": "Client"
           },
+          "connections": {
+            "description": "Keys of the bundle's connections the agent calls, of either kind.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
           "delegates": {
             "description": "BundleAgent keys this agent may hand work to; each becomes a delegate tool.",
             "items": {
@@ -2668,14 +2694,6 @@
             "title": "Key",
             "type": "string"
           },
-          "mcps": {
-            "description": "BundleMcp keys to attach as tools.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Mcps",
-            "type": "array"
-          },
           "model": {
             "anyOf": [
               {
@@ -2692,14 +2710,6 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
-          },
-          "openapi": {
-            "description": "BundleOpenAPI keys of the connections the agent calls.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Openapi",
-            "type": "array"
           },
           "reasoning_effort": {
             "anyOf": [
@@ -3027,6 +3037,12 @@
             "title": "Key",
             "type": "string"
           },
+          "kind": {
+            "const": "mcp",
+            "description": "The connection's kind: mcp for an MCP server, openapi for an API connection.",
+            "title": "Kind",
+            "type": "string"
+          },
           "name": {
             "description": "Instance display name created in the workspace.",
             "maxLength": 255,
@@ -3048,6 +3064,7 @@
           }
         },
         "required": [
+          "kind",
           "key",
           "name"
         ],
@@ -3165,6 +3182,12 @@
             "title": "Key",
             "type": "string"
           },
+          "kind": {
+            "const": "openapi",
+            "description": "The connection's kind: mcp for an MCP server, openapi for an API connection.",
+            "title": "Kind",
+            "type": "string"
+          },
           "name": {
             "maxLength": 255,
             "minLength": 1,
@@ -3225,6 +3248,7 @@
           }
         },
         "required": [
+          "kind",
           "key",
           "name",
           "base_url"
@@ -3516,7 +3540,7 @@
       },
       "BundleProject": {
         "additionalProperties": false,
-        "description": "A project grouping the bundle's agents, MCP servers and skills by key.",
+        "description": "A project grouping the bundle's agents, connections and skills by key.",
         "properties": {
           "agents": {
             "description": "BundleAgent keys.",
@@ -3524,6 +3548,14 @@
               "type": "string"
             },
             "title": "Agents",
+            "type": "array"
+          },
+          "connections": {
+            "description": "Keys of the bundle's connections, of either kind.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Connections",
             "type": "array"
           },
           "description": {
@@ -3546,14 +3578,6 @@
             "minLength": 1,
             "title": "Key",
             "type": "string"
-          },
-          "mcp": {
-            "description": "BundleMcp keys.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Mcp",
-            "type": "array"
           },
           "name": {
             "maxLength": 255,

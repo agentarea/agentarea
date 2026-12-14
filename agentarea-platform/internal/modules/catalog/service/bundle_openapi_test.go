@@ -91,27 +91,29 @@ name: ops
 setup:
   - {key: tenant, label: Tenant, default: acme}
   - {key: key, label: API key, type: secret}
-openapi:
-  - key: crm
+connections:
+  - kind: openapi
+    key: crm
     name: CRM
     base_url: "https://${setup.tenant}.crm.example.com"
     spec_url: https://crm.example.com/openapi.json
     headers: {Authorization: "${secret.crm_token}", Accept: application/json}
     query: {api_key: "${setup.key}", format: json}
-  - key: pets
+  - kind: openapi
+    key: pets
     name: Pets
     base_url: https://pets.example.com
     spec: {openapi: 3.0.0, info: {title: Pets, version: "1"}, paths: {}}
 agents:
-  - {key: sales, name: Sales, model: us-model, openapi: [crm, pets]}
+  - {key: sales, name: Sales, model: us-model, connections: [crm, pets]}
 `
 
 func TestLoadOpenAPIConnectionsFromAFolder(t *testing.T) {
 	b, issues, err := LoadBundleFolder(StrPairs{
-		{EntryFile, "schema_version: 1\nname: ops\nagents:\n  include: agents/*.md\nopenapi:\n  include: openapi/*.yaml\n" +
-			"  pets:\n    base_url: https://pets.example.com\n    spec: {openapi: 3.0.0, info: {title: Pets, version: '1'}, paths: {}}\n"},
-		{"agents/sales.md", "---\nname: sales\nmodel: us-model\nopenapi: [crm, pets]\n---\nSell."},
-		{"openapi/crm.yaml", "name: crm\ndisplay_name: CRM\nbase_url: https://crm.example.com\nspec_url: https://crm.example.com/openapi.json\n" +
+		{EntryFile, "schema_version: 2\nname: ops\nagents:\n  include: agents/*.md\nconnections:\n  include: openapi/*.yaml\n" +
+			"  pets:\n    kind: openapi\n    base_url: https://pets.example.com\n    spec: {openapi: 3.0.0, info: {title: Pets, version: '1'}, paths: {}}\n"},
+		{"agents/sales.md", "---\nname: sales\nmodel: us-model\nconnections: [crm, pets]\n---\nSell."},
+		{"openapi/crm.yaml", "kind: openapi\nname: crm\ndisplay_name: CRM\nbase_url: https://crm.example.com\nspec_url: https://crm.example.com/openapi.json\n" +
 			"headers: {Authorization: '${secret.crm_token}'}\n"},
 	})
 	if err != nil {
@@ -124,10 +126,10 @@ func TestLoadOpenAPIConnectionsFromAFolder(t *testing.T) {
 		*b.OpenAPI[1].SpecURL != "https://crm.example.com/openapi.json" {
 		t.Fatalf("openapi = %+v", b.OpenAPI)
 	}
-	if !reflect.DeepEqual(b.Agents[0].OpenAPI, []string{"crm", "pets"}) {
-		t.Fatalf("agent openapi = %v", b.Agents[0].OpenAPI)
+	if !reflect.DeepEqual(b.Agents[0].Connections, []string{"crm", "pets"}) {
+		t.Fatalf("agent connections = %v", b.Agents[0].Connections)
 	}
-	if _, err := ParseBundle("name: x\nopenapi: [{key: a, name: a, base_url: 'https://a'}]\n"); err == nil ||
+	if _, err := ParseBundle("name: x\nconnections: [{kind: openapi, key: a, name: a, base_url: 'https://a'}]\n"); err == nil ||
 		!strings.Contains(err.Error(), "openapi 'a' needs exactly one of 'spec_url' or 'spec'") {
 		t.Fatalf("no spec: %v", err)
 	}
@@ -151,15 +153,15 @@ func TestOpenAPIPlanChecksSecretsAndReferences(t *testing.T) {
 	}
 	p = analyzeWith(t, f, `
 name: ops
-openapi:
-  - {key: crm, name: CRM, base_url: "https://crm", spec_url: "https://crm/spec", headers: {Authorization: "Bearer abc"}, query: {key: "x${secret.k}"}}
+connections:
+  - {kind: openapi, key: crm, name: CRM, base_url: "https://crm", spec_url: "https://crm/spec", headers: {Authorization: "Bearer abc"}, query: {key: "x${secret.k}"}}
 agents:
-  - {key: sales, name: Sales, model: us-model, openapi: [crm, erp]}
+  - {key: sales, name: Sales, model: us-model, connections: [crm, erp]}
 `, nil)
 	wantBlocks := []string{
 		"openapi 'crm' header 'Authorization' must be ${secret.<name>} or reference ${setup.<key>}",
 		"openapi 'crm' query parameter 'key' must be ${secret.<name>} alone",
-		"agent 'sales' references unknown openapi connection 'erp'",
+		"agent 'sales' references unknown connection 'erp'",
 	}
 	if got := blockMessages(p); !reflect.DeepEqual(got, wantBlocks) {
 		t.Fatalf("blocks = %q", got)

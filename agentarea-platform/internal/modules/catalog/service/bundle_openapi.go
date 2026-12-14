@@ -13,14 +13,6 @@ import (
 func (o BundleOpenAPI) specKey() string      { return o.Key }
 func (o BundleOpenAPI) renamedFrom() *string { return o.RenamedFrom }
 
-func openAPIKeys(b *Bundle) map[string]bool {
-	out := map[string]bool{}
-	for _, o := range b.OpenAPI {
-		out[o.Key] = true
-	}
-	return out
-}
-
 func openAPITool(id string) catalogapi.BundleTool {
 	return catalogapi.BundleTool{Type: "openapi", Name: id, ConnectionID: strp(id)}
 }

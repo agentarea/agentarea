@@ -54,6 +54,12 @@ func (m *Misc) ExportYAML(ctx context.Context, c authn.Caller) (string, error) {
 		in.MCPs = append(in.MCPs, domain.ExportMCP{ID: inst.ID, Name: inst.Name, Builtin: inst.IsCatalog || inst.ManagedBy == "platform",
 			Spec: spec, EnvVars: inst.EnvVars, ContextSigning: inst.ContextSigning})
 	}
+	if in.OpenAPIs, err = m.d.ExportMCPs.ExportOpenAPIs(ctx, c); err != nil {
+		return "", err
+	}
+	for i := range in.OpenAPIs {
+		in.OpenAPIs[i].Spec = exportYAMLValue(in.OpenAPIs[i].Spec)
+	}
 	triggers, err := m.d.ExportTriggers.ExportTriggers(ctx, c)
 	if err != nil {
 		return "", err
@@ -108,9 +114,10 @@ func (m *Misc) exportAgents(ctx context.Context, c authn.Caller) ([]domain.Expor
 	return out, m.exportKinds(ctx, c, out)
 }
 
-// exportKinds gives each connection entry its connection's kind, which the
-// bundle (v1) still writes as mcp or openapi (ADR-0071); a connection not
-// found is an MCP server's, which the export refuses as before.
+// exportKinds gives each connection entry its connection's kind, mcp or
+// openapi, which the export reads to pick the MCP servers it writes as the
+// bundle's connections (ADR-0071); a connection not found is an MCP server's,
+// which the export refuses as before.
 func (m *Misc) exportKinds(ctx context.Context, c authn.Caller, agents []domain.ExportAgent) error {
 	var ids []string
 	for _, a := range agents {

@@ -117,7 +117,7 @@ automations:
 
 func TestLoadStreamsAndStreamSchedulesFromAFolder(t *testing.T) {
 	files := StrPairs{
-		{EntryFile, `schema_version: 1
+		{EntryFile, `schema_version: 2
 name: ops
 agents:
   include: agents/*.md
@@ -181,7 +181,7 @@ func TestAScheduleRunsOnCronOrOnAStreamNotBoth(t *testing.T) {
 		{"neither", "timezone: UTC"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			files := StrPairs{{EntryFile, "schema_version: 1\nname: ops\nagents:\n  include: agents/*.md\nschedules:\n  include: schedules/*.md\n"},
+			files := StrPairs{{EntryFile, "schema_version: 2\nname: ops\nagents:\n  include: agents/*.md\nschedules:\n  include: schedules/*.md\n"},
 				{"agents/triage.md", "---\nname: triage\nmodel: m\n---\n"},
 				{"schedules/s.md", "---\nname: s\nagent: triage\n" + c.schedule + "\n---\nGo"}}
 			_, _, err := LoadBundleFolder(files)

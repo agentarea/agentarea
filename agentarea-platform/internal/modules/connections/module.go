@@ -317,6 +317,10 @@ func (e moduleExports) ExportInstances(ctx context.Context, c authn.Caller) ([]a
 	return e.m.svc.ExportInstances(ctx, c)
 }
 
+func (e moduleExports) ExportOpenAPIs(ctx context.Context, c authn.Caller) ([]api.ExportOpenAPI, error) {
+	return e.m.svc.ExportOpenAPIs(ctx, c)
+}
+
 // CatalogConnections lists the caller's connections per catalog item; catalog
 // takes it before Use rebuilds the service, so it reads the service when called.
 func (m *Module) CatalogConnections() api.CatalogConnections { return catalogConnections{m} }

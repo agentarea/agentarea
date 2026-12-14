@@ -16,14 +16,18 @@ import (
 // EntryFile is the root file of a bundle folder (ADR-0060).
 const EntryFile = "agentarea.yaml"
 
-const folderSchemaVersion = "1"
+const folderSchemaVersion = "2"
+
+// connectionNames is where the folder registers its connections' names: one
+// namespace for both kinds, as agents name them by key alone.
+const connectionNames = "connection"
 
 // workspacePolicies is the section of policies whose subject is the workspace.
 const workspacePolicies = "workspace.policies"
 
 // folderSections are the entry file's sections in the order objects are read.
 func folderSections() []string {
-	return []string{"agents", "mcp", "skills", "policies", "schedules", "channels", "streams", "openapi", "tasks", "projects"}
+	return []string{"agents", "connections", "skills", "policies", "schedules", "channels", "streams", "tasks", "projects"}
 }
 
 var (
@@ -32,11 +36,11 @@ var (
 
 func agentFileFields() []string {
 	return []string{"name", "display_name", "description", "model", "reasoning_effort", "reasoning_max_tokens", "client", "toolsets",
-		"skills", "mcp", "openapi", "delegates", "limits", "builtin_tools", "renamed_from"}
+		"skills", "connections", "delegates", "limits", "builtin_tools", "renamed_from"}
 }
 
 func mcpFileFields() []string {
-	return []string{"name", "display_name", "catalog", "json_spec", "bindings", "context_secret", "renamed_from", "existing"}
+	return []string{"kind", "name", "display_name", "catalog", "json_spec", "bindings", "context_secret", "renamed_from", "existing"}
 }
 
 func policyFileFields() []string {
@@ -52,7 +56,7 @@ func workspacePolicyFields() []string {
 }
 
 func openAPIFields() []string {
-	return []string{"name", "display_name", "description", "base_url", "spec_url", "spec", "headers", "query", "variables", "renamed_from", "existing"}
+	return []string{"kind", "name", "display_name", "description", "base_url", "spec_url", "spec", "headers", "query", "variables", "renamed_from", "existing"}
 }
 
 func taskFields() []string {
@@ -60,7 +64,7 @@ func taskFields() []string {
 }
 
 func projectFields() []string {
-	return []string{"name", "display_name", "description", "instructions", "agents", "mcp", "skills", "renamed_from"}
+	return []string{"name", "display_name", "description", "instructions", "agents", "connections", "skills", "renamed_from"}
 }
 
 func streamFields() []string {
@@ -207,7 +211,7 @@ type folderLoad struct {
 
 	defaults folderDefaults
 	b        Bundle
-	sources  map[EntityKind]map[string]source
+	sources  map[string]map[string]source
 	// policies wait for every agent to be read: their subjects name agents.
 	policies          []pendingPolicy
 	agentPolicies     []BundlePolicy
@@ -233,7 +237,7 @@ func (l *folderLoad) warn(key *string, format string, a ...any) {
 func loadEntryFolder(files StrPairs) (Bundle, []PreviewIssue, error) {
 	text, _ := files.Get(EntryFile)
 	l := &folderLoad{files: files, entry: source{path: EntryFile, text: text}, claimed: map[string]string{EntryFile: "entry"},
-		sources: map[EntityKind]map[string]source{}}
+		sources: map[string]map[string]source{}}
 	if err := l.load(); err != nil {
 		return Bundle{}, nil, err
 	}
@@ -245,19 +249,23 @@ func (l *folderLoad) load() error {
 	if err != nil {
 		return err
 	}
+	v, ok := data.Get("schema_version")
+	if !ok {
+		return l.entry.fail(nil, "schema_version is required; this platform reads schema_version: %s", folderSchemaVersion)
+	}
+	if n, isNumber := v.(json.Number); isNumber && string(n) == "1" {
+		return l.entry.fail([]any{"schema_version"}, "schema_version 1 is bundle v1, with mcp: and openapi: sections; this platform reads only "+
+			"schema_version: %s, where MCP servers and API connections are one connections: section with a kind; %s", folderSchemaVersion, convertHint)
+	}
+	if n, isNumber := v.(json.Number); !isNumber || string(n) != folderSchemaVersion {
+		return l.entry.fail([]any{"schema_version"}, "schema_version %s is not supported; this platform reads schema_version: %s", pyStr(v), folderSchemaVersion)
+	}
 	known := append([]string{"name", "schema_version", "display_name", "description", "setup", "defaults", "targets"}, folderSections()...)
 	known = append(known, "workspace")
 	for _, m := range data {
 		if !containsString(known, m.Key) {
 			return l.entry.fail([]any{m.Key}, "unknown key '%s'; agentarea.yaml takes %s", m.Key, strings.Join(known, ", "))
 		}
-	}
-	v, ok := data.Get("schema_version")
-	if !ok {
-		return l.entry.fail(nil, "schema_version is required; this platform reads schema_version: %s", folderSchemaVersion)
-	}
-	if n, isNumber := v.(json.Number); !isNumber || string(n) != folderSchemaVersion {
-		return l.entry.fail([]any{"schema_version"}, "schema_version %s is not supported; this platform reads schema_version: %s", pyStr(v), folderSchemaVersion)
 	}
 	l.b = Bundle{SchemaVersion: BundleSchemaVersion, Metadata: BundleMetadata{Capabilities: []string{}}, Setup: []SetupField{},
 		MCPs: []BundleMCP{}, Skills: []BundleSkill{}, Agents: []BundleAgent{}, Channels: []BundleChannel{}, Automations: []BundleAutomation{},
@@ -366,7 +374,7 @@ func (l *folderLoad) readDefaults(data wirejson.Object) error {
 				return l.entry.fail(loc, "defaults.limits must be a mapping")
 			}
 			l.defaults.limits = limits
-		case "skills", "mcp", "openapi", "delegates", "toolsets":
+		case "skills", "connections", "delegates", "toolsets":
 			return l.entry.fail(loc, "defaults may not carry '%s'; list %s on each agent, where a reviewer sees the access", m.Key, m.Key)
 		default:
 			return l.entry.fail(loc, "defaults take only model, reasoning_effort, reasoning_max_tokens and limits, not '%s'", m.Key)
@@ -576,14 +584,12 @@ func (l *folderLoad) readFile(section, p, text string) error {
 		return err
 	}
 	switch section {
-	case "mcp":
-		return l.readMCP(data, src)
+	case "connections":
+		return l.readConnection(data, src)
 	case "policies":
 		return l.readPolicy(data, src)
 	case "streams":
 		return l.readStream(data, src)
-	case "openapi":
-		return l.readOpenAPI(data, src)
 	case "projects":
 		return l.readProject(data, src)
 	case workspacePolicies:
@@ -619,16 +625,14 @@ func (l *folderLoad) readInline(section, key string, o wirejson.Object, src sour
 			return src.fail(nil, "schedule '%s' needs prompt, the text the agent is asked", key)
 		}
 		return l.readSchedule(omit(meta, "prompt"), text, src)
-	case "mcp":
-		return l.readMCP(meta, src)
+	case "connections":
+		return l.readConnection(meta, src)
 	case "skills":
 		return l.readInlineSkill(meta, src, key)
 	case "policies":
 		return l.readPolicy(meta, src)
 	case "streams":
 		return l.readStream(meta, src)
-	case "openapi":
-		return l.readOpenAPI(meta, src)
 	case "projects":
 		return l.readProject(meta, src)
 	case "tasks":
@@ -664,7 +668,7 @@ func unknownField(o wirejson.Object, allowed []string, src source, kind string) 
 }
 
 // objectName is the object's key: its name, required, in the shape of an entity key.
-func (l *folderLoad) objectName(o wirejson.Object, src source, kind EntityKind, missing string) (string, error) {
+func (l *folderLoad) objectName(o wirejson.Object, src source, kind string, missing string) (string, error) {
 	v, ok := o.Get("name")
 	name, isString := v.(string)
 	if !ok || !isString || name == "" {
@@ -681,7 +685,7 @@ func (l *folderLoad) objectName(o wirejson.Object, src source, kind EntityKind, 
 	}
 	l.sources[kind][name] = src
 	file := stem(src.path)
-	if kind == KindSkill {
+	if kind == string(KindSkill) {
 		file = path.Base(path.Dir(src.path))
 	}
 	if !src.inline && file != name {
@@ -694,7 +698,7 @@ func (l *folderLoad) readAgent(meta wirejson.Object, body string, src source) er
 	if err := unknownField(meta, agentFileFields(), src, "agent"); err != nil {
 		return err
 	}
-	key, err := l.objectName(meta, src, KindAgent, "front matter must set name, the agent's key")
+	key, err := l.objectName(meta, src, string(KindAgent), "front matter must set name, the agent's key")
 	if err != nil {
 		return err
 	}
@@ -705,7 +709,7 @@ func (l *folderLoad) readAgent(meta wirejson.Object, body string, src source) er
 	}
 	data := wirejson.Object{{Key: "key", Value: key}, {Key: "name", Value: displayName}, {Key: "instruction", Value: pyStrip(body)}}
 	for _, k := range []struct{ from, to string }{{"description", "description"}, {"client", "client"}, {"toolsets", "toolsets"},
-		{"skills", "skills"}, {"mcp", "mcps"}, {"openapi", "openapi"}, {"delegates", "delegates"}, {"renamed_from", "renamed_from"}} {
+		{"skills", "skills"}, {"connections", "connections"}, {"delegates", "delegates"}, {"renamed_from", "renamed_from"}} {
 		if v, ok := get(k.from); ok && v != nil {
 			data.Set(k.to, v)
 		}
@@ -735,8 +739,6 @@ func (l *folderLoad) readAgent(meta wirejson.Object, body string, src source) er
 			if len(e.Loc) > 0 {
 				loc := append([]any{}, e.Loc...)
 				switch loc[0] {
-				case "mcps":
-					loc[0] = "mcp"
 				case "key":
 					loc[0] = "name"
 				case "name":
@@ -853,7 +855,7 @@ func (l *folderLoad) readSchedule(meta wirejson.Object, body string, src source)
 	if err := unknownField(meta, scheduleFields(), src, "schedule"); err != nil {
 		return err
 	}
-	key, err := l.objectName(meta, src, KindAutomation, "front matter must set name, the schedule's key")
+	key, err := l.objectName(meta, src, string(KindAutomation), "front matter must set name, the schedule's key")
 	if err != nil {
 		return err
 	}
@@ -883,16 +885,31 @@ func displayed(o wirejson.Object, key string) wirejson.Object {
 	return objectWith(omit(omit(o, "name"), "display_name"), wirejson.Object{{Key: "key", Value: key}, {Key: "name", Value: name}})
 }
 
+// readConnection reads a connection: its kind, mcp or openapi, then that kind's fields.
+func (l *folderLoad) readConnection(data wirejson.Object, src source) error {
+	v, ok := data.Get("kind")
+	if !ok || v == nil {
+		return src.fail(nil, "kind is required: mcp for an MCP server, openapi for an API connection")
+	}
+	switch v {
+	case connectionKindMCP:
+		return l.readMCP(data, src)
+	case connectionKindOpenAPI:
+		return l.readOpenAPI(data, src)
+	}
+	return src.fail([]any{"kind"}, "kind '%s' is not a connection kind; write mcp for an MCP server or openapi for an API connection", pyStr(v))
+}
+
 func (l *folderLoad) readMCP(data wirejson.Object, src source) error {
-	if err := unknownField(data, mcpFileFields(), src, "mcp"); err != nil {
+	if err := unknownField(data, mcpFileFields(), src, "mcp connection"); err != nil {
 		return err
 	}
-	key, err := l.objectName(data, src, KindMCP, "name is required: the MCP server's key")
+	key, err := l.objectName(data, src, connectionNames, "name is required: the connection's key")
 	if err != nil {
 		return err
 	}
 	var c checker
-	m, ok := bundleMCPFrom(&c, displayed(data, key), nil)
+	m, ok := bundleMCPFrom(&c, omit(displayed(data, key), "kind"), nil)
 	if !ok {
 		return src.checked("BundleMcp", &c)
 	}
@@ -904,7 +921,7 @@ func (l *folderLoad) readChannel(data wirejson.Object, src source) error {
 	if err := unknownField(data, channelFields(), src, "channel"); err != nil {
 		return err
 	}
-	key, err := l.objectName(data, src, KindChannel, "name is required: the channel's key")
+	key, err := l.objectName(data, src, string(KindChannel), "name is required: the channel's key")
 	if err != nil {
 		return err
 	}
@@ -924,7 +941,7 @@ func (l *folderLoad) readTask(meta wirejson.Object, body string, src source) err
 	if err := unknownField(meta, taskFields(), src, "task"); err != nil {
 		return err
 	}
-	key, err := l.objectName(meta, src, KindTask, "front matter must set name, the task's key")
+	key, err := l.objectName(meta, src, string(KindTask), "front matter must set name, the task's key")
 	if err != nil {
 		return err
 	}
@@ -947,7 +964,7 @@ func (l *folderLoad) readProject(data wirejson.Object, src source) error {
 	if err := unknownField(data, projectFields(), src, "project"); err != nil {
 		return err
 	}
-	key, err := l.objectName(data, src, KindProject, "name is required: the project's key")
+	key, err := l.objectName(data, src, string(KindProject), "name is required: the project's key")
 	if err != nil {
 		return err
 	}
@@ -964,12 +981,12 @@ func (l *folderLoad) readOpenAPI(data wirejson.Object, src source) error {
 	if err := unknownField(data, openAPIFields(), src, "openapi connection"); err != nil {
 		return err
 	}
-	key, err := l.objectName(data, src, KindOpenAPI, "name is required: the OpenAPI connection's key")
+	key, err := l.objectName(data, src, connectionNames, "name is required: the connection's key")
 	if err != nil {
 		return err
 	}
 	var c checker
-	o, ok := bundleOpenAPIFrom(&c, displayed(data, key), nil)
+	o, ok := bundleOpenAPIFrom(&c, omit(displayed(data, key), "kind"), nil)
 	if !ok {
 		return src.checked("BundleOpenAPI", &c)
 	}
@@ -981,7 +998,7 @@ func (l *folderLoad) readStream(data wirejson.Object, src source) error {
 	if err := unknownField(data, streamFields(), src, "stream"); err != nil {
 		return err
 	}
-	key, err := l.objectName(data, src, KindStream, "name is required: the stream's key")
+	key, err := l.objectName(data, src, string(KindStream), "name is required: the stream's key")
 	if err != nil {
 		return err
 	}
@@ -1003,7 +1020,7 @@ func (l *folderLoad) readWorkspacePolicy(data wirejson.Object, src source) error
 	if err := unknownField(data, workspacePolicyFields(), src, "workspace policy"); err != nil {
 		return err
 	}
-	key, err := l.objectName(data, src, KindPolicy, "name is required: the policy's key")
+	key, err := l.objectName(data, src, string(KindPolicy), "name is required: the policy's key")
 	if err != nil {
 		return err
 	}
@@ -1020,7 +1037,7 @@ func (l *folderLoad) readPolicy(data wirejson.Object, src source) error {
 	if err := unknownField(data, policyFileFields(), src, "policy"); err != nil {
 		return err
 	}
-	key, err := l.objectName(data, src, KindPolicy, "name is required: the policy's key")
+	key, err := l.objectName(data, src, string(KindPolicy), "name is required: the policy's key")
 	if err != nil {
 		return err
 	}
@@ -1058,7 +1075,7 @@ func (l *folderLoad) readSkillDir(dir string) error {
 		return err
 	}
 	src := source{path: skillPath, text: frontmatterText(content), offset: 1}
-	key, err := l.objectName(meta, src, KindSkill, "front matter must set name, the skill's key")
+	key, err := l.objectName(meta, src, string(KindSkill), "front matter must set name, the skill's key")
 	if err != nil {
 		return err
 	}
@@ -1084,7 +1101,7 @@ func (l *folderLoad) readInlineSkill(meta wirejson.Object, src source, key strin
 	if err := unknownField(meta, skillInlineKeys(), src, "skill"); err != nil {
 		return err
 	}
-	if _, err := l.objectName(meta, src, KindSkill, "name is required: the skill's key"); err != nil {
+	if _, err := l.objectName(meta, src, string(KindSkill), "name is required: the skill's key"); err != nil {
 		return err
 	}
 	var c checker
@@ -1106,11 +1123,11 @@ func (l *folderLoad) finishAgents() error {
 	}
 	for _, a := range l.b.Agents {
 		if problem := delegateProblem(a, keys); problem != "" {
-			return l.sources[KindAgent][a.Key].fail(nil, "%s", problem)
+			return l.sources[string(KindAgent)][a.Key].fail(nil, "%s", problem)
 		}
 	}
 	if _, cycle := agentOrder(l.b.Agents); cycle != nil {
-		return l.sources[KindAgent][cycle[0]].fail(nil, "%s", cycleText(cycle))
+		return l.sources[string(KindAgent)][cycle[0]].fail(nil, "%s", cycleText(cycle))
 	}
 	for _, p := range l.policies {
 		subjects, keyed, problem := policySubjects(p.data, ordered)

@@ -69,7 +69,7 @@ func TestABundleRedeployKeepsAFolderLinkToSomeoneElsesConnection(t *testing.T) {
 	svc.d.Graph = g
 	b := BundleProjects{S: svc}
 	g.allow(authz.CanUseConnection, theirs, other)
-	spec := catalogapi.BundleProjectSpec{Name: "Support", MCPInstanceIDs: []string{theirs}}
+	spec := catalogapi.BundleProjectSpec{Name: "Support", ConnectionIDs: []string{theirs}}
 	id, err := b.CreateProject(ctx, callerIn(ws, "a", false), spec)
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func TestABundleRedeployKeepsAFolderLinkToSomeoneElsesConnection(t *testing.T) {
 	if writes.n != 0 {
 		t.Fatalf("the held link was written again %d times (it could bring back one removed since the read)", writes.n)
 	}
-	wider := catalogapi.BundleProjectSpec{Name: "Support", MCPInstanceIDs: []string{theirs, other}}
+	wider := catalogapi.BundleProjectSpec{Name: "Support", ConnectionIDs: []string{theirs, other}}
 	err = b.UpdateProject(ctx, member, id, wider, spec)
 	var refusal *catalogapi.BundleRefusal
 	if !errors.As(err, &refusal) || refusal.Msg != "Connection not found" {

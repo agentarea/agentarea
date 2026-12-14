@@ -57,7 +57,7 @@ func TestExportIsAnAdminYAMLAttachment(t *testing.T) {
 		t.Errorf("content-disposition %q", cd)
 	}
 	body := string(resp.Body)
-	if !strings.HasPrefix(body, "schema_version: 0.1.0\nname: "+w.Slug+"\n") ||
+	if !strings.HasPrefix(body, "schema_version: '2'\nname: "+w.Slug+"\n") ||
 		!strings.Contains(body, "\n  name: Exported Agent\n  description: ''\n  instruction: Do it\n") {
 		t.Errorf("export:\n%s", body)
 	}
@@ -68,7 +68,7 @@ func TestExportCarriesSkillsAndMCPsWithoutSecrets(t *testing.T) {
 	w.Owner.Post(t, w.Path("/skills"), map[string]any{"content": "---\nname: Exported skill\ndescription: Does it\n---\n# Body\ntext"}).Expect(http.StatusOK)
 	create(t, w.Owner, w, map[string]any{"name": "Skilled", "instruction": "Use it", "tools": []any{}})
 	body := string(skipUnwired(t, w.Owner.Get(t, w.Path("/export"))).Expect(http.StatusOK).Body)
-	for _, want := range []string{"\nmcps: []\n", "\nskills:\n- key: skill_exported_skill_", "  name: Exported skill\n  source_type: content\n", "\nagents:\n- key: ", "  name: Skilled\n"} {
+	for _, want := range []string{"\nconnections: []\n", "\nskills:\n- key: skill_exported_skill_", "  name: Exported skill\n  source_type: content\n", "\nagents:\n- key: ", "  name: Skilled\n"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("export lacks %q:\n%s", want, body)
 		}

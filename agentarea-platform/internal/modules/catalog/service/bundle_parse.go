@@ -423,9 +423,9 @@ func LoadBundleFolder(files StrPairs) (Bundle, []PreviewIssue, error) {
 		return Bundle{}, nil, err
 	}
 	instruction, _ := files.Get("instructions.md")
-	mcpKeys := make([]any, len(b.MCPs))
+	connectionKeys := make([]any, len(b.MCPs))
 	for i, m := range b.MCPs {
-		mcpKeys[i] = m.Key
+		connectionKeys[i] = m.Key
 	}
 	skillKeyList := make([]any, len(b.Skills))
 	for i, s := range b.Skills {
@@ -434,7 +434,7 @@ func LoadBundleFolder(files StrPairs) (Bundle, []PreviewIssue, error) {
 	agentData := wirejson.Object{{Key: "key", Value: RootAgentKey}, {Key: "name", Value: af.name}, {Key: "description", Value: af.description},
 		{Key: "instruction", Value: instruction}, {Key: "model", Value: optStrValue(af.model)}, {Key: "toolsets", Value: af.toolsets},
 		{Key: "reasoning_effort", Value: af.reasoningEffort}, {Key: "reasoning_max_tokens", Value: af.reasoningMaxTokens},
-		{Key: "client", Value: optStrValue(af.client)}, {Key: "mcps", Value: mcpKeys}, {Key: "skills", Value: skillKeyList}}
+		{Key: "client", Value: optStrValue(af.client)}, {Key: "connections", Value: connectionKeys}, {Key: "skills", Value: skillKeyList}}
 	var c checker
 	agent, ok := bundleAgentFrom(&c, agentData, nil)
 	if !ok {

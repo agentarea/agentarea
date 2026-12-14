@@ -1227,6 +1227,12 @@ export type BundleInput = {
      */
     channels?: Array<BundleChannel>;
     /**
+     * Connections
+     *
+     * The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.
+     */
+    connections?: Array<BundleMcp | BundleOpenApi>;
+    /**
      * Description
      */
     description?: string;
@@ -1234,10 +1240,6 @@ export type BundleInput = {
      * Display Name
      */
     display_name?: string | null;
-    /**
-     * Mcps
-     */
-    mcps?: Array<BundleMcp>;
     metadata?: BundleMetadata;
     /**
      * Name
@@ -1245,10 +1247,6 @@ export type BundleInput = {
      * Stable package identifier (idempotency key).
      */
     name: string;
-    /**
-     * Openapi
-     */
-    openapi?: Array<BundleOpenApi>;
     /**
      * Policies
      */
@@ -1259,6 +1257,8 @@ export type BundleInput = {
     projects?: Array<BundleProject>;
     /**
      * Schema Version
+     *
+     * The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder.
      */
     schema_version?: string;
     /**
@@ -1297,6 +1297,12 @@ export type BundleOutput = {
      */
     channels?: Array<BundleChannel>;
     /**
+     * Connections
+     *
+     * The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.
+     */
+    connections?: Array<BundleMcp | BundleOpenApi>;
+    /**
      * Description
      */
     description?: string;
@@ -1304,10 +1310,6 @@ export type BundleOutput = {
      * Display Name
      */
     display_name?: string | null;
-    /**
-     * Mcps
-     */
-    mcps?: Array<BundleMcp>;
     metadata?: BundleMetadata;
     /**
      * Name
@@ -1315,10 +1317,6 @@ export type BundleOutput = {
      * Stable package identifier (idempotency key).
      */
     name: string;
-    /**
-     * Openapi
-     */
-    openapi?: Array<BundleOpenApi>;
     /**
      * Policies
      */
@@ -1329,6 +1327,8 @@ export type BundleOutput = {
     projects?: Array<BundleProject>;
     /**
      * Schema Version
+     *
+     * The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder.
      */
     schema_version?: string;
     /**
@@ -1361,6 +1361,12 @@ export type BundleAgent = {
      */
     client?: string | null;
     /**
+     * Connections
+     *
+     * Keys of the bundle's connections the agent calls, of either kind.
+     */
+    connections?: Array<string>;
+    /**
      * Delegates
      *
      * BundleAgent keys this agent may hand work to; each becomes a delegate tool.
@@ -1379,12 +1385,6 @@ export type BundleAgent = {
      */
     key: string;
     /**
-     * Mcps
-     *
-     * BundleMcp keys to attach as tools.
-     */
-    mcps?: Array<string>;
-    /**
      * Model
      */
     model?: string | null;
@@ -1392,12 +1392,6 @@ export type BundleAgent = {
      * Name
      */
     name: string;
-    /**
-     * Openapi
-     *
-     * BundleOpenAPI keys of the connections the agent calls.
-     */
-    openapi?: Array<string>;
     /**
      * Reasoning Effort
      *
@@ -1622,6 +1616,12 @@ export type BundleMcp = {
      */
     key: string;
     /**
+     * Kind
+     *
+     * The connection's kind: mcp for an MCP server, openapi for an API connection.
+     */
+    kind: 'mcp';
+    /**
      * Name
      *
      * Instance display name created in the workspace.
@@ -1701,6 +1701,12 @@ export type BundleOpenApi = {
      * Key
      */
     key: string;
+    /**
+     * Kind
+     *
+     * The connection's kind: mcp for an MCP server, openapi for an API connection.
+     */
+    kind: 'openapi';
     /**
      * Name
      */
@@ -1914,7 +1920,7 @@ export type BundlePolicyInput = {
 /**
  * BundleProject
  *
- * A project grouping the bundle's agents, MCP servers and skills by key.
+ * A project grouping the bundle's agents, connections and skills by key.
  */
 export type BundleProject = {
     /**
@@ -1923,6 +1929,12 @@ export type BundleProject = {
      * BundleAgent keys.
      */
     agents?: Array<string>;
+    /**
+     * Connections
+     *
+     * Keys of the bundle's connections, of either kind.
+     */
+    connections?: Array<string>;
     /**
      * Description
      */
@@ -1935,12 +1947,6 @@ export type BundleProject = {
      * Key
      */
     key: string;
-    /**
-     * Mcp
-     *
-     * BundleMcp keys.
-     */
-    mcp?: Array<string>;
     /**
      * Name
      */
@@ -7520,6 +7526,12 @@ export type ProjectResponse = {
      * Mcp Instances
      */
     mcp_instances?: Array<ProjectMcpInstanceRef>;
+    /**
+     * Connections
+     *
+     * Every connection linked to the folder, whatever its kind.
+     */
+    connections?: Array<ProjectConnectionRef>;
     /**
      * Name
      */
@@ -13215,6 +13227,37 @@ export type ConnectionUpdate = {
     openapi?: {
         [key: string]: unknown;
     } | null;
+};
+/**
+ * ProjectConnectionRef
+ *
+ * A connection linked to the folder, of either kind (ADR-0071).
+ */
+export type ProjectConnectionRef = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Kind
+     */
+    kind: 'mcp' | 'openapi';
+    /**
+     * Shared
+     *
+     * Shared into this folder: whoever holds an app role here may open it. Set on GET of one project.
+     */
+    shared?: boolean;
+    /**
+     * Access
+     *
+     * What the caller may do with it: none, read-only tools, or every tool. Set on GET of one project.
+     */
+    access?: 'none' | 'read_only' | 'full';
 };
 /**
  * AgentCreateRequest
@@ -23510,3 +23553,111 @@ export type UpdateConnectionV1ConnectionsConnectionIdPatchResponses = {
     200: ConnectionResponse;
 };
 export type UpdateConnectionV1ConnectionsConnectionIdPatchResponse = UpdateConnectionV1ConnectionsConnectionIdPatchResponses[keyof UpdateConnectionV1ConnectionsConnectionIdPatchResponses];
+export type AddConnectionToProjectV1ProjectsProjectIdConnectionsPostData = {
+    body: AssociationBody;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/connections';
+};
+export type AddConnectionToProjectV1ProjectsProjectIdConnectionsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type AddConnectionToProjectV1ProjectsProjectIdConnectionsPostError = AddConnectionToProjectV1ProjectsProjectIdConnectionsPostErrors[keyof AddConnectionToProjectV1ProjectsProjectIdConnectionsPostErrors];
+export type AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponse = AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponses[keyof AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponses];
+export type RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/projects/{project_id}/connections/{connection_id}';
+};
+export type RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteError = RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteErrors[keyof RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteErrors];
+export type RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponse = RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponses[keyof RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponses];
+export type AddConnectionToClientV1ClientsClientIdConnectionsPostData = {
+    body: McpInstanceAssociationBody;
+    path: {
+        /**
+         * Client Id
+         */
+        client_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/clients/{client_id}/connections';
+};
+export type AddConnectionToClientV1ClientsClientIdConnectionsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type AddConnectionToClientV1ClientsClientIdConnectionsPostError = AddConnectionToClientV1ClientsClientIdConnectionsPostErrors[keyof AddConnectionToClientV1ClientsClientIdConnectionsPostErrors];
+export type AddConnectionToClientV1ClientsClientIdConnectionsPostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type AddConnectionToClientV1ClientsClientIdConnectionsPostResponse = AddConnectionToClientV1ClientsClientIdConnectionsPostResponses[keyof AddConnectionToClientV1ClientsClientIdConnectionsPostResponses];
+export type RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Client Id
+         */
+        client_id: string;
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id}';
+};
+export type RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteError = RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteErrors[keyof RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteErrors];
+export type RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponse = RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponses[keyof RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponses];

@@ -150,17 +150,16 @@ export function formatAgentMatrix(
 		return [
 			known ? agent.key : `+${agent.key}`,
 			cell(a => a.skills),
-			cell(a => a.mcps),
-			cell(a => a.openapi),
+			cell(a => a.connections),
 			cell(a => a.delegates),
 			(approvals[agent.key] ?? []).map(formatApproval).join('; ') || 'none',
 		];
 	});
 	const table = [
-		['agent', 'skills', 'mcp', 'openapi', 'delegates', 'approvals'],
+		['agent', 'skills', 'connections', 'delegates', 'approvals'],
 		...rows,
 	];
-	const widths = [0, 1, 2, 3, 4].map(column =>
+	const widths = [0, 1, 2, 3].map(column =>
 		Math.max(...table.map(row => row[column]!.length)),
 	);
 	return [

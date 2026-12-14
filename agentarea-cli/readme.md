@@ -77,10 +77,11 @@ my-team/
 ```yaml
 # agentarea.yaml
 name: my-team
-schema_version: 1
+schema_version: 2
 setup:
   model: {label: Model instance, required: true}
 agents: {include: ./agents/*.md}
+connections: {include: ./connections/*.yaml} # MCP servers and API connections
 targets: # optional: one entry per workspace you deploy to
   dev: {workspace: my-team-dev}
   prod: {workspace: my-team, setup: {model: claude-sonnet-5-5}}
@@ -95,8 +96,36 @@ $ agentarea deploy my-team --target prod --yes
 ```
 
 The plan names the bundle it creates or updates (with who deployed it last and
-from which git commit) and lists, per agent, its skills, MCP servers and
+from which git commit) and lists, per agent, its skills, connections and
 delegates. Files under `.agentarea/` are never sent.
+
+Each file under `connections/` is one MCP server (`kind: mcp`) or one API
+connection (`kind: openapi`); an agent lists the ones it calls under
+`connections:` in its front matter, and a policy names a connection's tool
+`tool:conn:<connection>:<tool>`.
+
+### Convert a bundle v1 folder
+
+Bundle v1 (`schema_version: 1`) listed MCP servers under `mcp:` and API
+connections under `openapi:`. The platform reads only v2. `agentarea deploy`
+converts a v1 folder in memory before it sends it and says so;
+`agentarea convert [dir]` rewrites the folder on disk:
+
+- `mcp:` and `openapi:` become one `connections:` section, and each MCP server
+  or API connection file, or inline entry, gets its `kind`;
+- an agent's `mcp:` and `openapi:` become its `connections:`, a project's
+  `mcp:` its `connections:`;
+- a policy target `tool:mcp:…` or `tool:openapi:…` becomes `tool:conn:…`;
+- `schema_version` becomes `2`.
+
+A v2 folder is left as it is. The CLI refuses to convert a folder where an MCP
+server and an API connection share a key, as v2 keys are one set.
+
+`agentarea convert <file>` converts a bundle file: the one-document form an
+import link or the catalog serves, v1 with `schema_version: 0.1.0`. Its `mcps`
+and `openapi` lists become one `connections` list, MCP servers first, each with
+its `kind`; an agent's `mcps` and `openapi` and a project's `mcp` become their
+`connections`; policy targets and `schema_version` change as in a folder.
 
 After a deploy the CLI records the install in `.agentarea/deployments.json`,
 one entry per API URL and workspace, without secrets. The next deploy updates
@@ -122,7 +151,7 @@ several bundles, one per team, each into the workspace its `teams:` entry gives
 it. `agentarea init --org <dir>`
 scaffolds one, `--only-team <name>` deploys a single team, and `--plan-json`
 prints `{"<team>": <plan>}`. Teams include org-level shared files by their path
-from the org root (for example `./shared/mcp/telegram.yaml`); the CLI uploads
+from the org root (for example `./shared/connections/telegram.yaml`); the CLI uploads
 only the shared files each team includes.
 
 ### List Agents

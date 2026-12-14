@@ -908,13 +908,10 @@ func (in *bundleInstaller) installAgents(ctx context.Context) error {
 	order, _ := agentOrder(in.pkg.Agents)
 	for _, a := range order {
 		var tools []catalogapi.BundleTool
-		for _, ref := range a.MCPs {
+		for _, ref := range a.Connections {
 			if id, ok := in.mcpIDs[ref]; ok {
 				tools = append(tools, catalogapi.BundleTool{Type: "mcp", Name: id})
-			}
-		}
-		for _, ref := range a.OpenAPI {
-			if id, ok := in.openapiIDs[ref]; ok {
+			} else if id, ok := in.openapiIDs[ref]; ok {
 				tools = append(tools, openAPITool(id))
 			}
 		}
@@ -937,7 +934,7 @@ func (in *bundleInstaller) installAgents(ctx context.Context) error {
 			in.agentIDs[a.Key] = *id
 			e := InstalledEntity{Kind: KindAgent, Key: a.Key, Name: a.Name, Action: ActionUnchanged, ID: id,
 				ModelID: in.prior.owned(KindAgent, a.Key).ModelID}
-			update, err := in.needsUpdate(KindAgent, a, agentDeps(a))
+			update, err := in.needsUpdate(KindAgent, a, agentDeps(in.pkg, a))
 			if err != nil {
 				return err
 			}
@@ -1022,10 +1019,10 @@ func (in *bundleInstaller) updateAgent(ctx context.Context, id string, a BundleA
 		for _, t := range before.Toolsets {
 			u.ManagedTools = append(u.ManagedTools, catalogapi.BundleTool{Type: "code", Name: t.Name})
 		}
-		for _, mid := range in.linkedBefore(KindMCP, before.MCPs) {
+		for _, mid := range in.linkedBefore(KindMCP, in.prior.bundle.connectionRefs(before.Connections, KindMCP)) {
 			u.ManagedTools = append(u.ManagedTools, catalogapi.BundleTool{Type: "mcp", Name: mid})
 		}
-		for _, oid := range in.linkedBefore(KindOpenAPI, before.OpenAPI) {
+		for _, oid := range in.linkedBefore(KindOpenAPI, in.prior.bundle.connectionRefs(before.Connections, KindOpenAPI)) {
 			u.ManagedTools = append(u.ManagedTools, openAPITool(oid))
 		}
 		for _, d := range before.Delegates {

@@ -4,6 +4,7 @@ import {
   analyzeRequestFor,
   buildInstallRequest,
   bundleEditReducer,
+  bundleMcps,
   bundlePolicyAsPolicy,
   existingInstall,
   initialEdit,
@@ -67,18 +68,30 @@ function preview(over: Partial<ImportPreview["bundle"]> = {}): ImportPreview {
           key: "researcher",
           name: "Researcher",
           model: "${setup.model}",
-          mcps: ["github", "notion"],
+          connections: ["github", "notion", "crm"],
         },
-        { key: "writer", name: "Writer", model: "gpt-4o", mcps: ["notion"] },
-      ],
-      mcps: [
         {
+          key: "writer",
+          name: "Writer",
+          model: "gpt-4o",
+          connections: ["notion"],
+        },
+      ],
+      connections: [
+        {
+          kind: "mcp",
           key: "github",
           name: "GitHub",
           json_spec: {},
           bindings: { Authorization: "${setup.gh_token}" },
         },
-        { key: "notion", name: "Notion", json_spec: {} },
+        { kind: "mcp", key: "notion", name: "Notion", json_spec: {} },
+        {
+          kind: "openapi",
+          key: "crm",
+          name: "CRM",
+          base_url: "https://crm.example.test",
+        },
       ],
       automations: [
         { key: "daily", agent: "writer", cron: "0 9 * * *", prompt: "digest" },
@@ -143,8 +156,8 @@ describe("install request", () => {
     });
     const { bundle } = buildInstallRequest(preview(), edit, true);
     expect(bundle.agents?.map((a) => a.key)).toEqual(["researcher"]);
-    expect(bundle.agents?.[0].mcps).toEqual(["github"]);
-    expect(bundle.mcps?.map((m) => m.key)).toEqual(["github"]);
+    expect(bundle.agents?.[0].connections).toEqual(["github", "crm"]);
+    expect(bundle.connections?.map((c) => c.key)).toEqual(["github", "crm"]);
     expect(bundle.automations).toEqual([]);
   });
 
@@ -253,7 +266,7 @@ describe("setup field placement", () => {
     const p = preview();
     const { byOwner, unbound } = setupFieldPlacement(
       p.setup ?? [],
-      p.bundle.mcps ?? [],
+      bundleMcps(p.bundle.connections),
       p.bundle.channels ?? [],
       p.bundle.agents ?? []
     );

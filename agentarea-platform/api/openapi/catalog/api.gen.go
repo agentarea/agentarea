@@ -50,6 +50,36 @@ func (e BundleChannelType) Valid() bool {
 	}
 }
 
+// Defines values for BundleMcpKind.
+const (
+	BundleMcpKindMcp BundleMcpKind = "mcp"
+)
+
+// Valid indicates whether the value is a known member of the BundleMcpKind enum.
+func (e BundleMcpKind) Valid() bool {
+	switch e {
+	case BundleMcpKindMcp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BundleOpenAPIKind.
+const (
+	BundleOpenAPIKindOpenapi BundleOpenAPIKind = "openapi"
+)
+
+// Valid indicates whether the value is a known member of the BundleOpenAPIKind enum.
+func (e BundleOpenAPIKind) Valid() bool {
+	switch e {
+	case BundleOpenAPIKindOpenapi:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BundlePolicyEffect.
 const (
 	BundlePolicyEffectAllow    BundlePolicyEffect = "allow"
@@ -817,23 +847,31 @@ type BundleInput struct {
 	Agents      *[]BundleAgent      `json:"agents,omitempty"`
 	Automations *[]BundleAutomation `json:"automations,omitempty"`
 	Channels    *[]BundleChannel    `json:"channels,omitempty"`
-	Description *string             `json:"description,omitempty"`
-	DisplayName *string             `json:"display_name"`
-	Mcps        *[]BundleMcp        `json:"mcps,omitempty"`
+
+	// Connections The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.
+	Connections *[]BundleInput_Connections_Item `json:"connections,omitempty"`
+	Description *string                         `json:"description,omitempty"`
+	DisplayName *string                         `json:"display_name"`
 
 	// Metadata Marketplace presentation metadata (parity with plugin/app listings).
 	Metadata *BundleMetadata `json:"metadata,omitempty"`
 
 	// Name Stable package identifier (idempotency key).
-	Name          string               `json:"name"`
-	Openapi       *[]BundleOpenAPI     `json:"openapi,omitempty"`
-	Policies      *[]BundlePolicyInput `json:"policies,omitempty"`
-	Projects      *[]BundleProject     `json:"projects,omitempty"`
-	SchemaVersion *string              `json:"schema_version,omitempty"`
-	Setup         *[]SetupField        `json:"setup,omitempty"`
-	Skills        *[]BundleSkill       `json:"skills,omitempty"`
-	Streams       *[]BundleStream      `json:"streams,omitempty"`
-	Tasks         *[]BundleTask        `json:"tasks,omitempty"`
+	Name     string               `json:"name"`
+	Policies *[]BundlePolicyInput `json:"policies,omitempty"`
+	Projects *[]BundleProject     `json:"projects,omitempty"`
+
+	// SchemaVersion The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder.
+	SchemaVersion *string         `json:"schema_version,omitempty"`
+	Setup         *[]SetupField   `json:"setup,omitempty"`
+	Skills        *[]BundleSkill  `json:"skills,omitempty"`
+	Streams       *[]BundleStream `json:"streams,omitempty"`
+	Tasks         *[]BundleTask   `json:"tasks,omitempty"`
+}
+
+// BundleInput_Connections_Item defines model for Bundle-Input.connections.Item.
+type BundleInput_Connections_Item struct {
+	union json.RawMessage
 }
 
 // BundleOutput The canonical, fully-inlined package object.
@@ -841,23 +879,31 @@ type BundleOutput struct {
 	Agents      *[]BundleAgent      `json:"agents,omitempty"`
 	Automations *[]BundleAutomation `json:"automations,omitempty"`
 	Channels    *[]BundleChannel    `json:"channels,omitempty"`
-	Description *string             `json:"description,omitempty"`
-	DisplayName *string             `json:"display_name"`
-	Mcps        *[]BundleMcp        `json:"mcps,omitempty"`
+
+	// Connections The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.
+	Connections *[]BundleOutput_Connections_Item `json:"connections,omitempty"`
+	Description *string                          `json:"description,omitempty"`
+	DisplayName *string                          `json:"display_name"`
 
 	// Metadata Marketplace presentation metadata (parity with plugin/app listings).
 	Metadata *BundleMetadata `json:"metadata,omitempty"`
 
 	// Name Stable package identifier (idempotency key).
-	Name          string           `json:"name"`
-	Openapi       *[]BundleOpenAPI `json:"openapi,omitempty"`
-	Policies      *[]BundlePolicy  `json:"policies,omitempty"`
-	Projects      *[]BundleProject `json:"projects,omitempty"`
-	SchemaVersion *string          `json:"schema_version,omitempty"`
-	Setup         *[]SetupField    `json:"setup,omitempty"`
-	Skills        *[]BundleSkill   `json:"skills,omitempty"`
-	Streams       *[]BundleStream  `json:"streams,omitempty"`
-	Tasks         *[]BundleTask    `json:"tasks,omitempty"`
+	Name     string           `json:"name"`
+	Policies *[]BundlePolicy  `json:"policies,omitempty"`
+	Projects *[]BundleProject `json:"projects,omitempty"`
+
+	// SchemaVersion The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder.
+	SchemaVersion *string         `json:"schema_version,omitempty"`
+	Setup         *[]SetupField   `json:"setup,omitempty"`
+	Skills        *[]BundleSkill  `json:"skills,omitempty"`
+	Streams       *[]BundleStream `json:"streams,omitempty"`
+	Tasks         *[]BundleTask   `json:"tasks,omitempty"`
+}
+
+// BundleOutput_Connections_Item defines model for Bundle-Output.connections.Item.
+type BundleOutput_Connections_Item struct {
+	union json.RawMessage
 }
 
 // BundleAgent An agent to create for the package.
@@ -865,19 +911,16 @@ type BundleAgent struct {
 	// Client The id of a Codex or Claude Code client of the workspace whose runner runs the agent's tasks, or a ${setup.x} reference to one. Unset runs them on the platform.
 	Client *string `json:"client"`
 
+	// Connections Keys of the bundle's connections the agent calls, of either kind.
+	Connections *[]string `json:"connections,omitempty"`
+
 	// Delegates BundleAgent keys this agent may hand work to; each becomes a delegate tool.
 	Delegates   *[]string `json:"delegates,omitempty"`
 	Description *string   `json:"description,omitempty"`
 	Instruction *string   `json:"instruction,omitempty"`
 	Key         string    `json:"key"`
-
-	// Mcps BundleMcp keys to attach as tools.
-	Mcps  *[]string `json:"mcps,omitempty"`
-	Model *string   `json:"model"`
-	Name  string    `json:"name"`
-
-	// Openapi BundleOpenAPI keys of the connections the agent calls.
-	Openapi *[]string `json:"openapi,omitempty"`
+	Model       *string   `json:"model"`
+	Name        string    `json:"name"`
 
 	// ReasoningEffort A reasoning level the model takes, e.g. low or high. Not with reasoning_max_tokens.
 	ReasoningEffort *string `json:"reasoning_effort"`
@@ -995,12 +1038,18 @@ type BundleMcp struct {
 	// Key In-package reference key (agents point at this).
 	Key string `json:"key"`
 
+	// Kind The connection's kind: mcp for an MCP server, openapi for an API connection.
+	Kind BundleMcpKind `json:"kind"`
+
 	// Name Instance display name created in the workspace.
 	Name string `json:"name"`
 
 	// RenamedFrom The key an earlier install of this bundle knew the object by; the redeploy updates that object in place under the new key.
 	RenamedFrom *string `json:"renamed_from"`
 }
+
+// BundleMcpKind The connection's kind: mcp for an MCP server, openapi for an API connection.
+type BundleMcpKind string
 
 // BundleMetadata Marketplace presentation metadata (parity with plugin/app listings).
 type BundleMetadata struct {
@@ -1026,7 +1075,10 @@ type BundleOpenAPI struct {
 	// Headers A secret header's value is ${secret.<name>} or ${setup.<key>}.
 	Headers *map[string]string `json:"headers,omitempty"`
 	Key     string             `json:"key"`
-	Name    string             `json:"name"`
+
+	// Kind The connection's kind: mcp for an MCP server, openapi for an API connection.
+	Kind BundleOpenAPIKind `json:"kind"`
+	Name string            `json:"name"`
 
 	// Query Query parameters; one reading a secret is stored as a secret.
 	Query *map[string]string `json:"query,omitempty"`
@@ -1041,6 +1093,9 @@ type BundleOpenAPI struct {
 	// Variables Values of the base URL's {variables}.
 	Variables *map[string]string `json:"variables,omitempty"`
 }
+
+// BundleOpenAPIKind The connection's kind: mcp for an MCP server, openapi for an API connection.
+type BundleOpenAPIKind string
 
 // BundleOrigin Where a deployed folder came from, as the CLI reports it. Shown in the plan and the install record, never checked.
 type BundleOrigin struct {
@@ -1134,17 +1189,17 @@ type BundlePolicyInput_Subject struct {
 	union json.RawMessage
 }
 
-// BundleProject A project grouping the bundle's agents, MCP servers and skills by key.
+// BundleProject A project grouping the bundle's agents, connections and skills by key.
 type BundleProject struct {
 	// Agents BundleAgent keys.
-	Agents       *[]string `json:"agents,omitempty"`
+	Agents *[]string `json:"agents,omitempty"`
+
+	// Connections Keys of the bundle's connections, of either kind.
+	Connections  *[]string `json:"connections,omitempty"`
 	Description  *string   `json:"description,omitempty"`
 	Instructions *string   `json:"instructions"`
 	Key          string    `json:"key"`
-
-	// Mcp BundleMcp keys.
-	Mcp  *[]string `json:"mcp,omitempty"`
-	Name string    `json:"name"`
+	Name         string    `json:"name"`
 
 	// RenamedFrom The key an earlier install of this bundle knew the object by; the redeploy updates that object in place under the new key.
 	RenamedFrom *string `json:"renamed_from"`
@@ -2251,6 +2306,208 @@ type CreateWorkspaceRegistryV1WorkspaceRegistriesPostJSONRequestBody = Workspace
 
 // UpdateWorkspaceRegistryV1WorkspaceRegistriesRegistryIdPatchJSONRequestBody defines body for UpdateWorkspaceRegistryV1WorkspaceRegistriesRegistryIdPatch for application/json ContentType.
 type UpdateWorkspaceRegistryV1WorkspaceRegistriesRegistryIdPatchJSONRequestBody = WorkspaceRegistryUpdate
+
+// AsBundleMcp returns the union data inside the BundleInput_Connections_Item as a BundleMcp
+func (t BundleInput_Connections_Item) AsBundleMcp() (BundleMcp, error) {
+	var body BundleMcp
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBundleMcp overwrites any union data inside the BundleInput_Connections_Item as the provided BundleMcp
+func (t *BundleInput_Connections_Item) FromBundleMcp(v BundleMcp) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"mcp"}`))
+	t.union = b
+	return err
+}
+
+// MergeBundleMcp performs a merge with any union data inside the BundleInput_Connections_Item, using the provided BundleMcp
+func (t *BundleInput_Connections_Item) MergeBundleMcp(v BundleMcp) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"mcp"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBundleOpenAPI returns the union data inside the BundleInput_Connections_Item as a BundleOpenAPI
+func (t BundleInput_Connections_Item) AsBundleOpenAPI() (BundleOpenAPI, error) {
+	var body BundleOpenAPI
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBundleOpenAPI overwrites any union data inside the BundleInput_Connections_Item as the provided BundleOpenAPI
+func (t *BundleInput_Connections_Item) FromBundleOpenAPI(v BundleOpenAPI) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"openapi"}`))
+	t.union = b
+	return err
+}
+
+// MergeBundleOpenAPI performs a merge with any union data inside the BundleInput_Connections_Item, using the provided BundleOpenAPI
+func (t *BundleInput_Connections_Item) MergeBundleOpenAPI(v BundleOpenAPI) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"openapi"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t BundleInput_Connections_Item) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t BundleInput_Connections_Item) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "mcp":
+		return t.AsBundleMcp()
+	case "openapi":
+		return t.AsBundleOpenAPI()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t BundleInput_Connections_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *BundleInput_Connections_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsBundleMcp returns the union data inside the BundleOutput_Connections_Item as a BundleMcp
+func (t BundleOutput_Connections_Item) AsBundleMcp() (BundleMcp, error) {
+	var body BundleMcp
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBundleMcp overwrites any union data inside the BundleOutput_Connections_Item as the provided BundleMcp
+func (t *BundleOutput_Connections_Item) FromBundleMcp(v BundleMcp) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"mcp"}`))
+	t.union = b
+	return err
+}
+
+// MergeBundleMcp performs a merge with any union data inside the BundleOutput_Connections_Item, using the provided BundleMcp
+func (t *BundleOutput_Connections_Item) MergeBundleMcp(v BundleMcp) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"mcp"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBundleOpenAPI returns the union data inside the BundleOutput_Connections_Item as a BundleOpenAPI
+func (t BundleOutput_Connections_Item) AsBundleOpenAPI() (BundleOpenAPI, error) {
+	var body BundleOpenAPI
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBundleOpenAPI overwrites any union data inside the BundleOutput_Connections_Item as the provided BundleOpenAPI
+func (t *BundleOutput_Connections_Item) FromBundleOpenAPI(v BundleOpenAPI) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"openapi"}`))
+	t.union = b
+	return err
+}
+
+// MergeBundleOpenAPI performs a merge with any union data inside the BundleOutput_Connections_Item, using the provided BundleOpenAPI
+func (t *BundleOutput_Connections_Item) MergeBundleOpenAPI(v BundleOpenAPI) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"openapi"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t BundleOutput_Connections_Item) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t BundleOutput_Connections_Item) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "mcp":
+		return t.AsBundleMcp()
+	case "openapi":
+		return t.AsBundleOpenAPI()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t BundleOutput_Connections_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *BundleOutput_Connections_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // AsBundleAgentToolsets0 returns the union data inside the BundleAgent_Toolsets_Item as a BundleAgentToolsets0
 func (t BundleAgent_Toolsets_Item) AsBundleAgentToolsets0() (BundleAgentToolsets0, error) {

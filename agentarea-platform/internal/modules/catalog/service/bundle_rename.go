@@ -146,6 +146,17 @@ func (p *priorInstall) renamed(renames map[entityRef]string) *priorInstall {
 		}
 		return out
 	}
+	// connKeys renames each connection key by its connection's kind.
+	connKeys := func(l []string) []string {
+		out := make([]string, len(l))
+		for i, k := range l {
+			out[i] = k
+			if kind, ok := p.bundle.connectionKind(k); ok {
+				out[i] = key(kind, k)
+			}
+		}
+		return out
+	}
 	out := &priorInstall{bundle: p.bundle, result: p.result}
 	out.result.Entities = make([]InstalledEntity, len(p.result.Entities))
 	for i, e := range p.result.Entities {
@@ -164,8 +175,7 @@ func (p *priorInstall) renamed(renames map[entityRef]string) *priorInstall {
 	b.Agents = append([]BundleAgent{}, p.bundle.Agents...)
 	for i, a := range b.Agents {
 		b.Agents[i].Key = key(KindAgent, a.Key)
-		b.Agents[i].MCPs, b.Agents[i].Skills, b.Agents[i].Delegates = keys(KindMCP, a.MCPs), keys(KindSkill, a.Skills), keys(KindAgent, a.Delegates)
-		b.Agents[i].OpenAPI = keys(KindOpenAPI, a.OpenAPI)
+		b.Agents[i].Connections, b.Agents[i].Skills, b.Agents[i].Delegates = connKeys(a.Connections), keys(KindSkill, a.Skills), keys(KindAgent, a.Delegates)
 	}
 	b.Tasks = append([]BundleTask{}, p.bundle.Tasks...)
 	for i, t := range b.Tasks {
@@ -174,7 +184,7 @@ func (p *priorInstall) renamed(renames map[entityRef]string) *priorInstall {
 	b.Projects = append([]BundleProject{}, p.bundle.Projects...)
 	for i, pr := range b.Projects {
 		b.Projects[i].Key = key(KindProject, pr.Key)
-		b.Projects[i].Agents, b.Projects[i].MCPs, b.Projects[i].Skills = keys(KindAgent, pr.Agents), keys(KindMCP, pr.MCPs), keys(KindSkill, pr.Skills)
+		b.Projects[i].Agents, b.Projects[i].Connections, b.Projects[i].Skills = keys(KindAgent, pr.Agents), connKeys(pr.Connections), keys(KindSkill, pr.Skills)
 	}
 	b.OpenAPI = append([]BundleOpenAPI{}, p.bundle.OpenAPI...)
 	for i := range b.OpenAPI {

@@ -456,19 +456,7 @@ func policyAsRule(p BundlePolicy, subjectID string) catalogapi.BundleRule {
 		subjectType = "workspace"
 	}
 	return catalogapi.BundleRule{Enabled: p.Enabled, Priority: p.Priority, SubjectType: subjectType, SubjectID: subjectID,
-		Target: connTarget(p.Target), Effect: p.Effect, Params: nonNilObject(p.Params), Condition: p.Condition}
-}
-
-// connTarget names a v1 folder's connection tool rule (tool:mcp:… or
-// tool:openapi:…) by the one connection target, tool:conn:… (ADR-0071). It goes
-// with bundle v1, when the CLI converts a folder before it sends it.
-func connTarget(target string) string {
-	for _, old := range []string{"tool:mcp:", "tool:openapi:"} {
-		if rest, ok := strings.CutPrefix(target, old); ok {
-			return "tool:conn:" + rest
-		}
-	}
-	return target
+		Target: p.Target, Effect: p.Effect, Params: nonNilObject(p.Params), Condition: p.Condition}
 }
 
 // plainJSON is v with every object as map[string]any.
@@ -682,12 +670,9 @@ func (a *bundleAnalyzer) analyze(ctx context.Context, b *Bundle) (ImportPreview,
 	a.prior = a.prior.renamed(renames)
 	a.values = effectiveSetup(b, a.supplied, a.prior)
 
-	setupKeys, mcpKeys, skillKeys, agentKeys := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	setupKeys, skillKeys, agentKeys := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, f := range b.Setup {
 		setupKeys[f.Key] = true
-	}
-	for _, m := range b.MCPs {
-		mcpKeys[m.Key] = true
 	}
 	for _, s := range b.Skills {
 		skillKeys[s.Key] = true
@@ -706,13 +691,13 @@ func (a *bundleAnalyzer) analyze(ctx context.Context, b *Bundle) (ImportPreview,
 		func() error { return a.checkContextSecrets(ctx, b, &issues) },
 		func() error { return a.analyzeSkills(ctx, b, &entities, &issues) },
 		func() error {
-			a.analyzeAgents(b, mcpKeys, skillKeys, setupKeys, agentKeys, unsupported, &issues)
+			a.analyzeAgents(b, skillKeys, setupKeys, agentKeys, unsupported, &issues)
 			return nil
 		},
 		func() error { return a.populateAgentEntities(ctx, b, &entities) },
 		func() error { return a.analyzeTasks(ctx, b, agentKeys, &entities, &issues) },
 		func() error {
-			return a.analyzeProjects(ctx, b, map[EntityKind]map[string]bool{KindAgent: agentKeys, KindMCP: mcpKeys, KindSkill: skillKeys}, &entities, &issues)
+			return a.analyzeProjects(ctx, b, map[EntityKind]map[string]bool{KindAgent: agentKeys, KindSkill: skillKeys}, &entities, &issues)
 		},
 		func() error { return a.analyzeStreams(ctx, b, setupKeys, &entities, &issues) },
 		func() error { return a.analyzeChannels(ctx, b, agentKeys, setupKeys, &entities, &issues) },
@@ -1132,9 +1117,9 @@ func (a *bundleAnalyzer) checkDuplicateKeys(b *Bundle, issues *[]PreviewIssue) {
 	for _, group := range []struct {
 		label string
 		keys  []string
-	}{{"setup", setupKeys}, {"mcp", keysOf(KindMCP)}, {"skill", keysOf(KindSkill)}, {"agent", keysOf(KindAgent)},
+	}{{"setup", setupKeys}, {"connection", append(keysOf(KindMCP), keysOf(KindOpenAPI)...)}, {"skill", keysOf(KindSkill)}, {"agent", keysOf(KindAgent)},
 		{"channel", keysOf(KindChannel)}, {"automation", keysOf(KindAutomation)}, {"policy", keysOf(KindPolicy)}, {"stream", keysOf(KindStream)},
-		{"openapi", keysOf(KindOpenAPI)}, {"task", keysOf(KindTask)}, {"project", keysOf(KindProject)}} {
+		{"task", keysOf(KindTask)}, {"project", keysOf(KindProject)}} {
 		seen := map[string]bool{}
 		for _, k := range group.keys {
 			if seen[k] {
@@ -1321,7 +1306,7 @@ func (a *bundleAnalyzer) analyzeSkills(ctx context.Context, b *Bundle, entities 
 	return nil
 }
 
-func (a *bundleAnalyzer) analyzeAgents(b *Bundle, mcpKeys, skillKeys, setupKeys, agentKeys, unsupported map[string]bool, issues *[]PreviewIssue) {
+func (a *bundleAnalyzer) analyzeAgents(b *Bundle, skillKeys, setupKeys, agentKeys, unsupported map[string]bool, issues *[]PreviewIssue) {
 	if _, cycle := agentOrder(b.Agents); cycle != nil {
 		*issues = append(*issues, blockIssue(cycle[0], cycleText(cycle)))
 	}
@@ -1329,22 +1314,18 @@ func (a *bundleAnalyzer) analyzeAgents(b *Bundle, mcpKeys, skillKeys, setupKeys,
 		if problem := delegateProblem(ag, agentKeys); problem != "" {
 			*issues = append(*issues, blockIssue(ag.Key, problem))
 		}
-		for _, ref := range ag.MCPs {
+		for _, ref := range ag.Connections {
+			kind, known := b.connectionKind(ref)
 			switch {
-			case !mcpKeys[ref]:
-				*issues = append(*issues, blockIssue(ag.Key, fmt.Sprintf("agent '%s' references unknown mcp '%s'", ag.Key, ref)))
-			case unsupported[ref]:
+			case !known:
+				*issues = append(*issues, blockIssue(ag.Key, fmt.Sprintf("agent '%s' references unknown connection '%s'", ag.Key, ref)))
+			case kind == KindMCP && unsupported[ref]:
 				*issues = append(*issues, warnIssue(ag.Key, fmt.Sprintf("agent '%s' depends on unsupported mcp '%s'; it will be created without that tool", ag.Key, ref)))
 			}
 		}
 		for _, ref := range ag.Skills {
 			if !skillKeys[ref] {
 				*issues = append(*issues, blockIssue(ag.Key, fmt.Sprintf("agent '%s' references unknown skill '%s'", ag.Key, ref)))
-			}
-		}
-		for _, ref := range ag.OpenAPI {
-			if !openAPIKeys(b)[ref] {
-				*issues = append(*issues, blockIssue(ag.Key, fmt.Sprintf("agent '%s' references unknown openapi connection '%s'", ag.Key, ref)))
 			}
 		}
 		if ag.Model == nil || *ag.Model == "" {
@@ -1363,19 +1344,13 @@ func (a *bundleAnalyzer) analyzeAgents(b *Bundle, mcpKeys, skillKeys, setupKeys,
 	}
 }
 
-func agentDeps(ag BundleAgent) []entityRef {
-	var deps []entityRef
-	for _, ref := range ag.MCPs {
-		deps = append(deps, entityRef{KindMCP, ref})
-	}
+func agentDeps(b *Bundle, ag BundleAgent) []entityRef {
+	deps := b.connectionDeps(ag.Connections)
 	for _, ref := range ag.Skills {
 		deps = append(deps, entityRef{KindSkill, ref})
 	}
 	for _, ref := range ag.Delegates {
 		deps = append(deps, entityRef{KindAgent, ref})
-	}
-	for _, ref := range ag.OpenAPI {
-		deps = append(deps, entityRef{KindOpenAPI, ref})
 	}
 	return deps
 }
@@ -1437,7 +1412,7 @@ func intOf(n *int64) *int {
 func (a *bundleAnalyzer) populateAgentEntities(ctx context.Context, b *Bundle, entities *[]PreviewEntity) error {
 	order, _ := agentOrder(b.Agents)
 	for _, ag := range order {
-		status, err := a.plan(ctx, KindAgent, ag, agentDeps(ag), nil)
+		status, err := a.plan(ctx, KindAgent, ag, agentDeps(b, ag), nil)
 		if err != nil {
 			return err
 		}

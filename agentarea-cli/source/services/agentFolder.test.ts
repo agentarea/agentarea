@@ -355,7 +355,7 @@ test('scaffoldFiles writes agentarea.yaml and one agent file it includes', t => 
 
 	t.deepEqual(Object.keys(files), ['agentarea.yaml', 'agents/helper.md']);
 	t.true(
-		files['agentarea.yaml']!.startsWith('name: helper\nschema_version: 1\n'),
+		files['agentarea.yaml']!.startsWith('name: helper\nschema_version: 2\n'),
 	);
 	t.true(files['agentarea.yaml']!.includes('agents: {include: ./agents/*.md}'));
 	t.true(files['agents/helper.md']!.startsWith('---\nname: helper\n'));

@@ -433,12 +433,12 @@ export function scaffoldFiles(name: string): Record<string, string> {
 	return {
 		'agentarea.yaml': [
 			`name: ${name}`,
-			'schema_version: 1',
+			'schema_version: 2',
 			'setup:',
 			'  model: {label: Model instance, required: true, help: Run `agentarea models instances-list` to find one.}',
 			'agents: {include: ./agents/*.md}',
-			'# Add mcp, skills, policies and schedules sections, each with its own',
-			'# include, when the folder has files for them.',
+			'# Add connections, skills, policies and schedules sections, each with',
+			'# its own include, when the folder has files for them.',
 			'',
 		].join('\n'),
 		[`agents/${name}.md`]: [
@@ -447,7 +447,7 @@ export function scaffoldFiles(name: string): Record<string, string> {
 			'description: ""',
 			'model: ${setup.model}',
 			'skills: []',
-			'mcp: []',
+			'connections: []',
 			'delegates: []',
 			'---',
 			`You are ${name}. Describe what this agent does and how it should work.`,

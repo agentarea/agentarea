@@ -2,6 +2,9 @@ package domain
 
 import (
 	"fmt"
+	"net/url"
+	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
@@ -43,6 +46,30 @@ type ExportMCP struct {
 	ContextSigning bool
 }
 
+// ExportParam is a header or query parameter of an API connection; a secret
+// one carries no value.
+type ExportParam struct {
+	Name   string
+	Secret bool
+	Value  *string
+}
+
+// ExportOpenAPI is an API connection: its spec at SpecURL, or Spec inline.
+type ExportOpenAPI struct {
+	ID, Name, Description, BaseURL string
+	// Builtin is a platform-managed connection: never exported.
+	Builtin bool
+	SpecURL *string
+	// Spec is the stored spec, inlined when there is no SpecURL or SpecURL
+	// cannot be shipped as it is.
+	Spec any
+	// Auth is an auth config (OAuth or API key), which a bundle cannot carry.
+	Auth           bool
+	Headers, Query []ExportParam
+	// Variables are the URL variables, every one a secret.
+	Variables []string
+}
+
 // ExportTrigger is a trigger of TriggerRepository.list_all().
 type ExportTrigger struct {
 	ID, Name, Kind, AgentID string
@@ -59,6 +86,7 @@ type ExportInput struct {
 	Skills                                    []ExportSkill
 	Agents                                    []ExportAgent
 	MCPs                                      []ExportMCP
+	OpenAPIs                                  []ExportOpenAPI
 	Triggers                                  []ExportTrigger
 }
 
@@ -82,11 +110,16 @@ func ExportBundle(in ExportInput, warn ExportWarn) (YAMLMap, error) {
 		return nil, err
 	}
 	setup := &exportSetup{}
-	mcps, mcpKeys, builtin, err := exportMCPs(in.MCPs, setup)
+	connections, mcpKeys, builtin, err := exportMCPs(in.MCPs, setup)
 	if err != nil {
 		return nil, err
 	}
-	agents, agentKeys, err := exportAgents(in.Agents, skillKeys, mcpKeys, builtin, setup)
+	apis, apiKeys, apiBuiltin, err := exportOpenAPIs(in.OpenAPIs, setup, warn)
+	if err != nil {
+		return nil, err
+	}
+	connections = append(connections, apis...)
+	agents, agentKeys, err := exportAgents(in.Agents, skillKeys, mcpKeys, builtin, apiKeys, apiBuiltin, setup)
 	if err != nil {
 		return nil, err
 	}
@@ -102,13 +135,13 @@ func ExportBundle(in ExportInput, warn ExportWarn) (YAMLMap, error) {
 		return v
 	}
 	return YAMLMap{
-		{"schema_version", "0.1.0"},
+		{"schema_version", "2"},
 		{"name", name},
 		{"display_name", in.WorkspaceName},
 		{"description", ""},
 		{"metadata", YAMLMap{{"capabilities", []any{}}}},
 		{"setup", orEmpty(setup.fields)},
-		{"mcps", orEmpty(mcps)},
+		{"connections", orEmpty(connections)},
 		{"skills", orEmpty(skills)},
 		{"agents", orEmpty(agents)},
 		{"channels", []any{}},
@@ -242,7 +275,7 @@ func exportMCPs(instances []ExportMCP, setup *exportSetup) ([]any, map[string]st
 				spec = append(spec, YAMLItem{f, plain})
 			}
 		}
-		item := YAMLMap{{"key", key}, {"name", inst.Name}, {"json_spec", spec}, {"bindings", bindings}}
+		item := YAMLMap{{"kind", "mcp"}, {"key", key}, {"name", inst.Name}, {"json_spec", spec}, {"bindings", bindings}}
 		if specType == "url" && inst.ContextSigning {
 			item = append(item, YAMLItem{"context_secret", ref(key+"_context_secret", "context signing secret")})
 		}
@@ -251,6 +284,141 @@ func exportMCPs(instances []ExportMCP, setup *exportSetup) ([]any, map[string]st
 		keys[inst.Name] = key
 	}
 	return out, keys, builtin, nil
+}
+
+// exportOpenAPIs are the API connections as kind openapi entries. A secret
+// header, query parameter or URL variable is never read: it becomes a secret
+// setup field the installer fills, as an MCP server's credentials do.
+// credentialName is a query parameter name that reads like a credential: its
+// value is never exported, whether or not the connection marked it secret.
+var credentialName = regexp.MustCompile(`(?i)key|token|secret|sig|auth|password`)
+
+// splitURL is raw without its userinfo, query string and fragment, with
+// whether it had userinfo and its query string. The host is not parsed: a
+// base URL may hold {variables} there.
+func splitURL(raw string) (clean string, userinfo bool, query string) {
+	rest := raw
+	if i := strings.IndexByte(rest, '#'); i >= 0 {
+		rest = rest[:i]
+	}
+	if i := strings.IndexByte(rest, '?'); i >= 0 {
+		rest, query = rest[:i], rest[i+1:]
+	}
+	scheme := ""
+	if i := strings.Index(rest, "://"); i >= 0 {
+		scheme, rest = rest[:i+3], rest[i+3:]
+	}
+	host, path := rest, ""
+	if i := strings.IndexByte(rest, '/'); i >= 0 {
+		host, path = rest[:i], rest[i:]
+	}
+	if i := strings.LastIndexByte(host, '@'); i >= 0 {
+		host, userinfo = host[i+1:], true
+	}
+	return scheme + host + path, userinfo, query
+}
+
+// exportOpenAPIs writes the API connections. No value that may be a
+// credential leaves the workspace: a secret header, a query parameter named
+// like a credential and every URL variable become secret setup fields; the
+// base URL's userinfo is dropped and its query string moves to query; a spec
+// URL with userinfo or a query string gives way to the stored spec.
+func exportOpenAPIs(conns []ExportOpenAPI, setup *exportSetup, warn ExportWarn) ([]any, map[string]string, map[string]bool, error) {
+	var out []any
+	keys := map[string]string{}
+	builtin := map[string]bool{}
+	for _, conn := range conns {
+		if conn.Builtin {
+			builtin[conn.ID] = true
+			continue
+		}
+		key := ExportBundleKey("openapi", conn.Name, conn.ID)
+		ref := func(field, what string) string {
+			k := ExportSetupKey(field)
+			setup.add(k, conn.Name+": "+what, "secret", "Provide "+what+" for "+conn.Name+".")
+			return "${setup." + k + "}"
+		}
+		param := func(m *YAMLMap, name, what string, secret bool, value *string) {
+			switch {
+			case secret || credentialName.MatchString(name):
+				m.set(name, ref(key+"_"+name, what+" "+name))
+			case value != nil:
+				m.set(name, *value)
+			}
+		}
+		baseURL, userinfo, rawQuery := splitURL(conn.BaseURL)
+		if userinfo {
+			warn("API connection '%s' is exported without the credentials in its base URL; add them as a header after import", conn.Name)
+		}
+		query := YAMLMap{}
+		if rawQuery != "" {
+			values, err := url.ParseQuery(rawQuery)
+			if err != nil {
+				return nil, nil, nil, exportInvalid("API connection '%s' could not be exported: the query string of its base URL is malformed", conn.Name)
+			}
+			names := make([]string, 0, len(values))
+			for name := range values {
+				names = append(names, name)
+			}
+			sort.Strings(names)
+			for _, name := range names {
+				v := values[name][0]
+				param(&query, name, "query parameter", false, &v)
+			}
+		}
+		for _, p := range conn.Query {
+			param(&query, p.Name, "query parameter", p.Secret, p.Value)
+		}
+		headers := YAMLMap{}
+		for _, p := range conn.Headers {
+			param(&headers, p.Name, "header", p.Secret, p.Value)
+		}
+		item := YAMLMap{{"kind", "openapi"}, {"key", key}, {"name", conn.Name}, {"description", conn.Description}, {"base_url", baseURL}}
+		switch {
+		case conn.SpecURL != nil:
+			specURL, userinfo, rawQuery := splitURL(*conn.SpecURL)
+			switch {
+			case !userinfo && rawQuery == "":
+				item = append(item, YAMLItem{"spec_url", specURL})
+			case conn.Spec != nil:
+				warn("API connection '%s' is exported with its stored spec: its spec URL carries a query string or credentials", conn.Name)
+				item = append(item, YAMLItem{"spec", conn.Spec})
+			case userinfo || credentialQuery(rawQuery):
+				return nil, nil, nil, exportInvalid("API connection '%s' could not be exported: its spec URL carries credentials and no stored spec can replace it", conn.Name)
+			default:
+				warn("API connection '%s' is exported with its spec URL without its query string", conn.Name)
+				item = append(item, YAMLItem{"spec_url", specURL})
+			}
+		case conn.Spec != nil:
+			item = append(item, YAMLItem{"spec", conn.Spec})
+		}
+		vars := YAMLMap{}
+		for _, v := range conn.Variables {
+			vars.set(v, ref(key+"_"+v, "URL variable "+v))
+		}
+		item = append(item, YAMLItem{"headers", headers}, YAMLItem{"query", query}, YAMLItem{"variables", vars})
+		if conn.Auth {
+			warn("API connection '%s' is exported without its authentication (OAuth or API key); set it up again after import", conn.Name)
+		}
+		out = append(out, item)
+		keys[conn.ID] = key
+	}
+	return out, keys, builtin, nil
+}
+
+// credentialQuery is a query string with a parameter named like a credential,
+// or one that does not parse.
+func credentialQuery(raw string) bool {
+	values, err := url.ParseQuery(raw)
+	if err != nil {
+		return true
+	}
+	for name := range values {
+		if credentialName.MatchString(name) {
+			return true
+		}
+	}
+	return false
 }
 
 func yamlGet(m YAMLMap, key string) (any, bool) {
@@ -274,7 +442,7 @@ func (m *YAMLMap) set(key string, v any) {
 }
 
 func exportAgents(agents []ExportAgent, skillKeys, mcpKeys map[string]string, builtinMCP map[string]bool,
-	setup *exportSetup) ([]any, map[string]string, error) {
+	apiKeys map[string]string, builtinAPI map[string]bool, setup *exportSetup) ([]any, map[string]string, error) {
 	keys := map[string]string{}
 	for _, a := range agents {
 		keys[a.ID] = ExportBundleKey("agent", a.Name, a.ID)
@@ -293,7 +461,7 @@ func exportAgents(agents []ExportAgent, skillKeys, mcpKeys map[string]string, bu
 			}
 			skills = append(skills, k)
 		}
-		toolsets, mcps := []any{}, []any{}
+		toolsets, connections := []any{}, []any{}
 		has := func(list []any, v string) bool {
 			for _, x := range list {
 				if x == v {
@@ -319,13 +487,24 @@ func exportAgents(agents []ExportAgent, skillKeys, mcpKeys map[string]string, bu
 					}
 					return nil, nil, exportInvalid("MCP '%s' attached to agent '%s' could not be exported: it is not an MCP connection of this workspace", t.Name, a.Name)
 				}
-				if !has(mcps, k) {
-					mcps = append(mcps, k)
+				if !has(connections, k) {
+					connections = append(connections, k)
+				}
+			case "openapi":
+				k, ok := apiKeys[t.Name]
+				if !ok {
+					if builtinAPI[t.Name] {
+						continue
+					}
+					return nil, nil, exportInvalid("API connection '%s' attached to agent '%s' could not be exported: it is not an API connection of this workspace", t.Name, a.Name)
+				}
+				if !has(connections, k) {
+					connections = append(connections, k)
 				}
 			}
 		}
 		out = append(out, YAMLMap{{"key", key}, {"name", a.Name}, {"description", ""}, {"instruction", a.Instruction},
-			{"model", "${setup." + setupKey + "}"}, {"mcps", mcps}, {"skills", skills}, {"toolsets", toolsets}})
+			{"model", "${setup." + setupKey + "}"}, {"connections", connections}, {"skills", skills}, {"toolsets", toolsets}})
 	}
 	return out, keys, nil
 }

@@ -17,7 +17,7 @@ import {
 const agent = (
 	key: string,
 	access: Partial<
-		Pick<BundleAgent, 'skills' | 'mcps' | 'openapi' | 'delegates'>
+		Pick<BundleAgent, 'skills' | 'connections' | 'delegates'>
 	> = {},
 ): BundleAgent => ({key, name: key, ...access});
 
@@ -37,7 +37,7 @@ test('folderFormat prefers agentarea.yaml and recognises the legacy agent.yaml',
 
 const manifest = [
 	'name: acme',
-	'schema_version: 1',
+	'schema_version: 2',
 	'targets:',
 	'  dev: {workspace: acme-dev, mode: development}',
 	'  prod:',
@@ -115,21 +115,23 @@ test('formatBundleHeader names the install it updates, who deployed it and from 
 	t.is(formatBundleHeader(preview()), 'Creates bundle acme-content');
 });
 
-test('formatAgentMatrix lists every agent with its skills, MCP servers and delegates', t => {
+test('formatAgentMatrix lists every agent with its skills, connections and delegates', t => {
 	t.deepEqual(
 		formatAgentMatrix([
 			agent('lead', {
-				mcps: ['telegram'],
-				openapi: ['crm'],
+				connections: ['telegram', 'crm'],
 				delegates: ['researcher', 'writer'],
 			}),
-			agent('writer', {skills: ['brand-voice', 'pricing'], mcps: ['sheets']}),
+			agent('writer', {
+				skills: ['brand-voice', 'pricing'],
+				connections: ['sheets'],
+			}),
 		]),
 		[
 			'Agents:',
-			'  agent   skills                mcp       openapi  delegates           approvals',
-			'  lead    none                  telegram  crm      researcher, writer  none',
-			'  writer  brand-voice, pricing  sheets    none     none                none',
+			'  agent   skills                connections    delegates           approvals',
+			'  lead    none                  telegram, crm  researcher, writer  none',
+			'  writer  brand-voice, pricing  sheets         none                none',
 		],
 	);
 	t.deepEqual(formatAgentMatrix([]), []);
@@ -139,16 +141,24 @@ test('formatAgentMatrix marks what changed against the previous bundle', t => {
 	t.deepEqual(
 		formatAgentMatrix(
 			[
-				agent('writer', {skills: ['brand-voice', 'pricing'], mcps: ['sheets']}),
-				agent('publisher', {mcps: ['telegram']}),
+				agent('writer', {
+					skills: ['brand-voice', 'pricing'],
+					connections: ['sheets'],
+				}),
+				agent('publisher', {connections: ['telegram']}),
 			],
-			[agent('writer', {skills: ['brand-voice'], mcps: ['sheets', 'crm']})],
+			[
+				agent('writer', {
+					skills: ['brand-voice'],
+					connections: ['sheets', 'crm'],
+				}),
+			],
 		),
 		[
 			'Agents:',
-			'  agent       skills                 mcp           openapi  delegates  approvals',
-			'  writer      brand-voice, +pricing  sheets, -crm  none     none       none',
-			'  +publisher  none                   telegram      none     none       none',
+			'  agent       skills                 connections   delegates  approvals',
+			'  writer      brand-voice, +pricing  sheets, -crm  none       none',
+			'  +publisher  none                   telegram      none       none',
 		],
 	);
 });
@@ -166,8 +176,8 @@ test('formatBundlePlan puts the header and the matrix before the entity plan', t
 	t.deepEqual(lines, [
 		'Creates bundle acme-content',
 		'Agents:',
-		'  agent  skills  mcp   openapi  delegates  approvals',
-		'  lead   none    none  none     none       none',
+		'  agent  skills  connections  delegates  approvals',
+		'  lead   none    none         none       none',
 		'Create:',
 		'  agent       lead',
 	]);
@@ -405,7 +415,7 @@ test('formatBundlePlan shows workspace policies and the new kinds of entities', 
 		preview({
 			bundle: {
 				name: 'acme-content',
-				agents: [agent('lead', {openapi: ['crm']})],
+				agents: [agent('lead', {connections: ['crm']})],
 				policies: [
 					{
 						key: 'allow-search',
@@ -451,8 +461,8 @@ test('formatBundlePlan shows workspace policies and the new kinds of entities', 
 	t.deepEqual(lines, [
 		'Creates bundle acme-content',
 		'Agents:',
-		'  agent  skills  mcp   openapi  delegates  approvals',
-		'  lead   none    none  crm      none       none',
+		'  agent  skills  connections  delegates  approvals',
+		'  lead   none    crm          none       none',
 		'Workspace policies (apply to every agent):',
 		'  allow-search  allow tool:web_search',
 		'Create:',
@@ -469,11 +479,11 @@ test('formatApproval names the approvers, or anyone who may act on the run', t =
 	t.is(
 		formatApproval({
 			policy: 'tg-approval',
-			target: 'tool:mcp:telegram:*',
+			target: 'tool:conn:telegram:*',
 			approvers: ['alice@acme.com', 'bob@acme.com'],
 			workspace: false,
 		}),
-		'approval tool:mcp:telegram:* by alice@acme.com, bob@acme.com',
+		'approval tool:conn:telegram:* by alice@acme.com, bob@acme.com',
 	);
 	t.is(
 		formatApproval({
@@ -499,7 +509,7 @@ test("formatBundlePlan puts each agent's approvals in its row", t => {
 					approvals: [
 						{
 							policy: 'tg',
-							target: 'tool:mcp:telegram:*',
+							target: 'tool:conn:telegram:*',
 							approvers: ['alice@acme.com'],
 							workspace: false,
 						},
@@ -518,8 +528,8 @@ test("formatBundlePlan puts each agent's approvals in its row", t => {
 
 	t.deepEqual(lines.slice(1, 5), [
 		'Agents:',
-		'  agent   skills  mcp   openapi  delegates  approvals',
-		'  lead    none    none  none     none       approval tool:mcp:telegram:* by alice@acme.com; approval tool:publish_post by anyone who may act on the run (workspace)',
-		'  writer  none    none  none     none       none',
+		'  agent   skills  connections  delegates  approvals',
+		'  lead    none    none         none       approval tool:conn:telegram:* by alice@acme.com; approval tool:publish_post by anyone who may act on the run (workspace)',
+		'  writer  none    none         none       none',
 	]);
 });

@@ -5,8 +5,10 @@ These are the catalog-format documents published to
   s3://agentarea-mcp-registry/registry/system/{agents,bundles}.json
 and reconciled into registry_items by `agentarea-api reconcile`.
 
-Every bundle is validated against the canonical `Bundle` pydantic model before
-it is written, so a malformed catalog fails here rather than at reconcile time.
+Every bundle must parse and analyze on the platform:
+TestEveryCatalogBundleParsesAndAnalyzes in
+agentarea-platform/internal/modules/catalog/service checks the bundles.json
+this script writes, so a malformed catalog fails there rather than at install.
 
 Run:
     uv run python scripts/registry/build_catalog.py
@@ -15,7 +17,6 @@ Run:
 
 from __future__ import annotations
 
-import asyncio
 import json
 import textwrap
 from pathlib import Path
@@ -23,9 +24,6 @@ from typing import Any
 
 OUT_DIR = Path(__file__).resolve().parents[2] / "data" / "catalog"
 
-# Models that agents reference. AgentCreate.model_id accepts a literal provider
-# id, so the catalog is portable; the workspace just needs that provider keyed.
-DEFAULT_MODEL = "gpt-4o"
 # Catalog agents' model hints, in order: current and cheap, all in llm-models.json.
 PREFERRED_MODELS = ["gpt-5.4-nano", "gpt-5-mini"]
 
@@ -220,6 +218,7 @@ def _url_mcp(key: str, name: str, endpoint_url: str) -> dict[str, Any]:
     so no auth config is baked into the bundle.
     """
     return {
+        "kind": "mcp",
         "key": key,
         "name": name,
         "json_spec": {"type": "url", "endpoint_url": endpoint_url},
@@ -234,6 +233,7 @@ def _stdio_mcp(key: str, name: str, command: str, args: list[str]) -> dict[str, 
     container start, long after the install reports success.
     """
     return {
+        "kind": "mcp",
         "key": key,
         "name": name,
         "json_spec": {"type": "command", "command": command, "args": args},
@@ -250,14 +250,14 @@ def _bundle(
     capabilities: list[str],
     setup: list[dict[str, Any]] | None = None,
     skills: list[dict[str, Any]] | None = None,
-    mcps: list[dict[str, Any]] | None = None,
+    connections: list[dict[str, Any]] | None = None,
     agents: list[dict[str, Any]] | None = None,
     channels: list[dict[str, Any]] | None = None,
     automations: list[dict[str, Any]] | None = None,
     policies: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     bundle: dict[str, Any] = {
-        "schema_version": "0.1.0",
+        "schema_version": "2",
         "name": name,
         "display_name": display_name,
         "description": description.strip(),
@@ -271,8 +271,8 @@ def _bundle(
         bundle["setup"] = setup
     if skills:
         bundle["skills"] = skills
-    if mcps:
-        bundle["mcps"] = mcps
+    if connections:
+        bundle["connections"] = connections
     if agents:
         bundle["agents"] = agents
     if channels:
@@ -284,13 +284,14 @@ def _bundle(
     return bundle
 
 
+# No default: the import wizard preselects the workspace's platform default
+# model, which a literal provider id here would override (and may not exist).
 _MODEL_SETUP = {
     "key": "model",
     "label": "Model",
     "type": "string",
     "required": False,
-    "default": DEFAULT_MODEL,
-    "help": "Provider model id used by the bundle's agents.",
+    "help": "The platform default model is preselected; pick another from your workspace if you like.",
 }
 
 
@@ -327,7 +328,7 @@ BUNDLES: list[dict[str, Any]] = [
             _skill("incident_triage", "Incident Triage", "# Incident Triage\nClassify an incident by severity (S1-S4), summarize impact, and propose the next concrete action. Be terse and decisive."),
             _skill("status_digest", "Status Digest", "# Status Digest\nProduce a short daily digest: what changed, what's at risk, and what needs a human. Lead with the one thing that matters most."),
         ],
-        mcps=[
+        connections=[
             _stdio_mcp("web", "Web Fetch", "uvx", ["mcp-server-fetch"]),
         ],
         agents=[
@@ -335,7 +336,7 @@ BUNDLES: list[dict[str, Any]] = [
                 "watcher",
                 "Ops Pulse Watcher",
                 "You are an operations watcher. Triage incidents, fetch status pages when asked, and produce crisp digests. Never take destructive actions; if something looks risky, ask for human approval.",
-                mcps=["web"],
+                connections=["web"],
                 skills=["incident_triage", "status_digest"],
             )
         ],
@@ -362,9 +363,7 @@ BUNDLES: list[dict[str, Any]] = [
             }
         ],
         policies=[
-            {"key": "scope_tools", "subject": "watcher", "target": "tool:fetch", "effect": "allow",
-             "message": "Ops Pulse may only use the Web Fetch tool."},
-            {"key": "spend_cap", "subject": "workspace", "target": "spend", "effect": "cap",
+            {"key": "spend_cap", "subject": "watcher", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 100, "period": "month"},
              "message": "Capped at $100 / month."},
             {"key": "approve_writes", "subject": "watcher", "target": "tool:fetch",
@@ -456,9 +455,9 @@ BUNDLES: list[dict[str, Any]] = [
             _agent_def("support", "Support Agent", "Resolve customer questions accurately and kindly.", skills=["support_tone"]),
         ],
         policies=[
-            {"key": "deny_refunds", "target": "tool:issue_refund", "effect": "deny",
+            {"key": "deny_refunds", "subject": "support", "target": "tool:issue_refund", "effect": "deny",
              "message": "Never issue refunds autonomously."},
-            {"key": "approve_escalation", "target": "tool:escalate", "effect": "approval",
+            {"key": "approve_escalation", "subject": "support", "target": "tool:escalate", "effect": "approval",
              "message": "Confirm before escalating to a human."},
         ],
     ),
@@ -476,9 +475,9 @@ BUNDLES: list[dict[str, Any]] = [
             _agent_def("sdr", "Outreach Writer", "Write B2B cold emails that get replies.", skills=["cold_email"]),
         ],
         policies=[
-            {"key": "approve_outreach", "target": "tool:send_email", "effect": "approval",
+            {"key": "approve_outreach", "subject": "sdr", "target": "tool:send_email", "effect": "approval",
              "message": "Approve outreach emails before they send."},
-            {"key": "cap_monthly_spend", "target": "spend", "effect": "cap",
+            {"key": "cap_monthly_spend", "subject": "sdr", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 25, "period": "month"},
              "message": "Cap automated outreach spend at $25 / month."},
         ],
@@ -521,11 +520,11 @@ BUNDLES: list[dict[str, Any]] = [
         skills=[
             _skill("triage_rules", "Triage Rules", "# Triage Rules\nGroup by urgency; draft routine replies."),
         ],
-        mcps=[
+        connections=[
             _url_mcp("mail", "Mail Connector", "https://mcp.example.com/mail"),
         ],
         agents=[
-            _agent_def("triager", "Email Triager", "Triage the inbox and surface what needs attention.", skills=["triage_rules"], mcps=["mail"]),
+            _agent_def("triager", "Email Triager", "Triage the inbox and surface what needs attention.", skills=["triage_rules"], connections=["mail"]),
         ],
         automations=[
             {
@@ -539,9 +538,9 @@ BUNDLES: list[dict[str, Any]] = [
             }
         ],
         policies=[
-            {"key": "approve_send_email", "target": "tool:send_email", "effect": "approval",
+            {"key": "approve_send_email", "subject": "triager", "target": "tool:send_email", "effect": "approval",
              "message": "Ask before sending any email on your behalf."},
-            {"key": "cap_monthly_spend", "target": "spend", "effect": "cap",
+            {"key": "cap_monthly_spend", "subject": "triager", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 20, "period": "month"},
              "message": "Cap automated spend at $20 / month."},
         ],
@@ -630,7 +629,7 @@ BUNDLES: list[dict[str, Any]] = [
             {"key": "approve_invoices", "subject": "bookkeeper", "target": "tool:send_invoice",
              "effect": "approval",
              "message": "Approve an invoice before it is sent to a customer."},
-            {"key": "cap_monthly_spend", "target": "spend", "effect": "cap",
+            {"key": "cap_monthly_spend", "subject": "bookkeeper", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 50, "period": "month"},
              "message": "Cap automated spend at $50 / month."},
         ],
@@ -659,7 +658,7 @@ BUNDLES: list[dict[str, Any]] = [
             {"key": "approve_outreach", "subject": "screener", "target": "tool:send_email",
              "effect": "approval",
              "message": "A human approves every message to a candidate."},
-            {"key": "cap_monthly_spend", "target": "spend", "effect": "cap",
+            {"key": "cap_monthly_spend", "subject": "screener", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 25, "period": "month"},
              "message": "Cap automated spend at $25 / month."},
         ],
@@ -676,7 +675,7 @@ BUNDLES: list[dict[str, Any]] = [
             _skill("release_digest", "Release Digest", "# Release Digest\nSummarize what shipped since the last digest: version, headline change, and whether it is breaking. Lead with anything that needs action today."),
             _skill("risk_callout", "Risk Callout", "# Risk Callout\nFor a release note, name the breaking changes, deprecations, and security fixes, and state the upgrade action for each. Say so explicitly when a release carries none."),
         ],
-        mcps=[
+        connections=[
             _stdio_mcp("web", "Web Fetch", "uvx", ["mcp-server-fetch"]),
         ],
         agents=[
@@ -684,7 +683,7 @@ BUNDLES: list[dict[str, Any]] = [
                 "radar",
                 "Release Radar",
                 "You track releases of the projects the team depends on. Fetch the release notes, separate breaking changes from routine ones, and state the upgrade action. Quote the version numbers you actually read; if a page cannot be fetched, say so instead of guessing.",
-                mcps=["web"],
+                connections=["web"],
                 skills=["release_digest", "risk_callout"],
             )
         ],
@@ -711,7 +710,7 @@ BUNDLES: list[dict[str, Any]] = [
             }
         ],
         policies=[
-            {"key": "cap_monthly_spend", "target": "spend", "effect": "cap",
+            {"key": "cap_monthly_spend", "subject": "radar", "target": "spend", "effect": "cap",
              "params": {"amount_usd": 20, "period": "month"},
              "message": "Cap automated spend at $20 / month."},
         ],
@@ -719,19 +718,14 @@ BUNDLES: list[dict[str, Any]] = [
 ]
 
 
-async def _validate_bundles(bundles: list[dict[str, Any]]) -> None:
-    """Fail loudly if a bundle would not install, or would install a dead rule.
+def _validate_bundles(bundles: list[dict[str, Any]]) -> None:
+    """Refuse two bundles with one name.
 
-    Schema validation catches a malformed entry; running the same analyzer the
-    import wizard runs catches everything else — a dangling key reference, a
-    policy the governance compiler would silently skip. A BLOCK issue means the
-    catalog would ship a bundle nobody can install.
+    That each bundle parses and analyzes without a blocking issue on the
+    platform is TestEveryCatalogBundleParsesAndAnalyzes
+    (agentarea-platform/internal/modules/catalog/service), which reads the
+    bundles.json this script writes: run it after regenerating.
     """
-    from agentarea_bundles.application.analyzer import BundleAnalyzer
-    from agentarea_bundles.schemas.bundle import Bundle
-    from agentarea_bundles.schemas.preview import IssueSeverity
-
-    problems: list[str] = []
     seen: set[str] = set()
     for raw in bundles:
         name = raw["name"]
@@ -739,35 +733,22 @@ async def _validate_bundles(bundles: list[dict[str, Any]]) -> None:
             raise ValueError(f"duplicate bundle name: {name}")
         seen.add(name)
 
-        bundle = Bundle.model_validate(raw)  # raises on any schema violation
-
-        preview = await BundleAnalyzer().analyze(bundle)
-        problems += [
-            f"{name}: {issue.message}"
-            for issue in preview.issues
-            if issue.severity is IssueSeverity.BLOCK
-        ]
-
-    if problems:
-        raise SystemExit("catalog is invalid:\n  " + "\n  ".join(problems))
-
 
 def _validate_presets(presets: list[dict[str, Any]]) -> None:
-    """Fail the build if a preset would not load on the agent-create form."""
-    from agentarea_agents.schemas.import_export import TOOL_CONFIG_ADAPTER
-    from agentarea_agents_sdk.tools.code_tools_loader import get_code_tools_metadata
-    from agentarea_triggers.schemas.dto import TriggerSpec
+    """Fail the build if a preset is malformed for the agent-create form.
 
-    toolsets = get_code_tools_metadata()
+    Whether each code toolset is one the platform offers is the platform's
+    check (agents CodeCatalogue); this keeps the shapes the form reads.
+    """
     problems: list[str] = []
     for preset in presets:
         name = preset["name"]
         for tool in preset["tools"]:
-            TOOL_CONFIG_ADAPTER.validate_python(tool)
-            if tool["type"] == "code" and tool["name"] not in toolsets:
-                problems.append(f"{name}: unknown toolset {tool['name']!r}")
+            if tool.get("type") != "code" or not isinstance(tool.get("name"), str):
+                problems.append(f"{name}: tool {tool!r} is not a code toolset by name")
         for trigger in preset["triggers"]:
-            TriggerSpec.model_validate(trigger)
+            if not isinstance(trigger, dict):
+                problems.append(f"{name}: trigger {trigger!r} is not a mapping")
         for key in preset["skills"]:
             if key.count("--") != 1:
                 problems.append(f"{name}: skill key {key!r} is not '<skill>--<source>'")
@@ -776,7 +757,7 @@ def _validate_presets(presets: list[dict[str, Any]]) -> None:
 
 
 def main() -> None:
-    asyncio.run(_validate_bundles(BUNDLES))
+    _validate_bundles(BUNDLES)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _validate_presets(PRESETS)
     agents = [*PRESETS, *AGENTS]

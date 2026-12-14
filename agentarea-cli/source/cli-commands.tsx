@@ -35,6 +35,7 @@ import {
 import {flushAndExit} from './commands/output.js';
 import {runFilesSync} from './commands/filesSync.js';
 import {runDeploy, runInit} from './commands/deploy.js';
+import {runConvert} from './commands/convert.js';
 
 interface CliOptions {
 	token?: string;
@@ -81,6 +82,10 @@ export async function handleCliCommand(
 		await flushAndExit(
 			await runInit(subcommand, options.rawFlags?.['org'] === true),
 		);
+	}
+
+	if (command === 'convert') {
+		await flushAndExit(await runConvert(subcommand));
 	}
 
 	if (command === 'workspace' && subcommand === 'use') {
