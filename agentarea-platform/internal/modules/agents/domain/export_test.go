@@ -296,11 +296,11 @@ func TestExportBundleWritesAPIConnections(t *testing.T) {
 // moves its query string to query, and a spec URL with a query string gives
 // way to the stored spec. An auth config the bundle cannot carry is warned of.
 func TestExportBundleLeavesCredentialsOutOfURLsAndQueries(t *testing.T) {
-	plain, sig, specURL := "json", "s3cr3t-sig", "https://u:p3ss@crm.test/openapi.json?token=t0k3n"
+	plain, sig, specURL := "json", "s3cr3t-sig", "https://u:p3ss@crm.test/openapi.json?token=t0k3n" // pragma: allowlist secret
 	var warnings []string
 	b, err := ExportBundle(ExportInput{
 		WorkspaceSlug: "ws",
-		OpenAPIs: []ExportOpenAPI{{ID: "c1", Name: "CRM", BaseURL: "https://user:hunter2@{tenant}.crm.test/v1?apiKey=k3y&region=eu",
+		OpenAPIs: []ExportOpenAPI{{ID: "c1", Name: "CRM", BaseURL: "https://user:hunter2@{tenant}.crm.test/v1?apiKey=k3y&region=eu", // pragma: allowlist secret
 			SpecURL: &specURL, Spec: YAMLMap{{"openapi", "3.0.0"}}, Auth: true,
 			Query: []ExportParam{{Name: "Sig", Value: &sig}, {Name: "format", Value: &plain}}}},
 	}, func(msg string, args ...any) { warnings = append(warnings, fmt.Sprintf(msg, args...)) })

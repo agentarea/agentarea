@@ -94,7 +94,7 @@ func TestBundleFingerprintAndDigestMatchPython(t *testing.T) {
 		spec bundleSpec
 		want string
 	}{
-		{b.Agents[0], "5569bb900b0a4b068e908aef87c96768861fd022c2514a0d21eebab63db188f2"},
+		{b.Agents[0], "5569bb900b0a4b068e908aef87c96768861fd022c2514a0d21eebab63db188f2"}, // pragma: allowlist secret
 		{b.Automations[0], "8875b13caf4a17381f48c2c69858df9df93dee766f06df2ab931792e5f2772c4"},
 	} {
 		got, err := specFingerprint(&b, c.spec, values)
@@ -106,7 +106,7 @@ func TestBundleFingerprintAndDigestMatchPython(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.PlanDigest == nil || *p.PlanDigest != "15c3d0c41d12319f34f8c7c553f745b418ed73b7ddb20c6ab2db822d5edcaf1c" {
+	if p.PlanDigest == nil || *p.PlanDigest != "15c3d0c41d12319f34f8c7c553f745b418ed73b7ddb20c6ab2db822d5edcaf1c" { // pragma: allowlist secret
 		t.Errorf("digest = %v", p.PlanDigest)
 	}
 	if !p.Installable || len(p.Issues) != 0 {
@@ -478,7 +478,7 @@ func TestBundleInstallCreatesInDependencyOrder(t *testing.T) {
 	if !reflect.DeepEqual(f.log.calls, wantCalls) {
 		t.Errorf("calls = %q", f.log.calls)
 	}
-	if res.Entities[1].Fingerprint == nil || *res.Entities[1].Fingerprint != "5569bb900b0a4b068e908aef87c96768861fd022c2514a0d21eebab63db188f2" {
+	if res.Entities[1].Fingerprint == nil || *res.Entities[1].Fingerprint != "5569bb900b0a4b068e908aef87c96768861fd022c2514a0d21eebab63db188f2" { // pragma: allowlist secret
 		t.Errorf("agent fingerprint = %v", res.Entities[1].Fingerprint)
 	}
 	if got := res.SetupValues; !reflect.DeepEqual(got, wirejson.Object{{Key: "region", Value: "us"}}) {
