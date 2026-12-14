@@ -1002,7 +1002,10 @@
       "back": "Back to catalog",
       "loadFailed": "Could not load this catalog connection",
       "keysTitle": "Add your {provider} {count, plural, one {key} other {keys}}",
-      "keysDetail": "Copy {count, plural, one {it} other {them}} from your {provider} account. Each time you connect, a separate connection is made."
+      "keysDetail": "Copy {count, plural, one {it} other {them}} from your {provider} account. Each time you connect, a separate connection is made.",
+      "existingTitle": "Connected: {count}",
+      "existingDetail": "Signing in adds another connection, “{name}”. You can rename it in its settings.",
+      "existingOpen": "Open"
     },
     "createInstance": {
       "breadcrumb": "Create instance",
@@ -1488,7 +1491,12 @@
         "headers": "Headers",
         "queryParams": "Query parameters",
         "secretCount": "{count, plural, =0 {none encrypted} one {# encrypted} other {# encrypted}}"
-      }
+      },
+      "createdTitle": "Created a new connection, “{name}”",
+      "createdDetail": "You're signed in and agents can use it now. Rename it below to tell it apart from your other accounts.",
+      "createdKeyDetail": "Your keys are saved and agents can use it now. Rename it below to tell it apart from your other accounts.",
+      "signedInTitle": "Signed in to “{name}”",
+      "signedInDetail": "The connection is authorized again. There's no need to sign in again."
     },
     "sourceFilter": "From the catalog: {name}",
     "group": {
@@ -1524,6 +1532,12 @@
       "mcp": "Add an MCP server",
       "openapi": "Connect an OpenAPI service from its spec",
       "catalog": "Install a ready-made connection from the catalog"
+    },
+    "nameSection": {
+      "title": "Name",
+      "save": "Save name",
+      "required": "Enter a name",
+      "saveFailed": "Couldn't rename the connection"
     }
   },
   "Models": {

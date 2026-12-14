@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import ContentBlock from "@/components/ContentBlock/ContentBlock";
-import { getMCPServer } from "@/lib/api";
+import { getCatalogItem, getMCPServer } from "@/lib/api";
 import { apiErrorDetail } from "@/lib/api-errors";
 import CreateMCPInstanceClient from "./CreateMCPInstanceClient";
 import { loadEgressExitChoices } from "../../egressExitsData";
@@ -23,10 +23,18 @@ export default async function CreateMCPInstancePage({
 
   const { data: mcpServerData, error: serverError } = await getMCPServer(id);
   const mcpServer = mcpServerData as MCPServer | null;
-  const egressExits =
+  const [egressExits, catalogItem] = await Promise.all([
     mcpServer && getConnectionType(mcpServer) !== "url"
-      ? await loadEgressExitChoices()
-      : null;
+      ? loadEgressExitChoices()
+      : null,
+    // A spec made from a catalog item: what the workspace already made from it.
+    mcpServer?.registry_item_id
+      ? getCatalogItem(mcpServer.registry_item_id)
+      : null,
+  ]);
+  const existingNames = (catalogItem?.data?.workspace_connections ?? []).map(
+    (connection) => connection.name
+  );
 
   const serverErrorText = serverError
     ? apiErrorDetail(
@@ -62,7 +70,11 @@ export default async function CreateMCPInstancePage({
           </div>
         </div>
       ) : (
-        <CreateMCPInstanceClient server={mcpServer} egressExits={egressExits} />
+        <CreateMCPInstanceClient
+          server={mcpServer}
+          egressExits={egressExits}
+          existingNames={existingNames}
+        />
       )}
     </ContentBlock>
   );

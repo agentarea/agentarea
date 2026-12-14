@@ -15,6 +15,7 @@ import {
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { ConnectionCostSection } from "../../components/ConnectionCostSection";
+import { ConnectionNameSection } from "../../components/ConnectionNameSection";
 import {
   CustomHeadersEditor,
   toHeaderRows,
@@ -171,6 +172,13 @@ export default function MCPInstanceSettings({
               ? tReadOnly("platformDescription")
               : tReadOnly("description")}
           </NoticeBanner>
+        )}
+
+        {canEdit && (
+          <ConnectionNameSection
+            connectionId={instance.id}
+            name={instance.name}
+          />
         )}
 
         {canEdit && isUrlType && (

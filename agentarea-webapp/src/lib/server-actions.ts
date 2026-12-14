@@ -762,6 +762,10 @@ export async function oauthAuthorizeAction(body: OAuthAuthorizeRequest) {
       code: null,
     };
   }
+  // Authorizing a catalog item made a new connection: the list must show it.
+  if (body.catalog_item_id) {
+    revalidatePath(await requestWorkspacePath("/connections"));
+  }
   return { data: parsed.data, error: null, code: null };
 }
 

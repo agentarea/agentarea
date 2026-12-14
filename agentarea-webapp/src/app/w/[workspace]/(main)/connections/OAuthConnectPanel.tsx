@@ -260,7 +260,10 @@ export function OAuthConnectPanel({
     ? t("reconnect")
     : (actionLabel ?? t("connect"));
   const canConnect = canAuthorize({ state, credentials, scopes });
-  const buttonSize = bare ? "lg" : compact ? "xs" : "sm";
+  // Signed in already: signing in again is a quiet option, never the page's
+  // main action, or a fresh connection looks unfinished.
+  const quiet = state.kind === "ready" && state.connected;
+  const buttonSize = bare ? (quiet ? "sm" : "lg") : compact ? "xs" : "sm";
   const scopePicker = choice && scopes && (
     <OAuthScopePicker
       offered={choice.offered}
@@ -283,7 +286,7 @@ export function OAuthConnectPanel({
       <Button
         size={buttonSize}
         variant={state.connected ? "outline" : "default"}
-        className={bare ? "w-full" : undefined}
+        className={bare && !quiet ? "w-full" : undefined}
         onClick={handleConnect}
         isLoading={isConnecting}
         disabled={isConnecting || !canConnect}

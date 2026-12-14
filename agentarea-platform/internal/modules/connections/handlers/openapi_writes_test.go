@@ -23,6 +23,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/store"
+	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 )
 
 // oaStore keeps the rows the write routes make.
@@ -126,7 +127,8 @@ func oaHarnessWith(t *testing.T, graph oaGraph) (*httptest.Server, *oaStore, *wo
 	}
 	svc := service.New(service.Deps{Stamps: service.NewStamps(), Verdicts: service.NewVerdicts(),
 		DB: memDB{}, Auth: w, Links: worldLinks{w}, Connections: st, OpenAPIWrites: st, Instances: kindInstances{worldInstances: worldInstances{w: w}, st: st},
-		Secrets: worldSecrets{w}, Catalog: func(scope.Workspace, ksecrets.Actor) ksecrets.Catalog { return worldCatalog{} },
+		RuleRefs: noRuleRefs{},
+		Secrets:  worldSecrets{w}, Catalog: func(scope.Workspace, ksecrets.Actor) ksecrets.Catalog { return worldCatalog{} },
 		Graph: graph, Out: oaOut{&netguard.Guard{Policy: policy}},
 	})
 	errs := httpx.NewErrors("http://api", slog.New(slog.DiscardHandler), MapError)
@@ -230,4 +232,11 @@ func TestSharingRouteValidates(t *testing.T) {
 	if code, body := call(t, s, http.MethodPut, "/connections/"+uuid.NewString()+"/sharing", `{"shared":true}`); code != http.StatusNotFound {
 		t.Fatalf("missing: %d %s", code, body)
 	}
+}
+
+// noRuleRefs is a workspace with no deny or approval rule on a named tool.
+type noRuleRefs struct{}
+
+func (noRuleRefs) RestrictingToolRules(context.Context, authn.Caller) ([]governanceapi.ToolRuleRef, error) {
+	return nil, nil
 }

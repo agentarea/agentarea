@@ -2,11 +2,16 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import ContentBlock from "@/components/ContentBlock/ContentBlock";
+import NoticeBanner from "@/components/NoticeBanner";
+import { Button } from "@/components/ui/button";
+import Link from "@/components/WorkspaceLink";
 import { getCatalogConnectForm, getCatalogItem } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import {
   catalogServerSetupHref,
+  existingConnectionsHref,
   isCatalogApi,
+  nextConnectionName,
 } from "@/lib/catalog-connections";
 import { workspacePath } from "@/lib/workspace-routes";
 import { CatalogKeyConnect } from "../../components/CatalogKeyConnect";
@@ -33,6 +38,10 @@ export default async function CatalogConnectPage({
     redirect(workspacePath(workspace, catalogServerSetupHref(itemId)));
   }
   const form = formResult.data;
+  // Connecting again adds another connection, never replaces one: say what
+  // is there and what the new one will be called.
+  const existing = item?.workspace_connections ?? [];
+  const openHref = item ? existingConnectionsHref(itemId, existing) : null;
 
   return (
     <ContentBlock
@@ -60,7 +69,28 @@ export default async function CatalogConnectPage({
           </div>
         </div>
       ) : (
-        <div className="mx-auto w-full max-w-[600px] px-2 py-10">
+        <div className="mx-auto w-full max-w-[600px] space-y-4 px-2 py-10">
+          {openHref && (
+            <NoticeBanner
+              title={t("catalogConnect.existingTitle", {
+                count: existing.length,
+              })}
+              action={
+                <Button asChild variant="outline" size="xs">
+                  <Link href={openHref}>
+                    {t("catalogConnect.existingOpen")}
+                  </Link>
+                </Button>
+              }
+            >
+              {t("catalogConnect.existingDetail", {
+                name: nextConnectionName(
+                  item.name,
+                  existing.map((connection) => connection.name)
+                ),
+              })}
+            </NoticeBanner>
+          )}
           {form?.auth === "api_key" ? (
             <CatalogKeyConnect
               itemId={itemId}

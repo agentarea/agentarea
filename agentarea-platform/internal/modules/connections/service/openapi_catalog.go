@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strconv"
 
 	"github.com/google/uuid"
 
@@ -65,7 +66,7 @@ func (s *Service) ConnectCatalogAPI(ctx context.Context, c authn.Caller, id uuid
 		return ConnectionView{}, invalid(err)
 	}
 	spec := form.Item.Spec
-	in := ConnectionCreate{Name: form.Item.Name, Description: form.Item.Description}
+	in := ConnectionCreate{Name: s.catalogConnectionName(ctx, c, form.Item.ID, form.Item.Name), Description: form.Item.Description}
 	if openapispec.Truthy(spec["base_url"]) {
 		in.BaseURL = oaPyStr(spec["base_url"])
 	}
@@ -83,4 +84,40 @@ func (s *Service) ConnectCatalogAPI(ctx context.Context, c authn.Caller, id uuid
 	}
 	itemID := form.Item.ID
 	return s.CreateConnection(ctx, c, in, &itemID)
+}
+
+// catalogConnectionName names a new connection from a catalog item: the
+// item's name for the first, "<name> N" once the caller already reads some,
+// so a second account is never mistaken for the first. The name is a
+// convenience: when the connections cannot be read, the connect goes on
+// under the item's name.
+func (s *Service) catalogConnectionName(ctx context.Context, c authn.Caller, itemID uuid.UUID, base string) string {
+	existing, err := s.CatalogConnections(ctx, c, []string{itemID.String()})
+	if err != nil {
+		s.d.Log.WarnContext(ctx, "Could not read the catalog item's connections to name a new one; using the item's name",
+			"catalog_item_id", itemID, "error", err)
+		return base
+	}
+	names := make([]string, 0, len(existing[itemID.String()]))
+	for _, e := range existing[itemID.String()] {
+		names = append(names, e.Name)
+	}
+	return nextConnectionName(base, names)
+}
+
+// nextConnectionName is base when nothing is made from the item yet, else
+// "base N" from N = one past the count, skipping a name already taken.
+func nextConnectionName(base string, existing []string) string {
+	if len(existing) == 0 {
+		return base
+	}
+	taken := make(map[string]bool, len(existing))
+	for _, n := range existing {
+		taken[n] = true
+	}
+	for n := len(existing) + 1; ; n++ {
+		if name := base + " " + strconv.Itoa(n); !taken[name] {
+			return name
+		}
+	}
 }

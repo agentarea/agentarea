@@ -15,6 +15,7 @@ import {
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { ConnectionCostSection } from "../../components/ConnectionCostSection";
+import { ConnectionNameSection } from "../../components/ConnectionNameSection";
 import {
   cleanHeaderRows,
   CustomHeadersEditor,
@@ -31,7 +32,7 @@ import type { SecretRow } from "../../components/SecretRows";
 import { SectionEditAction } from "../../components/SectionEditAction";
 import { OAuthConnectPanel } from "../../OAuthConnectPanel";
 import type { OpenAPIConnection } from "../../types";
-import { updateConnectionAction } from "../actions";
+import { signInFinishedAction, updateConnectionAction } from "../actions";
 
 type Section = "headers" | "queryParams";
 
@@ -60,8 +61,27 @@ export default function OpenAPIConnectionSettings({
       : null
   );
 
+  // A sign-in that just finished: "created" when it made this connection
+  // from the catalog, so the page cannot be mistaken for an older one.
+  // An API-key connect lands with created=key: no sign-in happened.
+  const [justConnected] = useState<
+    "created" | "createdKey" | "signedIn" | null
+  >(() =>
+    searchParams.get("created") === "1"
+      ? "created"
+      : searchParams.get("created") === "key"
+        ? "createdKey"
+        : searchParams.get("oauth") === "success"
+          ? "signedIn"
+          : null
+  );
+
   useEffect(() => {
-    if (searchParams.get("oauth")) {
+    if (justConnected) void signInFinishedAction(connection.id);
+  }, [justConnected, connection.id]);
+
+  useEffect(() => {
+    if (searchParams.get("oauth") || searchParams.get("created")) {
       router.replace(`/connections/${connection.id}/settings`, {
         scroll: false,
       });
@@ -112,6 +132,16 @@ export default function OpenAPIConnectionSettings({
           <FormError>{t("oauthError", { reason: oauthError })}</FormError>
         )}
         {error && <FormError>{error}</FormError>}
+        {justConnected && !oauthError && (
+          <NoticeBanner
+            title={t(
+              justConnected === "signedIn" ? "signedInTitle" : "createdTitle",
+              { name: connection.name }
+            )}
+          >
+            {t(`${justConnected}Detail`)}
+          </NoticeBanner>
+        )}
         {!canEdit && (
           <NoticeBanner title={tReadOnly("title")}>
             {connection.managed_by === "platform"
@@ -120,7 +150,16 @@ export default function OpenAPIConnectionSettings({
           </NoticeBanner>
         )}
 
-        {canEdit && signsInWithOAuth && (
+        {canEdit && (
+          <ConnectionNameSection
+            connectionId={connection.id}
+            name={connection.name}
+          />
+        )}
+
+        {/* Just signed in: the banner says it is connected, and no sign-in
+            is offered until the page is opened again. */}
+        {canEdit && signsInWithOAuth && !justConnected && (
           <SectionCard>
             <SectionCardHead
               icon={<KeyRound />}
