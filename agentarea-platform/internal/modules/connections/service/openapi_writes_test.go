@@ -524,6 +524,12 @@ func TestCallOpenAPIRechecksTheAgentMayUseTheConnection(t *testing.T) {
 	if res := f.svc.CallOpenAPI(context.Background(), f.ws, api.OpenAPICall{UserID: "owner", AgentID: "a1", ConnectionID: id.String(), Operation: "listPets"}); !res.Success || hits != 1 {
 		t.Fatalf("lent: result = %+v, hits %d", res, hits)
 	}
+	// A connection selected for the run is called on its starter's right, as an MCP server is.
+	f.graph.allowed["User:owner#"+id.String()] = true
+	if res := f.svc.CallOpenAPI(context.Background(), f.ws, api.OpenAPICall{UserID: "owner", AgentID: "a3", ConnectionID: id.String(), Operation: "listPets"}); !res.Success || hits != 2 {
+		t.Fatalf("starter's right: result = %+v, hits %d", res, hits)
+	}
+	delete(f.graph.allowed, "User:owner#"+id.String())
 	managed := domain.ManagedByPlatform
 	other := uuid.New()
 	f.conns.rows[other] = domain.Connection{ID: other.String(), Name: "p", BaseURL: srv.URL, ManagedBy: &managed, SpecContent: writesSpecOf(t, writesPetSpec)}

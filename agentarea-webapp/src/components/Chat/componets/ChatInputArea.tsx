@@ -227,12 +227,12 @@ export interface ChatInputAreaProps {
   onTaskPolicyChange?: (policyId: string | null) => void;
 
   /**
-   * MCP servers and skills attached to this run on top of the agent's own.
+   * Connections and skills attached to this run on top of the agent's own.
    * Present only where a task is being composed; absent leaves the control out.
    */
-  taskMcps?: TaskResourceRef[];
+  taskConnections?: TaskResourceRef[];
   taskSkills?: TaskResourceRef[];
-  onTaskMcpsChange?: (next: TaskResourceRef[]) => void;
+  onTaskConnectionsChange?: (next: TaskResourceRef[]) => void;
   onTaskSkillsChange?: (next: TaskResourceRef[]) => void;
 
   /**
@@ -336,9 +336,9 @@ export function ChatInputArea({
   currentTaskPolicyId,
   availableTaskPolicies,
   onTaskPolicyChange,
-  taskMcps,
+  taskConnections,
   taskSkills,
-  onTaskMcpsChange,
+  onTaskConnectionsChange,
   onTaskSkillsChange,
   scheduledAt = null,
   onScheduledAtChange,
@@ -358,7 +358,10 @@ export function ChatInputArea({
   const [resourcesOpen, setResourcesOpen] = React.useState(false);
   const [scheduleOpen, setScheduleOpen] = React.useState(false);
   const canAttachResources = Boolean(
-    taskMcps && taskSkills && onTaskMcpsChange && onTaskSkillsChange
+    taskConnections &&
+      taskSkills &&
+      onTaskConnectionsChange &&
+      onTaskSkillsChange
   );
   const canPickProject = Boolean(availableProjects?.length && onProjectChange);
   const canPickPolicy = Boolean(
@@ -501,19 +504,19 @@ export function ChatInputArea({
                   />
                 ) : null}
 
-                {taskMcps &&
+                {taskConnections &&
                 taskSkills &&
-                onTaskMcpsChange &&
+                onTaskConnectionsChange &&
                 onTaskSkillsChange &&
                 (resourcesOpen ||
-                  taskMcps.length > 0 ||
+                  taskConnections.length > 0 ||
                   taskSkills.length > 0) ? (
                   <TaskResourceAttach
                     open={resourcesOpen}
                     onOpenChange={setResourcesOpen}
-                    mcps={taskMcps}
+                    connections={taskConnections}
                     skills={taskSkills}
-                    onMcpsChange={onTaskMcpsChange}
+                    onConnectionsChange={onTaskConnectionsChange}
                     onSkillsChange={onTaskSkillsChange}
                     disabled={isLoading}
                   />

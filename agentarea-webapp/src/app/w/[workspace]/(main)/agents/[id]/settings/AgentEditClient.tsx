@@ -25,6 +25,7 @@ interface AgentEditClientProps {
   mcpServers: MCPServer[];
   llmModelInstances: LLMModelInstance[];
   mcpInstanceList: McpServerInstanceResponse[];
+  mcpInstancesFailed?: boolean;
   builtinTools: unknown[];
   toolVerdicts: WorkspaceToolVerdicts;
   initialData: Partial<AgentFormValues>;
@@ -38,6 +39,7 @@ export default function AgentEditClient({
   mcpServers,
   llmModelInstances,
   mcpInstanceList,
+  mcpInstancesFailed,
   builtinTools,
   toolVerdicts,
   initialData,
@@ -74,6 +76,7 @@ export default function AgentEditClient({
       mcpServers={mcpServers}
       llmModelInstances={llmModelInstances}
       mcpInstanceList={mcpInstanceList}
+      mcpInstancesFailed={mcpInstancesFailed}
       builtinTools={builtinTools}
       toolVerdicts={toolVerdicts}
       initialData={initialData}

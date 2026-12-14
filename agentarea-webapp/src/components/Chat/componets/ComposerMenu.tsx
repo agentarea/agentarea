@@ -80,7 +80,7 @@ export function ComposerMenu({
         {onOpenResources ? (
           <DropdownMenuItem className={itemClass} onSelect={onOpenResources}>
             <Puzzle className={iconClass} />
-            {t("mcpsAndSkills")}
+            {t("connectionsAndSkills")}
           </DropdownMenuItem>
         ) : null}
         {projects?.length && onProjectChange ? (

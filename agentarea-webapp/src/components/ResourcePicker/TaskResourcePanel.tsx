@@ -3,6 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowUpRight } from "lucide-react";
+import { connectionIdentity } from "@/app/w/[workspace]/(main)/connections/connection-item";
+import { ConnectionKindBadge } from "@/components/ConnectionKindBadge";
+import EntityMark from "@/components/EntityMark";
 import ConnectionsScene from "@/components/illustrations/ConnectionsScene";
 import SearchInput from "@/components/SearchInput/SearchInput";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
@@ -20,19 +23,19 @@ import {
   type AttachableResources,
 } from "@/hooks/use-attachable-resources";
 import { useWorkspacePath } from "@/hooks/useWorkspaceNavigation";
-import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { resolveMcpRef } from "@/lib/mcp/resolveMcpRef";
 import { PickerEmptyState, PickerRow, PickerRowsSkeleton } from "./PickerRow";
 import { SkillPickerPanel, useSkillSearch } from "./SkillPickerPanel";
 import type { TaskResourceRef } from "./TaskResourceAttach";
 
-type Tab = "skills" | "mcps";
+type Tab = "skills" | "connections";
 
 type Row = {
   id: string;
+  kind: "mcp" | "openapi";
   title: string;
   subtitle: string | null;
-  iconSrc: string | null;
+  mark: ReactNode;
   /** Everything a search may match, beyond what is shown. */
   searchText: string;
   selected: boolean;
@@ -40,9 +43,10 @@ type Row = {
 };
 
 type TaskResourcePanelProps = {
-  mcps: TaskResourceRef[];
+  /** Connections of either kind (ADR-0071), sent as the task's `connections`. */
+  connections: TaskResourceRef[];
   skills: TaskResourceRef[];
-  onMcpsChange: (next: TaskResourceRef[]) => void;
+  onConnectionsChange: (next: TaskResourceRef[]) => void;
   onSkillsChange: (next: TaskResourceRef[]) => void;
 };
 
@@ -53,7 +57,10 @@ type TaskResourcePanelProps = {
  */
 export function TaskResourcePanel(props: TaskResourcePanelProps) {
   return (
-    <TaskResourcePanelView resources={useAttachableResources()} {...props} />
+    <TaskResourcePanelView
+      resources={useAttachableResources({ withConnections: true })}
+      {...props}
+    />
   );
 }
 
@@ -63,9 +70,9 @@ export function TaskResourcePanel(props: TaskResourcePanelProps) {
  */
 export function TaskResourcePanelView({
   resources,
-  mcps,
+  connections,
   skills,
-  onMcpsChange,
+  onConnectionsChange,
   onSkillsChange,
 }: TaskResourcePanelProps & { resources: AttachableResources }) {
   const t = useTranslations("Pickers");
@@ -79,32 +86,49 @@ export function TaskResourcePanelView({
   const skillSearch = useSkillSearch();
   const query = skillSearch.query;
 
-  const mcpRows: Row[] = resources.mcpInstances.map((instance) => {
-    // Same resolver the connections list uses, so a server carries the name
-    // and logo you know it by.
-    const resolved = resolveMcpRef(
-      instance.id,
+  const connectionRows: Row[] = resources.connections.map((item) => {
+    // Same resolvers the connections list uses, so a connection carries the
+    // name and logo you know it by.
+    const identity = connectionIdentity(
+      item,
       resources.mcpInstances,
       resources.mcpServers
     );
-    const iconSrc =
-      resolved.status === "unresolved" ? null : (resolved.iconSrc ?? null);
-    const selected = mcps.some((item) => item.id === instance.id);
+    const resolved =
+      item.kind === "mcp"
+        ? resolveMcpRef(item.id, resources.mcpInstances, resources.mcpServers)
+        : null;
+    const baseUrl = item.openapi?.base_url;
+    const selected = connections.some((ref) => ref.id === item.id);
     return {
-      id: instance.id,
-      title: resolved.displayName,
+      id: item.id,
+      kind: item.kind,
+      title: resolved?.displayName ?? item.name,
       subtitle:
-        resolved.status === "instance" ? (resolved.server?.name ?? null) : null,
-      iconSrc,
-      searchText: instance.name ?? "",
+        resolved?.status === "instance"
+          ? (resolved.server?.name ?? null)
+          : typeof baseUrl === "string"
+            ? baseUrl
+            : null,
+      mark: (
+        <EntityMark
+          identity={identity}
+          className="h-8 w-8 shrink-0 rounded-[9px]"
+        />
+      ),
+      searchText: [item.name, item.description].filter(Boolean).join(" "),
       selected,
       toggle: () =>
-        onMcpsChange(
+        onConnectionsChange(
           selected
-            ? mcps.filter((item) => item.id !== instance.id)
+            ? connections.filter((ref) => ref.id !== item.id)
             : [
-                ...mcps,
-                { id: instance.id, name: instance.name, iconUrl: iconSrc },
+                ...connections,
+                {
+                  id: item.id,
+                  name: item.name,
+                  iconUrl: identity.sources[0] ?? null,
+                },
               ]
         ),
     };
@@ -113,13 +137,12 @@ export function TaskResourcePanelView({
   const isSkills = tab === "skills";
   const needle = query.trim().toLowerCase();
   const visible = needle
-    ? mcpRows.filter((row) =>
+    ? connectionRows.filter((row) =>
         [row.title, row.subtitle, row.searchText].some((text) =>
           text?.toLowerCase().includes(needle)
         )
       )
-    : mcpRows;
-  const McpIcon = ENTITY_ICONS.mcp;
+    : connectionRows;
 
   // Only what is picked; a "0" on every untouched tab would be noise.
   const selectedCount = (count: number) => (count > 0 ? count : undefined);
@@ -145,7 +168,7 @@ export function TaskResourcePanelView({
     );
   } else if (resources.loading) {
     body = <PickerRowsSkeleton />;
-  } else if (resources.failed.includes("mcps")) {
+  } else if (resources.failed.includes("connections")) {
     body = (
       <PickerEmptyState
         variant="error"
@@ -153,14 +176,14 @@ export function TaskResourcePanelView({
         action={{ label: t("refresh"), onClick: resources.refresh }}
       />
     );
-  } else if (!mcpRows.length) {
+  } else if (!connectionRows.length) {
     body = (
       <PickerEmptyState
         visual={<ConnectionsScene />}
-        title={t("emptyMcpsTitle")}
-        description={t("emptyMcpsHint")}
+        title={t("emptyConnectionsTitle")}
+        description={t("emptyConnectionsHint")}
         action={{
-          label: t("manageMcps"),
+          label: t("manageConnections"),
           onClick: () => openInNewTab("/connections"),
         }}
       />
@@ -178,7 +201,7 @@ export function TaskResourcePanelView({
       <>
         <div className="px-3">
           <MenuSectionLabel>
-            {t("mcpsHeading")} ({visible.length})
+            {t("connectionsHeading")} ({visible.length})
           </MenuSectionLabel>
         </div>
         {visible.map((row) => (
@@ -186,20 +209,9 @@ export function TaskResourcePanelView({
             key={row.id}
             selected={row.selected}
             onToggle={row.toggle}
-            iconScale={row.iconSrc ? 0.62 : 0.45}
-            icon={
-              row.iconSrc ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={row.iconSrc}
-                  alt=""
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <McpIcon strokeWidth={1.85} />
-              )
-            }
+            avatar={row.mark}
             title={row.title}
+            badge={<ConnectionKindBadge kind={row.kind} />}
             subtitle={row.subtitle}
           />
         ))}
@@ -241,9 +253,9 @@ export function TaskResourcePanelView({
                   count: selectedCount(skills.length),
                 },
                 {
-                  value: "mcps",
-                  label: t("mcpsHeading"),
-                  count: selectedCount(mcps.length),
+                  value: "connections",
+                  label: t("connectionsHeading"),
+                  count: selectedCount(connections.length),
                 },
               ]}
             />

@@ -10,7 +10,8 @@ import (
 type OpenAPICall struct {
 	// UserID is who the run acts for; the connection's secrets are read as them.
 	UserID string
-	// AgentID is the run's agent; the call goes through only when it may use the connection.
+	// AgentID is the run's agent; the call goes through only when it, or
+	// UserID for a connection selected for the run, may use the connection.
 	AgentID      string
 	ConnectionID string
 	// Operation is the operation's name in the spec (its operationId), or the

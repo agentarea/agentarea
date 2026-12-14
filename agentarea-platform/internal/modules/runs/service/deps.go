@@ -58,10 +58,10 @@ type TaskEvents interface {
 
 // ToolsRequest asks for the tools an agent's run may use.
 type ToolsRequest struct {
-	TaskID         string
-	Agent          api.AgentSpec
-	MCPInstanceIDs []string
-	Policy         api.Policy
+	TaskID        string
+	Agent         api.AgentSpec
+	ConnectionIDs []string
+	Policy        api.Policy
 }
 
 // ToolSet is every tool a run may call, with its binding; PolicyNames and

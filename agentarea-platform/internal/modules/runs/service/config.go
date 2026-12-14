@@ -24,7 +24,7 @@ type RunSettings struct {
 // ResolveInput is what a run starts from (ResolveRunConfigRequest).
 type ResolveInput struct {
 	TaskID               string
-	MCPInstanceIDs       []string
+	ConnectionIDs        []string
 	SkillIDs             []string
 	FileIDs              []string
 	ModelOverride        string
@@ -77,7 +77,7 @@ func (s *Service) ResolveRunConfig(ctx context.Context, p Principal, in ResolveI
 	if model.ContextWindow <= 0 {
 		return api.RunConfig{}, nonRetryable("ValueError", fmt.Sprintf("ModelSpec for %s has no valid context_window", modelID), nil)
 	}
-	tools, err := defs.Tools(ctx, p, ToolsRequest{TaskID: in.TaskID, Agent: agent, MCPInstanceIDs: in.MCPInstanceIDs, Policy: in.Policy})
+	tools, err := defs.Tools(ctx, p, ToolsRequest{TaskID: in.TaskID, Agent: agent, ConnectionIDs: in.ConnectionIDs, Policy: in.Policy})
 	if err != nil {
 		return api.RunConfig{}, definitionFailure("ToolResolutionError", "the agent's tools could not be resolved", err)
 	}

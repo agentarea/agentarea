@@ -23,6 +23,7 @@ export default async function CreateAgentContent() {
       mcpServers={agentData.mcpServers}
       llmModelInstances={agentData.llmModelInstances}
       mcpInstanceList={agentData.mcpInstanceList}
+      mcpInstancesFailed={agentData.mcpInstancesFailed}
       builtinTools={agentData.builtinTools}
       toolVerdicts={agentData.toolVerdicts}
       presets={presetsResponse.error ? null : (presetsResponse.data ?? [])}

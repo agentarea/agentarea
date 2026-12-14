@@ -23,6 +23,7 @@ export default function CreateAgentClient({
   mcpServers,
   llmModelInstances,
   mcpInstanceList,
+  mcpInstancesFailed,
   builtinTools,
   toolVerdicts,
   presets,
@@ -33,6 +34,7 @@ export default function CreateAgentClient({
   mcpServers: MCPServer[];
   llmModelInstances: LLMModelInstance[];
   mcpInstanceList: McpServerInstanceResponse[];
+  mcpInstancesFailed?: boolean;
   builtinTools: unknown[];
   toolVerdicts: WorkspaceToolVerdicts;
   presets: AgentPresetResponse[] | null;
@@ -59,6 +61,7 @@ export default function CreateAgentClient({
       mcpServers={mcpServers}
       llmModelInstances={llmModelInstances}
       mcpInstanceList={mcpInstanceList}
+      mcpInstancesFailed={mcpInstancesFailed}
       builtinTools={builtinTools}
       toolVerdicts={toolVerdicts}
       create={{ presets, streams }}

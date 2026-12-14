@@ -15,7 +15,7 @@ import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { skillDisplay } from "@/lib/skill-display";
 import { TaskResourcePanel } from "./TaskResourcePanel";
 
-const McpIcon = ENTITY_ICONS.mcp;
+const ConnectionIcon = ENTITY_ICONS.mcp;
 const SkillIcon = ENTITY_ICONS.skill;
 
 export type TaskResourceRef = {
@@ -30,9 +30,9 @@ export type TaskResourceRef = {
 };
 
 type TaskResourceAttachProps = {
-  mcps: TaskResourceRef[];
+  connections: TaskResourceRef[];
   skills: TaskResourceRef[];
-  onMcpsChange: (next: TaskResourceRef[]) => void;
+  onConnectionsChange: (next: TaskResourceRef[]) => void;
   onSkillsChange: (next: TaskResourceRef[]) => void;
   disabled?: boolean;
   /** Opened from outside, e.g. the composer's add menu; uncontrolled when absent. */
@@ -41,17 +41,17 @@ type TaskResourceAttachProps = {
 };
 
 /**
- * Attach MCP servers and skills to a single run, on top of whatever the agent
- * already carries.
+ * Attach connections (MCP servers and API connections) and skills to a single
+ * run, on top of whatever the agent already carries.
  *
  * The agent owns its capabilities; this is the one-off addition for a task
  * being written right now, which is why it is additive and unconfigurable —
- * restricting an MCP's tools is a property of the agent, not of one run.
+ * restricting a connection's tools is a property of the agent, not of one run.
  */
 export function TaskResourceAttach({
-  mcps,
+  connections,
   skills,
-  onMcpsChange,
+  onConnectionsChange,
   onSkillsChange,
   disabled,
   open: openProp,
@@ -65,7 +65,7 @@ export function TaskResourceAttach({
     onOpenChange?.(next);
   };
   const names = [
-    ...mcps.map((ref) => ref.name ?? ref.id),
+    ...connections.map((ref) => ref.name ?? ref.id),
     // Read the way the panel lists them, not as the raw imported slug.
     ...skills.map((ref) => skillDisplay({ name: ref.name ?? ref.id }).title),
   ];
@@ -74,7 +74,7 @@ export function TaskResourceAttach({
   // composer's bottom row and crushed the agent and policy pickers beside them.
   // Which ones are attached is a hover away, and the sheet is where they change.
   const counts = [
-    { kind: "mcp", Icon: McpIcon, count: mcps.length },
+    { kind: "connection", Icon: ConnectionIcon, count: connections.length },
     { kind: "skill", Icon: SkillIcon, count: skills.length },
   ].filter((entry) => entry.count > 0);
 
@@ -135,9 +135,9 @@ export function TaskResourceAttach({
           className="flex flex-col gap-0 overflow-hidden p-0 sm:w-[420px] sm:max-w-[420px]"
         >
           <TaskResourcePanel
-            mcps={mcps}
+            connections={connections}
             skills={skills}
-            onMcpsChange={onMcpsChange}
+            onConnectionsChange={onConnectionsChange}
             onSkillsChange={onSkillsChange}
           />
         </SheetContent>

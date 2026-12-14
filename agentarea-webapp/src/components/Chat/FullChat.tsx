@@ -209,7 +209,9 @@ export default function FullChat({
   const [selectedTaskPolicyId, setSelectedTaskPolicyId] = React.useState<
     string | null
   >(null);
-  const [taskMcps, setTaskMcps] = React.useState<TaskResourceRef[]>([]);
+  const [taskConnections, setTaskConnections] = React.useState<
+    TaskResourceRef[]
+  >([]);
   const [taskSkills, setTaskSkills] = React.useState<TaskResourceRef[]>([]);
   const [scheduledAt, setScheduledAt] = React.useState<Date | null>(null);
   const where = runOptions
@@ -348,7 +350,9 @@ export default function FullChat({
         // the agent's own tools and refuses the run if one has gone away,
         // so a stale pick fails loudly instead of silently running short.
         // Only id and name travel: the logo is for the chip, not the run.
-        ...(taskMcps.length > 0 ? { mcps: taskMcps.map(toRunRef) } : {}),
+        ...(taskConnections.length > 0
+          ? { connections: taskConnections.map(toRunRef) }
+          : {}),
         ...(taskSkills.length > 0 ? { skills: taskSkills.map(toRunRef) } : {}),
       },
     };
@@ -503,9 +507,9 @@ export default function FullChat({
             currentTaskPolicyId={selectedTaskPolicyId}
             availableTaskPolicies={availableTaskPolicies}
             onTaskPolicyChange={setSelectedTaskPolicyId}
-            taskMcps={taskMcps}
+            taskConnections={taskConnections}
             taskSkills={taskSkills}
-            onTaskMcpsChange={setTaskMcps}
+            onTaskConnectionsChange={setTaskConnections}
             onTaskSkillsChange={setTaskSkills}
             scheduledAt={scheduledAt}
             onScheduledAtChange={setScheduledAt}

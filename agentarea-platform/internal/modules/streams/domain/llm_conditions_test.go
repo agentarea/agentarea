@@ -40,12 +40,13 @@ func TestADecisionModelAnswersTheConditionAsAChoice(t *testing.T) {
 
 func TestExtractedParametersNeverOverrideOrGrantResources(t *testing.T) {
 	params := map[string]any{"trigger_id": "t1"}
-	for _, k := range []string{"trigger_id", "mcps", "skills", "files"} {
-		if domain.ExtractedKeyAllowed(params, k) {
+	resources := []string{"connections", "mcps", "skills", "files"}
+	for _, k := range append([]string{"trigger_id", "session"}, resources...) {
+		if domain.ExtractedKeyAllowed(params, k, resources) {
 			t.Errorf("%s may be extracted", k)
 		}
 	}
-	if !domain.ExtractedKeyAllowed(params, "user_id") {
+	if !domain.ExtractedKeyAllowed(params, "user_id", resources) {
 		t.Error("user_id may not be extracted")
 	}
 	got, ok := domain.ExtractedParameters("not json", "pick the user", map[string]any{"a": 1})

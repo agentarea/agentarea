@@ -19,6 +19,7 @@ import type {
   TriggerBatchWindow,
   TriggerResponse,
 } from "@/api/client/types.gen";
+import { readOpenApiConnection } from "@/app/w/[workspace]/(main)/connections/connection-item";
 import AddSourceDialog from "@/app/w/[workspace]/(main)/events/[streamId]/components/AddSourceDialog";
 import StreamSourcesSummary from "@/app/w/[workspace]/(main)/events/components/StreamSourcesSummary";
 import { AgentSelect } from "@/components/AgentSelect";
@@ -175,16 +176,26 @@ export function CreateTriggerForm({
   const [taskSkills, setTaskSkills] = useState<TaskParameterRef[]>(
     initialTaskParameters.skills
   );
-  const [taskMcps, setTaskMcps] = useState<TaskParameterRef[]>(
-    initialTaskParameters.mcps
+  const [taskConnections, setTaskConnections] = useState<TaskParameterRef[]>(
+    initialTaskParameters.connections
   );
-  const resources = useAttachableResources({ withFiles: true });
+  const resources = useAttachableResources({
+    withFiles: true,
+    withConnections: true,
+  });
   const {
     mcpInstances: availableMcps,
     files: availableFiles,
     loading: resourcesLoading,
     failed: resourceErrors,
   } = resources;
+  const availableOpenApi = useMemo(
+    () =>
+      resources.connections.flatMap(
+        (item) => readOpenApiConnection(item) ?? []
+      ),
+    [resources.connections]
+  );
   const availableSkills = useMemo<SelectableResource[]>(
     () =>
       resources.skills.map((skill) => ({
@@ -215,11 +226,17 @@ export function CreateTriggerForm({
           text: taskText,
           files: taskFiles,
           skills: taskSkills,
-          mcps: taskMcps,
+          connections: taskConnections,
           rest: initialTaskParameters.rest,
         })
       ),
-    [taskText, taskFiles, taskSkills, taskMcps, initialTaskParameters.rest]
+    [
+      taskText,
+      taskFiles,
+      taskSkills,
+      taskConnections,
+      initialTaskParameters.rest,
+    ]
   );
 
   // Mirror pending state onto the form element so the header controls can
@@ -703,8 +720,9 @@ export function CreateTriggerForm({
             selectedAgentId={selectedAgentId}
             agents={agents}
             availableMcps={availableMcps}
+            availableOpenApi={availableOpenApi}
             availableSkills={availableSkills}
-            selectedMcps={taskMcps}
+            selectedConnections={taskConnections}
             selectedSkills={taskSkills}
             selectedFiles={taskFiles}
             resourcesLoading={resourcesLoading}
@@ -733,8 +751,8 @@ export function CreateTriggerForm({
               </div>
             }
             fileControl={fileControl}
-            onRemoveMcp={(id) =>
-              setTaskMcps((previous) =>
+            onRemoveConnection={(id) =>
+              setTaskConnections((previous) =>
                 previous.filter((item) => item.id !== id)
               )
             }

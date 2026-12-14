@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 )
 
@@ -41,14 +42,11 @@ func RefuseReserved(p map[string]any) error {
 }
 
 // ExtractedKeyAllowed is whether an LLM-extracted parameter may join a task's parameters: not
-// already set, not reserved, and naming no resource (event-derived data grants no capabilities).
-func ExtractedKeyAllowed(params map[string]any, key string) bool {
+// already set, not reserved, and not one of resources, the keys naming a run's resources
+// (event-derived data grants no capabilities).
+func ExtractedKeyAllowed(params map[string]any, key string, resources []string) bool {
 	if _, set := params[key]; set || reservedTaskParameter(key) {
 		return false
 	}
-	switch key {
-	case "mcps", "mcp", "mcp_servers", "skills", "files":
-		return false
-	}
-	return true
+	return !slices.Contains(resources, key)
 }

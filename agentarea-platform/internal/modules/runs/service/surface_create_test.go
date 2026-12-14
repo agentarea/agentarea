@@ -35,6 +35,10 @@ func TestSelectionKeyComparesCapabilityIdentities(t *testing.T) {
 	if a != b {
 		t.Fatalf("%q != %q", a, b)
 	}
+	// connections is the selection's name now; mcps is read as it.
+	if c, _ := selectionKey(map[string]any{"connections": []any{map[string]any{"id": id}}, "files": []any{"a/b"}}); c != a {
+		t.Fatalf("connections %q != mcps %q", c, a)
+	}
 	if _, ok := selectionKey(map[string]any{"skills": []any{"not-a-uuid"}}); ok {
 		t.Fatal("a malformed skill id must refuse routing")
 	}

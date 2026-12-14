@@ -8,15 +8,16 @@ import (
 )
 
 // RunToolsRequest asks for the tools an agent's run may use: the agent's
-// saved tools plus the MCP instances its starter selected for the run.
+// saved tools plus the connections, of either kind, its starter selected for
+// the run.
 type RunToolsRequest struct {
 	WorkspaceID string
 	// UserID started the run; a selected connection must be one they may use.
-	UserID         string
-	AgentID        string
-	TaskID         string
-	Agent          runsapi.AgentSpec
-	MCPInstanceIDs []string
+	UserID        string
+	AgentID       string
+	TaskID        string
+	Agent         runsapi.AgentSpec
+	ConnectionIDs []string
 }
 
 // RunToolSet is every tool a run may call (discover_available_tools_split,

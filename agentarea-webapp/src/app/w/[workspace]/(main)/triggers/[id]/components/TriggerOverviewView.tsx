@@ -63,7 +63,7 @@ export type TriggerOverviewModel = {
   agent: { id: string; name: string } | null;
   taskText: string;
   skills: TaskParameterRef[];
-  mcps: TaskParameterRef[];
+  connections: TaskParameterRef[];
   files: string[];
   cron: { expression: string | null; timezone: string | null } | null;
   /** A stream trigger's session setting; null leaves it to the source's default. */
@@ -397,13 +397,13 @@ export async function TriggerOverviewView({
               <GlanceRow
                 href={editHref}
                 tile={<SoftTile icon={<ENTITY_ICONS.mcp />} />}
-                title={t("mcpServers")}
+                title={t("connections")}
                 sub={
-                  model.mcps.length > 0
-                    ? summarize(refNames(model.mcps), 2, t)
+                  model.connections.length > 0
+                    ? summarize(refNames(model.connections), 2, t)
                     : t("noneConfigured")
                 }
-                count={model.mcps.length}
+                count={model.connections.length}
               />
               <GlanceRow
                 href={editHref}

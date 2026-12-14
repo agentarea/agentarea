@@ -92,9 +92,9 @@ func RunRequestFromTask(workspaceID string, t store.StoredTask) (AgentRunRequest
 
 func selectionsOf(params, metadata map[string]any) RunSelections {
 	s := RunSelections{
-		MCPInstanceIDs: resourceIDs(params, api.ParamMCPs, api.ParamMCP, api.ParamMCPServers),
-		SkillIDs:       resourceIDs(params, api.ParamSkills),
-		FileIDs:        stringsOf(params[api.ParamFiles]),
+		ConnectionIDs: resourceIDs(params, api.ConnectionParams()...),
+		SkillIDs:      resourceIDs(params, api.ParamSkills),
+		FileIDs:       stringsOf(params[api.ParamFiles]),
 	}
 	s.ModelOverride, _ = params[api.ParamModelOverride].(string)
 	s.ProjectID, _ = metadata["project_id"].(string)

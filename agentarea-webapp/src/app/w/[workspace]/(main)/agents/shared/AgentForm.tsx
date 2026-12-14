@@ -86,6 +86,7 @@ interface AgentFormProps {
   mcpServers: MCPServer[];
   llmModelInstances: LLMModelInstance[];
   mcpInstanceList: McpServerInstanceResponse[];
+  mcpInstancesFailed?: boolean;
   builtinTools: unknown[];
   /** What the workspace denies or holds for approval, shown beside each tool. */
   toolVerdicts: WorkspaceToolVerdicts;
@@ -123,6 +124,7 @@ export default function AgentForm({
   mcpServers,
   llmModelInstances,
   mcpInstanceList,
+  mcpInstancesFailed,
   builtinTools,
   toolVerdicts,
   initialData,
@@ -554,6 +556,7 @@ export default function AgentForm({
               appendTool={appendTool}
               mcpServers={mcpServers}
               mcpInstanceList={mcpInstanceList}
+              mcpInstancesFailed={mcpInstancesFailed}
               builtinTools={builtinTools}
               builtinToolFields={builtinToolFields}
               removeBuiltinTool={removeBuiltinTool}

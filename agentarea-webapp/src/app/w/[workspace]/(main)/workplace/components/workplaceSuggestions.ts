@@ -33,7 +33,7 @@ export type WorkspaceShape = {
   connectedChannels: ChannelOption[];
   /** Messaging channels the catalog offers that nothing uses yet. */
   availableChannels: ChannelOption[];
-  mcpCount: number;
+  connectionCount: number;
   skillCount: number;
   agents: { id: string; name: string }[];
 };
@@ -97,7 +97,7 @@ export function buildWorkplaceSuggestions(
     }
   }
 
-  if (shape.mcpCount === 0) {
+  if (shape.connectionCount === 0) {
     setup.push({
       label: copy("connectTool.label"),
       hint: copy("connectTool.hint"),
@@ -122,7 +122,7 @@ export function buildWorkplaceSuggestions(
     });
   }
 
-  if (shape.mcpCount > 0) {
+  if (shape.connectionCount > 0) {
     prompts.push({
       label: copy("tryTool.label"),
       hint: copy("tryTool.hint"),

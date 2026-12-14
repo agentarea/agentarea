@@ -192,7 +192,7 @@ type runTools struct{ t connectionsapi.RunTools }
 
 func (r runTools) Tools(ctx context.Context, p runsservice.Principal, req runsservice.ToolsRequest) (runsservice.ToolSet, error) {
 	ts, err := r.t.RunTools(ctx, connectionsapi.RunToolsRequest{WorkspaceID: p.WorkspaceID, UserID: p.UserID, AgentID: p.AgentID,
-		TaskID: req.TaskID, Agent: req.Agent, MCPInstanceIDs: req.MCPInstanceIDs})
+		TaskID: req.TaskID, Agent: req.Agent, ConnectionIDs: req.ConnectionIDs})
 	switch {
 	case errors.Is(err, connectionsapi.ErrToolsNotFound):
 		err = errors.Join(runsservice.ErrNotFound, err)
