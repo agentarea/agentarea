@@ -1,0 +1,140 @@
+schema_version: 0.1.0
+name: bookkeeping-firm
+display_name: Bookkeeping firm
+description: >-
+  An outsourced bookkeeping firm run by agents. Intake collects clients' documents, the reconciler
+  matches Stripe payouts and payments against the records, the reporter drafts the monthly
+  statements, and the client manager sends them. Agents never refund, never create payment links and
+  never finalize invoices, and every letter to a client waits for your approval.
+  Try it: run the saved task "Try: draft a demo statement".
+  Telegram is optional: to collect documents there, connect a Telegram bot (its token from @BotFather) to the Document intake agent after install.
+metadata:
+  developer: AgentArea
+  category: organizations
+  capabilities:
+  - interactive
+  - write
+policies:
+- key: no_refunds
+  subject: workspace
+  target: tool:create_refund
+  effect: deny
+  message: Agents never refund.
+- key: no_payment_links
+  subject: workspace
+  target: tool:create_payment_link
+  effect: deny
+  message: Agents never create payment links.
+- key: no_invoice_finalizing
+  subject: workspace
+  target: tool:finalize_invoice
+  effect: deny
+  message: Agents never finalize invoices.
+- key: letters_need_approval
+  subject: client_manager
+  target: '*'
+  effect: approval
+  message: Every letter to a client waits for your approval.
+- key: firm_budget
+  subject: workspace
+  target: spend
+  effect: cap
+  billing_currency: USD
+  params:
+    amount_usd: '150.00'
+    period: month
+  message: The firm's agents spend at most $150 a month.
+- key: no_file_deletes
+  subject: workspace
+  target: tool:workspace_files_delete
+  effect: deny
+  message: No agent deletes workspace files.
+setup:
+- key: model
+  label: Model
+  type: string
+  required: false
+  help: The platform default model is preselected; pick another from your workspace if you like.
+skills:
+- key: bookkeeping_rules
+  name: Bookkeeping rules
+  source_type: content
+  content: "# Bookkeeping rules\n\n- Never change a closed period; propose a correction in the current\
+    \ one.\n- Every entry cites its source document.\n- Any difference you cannot explain goes on the\
+    \ review list; do not\n  force a match.\n- Statements are drafts until a person reviews them.\n"
+mcps:
+- key: stripe
+  name: Stripe (Bookkeeping firm)
+  json_spec:
+    type: url
+    endpoint_url: https://mcp.stripe.com
+- key: gmail
+  name: Gmail (Bookkeeping firm)
+  json_spec:
+    type: url
+    endpoint_url: https://gmailmcp.googleapis.com/mcp/v1
+agents:
+- key: intake
+  name: Document intake
+  model: ${setup.model}
+  instruction: 'Receive invoices, receipts and statements from clients, name each
+
+    file by client, date and type, and save it to the client''s folder.'
+  toolsets:
+  - agentarea/context
+- key: reconciler
+  name: Reconciler
+  model: ${setup.model}
+  instruction: 'Match Stripe payouts, payments and fees against the client''s
+
+    records following the bookkeeping rules, and list every difference.'
+  mcps:
+  - stripe
+  skills:
+  - bookkeeping_rules
+  toolsets:
+  - agentarea/context
+  - agentarea/shell
+- key: reporter
+  name: Reporter
+  model: ${setup.model}
+  instruction: 'On the first working day of the month draft the client''s statements
+
+    for the previous month from the reconciled records.'
+  skills:
+  - bookkeeping_rules
+  toolsets:
+  - agentarea/context
+  - agentarea/shell
+- key: client_manager
+  name: Client manager
+  model: ${setup.model}
+  instruction: 'Send each client their reviewed statements and the list of open
+
+    questions, in plain language.'
+  mcps:
+  - gmail
+  toolsets:
+  - agentarea/context
+automations:
+- key: weekly_reconciliation
+  cron: 0 5 * * 1
+  agent: reconciler
+  prompt: Reconcile last week's Stripe activity.
+- key: monthly_statements
+  cron: 0 6 1 * *
+  agent: reporter
+  prompt: Draft last month's statements.
+tasks:
+- key: try_demo_statement
+  name: 'Try: draft a demo statement'
+  agent: reporter
+  prompt: |
+    Draft November's statement for the demo client Northwind Studio from the reconciled records
+    below, following the bookkeeping rules. Answer in the chat and save nothing.
+    Opening bank balance 1 Nov: 12,400.00 EUR. Closing bank balance 30 Nov: 15,045.00 EUR.
+    Income: Stripe payouts 9,860.00 (gross sales 10,200.00, Stripe fees 340.00).
+    Expenses: rent 2,500.00; software 415.00; contractor invoice #A-117 3,000.00.
+    Bank fees: 25.00.
+    Give income, expenses, the net result and the bank movement, and list every difference you
+    cannot explain on a review list.

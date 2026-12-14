@@ -1,0 +1,152 @@
+schema_version: 0.1.0
+name: design-bureau
+display_name: Design bureau
+description: >-
+  A design and engineering bureau run by agents. Intake takes client requests, the estimator prices a
+  project from its documents, procurement collects supplier prices, and one agent sends estimates and
+  supplier requests by mail — each letter only after the chief engineer approves it. A digest of the
+  week goes out every Friday.
+  Try it: run the saved task "Try: price a demo estimate".
+  Telegram is optional: to take client requests there, connect a Telegram bot (its token from @BotFather) to the Request intake agent after install.
+metadata:
+  developer: AgentArea
+  category: organizations
+  capabilities:
+  - interactive
+  - write
+policies:
+- key: letters_need_approval
+  subject: dispatch
+  target: '*'
+  effect: approval
+  message: Every letter to a client or supplier waits for the chief engineer.
+- key: estimate_budget
+  subject: estimator
+  target: spend
+  effect: cap
+  billing_currency: USD
+  params:
+    amount_usd: '5.00'
+    period: run
+  message: One estimate costs at most $5 in model usage.
+- key: bureau_budget
+  subject: workspace
+  target: spend
+  effect: cap
+  billing_currency: USD
+  params:
+    amount_usd: '200.00'
+    period: month
+  message: The whole bureau spends at most $200 a month.
+- key: procurement_call_limit
+  subject: procurement
+  target: execution
+  effect: cap
+  params:
+    max_tool_calls_total: 200
+  message: Price collection stops after 200 tool calls in one run.
+- key: no_file_deletes
+  subject: workspace
+  target: tool:workspace_files_delete
+  effect: deny
+  message: No agent deletes workspace files.
+setup:
+- key: model
+  label: Model
+  type: string
+  required: false
+  help: The platform default model is preselected; pick another from your workspace if you like.
+skills:
+- key: estimate_rules
+  name: Estimate rules
+  source_type: content
+  content: '# Estimate rules
+
+
+    - Take quantities only from the project''s specification and drawings.
+
+    - Price every line against the bureau''s rate sheet; never invent a rate.
+
+    - Mark every assumption next to the line it affects.
+
+    - Output a table: item, unit, quantity, rate, total, source document.
+
+    '
+mcps:
+- key: gmail
+  name: Gmail (Design bureau)
+  json_spec:
+    type: url
+    endpoint_url: https://gmailmcp.googleapis.com/mcp/v1
+agents:
+- key: intake
+  name: Request intake
+  model: ${setup.model}
+  instruction: 'You take new requests from clients. Collect the scope, the object,
+
+    deadlines and attached documents, then save a short brief into the
+
+    project folder. Ask follow-up questions until the brief is complete.'
+  toolsets:
+  - agentarea/context
+- key: estimator
+  name: Estimator
+  model: ${setup.model}
+  instruction: 'You prepare cost estimates. Read the brief and the specification in
+
+    the project folder, calculate quantities and price them using the
+
+    estimate rules. Save the estimate as a draft for the chief engineer.'
+  skills:
+  - estimate_rules
+  toolsets:
+  - agentarea/context
+  - agentarea/shell
+- key: procurement
+  name: Procurement
+  model: ${setup.model}
+  instruction: 'You collect supplier prices for the materials in an estimate. Search
+
+    for current prices, record the supplier, the price and the link, and
+
+    save a comparison table next to the estimate.'
+  toolsets:
+  - agentarea/web
+  - agentarea/context
+- key: dispatch
+  name: Dispatch
+  model: ${setup.model}
+  instruction: 'You send approved estimates to clients and price requests to
+
+    suppliers by email. Attach exactly the files you are given and add
+
+    nothing that is not in them.'
+  mcps:
+  - gmail
+  toolsets:
+  - agentarea/context
+- key: digest
+  name: Weekly digest
+  model: ${setup.model}
+  instruction: 'Every Friday summarize the week: new requests, estimates in progress,
+
+    estimates waiting for review, and anything blocked.'
+  toolsets:
+  - agentarea/context
+automations:
+- key: friday_digest
+  cron: 0 15 * * 5
+  agent: digest
+  prompt: Prepare the weekly digest of requests and estimates.
+tasks:
+- key: try_demo_estimate
+  name: 'Try: price a demo estimate'
+  agent: estimator
+  prompt: |
+    Price this demo project with the estimate rules. Answer in the chat and save nothing.
+    Project: partitions for a 120 m² office fit-out.
+    Specification: 46 m² of plasterboard partition (double board, 100 mm studs); 8 internal doors,
+    900 mm; 46 m² of mineral wool insulation, 50 mm; 92 m² of wall painting, two coats.
+    Rate sheet (EUR): partition 38.00 per m²; door supply and fit 240.00 each; insulation 6.50 per m²;
+    painting 7.00 per m².
+    Give the estimate table, the total, and every assumption next to the line it affects.
