@@ -1291,7 +1291,7 @@ type TriggerSpec struct {
 	// Enabled Whether the trigger is active immediately on creation.
 	Enabled *bool `json:"enabled,omitempty"`
 
-	// EventFilter Which events of the stream fire it: {"kinds": ["push"], "fields": {"raw_data.action": "opened"}}. Empty means every event.
+	// EventFilter Which events of the stream fire it: {"kinds": ["push"], "fields": {"body.action": "opened"}}. Empty means every event.
 	EventFilter *map[string]interface{} `json:"event_filter"`
 
 	// FailureThreshold Auto-disable after this many consecutive failed executions.

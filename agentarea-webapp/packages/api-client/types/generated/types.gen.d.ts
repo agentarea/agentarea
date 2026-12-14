@@ -11298,7 +11298,7 @@ export type TriggerCreate = {
     /**
      * Event Filter
      *
-     * Which events of the stream fire it: {"kinds": ["push"], "fields": {"raw_data.action": "opened"}}. Empty means every event.
+     * Which events of the stream fire it: {"kinds": ["push"], "fields": {"body.action": "opened"}}. Empty means every event.
      */
     event_filter?: {
         [key: string]: unknown;
@@ -11658,7 +11658,7 @@ export type TriggerSpec = {
     /**
      * Event Filter
      *
-     * Which events of the stream fire it: {"kinds": ["push"], "fields": {"raw_data.action": "opened"}}. Empty means every event.
+     * Which events of the stream fire it: {"kinds": ["push"], "fields": {"body.action": "opened"}}. Empty means every event.
      */
     event_filter?: {
         [key: string]: unknown;

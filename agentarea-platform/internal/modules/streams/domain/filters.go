@@ -118,19 +118,10 @@ func kindMatches(kind, allowed string) bool {
 	return kind == allowed || strings.HasPrefix(kind, allowed+".") || strings.HasPrefix(allowed, kind+".")
 }
 
-// ValueAt is the value at a dotted path in event data, nil when absent; body.* reads raw_data
-// for a legacy generic webhook that carries no body.
+// ValueAt is the value at a dotted path in event data, nil when absent.
 func ValueAt(data map[string]any, path string) (any, bool) {
-	parts := strings.Split(path, ".")
-	if parts[0] == "body" {
-		if _, hasBody := data["body"]; !hasBody {
-			if _, hasRaw := data["raw_data"]; hasRaw {
-				parts[0] = "raw_data"
-			}
-		}
-	}
 	var v any = data
-	for _, p := range parts {
+	for _, p := range strings.Split(path, ".") {
 		m, ok := v.(map[string]any)
 		if !ok {
 			return nil, false

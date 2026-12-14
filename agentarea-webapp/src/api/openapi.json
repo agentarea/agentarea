@@ -20539,7 +20539,7 @@
                 "type": "null"
               }
             ],
-            "description": "Which events of the stream fire it: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\": \"opened\"}}. Empty means every event.",
+            "description": "Which events of the stream fire it: {\"kinds\": [\"push\"], \"fields\": {\"body.action\": \"opened\"}}. Empty means every event.",
             "title": "Event Filter"
           },
           "failure_threshold": {
@@ -21144,7 +21144,7 @@
                 "type": "null"
               }
             ],
-            "description": "Which events of the stream fire it: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\": \"opened\"}}. Empty means every event.",
+            "description": "Which events of the stream fire it: {\"kinds\": [\"push\"], \"fields\": {\"body.action\": \"opened\"}}. Empty means every event.",
             "title": "Event Filter"
           },
           "failure_threshold": {

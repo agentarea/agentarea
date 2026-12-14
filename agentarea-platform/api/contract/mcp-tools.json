@@ -3419,7 +3419,7 @@
    },
    {
     "name": "streams_create_forward",
-    "description": "Copy every matching event of this stream into the output streams.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
+    "description": "Copy every matching event of this stream into the output streams.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"body.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -8647,7 +8647,7 @@
    },
    {
     "name": "streams_create_forward",
-    "description": "Copy every matching event of this stream into the output streams.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"raw_data.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
+    "description": "Copy every matching event of this stream into the output streams.\n\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"body.action\":\n\"opened\"}}; empty copies every event. The caller must be able to edit every\noutput stream.",
     "inputSchema": {
      "properties": {
       "stream_id": {
