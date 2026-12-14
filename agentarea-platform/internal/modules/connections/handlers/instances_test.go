@@ -77,3 +77,13 @@ func TestCreatedIs202ForContainers(t *testing.T) {
 		}
 	}
 }
+
+// environment lists the MCP server's set variables, and answers a service
+// error as its siblings do rather than as a blanket 500.
+func TestConnectionEnvironmentListsSetVariables(t *testing.T) {
+	id := uuid.New()
+	s, _ := harness(t, true, func(w *world) { w.instances[id] = true })
+	if code, body := call(t, s, http.MethodGet, "/connections/"+id.String()+"/environment", ""); code != http.StatusOK || !strings.Contains(body, `"env_vars":[]`) {
+		t.Errorf("environment: %d %s", code, body)
+	}
+}

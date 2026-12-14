@@ -228,7 +228,7 @@ func connectionEnvironment(w http.ResponseWriter, r *http.Request, svc *service.
 	id := pathID(r, "connection_id")
 	names, err := svc.InstanceEnvironment(r.Context(), c, id)
 	if err != nil {
-		return httpx.HTTPError(http.StatusInternalServerError, "Internal server error").Wrap(err)
+		return err
 	}
 	return ok(w, wirejson.Object{
 		{Key: "connection_id", Value: id.String()},

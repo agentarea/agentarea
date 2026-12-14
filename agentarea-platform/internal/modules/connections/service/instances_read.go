@@ -178,8 +178,11 @@ func (s *Service) InstanceEnvironment(ctx context.Context, c authn.Caller, id uu
 	out := []string{}
 	err := s.read(ctx, c, func(sess db.Session) error {
 		inst, ok, err := s.d.Instances.Get(ctx, sess, id)
-		if err != nil || !ok {
+		if err != nil {
 			return err
+		}
+		if !ok {
+			return ErrInstanceNotFound()
 		}
 		m := s.d.Secrets.Manager(sess, c.UserID)
 		for _, n := range inst.EnvVars() {
