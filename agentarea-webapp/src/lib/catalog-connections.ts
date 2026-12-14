@@ -23,6 +23,19 @@ export function existingConnectionsHref(
   return `/connections?${CATALOG_SOURCE_PARAM}=${encodeURIComponent(itemId)}`;
 }
 
+/**
+ * The name a new connection from a catalog item gets: the item's name for the
+ * first, "<name> N" once the workspace has some, so a second account is never
+ * mistaken for the first. The API names a signed-in connection the same way.
+ */
+export function nextConnectionName(base: string, existing: string[]): string {
+  if (existing.length === 0) return base;
+  const taken = new Set(existing);
+  let n = existing.length + 1;
+  while (taken.has(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
+
 /** A catalog item set up by signing in (an HTTP API), not by configuring an MCP server. */
 export function isCatalogApi(spec: unknown): boolean {
   return (

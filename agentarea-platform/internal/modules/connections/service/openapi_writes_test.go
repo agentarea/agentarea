@@ -28,6 +28,8 @@ import (
 
 // writesStore is openapi_connections for reads and writes.
 type writesStore struct {
+	// workspace is the session's, which the real store stamps on a row.
+	workspace string
 	rows      map[uuid.UUID]domain.Connection
 	dispatch  map[uuid.UUID]map[string]any
 	insertErr error
@@ -93,9 +95,14 @@ func (m *writesStore) Insert(_ context.Context, _ db.Session, n store.Connection
 		AvailableTools: writesTools(n.AvailableTools), Status: n.Status, CreatedAt: n.Now, UpdatedAt: n.Now,
 		SpecContent: writesSpec(n.SpecContent), AllowedAuthOrigins: n.AllowedAuthOrigins,
 	}
+	c.WorkspaceID = m.workspace
 	if n.AuthConfigID != nil {
 		s := n.AuthConfigID.String()
 		c.AuthConfigID = &s
+	}
+	if n.RegistryItemID != nil {
+		s := n.RegistryItemID.String()
+		c.RegistryItemID = &s
 	}
 	m.rows[n.ID] = c
 	return c, nil
@@ -153,6 +160,14 @@ func (g *writesGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) (
 		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
 	}
 	return out, nil
+}
+// ListObjects is what the caller reads: every connection granted to an owner.
+func (g *writesGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
+	ids := make([]string, 0, len(g.owners))
+	for id := range g.owners {
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 func (g *writesGraph) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
 	if g.personal[q.ID] {
@@ -648,6 +663,8 @@ func TestUpdateConnectionAuthRefusalKeepsHeaders(t *testing.T) {
 func TestConnectCatalogAPI(t *testing.T) {
 	f := newWritesFixture(t, true, governanceapi.Policy{})
 	keyed, signIn, broken := uuid.New(), uuid.New(), uuid.New()
+	f.conns.workspace = f.ws.ID()
+	f.svc.d.Instances = listedInstances{}
 	f.svc.d.CatalogItems = oaItems{
 		keyed: {ID: keyed, Name: "Pets", Spec: map[string]any{"base_url": "https://api.example.com",
 			"api_key": map[string]any{"fields": []any{map[string]any{"name": "X-Key", "location": "header", "label": "Key"}}}}},
@@ -671,6 +688,34 @@ func TestConnectCatalogAPI(t *testing.T) {
 	}
 	if v.Connection.Name != "Pets" || f.secrets.values[domain.SecretHeaderKey(v.Connection.ID, "X-Key")] != "k" {
 		t.Fatalf("connection = %+v, secrets = %v", v.Connection, f.secrets.values)
+	}
+	// Another account from the same item is a connection of its own, named apart.
+	for _, want := range []string{"Pets 2", "Pets 3"} {
+		again, err := f.svc.ConnectCatalogAPI(ctx, f.caller, keyed, [][2]string{{"X-Key", "k2"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if again.Connection.ID == v.Connection.ID || again.Connection.Name != want {
+			t.Fatalf("again = %+v, want a new connection named %q", again.Connection, want)
+		}
+	}
+}
+
+func TestNextConnectionName(t *testing.T) {
+	for _, tc := range []struct {
+		existing []string
+		want     string
+	}{
+		{nil, "Pets"},
+		{[]string{"Pets"}, "Pets 2"},
+		{[]string{"My pets"}, "Pets 2"},
+		{[]string{"Pets", "Pets 2"}, "Pets 3"},
+		{[]string{"Pets 2"}, "Pets 3"},
+		{[]string{"Pets", "Pets 3"}, "Pets 4"},
+	} {
+		if got := nextConnectionName("Pets", tc.existing); got != tc.want {
+			t.Errorf("nextConnectionName(%q) = %q, want %q", tc.existing, got, tc.want)
+		}
 	}
 }
 

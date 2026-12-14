@@ -666,9 +666,10 @@ func TestConnectRoundTrip(t *testing.T) {
 func TestAuthorizeCatalogItemCreatesAPendingConnection(t *testing.T) {
 	p := newOAuthProvider(t)
 	f := newOAuthFixture(t, p, Config{})
-	conns := &writesStore{rows: map[uuid.UUID]domain.Connection{}}
+	conns := &writesStore{workspace: f.caller.Workspace.ID(), rows: map[uuid.UUID]domain.Connection{}}
 	graph := &writesGraph{personal: map[string]bool{}, owners: map[string]bool{}, allowed: map[string]bool{}, managers: map[string]bool{}}
-	f.svc.d.OpenAPIWrites, f.svc.d.Graph, f.svc.d.Out = conns, graph, newWritesOut(t, true)
+	f.svc.d.OpenAPIWrites, f.svc.d.Connections, f.svc.d.Graph, f.svc.d.Out = conns, conns, graph, newWritesOut(t, true)
+	f.svc.d.Instances = listedInstances{}
 	item := uuid.New()
 	desc := "Acme API"
 	f.items[item] = CatalogAPIItem{ID: item, Name: "Acme", Description: &desc, Spec: map[string]any{
@@ -709,6 +710,16 @@ func TestAuthorizeCatalogItemCreatesAPendingConnection(t *testing.T) {
 	var st oauthState
 	if err := json.Unmarshal([]byte(raw), &st); err != nil || st.TargetKind != kindOpenAPIConnection || st.ConnectionID != connID.String() {
 		t.Fatalf("state %s %v", raw, err)
+	}
+	// Signing in from the item again adds a second connection, named apart.
+	_, again, err := f.svc.OAuthAuthorize(context.Background(), f.caller, AuthorizeRequest{
+		Target: OAuthTarget{CatalogItemID: &item}, Mode: "custom", Custom: CustomOAuthApp{ClientID: &cid, ClientSecret: &sec},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again == connID || conns.rows[again].Name != "Acme 2" || conns.rows[connID].Name != "Acme" {
+		t.Fatalf("again %s = %+v, first %+v", again, conns.rows[again], conns.rows[connID])
 	}
 }
 

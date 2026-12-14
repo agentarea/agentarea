@@ -15,6 +15,7 @@ import {
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { ConnectionCostSection } from "../../components/ConnectionCostSection";
+import { ConnectionNameSection } from "../../components/ConnectionNameSection";
 import {
   cleanHeaderRows,
   CustomHeadersEditor,
@@ -118,6 +119,13 @@ export default function OpenAPIConnectionSettings({
               ? tReadOnly("platformDescription")
               : tReadOnly("description")}
           </NoticeBanner>
+        )}
+
+        {canEdit && (
+          <ConnectionNameSection
+            connectionId={connection.id}
+            name={connection.name}
+          />
         )}
 
         {canEdit && signsInWithOAuth && (

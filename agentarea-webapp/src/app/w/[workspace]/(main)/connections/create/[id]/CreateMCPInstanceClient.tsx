@@ -25,6 +25,7 @@ import { StartAgentButton } from "@/components/ui/start-agent-button";
 import FormLabel from "@/components/FormLabel/FormLabel";
 import FormError from "@/components/FormError";
 import { apiErrorDetail } from "@/lib/api-errors";
+import { nextConnectionName } from "@/lib/catalog-connections";
 import { ToolsTable } from "../../components/ToolsTable";
 import {
   CredentialEncryptionNote,
@@ -311,7 +312,13 @@ function apiErrorText(raw: string | null | undefined, fallback: string): string 
   return raw;
 }
 
-function UrlConnectForm({ server }: { server: MCPServer }) {
+function UrlConnectForm({
+  server,
+  defaultName,
+}: {
+  server: MCPServer;
+  defaultName: string;
+}) {
   const router = useWorkspaceRouter();
   const t = useTranslations("MCPServersPage.createInstance.connect");
   const remoteHeaders = remoteHeaderFields(server);
@@ -321,7 +328,7 @@ function UrlConnectForm({ server }: { server: MCPServer }) {
 
   const { register, getValues, watch } = useForm<UrlFormValues>({
     defaultValues: {
-      instanceName: getTitle(server),
+      instanceName: defaultName,
       fields: remoteHeaders.map((h) => h.default || ""),
     },
   });
@@ -711,14 +718,16 @@ function UrlConnectForm({ server }: { server: MCPServer }) {
 function DockerCommandForm({
   server,
   egressExits,
+  defaultName,
 }: {
   server: MCPServer;
   egressExits: EgressExitChoices | null;
+  defaultName: string;
 }) {
   const router = useWorkspaceRouter();
   const t = useTranslations("MCPServersPage.createInstance");
 
-  const [instanceName, setInstanceName] = useState(getTitle(server));
+  const [instanceName, setInstanceName] = useState(defaultName);
   const [instanceDescription, setInstanceDescription] = useState(
     server.description
   );
@@ -886,15 +895,25 @@ function DockerCommandForm({
 export default function CreateMCPInstanceClient({
   server,
   egressExits,
+  existingNames,
 }: {
   server: MCPServer;
   egressExits: EgressExitChoices | null;
+  /** Connections already made from the same catalog item: the new one is named apart. */
+  existingNames: string[];
 }) {
   const connType = getConnectionType(server);
+  const defaultName = nextConnectionName(getTitle(server), existingNames);
 
   if (connType === "url") {
-    return <UrlConnectForm server={server} />;
+    return <UrlConnectForm server={server} defaultName={defaultName} />;
   }
 
-  return <DockerCommandForm server={server} egressExits={egressExits} />;
+  return (
+    <DockerCommandForm
+      server={server}
+      egressExits={egressExits}
+      defaultName={defaultName}
+    />
+  );
 }
