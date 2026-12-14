@@ -296,3 +296,20 @@ func TestReconcilePatchNamesWhatChangedAndRefusesATypeChange(t *testing.T) {
 		t.Fatalf("manifest: %v", err)
 	}
 }
+
+// refuseMCPTools stands in for agents' preset check: it refuses a tool of type mcp.
+func refuseMCPTools(spec []byte) error {
+	if strings.Contains(string(spec), `"type":"mcp"`) {
+		return errors.New("malformed tools")
+	}
+	return nil
+}
+
+func TestAnAgentItemAPresetCannotReadIsRefusedBeforeItIsStored(t *testing.T) {
+	svc := New(Deps{DB: fakeDB{}, PresetTools: refuseMCPTools})
+	e := Entry{ExternalID: "bad", Name: "bad", Spec: map[string]any{"name": "bad", "tools": []any{map[string]any{"type": "mcp", "name": "srv"}}}}
+	_, err := svc.syncItem(context.Background(), platformWorkspace(), domain.Registry{ID: "r", RegistryType: domain.TypeAgents}, e, domain.Item{}, nil)
+	if got := SyncErrorMessage(err); got != "agent 'bad': malformed tools" {
+		t.Fatalf("%q (%v)", got, err)
+	}
+}

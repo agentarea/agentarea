@@ -108,21 +108,6 @@ func joinAnd(items []string) string {
 	return out + " and " + items[len(items)-1]
 }
 
-// legacyAgentKept blocks moving a one-agent folder's install to a bundle
-// whose one agent has another key and no renamed_from: it would create a
-// second agent and orphan the first.
-func legacyAgentKept(b *Bundle, prior *priorInstall) []PreviewIssue {
-	if prior == nil || len(prior.bundle.Agents) != 1 || prior.bundle.Agents[0].Key != RootAgentKey || len(b.Agents) != 1 {
-		return nil
-	}
-	a := b.Agents[0]
-	if a.Key == RootAgentKey || a.RenamedFrom != nil || prior.owned(KindAgent, RootAgentKey) == nil {
-		return nil
-	}
-	return []PreviewIssue{blockIssue(a.Key, fmt.Sprintf("the last install was a one-agent folder whose agent is '%s'; add renamed_from: %s to agent '%s' "+
-		"to update that agent in place, or this deploy creates a second agent and leaves '%s' orphaned", RootAgentKey, RootAgentKey, a.Key, RootAgentKey))}
-}
-
 // renamed is the prior install with each renamed object under its new key,
 // in what it recorded and in the specs and references it declared.
 func (p *priorInstall) renamed(renames map[entityRef]string) *priorInstall {

@@ -81,6 +81,22 @@ func (sp agentSpec) tools(errs *fieldErrs) []domain.Tool {
 	return out
 }
 
+// CheckPresetTools refuses a catalog agent spec whose tools a preset could
+// not read, naming each entry ToolConfig refuses.
+func CheckPresetTools(spec []byte) error {
+	sp, err := parseAgentSpec(catalogapi.CatalogItem{Spec: spec})
+	if err != nil {
+		return err
+	}
+	var errs fieldErrs
+	sp.tools(&errs)
+	if len(errs) > 0 {
+		b, _ := json.Marshal(errs)
+		return fmt.Errorf("malformed tools: %s", b)
+	}
+	return nil
+}
+
 // PresetMalformedError is a preset the response model refuses: the route answers 500.
 type PresetMalformedError struct {
 	Name string

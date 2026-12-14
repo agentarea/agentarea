@@ -238,12 +238,8 @@ func ParseTool(v any, loc []any, errs *fieldErrs) (domain.Tool, bool) {
 		valid = valid || t == tagStr
 	}
 	if !valid {
-		msg := "Input tag '" + tagStr + "' found using 'type' does not match any of the expected tags: 'code', 'connection', 'agent'"
-		if tagStr == "mcp" || tagStr == "openapi" {
-			// The per-kind types a connection had before it was one entity (ADR-0071).
-			msg += `; an MCP server or an API connection is {"type": "connection", "name": "<connection id>"}`
-		}
-		*errs = append(*errs, httpx.FieldError{Type: "union_tag_invalid", Loc: loc, Msg: msg})
+		*errs = append(*errs, httpx.FieldError{Type: "union_tag_invalid", Loc: loc,
+			Msg: "Input tag '" + tagStr + "' found using 'type' does not match any of the expected tags: 'code', 'connection', 'agent'"})
 		return domain.Tool{}, false
 	}
 	loc = append(append([]any{}, loc...), tagStr)

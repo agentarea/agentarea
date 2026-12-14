@@ -1,7 +1,6 @@
 package service
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
@@ -58,17 +57,6 @@ func TestMissingConnectionToolRoundTrip(t *testing.T) {
 	after, _ := wirejson.Marshal(ToolStored(again), wirejson.Compact)
 	if string(before) != string(after) {
 		t.Errorf("stored %s, then %s", before, after)
-	}
-}
-
-// The per-kind types a connection had before it was one entity are refused,
-// with the entry to send instead (ADR-0071).
-func TestPerKindToolTypesRefused(t *testing.T) {
-	for _, raw := range []string{`{"type":"mcp","name":"srv"}`, `{"type":"openapi","name":"petstore","settings":{"openapi_connection_id":"x"}}`} {
-		_, errs := parse(t, raw)
-		if len(errs) != 1 || errs[0].Type != "union_tag_invalid" || !strings.Contains(errs[0].Msg, `{"type": "connection", "name": "<connection id>"}`) {
-			t.Errorf("%s: %v", raw, errs)
-		}
 	}
 }
 

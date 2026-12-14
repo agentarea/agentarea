@@ -8,9 +8,8 @@ import (
 	"testing"
 )
 
-// The Acme channel as an install of the one-agent folder layout recorded it
-// (agent key "agent"), before it moved to agentarea.yaml.
-func acmeLegacy(t *testing.T) Bundle {
+// The Acme channel's last install, its agent keyed "agent".
+func acmePrior(t *testing.T) Bundle {
 	return mustParse(t, `
 name: acme-channel
 agents:
@@ -60,25 +59,18 @@ func planned(p ImportPreview) []string {
 	return out
 }
 
-func TestAcmeMovesToAgentareaYAMLByRenamedFrom(t *testing.T) {
+func TestAcmeAgentRenamedFromUpdatesInPlace(t *testing.T) {
 	f := newDeployFixture(t)
-	legacy := acmeLegacy(t)
-	_, first, err := f.install(t, &legacy, nil)
+	prev := acmePrior(t)
+	_, first, err := f.install(t, &prev, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	prior := &priorInstall{bundle: legacy, result: first}
-
-	unrenamed := planOf(t, f, loadFolder(t, acmeTeam("")), prior)
-	want := "the last install was a one-agent folder whose agent is 'agent'; add renamed_from: agent to agent 'channel-host' to update " +
-		"that agent in place, or this deploy creates a second agent and leaves 'agent' orphaned"
-	if got := blockMessages(unrenamed); !reflect.DeepEqual(got, []string{want}) {
-		t.Fatalf("blocks = %q", got)
-	}
+	prior := &priorInstall{bundle: prev, result: first}
 
 	team := loadFolder(t, acmeTeam("renamed_from: agent\n"))
 	if got := keysOf(team.Policies); !reflect.DeepEqual(got, []string{"instagram-off", "telegram-publish-approval"}) {
-		t.Fatalf("policies = %v: a one-agent subject keeps its key", got)
+		t.Fatalf("policies = %v: a renamed subject keeps the policy keys", got)
 	}
 	p := planOf(t, f, team, prior)
 	if len(p.Blocks()) != 0 {

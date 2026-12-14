@@ -310,3 +310,14 @@ func TestCatalogPackageRefusesAMirrorThatLeavesItsArea(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckPresetToolsRefusesWhatAPresetCannotRead(t *testing.T) {
+	if err := CheckPresetTools([]byte(`{"name": "a", "tools": [{"type": "code", "name": "agentarea/shell"}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	for _, spec := range []string{`{"tools": [{"type": "mcp", "name": "srv"}]}`, `{"tools": [{"type": "code"}]}`, `{"tools": "x"}`} {
+		if err := CheckPresetTools([]byte(spec)); err == nil || !strings.Contains(err.Error(), "malformed tools") {
+			t.Errorf("%s: %v", spec, err)
+		}
+	}
+}

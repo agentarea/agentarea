@@ -28,8 +28,6 @@ const (
 	bundleMaxNodes  = 200_000
 	yamlMaxDepth    = 64
 	folderYAMLBytes = 1024 * 1024
-	// RootAgentKey is the key of the agent an agent folder declares.
-	RootAgentKey = "agent"
 )
 
 var (
@@ -267,11 +265,7 @@ func LoadBundleFolder(files StrPairs) (Bundle, []PreviewIssue, error) {
 		}
 	}
 	if _, entry := files.Get(EntryFile); !entry {
-		msg := "agentarea.yaml: missing; the folder root must hold agentarea.yaml"
-		if _, oneAgent := files.Get("agent.yaml"); oneAgent {
-			msg += "; the one-agent agent.yaml layout is no longer read: move the agent to agents/<key>.md under an agentarea.yaml (ADR-0060)"
-		}
-		return Bundle{}, nil, &BundleParseError{msg}
+		return Bundle{}, nil, &BundleParseError{"agentarea.yaml: missing; the folder root must hold agentarea.yaml"}
 	}
 	return loadEntryFolder(files)
 }

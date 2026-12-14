@@ -58,6 +58,8 @@ type Deps struct {
 	Credentials api.RegistryCredentials
 	// PlatformSecrets resolves and records a manifest's credentials.
 	PlatformSecrets api.PlatformSecrets
+	// PresetTools checks an agent item's tools at sync; nil fails an agents sync.
+	PresetTools func(spec []byte) error
 	// RateLimit is the workspace-registry sync's limiter; nil leaves that
 	// route unmounted.
 	RateLimit httpx.RateLimiter
@@ -85,6 +87,7 @@ func New(d Deps) *Module {
 		DB: d.DB, Specs: store.Specs{}, Registries: store.Registries{}, Authority: d.Authority,
 		APIURL: d.APIURL, Log: d.Log, Now: d.Now,
 		Sync: store.Sync{}, Uses: d.Uses, Mirror: d.Mirror, Credentials: d.Credentials, PlatformSecrets: d.PlatformSecrets,
+		PresetTools: d.PresetTools,
 	}
 	if d.Net != nil {
 		gh := d.GitHub

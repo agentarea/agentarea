@@ -19,7 +19,6 @@ import {
 import {
 	MANIFEST_FILE,
 	decideExisting,
-	folderRefusal,
 	formatBundlePlan,
 	isDeployRunning,
 	isPlanChanged,
@@ -463,9 +462,11 @@ export async function runDeploy(
 		const sets = parseSetFlags(flags['set']);
 		const folder = await readAgentFolder(root);
 		skipped = folder.skipped;
-		const refusal = folderRefusal(folder.files, dir ?? '.');
-		if (refusal) {
-			throw new Error(refusal);
+		if (folder.files[MANIFEST_FILE] === undefined) {
+			const named = dir ?? '.';
+			throw new Error(
+				`No ${MANIFEST_FILE} in ${named}. Run \`agentarea init ${named}\` to scaffold one.`,
+			);
 		}
 
 		const targetName =
@@ -594,12 +595,6 @@ async function runOrgDeploy(
 				throw new Error(
 					`Team ${team.name}: no ${MANIFEST_FILE} in ${teamRoot}.`,
 				);
-			}
-
-			// `agentarea convert` on the organization converts every team.
-			const refusal = folderRefusal(folder.files, root);
-			if (refusal) {
-				throw new Error(`Team ${team.name}: ${refusal}`);
 			}
 
 			const files = mergeShared(

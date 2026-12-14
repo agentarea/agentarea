@@ -823,7 +823,7 @@ type AnalyzeRequest struct {
 	// Bundle A canonical bundle, as an earlier analyze returned it.
 	Bundle *BundleInput `json:"bundle"`
 
-	// Files A bundle folder: relative POSIX path -> UTF-8 file text, rooted at agentarea.yaml (or the deprecated agent.yaml). 5MB total.
+	// Files A bundle folder: relative POSIX path -> UTF-8 file text, rooted at agentarea.yaml. 5MB total.
 	Files *map[string]string `json:"files"`
 
 	// Into The install to update: its id, or the name of exactly one install. Without it the bundle's name must be free in the workspace, else the plan blocks with code bundle_exists.
@@ -861,7 +861,7 @@ type BundleInput struct {
 	Policies *[]BundlePolicyInput `json:"policies,omitempty"`
 	Projects *[]BundleProject     `json:"projects,omitempty"`
 
-	// SchemaVersion The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder.
+	// SchemaVersion The bundle format: 2, whose MCP servers and API connections are one connections list.
 	SchemaVersion *string         `json:"schema_version,omitempty"`
 	Setup         *[]SetupField   `json:"setup,omitempty"`
 	Skills        *[]BundleSkill  `json:"skills,omitempty"`
@@ -893,7 +893,7 @@ type BundleOutput struct {
 	Policies *[]BundlePolicy  `json:"policies,omitempty"`
 	Projects *[]BundleProject `json:"projects,omitempty"`
 
-	// SchemaVersion The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder.
+	// SchemaVersion The bundle format: 2, whose MCP servers and API connections are one connections list.
 	SchemaVersion *string         `json:"schema_version,omitempty"`
 	Setup         *[]SetupField   `json:"setup,omitempty"`
 	Skills        *[]BundleSkill  `json:"skills,omitempty"`

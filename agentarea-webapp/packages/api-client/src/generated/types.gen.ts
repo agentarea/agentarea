@@ -711,7 +711,7 @@ export type AnalyzeRequest = {
     /**
      * Files
      *
-     * A bundle folder: relative POSIX path -> UTF-8 file text, rooted at agentarea.yaml (or the deprecated agent.yaml). 5MB total.
+     * A bundle folder: relative POSIX path -> UTF-8 file text, rooted at agentarea.yaml. 5MB total.
      */
     files?: {
         [key: string]: string;
@@ -1314,7 +1314,7 @@ export type BundleInput = {
     /**
      * Schema Version
      *
-     * The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder.
+     * The bundle format: 2, whose MCP servers and API connections are one connections list.
      */
     schema_version?: string;
     /**
@@ -1385,7 +1385,7 @@ export type BundleOutput = {
     /**
      * Schema Version
      *
-     * The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder.
+     * The bundle format: 2, whose MCP servers and API connections are one connections list.
      */
     schema_version?: string;
     /**

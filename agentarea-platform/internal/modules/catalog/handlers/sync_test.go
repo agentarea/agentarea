@@ -54,7 +54,7 @@ func syncServer(t *testing.T, regs map[string]domain.Registry, ws scope.Workspac
 	ss := &syncStore{}
 	svc := service.New(service.Deps{DB: fakeDB{}, Registries: &fakeStore{registries: regs}, Authority: authority(true),
 		Sync: ss, Uses: struct{ api.ItemUses }{}, Fetch: service.Fetcher{Net: plainNet{}, GitHub: service.DefaultGitHub()},
-		Log: slog.New(slog.DiscardHandler)})
+		Log: slog.New(slog.DiscardHandler), PresetTools: func([]byte) error { return nil }})
 	errs := httpx.NewErrors("http://api", slog.New(slog.DiscardHandler), MapError)
 	r := chi.NewRouter()
 	Mount(r, errs, admit, New(svc, nil, nil, func(context.Context) error { return nil }).WithRateLimit(allow, nil))

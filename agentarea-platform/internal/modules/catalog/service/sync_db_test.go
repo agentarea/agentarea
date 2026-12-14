@@ -123,7 +123,8 @@ func syncService(t *testing.T) (*Service, *sources, *httptest.Server, *fakeUses)
 	t.Cleanup(ts.Close)
 	uses := &fakeUses{}
 	svc := New(Deps{DB: d, Specs: store.Specs{}, Registries: store.Registries{}, Sync: store.Sync{}, Uses: uses,
-		Fetch: fetcherFor(ts), Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})), PublicHTTPS: func(context.Context, string) bool { return true }})
+		Fetch: fetcherFor(ts), Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})), PublicHTTPS: func(context.Context, string) bool { return true },
+		PresetTools: refuseMCPTools})
 	return svc, src, ts, uses
 }
 
@@ -249,6 +250,21 @@ func TestASkippedItemLeavesTheSourceUnreadAndRecordsWhy(t *testing.T) {
 	}
 	if got := registryNow(t, svc, r.ID); got.LastSyncError == nil || *got.LastSyncError != "the source is not a valid JSON or YAML index" {
 		t.Fatalf("recorded %v", got.LastSyncError)
+	}
+}
+
+func TestAnAgentWhoseToolsAPresetCannotReadIsSkippedAndNotStored(t *testing.T) {
+	svc, src, ts, _ := syncService(t)
+	ctx := context.Background()
+	src.set("/agents.json", `"a1"`, `{"agents": [{"name": "good", "tools": [{"type": "code", "name": "agentarea/shell"}]},
+		{"name": "bad", "tools": [{"type": "mcp", "name": "srv"}]}]}`)
+	r := platformRegistry(t, svc, domain.TypeAgents, ts.URL+"/agents.json")
+	st, err := svc.SyncRegistry(ctx, r.ID, false)
+	if err != nil || st.NewSpecs != 1 || st.Skipped != 1 || st.SkippedItems[0] != (SkippedItem{ExternalID: "bad", Reason: "agent 'bad': malformed tools"}) {
+		t.Fatalf("%+v %v", st, err)
+	}
+	if n, err := svc.countItems(ctx, r.ID); err != nil || n != 1 {
+		t.Fatalf("items stored %d %v", n, err)
 	}
 }
 

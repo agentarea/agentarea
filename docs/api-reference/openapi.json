@@ -1350,7 +1350,7 @@
                 "type": "null"
               }
             ],
-            "description": "A bundle folder: relative POSIX path -> UTF-8 file text, rooted at agentarea.yaml (or the deprecated agent.yaml). 5MB total.",
+            "description": "A bundle folder: relative POSIX path -> UTF-8 file text, rooted at agentarea.yaml. 5MB total.",
             "title": "Files"
           },
           "into": {
@@ -2459,7 +2459,7 @@
             "default": "2",
             "title": "Schema Version",
             "type": "string",
-            "description": "The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder."
+            "description": "The bundle format: 2, whose MCP servers and API connections are one connections list."
           },
           "setup": {
             "items": {
@@ -2588,7 +2588,7 @@
             "default": "2",
             "title": "Schema Version",
             "type": "string",
-            "description": "The bundle format: 2, whose MCP servers and API connections are one connections list. A v1 bundle (0.1.0, with mcps and openapi) is refused; the AgentArea CLI converts a v1 folder."
+            "description": "The bundle format: 2, whose MCP servers and API connections are one connections list."
           },
           "setup": {
             "items": {

@@ -158,7 +158,7 @@ test('teamSharedFiles copies only what the team includes, a skill with its whole
 	]);
 	t.deepEqual(
 		teamSharedFiles(
-			'name: s\nmcp: {include: ./shared/**, exclude: ./shared/mcp/*}\n',
+			'name: s\nconnections: {include: ./shared/**, exclude: ./shared/mcp/*}\n',
 			shared,
 		),
 		{
