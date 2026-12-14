@@ -39,9 +39,11 @@ func (s *Service) Consumers(ctx context.Context, c authn.Caller, id uuid.UUID) (
 	if err != nil {
 		return nil, err
 	}
-	name := it.API.Connection.Name
+	var name string
 	if it.Instance != nil {
 		name = it.Instance.Instance.Name
+	} else {
+		name = it.API.Connection.Name
 	}
 	uses, err := s.d.Agents.MCPConsumers(ctx, c.Workspace, id.String(), name)
 	if err != nil {
