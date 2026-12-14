@@ -34,8 +34,8 @@ policies:
   target: execution
   effect: cap
   params:
-    max_tool_calls_total: 60
-  message: One site audit makes at most 60 tool calls.
+    max_tool_calls_total: 150
+  message: One site audit makes at most 150 tool calls.
 - key: monthly_budget
   subject: workspace
   target: spend
