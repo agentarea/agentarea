@@ -27,6 +27,8 @@ export interface AgentData {
   mcpServers: MCPServer[];
   llmModelInstances: ModelInstance[];
   mcpInstanceList: MCPServerInstance[];
+  /** The MCP connections could not be listed; the list is empty for that, not for want of any. */
+  mcpInstancesFailed: boolean;
   builtinTools: unknown[];
   /** What the workspace denies or holds for approval, whatever the agent sets. */
   toolVerdicts: WorkspaceToolVerdicts;
@@ -63,6 +65,12 @@ export async function loadAgentData(): Promise<AgentData> {
   // Fetch MCP server instances
   const mcpInstancesResponse = await listMCPServerInstances();
   const mcpInstanceList = mcpInstancesResponse.data || [];
+  if (mcpInstancesResponse.error) {
+    console.error(
+      "Failed to load MCP connections:",
+      mcpInstancesResponse.error
+    );
+  }
 
   // Fetch code tools (previously called builtin tools)
   const codeToolsResponse = await listAllTools({ include: "code" });
@@ -81,6 +89,7 @@ export async function loadAgentData(): Promise<AgentData> {
     mcpServers,
     llmModelInstances,
     mcpInstanceList,
+    mcpInstancesFailed: Boolean(mcpInstancesResponse.error),
     builtinTools,
     toolVerdicts: toolPolicies.data
       ? workspaceToolVerdicts(toolPolicies.data)

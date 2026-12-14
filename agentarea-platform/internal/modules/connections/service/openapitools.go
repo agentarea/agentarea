@@ -200,8 +200,9 @@ func (s *Service) CallOpenAPI(ctx context.Context, ws scope.Workspace, call api.
 	if !ok {
 		return api.OpenAPIResult{Error: "connection not found", ToolName: openapispec.Slugify(call.Operation)}
 	}
-	// The agent's own right, or the run's user's for a connection selected
-	// for the run, as refuseUnusable asks of an MCP server.
+	// The agent's own right, or the run user's, for any connection bound
+	// into the run (the agent's or one selected for it), as refuseUnusable
+	// asks of an MCP server.
 	allowed, err := s.agentMayUse(ctx, call.AgentID, "openapi_connection", conn.ID, func() (bool, error) {
 		if call.UserID != "" {
 			ok, err := s.perms.Check(ctx, "User:"+call.UserID, "use_connection", "openapi_connection", conn.ID)

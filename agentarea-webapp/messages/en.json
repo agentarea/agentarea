@@ -859,6 +859,7 @@
         }
       },
       "loadOpenapiConnectionsFailed": "Couldn't load OpenAPI connections",
+      "loadMcpConnectionsFailed": "Couldn't load MCP connections",
       "loadingOpenapiConnections": "Loading OpenAPI connections...",
       "loadInstanceFailed": "Couldn't load the MCP connection for editing",
       "updateInstanceFailed": "Couldn't update the MCP connection",

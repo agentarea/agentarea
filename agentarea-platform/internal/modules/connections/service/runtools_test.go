@@ -245,6 +245,27 @@ func TestRunToolsSelectedAPIConnections(t *testing.T) {
 	}
 }
 
+// An agent config naming "crm" by name names an MCP server; a selected API
+// connection that happens to be called "crm" is bound on its own, without
+// taking over that config's restriction.
+func TestRunToolsSelectedAPIConnectionDoesNotTakeAnMCPNameRef(t *testing.T) {
+	f := newRTFixture()
+	id := uuid.New()
+	f.conns.rows[id] = domain.Connection{ID: id.String(), Name: "crm", AvailableTools: []domain.Tool{{Name: "list"}, {Name: "drop"}}}
+	f.graph.allowed["User:u1#"+id.String()] = true
+	got, err := f.resolve(t, runsapi.AgentSpec{Tools: []runsapi.ToolConfig{
+		{Type: "connection", Name: "crm", Settings: runsapi.ToolConfigSettings{AllowedTools: []string{"find"}}},
+	}}, id.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range []string{"list", "drop"} {
+		if b := got.Bindings[op]; b.OpenAPI == nil || b.OpenAPI.ConnectionID != id.String() {
+			t.Fatalf("API connection %s not bound unrestricted: %+v", op, got.Bindings)
+		}
+	}
+}
+
 func TestRunToolsOpenAPISplitAndCodeToolsets(t *testing.T) {
 	f := newRTFixture()
 	id := uuid.New()

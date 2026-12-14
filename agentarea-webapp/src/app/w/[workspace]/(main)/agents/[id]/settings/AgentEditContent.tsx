@@ -29,6 +29,7 @@ export default async function AgentEditContent({
       mcpServers={agentData.mcpServers}
       llmModelInstances={agentData.llmModelInstances}
       mcpInstanceList={agentData.mcpInstanceList}
+      mcpInstancesFailed={agentData.mcpInstancesFailed}
       builtinTools={agentData.builtinTools}
       toolVerdicts={agentData.toolVerdicts}
       initialData={agentData.initialData}

@@ -24,6 +24,7 @@ import { InfoHint } from "@/components/InfoHint";
 import { MCPInstanceConfigForm } from "@/components/MCPInstanceConfigForm";
 import { PickerPanel } from "@/components/ResourcePicker/PickerPanel";
 import { ResourcePickerList } from "@/components/ResourcePicker/ResourcePicker";
+import SectionLoadError from "@/components/SectionLoadError";
 import { Button } from "@/components/ui/button";
 import { CountSegmentedControl } from "@/components/ui/count-segmented-control";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
@@ -110,6 +111,8 @@ type ToolConfigProps = {
   >;
   mcpServers: MCPServer[];
   mcpInstanceList: McpInstance[];
+  /** The MCP connections could not be listed (the page's server render). */
+  mcpInstancesFailed?: boolean;
   builtinTools: unknown[];
   builtinToolFields?: UseFieldArrayReturn<
     AgentFormValues,
@@ -143,6 +146,7 @@ const ToolConfig = ({
   appendTool,
   mcpServers,
   mcpInstanceList,
+  mcpInstancesFailed = false,
   builtinTools: builtinToolsInput,
   builtinToolFields,
   removeBuiltinTool,
@@ -882,9 +886,28 @@ const ToolConfig = ({
                       : null
                   }
                   serverIconSrc={serverIconSrc}
-                  loading={loadingOpenapiConnections}
-                  failed={Boolean(openapiLoadError)}
+                  // Each kind loads on its own: one failing still lists the
+                  // other, with the failure said inline.
+                  loading={
+                    loadingOpenapiConnections && connectionItems.length === 0
+                  }
+                  failed={Boolean(openapiLoadError) && mcpInstancesFailed}
                   onRefresh={loadOpenapiConnections}
+                  loadErrors={
+                    <>
+                      {mcpInstancesFailed && (
+                        <SectionLoadError
+                          message={t("create.loadMcpConnectionsFailed")}
+                        />
+                      )}
+                      {openapiLoadError && (
+                        <SectionLoadError
+                          message={openapiLoadError}
+                          onRetry={loadOpenapiConnections}
+                        />
+                      )}
+                    </>
+                  }
                 />
               )}
             </PickerPanel>

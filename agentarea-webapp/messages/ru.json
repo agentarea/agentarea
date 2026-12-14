@@ -860,6 +860,7 @@
         }
       },
       "loadOpenapiConnectionsFailed": "Не удалось загрузить OpenAPI-подключения",
+      "loadMcpConnectionsFailed": "Не удалось загрузить MCP-подключения",
       "loadingOpenapiConnections": "Загрузка OpenAPI-подключений...",
       "loadInstanceFailed": "Не удалось загрузить MCP-подключение для редактирования",
       "updateInstanceFailed": "Не удалось обновить MCP-подключение",

@@ -60,6 +60,7 @@ export function ConnectionsToolsTab({
   loading,
   failed,
   onRefresh,
+  loadErrors,
 }: {
   query: string;
   connections: ToolConnection[];
@@ -76,6 +77,8 @@ export function ConnectionsToolsTab({
   loading: boolean;
   failed: boolean;
   onRefresh: () => void;
+  /** A kind that failed to load while the other listed, said above the list. */
+  loadErrors?: ReactNode;
 }) {
   const t = useTranslations("AgentsPage.create");
   const needle = query.trim().toLowerCase();
@@ -89,6 +92,7 @@ export function ConnectionsToolsTab({
 
   return (
     <>
+      {!failed && loadErrors && <div className="px-5 pt-2">{loadErrors}</div>}
       <ResourcePickerList
         query={query}
         heading={t("connectionsHeading")}

@@ -128,8 +128,10 @@ func (s *Service) extractParameters(ctx context.Context, ws scope.Workspace, t d
 		s.log.WarnContext(ctx, "LLM parameter extraction failed", "trigger_id", t.ID, "error", err.Error())
 		return
 	}
+	// The run's resource keys, as runs reads them.
+	resources := append(runsapi.ConnectionParams(), runsapi.ParamSkills, runsapi.ParamFiles)
 	for k, v := range extracted {
-		if domain.ExtractedKeyAllowed(params, k) {
+		if domain.ExtractedKeyAllowed(params, k, resources) {
 			params[k] = v
 		}
 	}

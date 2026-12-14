@@ -269,7 +269,9 @@ func (s *Service) withSelected(ctx context.Context, ws scope.Workspace, starter 
 			if c.Type != "connection" {
 				continue
 			}
-			if c.Name == ref.name {
+			// A config naming a connection by name names an MCP server (as
+			// configKinds reads it), never an API connection of that name.
+			if found[id] == "mcp" && c.Name == ref.name {
 				configs[i].Name = ref.id
 				inherited = true
 				break
