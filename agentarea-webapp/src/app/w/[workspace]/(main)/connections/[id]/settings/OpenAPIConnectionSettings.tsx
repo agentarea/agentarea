@@ -61,8 +61,18 @@ export default function OpenAPIConnectionSettings({
       : null
   );
 
+  // A sign-in that just finished: "created" when it made this connection
+  // from the catalog, so the page cannot be mistaken for an older one.
+  const [justConnected] = useState<"created" | "signedIn" | null>(() =>
+    searchParams.get("created") === "1"
+      ? "created"
+      : searchParams.get("oauth") === "success"
+        ? "signedIn"
+        : null
+  );
+
   useEffect(() => {
-    if (searchParams.get("oauth")) {
+    if (searchParams.get("oauth") || searchParams.get("created")) {
       router.replace(`/connections/${connection.id}/settings`, {
         scroll: false,
       });
@@ -113,6 +123,18 @@ export default function OpenAPIConnectionSettings({
           <FormError>{t("oauthError", { reason: oauthError })}</FormError>
         )}
         {error && <FormError>{error}</FormError>}
+        {justConnected && !oauthError && (
+          <NoticeBanner
+            title={t(
+              justConnected === "created" ? "createdTitle" : "signedInTitle",
+              { name: connection.name }
+            )}
+          >
+            {t(
+              justConnected === "created" ? "createdDetail" : "signedInDetail"
+            )}
+          </NoticeBanner>
+        )}
         {!canEdit && (
           <NoticeBanner title={tReadOnly("title")}>
             {connection.managed_by === "platform"

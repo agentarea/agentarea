@@ -1491,7 +1491,11 @@
         "headers": "Headers",
         "queryParams": "Query parameters",
         "secretCount": "{count, plural, =0 {none encrypted} one {# encrypted} other {# encrypted}}"
-      }
+      },
+      "createdTitle": "Created a new connection, “{name}”",
+      "createdDetail": "You're signed in and agents can use it now. Rename it below to tell it apart from your other accounts.",
+      "signedInTitle": "Signed in to “{name}”",
+      "signedInDetail": "The connection is authorized again. There's no need to sign in again."
     },
     "sourceFilter": "From the catalog: {name}",
     "group": {

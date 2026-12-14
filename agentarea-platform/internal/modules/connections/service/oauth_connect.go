@@ -119,6 +119,9 @@ type oauthState struct {
 	ReturnTo      string   `json:"return_to"`
 	Scopes        []string `json:"scopes"`
 	WorkspaceSlug string   `json:"workspace_slug,omitempty"`
+	// Created: the flow made its connection (a catalog item connected), so
+	// its landing says a new connection exists rather than a sign-in renewed.
+	Created bool `json:"created,omitempty"`
 }
 
 type returnedFlow struct {
@@ -826,7 +829,7 @@ func (s *Service) OAuthAuthorize(ctx context.Context, c authn.Caller, req Author
 	st := oauthState{
 		TargetKind: kind, ConnectionID: connID.String(), AuthConfigID: authID,
 		WorkspaceID: c.Workspace.ID(), UserID: c.UserID, CodeVerifier: verifier,
-		ReturnTo: req.ReturnTo, WorkspaceSlug: c.Workspace.Slug(),
+		ReturnTo: req.ReturnTo, WorkspaceSlug: c.Workspace.Slug(), Created: req.Target.CatalogItemID != nil,
 	}
 	if own != nil {
 		st.Scopes = slices.Clone(requested)
@@ -1178,10 +1181,14 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 		s.VerifyInBackground(c.Workspace, connID)
 	}
 	s.countOAuth(s.oauthProvider(authConfigIssuer(a.Config)), "succeeded")
+	done := [][2]string{{"oauth", "success"}}
 	if s.installURL(&a) != "" {
-		return oaWithQuery(landing, [2]string{"oauth", "success"}, [2]string{"install", "1"}), nil
+		done = append(done, [2]string{"install", "1"})
 	}
-	return oaWithQuery(landing, [2]string{"oauth", "success"}), nil
+	if flow.Created {
+		done = append(done, [2]string{"created", "1"})
+	}
+	return oaWithQuery(landing, done...), nil
 }
 
 // exchangeError is OAuthCodeExchangeError: the reason the landing page reports.
