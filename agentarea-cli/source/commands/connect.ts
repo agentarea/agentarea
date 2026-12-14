@@ -95,11 +95,11 @@ function clientApi(): ClientApi {
 		},
 		async addMcp(clientId, mcpInstanceId) {
 			unwrap(
-				(await sdk.addMcpInstanceToClientV1ClientsClientIdMcpInstancesPost({
+				(await sdk.addConnectionToClientV1ClientsClientIdConnectionsPost({
 					path: {client_id: clientId},
 					body: {id: mcpInstanceId},
 				} as never)) as SdkResult,
-				'attach the MCP instance to the client',
+				'attach the MCP server connection to the client',
 			);
 		},
 	};
@@ -127,12 +127,24 @@ async function setClientKind(
 	);
 }
 
+// The workspace's MCP server connections, every page of them (ADR-0071).
 async function listMcpInstances(): Promise<ClientRef[]> {
-	const instances = unwrap<Array<{id: string; name: string}>>(
-		(await sdk.listMcpServerInstancesV1McpServerInstancesGet({})) as SdkResult,
-		'list MCP instances',
-	);
-	return instances.map(instance => ({id: instance.id, name: instance.name}));
+	const instances: ClientRef[] = [];
+	for (;;) {
+		const page = unwrap<{
+			items: Array<{id: string; name: string}>;
+			total: number;
+		}>(
+			(await sdk.listConnectionsV1ConnectionsGet({
+				query: {kind: 'mcp', limit: 1000, offset: instances.length},
+			})) as SdkResult,
+			'list MCP server connections',
+		);
+		instances.push(...page.items.map(item => ({id: item.id, name: item.name})));
+		if (page.items.length === 0 || instances.length >= page.total) {
+			return instances;
+		}
+	}
 }
 
 function connectionsPath(): string {

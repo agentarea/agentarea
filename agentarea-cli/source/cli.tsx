@@ -16,7 +16,7 @@ const cli = meow(
 	  login                     Sign in through the browser (OAuth + PKCE)
 	  logout [--all]            Sign out of this API's host (--all: every host)
 	  <resource> <verb> [args]  Run any resource action (agents, tasks,
-	                            policies, access, mcp-servers, mcp-instances,
+	                            policies, access, mcp-servers, connections,
 	                            providers, models, triggers, workspace,
 	                            projects, skills, clients, ...)
 	  <resource>                List a resource's verbs
