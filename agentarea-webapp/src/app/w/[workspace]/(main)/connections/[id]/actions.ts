@@ -28,6 +28,15 @@ export async function verifyInstance(instanceId: string) {
   return verifyMCPServerInstance(instanceId);
 }
 
+/**
+ * A sign-in just finished on this connection (the OAuth callback lands here):
+ * the list and the connection's pages drop anything rendered before it.
+ */
+export async function signInFinishedAction(connectionId: string) {
+  revalidatePath(await requestWorkspacePath("/connections"));
+  revalidatePath(await requestWorkspacePath(`/connections/${connectionId}`));
+}
+
 /** Delete a connection of either kind (ADR-0071). */
 export async function deleteConnectionAction(connectionId: string) {
   const result = await deleteConnection(connectionId);

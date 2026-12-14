@@ -32,7 +32,7 @@ import type { SecretRow } from "../../components/SecretRows";
 import { SectionEditAction } from "../../components/SectionEditAction";
 import { OAuthConnectPanel } from "../../OAuthConnectPanel";
 import type { OpenAPIConnection } from "../../types";
-import { updateConnectionAction } from "../actions";
+import { signInFinishedAction, updateConnectionAction } from "../actions";
 
 type Section = "headers" | "queryParams";
 
@@ -70,6 +70,10 @@ export default function OpenAPIConnectionSettings({
         ? "signedIn"
         : null
   );
+
+  useEffect(() => {
+    if (justConnected) void signInFinishedAction(connection.id);
+  }, [justConnected, connection.id]);
 
   useEffect(() => {
     if (searchParams.get("oauth") || searchParams.get("created")) {
@@ -150,7 +154,9 @@ export default function OpenAPIConnectionSettings({
           />
         )}
 
-        {canEdit && signsInWithOAuth && (
+        {/* Just signed in: the banner says it is connected, and no sign-in
+            is offered until the page is opened again. */}
+        {canEdit && signsInWithOAuth && !justConnected && (
           <SectionCard>
             <SectionCardHead
               icon={<KeyRound />}
