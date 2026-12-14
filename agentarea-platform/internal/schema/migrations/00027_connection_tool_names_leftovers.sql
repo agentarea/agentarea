@@ -15,11 +15,50 @@ WHERE status IN ('pending', 'approved') AND policy_name ~ '^(tool:)?(mcp|openapi
 
 -- A run still going: the tool names of its governance_snapshot policies, every key kept in its
 -- place and every other value's text as it was (the column is json).
+--
+-- approvers_by_tool is the one map keyed by tool name. Where it has both a per-kind key and the
+-- conn: one (mcp:x and conn:x), renaming would give the object one key twice, so those keys are
+-- merged into one at the first one's place: the union of their approvers, each once, the keys'
+-- lists taken in byte order of the old key (conn: first), as the run's normaliser merges them.
+-- A key no other key collides with keeps its value as it was.
+-- +goose StatementBegin
+CREATE FUNCTION pg_temp.approvers_27(m json) RETURNS json
+LANGUAGE sql IMMUTABLE AS $$
+    WITH e AS (
+        SELECT k, v, i, regexp_replace(k, '^(tool:)?(mcp|openapi):', '\1conn:') AS nk
+        FROM json_each(m) WITH ORDINALITY AS l(k, v, i)
+    ), g AS (
+        SELECT nk, min(i) AS pos, count(*) AS n FROM e GROUP BY nk
+    ), w AS (
+        SELECT e.nk, x.who, min(x.j + 1000000 * r.rk) AS o
+        FROM (SELECT nk, k, v, rank() OVER (PARTITION BY nk ORDER BY k COLLATE "C") AS rk FROM e) r
+        JOIN e ON e.nk = r.nk AND e.k = r.k,
+        LATERAL json_array_elements_text(CASE WHEN json_typeof(e.v) = 'array' THEN e.v ELSE '[]' END) WITH ORDINALITY AS x(who, j)
+        GROUP BY e.nk, x.who
+    )
+    SELECT coalesce(json_object_agg(g.nk, CASE WHEN g.n = 1 THEN (SELECT e.v FROM e WHERE e.nk = g.nk)
+        ELSE coalesce((SELECT json_agg(w.who ORDER BY w.o) FROM w WHERE w.nk = g.nk), '[]') END ORDER BY g.pos), '{}')
+    FROM g
+$$;
+-- +goose StatementEnd
+
+-- +goose StatementBegin
+CREATE FUNCTION pg_temp.policy_27(p json) RETURNS json
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT CASE WHEN json_typeof(p) <> 'object' THEN p ELSE (
+        SELECT json_object_agg(k, CASE WHEN k = 'approval' AND json_typeof(v) = 'object' THEN (
+            SELECT json_object_agg(ak, CASE WHEN ak = 'approvers_by_tool' AND json_typeof(av) = 'object'
+                THEN pg_temp.approvers_27(av) ELSE av END ORDER BY ai)
+            FROM json_each(v) WITH ORDINALITY AS a(ak, av, ai)) ELSE v END ORDER BY i)
+        FROM json_each(p) WITH ORDINALITY AS l(k, v, i)) END
+$$;
+-- +goose StatementEnd
+
 -- +goose StatementBegin
 CREATE FUNCTION pg_temp.snapshot_policies_27(s json) RETURNS json
 LANGUAGE sql STABLE AS $$
     SELECT json_object_agg(k, CASE WHEN k IN ('effective_policy', 'requested_policy')
-        THEN regexp_replace(v::text, '(^|[^\\])"(tool:)?(mcp|openapi):', '\1"\2conn:', 'g')::json ELSE v END ORDER BY i)
+        THEN regexp_replace(pg_temp.policy_27(v)::text, '(^|[^\\])"(tool:)?(mcp|openapi):', '\1"\2conn:', 'g')::json ELSE v END ORDER BY i)
     FROM json_each(s) WITH ORDINALITY AS l(k, v, i)
 $$;
 -- +goose StatementEnd
@@ -33,8 +72,10 @@ WHERE t.status NOT IN ('completed', 'failed', 'cancelled', 'canceled', 'terminat
   AND json_typeof(t.task_metadata->'governance_snapshot') = 'object'
   AND (t.task_metadata->'governance_snapshot')::text ~ '"(tool:)?(mcp|openapi):';
 
--- The helper lives for the session, which goose may reuse for a later migration.
+-- The helpers live for the session, which goose may reuse for a later migration.
 DROP FUNCTION pg_temp.snapshot_policies_27(json);
+DROP FUNCTION pg_temp.policy_27(json);
+DROP FUNCTION pg_temp.approvers_27(json);
 
 -- The platform toolsets follow. agentarea/openapi_connections is gone and
 -- agentarea/mcp_servers kept only its spec tools: both kinds of connection are
@@ -102,10 +143,12 @@ WHERE NOT EXISTS (
 DELETE FROM public.client_platform_toolsets
 WHERE regexp_replace(toolset, '^agentarea/', '') = 'openapi_connections';
 
--- A rule on one of those tools holds for its connections tool too: one on
--- openapi_connections moves there, one on mcp_servers or an instance tool of
--- it is copied there, so a deny or an approval keeps holding. A copy is made
--- once: an equal rule on the connections tool is not added twice.
+-- A deny or an approval rule on one of those tools holds for its connections
+-- tool too: one on openapi_connections moves there, one on mcp_servers or an
+-- instance tool of it is copied there. A copy is made once: an equal rule on
+-- the connections tool is not added twice. An allow rule is left on the old
+-- name, where it matches nothing: copying it would allow more than was
+-- allowed. The migration says how many there are.
 -- +goose StatementBegin
 CREATE FUNCTION pg_temp.conn_target_27(target text) RETURNS text
 LANGUAGE sql IMMUTABLE AS $$
@@ -125,7 +168,7 @@ INSERT INTO public.policies (id, subject_type, subject_id, target, effect, param
 SELECT gen_random_uuid(), p.subject_type, p.subject_id, pg_temp.conn_target_27(p.target), p.effect, p.params, p.condition,
     p.enabled, p.priority, p.workspace_id, p.created_by, p.created_at, now(), p.managed_by
 FROM public.policies p
-WHERE p.target ~ '^tool:(agentarea/)?mcp_servers' AND pg_temp.conn_target_27(p.target) IS NOT NULL
+WHERE p.effect IN ('deny', 'approval') AND p.target ~ '^tool:(agentarea/)?mcp_servers' AND pg_temp.conn_target_27(p.target) IS NOT NULL
   AND NOT EXISTS (
       SELECT 1 FROM public.policies q
       WHERE q.workspace_id = p.workspace_id AND q.subject_type = p.subject_type AND q.subject_id = p.subject_id
@@ -134,7 +177,21 @@ WHERE p.target ~ '^tool:(agentarea/)?mcp_servers' AND pg_temp.conn_target_27(p.t
 
 UPDATE public.policies
 SET target = pg_temp.conn_target_27(target), updated_at = now()
-WHERE target ~ '^tool:(agentarea/)?openapi_connections' AND pg_temp.conn_target_27(target) IS NOT NULL;
+WHERE effect IN ('deny', 'approval') AND target ~ '^tool:(agentarea/)?openapi_connections' AND pg_temp.conn_target_27(target) IS NOT NULL;
+
+-- +goose StatementBegin
+DO $$
+DECLARE
+    n int;
+BEGIN
+    SELECT count(*) INTO n FROM public.policies
+    WHERE effect = 'allow' AND pg_temp.conn_target_27(target) IS NOT NULL;
+    IF n > 0 THEN
+        RAISE NOTICE '00027: % allow rules on openapi_connections or mcp_servers instance tools are left on their old names and not carried to agentarea/connections',
+            n;
+    END IF;
+END $$;
+-- +goose StatementEnd
 
 DROP FUNCTION pg_temp.conn_target_27(text);
 DROP FUNCTION pg_temp.agent_tools_27(jsonb);

@@ -51,13 +51,16 @@ func TestLeftoverPerKindToolNamesTakeOneName(t *testing.T) {
 			VALUES (gen_random_uuid(), $1, 'u1', 'c', 't', $2, '{}', 'h', $3, 'r', '[]', now(), now(), now())`, ws, name, status)
 	}
 	exec(`INSERT INTO agents (id, name, status, workspace_id, created_by, slug, tools) VALUES ($1, 'A', 'active', $2, 'u1', 'a', '[]')`, agent, ws)
-	snapshot := func(mcp, api string) string {
+	// approvers_by_tool holding both the per-kind and the conn: key merges into one key at the
+	// first one's place, approvers unioned, conn:'s first.
+	snapshot := func(mcp, api, approvers string) string {
 		return `{"trace":"t1","governance_snapshot":{"requested_policy":{"tools":{"allowed":null,"denied":["` + mcp + `crm:create_*"]}},` +
 			`"effective_policy":{"tools":{"allowed":["` + api + `pets:list","shell"],"denied":["` + mcp + `crm:create_*"]},` +
-			`"approval":{"escalation_rules":["` + mcp + conn + `:push"],"approvers_by_tool":{"` + mcp + conn + `:push":["user:a"]}}},` +
+			`"approval":{"escalation_rules":["` + mcp + conn + `:push"],"approvers_by_tool":{` + approvers + `}}},` +
 			`"limit_ceilings":{"b":"1","a":"2"},"revision":2},"z":"mcp:kept"}`
 	}
-	old, renamed := snapshot("mcp:", "openapi:"), snapshot("conn:", "conn:")
+	old := snapshot("mcp:", "openapi:", `"conn:`+conn+`:push":["user:b","user:a"],"shell":["user:z"],"mcp:`+conn+`:push":["user:a","user:c"],"openapi:pets:list":null`)
+	renamed := snapshot("conn:", "conn:", `"conn:`+conn+`:push":["user:b","user:a","user:c"],"shell":["user:z"],"conn:pets:list":null`)
 	running, done := uuid.NewString(), uuid.NewString()
 	for id, status := range map[string]string{running: "running", done: "failed"} {
 		exec(`INSERT INTO tasks (id, agent_id, description, status, task_metadata, workspace_id, created_by)
@@ -128,7 +131,8 @@ func TestLeftoverPerKindToolNamesTakeOneName(t *testing.T) {
 // The toolsets follow the connections: agentarea/openapi_connections becomes
 // agentarea/connections and agentarea/mcp_servers gains it, on agents and on
 // clients, once; a method stays off only where every source had it off, and a
-// rule on those tools holds for the connections tool too (ADR-0071).
+// deny or approval rule on those tools holds for the connections tool too,
+// while an allow rule is not carried over (ADR-0071).
 func TestPlatformToolsetsMoveToConnections(t *testing.T) {
 	d := freshDB(t)
 	ctx := context.Background()
@@ -179,6 +183,9 @@ func TestPlatformToolsetsMoveToConnections(t *testing.T) {
 		"a4 deny tool:mcp_servers_*":                     "a4 deny tool:connections_*",
 		"a5 deny tool:mcp_servers_list_specs":            "",
 		"a6 approval tool:agentarea/openapi_connections": "a6 approval tool:agentarea/connections",
+		"a7 allow tool:openapi_connections_list":         "",
+		"a8 allow tool:agentarea/mcp_servers":            "",
+		"a9 allow tool:mcp_servers_verify":               "",
 	}
 	for rule := range rules {
 		f := strings.Fields(rule)
@@ -219,7 +226,7 @@ func TestPlatformToolsetsMoveToConnections(t *testing.T) {
 		}
 		var want []string
 		for old, added := range rules {
-			if !strings.Contains(old, "openapi_connections") {
+			if !strings.Contains(old, "openapi_connections") || added == "" {
 				want = append(want, old)
 			}
 			if added != "" {

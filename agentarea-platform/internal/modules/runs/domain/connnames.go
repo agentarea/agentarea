@@ -26,8 +26,13 @@ var kindToolName = regexp.MustCompile(`^(tool:)?(mcp|openapi):`)
 // so a replay of any history decides as the first run did. Applying it twice
 // gives the same result, and it does not change p.
 //
-// Delete once no run started before migration 00025 can still be live: every
-// task created before it is completed, failed, cancelled or terminated.
+// Delete once no run started before migration 00025 can still be live: no
+// task created before it is pending, submitted, running, blocked or paused,
+// that is once this counts 0 in every deployment:
+//
+//	SELECT count(*) FROM tasks t, goose_db_version v
+//	WHERE v.version_id = 25 AND v.is_applied AND t.created_at < v.tstamp
+//	  AND t.status NOT IN ('completed', 'failed', 'cancelled', 'canceled', 'terminated');
 func ConnPolicyNames(p api.Policy) api.Policy {
 	if p.Tools != nil {
 		t := *p.Tools
