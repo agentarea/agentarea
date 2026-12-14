@@ -389,25 +389,6 @@ func previewBody(v any, errs *[]httpx.FieldError) (*string, any, bool) {
 	return u, spec, len(*errs) == n
 }
 
-// oaSharingBody is ConnectionSharingRequest.
-func oaSharingBody(v any, errs *[]httpx.FieldError) (bool, bool) {
-	o, ok := model(v, errs)
-	if !ok {
-		return false, false
-	}
-	raw, has := o.Get("shared")
-	if !has {
-		*errs = append(*errs, httpx.Missing("body", "shared"))
-		return false, false
-	}
-	b, isBool := raw.(bool)
-	if !isBool {
-		*errs = append(*errs, httpx.BoolType("body", "shared"))
-		return false, false
-	}
-	return b, true
-}
-
 // catalogConnectBody is CatalogConnectRequest: 1 to 16 {name, value}.
 func catalogConnectBody(v any, errs *[]httpx.FieldError) ([][2]string, bool) {
 	o, ok := model(v, errs)

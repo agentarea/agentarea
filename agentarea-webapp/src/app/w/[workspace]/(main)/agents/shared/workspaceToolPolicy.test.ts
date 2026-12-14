@@ -4,9 +4,10 @@ import { workspaceToolVerdicts } from "./workspaceToolPolicy";
 describe("workspaceToolVerdicts", () => {
   it("keeps only the tools the workspace denies or holds for approval", () => {
     const verdicts = workspaceToolVerdicts({
-      instances: [
+      connections: [
         {
-          instance_id: "github",
+          connection_id: "github",
+          kind: "mcp",
           tools: [
             {
               name: "delete_repo",
@@ -29,7 +30,8 @@ describe("workspaceToolVerdicts", () => {
           ],
         },
         {
-          instance_id: "wiki",
+          connection_id: "wiki",
+          kind: "openapi",
           tools: [
             {
               name: "read",

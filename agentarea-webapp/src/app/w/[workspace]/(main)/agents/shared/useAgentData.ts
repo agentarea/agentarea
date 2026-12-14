@@ -4,7 +4,7 @@ import {
   listAgents,
   listAllTools,
   listAPIKeys,
-  listMCPInstanceToolPolicies,
+  listConnectionsToolPolicies,
   listMCPServerInstances,
   listMCPServers,
   listModelInstances,
@@ -69,7 +69,7 @@ export async function loadAgentData(): Promise<AgentData> {
   const builtinTools = codeToolsResponse.data || [];
 
   // Without them the editor shows no workspace verdicts; the runtime still applies them.
-  const toolPolicies = await listMCPInstanceToolPolicies();
+  const toolPolicies = await listConnectionsToolPolicies();
   if (toolPolicies.error) {
     console.error(
       "Failed to load workspace tool policies:",

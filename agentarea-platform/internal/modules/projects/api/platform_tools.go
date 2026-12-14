@@ -19,9 +19,8 @@ type PlatformProject struct {
 
 // Link kinds of PlatformProjects.Link and Unlink.
 const (
-	LinkSkill       = "skill"
-	LinkAgent       = "agent"
-	LinkMCPInstance = "mcp_instance"
+	LinkSkill = "skill"
+	LinkAgent = "agent"
 	// LinkConnection links a connection of either kind (ADR-0071).
 	LinkConnection = "connection"
 )

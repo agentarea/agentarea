@@ -95,14 +95,6 @@ func mountClients(r chi.Router, _ func(rq request) chi.Router, w *gen.ServerInte
 	edit(request{pathUUIDs: []string{"client_id", "skill_id"}}).
 		Delete(p+"/{client_id}/skills/{skill_id}", w.RemoveSkillFromClientV1ClientsClientIdSkillsSkillIdDelete)
 	edit(request{pathUUIDs: id, body: clientAssociationBody(true)}).
-		Post(p+"/{client_id}/mcp-instances", w.AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost)
-	edit(request{pathUUIDs: []string{"client_id", "mcp_instance_id"}}).
-		Delete(p+"/{client_id}/mcp-instances/{mcp_instance_id}", w.RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete)
-	edit(request{pathUUIDs: id, body: clientAssociationBody(true)}).
-		Post(p+"/{client_id}/openapi-connections", w.AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost)
-	edit(request{pathUUIDs: []string{"client_id", "connection_id"}}).
-		Delete(p+"/{client_id}/openapi-connections/{connection_id}", w.RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete)
-	edit(request{pathUUIDs: id, body: clientAssociationBody(true)}).
 		Post(p+"/{client_id}/connections", w.AddConnectionToClientV1ClientsClientIdConnectionsPost)
 	edit(request{pathUUIDs: []string{"client_id", "connection_id"}}).
 		Delete(p+"/{client_id}/connections/{connection_id}", w.RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete)

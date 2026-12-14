@@ -421,79 +421,6 @@ func clientAllowedJSON(tools *[]string) ([]byte, error) {
 	return wirejson.Marshal(list, wirejson.Dumps)
 }
 
-// AddMCPInstance is add_mcp_instance: attach, or replace how an attached instance is served.
-func (x *Clients) AddMCPInstance(ctx context.Context, c authn.Caller, client uuid.UUID, instance string, prefix *string, allowed *[]string) error {
-	if err := x.checkClient(ctx, c.Workspace, client); err != nil {
-		return err
-	}
-	if x.p.Connections == nil {
-		return &UnwiredError{Feature: "attaching an MCP instance to a client"}
-	}
-	id, err := x.usableConnection(ctx, c, instance, "MCP instance", x.p.Connections.MCPInstance)
-	if err != nil {
-		return err
-	}
-	raw, err := clientAllowedJSON(allowed)
-	if err != nil {
-		return err
-	}
-	return x.s.write(ctx, c.Workspace, func(sess db.Session) error {
-		return clientStore().SetConnection(ctx, sess, client, id, prefix, raw)
-	})
-}
-
-// RemoveMCPInstance is remove_mcp_instance: it detaches an MCP server, not
-// an API connection (ADR-0071 keeps the per-kind routes per kind until they go).
-func (x *Clients) RemoveMCPInstance(ctx context.Context, c authn.Caller, client, instance uuid.UUID) error {
-	return x.removeConnection(ctx, c, client, instance, "mcp", "MCP instance")
-}
-
-// RemoveConnection is remove_connection: it detaches a connection of either kind.
-func (x *Clients) RemoveConnection(ctx context.Context, c authn.Caller, client, conn uuid.UUID) error {
-	return x.removeConnection(ctx, c, client, conn, "", "Connection")
-}
-
-// removeConnection detaches conn; kind, when set, refuses a connection the
-// workspace sees as another kind. Detaching what is not attached is a no-op.
-func (x *Clients) removeConnection(ctx context.Context, c authn.Caller, client, conn uuid.UUID, kind, label string) error {
-	if kind != "" && x.p.Connections != nil {
-		kinds, err := x.p.Connections.Kinds(ctx, c.Workspace, []string{conn.String()})
-		if err != nil {
-			return err
-		}
-		if k := kinds[conn.String()]; k != "" && k != kind {
-			return clientNotFound(label)
-		}
-	}
-	return x.s.write(ctx, c.Workspace, func(sess db.Session) error {
-		if err := x.inWorkspace(ctx, sess, client); err != nil {
-			return err
-		}
-		return clientStore().RemoveConnection(ctx, sess, client, conn)
-	})
-}
-
-// AddOpenAPIConnection is add_openapi_connection.
-func (x *Clients) AddOpenAPIConnection(ctx context.Context, c authn.Caller, client uuid.UUID, conn string, prefix *string, allowed *[]string) error {
-	if err := x.checkClient(ctx, c.Workspace, client); err != nil {
-		return err
-	}
-	if x.p.Connections == nil {
-		return &UnwiredError{Feature: "attaching an OpenAPI connection to a client"}
-	}
-	id, err := x.usableConnection(ctx, c, conn, "OpenAPI connection", x.p.Connections.OpenAPIConnection)
-	if err != nil {
-		return err
-	}
-	raw, err := clientAllowedJSON(allowed)
-	if err != nil {
-		return err
-	}
-	return x.s.write(ctx, c.Workspace, func(sess db.Session) error {
-		return clientStore().SetConnection(ctx, sess, client, id, prefix, raw)
-	})
-}
-
 // AddConnection is add_connection: attach a connection of either kind
 // (ADR-0071), or replace how an attached one is served. Its kind is read
 // from the connection; one the workspace does not see is "Connection not found".
@@ -512,19 +439,36 @@ func (x *Clients) AddConnection(ctx context.Context, c authn.Caller, client uuid
 		}
 		kind = kinds[conn]
 	}
+	look, label := x.p.Connections.MCPInstance, "MCP instance"
 	switch kind {
 	case "openapi":
-		return x.AddOpenAPIConnection(ctx, c, client, conn, prefix, allowed)
+		look, label = x.p.Connections.OpenAPIConnection, "OpenAPI connection"
 	case "mcp":
-		return x.AddMCPInstance(ctx, c, client, conn, prefix, allowed)
+	default:
+		return clientNotFound("Connection")
 	}
-	return clientNotFound("Connection")
+	id, err := x.usableConnection(ctx, c, conn, label, look)
+	if err != nil {
+		return err
+	}
+	raw, err := clientAllowedJSON(allowed)
+	if err != nil {
+		return err
+	}
+	return x.s.write(ctx, c.Workspace, func(sess db.Session) error {
+		return clientStore().SetConnection(ctx, sess, client, id, prefix, raw)
+	})
 }
 
-// RemoveOpenAPIConnection is remove_openapi_connection: it detaches an API
-// connection, not an MCP server.
-func (x *Clients) RemoveOpenAPIConnection(ctx context.Context, c authn.Caller, client, conn uuid.UUID) error {
-	return x.removeConnection(ctx, c, client, conn, "openapi", "OpenAPI connection")
+// RemoveConnection is remove_connection: it detaches a connection of either
+// kind. Detaching what is not attached is a no-op.
+func (x *Clients) RemoveConnection(ctx context.Context, c authn.Caller, client, conn uuid.UUID) error {
+	return x.s.write(ctx, c.Workspace, func(sess db.Session) error {
+		if err := x.inWorkspace(ctx, sess, client); err != nil {
+			return err
+		}
+		return clientStore().RemoveConnection(ctx, sess, client, conn)
+	})
 }
 
 // SetToolset is add_platform_toolset_to_client: ref resolves to a namespace

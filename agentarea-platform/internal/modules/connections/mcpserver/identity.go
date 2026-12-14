@@ -14,7 +14,7 @@ Finding a tool
 - Before you tell the user a tool or an integration is missing, or ask them to install or connect one, call tools_search. It searches every app connected to AgentArea that is ready to use.
 - Query with the action in two or three words, such as "create issue", "refund" or "send message". Words are matched against tool names and descriptions, not app names, and filler words only add noise. To search one app, pass connector: the exact connector name or connector_id from an earlier result. searched_connectors: 0 means no connector has that name, so search again without it.
 - Each result has connector_id, connector, tool and inputSchema. Run it with tools_call(connector, tool, arguments), passing the connector_id as connector; no separate schema lookup is needed.
-- Apps that still wait for sign-in are not searched. If nothing matches, look at mcp_servers_list and openapi_connections_list before you say the app is not connected.
+- Apps that still wait for sign-in are not searched. If nothing matches, look at connections_list before you say the app is not connected.
 - tools_call may return action_required: the user has to connect or sign in to that app. Give the user its url and call again after they say it is done. confirmation_required means the tool is destructive: ask the user, then call again with confirm=true.
 - A result with is_error whose text starts "Tool call refused:" was stopped by the organization's policy or by the person asked to approve it. Tell the user the reason. Do not look for another tool to get around it. A call that needs approval waits until a person decides.
 

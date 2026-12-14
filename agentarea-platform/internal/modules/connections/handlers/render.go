@@ -172,15 +172,6 @@ func (x response) visit(w http.ResponseWriter) error {
 }
 
 // The generated strict response objects, one visitor per operation.
-func (x response) VisitListConnectionsV1OpenapiConnectionsGetResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
-func (x response) VisitGetConnectionV1OpenapiConnectionsConnectionIdGetResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
-func (x response) VisitDeleteConnectionV1OpenapiConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
 func (x response) VisitListMcpAuthConfigsV1McpAuthConfigsGetResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
@@ -197,9 +188,6 @@ func (x response) VisitDeleteMcpAuthConfigV1McpAuthConfigsConfigIdDeleteResponse
 	return x.visit(w)
 }
 func (x response) VisitCreateOauthLinkV1McpOauthLinksPostResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
-func (x response) VisitListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
 func (x response) VisitGetOauthLinkV1McpOauthLinksLinkIdGetResponse(w http.ResponseWriter) error {

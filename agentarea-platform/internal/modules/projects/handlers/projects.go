@@ -174,12 +174,6 @@ func (x response) VisitAddSkillToProjectV1ProjectsProjectIdSkillsPostResponse(w 
 func (x response) VisitRemoveSkillFromProjectV1ProjectsProjectIdSkillsSkillIdDeleteResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
-func (x response) VisitAddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
-func (x response) VisitRemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
 func (x response) VisitAddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
@@ -192,10 +186,10 @@ func (x response) VisitAddAgentToProjectV1ProjectsProjectIdAgentsPostResponse(w 
 func (x response) VisitRemoveAgentFromProjectV1ProjectsProjectIdAgentsAgentIdDeleteResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
-func (x response) VisitShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse(w http.ResponseWriter) error {
+func (x response) VisitShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
-func (x response) VisitUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse(w http.ResponseWriter) error {
+func (x response) VisitUnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
 func (x response) VisitGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetResponse(w http.ResponseWriter) error {
@@ -341,14 +335,6 @@ func (s *Server) RemoveSkillFromProjectV1ProjectsProjectIdSkillsSkillIdDelete(ct
 	return s.unlink(ctx, domain.LinkSkill, rq.ProjectId, rq.SkillId)
 }
 
-func (s *Server) AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPost(ctx context.Context, rq gen.AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostRequestObject) (gen.AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostResponseObject, error) {
-	return s.link(ctx, domain.LinkMCPInstance, rq.ProjectId)
-}
-
-func (s *Server) RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete(ctx context.Context, rq gen.RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteRequestObject) (gen.RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponseObject, error) {
-	return s.unlink(ctx, domain.LinkMCPInstance, rq.ProjectId, rq.McpInstanceId)
-}
-
 // AddConnectionToProjectV1ProjectsProjectIdConnectionsPost links a connection
 // of either kind (ADR-0071).
 func (s *Server) AddConnectionToProjectV1ProjectsProjectIdConnectionsPost(ctx context.Context, rq gen.AddConnectionToProjectV1ProjectsProjectIdConnectionsPostRequestObject) (gen.AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponseObject, error) {
@@ -378,12 +364,12 @@ func (s *Server) share(ctx context.Context, project, instance uuid.UUID, shared 
 	return noContent(), nil
 }
 
-func (s *Server) ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut(ctx context.Context, rq gen.ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutRequestObject) (gen.ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponseObject, error) {
-	return s.share(ctx, rq.ProjectId, rq.InstanceId, true)
+func (s *Server) ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPut(ctx context.Context, rq gen.ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutRequestObject) (gen.ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponseObject, error) {
+	return s.share(ctx, rq.ProjectId, rq.ConnectionId, true)
 }
 
-func (s *Server) UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete(ctx context.Context, rq gen.UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteRequestObject) (gen.UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponseObject, error) {
-	return s.share(ctx, rq.ProjectId, rq.InstanceId, false)
+func (s *Server) UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDelete(ctx context.Context, rq gen.UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteRequestObject) (gen.UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteResponseObject, error) {
+	return s.share(ctx, rq.ProjectId, rq.ConnectionId, false)
 }
 
 // GetProjectAppV1ProjectsProjectIdAppsInstanceIdGet is FolderAppResponse.

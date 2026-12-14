@@ -214,9 +214,9 @@ Confirm the instance now carries an auth config and that a call through the
 governed proxy succeeds with an injected token.
 
 ```bash
-curl -s "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/$INSTANCE_ID" \
+curl -s "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/$INSTANCE_ID" \
   -H "Authorization: Bearer $AGENTAREA_TOKEN" \
-  | jq '{auth_config_id, status: .verification.status, tools: (.tools | length)}'
+  | jq '{auth_config_id, status: .mcp.verification.status, tools: (.mcp.tools | length)}'
 ```
 
 ```json

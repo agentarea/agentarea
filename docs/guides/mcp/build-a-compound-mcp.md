@@ -71,7 +71,7 @@ from another entity.
   <Step title="Attach instances, with a namespace each">
     ```bash
     curl -s -o /dev/null -w '%{http_code}\n' \
-      -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/clients/$CLIENT_ID/mcp-instances" \
+      -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/clients/$CLIENT_ID/connections" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" \
       -H "Content-Type: application/json" \
       -d "{\"id\": \"$GITHUB_INSTANCE_ID\", \"namespace_prefix\": \"gh\", \"allowed_tools\": [\"search\", \"create_issue\"]}"
@@ -95,7 +95,7 @@ from another entity.
   <Step title="Attach OpenAPI connections, if the harness should call REST APIs">
     ```bash
     curl -s -o /dev/null -w '%{http_code}\n' \
-      -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/clients/$CLIENT_ID/openapi-connections" \
+      -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/clients/$CLIENT_ID/connections" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" \
       -H "Content-Type: application/json" \
       -d "{\"id\": \"$CONNECTION_ID\", \"namespace_prefix\": \"ya\", \"allowed_tools\": [\"search\"]}"
@@ -114,7 +114,7 @@ from another entity.
     policy as an agent's call of the same operation is, checked against the spend
     caps and, on the platform's key, the balance, and its cost is recorded against
     the client; see [Tool costs](/reference/tool-costs). Detach one with
-    `DELETE /v1/workspaces/{workspace}/clients/{client_id}/openapi-connections/{connection_id}`.
+    `DELETE /v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id}`.
   </Step>
 
   <Step title="Attach platform toolsets, if the harness should manage AgentArea">
@@ -233,12 +233,12 @@ curl -s -X POST "$AGENTAREA_URL/mcp/clients/$CLIENT_ID" \
     is served, so a tool the instance gained after you narrowed it stays out
     until you add it. The web app's checklist shows the instance's stored tool
     snapshot from its last verification; if the tool is missing there too, run
-    `POST /v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/discover-tools`
+    `POST /v1/workspaces/{workspace}/connections/{connection_id}/discover-tools`
     on the member, then reopen the harness.
   </Accordion>
   <Accordion title="A member is still exposed after you removed it elsewhere">
     Members are only ever the client's own attachments. Remove one with
-    `DELETE /v1/workspaces/{workspace}/clients/{client_id}/mcp-instances/{mcp_instance_id}` .
+    `DELETE /v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id}` .
   </Accordion>
   <Accordion title="The endpoint 404s">
     `/mcp/clients/{client_id}` is a mounted application, not a `/v1` route, and

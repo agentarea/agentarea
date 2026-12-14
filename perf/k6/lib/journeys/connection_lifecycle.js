@@ -88,11 +88,14 @@ function mcpInstanceLifecycle() {
 
   const instanceName = resourceName("mcp-instance");
   const instanceRes = postJson(
-    ws("/mcp-server-instances/"),
+    ws("/connections/"),
     {
+      kind: "mcp",
       name: instanceName,
-      server_spec_id: source.serverSpecId,
-      json_spec: { type: "url", endpoint_url: source.remoteUrl },
+      mcp: {
+        server_spec_id: source.serverSpecId,
+        json_spec: { type: "url", endpoint_url: source.remoteUrl },
+      },
     },
     "create_instance",
     tag("connection_lifecycle", "create_mcp_instance")
@@ -104,7 +107,7 @@ function mcpInstanceLifecycle() {
   });
 
   const listRes = get(
-    ws("/mcp-server-instances/"),
+    `${ws("/connections/")}?kind=mcp`,
     "list",
     tag("connection_lifecycle", "list_mcp_instances")
   );
@@ -113,7 +116,7 @@ function mcpInstanceLifecycle() {
   if (instanceRes.status < 300) {
     const instance = instanceRes.json();
     const deleteInstanceRes = del(
-      ws(`/mcp-server-instances/${instance.id}`),
+      ws(`/connections/${instance.id}`),
       "delete_instance",
       tag("connection_lifecycle", "delete_mcp_instance")
     );
@@ -122,9 +125,10 @@ function mcpInstanceLifecycle() {
     });
     // A catalog connect materialized a workspace copy of the spec for this
     // instance alone; leaving it would grow the workspace every iteration.
-    if (!source.ownsSpec && instance.server_spec_id && instance.server_spec_id !== source.serverSpecId) {
+    const specId = instance.mcp && instance.mcp.server_spec_id;
+    if (!source.ownsSpec && specId && specId !== source.serverSpecId) {
       const deleteCopyRes = del(
-        ws(`/mcp-servers/${instance.server_spec_id}`),
+        ws(`/mcp-servers/${specId}`),
         "delete_spec_copy",
         tag("connection_lifecycle", "delete_mcp_spec_copy")
       );
@@ -151,12 +155,12 @@ function mcpInstanceLifecycle() {
 function openApiConnectionLifecycle() {
   const name = resourceName("openapi");
   const createRes = postJson(
-    ws("/openapi-connections/"),
+    ws("/connections/"),
     {
+      kind: "openapi",
       name,
-      base_url: OPENAPI_BASE_URL,
-      spec_url: OPENAPI_SPEC_URL,
       description: "Disposable connection created by the k6 perf suite.",
+      openapi: { base_url: OPENAPI_BASE_URL, spec_url: OPENAPI_SPEC_URL },
     },
     "create",
     tag("connection_lifecycle", "create_openapi")
@@ -166,7 +170,7 @@ function openApiConnectionLifecycle() {
   const conn = createRes.json();
 
   const deleteRes = del(
-    ws(`/openapi-connections/${conn.id}`),
+    ws(`/connections/${conn.id}`),
     "delete_openapi",
     tag("connection_lifecycle", "delete_openapi")
   );

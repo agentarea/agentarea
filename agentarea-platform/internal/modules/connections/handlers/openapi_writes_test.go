@@ -139,8 +139,8 @@ func oaHarnessWith(t *testing.T, graph oaGraph) (*httptest.Server, *oaStore, *wo
 
 func TestCreateOpenAPIConnection(t *testing.T) {
 	s, st, w := oaHarness(t)
-	code, body := call(t, s, http.MethodPost, "/openapi-connections/",
-		`{"name":"pets","base_url":"https://8.8.8.8/v1","custom_headers":[{"name":"Authorization","value":"Bearer k"}]}`)
+	code, body := call(t, s, http.MethodPost, "/connections/",
+		`{"kind":"openapi","name":"pets","openapi":{"base_url":"https://8.8.8.8/v1","custom_headers":[{"name":"Authorization","value":"Bearer k"}]}}`)
 	if code != http.StatusCreated {
 		t.Fatalf("create: %d %s", code, body)
 	}
@@ -154,12 +154,12 @@ func TestCreateOpenAPIConnection(t *testing.T) {
 
 func TestCreateOpenAPIConnectionRefusals(t *testing.T) {
 	s, st, _ := oaHarness(t)
-	code, body := call(t, s, http.MethodPost, "/openapi-connections/", `{"base_url":"https://x","extra":1,"custom_headers":[{"name":"a b"}]}`)
+	code, body := call(t, s, http.MethodPost, "/connections/", `{"kind":"openapi","openapi":{"base_url":"https://x","extra":1,"custom_headers":[{"name":"a b"}]}}`)
 	if code != http.StatusUnprocessableEntity || !strings.Contains(body, `"loc":["body","name"]`) ||
-		!strings.Contains(body, `"loc":["body","extra"]`) || !strings.Contains(body, `"loc":["body","custom_headers",0,"name"]`) {
+		!strings.Contains(body, `"loc":["body","openapi","extra"]`) || !strings.Contains(body, `"loc":["body","openapi","custom_headers",0,"name"]`) {
 		t.Fatalf("422: %d %s", code, body)
 	}
-	code, body = call(t, s, http.MethodPost, "/openapi-connections/", `{"name":"p","base_url":"http://127.0.0.1/"}`)
+	code, body = call(t, s, http.MethodPost, "/connections/", `{"kind":"openapi","name":"p","openapi":{"base_url":"http://127.0.0.1/"}}`)
 	if code != http.StatusBadRequest || !strings.Contains(body, "127.0.0.1") {
 		t.Fatalf("private address: %d %s", code, body)
 	}
@@ -172,13 +172,13 @@ func TestPatchOpenAPIConnection(t *testing.T) {
 	s, st, _ := oaHarness(t)
 	id := uuid.New()
 	st.rows[id] = domain.Connection{ID: id.String(), Name: "old", BaseURL: "https://8.8.8.8", CreatedBy: "owner"}
-	if code, body := call(t, s, http.MethodPatch, "/openapi-connections/"+id.String(), `{}`); code != http.StatusBadRequest || !strings.Contains(body, "No fields to update") {
+	if code, body := call(t, s, http.MethodPatch, "/connections/"+id.String(), `{}`); code != http.StatusBadRequest || !strings.Contains(body, "No fields to update") {
 		t.Fatalf("empty: %d %s", code, body)
 	}
-	if code, body := call(t, s, http.MethodPatch, "/openapi-connections/"+id.String(), `{"name":null}`); code != http.StatusUnprocessableEntity {
+	if code, body := call(t, s, http.MethodPatch, "/connections/"+id.String(), `{"name":null}`); code != http.StatusUnprocessableEntity {
 		t.Fatalf("null name: %d %s", code, body)
 	}
-	code, body := call(t, s, http.MethodPatch, "/openapi-connections/"+id.String(), `{"name":"new"}`)
+	code, body := call(t, s, http.MethodPatch, "/connections/"+id.String(), `{"name":"new"}`)
 	if code != http.StatusOK || !strings.Contains(body, `"name":"new"`) {
 		t.Fatalf("rename: %d %s", code, body)
 	}
@@ -196,11 +196,11 @@ func TestOpenAPIConnectionCanEdit(t *testing.T) {
 	for id, want := range map[uuid.UUID]string{
 		theirs: `"can_edit":false,"can_manage":false`, mine: `"can_edit":true,"can_manage":true`, managed: `"can_edit":false,"can_manage":false`,
 	} {
-		if code, body := call(t, s, http.MethodGet, "/openapi-connections/"+id.String(), ""); code != http.StatusOK || !strings.Contains(body, want) {
+		if code, body := call(t, s, http.MethodGet, "/connections/"+id.String(), ""); code != http.StatusOK || !strings.Contains(body, want) {
 			t.Fatalf("get %s: %d %s", st.rows[id].Name, code, body)
 		}
 	}
-	code, body := call(t, s, http.MethodPatch, "/openapi-connections/"+theirs.String(), `{"name":"new"}`)
+	code, body := call(t, s, http.MethodPatch, "/connections/"+theirs.String(), `{"name":"new"}`)
 	detail := `"detail":"You can view this API connection but not change it. Ask its creator or a manager of its folder for edit access."`
 	if code != http.StatusForbidden || !strings.Contains(body, detail) || st.rows[theirs].Name != "theirs" {
 		t.Fatalf("reader's patch: %d %s", code, body)
@@ -209,11 +209,11 @@ func TestOpenAPIConnectionCanEdit(t *testing.T) {
 
 func TestPreviewSpecRoute(t *testing.T) {
 	s, _, _ := oaHarness(t)
-	code, body := call(t, s, http.MethodPost, "/openapi-connections/preview-spec", `{}`)
+	code, body := call(t, s, http.MethodPost, "/connections/openapi/preview-spec", `{}`)
 	if code != http.StatusBadRequest || !strings.Contains(body, "Provide spec_url or spec_content") {
 		t.Fatalf("empty: %d %s", code, body)
 	}
-	code, body = call(t, s, http.MethodPost, "/openapi-connections/preview-spec",
+	code, body = call(t, s, http.MethodPost, "/connections/openapi/preview-spec",
 		`{"spec_content":{"openapi":"3.0.0","info":{"title":"T","version":"2"},"paths":{"/a":{"get":{"operationId":"getA","summary":"A"}}}}}`)
 	if code != http.StatusOK || body != `{"title":"T","description":null,"base_url":null,"version":"2","tools":[{"name":"getA","description":"A"}]}` {
 		t.Fatalf("preview: %d %s", code, body)
@@ -224,10 +224,10 @@ func TestSharingRouteValidates(t *testing.T) {
 	s, st, _ := oaHarness(t)
 	id := uuid.New()
 	st.rows[id] = domain.Connection{ID: id.String(), Name: "c", BaseURL: "https://8.8.8.8", CreatedBy: "owner"}
-	if code, body := call(t, s, http.MethodPut, "/openapi-connections/"+id.String()+"/sharing", `{"shared":"yes"}`); code != http.StatusUnprocessableEntity {
+	if code, body := call(t, s, http.MethodPut, "/connections/"+id.String()+"/sharing", `{"shared":"maybe"}`); code != http.StatusUnprocessableEntity {
 		t.Fatalf("bad shared: %d %s", code, body)
 	}
-	if code, body := call(t, s, http.MethodPut, "/openapi-connections/"+uuid.NewString()+"/sharing", `{"shared":true}`); code != http.StatusNotFound {
+	if code, body := call(t, s, http.MethodPut, "/connections/"+uuid.NewString()+"/sharing", `{"shared":true}`); code != http.StatusNotFound {
 		t.Fatalf("missing: %d %s", code, body)
 	}
 }

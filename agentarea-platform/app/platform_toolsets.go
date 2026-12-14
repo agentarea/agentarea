@@ -19,7 +19,7 @@ func (m *moduleSet) platformToolsets() *connections.Toolsets {
 		Projects: m.projects.PlatformProjects(), Policies: m.governance.PlatformPolicies(), Audit: m.governance.PlatformAudit(),
 		WorkspaceFiles: m.sandbox.PlatformFiles(), Folders: m.projects.FolderAccess(),
 		LLMProviders: m.models.PlatformProviders(specs), Models: m.models.PlatformModels(specs),
-		OpenAPI: m.connections.PlatformOpenAPI(), MCPServers: m.connections.PlatformMCPServers(),
+		MCPServers:     m.connections.PlatformMCPServers(),
 		Connections:    m.connections.PlatformConnectionTools(),
 		ConnectorTools: m.connections.PlatformConnectorTools(),
 	}

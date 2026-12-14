@@ -9,15 +9,13 @@ import (
 )
 
 type clientArgs struct {
-	ClientID            string   `json:"client_id"`
-	SkillID             string   `json:"skill_id"`
-	MCPInstanceID       string   `json:"mcp_instance_id"`
-	OpenAPIConnectionID string   `json:"openapi_connection_id"`
-	ConnectionID        string   `json:"connection_id"`
-	NamespacePrefix     string   `json:"namespace_prefix"`
-	AllowedTools        []string `json:"allowed_tools"`
-	Toolset             string   `json:"toolset"`
-	DisabledMethods     []string `json:"disabled_methods"`
+	ClientID        string   `json:"client_id"`
+	SkillID         string   `json:"skill_id"`
+	ConnectionID    string   `json:"connection_id"`
+	NamespacePrefix string   `json:"namespace_prefix"`
+	AllowedTools    []string `json:"allowed_tools"`
+	Toolset         string   `json:"toolset"`
+	DisabledMethods []string `json:"disabled_methods"`
 }
 
 func clientSummary(s agentsapi.ClientSummary) map[string]any {
@@ -130,18 +128,6 @@ func clientTools(cl agentsapi.Clients) map[string]toolDef {
 		}),
 		"remove_skill": withClient("Detach skill from client", effectPrivileged, func(ctx context.Context, c authn.Caller, in clientArgs) (any, error) {
 			return done("removed", cl.RemoveSkill(ctx, c, in.ClientID, in.SkillID))
-		}),
-		"add_mcp_instance": withClient("Attach MCP instance to client", effectPrivileged, func(ctx context.Context, c authn.Caller, in clientArgs) (any, error) {
-			return done("added", cl.AddMCPInstance(ctx, c, in.ClientID, in.MCPInstanceID, prefixOrNil(in.NamespacePrefix), in.AllowedTools))
-		}),
-		"remove_mcp_instance": withClient("Detach MCP instance from client", effectPrivileged, func(ctx context.Context, c authn.Caller, in clientArgs) (any, error) {
-			return done("removed", cl.RemoveMCPInstance(ctx, c, in.ClientID, in.MCPInstanceID))
-		}),
-		"add_openapi_connection": withClient("Attach OpenAPI connection to client", effectPrivileged, func(ctx context.Context, c authn.Caller, in clientArgs) (any, error) {
-			return done("added", cl.AddOpenAPIConnection(ctx, c, in.ClientID, in.OpenAPIConnectionID, prefixOrNil(in.NamespacePrefix), in.AllowedTools))
-		}),
-		"remove_openapi_connection": withClient("Detach OpenAPI connection from client", effectPrivileged, func(ctx context.Context, c authn.Caller, in clientArgs) (any, error) {
-			return done("removed", cl.RemoveOpenAPIConnection(ctx, c, in.ClientID, in.OpenAPIConnectionID))
 		}),
 		"add_connection": withClient("Attach connection to client", effectPrivileged, func(ctx context.Context, c authn.Caller, in clientArgs) (any, error) {
 			return done("added", cl.AddConnection(ctx, c, in.ClientID, in.ConnectionID, prefixOrNil(in.NamespacePrefix), in.AllowedTools))

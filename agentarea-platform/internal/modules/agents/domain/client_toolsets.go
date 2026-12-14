@@ -48,10 +48,9 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "list", DisplayName: "List skills", Description: "List all skills in the workspace.", Effect: "read"},
 			{Name: "list_files", DisplayName: "List skill files", Description: "List files inside a skill package. Set include_urls=True for bulk", Effect: "read"},
 		}},
-		{Namespace: "agentarea/projects", Name: "projects", DisplayName: "Projects", Description: "Manage projects and their skills/agents/MCP instances.", Methods: []ClientPlatformToolsetMethod{
+		{Namespace: "agentarea/projects", Name: "projects", DisplayName: "Projects", Description: "Manage projects and their skills, agents and connections.", Methods: []ClientPlatformToolsetMethod{
 			{Name: "add_agent", DisplayName: "Attach agent to project", Description: "Attach an agent to a project.", Effect: "write"},
 			{Name: "add_connection", DisplayName: "Attach connection to project", Description: "Attach a connection of either kind (an MCP server or an API connection) to a project.", Effect: "write"},
-			{Name: "add_mcp_instance", DisplayName: "Attach MCP instance to project", Description: "Attach an MCP server instance to a project.", Effect: "write"},
 			{Name: "add_skill", DisplayName: "Attach skill to project", Description: "Attach a skill to a project.", Effect: "write"},
 			{Name: "create", DisplayName: "Create project", Description: "Create a new project.", Effect: "write"},
 			{Name: "delete", DisplayName: "Delete project", Description: "Delete a project.", Effect: "destructive"},
@@ -59,14 +58,11 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "list", DisplayName: "List projects", Description: "List projects in the workspace.", Effect: "read"},
 			{Name: "remove_agent", DisplayName: "Detach agent from project", Description: "Detach an agent from a project.", Effect: "write"},
 			{Name: "remove_connection", DisplayName: "Detach connection from project", Description: "Detach a connection of either kind from a project.", Effect: "write"},
-			{Name: "remove_mcp_instance", DisplayName: "Detach MCP instance from project", Description: "Detach an MCP server instance from a project.", Effect: "write"},
 			{Name: "remove_skill", DisplayName: "Detach skill from project", Description: "Detach a skill from a project.", Effect: "write"},
 			{Name: "update", DisplayName: "Update project", Description: "Update a project's fields. Only fields explicitly set are written.", Effect: "write"},
 		}},
-		{Namespace: "agentarea/clients", Name: "clients", DisplayName: "Registered Clients", Description: "Register harnesses as clients and attach skills, MCP instances, OpenAPI connections, and platform toolsets to them.", Methods: []ClientPlatformToolsetMethod{
+		{Namespace: "agentarea/clients", Name: "clients", DisplayName: "Registered Clients", Description: "Register harnesses as clients and attach skills, connections, and platform toolsets to them.", Methods: []ClientPlatformToolsetMethod{
 			{Name: "add_connection", DisplayName: "Attach connection to client", Description: "Attach a connection of either kind to a client, optionally namespacing and narrowing it.", Effect: "privileged"},
-			{Name: "add_mcp_instance", DisplayName: "Attach MCP instance to client", Description: "Attach an MCP instance to a client, optionally namespacing and narrowing its tools.", Effect: "privileged"},
-			{Name: "add_openapi_connection", DisplayName: "Attach OpenAPI connection to client", Description: "Attach an OpenAPI connection to a client, optionally namespacing and narrowing it.", Effect: "privileged"},
 			{Name: "add_platform_toolset", DisplayName: "Attach platform toolset to client", Description: "Attach a platform toolset (e.g. ``agentarea/runs``) to a client.", Effect: "privileged"},
 			{Name: "add_skill", DisplayName: "Attach skill to client", Description: "Attach a skill to a client, widening what the harness can call.", Effect: "privileged"},
 			{Name: "create", DisplayName: "Register client", Description: "Register a client. Returns the MCP endpoint URL the harness connects to.", Effect: "write"},
@@ -74,8 +70,6 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "get", DisplayName: "Get client", Description: "Get a client with the skills, connections, and platform toolsets attached to it.", Effect: "read"},
 			{Name: "list", DisplayName: "List clients", Description: "List registered clients and their MCP endpoint URLs.", Effect: "read"},
 			{Name: "remove_connection", DisplayName: "Detach connection from client", Description: "Detach a connection of either kind from a client.", Effect: "privileged"},
-			{Name: "remove_mcp_instance", DisplayName: "Detach MCP instance from client", Description: "Detach an MCP instance from a client.", Effect: "privileged"},
-			{Name: "remove_openapi_connection", DisplayName: "Detach OpenAPI connection from client", Description: "Detach an OpenAPI connection from a client.", Effect: "privileged"},
 			{Name: "remove_platform_toolset", DisplayName: "Detach platform toolset from client", Description: "Detach a platform toolset from a client, by the namespace the client lists.", Effect: "privileged"},
 			{Name: "remove_skill", DisplayName: "Detach skill from client", Description: "Detach a skill from a client.", Effect: "privileged"},
 			{Name: "update", DisplayName: "Update client", Description: "Update a client's fields. Only fields explicitly set are written.", Effect: "write"},
@@ -144,33 +138,20 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 		{Namespace: "agentarea/messages", Name: "messages", DisplayName: "Messages", Description: "Write first to a workspace member through a messenger stream (Telegram).", Methods: []ClientPlatformToolsetMethod{
 			{Name: "send_message", DisplayName: "Send a message to a member", Description: "Send a message to a workspace member through a messenger stream (Telegram), so you can start the conversation.", Effect: "write"},
 		}},
-		{Namespace: "agentarea/connections", Name: "connections", DisplayName: "Connections", Description: "Manage connections, MCP servers and API connections alike: list, create, change and delete them.", Methods: []ClientPlatformToolsetMethod{
+		{Namespace: "agentarea/connections", Name: "connections", DisplayName: "Connections", Description: "Manage connections, MCP servers and API connections alike: list, create, change, delete them and discover their tools.", Methods: []ClientPlatformToolsetMethod{
 			{Name: "create", DisplayName: "Create connection", Description: "Create a connection.", Effect: "write"},
 			{Name: "delete", DisplayName: "Delete connection", Description: "Delete a connection you may manage, of either kind, with its stored secrets.", Effect: "destructive"},
+			{Name: "discover_tools", DisplayName: "Discover connection tools", Description: "Read a connection's tools again, of either kind, and store them.", Effect: "write"},
 			{Name: "get", DisplayName: "Get connection", Description: "Get a connection of either kind: its own fields, your rights on it, and its kind's fields under `mcp` or `openapi`.", Effect: "read"},
 			{Name: "list", DisplayName: "List connections", Description: "List connections, MCP servers and API connections alike, that you may read, each with `can_edit` and `can_manage`.", Effect: "read"},
 			{Name: "update", DisplayName: "Update connection", Description: "Change a connection you may edit.", Effect: "write"},
 		}},
-		{Namespace: "agentarea/openapi_connections", Name: "openapi_connections", DisplayName: "OpenAPI Connections", Description: "Manage OpenAPI connections that expose external APIs as tools.", Methods: []ClientPlatformToolsetMethod{
-			{Name: "create", DisplayName: "Create OpenAPI connection", Description: "Create a new OpenAPI connection.", Effect: "write"},
-			{Name: "delete", DisplayName: "Delete OpenAPI connection", Description: "Delete an OpenAPI connection, its stored secrets and the OAuth auth config it connected with.", Effect: "destructive"},
-			{Name: "discover_tools", DisplayName: "Discover OpenAPI tools", Description: "Re-fetch the OpenAPI spec and refresh the discovered tools list.", Effect: "write"},
-			{Name: "get", DisplayName: "Get OpenAPI connection", Description: "Get details of an OpenAPI connection, including discovered tools.", Effect: "read"},
-			{Name: "list", DisplayName: "List OpenAPI connections", Description: "List OpenAPI connections in the workspace.", Effect: "read"},
-			{Name: "update", DisplayName: "Update OpenAPI connection", Description: "Update fields on an existing OpenAPI connection. Only fields explicitly", Effect: "write"},
-		}},
-		{Namespace: "agentarea/mcp_servers", Name: "mcp_servers", DisplayName: "MCP Server Management", Description: "Start, stop, and manage MCP server instances.", Methods: []ClientPlatformToolsetMethod{
-			{Name: "create", DisplayName: "Create MCP server instance", Description: "Create a new MCP server instance.", Effect: "write"},
+		{Namespace: "agentarea/mcp_servers", Name: "mcp_servers", DisplayName: "MCP Server Specs", Description: "Register and manage MCP server specs, the definitions connections are made from.", Methods: []ClientPlatformToolsetMethod{
 			{Name: "create_spec", DisplayName: "Create MCP server spec", Description: "Create a new MCP server spec (catalog template).", Effect: "write"},
-			{Name: "delete_instance", DisplayName: "Delete MCP server instance", Description: "Delete an MCP server instance.", Effect: "destructive"},
 			{Name: "delete_spec", DisplayName: "Delete MCP server spec", Description: "Delete an MCP server spec (template) by ID.", Effect: "destructive"},
-			{Name: "get", DisplayName: "Get MCP server instance", Description: "Get details of an MCP server instance.", Effect: "read"},
 			{Name: "get_spec", DisplayName: "Get MCP server spec", Description: "Get an MCP server spec (template) by ID.", Effect: "read"},
-			{Name: "list", DisplayName: "List MCP server instances", Description: "List all MCP server instances in the workspace.", Effect: "read"},
 			{Name: "list_specs", DisplayName: "List MCP server specs", Description: "List MCP server specs (templates) available in the workspace.", Effect: "read"},
-			{Name: "update", DisplayName: "Update MCP server instance", Description: "Update fields on an existing MCP server instance.", Effect: "write"},
 			{Name: "update_spec", DisplayName: "Update MCP server spec", Description: "Update fields on an existing MCP server spec. Only fields explicitly", Effect: "write"},
-			{Name: "verify", DisplayName: "Verify MCP server instance", Description: "Run end-to-end verification on an MCP server instance.", Effect: "write"},
 		}},
 		{Namespace: "agentarea/tools", Name: "tools", DisplayName: "Connector Tools", Description: "Search the tools of the workspace's connectors and call them.", Methods: []ClientPlatformToolsetMethod{
 			{Name: "call", DisplayName: "Call connector tool", Description: "Run a tool of a workspace connector, as found by ``tools_search``.", Effect: "write"},

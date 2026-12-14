@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type {
-  McpInstanceToolPolicy,
+  ConnectionToolPolicy,
   PolicyRuleResponse,
 } from "@/api/client/types.gen";
 import { connectionToolName, toolTarget } from "@/types/policies";
@@ -75,7 +75,7 @@ function isDefaultRule(rule: ToolPolicyRule, workspaceId: string): boolean {
 
 /** A tool's default set here, and what the workspace's engine decides for it. */
 export type ToolPolicyState = Pick<
-  McpInstanceToolPolicy,
+  ConnectionToolPolicy,
   "default" | "effective" | "reason"
 >;
 

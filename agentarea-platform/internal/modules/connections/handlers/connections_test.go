@@ -193,3 +193,36 @@ func TestConnectionsRouteRefusals(t *testing.T) {
 		t.Fatal("a refused create wrote")
 	}
 }
+
+// ADR-0071: an operation only MCP servers have answers 422 for an API
+// connection, after the graph check; one both kinds have answers for either.
+func TestConnectionOperationsKeepToTheirKind(t *testing.T) {
+	s, st, g := itemsHarness(t)
+	id := uuid.New()
+	st.rows[id] = domain.Connection{ID: id.String(), Name: "pets", BaseURL: "https://8.8.8.8", CreatedBy: "owner"}
+	one := "/connections/" + id.String()
+	want := "applies to an MCP server only; this connection is an API connection (kind openapi)"
+	for _, op := range []struct{ method, path string }{
+		{http.MethodPost, "/verify"}, {http.MethodPost, "/probe"}, {http.MethodPost, "/test-auth"},
+		{http.MethodGet, "/environment"}, {http.MethodGet, "/oauth-links"},
+	} {
+		code, body := call(t, s, op.method, one+op.path, "")
+		if code != http.StatusUnprocessableEntity || !strings.Contains(body, strings.TrimPrefix(op.path, "/")+" "+want) {
+			t.Errorf("%s %s: %d %s", op.method, op.path, code, body)
+		}
+	}
+	code, body := call(t, s, http.MethodPut, one+"/sharing", `{"shared":true}`)
+	if code != http.StatusOK || !strings.Contains(body, `"id":"`+id.String()+`","kind":"openapi"`) {
+		t.Fatalf("sharing: %d %s", code, body)
+	}
+	g.refuse[authz.CanWrite+":"+id.String()] = true
+	for _, path := range []string{"/verify", "/probe", "/discover-tools"} {
+		if code, body := call(t, s, http.MethodPost, one+path, ""); code != http.StatusForbidden {
+			t.Errorf("%s without edit: %d %s", path, code, body)
+		}
+	}
+	g.refuse[authz.CanRead+":"+id.String()] = true
+	if code, body := call(t, s, http.MethodPut, one+"/sharing", `{"shared":false}`); code != http.StatusForbidden {
+		t.Fatalf("sharing an unreadable connection: %d %s", code, body)
+	}
+}

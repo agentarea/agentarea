@@ -203,32 +203,6 @@ func (s *Server) RemoveSkillFromClientV1ClientsClientIdSkillsSkillIdDelete(ctx c
 	return s.clientDo(ctx, func(c authn.Caller) error { return s.ext.Clients.RemoveSkill(ctx, c, rq.ClientId, rq.SkillId) })
 }
 
-func (s *Server) AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPost(ctx context.Context, rq gen.AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostRequestObject) (gen.AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponseObject, error) {
-	in := areaInput[clientInput](ctx)
-	return s.clientDo(ctx, func(c authn.Caller) error {
-		return s.ext.Clients.AddMCPInstance(ctx, c, rq.ClientId, in.ref, in.prefix, in.list)
-	})
-}
-
-func (s *Server) RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete(ctx context.Context, rq gen.RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteRequestObject) (gen.RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponseObject, error) {
-	return s.clientDo(ctx, func(c authn.Caller) error {
-		return s.ext.Clients.RemoveMCPInstance(ctx, c, rq.ClientId, rq.McpInstanceId)
-	})
-}
-
-func (s *Server) AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost(ctx context.Context, rq gen.AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostRequestObject) (gen.AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponseObject, error) {
-	in := areaInput[clientInput](ctx)
-	return s.clientDo(ctx, func(c authn.Caller) error {
-		return s.ext.Clients.AddOpenAPIConnection(ctx, c, rq.ClientId, in.ref, in.prefix, in.list)
-	})
-}
-
-func (s *Server) RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete(ctx context.Context, rq gen.RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteRequestObject) (gen.RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponseObject, error) {
-	return s.clientDo(ctx, func(c authn.Caller) error {
-		return s.ext.Clients.RemoveOpenAPIConnection(ctx, c, rq.ClientId, rq.ConnectionId)
-	})
-}
-
 // AddConnectionToClientV1ClientsClientIdConnectionsPost attaches a connection
 // of either kind; the kind is read from the connection (ADR-0071).
 func (s *Server) AddConnectionToClientV1ClientsClientIdConnectionsPost(ctx context.Context, rq gen.AddConnectionToClientV1ClientsClientIdConnectionsPostRequestObject) (gen.AddConnectionToClientV1ClientsClientIdConnectionsPostResponseObject, error) {

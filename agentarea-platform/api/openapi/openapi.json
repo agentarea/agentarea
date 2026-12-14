@@ -8623,11 +8623,11 @@
             "title": "Healthy",
             "type": "integer"
           },
-          "instances": {
+          "connections": {
             "items": {
-              "$ref": "#/components/schemas/MCPInstanceHealthResponse"
+              "$ref": "#/components/schemas/MCPConnectionHealth"
             },
-            "title": "Instances",
+            "title": "Connections",
             "type": "array"
           },
           "total": {
@@ -8636,15 +8636,15 @@
           }
         },
         "required": [
-          "instances",
+          "connections",
           "total",
           "healthy"
         ],
         "title": "MCPContainersHealthResponse",
         "type": "object"
       },
-      "MCPInstanceConsumer": {
-        "description": "An agent that has this MCP instance attached, and which of its tools it enabled.",
+      "ConnectionConsumer": {
+        "description": "An agent that has this connection attached, and which of its tools it enabled.",
         "properties": {
           "agent_id": {
             "format": "uuid",
@@ -8692,18 +8692,18 @@
           "agent_id",
           "agent_name"
         ],
-        "title": "MCPInstanceConsumer",
+        "title": "ConnectionConsumer",
         "type": "object"
       },
-      "MCPInstanceHealthResponse": {
+      "MCPConnectionHealth": {
         "description": "One workload's health, as the calling workspace is entitled to see it.\n\nDeliberately just the verdict and its reason. The manager's own health body\nis richer \u2014 container id, image, ports, the gateway path it serves the\nworkload on \u2014 and none of that is something a caller needs in order to learn\nthat a workload is up. It is dropped here rather than passed through, so the\nendpoint cannot become a way to enumerate the data plane.",
         "properties": {
           "healthy": {
             "title": "Healthy",
             "type": "boolean"
           },
-          "instance_id": {
-            "title": "Instance Id",
+          "connection_id": {
+            "title": "Connection Id",
             "type": "string"
           },
           "name": {
@@ -8723,18 +8723,18 @@
           }
         },
         "required": [
-          "instance_id",
+          "connection_id",
           "healthy",
           "status"
         ],
-        "title": "MCPInstanceHealthResponse",
+        "title": "MCPConnectionHealth",
         "type": "object"
       },
-      "MCPInstanceToolPolicies": {
+      "ConnectionToolPolicies": {
         "properties": {
           "tools": {
             "items": {
-              "$ref": "#/components/schemas/MCPInstanceToolPolicy"
+              "$ref": "#/components/schemas/ConnectionToolPolicy"
             },
             "title": "Tools",
             "type": "array"
@@ -8743,32 +8743,41 @@
         "required": [
           "tools"
         ],
-        "title": "MCPInstanceToolPolicies",
+        "title": "ConnectionToolPolicies",
         "type": "object"
       },
-      "MCPInstanceToolPoliciesOfInstance": {
+      "ConnectionToolPoliciesOfConnection": {
         "properties": {
-          "instance_id": {
+          "connection_id": {
             "format": "uuid",
-            "title": "Instance Id",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mcp",
+              "openapi"
+            ],
+            "title": "Kind",
             "type": "string"
           },
           "tools": {
             "items": {
-              "$ref": "#/components/schemas/MCPInstanceToolPolicy"
+              "$ref": "#/components/schemas/ConnectionToolPolicy"
             },
             "title": "Tools",
             "type": "array"
           }
         },
         "required": [
-          "instance_id",
+          "connection_id",
+          "kind",
           "tools"
         ],
-        "title": "MCPInstanceToolPoliciesOfInstance",
+        "title": "ConnectionToolPoliciesOfConnection",
         "type": "object"
       },
-      "MCPInstanceToolPolicy": {
+      "ConnectionToolPolicy": {
         "description": "One tool of a connection: its workspace default and the workspace's verdict on it.",
         "properties": {
           "default": {
@@ -8810,7 +8819,7 @@
           "default",
           "effective"
         ],
-        "title": "MCPInstanceToolPolicy",
+        "title": "ConnectionToolPolicy",
         "type": "object"
       },
       "MCPServerConnectionCreateRequest": {
@@ -9546,20 +9555,20 @@
         "title": "MCPTransport",
         "type": "string"
       },
-      "MCPWorkspaceToolPolicies": {
+      "ConnectionsToolPolicies": {
         "properties": {
-          "instances": {
+          "connections": {
             "items": {
-              "$ref": "#/components/schemas/MCPInstanceToolPoliciesOfInstance"
+              "$ref": "#/components/schemas/ConnectionToolPoliciesOfConnection"
             },
-            "title": "Instances",
+            "title": "Connections",
             "type": "array"
           }
         },
         "required": [
-          "instances"
+          "connections"
         ],
-        "title": "MCPWorkspaceToolPolicies",
+        "title": "ConnectionsToolPolicies",
         "type": "object"
       },
       "MPPConfigSchema": {
@@ -30480,270 +30489,6 @@
         ]
       }
     },
-    "/v1/workspaces/{workspace}/clients/{client_id}/mcp-instances": {
-      "post": {
-        "operationId": "add_mcp_instance_to_client_v1_clients__client_id__mcp_instances_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Client Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/McpInstanceAssociationBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Add Mcp Instance To Client",
-        "tags": [
-          "v1",
-          "protected",
-          "clients"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/clients/{client_id}/mcp-instances/{mcp_instance_id}": {
-      "delete": {
-        "operationId": "remove_mcp_instance_from_client_v1_clients__client_id__mcp_instances__mcp_instance_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Client Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "mcp_instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Mcp Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Remove Mcp Instance From Client",
-        "tags": [
-          "v1",
-          "protected",
-          "clients"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/clients/{client_id}/openapi-connections": {
-      "post": {
-        "operationId": "add_openapi_connection_to_client_v1_clients__client_id__openapi_connections_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Client Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OpenAPIConnectionAssociationBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Add Openapi Connection To Client",
-        "tags": [
-          "v1",
-          "protected",
-          "clients"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/clients/{client_id}/openapi-connections/{connection_id}": {
-      "delete": {
-        "operationId": "remove_openapi_connection_from_client_v1_clients__client_id__openapi_connections__connection_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Client Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "connection_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Connection Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Remove Openapi Connection From Client",
-        "tags": [
-          "v1",
-          "protected",
-          "clients"
-        ]
-      }
-    },
     "/v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets": {
       "post": {
         "operationId": "add_platform_toolset_to_client_v1_clients__client_id__platform_toolsets_post",
@@ -33235,74 +32980,6 @@
         ]
       }
     },
-    "/v1/workspaces/{workspace}/mcp-oauth-links/instance/{instance_id}": {
-      "get": {
-        "description": "List all OAuth links for a given MCP server instance.",
-        "operationId": "list_oauth_links_for_instance_v1_mcp_oauth_links_instance__instance_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OAuthLinkResponse"
-                  },
-                  "title": "Response List Oauth Links For Instance V1 Mcp Oauth Links Instance  Instance Id  Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Oauth Links For Instance",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-oauth-links"
-        ]
-      }
-    },
     "/v1/workspaces/{workspace}/mcp-oauth-links/{link_id}": {
       "delete": {
         "description": "Immediately revoke an OAuth-protected link.",
@@ -33418,1333 +33095,6 @@
           "v1",
           "protected",
           "mcp-oauth-links"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/": {
-      "get": {
-        "description": "List all MCP server instances in the workspace.",
-        "operationId": "list_mcp_server_instances_v1_mcp_server_instances__get",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MCPServerInstanceResponse"
-                  },
-                  "title": "Response List Mcp Server Instances V1 Mcp Server Instances  Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Mcp Server Instances",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      },
-      "post": {
-        "description": "Create a new MCP server instance.\n\nReturns 201 for url (synchronous verification completed).\nReturns 202 for docker/command (background verification in progress).",
-        "operationId": "create_mcp_server_instance_v1_mcp_server_instances__post",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MCPServerInstanceCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPServerInstanceResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Mcp Server Instance",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/check": {
-      "post": {
-        "description": "Check if an MCP server instance configuration is valid via the Go manager.",
-        "operationId": "check_mcp_server_instance_configuration_v1_mcp_server_instances_check_post",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": true,
-                "title": "Data",
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "503": {
-            "description": "The MCP manager that validates configurations is unreachable"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Check Mcp Server Instance Configuration",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/health/containers": {
-      "get": {
-        "description": "Health of this workspace's MCP workloads.\n\nThe manager also has a route that answers for every workload it runs, which is\nthe wrong thing to hand a caller: its rows carry service names and container\nids belonging to other workspaces. The instance list comes from the\nworkspace-scoped service instead, and only those ids are asked about, so the\nanswer cannot name a workload the caller is not entitled to see.\n\nA workload the manager reports as unhealthy, has never heard of, or cannot be\nreached about is a fact about that instance, not a failure of the request: each\nis reported per instance and the endpoint still answers 200.",
-        "operationId": "get_containers_health_v1_mcp_server_instances_health_containers_get",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPContainersHealthResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Containers Health",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/tool-policies": {
-      "get": {
-        "description": "Each connection's tools with their workspace default and verdict, in one read.\n\nWhat the agent editor shows beside the tools of every server it can attach.",
-        "operationId": "list_mcp_server_instance_tool_policies_v1_mcp_server_instances_tool_policies_get",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPWorkspaceToolPolicies"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Mcp Server Instance Tool Policies",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/validate": {
-      "post": {
-        "description": "Stateless spec validation. For type=url, probes with list_tools (3s budget).",
-        "operationId": "validate_instance_spec_v1_mcp_server_instances_validate_post",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ValidateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Validate Instance Spec",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/validate-connection": {
-      "post": {
-        "description": "Test a connection to an MCP server without creating an instance.\n\n``server_id`` (optional) is the catalog spec being connected; with it, an\nauth failure also reports the spec endpoint's ``auth_methods``.",
-        "operationId": "validate_connection_v1_mcp_server_instances_validate_connection_post",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": true,
-                "title": "Data",
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Validate Connection",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/with-spec": {
-      "post": {
-        "description": "Create an MCP server spec and instance in one transaction.",
-        "operationId": "create_mcp_server_connection_v1_mcp_server_instances_with_spec_post",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MCPServerConnectionCreateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPServerInstanceResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Mcp Server Connection",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}": {
-      "delete": {
-        "operationId": "delete_mcp_server_instance_v1_mcp_server_instances__instance_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Delete Mcp Server Instance",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      },
-      "get": {
-        "operationId": "get_mcp_server_instance_v1_mcp_server_instances__instance_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPServerInstanceResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Mcp Server Instance",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      },
-      "patch": {
-        "operationId": "update_mcp_server_instance_v1_mcp_server_instances__instance_id__patch",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MCPServerInstanceUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPServerInstanceResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Update Mcp Server Instance",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/consumers": {
-      "get": {
-        "description": "List agents in the workspace that attach this MCP instance, with their enabled tools.\n\nA read-only reverse lookup over the agents' ``tools`` JSON. Which tools need\nconfirmation is not read from that JSON \u2014 it lives in approval policy rules,\nthe single source of truth \u2014 so it is resolved from there per agent.",
-        "operationId": "list_mcp_server_instance_consumers_v1_mcp_server_instances__instance_id__consumers_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MCPInstanceConsumer"
-                  },
-                  "title": "Response List Mcp Server Instance Consumers V1 Mcp Server Instances  Instance Id  Consumers Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Mcp Server Instance Consumers",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/discover-tools": {
-      "post": {
-        "description": "Re-discover the tools exposed by an MCP server instance.\n\nRe-runs verification (which calls list_tools on the server using any\nOAuth/API-key credentials linked via auth_config_id) and persists the\nrefreshed tool list. Returns {tools, verification}.",
-        "operationId": "discover_mcp_server_instance_tools_v1_mcp_server_instances__instance_id__discover_tools_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Discover Mcp Server Instance Tools",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/environment": {
-      "get": {
-        "operationId": "get_instance_environment_v1_mcp_server_instances__instance_id__environment_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Instance Environment",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/oauth-link": {
-      "post": {
-        "operationId": "create_oauth_link_v1_mcp_server_instances__instance_id__oauth_link_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": true,
-                "title": "Data",
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Oauth Link",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/oauth-links": {
-      "get": {
-        "operationId": "list_oauth_links_v1_mcp_server_instances__instance_id__oauth_links_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Oauth Links",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/probe": {
-      "post": {
-        "description": "Probe a URL-type MCP instance to detect its auth requirements.",
-        "operationId": "probe_instance_auth_v1_mcp_server_instances__instance_id__probe_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Probe Instance Auth",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/sharing": {
-      "put": {
-        "description": "Share the connection with the workspace, or make it its owner's again.",
-        "operationId": "set_mcp_server_instance_sharing_v1_mcp_server_instances__instance_id__sharing_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConnectionSharingRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPServerInstanceResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Set Mcp Server Instance Sharing",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/test-auth": {
-      "post": {
-        "description": "Test the authentication configuration attached to an MCP server instance.",
-        "operationId": "run_test_auth_v1_mcp_server_instances__instance_id__test_auth_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Run Test Auth",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/tool-policies": {
-      "get": {
-        "description": "The workspace default and the workspace-layer verdict for each tool of this connection.",
-        "operationId": "get_mcp_server_instance_tool_policies_v1_mcp_server_instances__instance_id__tool_policies_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPInstanceToolPolicies"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Mcp Server Instance Tool Policies",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/verify": {
-      "post": {
-        "description": "Run verification on an MCP server instance and return the fresh result synchronously.\n\nHTTP 200 regardless of verification outcome \u2014 the call itself succeeded.\nCheck verification.status in the response to determine success/failure.",
-        "operationId": "verify_mcp_server_instance_v1_mcp_server_instances__instance_id__verify_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Verify Mcp Server Instance",
-        "tags": [
-          "v1",
-          "protected",
-          "mcp-server-instances"
         ]
       }
     },
@@ -37012,767 +35362,6 @@
         ]
       }
     },
-    "/v1/workspaces/{workspace}/openapi-connections/": {
-      "get": {
-        "operationId": "list_connections_v1_openapi_connections__get",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "in": "query",
-            "name": "search",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Search"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 100,
-              "maximum": 1000,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "maximum": 1000000000,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OpenAPIConnectionResponse"
-                  },
-                  "title": "Response List Connections V1 Openapi Connections  Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Connections",
-        "tags": [
-          "v1",
-          "protected",
-          "openapi-connections"
-        ]
-      },
-      "post": {
-        "operationId": "create_connection_v1_openapi_connections__post",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OpenAPIConnectionCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenAPIConnectionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Connection",
-        "tags": [
-          "v1",
-          "protected",
-          "openapi-connections"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/openapi-connections/from-catalog/{catalog_item_id}": {
-      "get": {
-        "description": "What connecting this catalog API asks for: a sign-in, or the keys listed in ``fields``.",
-        "operationId": "get_catalog_connect_form_v1_openapi_connections_from_catalog__catalog_item_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "catalog_item_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Catalog Item Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CatalogConnectFormResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Catalog Connect Form",
-        "tags": [
-          "v1",
-          "protected",
-          "openapi-connections"
-        ]
-      },
-      "post": {
-        "description": "Connect a catalog API with its keys; each call makes another connection.",
-        "operationId": "connect_catalog_api_v1_openapi_connections_from_catalog__catalog_item_id__post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "catalog_item_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Catalog Item Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CatalogConnectRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenAPIConnectionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Connect Catalog Api",
-        "tags": [
-          "v1",
-          "protected",
-          "openapi-connections"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/openapi-connections/preview-spec": {
-      "post": {
-        "description": "Fetch/parse an OpenAPI spec and return metadata + tools without creating a connection.\n\nThe service dependency ensures authentication is enforced.",
-        "operationId": "preview_spec_v1_openapi_connections_preview_spec_post",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SpecPreviewRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SpecPreviewResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Preview Spec",
-        "tags": [
-          "v1",
-          "protected",
-          "openapi-connections"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/openapi-connections/{connection_id}": {
-      "delete": {
-        "operationId": "delete_connection_v1_openapi_connections__connection_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "connection_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Connection Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Delete Connection",
-        "tags": [
-          "v1",
-          "protected",
-          "openapi-connections"
-        ]
-      },
-      "get": {
-        "operationId": "get_connection_v1_openapi_connections__connection_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "connection_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Connection Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenAPIConnectionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Connection",
-        "tags": [
-          "v1",
-          "protected",
-          "openapi-connections"
-        ]
-      },
-      "patch": {
-        "operationId": "update_connection_v1_openapi_connections__connection_id__patch",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "connection_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Connection Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OpenAPIConnectionUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenAPIConnectionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Update Connection",
-        "tags": [
-          "v1",
-          "protected",
-          "openapi-connections"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/openapi-connections/{connection_id}/discover-tools": {
-      "post": {
-        "operationId": "discover_tools_v1_openapi_connections__connection_id__discover_tools_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "connection_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Connection Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Discover Tools",
-        "tags": [
-          "v1",
-          "protected",
-          "openapi-connections"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/openapi-connections/{connection_id}/sharing": {
-      "put": {
-        "description": "Share the connection with the workspace, or make it its owner's again.",
-        "operationId": "set_connection_sharing_v1_openapi_connections__connection_id__sharing_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "connection_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Connection Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConnectionSharingRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenAPIConnectionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Set Connection Sharing",
-        "tags": [
-          "v1",
-          "protected",
-          "openapi-connections"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/openapi-connections/{connection_id}/tool-policies": {
-      "get": {
-        "description": "The workspace default and the workspace-layer verdict for each operation.\n\nA run names an operation ``openapi:<connection id>:<tool>``, the tool being the\noperation's name made a valid tool name; only that name may allow it, and the\ntool name alone may only narrow it.",
-        "operationId": "get_connection_tool_policies_v1_openapi_connections__connection_id__tool_policies_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "connection_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Connection Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MCPInstanceToolPolicies"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Connection Tool Policies",
-        "tags": [
-          "v1",
-          "protected",
-          "openapi-connections"
-        ]
-      }
-    },
     "/v1/workspaces/{workspace}/policies": {
       "get": {
         "description": "List policy rules in the current workspace.",
@@ -39051,144 +36640,10 @@
         ]
       }
     },
-    "/v1/workspaces/{workspace}/projects/{project_id}/mcp-instances": {
-      "post": {
-        "description": "Add an MCP server instance to a project.",
-        "operationId": "add_mcp_instance_to_project_v1_projects__project_id__mcp_instances_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Project Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssociationBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Add Mcp Instance To Project",
-        "tags": [
-          "v1",
-          "protected",
-          "projects"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/projects/{project_id}/mcp-instances/{mcp_instance_id}": {
-      "delete": {
-        "description": "Remove an MCP server instance from a project.",
-        "operationId": "remove_mcp_instance_from_project_v1_projects__project_id__mcp_instances__mcp_instance_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Project Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "mcp_instance_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Mcp Instance Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Remove Mcp Instance From Project",
-        "tags": [
-          "v1",
-          "protected",
-          "projects"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}": {
+    "/v1/workspaces/{workspace}/projects/{project_id}/shares/connections/{connection_id}": {
       "put": {
         "description": "Share an MCP instance linked to the folder into it: whoever holds an app role on the folder may open it. Needs manage on the folder and on the instance; a personal connection only by whoever added it.",
-        "operationId": "share_mcp_instance_into_project_v1_projects__project_id__shares_mcp_instances__instance_id__put",
+        "operationId": "share_connection_into_project_v1_projects__project_id__shares_connections__connection_id__put",
         "parameters": [
           {
             "in": "path",
@@ -39202,11 +36657,11 @@
           },
           {
             "in": "path",
-            "name": "instance_id",
+            "name": "connection_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Instance Id",
+              "title": "Connection Id",
               "type": "string"
             }
           },
@@ -39253,7 +36708,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Share Mcp Instance Into Project",
+        "summary": "Share Connection Into Project",
         "tags": [
           "v1",
           "protected",
@@ -39262,7 +36717,7 @@
       },
       "delete": {
         "description": "Take back the share of an MCP instance into the folder. Needs what sharing it needs.",
-        "operationId": "unshare_mcp_instance_from_project_v1_projects__project_id__shares_mcp_instances__instance_id__delete",
+        "operationId": "unshare_connection_from_project_v1_projects__project_id__shares_connections__connection_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -39276,11 +36731,11 @@
           },
           {
             "in": "path",
-            "name": "instance_id",
+            "name": "connection_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Instance Id",
+              "title": "Connection Id",
               "type": "string"
             }
           },
@@ -39324,7 +36779,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Unshare Mcp Instance From Project",
+        "summary": "Unshare Connection From Project",
         "tags": [
           "v1",
           "protected",
@@ -50177,6 +47632,1155 @@
             "HTTPBearer": []
           }
         ],
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/verify": {
+      "post": {
+        "description": "Run verification on an MCP server and return the fresh result synchronously.\n\nHTTP 200 regardless of the outcome: check verification.status. Only an MCP server has it: a connection of another kind is refused with 422.",
+        "operationId": "verify_connection_v1_connections__connection_id__verify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Verify Connection",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/probe": {
+      "post": {
+        "description": "Ask an MCP server's endpoint which ways of signing in it accepts. Only an MCP server has it: a connection of another kind is refused with 422.",
+        "operationId": "probe_connection_v1_connections__connection_id__probe_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Probe Connection",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/test-auth": {
+      "post": {
+        "description": "Queue a test of an MCP server's attached auth config. Only an MCP server has it: a connection of another kind is refused with 422.",
+        "operationId": "test_connection_auth_v1_connections__connection_id__test_auth_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Test Connection Auth",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/discover-tools": {
+      "post": {
+        "description": "Read a connection's tools again and store them: an MCP server is verified and its verification returned with them; an API connection's tools come from its spec, and its verification is null.",
+        "operationId": "discover_connection_tools_v1_connections__connection_id__discover_tools_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Discover Connection Tools",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/sharing": {
+      "put": {
+        "description": "Share a connection of either kind with the workspace, or make it its owner's again. Only whoever added it may.",
+        "operationId": "set_connection_sharing_v1_connections__connection_id__sharing_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionSharingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Connection Sharing",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/environment": {
+      "get": {
+        "operationId": "get_connection_environment_v1_connections__connection_id__environment_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Connection Environment",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ],
+        "description": "The names of an MCP server's environment variables that hold a value; workspace admins only. Only an MCP server has it: a connection of another kind is refused with 422."
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/oauth-links": {
+      "get": {
+        "operationId": "list_connection_oauth_links_v1_connections__connection_id__oauth_links_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OAuthLinkResponse"
+                  },
+                  "title": "Response List Connection Oauth Links V1 Connections  Connection Id  Oauth Links Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Connection Oauth Links",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ],
+        "description": "The OAuth sign-in links of an MCP server; workspace admins only. Only an MCP server has it: a connection of another kind is refused with 422."
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/consumers": {
+      "get": {
+        "description": "The agents whose saved tools attach a connection of either kind, with the tools they enabled and which of those need confirmation.",
+        "operationId": "list_connection_consumers_v1_connections__connection_id__consumers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionConsumer"
+                  },
+                  "title": "Response List Connection Consumers V1 Connections  Connection Id  Consumers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Connection Consumers",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/tool-policies": {
+      "get": {
+        "description": "Each tool of a connection of either kind: its workspace default beside the workspace's verdict on it.",
+        "operationId": "get_connection_tool_policies_v1_connections__connection_id__tool_policies_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionToolPolicies"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Connection Tool Policies",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/tool-policies": {
+      "get": {
+        "description": "The tools of every connection the caller may read, of either kind, in one read.",
+        "operationId": "list_connections_tool_policies_v1_connections_tool_policies_get",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionsToolPolicies"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Connections Tool Policies",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/mcp/with-spec": {
+      "post": {
+        "description": "Register an MCP server spec and make a connection to it in one request. A container server answers 202 while it is verified.",
+        "operationId": "create_mcp_connection_with_spec_v1_connections_mcp_with_spec_post",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MCPServerConnectionCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Mcp Connection With Spec",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/mcp/validate": {
+      "post": {
+        "description": "Check an MCP server's settings before a connection is made: a URL server is asked for its tools.",
+        "operationId": "validate_mcp_server_v1_connections_mcp_validate_post",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Validate Mcp Server",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/mcp/validate-connection": {
+      "post": {
+        "description": "List the tools an MCP server at a URL serves with the headers given; nothing is stored.",
+        "operationId": "validate_mcp_connection_v1_connections_mcp_validate_connection_post",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Data",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Validate Mcp Connection",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/mcp/check": {
+      "post": {
+        "description": "The MCP runtime's dry run of a container server's json_spec.",
+        "operationId": "check_mcp_configuration_v1_connections_mcp_check_post",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Data",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The MCP manager that validates configurations is unreachable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Mcp Configuration",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/mcp/health/containers": {
+      "get": {
+        "description": "The MCP runtime's report of each container server of the workspace.",
+        "operationId": "get_mcp_containers_health_v1_connections_mcp_health_containers_get",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MCPContainersHealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Mcp Containers Health",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/openapi/preview-spec": {
+      "post": {
+        "description": "Read and parse an OpenAPI document and list the tools it would give; nothing is stored.",
+        "operationId": "preview_openapi_spec_v1_connections_openapi_preview_spec_post",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpecPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Openapi Spec",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/openapi/from-catalog/{catalog_item_id}": {
+      "get": {
+        "description": "What connecting a catalog API asks for: a sign-in, or the keys it needs.",
+        "operationId": "get_catalog_connect_form_v1_connections_openapi_from_catalog__catalog_item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "catalog_item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Catalog Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogConnectFormResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Catalog Connect Form",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      },
+      "post": {
+        "description": "Make an API connection from a catalog item with the keys it asks for.",
+        "operationId": "connect_catalog_api_v1_connections_openapi_from_catalog__catalog_item_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "catalog_item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Catalog Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogConnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Connect Catalog Api",
         "tags": [
           "v1",
           "protected",

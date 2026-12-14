@@ -74,8 +74,8 @@ func TestAnAgentPaysA402FromItsWallet(t *testing.T) {
 	inst := w.Owner.Post(t, w.Path("/model-instances/"), map[string]any{
 		"provider_config_id": cfg["id"], "model_spec_id": suiteChat, "name": "Fake chat",
 	}).Expect(http.StatusOK).Object()
-	conn := w.Owner.Post(t, w.Path("/openapi-connections/"), map[string]any{
-		"name": "Paid answers", "base_url": apiBase, "spec_content": answerAPI(),
+	conn := w.Owner.Post(t, w.Path("/connections/"), map[string]any{
+		"kind": "openapi", "name": "Paid answers", "openapi": map[string]any{"base_url": apiBase, "spec_content": answerAPI()},
 	}).Expect(http.StatusCreated).Object()
 	agent := w.Owner.Post(t, w.Path("/agents/"), map[string]any{
 		"name": "Payer", "instruction": "Answer the question.", "model_id": inst["id"],

@@ -474,7 +474,7 @@ starter's authorship or admin rights. Test:
 `TestAnAgentUsesOnlyAnAuthConfigLentToIt`.
 
 Toolset bounds: `agents_list`, `clients_list`, `projects_list`,
-`openapi_connections_list` and `triggers_list` clamp `limit` to 1..1000;
+`connections_list` and `triggers_list` clamp `limit` to 1..1000;
 `runs_get_events` and `triggers_get_history` to 1..100; `workspace_files_list`
 clamps `max_items` to 1..10000 (MAX_LISTED_FILES); `skills_get_file` clamps
 `expires_in` to 60..86400. Python took any value; the bounds are those of the

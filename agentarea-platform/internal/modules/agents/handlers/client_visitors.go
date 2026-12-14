@@ -23,18 +23,6 @@ func (x response) VisitUpdateClientV1ClientsClientIdPatchResponse(w http.Respons
 func (x response) VisitHarnessAgentV1ClientsClientIdAgentPostResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
-func (x response) VisitAddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
-func (x response) VisitRemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
-func (x response) VisitAddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
-func (x response) VisitRemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
 func (x response) VisitAddConnectionToClientV1ClientsClientIdConnectionsPostResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }

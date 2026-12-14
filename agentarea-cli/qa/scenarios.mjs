@@ -317,15 +317,15 @@ function s3Task() {
 
 // S4 MCP
 function s4Mcp() {
-	const list = cli(['mcp-instances', 'list']);
+	const list = cli(['connections', 'list', '--kind=mcp']);
 	check(
 		'S4',
-		'mcp-instances-list',
+		'connections-list-mcp',
 		isOk(list) && asArray(list.json).length >= 0,
 		`count=${asArray(list.json).length}`,
 	);
 
-	const disc = cli(['mcp-instances', 'discover-tools', MCP_INSTANCE], {
+	const disc = cli(['connections', 'discover-tools', MCP_INSTANCE], {
 		timeout: 60000,
 	});
 	const tools = isOk(disc) ? asArray(disc.json) : [];

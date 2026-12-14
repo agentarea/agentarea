@@ -41,12 +41,12 @@ central.
 
 <Steps titleSize="h3">
   <Step title="Test the endpoint before saving it">
-    `POST /v1/workspaces/{workspace}/mcp-server-instances/validate` is stateless — it stores nothing and
+    `POST /v1/workspaces/{workspace}/connections/mcp/validate` is stateless — it stores nothing and
     creates nothing. For `type: "url"` it opens an MCP session and calls
     `tools/list` on a 3-second budget.
 
     ```bash
-    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/validate" \
+    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/mcp/validate" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" \
       -H "Content-Type: application/json" \
       -d '{
@@ -71,7 +71,7 @@ central.
 
   <Step title="Create the connection">
     ```bash
-    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/with-spec" \
+    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/mcp/with-spec" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" \
       -H "Content-Type: application/json" \
       -d '{
@@ -96,8 +96,8 @@ central.
       }'
     ```
 
-    A `url` instance verifies synchronously, so this returns 201 with the outcome
-    already in `verification`. Managed instances return 202 instead, because their
+    The answer is the connection. A `url` instance verifies synchronously, so this
+    returns 201 with the outcome already in `mcp.verification`. Managed instances return 202 instead, because their
     verification runs in the background.
 
     The header value does not stay in `json_spec`. Any name marked `isSecret` in the
@@ -128,7 +128,7 @@ central.
     vendor adds a tool:
 
     ```bash
-    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/$INSTANCE_ID/discover-tools" \
+    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/$INSTANCE_ID/discover-tools" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN"
     ```
   </Step>
@@ -139,9 +139,9 @@ central.
 Confirm the instance verified and the agent-facing proxy answers.
 
 ```bash
-curl -s "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/$INSTANCE_ID" \
+curl -s "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/$INSTANCE_ID" \
   -H "Authorization: Bearer $AGENTAREA_TOKEN" \
-  | jq '{status: .verification.status, tools: (.tools | length)}'
+  | jq '{status: .mcp.verification.status, tools: (.mcp.tools | length)}'
 ```
 
 ```json
@@ -193,7 +193,7 @@ the instance, injected the stored credential, and reached the server.
     Validation used the headers in your request body; the instance uses the
     headers stored on it. If `env_schema` marked the header secret, confirm the
     value was saved — read
-    `GET /v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/environment` to see which names
+    `GET /v1/workspaces/{workspace}/connections/{connection_id}/environment` to see which names
     have values.
   </Accordion>
   <Accordion title="The instance verifies but calls through `/v1/mcp/{instance_id}/mcp` fail">

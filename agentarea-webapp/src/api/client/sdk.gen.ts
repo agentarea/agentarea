@@ -25,15 +25,6 @@ import type {
   AddConnectionToProjectV1ProjectsProjectIdConnectionsPostData,
   AddConnectionToProjectV1ProjectsProjectIdConnectionsPostErrors,
   AddConnectionToProjectV1ProjectsProjectIdConnectionsPostResponses,
-  AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostData,
-  AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostErrors,
-  AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponses,
-  AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostData,
-  AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostErrors,
-  AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostResponses,
-  AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostData,
-  AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostErrors,
-  AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponses,
   AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostData,
   AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostErrors,
   AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostResponses,
@@ -61,18 +52,18 @@ import type {
   CancelAgentTaskV1AgentsAgentIdTasksTaskIdDeleteData,
   CancelAgentTaskV1AgentsAgentIdTasksTaskIdDeleteErrors,
   CancelAgentTaskV1AgentsAgentIdTasksTaskIdDeleteResponses,
-  CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostData,
-  CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostErrors,
-  CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostResponses,
+  CheckMcpConfigurationV1ConnectionsMcpCheckPostData,
+  CheckMcpConfigurationV1ConnectionsMcpCheckPostErrors,
+  CheckMcpConfigurationV1ConnectionsMcpCheckPostResponses,
   CheckPermissionV1AccessControlCheckPostData,
   CheckPermissionV1AccessControlCheckPostErrors,
   CheckPermissionV1AccessControlCheckPostResponses,
   CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostData,
   CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostErrors,
   CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostResponses,
-  ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostData,
-  ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostErrors,
-  ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostResponses,
+  ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostData,
+  ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostErrors,
+  ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostResponses,
   ContinueTaskExecutionV1TasksTaskIdContinuePostData,
   ContinueTaskExecutionV1TasksTaskIdContinuePostErrors,
   ContinueTaskExecutionV1TasksTaskIdContinuePostResponses,
@@ -97,9 +88,6 @@ import type {
   CreateConnectionV1ConnectionsPostData,
   CreateConnectionV1ConnectionsPostErrors,
   CreateConnectionV1ConnectionsPostResponses,
-  CreateConnectionV1OpenapiConnectionsPostData,
-  CreateConnectionV1OpenapiConnectionsPostErrors,
-  CreateConnectionV1OpenapiConnectionsPostResponses,
   CreateEgressExitV1EgressExitsPostData,
   CreateEgressExitV1EgressExitsPostErrors,
   CreateEgressExitV1EgressExitsPostResponses,
@@ -112,12 +100,9 @@ import type {
   CreateMcpAuthConfigV1McpAuthConfigsPostData,
   CreateMcpAuthConfigV1McpAuthConfigsPostErrors,
   CreateMcpAuthConfigV1McpAuthConfigsPostResponses,
-  CreateMcpServerConnectionV1McpServerInstancesWithSpecPostData,
-  CreateMcpServerConnectionV1McpServerInstancesWithSpecPostErrors,
-  CreateMcpServerConnectionV1McpServerInstancesWithSpecPostResponses,
-  CreateMcpServerInstanceV1McpServerInstancesPostData,
-  CreateMcpServerInstanceV1McpServerInstancesPostErrors,
-  CreateMcpServerInstanceV1McpServerInstancesPostResponses,
+  CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostData,
+  CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostErrors,
+  CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostResponses,
   CreateMcpServerV1McpServersPostData,
   CreateMcpServerV1McpServersPostErrors,
   CreateMcpServerV1McpServersPostResponses,
@@ -133,9 +118,6 @@ import type {
   CreateOauthLinkV1McpOauthLinksPostData,
   CreateOauthLinkV1McpOauthLinksPostErrors,
   CreateOauthLinkV1McpOauthLinksPostResponses,
-  CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostData,
-  CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostErrors,
-  CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostResponses,
   CreatePolicyRuleV1PoliciesPostData,
   CreatePolicyRuleV1PoliciesPostErrors,
   CreatePolicyRuleV1PoliciesPostResponses,
@@ -205,9 +187,6 @@ import type {
   DeleteConnectionV1ConnectionsConnectionIdDeleteData,
   DeleteConnectionV1ConnectionsConnectionIdDeleteErrors,
   DeleteConnectionV1ConnectionsConnectionIdDeleteResponses,
-  DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteData,
-  DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteErrors,
-  DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteResponses,
   DeleteEgressExitV1EgressExitsExitIdDeleteData,
   DeleteEgressExitV1EgressExitsExitIdDeleteErrors,
   DeleteEgressExitV1EgressExitsExitIdDeleteResponses,
@@ -217,9 +196,6 @@ import type {
   DeleteMcpAuthConfigV1McpAuthConfigsConfigIdDeleteData,
   DeleteMcpAuthConfigV1McpAuthConfigsConfigIdDeleteErrors,
   DeleteMcpAuthConfigV1McpAuthConfigsConfigIdDeleteResponses,
-  DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteData,
-  DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteErrors,
-  DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteResponses,
   DeleteMcpServerV1McpServersServerIdDeleteData,
   DeleteMcpServerV1McpServersServerIdDeleteErrors,
   DeleteMcpServerV1McpServersServerIdDeleteResponses,
@@ -286,18 +262,15 @@ import type {
   DisableTriggerV1TriggersTriggerIdDisablePostData,
   DisableTriggerV1TriggersTriggerIdDisablePostErrors,
   DisableTriggerV1TriggersTriggerIdDisablePostResponses,
-  DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostData,
-  DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostErrors,
-  DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostResponses,
+  DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostData,
+  DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostErrors,
+  DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostResponses,
   DiscoverModelsPreviewV1ProviderConfigsDiscoverPreviewPostData,
   DiscoverModelsPreviewV1ProviderConfigsDiscoverPreviewPostErrors,
   DiscoverModelsPreviewV1ProviderConfigsDiscoverPreviewPostResponses,
   DiscoverModelsV1ProviderConfigsConfigIdDiscoverPostData,
   DiscoverModelsV1ProviderConfigsConfigIdDiscoverPostErrors,
   DiscoverModelsV1ProviderConfigsConfigIdDiscoverPostResponses,
-  DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostData,
-  DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostErrors,
-  DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostResponses,
   DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostData,
   DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostErrors,
   DismissAgentTaskV1AgentsAgentIdTasksTaskIdDismissPostResponses,
@@ -363,9 +336,9 @@ import type {
   GetBalanceV1BalanceGetData,
   GetBalanceV1BalanceGetErrors,
   GetBalanceV1BalanceGetResponses,
-  GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetData,
-  GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetErrors,
-  GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetResponses,
+  GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetData,
+  GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetErrors,
+  GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetResponses,
   GetCatalogItemV1RegistriesCatalogItemsItemIdGetData,
   GetCatalogItemV1RegistriesCatalogItemsItemIdGetErrors,
   GetCatalogItemV1RegistriesCatalogItemsItemIdGetResponses,
@@ -375,18 +348,15 @@ import type {
   GetCollectionV1SkillCollectionsCollectionIdGetData,
   GetCollectionV1SkillCollectionsCollectionIdGetErrors,
   GetCollectionV1SkillCollectionsCollectionIdGetResponses,
-  GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetData,
-  GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetErrors,
-  GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetResponses,
+  GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetData,
+  GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetErrors,
+  GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetResponses,
+  GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetData,
+  GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetErrors,
+  GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetResponses,
   GetConnectionV1ConnectionsConnectionIdGetData,
   GetConnectionV1ConnectionsConnectionIdGetErrors,
   GetConnectionV1ConnectionsConnectionIdGetResponses,
-  GetConnectionV1OpenapiConnectionsConnectionIdGetData,
-  GetConnectionV1OpenapiConnectionsConnectionIdGetErrors,
-  GetConnectionV1OpenapiConnectionsConnectionIdGetResponses,
-  GetContainersHealthV1McpServerInstancesHealthContainersGetData,
-  GetContainersHealthV1McpServerInstancesHealthContainersGetErrors,
-  GetContainersHealthV1McpServerInstancesHealthContainersGetResponses,
   GetDashboardV1DashboardGetData,
   GetDashboardV1DashboardGetErrors,
   GetDashboardV1DashboardGetResponses,
@@ -420,18 +390,12 @@ import type {
   GetInboxItemsV1InboxGetData,
   GetInboxItemsV1InboxGetErrors,
   GetInboxItemsV1InboxGetResponses,
-  GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetData,
-  GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetErrors,
-  GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetResponses,
   GetMcpAuthConfigV1McpAuthConfigsConfigIdGetData,
   GetMcpAuthConfigV1McpAuthConfigsConfigIdGetErrors,
   GetMcpAuthConfigV1McpAuthConfigsConfigIdGetResponses,
-  GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetData,
-  GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetErrors,
-  GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetResponses,
-  GetMcpServerInstanceV1McpServerInstancesInstanceIdGetData,
-  GetMcpServerInstanceV1McpServerInstancesInstanceIdGetErrors,
-  GetMcpServerInstanceV1McpServerInstancesInstanceIdGetResponses,
+  GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetData,
+  GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetErrors,
+  GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetResponses,
   GetMcpServerV1McpServersServerIdGetData,
   GetMcpServerV1McpServersServerIdGetErrors,
   GetMcpServerV1McpServersServerIdGetResponses,
@@ -613,12 +577,18 @@ import type {
   ListCollectionsV1SkillCollectionsGetData,
   ListCollectionsV1SkillCollectionsGetErrors,
   ListCollectionsV1SkillCollectionsGetResponses,
+  ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetData,
+  ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetErrors,
+  ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetResponses,
+  ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetData,
+  ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetErrors,
+  ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponses,
+  ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetData,
+  ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetErrors,
+  ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetResponses,
   ListConnectionsV1ConnectionsGetData,
   ListConnectionsV1ConnectionsGetErrors,
   ListConnectionsV1ConnectionsGetResponses,
-  ListConnectionsV1OpenapiConnectionsGetData,
-  ListConnectionsV1OpenapiConnectionsGetErrors,
-  ListConnectionsV1OpenapiConnectionsGetResponses,
   ListEgressExitsV1EgressExitsGetData,
   ListEgressExitsV1EgressExitsGetErrors,
   ListEgressExitsV1EgressExitsGetResponses,
@@ -636,15 +606,6 @@ import type {
   ListMcpAuthConfigsV1McpAuthConfigsGetData,
   ListMcpAuthConfigsV1McpAuthConfigsGetErrors,
   ListMcpAuthConfigsV1McpAuthConfigsGetResponses,
-  ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetData,
-  ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetErrors,
-  ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetResponses,
-  ListMcpServerInstancesV1McpServerInstancesGetData,
-  ListMcpServerInstancesV1McpServerInstancesGetErrors,
-  ListMcpServerInstancesV1McpServerInstancesGetResponses,
-  ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetData,
-  ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetErrors,
-  ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetResponses,
   ListMcpServersV1McpServersGetData,
   ListMcpServersV1McpServersGetErrors,
   ListMcpServersV1McpServersGetResponses,
@@ -669,12 +630,6 @@ import type {
   ListMyTasksV1MeTasksGetData,
   ListMyTasksV1MeTasksGetErrors,
   ListMyTasksV1MeTasksGetResponses,
-  ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetData,
-  ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetErrors,
-  ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetResponses,
-  ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetData,
-  ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetErrors,
-  ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetResponses,
   ListOutcomesV1StreamsStreamIdSubscriptionsSubscriptionIdOutcomesGetData,
   ListOutcomesV1StreamsStreamIdSubscriptionsSubscriptionIdOutcomesGetErrors,
   ListOutcomesV1StreamsStreamIdSubscriptionsSubscriptionIdOutcomesGetResponses,
@@ -840,12 +795,12 @@ import type {
   PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostData,
   PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostErrors,
   PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPostResponses,
-  PreviewSpecV1OpenapiConnectionsPreviewSpecPostData,
-  PreviewSpecV1OpenapiConnectionsPreviewSpecPostErrors,
-  PreviewSpecV1OpenapiConnectionsPreviewSpecPostResponses,
-  ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostData,
-  ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostErrors,
-  ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostResponses,
+  PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostData,
+  PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostErrors,
+  PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostResponses,
+  ProbeConnectionV1ConnectionsConnectionIdProbePostData,
+  ProbeConnectionV1ConnectionsConnectionIdProbePostErrors,
+  ProbeConnectionV1ConnectionsConnectionIdProbePostResponses,
   ProxyInstanceV1McpInstanceIdMcpDeleteData,
   ProxyInstanceV1McpInstanceIdMcpDeleteErrors,
   ProxyInstanceV1McpInstanceIdMcpDeleteResponses,
@@ -870,18 +825,9 @@ import type {
   RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteData,
   RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteErrors,
   RemoveConnectionFromProjectV1ProjectsProjectIdConnectionsConnectionIdDeleteResponses,
-  RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteData,
-  RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteErrors,
-  RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponses,
-  RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteData,
-  RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteErrors,
-  RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponses,
   RemoveMemberV1MembersUserIdDeleteData,
   RemoveMemberV1MembersUserIdDeleteErrors,
   RemoveMemberV1MembersUserIdDeleteResponses,
-  RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteData,
-  RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteErrors,
-  RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponses,
   RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteData,
   RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteErrors,
   RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponses,
@@ -950,9 +896,6 @@ import type {
   RunTaskDefinitionV1TaskDefinitionsDefinitionIdRunPostData,
   RunTaskDefinitionV1TaskDefinitionsDefinitionIdRunPostErrors,
   RunTaskDefinitionV1TaskDefinitionsDefinitionIdRunPostResponses,
-  RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostData,
-  RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostErrors,
-  RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostResponses,
   RunTriggerNowV1TriggersTriggerIdRunPostData,
   RunTriggerNowV1TriggersTriggerIdRunPostErrors,
   RunTriggerNowV1TriggersTriggerIdRunPostResponses,
@@ -968,21 +911,18 @@ import type {
   SendTaskCommandV1AgentsAgentIdTasksTaskIdCommandPostData,
   SendTaskCommandV1AgentsAgentIdTasksTaskIdCommandPostErrors,
   SendTaskCommandV1AgentsAgentIdTasksTaskIdCommandPostResponses,
-  SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutData,
-  SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutErrors,
-  SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutResponses,
+  SetConnectionSharingV1ConnectionsConnectionIdSharingPutData,
+  SetConnectionSharingV1ConnectionsConnectionIdSharingPutErrors,
+  SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses,
   SetFolderLinkV1ProjectsProjectIdLinkPutData,
   SetFolderLinkV1ProjectsProjectIdLinkPutErrors,
   SetFolderLinkV1ProjectsProjectIdLinkPutResponses,
-  SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutData,
-  SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutErrors,
-  SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponses,
   SetMyPinsV1MePinsPutData,
   SetMyPinsV1MePinsPutErrors,
   SetMyPinsV1MePinsPutResponses,
-  ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutData,
-  ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors,
-  ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses,
+  ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutData,
+  ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutErrors,
+  ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponses,
   StartChatgptSignInV1ProviderConfigsConfigIdChatgptSignInPostData,
   StartChatgptSignInV1ProviderConfigsConfigIdChatgptSignInPostErrors,
   StartChatgptSignInV1ProviderConfigsConfigIdChatgptSignInPostResponses,
@@ -1013,15 +953,18 @@ import type {
   SyncWorkspaceRegistryV1WorkspaceRegistriesRegistryIdSyncPostData,
   SyncWorkspaceRegistryV1WorkspaceRegistriesRegistryIdSyncPostErrors,
   SyncWorkspaceRegistryV1WorkspaceRegistriesRegistryIdSyncPostResponses,
+  TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostData,
+  TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostErrors,
+  TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostResponses,
   TriggersHealthCheckV1TriggersHealthGetData,
   TriggersHealthCheckV1TriggersHealthGetErrors,
   TriggersHealthCheckV1TriggersHealthGetResponses,
   UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteData,
   UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteErrors,
   UnlinkExternalIdentityV1MeExternalIdentitiesIdentityIdDeleteResponses,
-  UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteData,
-  UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors,
-  UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses,
+  UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteData,
+  UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteErrors,
+  UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteResponses,
   UpdateAgentV1AgentsAgentIdPatchData,
   UpdateAgentV1AgentsAgentIdPatchErrors,
   UpdateAgentV1AgentsAgentIdPatchResponses,
@@ -1043,9 +986,6 @@ import type {
   UpdateConnectionV1ConnectionsConnectionIdPatchData,
   UpdateConnectionV1ConnectionsConnectionIdPatchErrors,
   UpdateConnectionV1ConnectionsConnectionIdPatchResponses,
-  UpdateConnectionV1OpenapiConnectionsConnectionIdPatchData,
-  UpdateConnectionV1OpenapiConnectionsConnectionIdPatchErrors,
-  UpdateConnectionV1OpenapiConnectionsConnectionIdPatchResponses,
   UpdateEgressExitV1EgressExitsExitIdPatchData,
   UpdateEgressExitV1EgressExitsExitIdPatchErrors,
   UpdateEgressExitV1EgressExitsExitIdPatchResponses,
@@ -1061,9 +1001,6 @@ import type {
   UpdateMcpAuthConfigV1McpAuthConfigsConfigIdPutData,
   UpdateMcpAuthConfigV1McpAuthConfigsConfigIdPutErrors,
   UpdateMcpAuthConfigV1McpAuthConfigsConfigIdPutResponses,
-  UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchData,
-  UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchErrors,
-  UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchResponses,
   UpdateMcpServerV1McpServersServerIdPatchData,
   UpdateMcpServerV1McpServersServerIdPatchErrors,
   UpdateMcpServerV1McpServersServerIdPatchResponses,
@@ -1118,18 +1055,18 @@ import type {
   UpsertModelSpecV1ModelSpecsUpsertPostData,
   UpsertModelSpecV1ModelSpecsUpsertPostErrors,
   UpsertModelSpecV1ModelSpecsUpsertPostResponses,
-  ValidateConnectionV1McpServerInstancesValidateConnectionPostData,
-  ValidateConnectionV1McpServerInstancesValidateConnectionPostErrors,
-  ValidateConnectionV1McpServerInstancesValidateConnectionPostResponses,
-  ValidateInstanceSpecV1McpServerInstancesValidatePostData,
-  ValidateInstanceSpecV1McpServerInstancesValidatePostErrors,
-  ValidateInstanceSpecV1McpServerInstancesValidatePostResponses,
+  ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostData,
+  ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostErrors,
+  ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostResponses,
+  ValidateMcpServerV1ConnectionsMcpValidatePostData,
+  ValidateMcpServerV1ConnectionsMcpValidatePostErrors,
+  ValidateMcpServerV1ConnectionsMcpValidatePostResponses,
   ValidateModelInstanceV1ModelInstancesTestPostData,
   ValidateModelInstanceV1ModelInstancesTestPostErrors,
   ValidateModelInstanceV1ModelInstancesTestPostResponses,
-  VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostData,
-  VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostErrors,
-  VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostResponses,
+  VerifyConnectionV1ConnectionsConnectionIdVerifyPostData,
+  VerifyConnectionV1ConnectionsConnectionIdVerifyPostErrors,
+  VerifyConnectionV1ConnectionsConnectionIdVerifyPostResponses,
   WebhookHealthCheckWebhooksHealthGetData,
   WebhookHealthCheckWebhooksHealthGetResponses,
   WorkspaceFileHistoryV1FilesHistoryGetData,
@@ -4516,135 +4453,6 @@ export const harnessAgentV1ClientsClientIdAgentPost = <
   });
 
 /**
- * Add Mcp Instance To Client
- */
-export const addMcpInstanceToClientV1ClientsClientIdMcpInstancesPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostData,
-    ThrowOnError
-  >
-): RequestResult<
-  AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponses,
-  AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponses,
-    AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/clients/{client_id}/mcp-instances",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Remove Mcp Instance From Client
- */
-export const removeMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDelete =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponses,
-    RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).delete<
-      RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponses,
-      RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/clients/{client_id}/mcp-instances/{mcp_instance_id}",
-      ...options,
-    });
-
-/**
- * Add Openapi Connection To Client
- */
-export const addOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPost =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponses,
-    AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).post<
-      AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponses,
-      AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/clients/{client_id}/openapi-connections",
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
-      },
-    });
-
-/**
- * Remove Openapi Connection From Client
- */
-export const removeOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDelete =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponses,
-    RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).delete<
-      RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponses,
-      RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/clients/{client_id}/openapi-connections/{connection_id}",
-      ...options,
-    });
-
-/**
  * Add Platform Toolset To Client
  */
 export const addPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost = <
@@ -5960,39 +5768,6 @@ export const createOauthLinkV1McpOauthLinksPost = <
   });
 
 /**
- * List Oauth Links For Instance
- *
- * List all OAuth links for a given MCP server instance.
- */
-export const listOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGet = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetData,
-    ThrowOnError
-  >
-): RequestResult<
-  ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetResponses,
-  ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).get<
-    ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetResponses,
-    ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-oauth-links/instance/{instance_id}",
-    ...options,
-  });
-
-/**
  * Revoke Oauth Link
  *
  * Immediately revoke an OAuth-protected link.
@@ -6047,741 +5822,6 @@ export const getOauthLinkV1McpOauthLinksLinkIdGet = <
       },
     ],
     url: "/v1/workspaces/{workspace}/mcp-oauth-links/{link_id}",
-    ...options,
-  });
-
-/**
- * List Mcp Server Instances
- *
- * List all MCP server instances in the workspace.
- */
-export const listMcpServerInstancesV1McpServerInstancesGet = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<
-    ListMcpServerInstancesV1McpServerInstancesGetData,
-    ThrowOnError
-  >
-): RequestResult<
-  ListMcpServerInstancesV1McpServerInstancesGetResponses,
-  ListMcpServerInstancesV1McpServerInstancesGetErrors,
-  ThrowOnError
-> =>
-  (options?.client ?? client).get<
-    ListMcpServerInstancesV1McpServerInstancesGetResponses,
-    ListMcpServerInstancesV1McpServerInstancesGetErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/",
-    ...options,
-  });
-
-/**
- * Create Mcp Server Instance
- *
- * Create a new MCP server instance.
- *
- * Returns 201 for url (synchronous verification completed).
- * Returns 202 for docker/command (background verification in progress).
- */
-export const createMcpServerInstanceV1McpServerInstancesPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    CreateMcpServerInstanceV1McpServerInstancesPostData,
-    ThrowOnError
-  >
-): RequestResult<
-  CreateMcpServerInstanceV1McpServerInstancesPostResponses,
-  CreateMcpServerInstanceV1McpServerInstancesPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    CreateMcpServerInstanceV1McpServerInstancesPostResponses,
-    CreateMcpServerInstanceV1McpServerInstancesPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Check Mcp Server Instance Configuration
- *
- * Check if an MCP server instance configuration is valid via the Go manager.
- */
-export const checkMcpServerInstanceConfigurationV1McpServerInstancesCheckPost =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostResponses,
-    CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).post<
-      CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostResponses,
-      CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/mcp-server-instances/check",
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
-      },
-    });
-
-/**
- * Get Containers Health
- *
- * Health of this workspace's MCP workloads.
- *
- * The manager also has a route that answers for every workload it runs, which is
- * the wrong thing to hand a caller: its rows carry service names and container
- * ids belonging to other workspaces. The instance list comes from the
- * workspace-scoped service instead, and only those ids are asked about, so the
- * answer cannot name a workload the caller is not entitled to see.
- *
- * A workload the manager reports as unhealthy, has never heard of, or cannot be
- * reached about is a fact about that instance, not a failure of the request: each
- * is reported per instance and the endpoint still answers 200.
- */
-export const getContainersHealthV1McpServerInstancesHealthContainersGet = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<
-    GetContainersHealthV1McpServerInstancesHealthContainersGetData,
-    ThrowOnError
-  >
-): RequestResult<
-  GetContainersHealthV1McpServerInstancesHealthContainersGetResponses,
-  GetContainersHealthV1McpServerInstancesHealthContainersGetErrors,
-  ThrowOnError
-> =>
-  (options?.client ?? client).get<
-    GetContainersHealthV1McpServerInstancesHealthContainersGetResponses,
-    GetContainersHealthV1McpServerInstancesHealthContainersGetErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/health/containers",
-    ...options,
-  });
-
-/**
- * List Mcp Server Instance Tool Policies
- *
- * Each connection's tools with their workspace default and verdict, in one read.
- *
- * What the agent editor shows beside the tools of every server it can attach.
- */
-export const listMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGet =
-  <ThrowOnError extends boolean = false>(
-    options?: Options<
-      ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetResponses,
-    ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetErrors,
-    ThrowOnError
-  > =>
-    (options?.client ?? client).get<
-      ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetResponses,
-      ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/mcp-server-instances/tool-policies",
-      ...options,
-    });
-
-/**
- * Validate Instance Spec
- *
- * Stateless spec validation. For type=url, probes with list_tools (3s budget).
- */
-export const validateInstanceSpecV1McpServerInstancesValidatePost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    ValidateInstanceSpecV1McpServerInstancesValidatePostData,
-    ThrowOnError
-  >
-): RequestResult<
-  ValidateInstanceSpecV1McpServerInstancesValidatePostResponses,
-  ValidateInstanceSpecV1McpServerInstancesValidatePostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    ValidateInstanceSpecV1McpServerInstancesValidatePostResponses,
-    ValidateInstanceSpecV1McpServerInstancesValidatePostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/validate",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Validate Connection
- *
- * Test a connection to an MCP server without creating an instance.
- *
- * ``server_id`` (optional) is the catalog spec being connected; with it, an
- * auth failure also reports the spec endpoint's ``auth_methods``.
- */
-export const validateConnectionV1McpServerInstancesValidateConnectionPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    ValidateConnectionV1McpServerInstancesValidateConnectionPostData,
-    ThrowOnError
-  >
-): RequestResult<
-  ValidateConnectionV1McpServerInstancesValidateConnectionPostResponses,
-  ValidateConnectionV1McpServerInstancesValidateConnectionPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    ValidateConnectionV1McpServerInstancesValidateConnectionPostResponses,
-    ValidateConnectionV1McpServerInstancesValidateConnectionPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/validate-connection",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Create Mcp Server Connection
- *
- * Create an MCP server spec and instance in one transaction.
- */
-export const createMcpServerConnectionV1McpServerInstancesWithSpecPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    CreateMcpServerConnectionV1McpServerInstancesWithSpecPostData,
-    ThrowOnError
-  >
-): RequestResult<
-  CreateMcpServerConnectionV1McpServerInstancesWithSpecPostResponses,
-  CreateMcpServerConnectionV1McpServerInstancesWithSpecPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    CreateMcpServerConnectionV1McpServerInstancesWithSpecPostResponses,
-    CreateMcpServerConnectionV1McpServerInstancesWithSpecPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/with-spec",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Delete Mcp Server Instance
- */
-export const deleteMcpServerInstanceV1McpServerInstancesInstanceIdDelete = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteData,
-    ThrowOnError
-  >
-): RequestResult<
-  DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteResponses,
-  DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).delete<
-    DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteResponses,
-    DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}",
-    ...options,
-  });
-
-/**
- * Get Mcp Server Instance
- */
-export const getMcpServerInstanceV1McpServerInstancesInstanceIdGet = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    GetMcpServerInstanceV1McpServerInstancesInstanceIdGetData,
-    ThrowOnError
-  >
-): RequestResult<
-  GetMcpServerInstanceV1McpServerInstancesInstanceIdGetResponses,
-  GetMcpServerInstanceV1McpServerInstancesInstanceIdGetErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).get<
-    GetMcpServerInstanceV1McpServerInstancesInstanceIdGetResponses,
-    GetMcpServerInstanceV1McpServerInstancesInstanceIdGetErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}",
-    ...options,
-  });
-
-/**
- * Update Mcp Server Instance
- */
-export const updateMcpServerInstanceV1McpServerInstancesInstanceIdPatch = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchData,
-    ThrowOnError
-  >
-): RequestResult<
-  UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchResponses,
-  UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).patch<
-    UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchResponses,
-    UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * List Mcp Server Instance Consumers
- *
- * List agents in the workspace that attach this MCP instance, with their enabled tools.
- *
- * A read-only reverse lookup over the agents' ``tools`` JSON. Which tools need
- * confirmation is not read from that JSON — it lives in approval policy rules,
- * the single source of truth — so it is resolved from there per agent.
- */
-export const listMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGet =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetResponses,
-    ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).get<
-      ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetResponses,
-      ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/consumers",
-      ...options,
-    });
-
-/**
- * Discover Mcp Server Instance Tools
- *
- * Re-discover the tools exposed by an MCP server instance.
- *
- * Re-runs verification (which calls list_tools on the server using any
- * OAuth/API-key credentials linked via auth_config_id) and persists the
- * refreshed tool list. Returns {tools, verification}.
- */
-export const discoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPost =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostResponses,
-    DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).post<
-      DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostResponses,
-      DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/discover-tools",
-      ...options,
-    });
-
-/**
- * Get Instance Environment
- */
-export const getInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGet =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetResponses,
-    GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).get<
-      GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetResponses,
-      GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/environment",
-      ...options,
-    });
-
-/**
- * Create Oauth Link
- */
-export const createOauthLinkV1McpServerInstancesInstanceIdOauthLinkPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostData,
-    ThrowOnError
-  >
-): RequestResult<
-  CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostResponses,
-  CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostResponses,
-    CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/oauth-link",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * List Oauth Links
- */
-export const listOauthLinksV1McpServerInstancesInstanceIdOauthLinksGet = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetData,
-    ThrowOnError
-  >
-): RequestResult<
-  ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetResponses,
-  ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).get<
-    ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetResponses,
-    ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/oauth-links",
-    ...options,
-  });
-
-/**
- * Probe Instance Auth
- *
- * Probe a URL-type MCP instance to detect its auth requirements.
- */
-export const probeInstanceAuthV1McpServerInstancesInstanceIdProbePost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostData,
-    ThrowOnError
-  >
-): RequestResult<
-  ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostResponses,
-  ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostResponses,
-    ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/probe",
-    ...options,
-  });
-
-/**
- * Set Mcp Server Instance Sharing
- *
- * Share the connection with the workspace, or make it its owner's again.
- */
-export const setMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPut =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponses,
-    SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).put<
-      SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponses,
-      SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/sharing",
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
-      },
-    });
-
-/**
- * Run Test Auth
- *
- * Test the authentication configuration attached to an MCP server instance.
- */
-export const runTestAuthV1McpServerInstancesInstanceIdTestAuthPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostData,
-    ThrowOnError
-  >
-): RequestResult<
-  RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostResponses,
-  RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostResponses,
-    RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/test-auth",
-    ...options,
-  });
-
-/**
- * Get Mcp Server Instance Tool Policies
- *
- * The workspace default and the workspace-layer verdict for each tool of this connection.
- */
-export const getMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGet =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetResponses,
-    GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).get<
-      GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetResponses,
-      GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/tool-policies",
-      ...options,
-    });
-
-/**
- * Verify Mcp Server Instance
- *
- * Run verification on an MCP server instance and return the fresh result synchronously.
- *
- * HTTP 200 regardless of verification outcome — the call itself succeeded.
- * Check verification.status in the response to determine success/failure.
- */
-export const verifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostData,
-    ThrowOnError
-  >
-): RequestResult<
-  VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostResponses,
-  VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostResponses,
-    VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/verify",
     ...options,
   });
 
@@ -7782,374 +6822,6 @@ export const oauthBindInstallationV1OauthInstallationPut = <
   });
 
 /**
- * List Connections
- */
-export const listConnectionsV1OpenapiConnectionsGet = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<ListConnectionsV1OpenapiConnectionsGetData, ThrowOnError>
-): RequestResult<
-  ListConnectionsV1OpenapiConnectionsGetResponses,
-  ListConnectionsV1OpenapiConnectionsGetErrors,
-  ThrowOnError
-> =>
-  (options?.client ?? client).get<
-    ListConnectionsV1OpenapiConnectionsGetResponses,
-    ListConnectionsV1OpenapiConnectionsGetErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/openapi-connections/",
-    ...options,
-  });
-
-/**
- * Create Connection
- */
-export const createConnectionV1OpenapiConnectionsPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<CreateConnectionV1OpenapiConnectionsPostData, ThrowOnError>
-): RequestResult<
-  CreateConnectionV1OpenapiConnectionsPostResponses,
-  CreateConnectionV1OpenapiConnectionsPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    CreateConnectionV1OpenapiConnectionsPostResponses,
-    CreateConnectionV1OpenapiConnectionsPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/openapi-connections/",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Get Catalog Connect Form
- *
- * What connecting this catalog API asks for: a sign-in, or the keys listed in ``fields``.
- */
-export const getCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGet =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetResponses,
-    GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).get<
-      GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetResponses,
-      GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/openapi-connections/from-catalog/{catalog_item_id}",
-      ...options,
-    });
-
-/**
- * Connect Catalog Api
- *
- * Connect a catalog API with its keys; each call makes another connection.
- */
-export const connectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPost =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostResponses,
-    ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).post<
-      ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostResponses,
-      ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/openapi-connections/from-catalog/{catalog_item_id}",
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
-      },
-    });
-
-/**
- * Preview Spec
- *
- * Fetch/parse an OpenAPI spec and return metadata + tools without creating a connection.
- *
- * The service dependency ensures authentication is enforced.
- */
-export const previewSpecV1OpenapiConnectionsPreviewSpecPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    PreviewSpecV1OpenapiConnectionsPreviewSpecPostData,
-    ThrowOnError
-  >
-): RequestResult<
-  PreviewSpecV1OpenapiConnectionsPreviewSpecPostResponses,
-  PreviewSpecV1OpenapiConnectionsPreviewSpecPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    PreviewSpecV1OpenapiConnectionsPreviewSpecPostResponses,
-    PreviewSpecV1OpenapiConnectionsPreviewSpecPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/openapi-connections/preview-spec",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Delete Connection
- */
-export const deleteConnectionV1OpenapiConnectionsConnectionIdDelete = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteData,
-    ThrowOnError
-  >
-): RequestResult<
-  DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteResponses,
-  DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).delete<
-    DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteResponses,
-    DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}",
-    ...options,
-  });
-
-/**
- * Get Connection
- */
-export const getConnectionV1OpenapiConnectionsConnectionIdGet = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    GetConnectionV1OpenapiConnectionsConnectionIdGetData,
-    ThrowOnError
-  >
-): RequestResult<
-  GetConnectionV1OpenapiConnectionsConnectionIdGetResponses,
-  GetConnectionV1OpenapiConnectionsConnectionIdGetErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).get<
-    GetConnectionV1OpenapiConnectionsConnectionIdGetResponses,
-    GetConnectionV1OpenapiConnectionsConnectionIdGetErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}",
-    ...options,
-  });
-
-/**
- * Update Connection
- */
-export const updateConnectionV1OpenapiConnectionsConnectionIdPatch = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    UpdateConnectionV1OpenapiConnectionsConnectionIdPatchData,
-    ThrowOnError
-  >
-): RequestResult<
-  UpdateConnectionV1OpenapiConnectionsConnectionIdPatchResponses,
-  UpdateConnectionV1OpenapiConnectionsConnectionIdPatchErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).patch<
-    UpdateConnectionV1OpenapiConnectionsConnectionIdPatchResponses,
-    UpdateConnectionV1OpenapiConnectionsConnectionIdPatchErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Discover Tools
- */
-export const discoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostData,
-    ThrowOnError
-  >
-): RequestResult<
-  DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostResponses,
-  DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostResponses,
-    DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}/discover-tools",
-    ...options,
-  });
-
-/**
- * Set Connection Sharing
- *
- * Share the connection with the workspace, or make it its owner's again.
- */
-export const setConnectionSharingV1OpenapiConnectionsConnectionIdSharingPut = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutData,
-    ThrowOnError
-  >
-): RequestResult<
-  SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutResponses,
-  SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).put<
-    SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutResponses,
-    SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}/sharing",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Get Connection Tool Policies
- *
- * The workspace default and the workspace-layer verdict for each operation.
- *
- * A run names an operation ``openapi:<connection id>:<tool>``, the tool being the
- * operation's name made a valid tool name; only that name may allow it, and the
- * tool name alone may only narrow it.
- */
-export const getConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGet =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetResponses,
-    GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).get<
-      GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetResponses,
-      GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}/tool-policies",
-      ...options,
-    });
-
-/**
  * List Policy Rules
  *
  * List policy rules in the current workspace.
@@ -8737,93 +7409,24 @@ export const downloadProjectFileV1ProjectsProjectIdFilesFilePathGet = <
   });
 
 /**
- * Add Mcp Instance To Project
- *
- * Add an MCP server instance to a project.
- */
-export const addMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostData,
-    ThrowOnError
-  >
-): RequestResult<
-  AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostResponses,
-  AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostResponses,
-    AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/projects/{project_id}/mcp-instances",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Remove Mcp Instance From Project
- *
- * Remove an MCP server instance from a project.
- */
-export const removeMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDelete =
-  <ThrowOnError extends boolean = false>(
-    options: Options<
-      RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteData,
-      ThrowOnError
-    >
-  ): RequestResult<
-    RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponses,
-    RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteErrors,
-    ThrowOnError
-  > =>
-    (options.client ?? client).delete<
-      RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponses,
-      RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteErrors,
-      ThrowOnError
-    >({
-      security: [
-        {
-          key: "HTTPBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/v1/workspaces/{workspace}/projects/{project_id}/mcp-instances/{mcp_instance_id}",
-      ...options,
-    });
-
-/**
- * Unshare Mcp Instance From Project
+ * Unshare Connection From Project
  *
  * Take back the share of an MCP instance into the folder. Needs what sharing it needs.
  */
-export const unshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDelete =
+export const unshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDelete =
   <ThrowOnError extends boolean = false>(
     options: Options<
-      UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteData,
+      UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteData,
       ThrowOnError
     >
   ): RequestResult<
-    UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses,
-    UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors,
+    UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteResponses,
+    UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteErrors,
     ThrowOnError
   > =>
     (options.client ?? client).delete<
-      UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses,
-      UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors,
+      UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteResponses,
+      UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteErrors,
       ThrowOnError
     >({
       security: [
@@ -8833,29 +7436,29 @@ export const unshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesI
           type: "http",
         },
       ],
-      url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}",
+      url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/connections/{connection_id}",
       ...options,
     });
 
 /**
- * Share Mcp Instance Into Project
+ * Share Connection Into Project
  *
  * Share an MCP instance linked to the folder into it: whoever holds an app role on the folder may open it. Needs manage on the folder and on the instance; a personal connection only by whoever added it.
  */
-export const shareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPut =
+export const shareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPut =
   <ThrowOnError extends boolean = false>(
     options: Options<
-      ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutData,
+      ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutData,
       ThrowOnError
     >
   ): RequestResult<
-    ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses,
-    ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors,
+    ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponses,
+    ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutErrors,
     ThrowOnError
   > =>
     (options.client ?? client).put<
-      ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses,
-      ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors,
+      ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponses,
+      ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutErrors,
       ThrowOnError
     >({
       security: [
@@ -8865,7 +7468,7 @@ export const shareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesIns
           type: "http",
         },
       ],
-      url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}",
+      url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/connections/{connection_id}",
       ...options,
     });
 
@@ -13744,6 +12347,626 @@ export const updateConnectionV1ConnectionsConnectionIdPatch = <
       ...options.headers,
     },
   });
+
+/**
+ * Verify Connection
+ *
+ * Run verification on an MCP server and return the fresh result synchronously.
+ *
+ * HTTP 200 regardless of the outcome: check verification.status. Only an MCP server has it: a connection of another kind is refused with 422.
+ */
+export const verifyConnectionV1ConnectionsConnectionIdVerifyPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    VerifyConnectionV1ConnectionsConnectionIdVerifyPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  VerifyConnectionV1ConnectionsConnectionIdVerifyPostResponses,
+  VerifyConnectionV1ConnectionsConnectionIdVerifyPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    VerifyConnectionV1ConnectionsConnectionIdVerifyPostResponses,
+    VerifyConnectionV1ConnectionsConnectionIdVerifyPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/verify",
+    ...options,
+  });
+
+/**
+ * Probe Connection
+ *
+ * Ask an MCP server's endpoint which ways of signing in it accepts. Only an MCP server has it: a connection of another kind is refused with 422.
+ */
+export const probeConnectionV1ConnectionsConnectionIdProbePost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ProbeConnectionV1ConnectionsConnectionIdProbePostData,
+    ThrowOnError
+  >
+): RequestResult<
+  ProbeConnectionV1ConnectionsConnectionIdProbePostResponses,
+  ProbeConnectionV1ConnectionsConnectionIdProbePostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ProbeConnectionV1ConnectionsConnectionIdProbePostResponses,
+    ProbeConnectionV1ConnectionsConnectionIdProbePostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/probe",
+    ...options,
+  });
+
+/**
+ * Test Connection Auth
+ *
+ * Queue a test of an MCP server's attached auth config. Only an MCP server has it: a connection of another kind is refused with 422.
+ */
+export const testConnectionAuthV1ConnectionsConnectionIdTestAuthPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostResponses,
+  TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostResponses,
+    TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/test-auth",
+    ...options,
+  });
+
+/**
+ * Discover Connection Tools
+ *
+ * Read a connection's tools again and store them: an MCP server is verified and its verification returned with them; an API connection's tools come from its spec, and its verification is null.
+ */
+export const discoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPost =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostResponses,
+    DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).post<
+      DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostResponses,
+      DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/connections/{connection_id}/discover-tools",
+      ...options,
+    });
+
+/**
+ * Set Connection Sharing
+ *
+ * Share a connection of either kind with the workspace, or make it its owner's again. Only whoever added it may.
+ */
+export const setConnectionSharingV1ConnectionsConnectionIdSharingPut = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    SetConnectionSharingV1ConnectionsConnectionIdSharingPutData,
+    ThrowOnError
+  >
+): RequestResult<
+  SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses,
+  SetConnectionSharingV1ConnectionsConnectionIdSharingPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses,
+    SetConnectionSharingV1ConnectionsConnectionIdSharingPutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/sharing",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Get Connection Environment
+ *
+ * The names of an MCP server's environment variables that hold a value; workspace admins only. Only an MCP server has it: a connection of another kind is refused with 422.
+ */
+export const getConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetResponses,
+  GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetResponses,
+    GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/environment",
+    ...options,
+  });
+
+/**
+ * List Connection Oauth Links
+ *
+ * The OAuth sign-in links of an MCP server; workspace admins only. Only an MCP server has it: a connection of another kind is refused with 422.
+ */
+export const listConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponses,
+  ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponses,
+    ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/oauth-links",
+    ...options,
+  });
+
+/**
+ * List Connection Consumers
+ *
+ * The agents whose saved tools attach a connection of either kind, with the tools they enabled and which of those need confirmation.
+ */
+export const listConnectionConsumersV1ConnectionsConnectionIdConsumersGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetResponses,
+  ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetResponses,
+    ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/consumers",
+    ...options,
+  });
+
+/**
+ * Get Connection Tool Policies
+ *
+ * Each tool of a connection of either kind: its workspace default beside the workspace's verdict on it.
+ */
+export const getConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGet =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetResponses,
+    GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).get<
+      GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetResponses,
+      GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/connections/{connection_id}/tool-policies",
+      ...options,
+    });
+
+/**
+ * List Connections Tool Policies
+ *
+ * The tools of every connection the caller may read, of either kind, in one read.
+ */
+export const listConnectionsToolPoliciesV1ConnectionsToolPoliciesGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<
+    ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetResponses,
+  ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetResponses,
+    ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/tool-policies",
+    ...options,
+  });
+
+/**
+ * Create Mcp Connection With Spec
+ *
+ * Register an MCP server spec and make a connection to it in one request. A container server answers 202 while it is verified.
+ */
+export const createMcpConnectionWithSpecV1ConnectionsMcpWithSpecPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostResponses,
+  CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostResponses,
+    CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/mcp/with-spec",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Validate Mcp Server
+ *
+ * Check an MCP server's settings before a connection is made: a URL server is asked for its tools.
+ */
+export const validateMcpServerV1ConnectionsMcpValidatePost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ValidateMcpServerV1ConnectionsMcpValidatePostData,
+    ThrowOnError
+  >
+): RequestResult<
+  ValidateMcpServerV1ConnectionsMcpValidatePostResponses,
+  ValidateMcpServerV1ConnectionsMcpValidatePostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ValidateMcpServerV1ConnectionsMcpValidatePostResponses,
+    ValidateMcpServerV1ConnectionsMcpValidatePostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/mcp/validate",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Validate Mcp Connection
+ *
+ * List the tools an MCP server at a URL serves with the headers given; nothing is stored.
+ */
+export const validateMcpConnectionV1ConnectionsMcpValidateConnectionPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostResponses,
+  ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostResponses,
+    ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/mcp/validate-connection",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Check Mcp Configuration
+ *
+ * The MCP runtime's dry run of a container server's json_spec.
+ */
+export const checkMcpConfigurationV1ConnectionsMcpCheckPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    CheckMcpConfigurationV1ConnectionsMcpCheckPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  CheckMcpConfigurationV1ConnectionsMcpCheckPostResponses,
+  CheckMcpConfigurationV1ConnectionsMcpCheckPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CheckMcpConfigurationV1ConnectionsMcpCheckPostResponses,
+    CheckMcpConfigurationV1ConnectionsMcpCheckPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/mcp/check",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Get Mcp Containers Health
+ *
+ * The MCP runtime's report of each container server of the workspace.
+ */
+export const getMcpContainersHealthV1ConnectionsMcpHealthContainersGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<
+    GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetResponses,
+  GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetResponses,
+    GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/mcp/health/containers",
+    ...options,
+  });
+
+/**
+ * Preview Openapi Spec
+ *
+ * Read and parse an OpenAPI document and list the tools it would give; nothing is stored.
+ */
+export const previewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostResponses,
+  PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostResponses,
+    PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/openapi/preview-spec",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Get Catalog Connect Form
+ *
+ * What connecting a catalog API asks for: a sign-in, or the keys it needs.
+ */
+export const getCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGet =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetResponses,
+    GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).get<
+      GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetResponses,
+      GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/connections/openapi/from-catalog/{catalog_item_id}",
+      ...options,
+    });
+
+/**
+ * Connect Catalog Api
+ *
+ * Make an API connection from a catalog item with the keys it asks for.
+ */
+export const connectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPost =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostResponses,
+    ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).post<
+      ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostResponses,
+      ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/connections/openapi/from-catalog/{catalog_item_id}",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
 
 /**
  * Add Connection To Project

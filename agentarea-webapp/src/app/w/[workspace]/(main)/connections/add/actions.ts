@@ -3,12 +3,12 @@
 import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createMcpServerConnectionV1McpServerInstancesWithSpecPost } from "@/api/client/sdk.gen";
+import { createMcpConnectionWithSpecV1ConnectionsMcpWithSpecPost } from "@/api/client/sdk.gen";
 import type {
   McpServerConnectionCreateRequest,
   McpServerCreate,
 } from "@/api/client/types.gen";
-import { zCreateMcpServerConnectionV1McpServerInstancesWithSpecPostBody } from "@/api/client/zod.gen";
+import { zCreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostBody } from "@/api/client/zod.gen";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { getServerClient } from "@/lib/server-client";
 import { requestWorkspacePath } from "@/lib/workspace-request";
@@ -269,7 +269,7 @@ export async function addMCPServer(
 
   const body = toServerConnectionCreate(input);
   const validated =
-    zCreateMcpServerConnectionV1McpServerInstancesWithSpecPostBody.safeParse(
+    zCreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostBody.safeParse(
       body
     );
 
@@ -280,7 +280,7 @@ export async function addMCPServer(
   let response;
   try {
     const client = getServerClient();
-    response = await createMcpServerConnectionV1McpServerInstancesWithSpecPost({
+    response = await createMcpConnectionWithSpecV1ConnectionsMcpWithSpecPost({
       client,
       body: validated.data,
     });

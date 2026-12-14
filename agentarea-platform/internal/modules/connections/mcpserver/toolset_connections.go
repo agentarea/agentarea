@@ -3,11 +3,46 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 )
+
+type connectionIDArgs struct {
+	ConnectionID string `json:"connection_id"`
+}
+
+// jsonArg is one *_json argument: the document key it fills and its text.
+type jsonArg struct {
+	key, arg, text string
+}
+
+// toolDocumentOf is fields plus every non-empty *_json argument decoded
+// (json.loads), as one document.
+func toolDocumentOf(fields map[string]any, args ...jsonArg) (json.RawMessage, error) {
+	for _, a := range args {
+		if a.text == "" {
+			continue
+		}
+		if !json.Valid([]byte(a.text)) {
+			var v any
+			err := json.Unmarshal([]byte(a.text), &v)
+			return nil, fmt.Errorf("%s is not JSON: %w", a.arg, err)
+		}
+		fields[a.key] = json.RawMessage(a.text)
+	}
+	return json.Marshal(fields)
+}
+
+func connectionNotFound(err error) error {
+	if errors.Is(err, connectionsapi.ErrNotFound) {
+		return &toolError{"Connection not found"}
+	}
+	return err
+}
 
 // connectionWriteArgs are a connections_create or connections_update call's
 // arguments: the connection's own fields, and its kind's as JSON text.
@@ -110,6 +145,24 @@ func connectionTools(p connectionsapi.PlatformConnectionTools) map[string]toolDe
 				return nil, connectionNotFound(err)
 			}
 			return map[string]any{"deleted": true}, nil
+		}},
+		"discover_tools": {title: "Discover connection tools", effect: effectWrite, idempotent: true, openWorld: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+			in, err := decodeArgs[connectionIDArgs](args)
+			if err != nil {
+				return nil, err
+			}
+			raw, action, err := p.DiscoverTools(ctx, c, in.ConnectionID)
+			if err != nil {
+				return nil, connectionNotFound(err)
+			}
+			out := map[string]any{}
+			if err := json.Unmarshal(raw, &out); err != nil {
+				return nil, err
+			}
+			if action != nil {
+				out["action_required"] = connectActionJSON(action)
+			}
+			return out, nil
 		}},
 	}
 }

@@ -140,14 +140,14 @@ func TestLiveOpenAPITool(t *testing.T) {
 	defer srv.Close()
 	w := h.NewWorkspace(t)
 	base := h.StackURL(srv.URL)
-	conn := w.Owner.Post(t, w.Path("/openapi-connections/"), map[string]any{"name": "Weather", "base_url": base, "spec_content": map[string]any{
+	conn := w.Owner.Post(t, w.Path("/connections/"), map[string]any{"kind": "openapi", "name": "Weather", "openapi": map[string]any{"base_url": base, "spec_content": map[string]any{
 		"openapi": "3.0.0", "info": map[string]any{"title": "Weather", "version": "1.0.0"},
 		"paths": map[string]any{"/weather": map[string]any{"get": map[string]any{
 			"operationId": "getWeather", "summary": "Current weather for a city",
 			"parameters": []any{map[string]any{"name": "city", "in": "query", "required": true, "schema": map[string]any{"type": "string"}}},
 			"responses":  map[string]any{"200": map[string]any{"description": "ok"}},
 		}}},
-	}}).Expect(http.StatusCreated).Object()
+	}}}).Expect(http.StatusCreated).Object()
 	a := agent(t, w, map[string]any{"name": "Weather", "instruction": "Use the weather tool to answer weather questions.",
 		"model_id": liveModel(t, w),
 		"tools":    []any{map[string]any{"type": "openapi", "name": "Weather", "settings": map[string]any{"openapi_connection_id": conn["id"]}}}})

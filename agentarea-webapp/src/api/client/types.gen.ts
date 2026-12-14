@@ -5016,9 +5016,9 @@ export type McpContainersHealthResponse = {
    */
   healthy: number;
   /**
-   * Instances
+   * Connections
    */
-  instances: Array<McpInstanceHealthResponse>;
+  connections: Array<McpConnectionHealth>;
   /**
    * Total
    */
@@ -5026,11 +5026,11 @@ export type McpContainersHealthResponse = {
 };
 
 /**
- * MCPInstanceConsumer
+ * ConnectionConsumer
  *
- * An agent that has this MCP instance attached, and which of its tools it enabled.
+ * An agent that has this connection attached, and which of its tools it enabled.
  */
-export type McpInstanceConsumer = {
+export type ConnectionConsumer = {
   /**
    * Agent Id
    */
@@ -5054,7 +5054,7 @@ export type McpInstanceConsumer = {
 };
 
 /**
- * MCPInstanceHealthResponse
+ * MCPConnectionHealth
  *
  * One workload's health, as the calling workspace is entitled to see it.
  *
@@ -5064,15 +5064,15 @@ export type McpInstanceConsumer = {
  * that a workload is up. It is dropped here rather than passed through, so the
  * endpoint cannot become a way to enumerate the data plane.
  */
-export type McpInstanceHealthResponse = {
+export type McpConnectionHealth = {
   /**
    * Healthy
    */
   healthy: boolean;
   /**
-   * Instance Id
+   * Connection Id
    */
-  instance_id: string;
+  connection_id: string;
   /**
    * Name
    */
@@ -5084,35 +5084,39 @@ export type McpInstanceHealthResponse = {
 };
 
 /**
- * MCPInstanceToolPolicies
+ * ConnectionToolPolicies
  */
-export type McpInstanceToolPolicies = {
+export type ConnectionToolPolicies = {
   /**
    * Tools
    */
-  tools: Array<McpInstanceToolPolicy>;
+  tools: Array<ConnectionToolPolicy>;
 };
 
 /**
- * MCPInstanceToolPoliciesOfInstance
+ * ConnectionToolPoliciesOfConnection
  */
-export type McpInstanceToolPoliciesOfInstance = {
+export type ConnectionToolPoliciesOfConnection = {
   /**
-   * Instance Id
+   * Connection Id
    */
-  instance_id: string;
+  connection_id: string;
+  /**
+   * Kind
+   */
+  kind: "mcp" | "openapi";
   /**
    * Tools
    */
-  tools: Array<McpInstanceToolPolicy>;
+  tools: Array<ConnectionToolPolicy>;
 };
 
 /**
- * MCPInstanceToolPolicy
+ * ConnectionToolPolicy
  *
  * One tool of a connection: its workspace default and the workspace's verdict on it.
  */
-export type McpInstanceToolPolicy = {
+export type ConnectionToolPolicy = {
   /**
    * Default
    */
@@ -5574,13 +5578,13 @@ export type McpServerUpdate = {
 export type McpTransport = "url" | "docker" | "command" | "bundle";
 
 /**
- * MCPWorkspaceToolPolicies
+ * ConnectionsToolPolicies
  */
-export type McpWorkspaceToolPolicies = {
+export type ConnectionsToolPolicies = {
   /**
-   * Instances
+   * Connections
    */
-  instances: Array<McpInstanceToolPoliciesOfInstance>;
+  connections: Array<ConnectionToolPoliciesOfConnection>;
 };
 
 /**
@@ -17297,151 +17301,6 @@ export type HarnessAgentV1ClientsClientIdAgentPostResponses = {
 export type HarnessAgentV1ClientsClientIdAgentPostResponse =
   HarnessAgentV1ClientsClientIdAgentPostResponses[keyof HarnessAgentV1ClientsClientIdAgentPostResponses];
 
-export type AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostData = {
-  body: McpInstanceAssociationBody;
-  path: {
-    /**
-     * Client Id
-     */
-    client_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/clients/{client_id}/mcp-instances";
-};
-
-export type AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostError =
-  AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostErrors[keyof AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostErrors];
-
-export type AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponses = {
-  /**
-   * Successful Response
-   */
-  204: void;
-};
-
-export type AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponse =
-  AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponses[keyof AddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponses];
-
-export type RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Client Id
-       */
-      client_id: string;
-      /**
-       * Mcp Instance Id
-       */
-      mcp_instance_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/clients/{client_id}/mcp-instances/{mcp_instance_id}";
-  };
-
-export type RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteError =
-  RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteErrors[keyof RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteErrors];
-
-export type RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponses =
-  {
-    /**
-     * Successful Response
-     */
-    204: void;
-  };
-
-export type RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponse =
-  RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponses[keyof RemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponses];
-
-export type AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostData =
-  {
-    body: OpenApiConnectionAssociationBody;
-    path: {
-      /**
-       * Client Id
-       */
-      client_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/clients/{client_id}/openapi-connections";
-  };
-
-export type AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostError =
-  AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostErrors[keyof AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostErrors];
-
-export type AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    204: void;
-  };
-
-export type AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponse =
-  AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponses[keyof AddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponses];
-
-export type RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Client Id
-       */
-      client_id: string;
-      /**
-       * Connection Id
-       */
-      connection_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/clients/{client_id}/openapi-connections/{connection_id}";
-  };
-
-export type RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteError =
-  RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteErrors[keyof RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteErrors];
-
-export type RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponses =
-  {
-    /**
-     * Successful Response
-     */
-    204: void;
-  };
-
-export type RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponse =
-  RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponses[keyof RemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponses];
-
 export type AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostData =
   {
     body: PlatformToolsetAssociationBody;
@@ -18654,43 +18513,6 @@ export type CreateOauthLinkV1McpOauthLinksPostResponses = {
 export type CreateOauthLinkV1McpOauthLinksPostResponse =
   CreateOauthLinkV1McpOauthLinksPostResponses[keyof CreateOauthLinkV1McpOauthLinksPostResponses];
 
-export type ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Instance Id
-       */
-      instance_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/mcp-oauth-links/instance/{instance_id}";
-  };
-
-export type ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetError =
-  ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetErrors[keyof ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetErrors];
-
-export type ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetResponses =
-  {
-    /**
-     * Response List Oauth Links For Instance V1 Mcp Oauth Links Instance  Instance Id  Get
-     *
-     * Successful Response
-     */
-    200: Array<OAuthLinkResponse>;
-  };
-
-export type ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetResponse =
-  ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetResponses[keyof ListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetResponses];
-
 export type RevokeOauthLinkV1McpOauthLinksLinkIdDeleteData = {
   body?: never;
   path: {
@@ -18754,662 +18576,6 @@ export type GetOauthLinkV1McpOauthLinksLinkIdGetResponses = {
 
 export type GetOauthLinkV1McpOauthLinksLinkIdGetResponse =
   GetOauthLinkV1McpOauthLinksLinkIdGetResponses[keyof GetOauthLinkV1McpOauthLinksLinkIdGetResponses];
-
-export type ListMcpServerInstancesV1McpServerInstancesGetData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/";
-};
-
-export type ListMcpServerInstancesV1McpServerInstancesGetErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type ListMcpServerInstancesV1McpServerInstancesGetError =
-  ListMcpServerInstancesV1McpServerInstancesGetErrors[keyof ListMcpServerInstancesV1McpServerInstancesGetErrors];
-
-export type ListMcpServerInstancesV1McpServerInstancesGetResponses = {
-  /**
-   * Response List Mcp Server Instances V1 Mcp Server Instances  Get
-   *
-   * Successful Response
-   */
-  200: Array<McpServerInstanceResponse>;
-};
-
-export type ListMcpServerInstancesV1McpServerInstancesGetResponse =
-  ListMcpServerInstancesV1McpServerInstancesGetResponses[keyof ListMcpServerInstancesV1McpServerInstancesGetResponses];
-
-export type CreateMcpServerInstanceV1McpServerInstancesPostData = {
-  body: McpServerInstanceCreate;
-  path?: never;
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/";
-};
-
-export type CreateMcpServerInstanceV1McpServerInstancesPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type CreateMcpServerInstanceV1McpServerInstancesPostError =
-  CreateMcpServerInstanceV1McpServerInstancesPostErrors[keyof CreateMcpServerInstanceV1McpServerInstancesPostErrors];
-
-export type CreateMcpServerInstanceV1McpServerInstancesPostResponses = {
-  /**
-   * Successful Response
-   */
-  201: McpServerInstanceResponse;
-};
-
-export type CreateMcpServerInstanceV1McpServerInstancesPostResponse =
-  CreateMcpServerInstanceV1McpServerInstancesPostResponses[keyof CreateMcpServerInstanceV1McpServerInstancesPostResponses];
-
-export type CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostData =
-  {
-    /**
-     * Data
-     */
-    body: {
-      [key: string]: unknown;
-    };
-    path?: never;
-    query?: never;
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/check";
-  };
-
-export type CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-    /**
-     * The MCP manager that validates configurations is unreachable
-     */
-    503: unknown;
-  };
-
-export type CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostError =
-  CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostErrors[keyof CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostErrors];
-
-export type CheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-  };
-
-export type GetContainersHealthV1McpServerInstancesHealthContainersGetData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/health/containers";
-};
-
-export type GetContainersHealthV1McpServerInstancesHealthContainersGetErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type GetContainersHealthV1McpServerInstancesHealthContainersGetError =
-  GetContainersHealthV1McpServerInstancesHealthContainersGetErrors[keyof GetContainersHealthV1McpServerInstancesHealthContainersGetErrors];
-
-export type GetContainersHealthV1McpServerInstancesHealthContainersGetResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: McpContainersHealthResponse;
-  };
-
-export type GetContainersHealthV1McpServerInstancesHealthContainersGetResponse =
-  GetContainersHealthV1McpServerInstancesHealthContainersGetResponses[keyof GetContainersHealthV1McpServerInstancesHealthContainersGetResponses];
-
-export type ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetData =
-  {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/tool-policies";
-  };
-
-export type ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetError =
-  ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetErrors[keyof ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetErrors];
-
-export type ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: McpWorkspaceToolPolicies;
-  };
-
-export type ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetResponse =
-  ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetResponses[keyof ListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetResponses];
-
-export type ValidateInstanceSpecV1McpServerInstancesValidatePostData = {
-  body: ValidateRequest;
-  path?: never;
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/validate";
-};
-
-export type ValidateInstanceSpecV1McpServerInstancesValidatePostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type ValidateInstanceSpecV1McpServerInstancesValidatePostError =
-  ValidateInstanceSpecV1McpServerInstancesValidatePostErrors[keyof ValidateInstanceSpecV1McpServerInstancesValidatePostErrors];
-
-export type ValidateInstanceSpecV1McpServerInstancesValidatePostResponses = {
-  /**
-   * Successful Response
-   */
-  200: unknown;
-};
-
-export type ValidateConnectionV1McpServerInstancesValidateConnectionPostData = {
-  /**
-   * Data
-   */
-  body: {
-    [key: string]: unknown;
-  };
-  path?: never;
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/validate-connection";
-};
-
-export type ValidateConnectionV1McpServerInstancesValidateConnectionPostErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type ValidateConnectionV1McpServerInstancesValidateConnectionPostError =
-  ValidateConnectionV1McpServerInstancesValidateConnectionPostErrors[keyof ValidateConnectionV1McpServerInstancesValidateConnectionPostErrors];
-
-export type ValidateConnectionV1McpServerInstancesValidateConnectionPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-  };
-
-export type CreateMcpServerConnectionV1McpServerInstancesWithSpecPostData = {
-  body: McpServerConnectionCreateRequest;
-  path?: never;
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/with-spec";
-};
-
-export type CreateMcpServerConnectionV1McpServerInstancesWithSpecPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type CreateMcpServerConnectionV1McpServerInstancesWithSpecPostError =
-  CreateMcpServerConnectionV1McpServerInstancesWithSpecPostErrors[keyof CreateMcpServerConnectionV1McpServerInstancesWithSpecPostErrors];
-
-export type CreateMcpServerConnectionV1McpServerInstancesWithSpecPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    201: McpServerInstanceResponse;
-  };
-
-export type CreateMcpServerConnectionV1McpServerInstancesWithSpecPostResponse =
-  CreateMcpServerConnectionV1McpServerInstancesWithSpecPostResponses[keyof CreateMcpServerConnectionV1McpServerInstancesWithSpecPostResponses];
-
-export type DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteData = {
-  body?: never;
-  path: {
-    /**
-     * Instance Id
-     */
-    instance_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}";
-};
-
-export type DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteError =
-  DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteErrors[keyof DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteErrors];
-
-export type DeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeleteResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-  };
-
-export type GetMcpServerInstanceV1McpServerInstancesInstanceIdGetData = {
-  body?: never;
-  path: {
-    /**
-     * Instance Id
-     */
-    instance_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}";
-};
-
-export type GetMcpServerInstanceV1McpServerInstancesInstanceIdGetErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type GetMcpServerInstanceV1McpServerInstancesInstanceIdGetError =
-  GetMcpServerInstanceV1McpServerInstancesInstanceIdGetErrors[keyof GetMcpServerInstanceV1McpServerInstancesInstanceIdGetErrors];
-
-export type GetMcpServerInstanceV1McpServerInstancesInstanceIdGetResponses = {
-  /**
-   * Successful Response
-   */
-  200: McpServerInstanceResponse;
-};
-
-export type GetMcpServerInstanceV1McpServerInstancesInstanceIdGetResponse =
-  GetMcpServerInstanceV1McpServerInstancesInstanceIdGetResponses[keyof GetMcpServerInstanceV1McpServerInstancesInstanceIdGetResponses];
-
-export type UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchData = {
-  body: McpServerInstanceUpdate;
-  path: {
-    /**
-     * Instance Id
-     */
-    instance_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}";
-};
-
-export type UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchError =
-  UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchErrors[keyof UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchErrors];
-
-export type UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: McpServerInstanceResponse;
-  };
-
-export type UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchResponse =
-  UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchResponses[keyof UpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchResponses];
-
-export type ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Instance Id
-       */
-      instance_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/consumers";
-  };
-
-export type ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetError =
-  ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetErrors[keyof ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetErrors];
-
-export type ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetResponses =
-  {
-    /**
-     * Response List Mcp Server Instance Consumers V1 Mcp Server Instances  Instance Id  Consumers Get
-     *
-     * Successful Response
-     */
-    200: Array<McpInstanceConsumer>;
-  };
-
-export type ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetResponse =
-  ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetResponses[keyof ListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetResponses];
-
-export type DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Instance Id
-       */
-      instance_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/discover-tools";
-  };
-
-export type DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostError =
-  DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostErrors[keyof DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostErrors];
-
-export type DiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-  };
-
-export type GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Instance Id
-       */
-      instance_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/environment";
-  };
-
-export type GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetError =
-  GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetErrors[keyof GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetErrors];
-
-export type GetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-  };
-
-export type CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostData = {
-  /**
-   * Data
-   */
-  body: {
-    [key: string]: unknown;
-  };
-  path: {
-    /**
-     * Instance Id
-     */
-    instance_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/oauth-link";
-};
-
-export type CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostError =
-  CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostErrors[keyof CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostErrors];
-
-export type CreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-  };
-
-export type ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetData = {
-  body?: never;
-  path: {
-    /**
-     * Instance Id
-     */
-    instance_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/oauth-links";
-};
-
-export type ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetError =
-  ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetErrors[keyof ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetErrors];
-
-export type ListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-  };
-
-export type ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostData = {
-  body?: never;
-  path: {
-    /**
-     * Instance Id
-     */
-    instance_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/probe";
-};
-
-export type ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostError =
-  ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostErrors[keyof ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostErrors];
-
-export type ProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-  };
-
-export type SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutData =
-  {
-    body: ConnectionSharingRequest;
-    path: {
-      /**
-       * Instance Id
-       */
-      instance_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/sharing";
-  };
-
-export type SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutError =
-  SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutErrors[keyof SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutErrors];
-
-export type SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: McpServerInstanceResponse;
-  };
-
-export type SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponse =
-  SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponses[keyof SetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponses];
-
-export type RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostData = {
-  body?: never;
-  path: {
-    /**
-     * Instance Id
-     */
-    instance_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/test-auth";
-};
-
-export type RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostError =
-  RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostErrors[keyof RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostErrors];
-
-export type RunTestAuthV1McpServerInstancesInstanceIdTestAuthPostResponses = {
-  /**
-   * Successful Response
-   */
-  200: unknown;
-};
-
-export type GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Instance Id
-       */
-      instance_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/tool-policies";
-  };
-
-export type GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetError =
-  GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetErrors[keyof GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetErrors];
-
-export type GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: McpInstanceToolPolicies;
-  };
-
-export type GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetResponse =
-  GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetResponses[keyof GetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetResponses];
-
-export type VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Instance Id
-       */
-      instance_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/verify";
-  };
-
-export type VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostError =
-  VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostErrors[keyof VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostErrors];
-
-export type VerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-  };
 
 export type ListMcpServersV1McpServersGetData = {
   body?: never;
@@ -20428,374 +19594,6 @@ export type OauthBindInstallationV1OauthInstallationPutResponses = {
 export type OauthBindInstallationV1OauthInstallationPutResponse =
   OauthBindInstallationV1OauthInstallationPutResponses[keyof OauthBindInstallationV1OauthInstallationPutResponses];
 
-export type ListConnectionsV1OpenapiConnectionsGetData = {
-  body?: never;
-  path?: never;
-  query?: {
-    /**
-     * Status
-     */
-    status?: string | null;
-    /**
-     * Search
-     */
-    search?: string | null;
-    /**
-     * Limit
-     */
-    limit?: number;
-    /**
-     * Offset
-     */
-    offset?: number;
-  };
-  url: "/v1/workspaces/{workspace}/openapi-connections/";
-};
-
-export type ListConnectionsV1OpenapiConnectionsGetErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type ListConnectionsV1OpenapiConnectionsGetError =
-  ListConnectionsV1OpenapiConnectionsGetErrors[keyof ListConnectionsV1OpenapiConnectionsGetErrors];
-
-export type ListConnectionsV1OpenapiConnectionsGetResponses = {
-  /**
-   * Response List Connections V1 Openapi Connections  Get
-   *
-   * Successful Response
-   */
-  200: Array<OpenApiConnectionResponse>;
-};
-
-export type ListConnectionsV1OpenapiConnectionsGetResponse =
-  ListConnectionsV1OpenapiConnectionsGetResponses[keyof ListConnectionsV1OpenapiConnectionsGetResponses];
-
-export type CreateConnectionV1OpenapiConnectionsPostData = {
-  body: OpenApiConnectionCreate;
-  path?: never;
-  query?: never;
-  url: "/v1/workspaces/{workspace}/openapi-connections/";
-};
-
-export type CreateConnectionV1OpenapiConnectionsPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type CreateConnectionV1OpenapiConnectionsPostError =
-  CreateConnectionV1OpenapiConnectionsPostErrors[keyof CreateConnectionV1OpenapiConnectionsPostErrors];
-
-export type CreateConnectionV1OpenapiConnectionsPostResponses = {
-  /**
-   * Successful Response
-   */
-  201: OpenApiConnectionResponse;
-};
-
-export type CreateConnectionV1OpenapiConnectionsPostResponse =
-  CreateConnectionV1OpenapiConnectionsPostResponses[keyof CreateConnectionV1OpenapiConnectionsPostResponses];
-
-export type GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Catalog Item Id
-       */
-      catalog_item_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/openapi-connections/from-catalog/{catalog_item_id}";
-  };
-
-export type GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetError =
-  GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetErrors[keyof GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetErrors];
-
-export type GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: CatalogConnectFormResponse;
-  };
-
-export type GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetResponse =
-  GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetResponses[keyof GetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetResponses];
-
-export type ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostData =
-  {
-    body: CatalogConnectRequest;
-    path: {
-      /**
-       * Catalog Item Id
-       */
-      catalog_item_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/openapi-connections/from-catalog/{catalog_item_id}";
-  };
-
-export type ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostError =
-  ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostErrors[keyof ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostErrors];
-
-export type ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    201: OpenApiConnectionResponse;
-  };
-
-export type ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostResponse =
-  ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostResponses[keyof ConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostResponses];
-
-export type PreviewSpecV1OpenapiConnectionsPreviewSpecPostData = {
-  body: SpecPreviewRequest;
-  path?: never;
-  query?: never;
-  url: "/v1/workspaces/{workspace}/openapi-connections/preview-spec";
-};
-
-export type PreviewSpecV1OpenapiConnectionsPreviewSpecPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type PreviewSpecV1OpenapiConnectionsPreviewSpecPostError =
-  PreviewSpecV1OpenapiConnectionsPreviewSpecPostErrors[keyof PreviewSpecV1OpenapiConnectionsPreviewSpecPostErrors];
-
-export type PreviewSpecV1OpenapiConnectionsPreviewSpecPostResponses = {
-  /**
-   * Successful Response
-   */
-  200: SpecPreviewResponse;
-};
-
-export type PreviewSpecV1OpenapiConnectionsPreviewSpecPostResponse =
-  PreviewSpecV1OpenapiConnectionsPreviewSpecPostResponses[keyof PreviewSpecV1OpenapiConnectionsPreviewSpecPostResponses];
-
-export type DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteData = {
-  body?: never;
-  path: {
-    /**
-     * Connection Id
-     */
-    connection_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}";
-};
-
-export type DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteError =
-  DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteErrors[keyof DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteErrors];
-
-export type DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteResponses = {
-  /**
-   * Successful Response
-   */
-  204: void;
-};
-
-export type DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteResponse =
-  DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteResponses[keyof DeleteConnectionV1OpenapiConnectionsConnectionIdDeleteResponses];
-
-export type GetConnectionV1OpenapiConnectionsConnectionIdGetData = {
-  body?: never;
-  path: {
-    /**
-     * Connection Id
-     */
-    connection_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}";
-};
-
-export type GetConnectionV1OpenapiConnectionsConnectionIdGetErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type GetConnectionV1OpenapiConnectionsConnectionIdGetError =
-  GetConnectionV1OpenapiConnectionsConnectionIdGetErrors[keyof GetConnectionV1OpenapiConnectionsConnectionIdGetErrors];
-
-export type GetConnectionV1OpenapiConnectionsConnectionIdGetResponses = {
-  /**
-   * Successful Response
-   */
-  200: OpenApiConnectionResponse;
-};
-
-export type GetConnectionV1OpenapiConnectionsConnectionIdGetResponse =
-  GetConnectionV1OpenapiConnectionsConnectionIdGetResponses[keyof GetConnectionV1OpenapiConnectionsConnectionIdGetResponses];
-
-export type UpdateConnectionV1OpenapiConnectionsConnectionIdPatchData = {
-  body: OpenApiConnectionUpdate;
-  path: {
-    /**
-     * Connection Id
-     */
-    connection_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}";
-};
-
-export type UpdateConnectionV1OpenapiConnectionsConnectionIdPatchErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type UpdateConnectionV1OpenapiConnectionsConnectionIdPatchError =
-  UpdateConnectionV1OpenapiConnectionsConnectionIdPatchErrors[keyof UpdateConnectionV1OpenapiConnectionsConnectionIdPatchErrors];
-
-export type UpdateConnectionV1OpenapiConnectionsConnectionIdPatchResponses = {
-  /**
-   * Successful Response
-   */
-  200: OpenApiConnectionResponse;
-};
-
-export type UpdateConnectionV1OpenapiConnectionsConnectionIdPatchResponse =
-  UpdateConnectionV1OpenapiConnectionsConnectionIdPatchResponses[keyof UpdateConnectionV1OpenapiConnectionsConnectionIdPatchResponses];
-
-export type DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Connection Id
-       */
-      connection_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}/discover-tools";
-  };
-
-export type DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostError =
-  DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostErrors[keyof DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostErrors];
-
-export type DiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-  };
-
-export type SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutData =
-  {
-    body: ConnectionSharingRequest;
-    path: {
-      /**
-       * Connection Id
-       */
-      connection_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}/sharing";
-  };
-
-export type SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutError =
-  SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutErrors[keyof SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutErrors];
-
-export type SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: OpenApiConnectionResponse;
-  };
-
-export type SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutResponse =
-  SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutResponses[keyof SetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutResponses];
-
-export type GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Connection Id
-       */
-      connection_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/openapi-connections/{connection_id}/tool-policies";
-  };
-
-export type GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetError =
-  GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetErrors[keyof GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetErrors];
-
-export type GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: McpInstanceToolPolicies;
-  };
-
-export type GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetResponse =
-  GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetResponses[keyof GetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetResponses];
-
 export type ListPolicyRulesV1PoliciesGetData = {
   body?: never;
   path?: never;
@@ -21408,40 +20206,7 @@ export type DownloadProjectFileV1ProjectsProjectIdFilesFilePathGetResponses = {
 export type DownloadProjectFileV1ProjectsProjectIdFilesFilePathGetResponse =
   DownloadProjectFileV1ProjectsProjectIdFilesFilePathGetResponses[keyof DownloadProjectFileV1ProjectsProjectIdFilesFilePathGetResponses];
 
-export type AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostData = {
-  body: AssociationBody;
-  path: {
-    /**
-     * Project Id
-     */
-    project_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/projects/{project_id}/mcp-instances";
-};
-
-export type AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostError =
-  AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostErrors[keyof AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostErrors];
-
-export type AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    204: void;
-  };
-
-export type AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostResponse =
-  AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostResponses[keyof AddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostResponses];
-
-export type RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteData =
+export type UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteData =
   {
     body?: never;
     path: {
@@ -21450,54 +20215,15 @@ export type RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstan
        */
       project_id: string;
       /**
-       * Mcp Instance Id
+       * Connection Id
        */
-      mcp_instance_id: string;
+      connection_id: string;
     };
     query?: never;
-    url: "/v1/workspaces/{workspace}/projects/{project_id}/mcp-instances/{mcp_instance_id}";
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/connections/{connection_id}";
   };
 
-export type RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-  };
-
-export type RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteError =
-  RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteErrors[keyof RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteErrors];
-
-export type RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponses =
-  {
-    /**
-     * Successful Response
-     */
-    204: void;
-  };
-
-export type RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponse =
-  RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponses[keyof RemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponses];
-
-export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteData =
-  {
-    body?: never;
-    path: {
-      /**
-       * Project Id
-       */
-      project_id: string;
-      /**
-       * Instance Id
-       */
-      instance_id: string;
-    };
-    query?: never;
-    url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}";
-  };
-
-export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors =
+export type UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteErrors =
   {
     /**
      * The caller does not manage the folder, or may not share the connection
@@ -21513,10 +20239,10 @@ export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesIn
     422: HttpValidationError;
   };
 
-export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteError =
-  UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors[keyof UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteErrors];
+export type UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteError =
+  UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteErrors[keyof UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteErrors];
 
-export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses =
+export type UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteResponses =
   {
     /**
      * Successful Response
@@ -21524,10 +20250,10 @@ export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesIn
     204: void;
   };
 
-export type UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse =
-  UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses[keyof UnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponses];
+export type UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteResponse =
+  UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteResponses[keyof UnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteResponses];
 
-export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutData =
+export type ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutData =
   {
     body?: never;
     path: {
@@ -21536,15 +20262,15 @@ export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInst
        */
       project_id: string;
       /**
-       * Instance Id
+       * Connection Id
        */
-      instance_id: string;
+      connection_id: string;
     };
     query?: never;
-    url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/mcp-instances/{instance_id}";
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/shares/connections/{connection_id}";
   };
 
-export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors =
+export type ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutErrors =
   {
     /**
      * The caller does not manage the folder, or may not share the connection
@@ -21564,10 +20290,10 @@ export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInst
     422: HttpValidationError;
   };
 
-export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutError =
-  ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors[keyof ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutErrors];
+export type ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutError =
+  ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutErrors[keyof ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutErrors];
 
-export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses =
+export type ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponses =
   {
     /**
      * Successful Response
@@ -21575,8 +20301,8 @@ export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInst
     204: void;
   };
 
-export type ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse =
-  ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses[keyof ShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponses];
+export type ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponse =
+  ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponses[keyof ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponses];
 
 export type GetProjectAppV1ProjectsProjectIdAppsInstanceIdGetData = {
   body?: never;
@@ -26805,6 +25531,564 @@ export type UpdateConnectionV1ConnectionsConnectionIdPatchResponses = {
 
 export type UpdateConnectionV1ConnectionsConnectionIdPatchResponse =
   UpdateConnectionV1ConnectionsConnectionIdPatchResponses[keyof UpdateConnectionV1ConnectionsConnectionIdPatchResponses];
+
+export type VerifyConnectionV1ConnectionsConnectionIdVerifyPostData = {
+  body?: never;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/verify";
+};
+
+export type VerifyConnectionV1ConnectionsConnectionIdVerifyPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type VerifyConnectionV1ConnectionsConnectionIdVerifyPostError =
+  VerifyConnectionV1ConnectionsConnectionIdVerifyPostErrors[keyof VerifyConnectionV1ConnectionsConnectionIdVerifyPostErrors];
+
+export type VerifyConnectionV1ConnectionsConnectionIdVerifyPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
+export type ProbeConnectionV1ConnectionsConnectionIdProbePostData = {
+  body?: never;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/probe";
+};
+
+export type ProbeConnectionV1ConnectionsConnectionIdProbePostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ProbeConnectionV1ConnectionsConnectionIdProbePostError =
+  ProbeConnectionV1ConnectionsConnectionIdProbePostErrors[keyof ProbeConnectionV1ConnectionsConnectionIdProbePostErrors];
+
+export type ProbeConnectionV1ConnectionsConnectionIdProbePostResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
+export type TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostData = {
+  body?: never;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/test-auth";
+};
+
+export type TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostError =
+  TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostErrors[keyof TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostErrors];
+
+export type TestConnectionAuthV1ConnectionsConnectionIdTestAuthPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
+export type DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostData =
+  {
+    body?: never;
+    path: {
+      /**
+       * Connection Id
+       */
+      connection_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/discover-tools";
+  };
+
+export type DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostError =
+  DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostErrors[keyof DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostErrors];
+
+export type DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+  };
+
+export type SetConnectionSharingV1ConnectionsConnectionIdSharingPutData = {
+  body: ConnectionSharingRequest;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/sharing";
+};
+
+export type SetConnectionSharingV1ConnectionsConnectionIdSharingPutErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type SetConnectionSharingV1ConnectionsConnectionIdSharingPutError =
+  SetConnectionSharingV1ConnectionsConnectionIdSharingPutErrors[keyof SetConnectionSharingV1ConnectionsConnectionIdSharingPutErrors];
+
+export type SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses = {
+  /**
+   * Successful Response
+   */
+  200: ConnectionResponse;
+};
+
+export type SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponse =
+  SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses[keyof SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses];
+
+export type GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetData =
+  {
+    body?: never;
+    path: {
+      /**
+       * Connection Id
+       */
+      connection_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/environment";
+  };
+
+export type GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetError =
+  GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetErrors[keyof GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetErrors];
+
+export type GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+  };
+
+export type ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetData =
+  {
+    body?: never;
+    path: {
+      /**
+       * Connection Id
+       */
+      connection_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/oauth-links";
+  };
+
+export type ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetError =
+  ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetErrors[keyof ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetErrors];
+
+export type ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponses =
+  {
+    /**
+     * Response List Connection Oauth Links V1 Connections  Connection Id  Oauth Links Get
+     *
+     * Successful Response
+     */
+    200: Array<OAuthLinkResponse>;
+  };
+
+export type ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponse =
+  ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponses[keyof ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponses];
+
+export type ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetData = {
+  body?: never;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/consumers";
+};
+
+export type ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetError =
+  ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetErrors[keyof ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetErrors];
+
+export type ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetResponses =
+  {
+    /**
+     * Response List Connection Consumers V1 Connections  Connection Id  Consumers Get
+     *
+     * Successful Response
+     */
+    200: Array<ConnectionConsumer>;
+  };
+
+export type ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetResponse =
+  ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetResponses[keyof ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetResponses];
+
+export type GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetData =
+  {
+    body?: never;
+    path: {
+      /**
+       * Connection Id
+       */
+      connection_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/tool-policies";
+  };
+
+export type GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetError =
+  GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetErrors[keyof GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetErrors];
+
+export type GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: ConnectionToolPolicies;
+  };
+
+export type GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetResponse =
+  GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetResponses[keyof GetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetResponses];
+
+export type ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/tool-policies";
+};
+
+export type ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetError =
+  ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetErrors[keyof ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetErrors];
+
+export type ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: ConnectionsToolPolicies;
+};
+
+export type ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetResponse =
+  ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetResponses[keyof ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetResponses];
+
+export type CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostData = {
+  body: McpServerConnectionCreateRequest;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/mcp/with-spec";
+};
+
+export type CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostError =
+  CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostErrors[keyof CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostErrors];
+
+export type CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostResponses = {
+  /**
+   * Successful Response
+   */
+  201: ConnectionResponse;
+};
+
+export type CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostResponse =
+  CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostResponses[keyof CreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostResponses];
+
+export type ValidateMcpServerV1ConnectionsMcpValidatePostData = {
+  body: ValidateRequest;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/mcp/validate";
+};
+
+export type ValidateMcpServerV1ConnectionsMcpValidatePostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ValidateMcpServerV1ConnectionsMcpValidatePostError =
+  ValidateMcpServerV1ConnectionsMcpValidatePostErrors[keyof ValidateMcpServerV1ConnectionsMcpValidatePostErrors];
+
+export type ValidateMcpServerV1ConnectionsMcpValidatePostResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
+export type ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostData = {
+  /**
+   * Data
+   */
+  body: {
+    [key: string]: unknown;
+  };
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/mcp/validate-connection";
+};
+
+export type ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostError =
+  ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostErrors[keyof ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostErrors];
+
+export type ValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+  };
+
+export type CheckMcpConfigurationV1ConnectionsMcpCheckPostData = {
+  /**
+   * Data
+   */
+  body: {
+    [key: string]: unknown;
+  };
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/mcp/check";
+};
+
+export type CheckMcpConfigurationV1ConnectionsMcpCheckPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+  /**
+   * The MCP manager that validates configurations is unreachable
+   */
+  503: unknown;
+};
+
+export type CheckMcpConfigurationV1ConnectionsMcpCheckPostError =
+  CheckMcpConfigurationV1ConnectionsMcpCheckPostErrors[keyof CheckMcpConfigurationV1ConnectionsMcpCheckPostErrors];
+
+export type CheckMcpConfigurationV1ConnectionsMcpCheckPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
+
+export type GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/mcp/health/containers";
+};
+
+export type GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetError =
+  GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetErrors[keyof GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetErrors];
+
+export type GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: McpContainersHealthResponse;
+  };
+
+export type GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetResponse =
+  GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetResponses[keyof GetMcpContainersHealthV1ConnectionsMcpHealthContainersGetResponses];
+
+export type PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostData = {
+  body: SpecPreviewRequest;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/openapi/preview-spec";
+};
+
+export type PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostError =
+  PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostErrors[keyof PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostErrors];
+
+export type PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: SpecPreviewResponse;
+};
+
+export type PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostResponse =
+  PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostResponses[keyof PreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostResponses];
+
+export type GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetData =
+  {
+    body?: never;
+    path: {
+      /**
+       * Catalog Item Id
+       */
+      catalog_item_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/connections/openapi/from-catalog/{catalog_item_id}";
+  };
+
+export type GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetError =
+  GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetErrors[keyof GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetErrors];
+
+export type GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: CatalogConnectFormResponse;
+  };
+
+export type GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetResponse =
+  GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetResponses[keyof GetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetResponses];
+
+export type ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostData =
+  {
+    body: CatalogConnectRequest;
+    path: {
+      /**
+       * Catalog Item Id
+       */
+      catalog_item_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/connections/openapi/from-catalog/{catalog_item_id}";
+  };
+
+export type ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostError =
+  ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostErrors[keyof ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostErrors];
+
+export type ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostResponses =
+  {
+    /**
+     * Successful Response
+     */
+    201: ConnectionResponse;
+  };
+
+export type ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostResponse =
+  ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostResponses[keyof ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostResponses];
 
 export type AddConnectionToProjectV1ProjectsProjectIdConnectionsPostData = {
   body: AssociationBody;

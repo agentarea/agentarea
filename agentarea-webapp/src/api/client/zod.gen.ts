@@ -1579,11 +1579,11 @@ export const zMcpAuthConfigUpdateRequest = z.object({
 });
 
 /**
- * MCPInstanceConsumer
+ * ConnectionConsumer
  *
- * An agent that has this MCP instance attached, and which of its tools it enabled.
+ * An agent that has this connection attached, and which of its tools it enabled.
  */
-export const zMcpInstanceConsumer = z.object({
+export const zConnectionConsumer = z.object({
   agent_id: z.uuid(),
   agent_name: z.string(),
   agent_slug: z.string().nullish(),
@@ -1592,7 +1592,7 @@ export const zMcpInstanceConsumer = z.object({
 });
 
 /**
- * MCPInstanceHealthResponse
+ * MCPConnectionHealth
  *
  * One workload's health, as the calling workspace is entitled to see it.
  *
@@ -1602,9 +1602,9 @@ export const zMcpInstanceConsumer = z.object({
  * that a workload is up. It is dropped here rather than passed through, so the
  * endpoint cannot become a way to enumerate the data plane.
  */
-export const zMcpInstanceHealthResponse = z.object({
+export const zMcpConnectionHealth = z.object({
   healthy: z.boolean(),
-  instance_id: z.string(),
+  connection_id: z.string(),
   name: z.string().nullish(),
   status: z.string(),
 });
@@ -1614,16 +1614,16 @@ export const zMcpInstanceHealthResponse = z.object({
  */
 export const zMcpContainersHealthResponse = z.object({
   healthy: z.int(),
-  instances: z.array(zMcpInstanceHealthResponse),
+  connections: z.array(zMcpConnectionHealth),
   total: z.int(),
 });
 
 /**
- * MCPInstanceToolPolicy
+ * ConnectionToolPolicy
  *
  * One tool of a connection: its workspace default and the workspace's verdict on it.
  */
-export const zMcpInstanceToolPolicy = z.object({
+export const zConnectionToolPolicy = z.object({
   default: z.enum(["allow", "approval", "deny"]),
   effective: z.enum(["allow", "approval", "deny"]),
   name: z.string(),
@@ -1631,18 +1631,19 @@ export const zMcpInstanceToolPolicy = z.object({
 });
 
 /**
- * MCPInstanceToolPolicies
+ * ConnectionToolPolicies
  */
-export const zMcpInstanceToolPolicies = z.object({
-  tools: z.array(zMcpInstanceToolPolicy),
+export const zConnectionToolPolicies = z.object({
+  tools: z.array(zConnectionToolPolicy),
 });
 
 /**
- * MCPInstanceToolPoliciesOfInstance
+ * ConnectionToolPoliciesOfConnection
  */
-export const zMcpInstanceToolPoliciesOfInstance = z.object({
-  instance_id: z.uuid(),
-  tools: z.array(zMcpInstanceToolPolicy),
+export const zConnectionToolPoliciesOfConnection = z.object({
+  connection_id: z.uuid(),
+  kind: z.enum(["mcp", "openapi"]),
+  tools: z.array(zConnectionToolPolicy),
 });
 
 /**
@@ -1798,10 +1799,10 @@ export const zMcpServerInstanceResponse = z.object({
 });
 
 /**
- * MCPWorkspaceToolPolicies
+ * ConnectionsToolPolicies
  */
-export const zMcpWorkspaceToolPolicies = z.object({
-  instances: z.array(zMcpInstanceToolPoliciesOfInstance),
+export const zConnectionsToolPolicies = z.object({
+  connections: z.array(zConnectionToolPoliciesOfConnection),
 });
 
 /**
@@ -6798,58 +6799,6 @@ export const zHarnessAgentV1ClientsClientIdAgentPostPath = z.object({
  */
 export const zHarnessAgentV1ClientsClientIdAgentPostResponse = zAgentResponse;
 
-export const zAddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostBody =
-  zMcpInstanceAssociationBody;
-
-export const zAddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostPath =
-  z.object({
-    client_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zAddMcpInstanceToClientV1ClientsClientIdMcpInstancesPostResponse =
-  z.void();
-
-export const zRemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeletePath =
-  z.object({
-    client_id: z.uuid(),
-    mcp_instance_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zRemoveMcpInstanceFromClientV1ClientsClientIdMcpInstancesMcpInstanceIdDeleteResponse =
-  z.void();
-
-export const zAddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostBody =
-  zOpenApiConnectionAssociationBody;
-
-export const zAddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostPath =
-  z.object({
-    client_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zAddOpenapiConnectionToClientV1ClientsClientIdOpenapiConnectionsPostResponse =
-  z.void();
-
-export const zRemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeletePath =
-  z.object({
-    client_id: z.uuid(),
-    connection_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zRemoveOpenapiConnectionFromClientV1ClientsClientIdOpenapiConnectionsConnectionIdDeleteResponse =
-  z.void();
-
 export const zAddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostBody =
   zPlatformToolsetAssociationBody;
 
@@ -7214,19 +7163,6 @@ export const zCreateOauthLinkV1McpOauthLinksPostBody = zOAuthLinkCreateRequest;
  */
 export const zCreateOauthLinkV1McpOauthLinksPostResponse = zOAuthLinkResponse;
 
-export const zListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-/**
- * Response List Oauth Links For Instance V1 Mcp Oauth Links Instance  Instance Id  Get
- *
- * Successful Response
- */
-export const zListOauthLinksForInstanceV1McpOauthLinksInstanceInstanceIdGetResponse =
-  z.array(zOAuthLinkResponse);
-
 export const zRevokeOauthLinkV1McpOauthLinksLinkIdDeletePath = z.object({
   link_id: z.uuid(),
 });
@@ -7244,169 +7180,6 @@ export const zGetOauthLinkV1McpOauthLinksLinkIdGetPath = z.object({
  * Successful Response
  */
 export const zGetOauthLinkV1McpOauthLinksLinkIdGetResponse = zOAuthLinkResponse;
-
-/**
- * Response List Mcp Server Instances V1 Mcp Server Instances  Get
- *
- * Successful Response
- */
-export const zListMcpServerInstancesV1McpServerInstancesGetResponse = z.array(
-  zMcpServerInstanceResponse
-);
-
-export const zCreateMcpServerInstanceV1McpServerInstancesPostBody =
-  zMcpServerInstanceCreate;
-
-/**
- * Successful Response
- */
-export const zCreateMcpServerInstanceV1McpServerInstancesPostResponse =
-  zMcpServerInstanceResponse;
-
-/**
- * Data
- */
-export const zCheckMcpServerInstanceConfigurationV1McpServerInstancesCheckPostBody =
-  z.record(z.string(), z.unknown());
-
-/**
- * Successful Response
- */
-export const zGetContainersHealthV1McpServerInstancesHealthContainersGetResponse =
-  zMcpContainersHealthResponse;
-
-/**
- * Successful Response
- */
-export const zListMcpServerInstanceToolPoliciesV1McpServerInstancesToolPoliciesGetResponse =
-  zMcpWorkspaceToolPolicies;
-
-export const zValidateInstanceSpecV1McpServerInstancesValidatePostBody =
-  zValidateRequest;
-
-/**
- * Data
- */
-export const zValidateConnectionV1McpServerInstancesValidateConnectionPostBody =
-  z.record(z.string(), z.unknown());
-
-export const zCreateMcpServerConnectionV1McpServerInstancesWithSpecPostBody =
-  zMcpServerConnectionCreateRequest;
-
-/**
- * Successful Response
- */
-export const zCreateMcpServerConnectionV1McpServerInstancesWithSpecPostResponse =
-  zMcpServerInstanceResponse;
-
-export const zDeleteMcpServerInstanceV1McpServerInstancesInstanceIdDeletePath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-export const zGetMcpServerInstanceV1McpServerInstancesInstanceIdGetPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zGetMcpServerInstanceV1McpServerInstancesInstanceIdGetResponse =
-  zMcpServerInstanceResponse;
-
-export const zUpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchBody =
-  zMcpServerInstanceUpdate;
-
-export const zUpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zUpdateMcpServerInstanceV1McpServerInstancesInstanceIdPatchResponse =
-  zMcpServerInstanceResponse;
-
-export const zListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-/**
- * Response List Mcp Server Instance Consumers V1 Mcp Server Instances  Instance Id  Consumers Get
- *
- * Successful Response
- */
-export const zListMcpServerInstanceConsumersV1McpServerInstancesInstanceIdConsumersGetResponse =
-  z.array(zMcpInstanceConsumer);
-
-export const zDiscoverMcpServerInstanceToolsV1McpServerInstancesInstanceIdDiscoverToolsPostPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-export const zGetInstanceEnvironmentV1McpServerInstancesInstanceIdEnvironmentGetPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-/**
- * Data
- */
-export const zCreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostBody =
-  z.record(z.string(), z.unknown());
-
-export const zCreateOauthLinkV1McpServerInstancesInstanceIdOauthLinkPostPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-export const zListOauthLinksV1McpServerInstancesInstanceIdOauthLinksGetPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-export const zProbeInstanceAuthV1McpServerInstancesInstanceIdProbePostPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-export const zSetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutBody =
-  zConnectionSharingRequest;
-
-export const zSetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zSetMcpServerInstanceSharingV1McpServerInstancesInstanceIdSharingPutResponse =
-  zMcpServerInstanceResponse;
-
-export const zRunTestAuthV1McpServerInstancesInstanceIdTestAuthPostPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-export const zGetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zGetMcpServerInstanceToolPoliciesV1McpServerInstancesInstanceIdToolPoliciesGetResponse =
-  zMcpInstanceToolPolicies;
-
-export const zVerifyMcpServerInstanceV1McpServerInstancesInstanceIdVerifyPostPath =
-  z.object({
-    instance_id: z.uuid(),
-  });
 
 export const zListMcpServersV1McpServersGetQuery = z.object({
   status: z.string().nullish(),
@@ -7705,130 +7478,6 @@ export const zOauthBindInstallationV1OauthInstallationPutBody =
 export const zOauthBindInstallationV1OauthInstallationPutResponse =
   zOAuthInstallationBindingResponse;
 
-export const zListConnectionsV1OpenapiConnectionsGetQuery = z.object({
-  status: z.string().nullish(),
-  search: z.string().nullish(),
-  limit: z.int().gte(1).lte(1000).optional().default(100),
-  offset: z.int().gte(0).lte(1000000000).optional().default(0),
-});
-
-/**
- * Response List Connections V1 Openapi Connections  Get
- *
- * Successful Response
- */
-export const zListConnectionsV1OpenapiConnectionsGetResponse = z.array(
-  zOpenApiConnectionResponse
-);
-
-export const zCreateConnectionV1OpenapiConnectionsPostBody =
-  zOpenApiConnectionCreate;
-
-/**
- * Successful Response
- */
-export const zCreateConnectionV1OpenapiConnectionsPostResponse =
-  zOpenApiConnectionResponse;
-
-export const zGetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetPath =
-  z.object({
-    catalog_item_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zGetCatalogConnectFormV1OpenapiConnectionsFromCatalogCatalogItemIdGetResponse =
-  zCatalogConnectFormResponse;
-
-export const zConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostBody =
-  zCatalogConnectRequest;
-
-export const zConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostPath =
-  z.object({
-    catalog_item_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zConnectCatalogApiV1OpenapiConnectionsFromCatalogCatalogItemIdPostResponse =
-  zOpenApiConnectionResponse;
-
-export const zPreviewSpecV1OpenapiConnectionsPreviewSpecPostBody =
-  zSpecPreviewRequest;
-
-/**
- * Successful Response
- */
-export const zPreviewSpecV1OpenapiConnectionsPreviewSpecPostResponse =
-  zSpecPreviewResponse;
-
-export const zDeleteConnectionV1OpenapiConnectionsConnectionIdDeletePath =
-  z.object({
-    connection_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zDeleteConnectionV1OpenapiConnectionsConnectionIdDeleteResponse =
-  z.void();
-
-export const zGetConnectionV1OpenapiConnectionsConnectionIdGetPath = z.object({
-  connection_id: z.uuid(),
-});
-
-/**
- * Successful Response
- */
-export const zGetConnectionV1OpenapiConnectionsConnectionIdGetResponse =
-  zOpenApiConnectionResponse;
-
-export const zUpdateConnectionV1OpenapiConnectionsConnectionIdPatchBody =
-  zOpenApiConnectionUpdate;
-
-export const zUpdateConnectionV1OpenapiConnectionsConnectionIdPatchPath =
-  z.object({
-    connection_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zUpdateConnectionV1OpenapiConnectionsConnectionIdPatchResponse =
-  zOpenApiConnectionResponse;
-
-export const zDiscoverToolsV1OpenapiConnectionsConnectionIdDiscoverToolsPostPath =
-  z.object({
-    connection_id: z.uuid(),
-  });
-
-export const zSetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutBody =
-  zConnectionSharingRequest;
-
-export const zSetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutPath =
-  z.object({
-    connection_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zSetConnectionSharingV1OpenapiConnectionsConnectionIdSharingPutResponse =
-  zOpenApiConnectionResponse;
-
-export const zGetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetPath =
-  z.object({
-    connection_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zGetConnectionToolPoliciesV1OpenapiConnectionsConnectionIdToolPoliciesGetResponse =
-  zMcpInstanceToolPolicies;
-
 export const zListPolicyRulesV1PoliciesGetQuery = z.object({
   subject_type: zPolicySubjectType.nullish(),
   subject_id: z.string().nullish(),
@@ -8021,54 +7670,28 @@ export const zDownloadProjectFileV1ProjectsProjectIdFilesFilePathGetPath =
 export const zDownloadProjectFileV1ProjectsProjectIdFilesFilePathGetResponse =
   zProjectFileDownloadResponse;
 
-export const zAddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostBody =
-  zAssociationBody;
-
-export const zAddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostPath =
+export const zUnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeletePath =
   z.object({
     project_id: z.uuid(),
+    connection_id: z.uuid(),
   });
 
 /**
  * Successful Response
  */
-export const zAddMcpInstanceToProjectV1ProjectsProjectIdMcpInstancesPostResponse =
+export const zUnshareConnectionFromProjectV1ProjectsProjectIdSharesConnectionsConnectionIdDeleteResponse =
   z.void();
 
-export const zRemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeletePath =
+export const zShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutPath =
   z.object({
     project_id: z.uuid(),
-    mcp_instance_id: z.uuid(),
+    connection_id: z.uuid(),
   });
 
 /**
  * Successful Response
  */
-export const zRemoveMcpInstanceFromProjectV1ProjectsProjectIdMcpInstancesMcpInstanceIdDeleteResponse =
-  z.void();
-
-export const zUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeletePath =
-  z.object({
-    project_id: z.uuid(),
-    instance_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zUnshareMcpInstanceFromProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdDeleteResponse =
-  z.void();
-
-export const zShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutPath =
-  z.object({
-    project_id: z.uuid(),
-    instance_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zShareMcpInstanceIntoProjectV1ProjectsProjectIdSharesMcpInstancesInstanceIdPutResponse =
+export const zShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponse =
   z.void();
 
 export const zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetPath = z.object({
@@ -9732,6 +9355,153 @@ export const zUpdateConnectionV1ConnectionsConnectionIdPatchPath = z.object({
  * Successful Response
  */
 export const zUpdateConnectionV1ConnectionsConnectionIdPatchResponse =
+  zConnectionResponse;
+
+export const zVerifyConnectionV1ConnectionsConnectionIdVerifyPostPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+export const zProbeConnectionV1ConnectionsConnectionIdProbePostPath = z.object({
+  connection_id: z.uuid(),
+});
+
+export const zTestConnectionAuthV1ConnectionsConnectionIdTestAuthPostPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+export const zDiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverToolsPostPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+export const zSetConnectionSharingV1ConnectionsConnectionIdSharingPutBody =
+  zConnectionSharingRequest;
+
+export const zSetConnectionSharingV1ConnectionsConnectionIdSharingPutPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zSetConnectionSharingV1ConnectionsConnectionIdSharingPutResponse =
+  zConnectionResponse;
+
+export const zGetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+export const zListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Response List Connection Oauth Links V1 Connections  Connection Id  Oauth Links Get
+ *
+ * Successful Response
+ */
+export const zListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponse =
+  z.array(zOAuthLinkResponse);
+
+export const zListConnectionConsumersV1ConnectionsConnectionIdConsumersGetPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Response List Connection Consumers V1 Connections  Connection Id  Consumers Get
+ *
+ * Successful Response
+ */
+export const zListConnectionConsumersV1ConnectionsConnectionIdConsumersGetResponse =
+  z.array(zConnectionConsumer);
+
+export const zGetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zGetConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGetResponse =
+  zConnectionToolPolicies;
+
+/**
+ * Successful Response
+ */
+export const zListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetResponse =
+  zConnectionsToolPolicies;
+
+export const zCreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostBody =
+  zMcpServerConnectionCreateRequest;
+
+/**
+ * Successful Response
+ */
+export const zCreateMcpConnectionWithSpecV1ConnectionsMcpWithSpecPostResponse =
+  zConnectionResponse;
+
+export const zValidateMcpServerV1ConnectionsMcpValidatePostBody =
+  zValidateRequest;
+
+/**
+ * Data
+ */
+export const zValidateMcpConnectionV1ConnectionsMcpValidateConnectionPostBody =
+  z.record(z.string(), z.unknown());
+
+/**
+ * Data
+ */
+export const zCheckMcpConfigurationV1ConnectionsMcpCheckPostBody = z.record(
+  z.string(),
+  z.unknown()
+);
+
+/**
+ * Successful Response
+ */
+export const zGetMcpContainersHealthV1ConnectionsMcpHealthContainersGetResponse =
+  zMcpContainersHealthResponse;
+
+export const zPreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostBody =
+  zSpecPreviewRequest;
+
+/**
+ * Successful Response
+ */
+export const zPreviewOpenapiSpecV1ConnectionsOpenapiPreviewSpecPostResponse =
+  zSpecPreviewResponse;
+
+export const zGetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetPath =
+  z.object({
+    catalog_item_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zGetCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGetResponse =
+  zCatalogConnectFormResponse;
+
+export const zConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostBody =
+  zCatalogConnectRequest;
+
+export const zConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostPath =
+  z.object({
+    catalog_item_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostResponse =
   zConnectionResponse;
 
 export const zAddConnectionToProjectV1ProjectsProjectIdConnectionsPostBody =

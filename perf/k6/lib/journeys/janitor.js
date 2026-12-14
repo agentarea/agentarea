@@ -1,7 +1,7 @@
 // Runs once, in setup(), before any journey: deletes every k6-prefixed
 // leftover from a previous run (including one that crashed before its own
 // inline cleanup ran). Order matters — triggers reference an agent_id and
-// mcp-server-instances reference a server_spec_id, so children go first.
+// MCP server connections reference a server_spec_id, so children go first.
 import { del, get } from "../http.js";
 import { assertWriteAllowed, PERF_WORKSPACE } from "./guard.js";
 import { isOurs, SUITE_TAG } from "./naming.js";
@@ -17,8 +17,8 @@ function sweep(listPath, deletePathFor, label, extraFilter) {
     return 0;
   }
   const body = res.json();
-  // skills and mcp-servers (specs) return PaginatedResponse ({items: [...]});
-  // triggers/agents/mcp-server-instances/openapi-connections return a plain list.
+  // skills, mcp-servers (specs) and connections return {items: [...]};
+  // triggers and agents return a plain list.
   const items = Array.isArray(body) ? body : body.items || [];
   const ours = items.filter((item) => isOurs(item.name) && (!extraFilter || extraFilter(item)));
   for (const item of ours) {
@@ -45,18 +45,13 @@ export function runJanitor() {
     triggers: sweep(ws("/triggers/"), (id) => ws(`/triggers/${id}`), "triggers"),
     agents: sweep(ws("/agents/"), (id) => ws(`/agents/${id}`), "agents"),
     skills: sweep(ws("/skills"), (id) => ws(`/skills/${id}`), "skills"),
-    mcp_instances: sweep(
-      ws("/mcp-server-instances/"),
-      (id) => ws(`/mcp-server-instances/${id}`),
-      "mcp_instances"
-    ),
-    openapi_connections: sweep(
-      ws("/openapi-connections/"),
-      (id) => ws(`/openapi-connections/${id}`),
-      "openapi_connections"
+    connections: sweep(
+      `${ws("/connections/")}?limit=1000`,
+      (id) => ws(`/connections/${id}`),
+      "connections"
     ),
   };
-  // MCP server specs last: instances (deleted above) reference them.
+  // MCP server specs last: connections (deleted above) reference them.
   // ownedMcpSpec guards against ever deleting a catalog/platform-shared item.
   counts.mcp_specs = sweep(
     `${ws("/mcp-servers/")}?page_size=100`,

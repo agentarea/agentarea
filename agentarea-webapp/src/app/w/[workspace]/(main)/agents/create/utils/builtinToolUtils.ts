@@ -16,7 +16,6 @@ import {
   Shield,
   Terminal,
   Users,
-  Webhook,
 } from "lucide-react";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 
@@ -35,6 +34,7 @@ export const TOOLSET_ICONS: Record<string, LucideIcon> = {
   "agentarea/agents": ENTITY_ICONS.agent,
   "agentarea/audit": ScrollText,
   "agentarea/clients": ENTITY_ICONS.client,
+  "agentarea/connections": ENTITY_ICONS.mcp,
   "agentarea/context": Building2,
   "agentarea/files": FileText,
   "agentarea/inbox": Inbox,
@@ -43,7 +43,6 @@ export const TOOLSET_ICONS: Record<string, LucideIcon> = {
   "agentarea/members": Users,
   "agentarea/models": Brain,
   "agentarea/network": Network,
-  "agentarea/openapi_connections": Webhook,
   "agentarea/policies": Shield,
   "agentarea/projects": ENTITY_ICONS.project,
   "agentarea/providers": Cpu,

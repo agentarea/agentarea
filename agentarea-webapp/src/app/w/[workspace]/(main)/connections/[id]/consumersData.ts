@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { getMCPInstanceConsumers, type MCPInstanceConsumer } from "@/lib/api";
+import { getConnectionConsumers, type MCPInstanceConsumer } from "@/lib/api";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 
 export interface ConsumersResult {
@@ -14,7 +14,7 @@ export interface ConsumersResult {
 export async function loadConsumers(instanceId: string): Promise<ConsumersResult> {
   const t = await getTranslations("MCPServersPage.instanceDetail.errors");
   try {
-    const result = await getMCPInstanceConsumers(instanceId);
+    const result = await getConnectionConsumers(instanceId);
     return result.error || !result.data
       ? {
           consumers: null,

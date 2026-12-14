@@ -18,7 +18,7 @@ import type {
   OAuthInstallationBindingRequest,
   OAuthInstallationRepository,
   OAuthPreflightResponse,
-  OpenApiConnectionResponse,
+  ConnectionResponse,
   PaginatedResponseSkillResponse,
   ProjectCreate,
   ProjectUpdate,
@@ -75,10 +75,9 @@ import {
   deleteModelInstance,
   deleteProject,
   deleteSkill,
-  discoverMCPInstanceTools,
+  discoverConnectionTools,
   discoverModels,
   discoverModelsPreview,
-  discoverOpenAPITools,
   dismissTask,
   downloadProjectFile,
   downloadWorkspaceFile,
@@ -135,8 +134,7 @@ import {
   resumeAgentTask,
   retryAgentTask,
   sendTaskCommand,
-  setMCPServerInstanceSharing,
-  setOpenAPIConnectionSharing,
+  setConnectionSharing,
   startChatGptSignIn,
   submitTaskInput,
   updateAgentWallet,
@@ -326,14 +324,14 @@ export async function updateMCPServerInstanceAction(
 }
 
 /** Share a connection with the workspace, or make it its owner's again. */
-export async function setMCPServerInstanceSharingAction(
-  instanceId: string,
+export async function setConnectionSharingAction(
+  connectionId: string,
   shared: boolean
 ) {
-  const result = await setMCPServerInstanceSharing(instanceId, shared);
+  const result = await setConnectionSharing(connectionId, shared);
   if (!result.error) {
     revalidatePath(await requestWorkspacePath("/connections"));
-    revalidatePath(await requestWorkspacePath(`/connections/${instanceId}`));
+    revalidatePath(await requestWorkspacePath(`/connections/${connectionId}`));
   }
   return result;
 }
@@ -585,8 +583,9 @@ export async function removeSkillMemberAction(
   return await removeSkillMember(skillId, childSkillId);
 }
 
-export async function discoverMCPInstanceToolsAction(instanceId: string) {
-  return await discoverMCPInstanceTools(instanceId);
+/** Lists a connection's tools again, whatever its kind. */
+export async function discoverConnectionToolsAction(connectionId: string) {
+  return await discoverConnectionTools(connectionId);
 }
 
 export async function getNetworkTopologyAction() {
@@ -618,21 +617,15 @@ export async function listMCPServerSpecsAction(
   return await listMCPServerSpecs(specIds);
 }
 
-export async function listOpenAPIConnectionsAction(
-  params?: Parameters<typeof listOpenAPIConnections>[0]
-) {
-  return await listOpenAPIConnections(params);
-}
-
-export async function discoverOpenAPIToolsAction(connectionId: string) {
-  return await discoverOpenAPITools(connectionId);
+export async function listOpenAPIConnectionsAction() {
+  return await listOpenAPIConnections();
 }
 
 /** Connect a catalog API with the keys its form asks for; each call is another connection. */
 export async function connectCatalogApiAction(
   itemId: string,
   body: CatalogConnectRequest
-): Promise<{ data: OpenApiConnectionResponse | null; error: string | null }> {
+): Promise<{ data: ConnectionResponse | null; error: string | null }> {
   if (!isUUID(itemId)) return { data: null, error: "Invalid ID" };
   const parsed = zCatalogConnectRequest.safeParse(body);
   if (!parsed.success) {
@@ -652,19 +645,6 @@ export async function connectCatalogApiAction(
   return { data: result.data, error: null };
 }
 
-/** Share a connection with the workspace, or make it its owner's again. */
-export async function setOpenAPIConnectionSharingAction(
-  connectionId: string,
-  shared: boolean
-) {
-  const result = await setOpenAPIConnectionSharing(connectionId, shared);
-  if (!result.error) {
-    revalidatePath(await requestWorkspacePath("/connections"));
-    revalidatePath(await requestWorkspacePath(`/connections/${connectionId}`));
-  }
-  return result;
-}
-
 /** Every connection the caller sees, of both kinds (ADR-0071). */
 export async function listConnectionsAction() {
   return await listConnections();
@@ -681,7 +661,7 @@ export async function probeInstanceAuthAction(instanceId: string) {
   }
 
   const base = new URL(env.AGENTAREA_API_URL);
-  base.pathname = `/v1/workspaces/{workspace}/mcp-server-instances/${encodeURIComponent(instanceId)}/probe`;
+  base.pathname = `/v1/workspaces/{workspace}/connections/${encodeURIComponent(instanceId)}/probe`;
 
   const res = await workspaceFetch(base.href, { method: "POST" });
   if (!res.ok) {
@@ -926,7 +906,7 @@ export async function validateConnectionAction(
   serverId?: string
 ) {
   const res = await workspaceFetch(
-    `${env.AGENTAREA_API_URL}/v1/workspaces/{workspace}/mcp-server-instances/validate-connection`,
+    `${env.AGENTAREA_API_URL}/v1/workspaces/{workspace}/connections/mcp/validate-connection`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },

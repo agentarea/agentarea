@@ -31,6 +31,26 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - A Telegram trigger is saved only after Telegram accepts the webhook registration; a refused or unreachable registration fails the save with 502.
 - Workspace billing routes moved under the workspace: `/v1/workspaces/{workspace}/billing/*`.
 
+### Removed
+- **One connection API.** An MCP server and an API connection are one entity, a connection, and every operation on one lives under `/v1/workspaces/{workspace}/connections`. The per-kind routes are gone, with no alias; move a client to the route on the right:
+
+  | Before | Now |
+  |---|---|
+  | `GET\|POST /mcp-server-instances/`, `GET\|POST /openapi-connections/` | `GET /connections/?kind=mcp\|openapi` (answers `{"items", "total"}`), `POST /connections/` with `{"kind", "name", "description", "mcp"\|"openapi": {...}}` |
+  | `GET\|PATCH\|DELETE /mcp-server-instances/{id}`, `/openapi-connections/{id}` | `GET\|PATCH\|DELETE /connections/{id}`; a kind's own fields sit under `mcp` or `openapi` in the body and the answer |
+  | `.../{id}/verify`, `probe`, `test-auth`, `environment`, `oauth-links` (MCP), `/mcp-oauth-links/instance/{id}` | `/connections/{id}/verify`, `probe`, `test-auth`, `environment`, `oauth-links`; an API connection answers 422 |
+  | `.../{id}/discover-tools`, `sharing`, `consumers`, `tool-policies` (either kind) | `/connections/{id}/discover-tools`, `sharing`, `consumers`, `tool-policies` |
+  | `/mcp-server-instances/tool-policies` | `/connections/tool-policies` (answers `{"connections": [{"connection_id", "kind", "tools"}]}`) |
+  | `/mcp-server-instances/with-spec`, `validate`, `validate-connection`, `check`, `health/containers` | `/connections/mcp/with-spec`, `validate`, `validate-connection`, `check`, `health/containers`; `with-spec` answers the connection |
+  | `/openapi-connections/preview-spec`, `from-catalog/{item}` | `/connections/openapi/preview-spec`, `from-catalog/{item}`; connecting answers the connection |
+  | `/projects/{id}/mcp-instances[/{id}]`, `/clients/{id}/mcp-instances[/{id}]`, `/clients/{id}/openapi-connections[/{id}]` | `/projects/{id}/connections[/{id}]`, `/clients/{id}/connections[/{id}]` |
+  | `/projects/{id}/shares/mcp-instances/{id}` | `/projects/{id}/shares/connections/{id}` |
+  | `/mcp-server-instances/{id}/oauth-link` (answered 501) | removed |
+
+- **Per-kind platform tools.** The `agentarea/openapi_connections` toolset, the instance tools of `agentarea/mcp_servers` (`mcp_servers_list`, `_get`, `_create`, `_update`, `_delete_instance`, `_verify`), `clients_add/remove_mcp_instance`, `clients_add/remove_openapi_connection` and `projects_add/remove_mcp_instance` are removed. Use `connections_list`, `_get`, `_create`, `_update`, `_delete`, the new `connections_discover_tools`, `clients_add/remove_connection` and `projects_add/remove_connection`. The `mcp_servers` spec tools stay: a spec is a catalog definition, not a connection. `agentarea/connections` can now be given to agents too. Migration 00027 moves stored toolsets: an agent or client that carried `agentarea/openapi_connections` carries `agentarea/connections` instead, one that carried `agentarea/mcp_servers` also gains it, and a method stays off only where every toolset it came from had it off. Gaining `agentarea/connections` widens an `mcp_servers` holder to API connections too; that is intended, since one toolset now manages connections of both kinds. A deny or approval rule on those tools is moved (openapi_connections) or copied (mcp_servers and its instance tools) to the matching `connections` tool, so it keeps holding. An allow rule is left on its old name and not carried over, so nothing is allowed that was not before; the migration logs how many there are.
+- The CLI's `mcp-instances` noun is replaced by `connections`; `projects` and `clients` `add-mcp`/`remove-mcp` are now `add-connection`/`remove-connection`.
+- Tool names `mcp:<instance>:<tool>` and `openapi:<connection>:<tool>` are no longer stored. Migration 00027 renames any left in policies, open approvals and running tasks to `conn:<connection>:<tool>`; where a running task's approvers list both names for one tool, they are merged into the `conn:` one. A policy target written as `tool:mcp:…` or `tool:openapi:…` is still refused with 422. A run started before migration 00025 still holds its policy with the old names, so the run keeps matching both spellings until no such run is left.
+
 ### Fixed
 - Gemini models work with the AgentArea MCP server again: `inbox_list` no longer offers `""` as a `status` value, which made Gemini reject every request. Omit `status` to list every inbox status; an explicit `status: ""` is now refused.
 

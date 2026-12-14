@@ -13,17 +13,26 @@ var kindToolName = regexp.MustCompile(`^(tool:)?(mcp|openapi):`)
 
 // ConnPolicyNames is p with every connection tool name written by its kind
 // (mcp:<connection>:<tool>, openapi:<connection>:<tool>) written as the one
-// name, conn:<connection>:<tool> (ADR-0071). The migration renamed the stored
-// rules and the snapshots of runs still going, but a run started before it
-// still carries its policy, and may carry bindings, in workflow state with
-// the old names, while a reload or a continuation brings in conn: ones.
-// DecideToolPolicy and ApproversForTool apply it to both sides of every match
-// instead of rewriting workflow state: it reads no history, so a replay of
-// any history decides as the first run did. Applying it twice gives the same
-// result, and it does not change p.
+// name, conn:<connection>:<tool> (ADR-0071). Migrations 00025 and 00027
+// renamed every stored name, but the policy a run decides by is the one in its
+// workflow state: set from the workflow input at start, replaced only by the
+// snapshot a continuation re-reads, and passed from there to each tool
+// activity. A run started before 00025 (a blocked one waits indefinitely)
+// still holds per-kind names there and may hold per-kind bindings, while a
+// continuation brings in conn: ones; without this, its deny and approval
+// rules would match nothing and fail open. DecideToolPolicy and
+// ApproversForTool apply it to both sides of every match instead of rewriting
+// workflow state: it is a pure function of its input and reads no history,
+// so a replay of any history decides as the first run did. Applying it twice
+// gives the same result, and it does not change p.
 //
-// Delete in stage 3 of ADR-0071, once no run started before the migration can
-// still be live.
+// Delete once no run started before migration 00025 can still be live: no
+// task created before it is pending, submitted, running, blocked or paused,
+// that is once this counts 0 in every deployment:
+//
+//	SELECT count(*) FROM tasks t, goose_db_version v
+//	WHERE v.version_id = 25 AND v.is_applied AND t.created_at < v.tstamp
+//	  AND t.status NOT IN ('completed', 'failed', 'cancelled', 'canceled', 'terminated');
 func ConnPolicyNames(p api.Policy) api.Policy {
 	if p.Tools != nil {
 		t := *p.Tools

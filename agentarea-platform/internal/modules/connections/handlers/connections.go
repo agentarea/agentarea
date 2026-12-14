@@ -16,9 +16,8 @@ import (
 )
 
 // The /connections routes serve a connection of either kind (ADR-0071): its
-// own fields at the top, its kind's in an object named by the kind. The
-// /mcp-server-instances and /openapi-connections routes stay until the
-// webapp and the CLI move here.
+// own fields at the top, its kind's in an object named by the kind. Every
+// operation on one connection lives under /connections/{id}/...
 
 // itemCommon is whether key is a field every connection has, whatever its kind.
 func itemCommon(key string) bool {

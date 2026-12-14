@@ -80,11 +80,11 @@ def test_openapi_endpoint(case: schemathesis.Case) -> None:
 # drop it there and the tolerance goes with it.
 #   sandboxes: the job starts no sandbox manager and sets no
 #   SANDBOX_INSPECTION_AUTH_SECRET, so the inventory is "not configured".
-#   mcp-server-instances/check: validation is delegated to the MCP manager,
+#   connections/mcp/check: validation is delegated to the MCP manager,
 #   which the job does not start.
 _UNAVAILABLE_IN_THIS_STACK = {
     "GET /v1/workspaces/{workspace}/sandboxes": 503,
-    "POST /v1/workspaces/{workspace}/mcp-server-instances/check": 503,
+    "POST /v1/workspaces/{workspace}/connections/mcp/check": 503,
 }
 
 

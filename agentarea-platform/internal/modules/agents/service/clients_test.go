@@ -198,11 +198,11 @@ func TestClientsLifecycle(t *testing.T) {
 	if err := x.AddSkill(ctx, c, uuid.New(), "x"); !errors.As(err, &nf) || nf.Message != "Client not found" {
 		t.Errorf("unknown client first: %v", err)
 	}
-	if err := x.AddMCPInstance(ctx, c, id, mcpForeign, nil, nil); !errors.As(err, &nf) || nf.Message != "MCP instance not found" {
+	if err := x.AddConnection(ctx, c, id, mcpForeign, nil, nil); !errors.As(err, &nf) || nf.Message != "Connection not found" {
 		t.Errorf("invisible instance: %v", err)
 	}
 	var perm *PermissionError
-	if err := x.AddMCPInstance(ctx, c, id, mcpOwn, nil, nil); !errors.As(err, &perm) ||
+	if err := x.AddConnection(ctx, c, id, mcpOwn, nil, nil); !errors.As(err, &perm) ||
 		perm.Msg != "This MCP instance is someone else's personal connection; its owner can share it with the workspace." {
 		t.Errorf("personal instance: %v", err)
 	}
@@ -213,10 +213,10 @@ func TestClientsLifecycle(t *testing.T) {
 	g.objects[mcpOwn] = true
 	g.mu.Unlock()
 	prefix := "gh"
-	if err := x.AddMCPInstance(ctx, c, id, mcpOwn, &prefix, &[]string{"a"}); err != nil {
+	if err := x.AddConnection(ctx, c, id, mcpOwn, &prefix, &[]string{"a"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := x.AddMCPInstance(ctx, c, id, mcpPlatform, nil, nil); err != nil {
+	if err := x.AddConnection(ctx, c, id, mcpPlatform, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := x.SetToolset(ctx, c, id, "runs", &[]string{"cancel"}); err != nil {
@@ -229,16 +229,12 @@ func TestClientsLifecycle(t *testing.T) {
 	if err := x.RemoveToolset(ctx, c, id, "agentarea/runs"); err != nil {
 		t.Fatal(err)
 	}
-	// ADR-0071: an unknown connection is not found as a connection, and the
-	// per-kind routes keep to their kind.
-	if err := x.AddConnection(ctx, c, id, mcpForeign, nil, nil); !errors.As(err, &nf) || nf.Message != "Connection not found" {
-		t.Errorf("add an unknown connection: %v", err)
+	// ADR-0071: one call detaches a connection of either kind.
+	if err := x.RemoveConnection(ctx, c, id, uuid.MustParse(mcpPlatform)); err != nil {
+		t.Fatal(err)
 	}
-	if err := x.RemoveOpenAPIConnection(ctx, c, id, uuid.MustParse(mcpOwn)); !errors.As(err, &nf) || nf.Message != "OpenAPI connection not found" {
-		t.Errorf("an MCP server removed as an API connection: %v", err)
-	}
-	if v, err = x.Get(ctx, c, id); err != nil || len(v.MCPInstances) != 2 {
-		t.Fatalf("a refused removal removed: %+v %v", v.MCPInstances, err)
+	if v, err = x.Get(ctx, c, id); err != nil || len(v.MCPInstances) != 1 {
+		t.Fatalf("removed %+v %v", v.MCPInstances, err)
 	}
 
 	audit := &fakeAudit{}

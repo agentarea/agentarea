@@ -278,7 +278,7 @@ def create_postgres_mcp(name: str) -> str:
             },
         },
     }
-    resp = request("POST", "/v1/mcp-server-instances/with-spec", payload, timeout=25)
+    resp = request("POST", "/v1/connections/mcp/with-spec", payload, timeout=25)
     return resp["id"]
 
 
@@ -305,7 +305,7 @@ def main() -> int:
     mcp_name = f"pg-agent-scenario-{suffix}"
     print(f"Creating lazy Postgres MCP: {mcp_name}", flush=True)
     mcp_id = create_postgres_mcp(mcp_name)
-    cleanup_paths.append(f"/v1/mcp-server-instances/{mcp_id}")
+    cleanup_paths.append(f"/v1/connections/{mcp_id}")
     print(f"  mcp_id={mcp_id}", flush=True)
 
     content_skill_name = f"harness-content-skill-{suffix}"

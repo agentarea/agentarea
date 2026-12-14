@@ -338,28 +338,34 @@ func TestOpenAPIListMasksSecretsAndHidesPlatformTopology(t *testing.T) {
 			Status:        "active", AvailableTools: []domain.Tool{{Name: "get", Description: "d", InputSchema: map[string]any{"type": "object"}}}}
 		w.conns[platform] = domain.Connection{ID: platform.String(), Name: "shared", BaseURL: "http://gateway.internal", ManagedBy: &plat, Status: "active"}
 	})
-	code, body := call(t, s, http.MethodGet, "/openapi-connections/", "")
+	code, body := call(t, s, http.MethodGet, "/connections/?kind=openapi", "")
 	if code != http.StatusOK {
 		t.Fatalf("list: %d %s", code, body)
 	}
 	if strings.Contains(body, "gateway.internal") {
 		t.Fatalf("platform base URL leaks: %s", body)
 	}
-	var rows []map[string]any
-	if err := json.Unmarshal([]byte(body), &rows); err != nil {
+	var page struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(body), &page); err != nil {
 		t.Fatal(err)
 	}
-	for _, r := range rows {
+	if len(page.Items) != 2 {
+		t.Fatalf("items %s", body)
+	}
+	for _, r := range page.Items {
+		api, _ := r["openapi"].(map[string]any)
 		if r["name"] != "mine" {
-			if r["base_url"] != nil {
-				t.Fatalf("platform row base_url = %v", r["base_url"])
+			if api["base_url"] != nil {
+				t.Fatalf("platform row base_url = %v", api["base_url"])
 			}
 			continue
 		}
-		if r["base_url"] != "https://api.example.test" || r["is_owner"] != true || r["personal"] != false {
+		if api["base_url"] != "https://api.example.test" || r["is_owner"] != true || r["personal"] != false {
 			t.Fatalf("own row = %v", r)
 		}
-		headers := r["custom_headers"].([]any)
+		headers := api["custom_headers"].([]any)
 		secret := headers[0].(map[string]any)
 		if secret["secret"] != true || secret["value"] != nil {
 			t.Fatalf("secret header exposed: %v", secret)
@@ -369,10 +375,10 @@ func TestOpenAPIListMasksSecretsAndHidesPlatformTopology(t *testing.T) {
 			t.Fatalf("plain header = %v", plain)
 		}
 	}
-	if code, _ := call(t, s, http.MethodGet, "/openapi-connections/"+uuid.NewString(), ""); code != http.StatusNotFound {
+	if code, _ := call(t, s, http.MethodGet, "/connections/"+uuid.NewString(), ""); code != http.StatusNotFound {
 		t.Fatalf("missing connection: %d", code)
 	}
-	if code, _ := call(t, s, http.MethodGet, "/openapi-connections/?limit=0", ""); code != http.StatusUnprocessableEntity {
+	if code, _ := call(t, s, http.MethodGet, "/connections/?limit=0", ""); code != http.StatusUnprocessableEntity {
 		t.Fatalf("limit 0: %d", code)
 	}
 }
@@ -383,14 +389,14 @@ func TestDeleteOpenAPIConnection(t *testing.T) {
 		w.conns[id] = domain.Connection{ID: id.String(), Name: "gone", CustomHeaders: []domain.Header{{Name: "X", Secret: true}}}
 		w.secrets["openapi:"+id.String()+":header:X"] = "v"
 	})
-	if code, body := call(t, s, http.MethodDelete, "/openapi-connections/"+id.String(), ""); code != http.StatusNoContent {
+	if code, body := call(t, s, http.MethodDelete, "/connections/"+id.String(), ""); code != http.StatusOK {
 		t.Fatalf("delete: %d %s", code, body)
 	}
 	if len(w.conns) != 0 || len(w.secrets) != 0 {
 		t.Fatalf("rows=%d secrets=%d", len(w.conns), len(w.secrets))
 	}
 	s2, _ := harness(t, false, func(w *world) { w.allow = false })
-	if code, _ := call(t, s2, http.MethodDelete, "/openapi-connections/"+id.String(), ""); code != http.StatusForbidden {
+	if code, _ := call(t, s2, http.MethodDelete, "/connections/"+id.String(), ""); code != http.StatusNotFound {
 		t.Fatalf("delete without the permission: %d", code)
 	}
 }

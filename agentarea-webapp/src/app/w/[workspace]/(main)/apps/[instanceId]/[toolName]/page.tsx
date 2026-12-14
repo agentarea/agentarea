@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { zGetMcpServerInstanceV1McpServerInstancesInstanceIdGetPath } from "@/api/client/zod.gen";
+import { zGetConnectionV1ConnectionsConnectionIdGetPath } from "@/api/client/zod.gen";
 import ContentBlock from "@/components/ContentBlock";
 import EntityMark from "@/components/EntityMark";
 import { McpAppWorkspace } from "@/components/McpAppFrame";
@@ -26,12 +26,12 @@ export default async function McpAppPage({ params }: Props) {
   const { instanceId, toolName } = await params;
   const t = await getTranslations("AppsPage");
   const path =
-    zGetMcpServerInstanceV1McpServerInstancesInstanceIdGetPath.safeParse({
-      instance_id: instanceId,
+    zGetConnectionV1ConnectionsConnectionIdGetPath.safeParse({
+      connection_id: instanceId,
     });
   if (!path.success) notFound();
   const instance = requireApiData(
-    await getMCPServerInstance(path.data.instance_id),
+    await getMCPServerInstance(path.data.connection_id),
     "MCP connection"
   );
   const decodedToolName = decodeURIComponent(toolName);
