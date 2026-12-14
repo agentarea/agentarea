@@ -1,4 +1,4 @@
-schema_version: 0.1.0
+schema_version: "2"
 name: tender-radar
 display_name: Public tender radar
 description: >-
@@ -60,8 +60,9 @@ setup:
   type: string
   required: false
   help: The platform default model is preselected; pick another from your workspace if you like.
-openapi:
-- key: ted
+connections:
+- kind: openapi
+  key: ted
   name: TED EU tenders (tender radar)
   description: Search notices published in the EU's Tenders Electronic Daily. Public API, no key.
   base_url: https://api.ted.europa.eu
@@ -127,7 +128,8 @@ openapi:
           responses:
             '200':
               description: Matching notices
-- key: contracts_finder
+- kind: openapi
+  key: contracts_finder
   name: UK Contracts Finder (tender radar)
   description: Search UK public sector contract notices on Contracts Finder. Public API, no key.
   base_url: https://www.contractsfinder.service.gov.uk
@@ -270,9 +272,7 @@ agents:
     person and do not do it.
   skills:
   - bid_rules
-  openapi:
-  - ted
-  - contracts_finder
+  connections: [ted, contracts_finder]
   toolsets:
   - agentarea/web
   - agentarea/files

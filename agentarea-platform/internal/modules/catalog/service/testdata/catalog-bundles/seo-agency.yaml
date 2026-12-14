@@ -1,4 +1,4 @@
-schema_version: 0.1.0
+schema_version: "2"
 name: seo-agency
 display_name: SEO agency
 description: >-
@@ -67,18 +67,21 @@ skills:
     - One search intent per article; the title states it plainly.
 
     '
-mcps:
-- key: semrush
+connections:
+- kind: mcp
+  key: semrush
   name: Semrush
   json_spec:
     type: url
     endpoint_url: https://mcp.semrush.com/v1/mcp
-- key: wordpress
+- kind: mcp
+  key: wordpress
   name: WordPress.com
   json_spec:
     type: url
     endpoint_url: https://public-api.wordpress.com/wpcom/v2/mcp/v1
-- key: gmail
+- kind: mcp
+  key: gmail
   name: Gmail (SEO agency)
   json_spec:
     type: url
@@ -86,18 +89,19 @@ mcps:
 agents:
 - key: research
   name: Gap research
+  description: Finds keywords where the client's competitors rank and the client does not
   model: ${setup.model}
   instruction: 'Each week find the keywords and topics where the client''s
 
     competitors rank and the client does not. Save a ranked list with
 
     search volume, difficulty and the competing pages.'
-  mcps:
-  - semrush
+  connections: [semrush]
   toolsets:
   - agentarea/context
 - key: writer
   name: Writer
+  description: Drafts one sourced article per topic
   model: ${setup.model}
   instruction: 'Draft one article per topic from the research list, following the
 
@@ -109,23 +113,22 @@ agents:
   - agentarea/context
 - key: publisher
   name: Publisher
+  description: Publishes approved drafts to the client's WordPress site
   model: ${setup.model}
   instruction: 'Publish approved drafts to the client''s WordPress site with their
 
     title, description and categories. Publish nothing else.'
-  mcps:
-  - wordpress
+  connections: [wordpress]
   toolsets:
   - agentarea/context
 - key: account
   name: SEO account manager
+  description: Sends the client a monthly report
   model: ${setup.model}
   instruction: 'At the start of each month write the client a short report: what
 
     was published, what moved in search, what is planned next.'
-  mcps:
-  - gmail
-  - semrush
+  connections: [gmail, semrush]
   toolsets:
   - agentarea/context
 automations:

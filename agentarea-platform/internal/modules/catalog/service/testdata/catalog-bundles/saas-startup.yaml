@@ -1,4 +1,4 @@
-schema_version: 0.1.0
+schema_version: "2"
 name: saas-startup
 display_name: SaaS startup
 description: >-
@@ -63,23 +63,27 @@ skills:
   content: "# Brand voice\n\n- Short sentences, plain words, no hype.\n- One idea per post; end with a\
     \ question or a clear next step.\n- Never promise features that are not shipped. Invent no customer,\n\
     \  testimonial or number.\n"
-mcps:
-- key: apollo
+connections:
+- kind: mcp
+  key: apollo
   name: Apollo
   json_spec:
     type: url
     endpoint_url: https://mcp.apollo.io/mcp
-- key: hubspot
+- kind: mcp
+  key: hubspot
   name: HubSpot
   json_spec:
     type: url
     endpoint_url: https://mcp.hubspot.com
-- key: gmail
+- kind: mcp
+  key: gmail
   name: Gmail (SaaS startup)
   json_spec:
     type: url
     endpoint_url: https://gmailmcp.googleapis.com/mcp/v1
-- key: canva
+- kind: mcp
+  key: canva
   name: Canva
   json_spec:
     type: url
@@ -87,6 +91,7 @@ mcps:
 agents:
 - key: leadgen
   name: Lead generation
+  description: Finds companies that fit your ideal customer profile and adds them to the CRM
   model: ${setup.model}
   instruction: 'Find companies that match the ideal customer profile (edit this line
 
@@ -95,38 +100,36 @@ agents:
     one record why it fits and a contact role worth reaching, and create
 
     the company in the CRM unless it is already there.'
-  mcps:
-  - apollo
-  - hubspot
+  connections: [apollo, hubspot]
 - key: outreach
   name: Lead outreach
+  description: Drafts the first letter to each new lead
   model: ${setup.model}
   instruction: 'Write the first letter to new leads from the CRM: two short
 
     paragraphs, one specific reason you are writing, one question. Send
 
     it from the shared mailbox and log it on the contact.'
-  mcps:
-  - gmail
-  - hubspot
+  connections: [gmail, hubspot]
   skills:
   - brand_voice
 - key: content
   name: Content
+  description: Prepares the week's posts and stories as drafts in Canva
   model: ${setup.model}
   instruction: 'Prepare next week''s social posts: three posts and three stories,
 
     each with a caption and a design in Canva. Leave them as drafts; a
 
     person publishes.'
-  mcps:
-  - canva
+  connections: [canva]
   skills:
   - brand_voice
   toolsets:
   - agentarea/context
 - key: support
   name: Customer support
+  description: Answers customers from your docs and hands billing questions to a person
   model: ${setup.model}
   instruction: 'Answer customer questions from the documentation in the workspace.
 
@@ -137,12 +140,12 @@ agents:
   - agentarea/context
 - key: analyst
   name: Funnel analyst
+  description: Reports last week's funnel on one screen
   model: ${setup.model}
   instruction: 'Every Monday summarize last week from the CRM: new leads, letters
 
     sent, replies, and deals that moved. Keep it to one screen.'
-  mcps:
-  - hubspot
+  connections: [hubspot]
   toolsets:
   - agentarea/shell
 automations:
