@@ -256,7 +256,7 @@ second line. Both fields are absent on a first, fresh call.
 
 | Input | Where | Rules |
 |---|---|---|
-| `context_secret` | `POST /v1/workspaces/{workspace}/mcp-server-instances/`, `POST …/with-spec` (`instance.context_secret`), `PATCH /v1/workspaces/{workspace}/mcp-server-instances/{instance_id}`, or a bundle's `mcps[].context_secret: "${setup.<key>}"` ([bundles](/concepts/integration/bundles)) | 32 to 512 characters. URL instances only. Write-only: stored in the secret manager as `mcp_instance_{id}_AGENTAREA_CONTEXT_SECRET`; the instance's `json_spec` shows `context_signing: true`. `PATCH` with `null` removes it |
+| `context_secret` | `POST /v1/workspaces/{workspace}/connections/` (`mcp.context_secret`), `POST …/connections/mcp/with-spec` (`instance.context_secret`), `PATCH /v1/workspaces/{workspace}/connections/{connection_id}` (`mcp.context_secret`), or a bundle's `mcps[].context_secret: "${setup.<key>}"` ([bundles](/concepts/integration/bundles)) | 32 to 512 characters. URL instances only. Write-only: stored in the secret manager as `mcp_instance_{id}_AGENTAREA_CONTEXT_SECRET`; the instance's `json_spec` shows `context_signing: true`. `PATCH` with `null` removes it |
 | `metadata` | `POST /v1/workspaces/{workspace}/agents/{agent_id}/tasks/`, `…/tasks/sync`, `…/tasks/schedule` | JSON object, at most 4096 bytes. API key or client-credentials callers only; a browser session gets 403 |
 | `end_user_id` | Same endpoints | 1 to 256 characters. Same callers as `metadata` |
 

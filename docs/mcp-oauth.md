@@ -289,13 +289,21 @@ Content-Type: application/json
 
 ### Link Auth Config to an MCP Instance
 
+The auth config is attached when the connection is created:
+
 ```http
-PATCH /v1/workspaces/{workspace}/mcp-server-instances/{instance_id}
+POST /v1/workspaces/{workspace}/connections/
 Authorization: Bearer <token>
 Content-Type: application/json
 
 {
-  "auth_config_id": "cfg_abc123"
+  "kind": "mcp",
+  "name": "My Service",
+  "mcp": {
+    "server_spec_id": "<spec id>",
+    "json_spec": {},
+    "auth_config_id": "cfg_abc123"
+  }
 }
 ```
 

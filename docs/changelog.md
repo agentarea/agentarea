@@ -31,6 +31,26 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - A Telegram trigger is saved only after Telegram accepts the webhook registration; a refused or unreachable registration fails the save with 502.
 - Workspace billing routes moved under the workspace: `/v1/workspaces/{workspace}/billing/*`.
 
+### Removed
+- **One connection API.** An MCP server and an API connection are one entity, a connection, and every operation on one lives under `/v1/workspaces/{workspace}/connections`. The per-kind routes are gone, with no alias; move a client to the route on the right:
+
+  | Before | Now |
+  |---|---|
+  | `GET\|POST /mcp-server-instances/`, `GET\|POST /openapi-connections/` | `GET /connections/?kind=mcp\|openapi` (answers `{"items", "total"}`), `POST /connections/` with `{"kind", "name", "description", "mcp"\|"openapi": {...}}` |
+  | `GET\|PATCH\|DELETE /mcp-server-instances/{id}`, `/openapi-connections/{id}` | `GET\|PATCH\|DELETE /connections/{id}`; a kind's own fields sit under `mcp` or `openapi` in the body and the answer |
+  | `.../{id}/verify`, `probe`, `test-auth`, `environment`, `oauth-links` (MCP), `/mcp-oauth-links/instance/{id}` | `/connections/{id}/verify`, `probe`, `test-auth`, `environment`, `oauth-links`; an API connection answers 422 |
+  | `.../{id}/discover-tools`, `sharing`, `consumers`, `tool-policies` (either kind) | `/connections/{id}/discover-tools`, `sharing`, `consumers`, `tool-policies` |
+  | `/mcp-server-instances/tool-policies` | `/connections/tool-policies` (answers `{"connections": [{"connection_id", "kind", "tools"}]}`) |
+  | `/mcp-server-instances/with-spec`, `validate`, `validate-connection`, `check`, `health/containers` | `/connections/mcp/with-spec`, `validate`, `validate-connection`, `check`, `health/containers`; `with-spec` answers the connection |
+  | `/openapi-connections/preview-spec`, `from-catalog/{item}` | `/connections/openapi/preview-spec`, `from-catalog/{item}`; connecting answers the connection |
+  | `/projects/{id}/mcp-instances[/{id}]`, `/clients/{id}/mcp-instances[/{id}]`, `/clients/{id}/openapi-connections[/{id}]` | `/projects/{id}/connections[/{id}]`, `/clients/{id}/connections[/{id}]` |
+  | `/projects/{id}/shares/mcp-instances/{id}` | `/projects/{id}/shares/connections/{id}` |
+  | `/mcp-server-instances/{id}/oauth-link` (answered 501) | removed |
+
+- **Per-kind platform tools.** The `agentarea/openapi_connections` toolset, the instance tools of `agentarea/mcp_servers` (`mcp_servers_list`, `_get`, `_create`, `_update`, `_delete_instance`, `_verify`), `clients_add/remove_mcp_instance`, `clients_add/remove_openapi_connection` and `projects_add/remove_mcp_instance` are removed. Use `connections_list`, `_get`, `_create`, `_update`, `_delete`, the new `connections_discover_tools`, `clients_add/remove_connection` and `projects_add/remove_connection`. The `mcp_servers` spec tools stay: a spec is a catalog definition, not a connection. An agent or client that carried `agentarea/openapi_connections` loses it.
+- The CLI's `mcp-instances` noun is replaced by `connections`; `projects` and `clients` `add-mcp`/`remove-mcp` are now `add-connection`/`remove-connection`.
+- Tool names `mcp:<instance>:<tool>` and `openapi:<connection>:<tool>` are no longer read anywhere. Migration 00027 renames any left in policies, open approvals and running tasks to `conn:<connection>:<tool>`. A policy target written as `tool:mcp:…` or `tool:openapi:…` is still refused with 422.
+
 ### Fixed
 - Gemini models work with the AgentArea MCP server again: `inbox_list` no longer offers `""` as a `status` value, which made Gemini reject every request. Omit `status` to list every inbox status; an explicit `status: ""` is now refused.
 

@@ -75,7 +75,7 @@ for a third-party server that does not need to know who a call is for.
     sent to the server or returned.
 
     ```bash
-    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/with-spec" \
+    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/mcp/with-spec" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" \
       -H "Content-Type: application/json" \
       -d '{
@@ -94,12 +94,12 @@ for a third-party server that does not need to know who a call is for.
           },
           "context_secret": "'"$AGENTAREA_TOOLS_SECRET"'"
         }
-      }' | jq '{id, signing: .json_spec.context_signing, status: .verification.status}'
+      }' | jq '{id, signing: .mcp.json_spec.context_signing, status: .mcp.verification.status}'
     ```
 
     Set the returned `id` as the server's `audience`. To add or rotate the
-    secret on an existing instance, `PATCH .../mcp-server-instances/{instance_id}`
-    with `{"context_secret": "..."}`; `null` removes it.
+    secret on an existing instance, `PATCH .../connections/{connection_id}`
+    with `{"mcp": {"context_secret": "..."}}`; `null` removes it.
   </Step>
 
   <Step title="Attach the server to an agent">

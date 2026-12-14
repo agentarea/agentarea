@@ -104,7 +104,7 @@ request reaches your server. Per-workspace tokens are planned.
 
     ```bash
     BASIC="Basic $(printf 'agentarea:%s' "$TUNNEL_PASSWORD" | base64)"
-    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/with-spec" \
+    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/mcp/with-spec" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" \
       -H "Content-Type: application/json" \
       -d '{

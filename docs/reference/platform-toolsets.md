@@ -33,7 +33,7 @@ by the namespace.
 | `agentarea/runs` | operate | Start, monitor, and manage agent execution runs |
 | `agentarea/task_definitions` | operate | Save what to ask an agent, and run it on demand or from a trigger |
 | `agentarea/skills` | build | Manage workspace skills |
-| `agentarea/projects` | build | Manage projects and their skills, agents and MCP instances |
+| `agentarea/projects` | build | Manage projects and their skills, agents and connections |
 | `agentarea/clients` | federate | Register harnesses as clients and attach toolsets to them |
 | `agentarea/members` | govern | List workspace members, invite people, and revoke access |
 | `agentarea/policies` | govern | List, inspect, and write the workspace's policy rules |
@@ -42,8 +42,7 @@ by the namespace.
 | `agentarea/stream_events` | operate | Read the events a stream recorded after a cursor or since a time |
 | `agentarea/inbox` | operate | Inspect runs awaiting human input |
 | `agentarea/messages` | operate | Write first to a workspace member through a messenger stream |
-| `agentarea/openapi_connections` | build | Manage OpenAPI connections |
-| `agentarea/mcp_servers` | build | Start, stop, and manage MCP server instances |
+| `agentarea/mcp_servers` | build | Register and manage MCP server specs, the definitions connections are made from |
 | `agentarea/providers` | build | Manage LLM provider configurations |
 | `agentarea/models` | build | Inspect model specifications and model instances |
 | `agentarea/secrets` | build | Manage workspace secrets, by name |

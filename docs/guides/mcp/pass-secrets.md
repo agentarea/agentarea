@@ -62,18 +62,21 @@ explicitly if you want some values to stay readable.
 
   <Step title="Supply the values on the instance">
     The instance takes its transport from the spec and reports it as
-    `transport` in the response. For a remote server, credentials go in
+    `mcp.transport` in the response. For a remote server, credentials go in
     `headers`:
 
     ```bash
-    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/" \
+    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" \
       -H "Content-Type: application/json" \
       -d "{
+        \"kind\": \"mcp\",
         \"name\": \"GitHub\",
-        \"server_spec_id\": \"$SPEC_ID\",
-        \"json_spec\": {
-          \"headers\": {\"Authorization\": \"Bearer ghp_...\", \"X-Org\": \"acme\"}
+        \"mcp\": {
+          \"server_spec_id\": \"$SPEC_ID\",
+          \"json_spec\": {
+            \"headers\": {\"Authorization\": \"Bearer ghp_...\", \"X-Org\": \"acme\"}
+          }
         }
       }"
     ```
@@ -81,14 +84,17 @@ explicitly if you want some values to stay readable.
     For a managed workload they go in `environment`:
 
     ```bash
-    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/" \
+    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" \
       -H "Content-Type: application/json" \
       -d "{
+        \"kind\": \"mcp\",
         \"name\": \"Postgres\",
-        \"server_spec_id\": \"$SPEC_ID\",
-        \"json_spec\": {
-          \"environment\": {\"AGENTAREA_DB_URL\": \"postgres://user:pw@host/db\"}
+        \"mcp\": {
+          \"server_spec_id\": \"$SPEC_ID\",
+          \"json_spec\": {
+            \"environment\": {\"AGENTAREA_DB_URL\": \"postgres://user:pw@host/db\"}
+          }
         }
       }"
     ```
@@ -103,17 +109,17 @@ explicitly if you want some values to stay readable.
     Send the new value the same way with `PATCH`:
 
     ```bash
-    curl -s -X PATCH "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/$INSTANCE_ID" \
+    curl -s -X PATCH "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/$INSTANCE_ID" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" \
       -H "Content-Type: application/json" \
-      -d '{"json_spec": {"headers": {"Authorization": "Bearer ghp_NEW"}}}'
+      -d '{"mcp": {"json_spec": {"headers": {"Authorization": "Bearer ghp_NEW"}}}}'
     ```
 
     Then re-verify, because the stored tool list was discovered with the old
     credential:
 
     ```bash
-    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/$INSTANCE_ID/verify" \
+    curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/$INSTANCE_ID/verify" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" | jq '.verification.status'
     ```
 
@@ -129,9 +135,9 @@ Two checks. First, that the names are registered as secret-backed and the values
 are masked:
 
 ```bash
-curl -s "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/$INSTANCE_ID" \
+curl -s "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/$INSTANCE_ID" \
   -H "Authorization: Bearer $AGENTAREA_TOKEN" \
-  | jq '{env_vars: .json_spec.env_vars, headers: .json_spec.headers}'
+  | jq '{env_vars: .mcp.json_spec.env_vars, headers: .mcp.json_spec.headers}'
 ```
 
 ```json
@@ -151,15 +157,15 @@ here, its `env_schema` entry is missing or `isSecret` is false.
 Second, that a value is actually present in the secret manager:
 
 ```bash
-curl -s "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/mcp-server-instances/$INSTANCE_ID/environment" \
+curl -s "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/$INSTANCE_ID/environment" \
   -H "Authorization: Bearer $AGENTAREA_TOKEN" | jq
 ```
 
 ```json
 {
-  "instance_id": "5a91c2d0-...",
+  "connection_id": "5a91c2d0-...",
   "env_vars": ["Authorization"],
-  "message": "Instance has 1 environment variables configured"
+  "message": "Connection has 1 environment variables configured"
 }
 ```
 
@@ -183,7 +189,7 @@ from this list has no stored value.
   <Accordion title="Verification fails with 401 right after a rotation">
     The new value was supplied under a name the server does not expect, or the
     placeholder was sent instead of a real value. Confirm the name appears in
-    `GET /v1/workspaces/{workspace}/mcp-server-instances/{instance_id}/environment` , then re-verify.
+    `GET /v1/workspaces/{workspace}/connections/{connection_id}/environment` , then re-verify.
   </Accordion>
   <Accordion title="A managed container starts and immediately dies">
     A required environment variable is missing. Because secret values are
