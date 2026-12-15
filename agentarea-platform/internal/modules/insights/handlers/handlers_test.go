@@ -123,7 +123,7 @@ func TestBalanceForPayerShowsAmounts(t *testing.T) {
 	src := fakeBalance{b: money.AccountBalance{Currency: "USD", ViewerIsPayer: true, Amount: &amt, SpendPerDay: &spend, RunwayDays: &runway}}
 	srv := server(t, svc(service.Deps{Balance: src}))
 	code, body := get(t, srv, "/v1/workspaces/acme/balance")
-	want := `{"currency":"USD","exhausted":false,"viewer_is_payer":true,"amount":"42.00","spend_per_day":"2.10","runway_days":"20"}`
+	want := `{"currency":"USD","exhausted":false,"locked":false,"viewer_is_payer":true,"amount":"42.00","spend_per_day":"2.10","runway_days":"20"}`
 	if code != http.StatusOK || body != want {
 		t.Fatalf("got %d %s", code, body)
 	}

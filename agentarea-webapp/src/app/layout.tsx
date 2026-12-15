@@ -4,10 +4,12 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { Inter } from "next/font/google";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { SessionProvider } from "@ory/elements-react/client";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import ConditionalLayout from "@/components/ConditionalLayout";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import WorkspaceLockedState from "@/components/WorkspaceLockedState";
 import { BalanceProvider } from "@/hooks/useBalance";
 import { EgressExitsOfferedProvider } from "@/hooks/useEgressExitsOffered";
 import { recordPageView } from "@/lib/analytics/page-views";
@@ -144,6 +146,17 @@ export default async function RootLayout({
     active && active.access !== "selected"
       ? await Promise.all([getBalance(), getEgressExits()])
       : [{ status: "none" }, { status: "none" }];
+  // Billing refuses every run here: the payer settles it on the billing page
+  // before using the workspace, anyone else is told who can.
+  const locked = balance.status === "ready" && balance.balance.locked;
+  const viewerIsPayer =
+    balance.status === "ready" && balance.balance.viewer_is_payer;
+  if (locked && active && viewerIsPayer) {
+    const billingPage = runtimeConfig.CLIENT_BILLING_URL.replace(/\/+$/, "");
+    if (billingPage) {
+      redirect(`${billingPage}/${encodeURIComponent(active.slug)}`);
+    }
+  }
 
   return (
     <html lang={locale} suppressHydrationWarning className={inter.variable}>
@@ -169,7 +182,11 @@ export default async function RootLayout({
                       sidebarDefaultWidth={uiPrefs.sidebarWidth}
                       workspaces={workspaces}
                     >
-                      {children}
+                      {locked ? (
+                        <WorkspaceLockedState viewerIsPayer={viewerIsPayer} />
+                      ) : (
+                        children
+                      )}
                     </ConditionalLayout>
                   </EgressExitsOfferedProvider>
                 </BalanceProvider>

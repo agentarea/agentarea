@@ -287,6 +287,7 @@ export const zBalanceResponse = z.object({
   amount: z.string().nullable(),
   currency: z.string(),
   exhausted: z.boolean(),
+  locked: z.boolean(),
   runway_days: z
     .string()
     .regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)

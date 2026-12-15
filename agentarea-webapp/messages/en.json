@@ -5056,7 +5056,10 @@
     "unavailable": "Unavailable",
     "topUp": "Top up",
     "runway": "Enough for ~{days, plural, one {# day} other {# days}} at {perDay}/day",
-    "runwayUnderDay": "Enough for less than a day at {perDay}/day"
+    "runwayUnderDay": "Enough for less than a day at {perDay}/day",
+    "lockedTitle": "Payment is not set up for this workspace",
+    "lockedPayer": "Agents here do not run until payment is set up.",
+    "lockedMember": "Agents here do not run until the workspace owner sets up payment."
   },
   "ChannelsPage": {
     "title": "Channels",
