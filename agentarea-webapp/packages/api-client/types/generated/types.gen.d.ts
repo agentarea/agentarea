@@ -998,6 +998,10 @@ export type BalanceResponse = {
      */
     exhausted: boolean;
     /**
+     * Locked
+     */
+    locked: boolean;
+    /**
      * Runway Days
      */
     runway_days?: string | null;

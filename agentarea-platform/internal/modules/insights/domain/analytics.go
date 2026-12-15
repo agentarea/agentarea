@@ -21,6 +21,7 @@ type Analytics struct {
 type Balance struct {
 	Currency      string
 	Exhausted     bool
+	Locked        bool
 	ViewerIsPayer bool
 	Amount        *string
 	SpendPerDay   *string

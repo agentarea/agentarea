@@ -1895,6 +1895,10 @@
             "title": "Exhausted",
             "type": "boolean"
           },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
           "runway_days": {
             "anyOf": [
               {
@@ -1927,7 +1931,8 @@
           "currency",
           "exhausted",
           "viewer_is_payer",
-          "amount"
+          "amount",
+          "locked"
         ],
         "title": "BalanceResponse",
         "type": "object"
