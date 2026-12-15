@@ -124,6 +124,11 @@ type AssociationBody struct {
 	Id string `json:"id"`
 }
 
+// CreateProjectDirectoryRequest defines model for CreateProjectDirectoryRequest.
+type CreateProjectDirectoryRequest struct {
+	Path string `json:"path"`
+}
+
 // FolderAppResponse An MCP instance linked to a folder, as its app page renders it.
 type FolderAppResponse struct {
 	Access       FolderAppResponseAccess  `json:"access"`
@@ -204,6 +209,11 @@ type ProjectCreate struct {
 	ParentProjectId *openapi_types.UUID `json:"parent_project_id"`
 }
 
+// ProjectDirectoryResponse defines model for ProjectDirectoryResponse.
+type ProjectDirectoryResponse struct {
+	Path string `json:"path"`
+}
+
 // ProjectFileDownloadResponse defines model for ProjectFileDownloadResponse.
 type ProjectFileDownloadResponse struct {
 	Path string `json:"path"`
@@ -219,7 +229,8 @@ type ProjectFileInfo struct {
 
 // ProjectFileListResponse defines model for ProjectFileListResponse.
 type ProjectFileListResponse struct {
-	Files []ProjectFileInfo `json:"files"`
+	Directories []string          `json:"directories"`
+	Files       []ProjectFileInfo `json:"files"`
 }
 
 // ProjectMcpInstanceRef defines model for ProjectMcpInstanceRef.
@@ -334,6 +345,9 @@ type AddAgentToProjectV1ProjectsProjectIdAgentsPostJSONRequestBody = Association
 // AddConnectionToProjectV1ProjectsProjectIdConnectionsPostJSONRequestBody defines body for AddConnectionToProjectV1ProjectsProjectIdConnectionsPost for application/json ContentType.
 type AddConnectionToProjectV1ProjectsProjectIdConnectionsPostJSONRequestBody = AssociationBody
 
+// CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostJSONRequestBody defines body for CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost for application/json ContentType.
+type CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostJSONRequestBody = CreateProjectDirectoryRequest
+
 // PlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPostJSONRequestBody defines body for PlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPost for application/json ContentType.
 type PlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPostJSONRequestBody = UploadPlanRequest
 
@@ -437,6 +451,9 @@ type ServerInterface interface {
 	// ListProjectFilesV1ProjectsProjectIdFilesGet List Project Files
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/files)
 	ListProjectFilesV1ProjectsProjectIdFilesGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
+	// CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost Create Project Directory
+	// (POST /v1/workspaces/{workspace}/projects/{project_id}/files/directories)
+	CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID)
 	// StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGet Stream Project File
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/files/download/{file_path})
 	StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, filePath string)
@@ -530,6 +547,12 @@ func (_ Unimplemented) RemoveConnectionFromProjectV1ProjectsProjectIdConnections
 // ListProjectFilesV1ProjectsProjectIdFilesGet List Project Files
 // (GET /v1/workspaces/{workspace}/projects/{project_id}/files)
 func (_ Unimplemented) ListProjectFilesV1ProjectsProjectIdFilesGet(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost Create Project Directory
+// (POST /v1/workspaces/{workspace}/projects/{project_id}/files/directories)
+func (_ Unimplemented) CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1004,6 +1027,41 @@ func (siw *ServerInterfaceWrapper) ListProjectFilesV1ProjectsProjectIdFilesGet(w
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListProjectFilesV1ProjectsProjectIdFilesGet(w, r, workspace, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost operation middleware
+func (siw *ServerInterfaceWrapper) CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", chi.URLParam(r, "project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost(w, r, workspace, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1494,6 +1552,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/files", wrapper.ListProjectFilesV1ProjectsProjectIdFilesGet)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/files/directories", wrapper.CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/files/download/{file_path}", wrapper.StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -1912,6 +1973,44 @@ func (response ListProjectFilesV1ProjectsProjectIdFilesGet422JSONResponse) Visit
 	return err
 }
 
+type CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostRequestObject struct {
+	Workspace string             `json:"workspace"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+	Body      *CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostJSONRequestBody
+}
+
+type CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponseObject interface {
+	VisitCreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponse(w http.ResponseWriter) error
+}
+
+type CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost201JSONResponse ProjectDirectoryResponse
+
+func (response CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost201JSONResponse) VisitCreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost422JSONResponse HTTPValidationError
+
+func (response CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost422JSONResponse) VisitCreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGetRequestObject struct {
 	Workspace string             `json:"workspace"`
 	ProjectId openapi_types.UUID `json:"project_id"`
@@ -2261,6 +2360,9 @@ type StrictServerInterface interface {
 	// ListProjectFilesV1ProjectsProjectIdFilesGet List Project Files
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/files)
 	ListProjectFilesV1ProjectsProjectIdFilesGet(ctx context.Context, request ListProjectFilesV1ProjectsProjectIdFilesGetRequestObject) (ListProjectFilesV1ProjectsProjectIdFilesGetResponseObject, error)
+	// CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost Create Project Directory
+	// (POST /v1/workspaces/{workspace}/projects/{project_id}/files/directories)
+	CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost(ctx context.Context, request CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostRequestObject) (CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponseObject, error)
 	// StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGet Stream Project File
 	// (GET /v1/workspaces/{workspace}/projects/{project_id}/files/download/{file_path})
 	StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGet(ctx context.Context, request StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGetRequestObject) (StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGetResponseObject, error)
@@ -2646,6 +2748,40 @@ func (sh *strictHandler) ListProjectFilesV1ProjectsProjectIdFilesGet(w http.Resp
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListProjectFilesV1ProjectsProjectIdFilesGetResponseObject); ok {
 		if err := validResponse.VisitListProjectFilesV1ProjectsProjectIdFilesGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost operation middleware
+func (sh *strictHandler) CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID) {
+	var request CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostRequestObject
+
+	request.Workspace = workspace
+	request.ProjectId = projectId
+
+	var body CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost(ctx, request.(CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponseObject); ok {
+		if err := validResponse.VisitCreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

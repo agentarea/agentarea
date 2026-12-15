@@ -2,16 +2,11 @@
 
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Loader2, Trash2, type LucideIcon } from "lucide-react";
-import AccordionControl from "@/components/AccordionControl";
-import { CardAccordionItem } from "@/components/CardAccordionItem/CardAccordionItem";
+import type { LucideIcon } from "lucide-react";
 import ConfigSheet from "@/components/ConfigSheet";
 import FormError from "@/components/FormError";
-import FormLabel from "@/components/FormLabel/FormLabel";
-import { SelectableList } from "@/components/SelectableList";
-import { Accordion } from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
-import Note from "@/components/ui/note";
+import { PickerPanel } from "@/components/ResourcePicker/PickerPanel";
+import { ResourcePickerList } from "@/components/ResourcePicker/ResourcePicker";
 import {
   apiErrorMessage,
   formatApiError,
@@ -89,63 +84,8 @@ export function useAttachmentWrites<T extends AttachmentItem>(
   return { run, pendingId, error, setError };
 }
 
-/** The small mark in front of an item name: its own mark, or the section's icon. */
-function ItemMark<T extends AttachmentItem>({
-  item,
-  icon: Icon,
-  renderMark,
-}: {
-  item: T;
-  icon: LucideIcon;
-  renderMark?: (item: T) => ReactNode;
-}) {
-  return (
-    <span className="relative grid h-4 w-4 shrink-0 place-items-center overflow-hidden">
-      {renderMark ? (
-        renderMark(item)
-      ) : (
-        <Icon className="h-4 w-4 text-muted-foreground" />
-      )}
-    </span>
-  );
-}
-
-function ItemTitle<T extends AttachmentItem>({
-  item,
-  icon,
-  renderMark,
-}: {
-  item: T;
-  icon: LucideIcon;
-  renderMark?: (item: T) => ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 flex-row items-center gap-1 px-[7px] py-[7px]">
-      <ItemMark item={item} icon={icon} renderMark={renderMark} />
-      <h3 className="truncate text-sm font-medium transition-colors duration-300 group-hover:text-accent group-data-[state=open]:text-accent dark:group-hover:text-accent dark:group-data-[state=open]:text-accent">
-        {item.name}
-      </h3>
-    </div>
-  );
-}
-
-function ItemDetails<T extends AttachmentItem>({
-  item,
-  renderDetails,
-}: {
-  item: T;
-  renderDetails?: (item: T) => ReactNode;
-}) {
-  return renderDetails ? (
-    <>{renderDetails(item)}</>
-  ) : (
-    <p className="text-xs text-muted-foreground">{item.description || "—"}</p>
-  );
-}
-
 type AttachmentPickerSheetProps<T extends AttachmentItem> = {
-  /** Prefix for the picker's list ids, unique on the page. */
-  id: string;
+  /** The glyph on a row's tile when the item has no avatar of its own. */
   icon: LucideIcon;
   sheetTitle: string;
   sheetDescription: string;
@@ -155,27 +95,28 @@ type AttachmentPickerSheetProps<T extends AttachmentItem> = {
   attachedIds: string[];
   loading?: boolean;
   /** Shown inside the sheet when nothing can be picked. */
-  emptyAvailable: ReactNode;
+  emptyTitle: string;
+  emptyHint?: string;
+  /** The footer link to where these are managed. */
+  manageText?: string;
+  manageHref?: string;
   onAdd: (item: T) => void;
   onRemove: (item: T) => void;
   error?: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Noun on the default sheet trigger, e.g. "Skill". */
-  triggerText?: string;
-  /** Replaces the default trigger button. */
-  triggerComponent?: ReactNode;
-  className?: string;
-  renderMark?: (item: T) => ReactNode;
-  renderDetails?: (item: T) => ReactNode;
+  triggerComponent: ReactNode;
+  /** A logo for the row's tile, in place of the section glyph. */
+  extractIconSrc?: (item: T) => string | null | undefined;
+  /** The item's own avatar on its row, 32px, in place of the tile. */
+  renderAvatar?: (item: T) => ReactNode;
 };
 
 /**
  * The picker the agent form uses, in a side sheet: every available item, with
- * the attached ones selected; picking writes through `onAdd` / `onRemove`.
+ * the attached ones ticked; ticking writes through `onAdd` / `onRemove`.
  */
 export function AttachmentPickerSheet<T extends AttachmentItem>({
-  id,
   icon: Icon,
   sheetTitle,
   sheetDescription,
@@ -183,204 +124,64 @@ export function AttachmentPickerSheet<T extends AttachmentItem>({
   available,
   attachedIds,
   loading = false,
-  emptyAvailable,
+  emptyTitle,
+  emptyHint,
+  manageText,
+  manageHref,
   onAdd,
   onRemove,
   error,
   open,
   onOpenChange,
-  triggerText,
   triggerComponent,
-  className,
-  renderMark,
-  renderDetails,
+  extractIconSrc,
+  renderAvatar,
 }: AttachmentPickerSheetProps<T>) {
-  const t = useTranslations("AttachmentSection");
+  const [query, setQuery] = useState("");
 
   return (
     <ConfigSheet
       title={sheetTitle}
       description={sheetDescription}
-      triggerText={triggerText}
       triggerComponent={triggerComponent}
-      className={className}
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next) setQuery("");
+        onOpenChange(next);
+      }}
+      panel
     >
-      <div className="flex flex-col space-y-4 overflow-y-auto">
-        {error && open && <FormError>{error}</FormError>}
-        <div className="flex items-center gap-2 text-sm font-semibold">
-          <Icon className="h-4 w-4 text-muted-foreground" />
-          {availableTitle}
-        </div>
-        {loading ? (
-          <Note>
-            <p>{t("loading")}</p>
-          </Note>
-        ) : available.length > 0 ? (
-          <SelectableList
-            items={available}
-            prefix={id}
-            extractTitle={(item) => (
-              <ItemTitle item={item} icon={Icon} renderMark={renderMark} />
-            )}
-            onAdd={onAdd}
-            onRemove={onRemove}
-            selectedIds={attachedIds}
-            renderContent={(item) => (
-              <div className="space-y-2 p-2">
-                <ItemDetails item={item} renderDetails={renderDetails} />
-              </div>
-            )}
-          />
-        ) : (
-          <Note>{emptyAvailable}</Note>
+      <PickerPanel
+        title={sheetTitle}
+        description={sheetDescription}
+        onSearch={setQuery}
+        manageText={manageText}
+        manageHref={manageHref}
+      >
+        {error && (
+          <div className="px-5 pb-2">
+            <FormError>{error}</FormError>
+          </div>
         )}
-      </div>
-    </ConfigSheet>
-  );
-}
-
-type AttachmentSectionProps<T extends AttachmentItem> = {
-  /** Accordion id, unique on the page. */
-  id: string;
-  title: string;
-  icon: LucideIcon;
-  /** Tooltip text on the section header. */
-  note?: ReactNode;
-  /** Noun on the sheet trigger, e.g. "Skill". */
-  triggerText: string;
-  sheetTitle: string;
-  sheetDescription: string;
-  /** Heading above the pickable list inside the sheet. */
-  availableTitle: string;
-  attached: T[];
-  available: T[];
-  loading?: boolean;
-  /** Shown in place of the attached list while it is empty. */
-  emptyLabel: ReactNode;
-  /** Shown inside the sheet when nothing can be picked. */
-  emptyAvailable: ReactNode;
-  onAdd: (item: T) => Promise<MutationResult>;
-  onRemove: (item: T) => Promise<MutationResult>;
-  /** Called after a write succeeds — refetch the owning resource here. */
-  onChanged?: () => Promise<void> | void;
-  /** The item's own mark (`AgentAvatar`, `SkillTile`, `EntityMark`); the section glyph otherwise. */
-  renderMark?: (item: T) => ReactNode;
-  renderDetails?: (item: T) => ReactNode;
-};
-
-/**
- * A titled section that attaches entities to a resource through the same picker
- * the agent form uses: header with a sheet trigger, picker list inside the
- * sheet, attached items as cards below. Writes go straight through `onAdd` /
- * `onRemove`, so it fits resources whose associations are their own endpoints.
- */
-export function AttachmentSection<T extends AttachmentItem>({
-  id,
-  title,
-  icon,
-  note,
-  triggerText,
-  sheetTitle,
-  sheetDescription,
-  availableTitle,
-  attached,
-  available,
-  loading = false,
-  emptyLabel,
-  emptyAvailable,
-  onAdd,
-  onRemove,
-  onChanged,
-  renderMark,
-  renderDetails,
-}: AttachmentSectionProps<T>) {
-  const [accordionValue, setAccordionValue] = useState<string>(id);
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const { run, pendingId, error, setError } = useAttachmentWrites<T>(onChanged);
-  const t = useTranslations("AttachmentSection");
-
-  return (
-    <AccordionControl
-      id={id}
-      accordionValue={accordionValue}
-      setAccordionValue={setAccordionValue}
-      title={
-        <FormLabel icon={icon} className="cursor-pointer">
-          {title}
-        </FormLabel>
-      }
-      note={note}
-      mainControl={
-        <AttachmentPickerSheet
-          id={id}
-          icon={icon}
-          sheetTitle={sheetTitle}
-          sheetDescription={sheetDescription}
-          availableTitle={availableTitle}
-          available={available}
-          attachedIds={attached.map((item) => item.id)}
+        <ResourcePickerList
+          query={query}
+          heading={availableTitle}
+          items={available}
+          selectedIds={attachedIds}
+          onAdd={onAdd}
+          onRemove={onRemove}
+          extractTitle={(item) => item.name}
+          extractSubtitle={(item) => item.description}
+          extractIcon={() => <Icon strokeWidth={1.85} />}
+          extractIconSrc={extractIconSrc}
+          renderAvatar={renderAvatar}
           loading={loading}
-          emptyAvailable={emptyAvailable}
-          onAdd={(item) => run(item, onAdd, "add")}
-          onRemove={(item) => run(item, onRemove, "remove")}
-          error={error}
-          open={isSheetOpen}
-          onOpenChange={(open) => {
-            setIsSheetOpen(open);
-            if (!open) setError(null);
-          }}
-          triggerText={triggerText}
-          className="ml-auto"
-          renderMark={renderMark}
-          renderDetails={renderDetails}
+          failed={false}
+          onRefresh={() => undefined}
+          emptyTitle={emptyTitle}
+          emptyHint={emptyHint}
         />
-      }
-    >
-      <div className="space-y-4">
-        {error && !isSheetOpen && (
-          <FormError className="mt-2">{error}</FormError>
-        )}
-        {attached.length > 0 ? (
-          <Accordion type="multiple" id={`${id}-items`} className="space-y-2">
-            {attached.map((item) => (
-              <CardAccordionItem
-                key={`${id}-${item.id}`}
-                value={`${id}-${item.id}`}
-                title={
-                  <ItemTitle item={item} icon={icon} renderMark={renderMark} />
-                }
-                controls={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => run(item, onRemove, "remove")}
-                    disabled={pendingId === item.id}
-                    className="h-4 w-4 flex-shrink-0 text-muted-foreground/60 hover:bg-transparent hover:text-red-500"
-                    aria-label={t("remove", { item: item.name })}
-                  >
-                    {pendingId === item.id ? (
-                      <Loader2 className="animate-spin" />
-                    ) : (
-                      <Trash2 />
-                    )}
-                  </Button>
-                }
-              >
-                <div className="space-y-2">
-                  <ItemDetails item={item} renderDetails={renderDetails} />
-                </div>
-              </CardAccordionItem>
-            ))}
-          </Accordion>
-        ) : (
-          <Note className="mt-2">
-            <p>{emptyLabel}</p>
-          </Note>
-        )}
-      </div>
-    </AccordionControl>
+      </PickerPanel>
+    </ConfigSheet>
   );
 }

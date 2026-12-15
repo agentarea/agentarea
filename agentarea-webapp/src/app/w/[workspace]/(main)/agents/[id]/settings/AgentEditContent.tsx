@@ -4,6 +4,7 @@ import {
   loadDelegationData,
 } from "../../shared/useAgentData";
 import AgentEditClient from "./AgentEditClient";
+import AgentTriggers from "./AgentTriggers";
 
 interface AgentEditContentProps {
   agentId: string;
@@ -35,6 +36,7 @@ export default async function AgentEditContent({
       initialData={agentData.initialData}
       delegation={delegation}
       a2aAccess={a2aAddress ? { address: a2aAddress, keys: agentKeys } : null}
+      triggers={<AgentTriggers agentId={id} />}
     />
   );
 }

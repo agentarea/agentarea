@@ -337,6 +337,7 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request) error {
 			{Key: "user_id", Value: m.UserID},
 			{Key: "email", Value: strOrNil(m.Email)},
 			{Key: "display_name", Value: strOrNil(m.DisplayName)},
+			{Key: "picture", Value: strOrNil(m.Picture)},
 			{Key: "joined_at", Value: utcISOPtr(m.JoinedAt)},
 			{Key: "invitation_id", Value: strOrNil(m.InvitationID)},
 			{Key: "is_owner", Value: m.IsOwner},
@@ -498,6 +499,7 @@ func (s *Server) resolvePrincipals(w http.ResponseWriter, r *http.Request) error
 		out = append(out, wirejson.Object{
 			{Key: "id", Value: v.ID}, {Key: "type", Value: v.Type},
 			{Key: "display_name", Value: strOrNil(v.DisplayName)}, {Key: "email", Value: strOrNil(v.Email)},
+			{Key: "picture", Value: strOrNil(v.Picture)},
 		})
 	}
 	return writeList(w, out)

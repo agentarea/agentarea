@@ -176,12 +176,16 @@ export function buildActivitySegments(
     let apps: Part[] = [];
     const flush = () => {
       const tools = work.filter((part) => part.kind === "tool");
-      if (tools.length > 0) {
+      // What the model wrote on the way to an answer is its thinking even
+      // without a tool call: it folds with the work instead of reading as a reply.
+      const folds = tools.length > 0 || (run.completed && Boolean(answerPart));
+      if (work.length > 0 && folds) {
+        const first = tools[0] ?? work[0];
         segments.push({
           kind: "work",
           run: {
             // The first tool is stable when the final answer leaves the trace.
-            id: `${run.id}-work-${tools[0].partId}`,
+            id: `${run.id}-work-${first.partId}`,
             parts: work,
             completed: run.completed,
             terminalType: run.terminalType,

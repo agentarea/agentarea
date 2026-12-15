@@ -1,9 +1,5 @@
 import { client as serverClient } from "@/api/client/client.gen";
 import * as sdk from "@/api/client/sdk.gen";
-import {
-  readMcpInstance,
-  readOpenApiConnection,
-} from "@/app/w/[workspace]/(main)/connections/connection-item";
 import type {
   A2UiActionPayload,
   AgentareaApiApiV1ModelSpecsModelSpecResponse,
@@ -20,6 +16,7 @@ import type {
   ConnectionUpdate,
   ContinueTaskPayload,
   CreateInvitationBody,
+  CreateProjectDirectoryRequest,
   CreateWalletRequest,
   CreateWorkspaceDirectoryRequest,
   EgressExitCreate,
@@ -90,6 +87,10 @@ import type {
   WorkspaceRegistryCreate,
   WorkspaceRegistryUpdate,
 } from "@/api/client/types.gen";
+import {
+  readMcpInstance,
+  readOpenApiConnection,
+} from "@/app/w/[workspace]/(main)/connections/connection-item";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { SPEC_IDS_PER_REQUEST, specIdBatches } from "@/lib/mcp/specIds";
 
@@ -314,10 +315,14 @@ export const installBundle = async (body: InstallRequest) => {
   return withStatus(result);
 };
 
-export const listAgentTasks = async (agentId: string) => {
+export const listAgentTasks = async (
+  agentId: string,
+  query?: { limit?: number }
+) => {
   const { data, error } = await sdk.listAgentTasksV1AgentsAgentIdTasksGet({
     client: serverClient,
     path: { agent_id: agentId },
+    query,
   });
   return { data, error };
 };
@@ -716,9 +721,11 @@ export const listMCPServerInstances = async () => {
 export const checkMCPServerInstanceConfiguration = async (checkRequest: {
   json_spec: Record<string, unknown>;
 }) => {
-  const { data, error } = await sdk.checkMcpConfigurationV1ConnectionsMcpCheckPost(
-    { client: serverClient, body: checkRequest }
-  );
+  const { data, error } =
+    await sdk.checkMcpConfigurationV1ConnectionsMcpCheckPost({
+      client: serverClient,
+      body: checkRequest,
+    });
   return { data, error };
 };
 
@@ -727,9 +734,14 @@ export const createMCPServerInstance = async ({
   description,
   ...mcp
 }: McpServerInstanceCreate) => {
-  const result = await createConnection({ kind: "mcp", name, description, mcp });
+  const result = await createConnection({
+    kind: "mcp",
+    name,
+    description,
+    mcp,
+  });
   return {
-    data: result.data ? readMcpInstance(result.data) ?? undefined : undefined,
+    data: result.data ? (readMcpInstance(result.data) ?? undefined) : undefined,
     error: result.error,
   };
 };
@@ -765,7 +777,7 @@ export const updateMCPServerInstance = async (
   });
   return {
     ...result,
-    data: result.data ? readMcpInstance(result.data) ?? undefined : undefined,
+    data: result.data ? (readMcpInstance(result.data) ?? undefined) : undefined,
   };
 };
 
@@ -774,13 +786,12 @@ export const setConnectionSharing = async (
   connectionId: string,
   shared: boolean
 ) => {
-  const result = await sdk.setConnectionSharingV1ConnectionsConnectionIdSharingPut(
-    {
+  const result =
+    await sdk.setConnectionSharingV1ConnectionsConnectionIdSharingPut({
       client: serverClient,
       path: { connection_id: connectionId },
       body: { shared },
-    }
-  );
+    });
   return withStatus(result);
 };
 
@@ -2353,6 +2364,19 @@ export const listProjectFiles = async (projectId: string) => {
   return { data, error };
 };
 
+export const createProjectDirectory = async (
+  projectId: string,
+  body: CreateProjectDirectoryRequest
+) => {
+  const { data, error } =
+    await sdk.createProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost({
+      client: serverClient,
+      path: { project_id: projectId },
+      body,
+    });
+  return { data, error };
+};
+
 export const downloadProjectFile = async (
   projectId: string,
   filePath: string
@@ -2580,19 +2604,22 @@ export const listPolicies = async (
 
 /** Every readable connection's tools, each with its effective policy. */
 export const listConnectionsToolPolicies = async () => {
-  const result = await sdk.listConnectionsToolPoliciesV1ConnectionsToolPoliciesGet(
-    { client: serverClient }
-  );
+  const result =
+    await sdk.listConnectionsToolPoliciesV1ConnectionsToolPoliciesGet({
+      client: serverClient,
+    });
   return withStatus(result);
 };
 
 /** One connection's tools, either kind, each with its effective policy. */
 export const getConnectionToolPolicies = async (connectionId: string) => {
   const result =
-    await sdk.getConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGet({
-      client: serverClient,
-      path: { connection_id: connectionId },
-    });
+    await sdk.getConnectionToolPoliciesV1ConnectionsConnectionIdToolPoliciesGet(
+      {
+        client: serverClient,
+        path: { connection_id: connectionId },
+      }
+    );
   return withStatus(result);
 };
 

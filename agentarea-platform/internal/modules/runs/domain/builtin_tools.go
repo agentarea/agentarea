@@ -11,10 +11,12 @@ type obj = map[string]any
 func CompletionTool() api.ToolDefinition {
 	return api.ToolDefinition{
 		Name: ToolCompletion,
-		Description: "Finish the task and send your response to the user. " +
-			"The 'result' parameter is the message the user will see — " +
-			"write it as a complete, helpful answer (not a summary or status). " +
-			"You MUST call this tool when you are done.",
+		Description: "Send your reply to the user and end this turn. Use it for every " +
+			"reply: a finished result, an answer, a greeting, or a short clarifying " +
+			"question asked in prose. The user's next message continues the same " +
+			"conversation, so ending a turn does not close it. The 'result' parameter " +
+			"is the message the user will see: write it as a complete, helpful reply " +
+			"(not a summary or status). You MUST call this tool when you are done.",
 		Parameters: obj{
 			"type": "object",
 			"properties": obj{
@@ -57,16 +59,20 @@ func CompletionTool() api.ToolDefinition {
 func RequestUserInputTool() api.ToolDefinition {
 	return api.ToolDefinition{
 		Name: ToolRequestUserInput,
-		Description: "Ask the user for missing information and pause this task until " +
-			"they reply. Use this instead of completion when the task cannot " +
-			"continue without user input. Optional choices may be supplied for " +
-			"single-select questions; free-text replies are allowed by default.",
+		Description: "Pause the task on a decision or input that only the user can give. " +
+			"Use it only when you are blocked: you tried the available context and " +
+			"tools, and going on would mean guessing something the user must decide, " +
+			"such as which of several approaches to take, or a value only they have, " +
+			"such as a secret. Do not use it to greet, to ask what the user wants, or " +
+			"for a question a plain reply can carry; ask those in completion's result. " +
+			"Offer 2-4 concrete options whenever the answer is a choice, the one you " +
+			"recommend first; the user can still answer in their own words.",
 		Parameters: obj{
 			"type": "object",
 			"properties": obj{
 				"question": obj{"type": "string", "description": "The exact question to show to the user for a simple " +
 					"single-question prompt. For rich forms, use questions."},
-				"options": obj{"type": "array", "items": obj{"type": "string"}, "description": "Optional answer choices. Omit for a free-text question."},
+				"options": obj{"type": "array", "items": obj{"type": "string"}, "description": "2-4 answer choices, the recommended one first. Omit only when the answer cannot be a choice, such as a name or a number."},
 				"questions": obj{
 					"type": "array",
 					"description": "Optional structured form fields. Use this when you need " +

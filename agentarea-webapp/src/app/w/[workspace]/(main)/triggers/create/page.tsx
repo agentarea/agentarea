@@ -23,6 +23,7 @@ export default async function CreateTriggerPage({
     searchParams,
   ]);
   const presetStream = streams.items.find((s) => s.id === query.stream);
+  const presetAgent = (agents ?? []).find((a) => a.id === query.agent);
 
   return (
     <ContentBlock
@@ -40,7 +41,7 @@ export default async function CreateTriggerPage({
       <CreateTriggerForm
         agents={agents ?? []}
         streams={streams}
-        preset={presetStream && { streamId: presetStream.id }}
+        preset={{ streamId: presetStream?.id, agentId: presetAgent?.id }}
       />
     </ContentBlock>
   );

@@ -31,6 +31,8 @@
     "@dagrejs/dagre": "^2.0.4",
     "@hey-api/client-next": "^0.5.1",
     "@hookform/resolvers": "^5.0.1",
+    "@milkdown/crepe": "7.25.0",
+    "@milkdown/kit": "7.25.0",
     "@modelcontextprotocol/client": "2.3.0",
     "@modelcontextprotocol/core": "2.3.0",
     "@modelcontextprotocol/ext-apps": "2.0.0",

@@ -1,13 +1,11 @@
 "use client";
 
-import { Alert } from "@/components/ui/alert";
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
   type ChangeEvent,
-  type FormEvent,
 } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -18,37 +16,29 @@ import ContentBlock from "@/components/ContentBlock";
 import {
   FileBrowser,
   type FileBrowserState,
+  type SaveFileFn,
 } from "@/components/files/file-browser";
-import type { FolderLabels } from "@/components/files/file-tree";
-import type { BrowsedFile } from "@/components/files/file-tree";
+import type { BrowsedFile, FolderLabels } from "@/components/files/file-tree";
+import {
+  NewFolderDialog,
+  pathTaken,
+} from "@/components/files/new-folder-dialog";
+import { openTab } from "@/components/files/tab-state";
 import { useFileTabs } from "@/components/files/use-file-tabs";
 import FormError from "@/components/FormError";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { apiProxyUrl } from "@/lib/api-proxy-url";
 import type { DroppedFile } from "@/lib/file-drop";
-import {
-  digestFile,
-  MAX_UPLOADS_PER_PLAN,
-  putPlanned,
-} from "@/lib/presigned-upload";
+import { uploadAll } from "@/lib/presigned-upload";
 import {
   createWorkspaceDirectoryAction,
   deleteWorkspaceFileAction,
@@ -85,9 +75,7 @@ export default function WorkspaceFilesClient({
   const [uploading, setUploading] = useState(false);
   const [moving, setMoving] = useState(false);
   const [folderDialog, setFolderDialog] = useState(false);
-  const [folderName, setFolderName] = useState("");
-  const [folderError, setFolderError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [fileDialog, setFileDialog] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BrowsedFile | null>(null);
 
@@ -143,73 +131,22 @@ export default function WorkspaceFilesClient({
     uploadFolderRef.current = currentFolder;
     (folder ? folderInputRef : fileInputRef).current?.click();
   };
-  const openNewFolder = () => {
-    setFolderName("");
-    setFolderError(null);
-    setFolderDialog(true);
-  };
+  const openNewFolder = () => setFolderDialog(true);
   const uploadFiles = useCallback(
     async (selected: DroppedFile[], destination: string) => {
       if (!selected.length) return;
       setUploading(true);
       setActionError(null);
-      const failed: string[] = [];
       try {
-        const digested: (DroppedFile & { path: string; sha256: string })[] = [];
-        for (const { file, relativePath } of selected) {
-          try {
-            digested.push({
-              file,
-              relativePath,
-              path: [destination, relativePath].filter(Boolean).join("/"),
-              sha256: (await digestFile(file)).hex,
-            });
-          } catch (err) {
-            console.error("Failed to read workspace file", err);
-            failed.push(`${relativePath} (${formatApiError(err)})`);
-          }
-        }
-        for (
-          let start = 0;
-          start < digested.length;
-          start += MAX_UPLOADS_PER_PLAN
-        ) {
-          const batch = digested.slice(start, start + MAX_UPLOADS_PER_PLAN);
-          try {
-            const { data, error } = await planWorkspaceUploadsAction(
-              batch.map(({ file, path, sha256 }) => ({
-                path,
-                sha256,
-                content_type: file.type || null,
-              }))
-            );
-            if (error || !data) {
-              for (const { relativePath } of batch)
-                failed.push(`${relativePath} (${formatApiError(error)})`);
-              continue;
-            }
-            for (const [index, planned] of data.uploads.entries()) {
-              const { file, relativePath } = batch[index];
-              if (planned.status === "unchanged") continue;
-              if (planned.status === "error") {
-                failed.push(
-                  `${relativePath} (${formatApiError(planned.error)})`
-                );
-                continue;
-              }
-              try {
-                await putPlanned(planned, file);
-              } catch (err) {
-                console.error("Failed to upload workspace file", err);
-                failed.push(`${relativePath} (${formatApiError(err)})`);
-              }
-            }
-          } catch (err) {
-            console.error("Failed to plan workspace uploads", err);
-            for (const { relativePath } of batch)
-              failed.push(`${relativePath} (${formatApiError(err)})`);
-          }
-        }
+        const failed = await uploadAll(
+          selected.map(({ file, relativePath }) => ({
+            file,
+            label: relativePath,
+            path: [destination, relativePath].filter(Boolean).join("/"),
+          })),
+          planWorkspaceUploadsAction,
+          formatApiError
+        );
         if (failed.length)
           setActionError(
             `${t("uploadFailed")}: ${t("uploadFailedDescription", {
@@ -263,51 +200,47 @@ export default function WorkspaceFilesClient({
     [fetchFiles, t]
   );
 
-  const handleCreateFolder = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const name = folderName.trim();
-    if (
-      !name ||
-      name === "." ||
-      name === ".." ||
-      /[/\\\x00-\x1f\x7f]/.test(name)
-    ) {
-      setFolderError(t("invalidFolderName"));
-      return;
-    }
-    const path = [currentFolder, name].filter(Boolean).join("/");
-    if (
-      files.some(
-        (file) => file.path === path || file.path.startsWith(`${path}/`)
-      ) ||
-      directories.some(
-        (directory) =>
-          directory.replace(/\/$/, "") === path ||
-          directory.startsWith(`${path}/`)
-      )
-    ) {
-      setFolderError(t("folderExists"));
-      return;
-    }
-    setCreating(true);
-    setFolderError(null);
+  // A text file's new contents go up like any upload, over the old version.
+  const saveText = async (path: string, text: string) => {
+    const name = path.split("/").pop() || path;
+    const failed = await uploadAll(
+      [
+        {
+          file: new File([text], name, { type: "text/plain" }),
+          path,
+          label: name,
+        },
+      ],
+      planWorkspaceUploadsAction,
+      formatApiError
+    );
+    if (failed.length) return t("saveFailed", { name: failed.join(", ") });
+    await fetchFiles();
+    return null;
+  };
+  const saveFile: SaveFileFn = async (file, text) => {
+    const failed = await saveText(file.path, text);
+    if (failed) throw new Error(failed);
+  };
+  const createFile = async (path: string) => {
+    const failed = await saveText(path, "");
+    if (!failed) setTabs(openTab(tabs, path));
+    return failed;
+  };
+  const createFolder = async (path: string): Promise<string | null> => {
     setActionError(null);
     try {
       const result = await createWorkspaceDirectoryAction({ path });
       if (result.error || !result.data) {
-        setFolderError(apiErrorMessage(result, t("createFailed")));
-        return;
+        return apiErrorMessage(result, t("createFailed"));
       }
       const created = result.data.path;
       setDirectories((previous) => [...new Set([...previous, created])]);
-      setFolderDialog(false);
-      setFolderName("");
       await fetchFiles();
+      return null;
     } catch (err) {
       console.error("Failed to create workspace folder", err);
-      setFolderError(`${t("createFailed")}: ${formatApiError(err)}`);
-    } finally {
-      setCreating(false);
+      return `${t("createFailed")}: ${formatApiError(err)}`;
     }
   };
 
@@ -350,7 +283,7 @@ export default function WorkspaceFilesClient({
             <Button
               size="xs"
               className="rounded-r-none"
-              disabled={loading || creating || Boolean(loadError)}
+              disabled={loading || Boolean(loadError)}
               isLoading={uploading}
               onClick={() => chooseUpload(false)}
             >
@@ -362,9 +295,7 @@ export default function WorkspaceFilesClient({
                 <Button
                   size="xs"
                   className="rounded-l-none border-l border-primary-foreground/25"
-                  disabled={
-                    loading || uploading || creating || Boolean(loadError)
-                  }
+                  disabled={loading || uploading || Boolean(loadError)}
                   aria-label={t("uploadOptions")}
                 >
                   <ChevronDown />
@@ -410,6 +341,8 @@ export default function WorkspaceFilesClient({
         onBrowseFiles={() => chooseUpload(false)}
         onBrowseFolder={() => chooseUpload(true)}
         onNewFolder={openNewFolder}
+        onNewFile={() => setFileDialog(true)}
+        onSave={saveFile}
         busy={uploading || moving}
         folderLabels={folderLabels}
       />
@@ -440,65 +373,23 @@ export default function WorkspaceFilesClient({
           if (!open) setPendingDelete(null);
         }}
       />
-      <Dialog
+      <NewFolderDialog
+        kind="file"
+        open={fileDialog}
+        onOpenChange={setFileDialog}
+        parent={currentFolder}
+        parentLabel={currentFolder || t("allFiles")}
+        exists={(path) => pathTaken(files, directories, path)}
+        onCreate={createFile}
+      />
+      <NewFolderDialog
         open={folderDialog}
-        onOpenChange={(open) => {
-          if (!creating) setFolderDialog(open);
-        }}
-      >
-        <DialogContent>
-          <form onSubmit={handleCreateFolder} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>{t("newFolder")}</DialogTitle>
-              <DialogDescription className="break-all">
-                {t("createIn", { path: currentFolder || t("allFiles") })}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-2">
-              <Label htmlFor="folder-name">{t("folderName")}</Label>
-              <Input
-                id="folder-name"
-                autoFocus
-                autoComplete="off"
-                value={folderName}
-                disabled={creating}
-                onChange={(event) => {
-                  setFolderName(event.target.value);
-                  setFolderError(null);
-                }}
-                aria-invalid={Boolean(folderError)}
-                aria-describedby={folderError ? "folder-error" : undefined}
-              />
-              {folderError && (
-                <p
-                  id="folder-error"
-                  role="alert"
-                  className="text-sm text-destructive"
-                >
-                  {folderError}
-                </p>
-              )}
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={creating}
-                onClick={() => setFolderDialog(false)}
-              >
-                {t("cancel")}
-              </Button>
-              <Button
-                type="submit"
-                isLoading={creating}
-                disabled={!folderName.trim()}
-              >
-                {t("createFolder")}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        onOpenChange={setFolderDialog}
+        parent={currentFolder}
+        parentLabel={currentFolder || t("allFiles")}
+        exists={(path) => pathTaken(files, directories, path)}
+        onCreate={createFolder}
+      />
     </ContentBlock>
   );
 }

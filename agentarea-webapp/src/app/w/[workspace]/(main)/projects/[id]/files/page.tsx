@@ -3,28 +3,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useParams, useSearchParams } from "next/navigation";
-import { Loader2, Upload } from "lucide-react";
 import {
   FileBrowser,
   useFileBrowserState,
   type BrowsedFile,
+  type SaveFileFn,
 } from "@/components/files/file-browser";
-import FormError from "@/components/FormError";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+  NewFolderDialog,
+  pathTaken,
+} from "@/components/files/new-folder-dialog";
+import { openTab } from "@/components/files/tab-state";
+import FormError from "@/components/FormError";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useViewerCapabilities } from "@/components/ViewerCapabilities";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { apiProxyUrl } from "@/lib/api-proxy-url";
-import { digestFile, putPlanned } from "@/lib/presigned-upload";
+import type { DroppedFile } from "@/lib/file-drop";
+import { uploadAll } from "@/lib/presigned-upload";
 import {
+  createProjectDirectoryAction,
   downloadProjectFileAction,
   listProjectFilesAction,
+  moveWorkspaceFileAction,
   planProjectUploadsAction,
   workspaceFileHistoryAction,
 } from "@/lib/server-actions";
@@ -34,6 +35,7 @@ export default function ProjectFilesPage() {
   const params = useParams();
   const projectId = params.id as string;
   const t = useTranslations("ProjectFilesPage");
+  const tFiles = useTranslations("FilesPage");
   const { canWrite } = useProjectAccess();
   // File history is a workspace route a folder guest cannot read yet.
   const historyReadable = useViewerCapabilities().access !== "selected";
@@ -44,6 +46,10 @@ export default function ProjectFilesPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // Folders the project lists by themselves, empty ones included.
+  const [directories, setDirectories] = useState<string[]>([]);
+  const [folderDialog, setFolderDialog] = useState(false);
+  const [fileDialog, setFileDialog] = useState(false);
   // `?file=` is a link to one file, e.g. from the overview or an app.
   const linkedFile = useSearchParams().get("file");
   const [browserState, setBrowserState] = useFileBrowserState(
@@ -59,9 +65,8 @@ export default function ProjectFilesPage() {
         setLoadError(apiErrorMessage(result, t("loadFailed")));
         return;
       }
-      setFiles(
-        (result.data as { files?: BrowsedFile[] } | undefined)?.files || []
-      );
+      setFiles(result.data?.files ?? []);
+      setDirectories(result.data?.directories ?? []);
     } catch (err) {
       console.error("Failed to load project files", err);
       setLoadError(`${t("loadFailed")}: ${formatApiError(err)}`);
@@ -81,45 +86,108 @@ export default function ProjectFilesPage() {
     void load();
   }, [load]);
 
+  // Every way a file arrives: the upload button, a drop from the desktop, a
+  // new file, a save. Each goes up through the project's own upload plan.
+  const uploadFiles = useCallback(
+    async (items: { file: Blob; path: string; label: string }[]) => {
+      if (!items.length) return [];
+      setUploading(true);
+      setUploadError(null);
+      try {
+        const failed = await uploadAll(
+          items,
+          (entries) => planProjectUploadsAction(projectId, entries),
+          formatApiError
+        );
+        await fetchFiles();
+        return failed;
+      } finally {
+        setUploading(false);
+      }
+    },
+    [projectId, fetchFiles]
+  );
+  const uploadDropped = async (dropped: DroppedFile[], destination: string) => {
+    const failed = await uploadFiles(
+      dropped.map(({ file, relativePath }) => ({
+        file,
+        label: relativePath,
+        path: [destination, relativePath].filter(Boolean).join("/"),
+      }))
+    );
+    if (failed.length)
+      setUploadError(t("uploadFailed", { name: failed.join(", ") }));
+  };
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setUploadError(null);
+    const input = e.target;
     try {
-      const { hex } = await digestFile(file);
-      const result = await planProjectUploadsAction(projectId, [
-        {
-          path: browserState.folder
-            ? `${browserState.folder}/${file.name}`
-            : file.name,
-          sha256: hex,
-          content_type: file.type || null,
-        },
-      ]);
-      if (result.error || !result.data) {
-        setUploadError(
-          apiErrorMessage(result, t("uploadFailed", { name: file.name }))
-        );
-        return;
-      }
-      const [planned] = result.data.uploads;
-      if (planned.status === "error") {
-        setUploadError(
-          `${t("uploadFailed", { name: file.name })}: ${formatApiError(planned.error)}`
-        );
-        return;
-      }
-      if (planned.status === "upload") await putPlanned(planned, file);
-      await fetchFiles();
-    } catch (err) {
-      console.error("Failed to upload project file", err);
-      setUploadError(
-        `${t("uploadFailed", { name: file.name })}: ${formatApiError(err)}`
+      await uploadDropped(
+        Array.from(input.files ?? []).map((file) => ({
+          file,
+          relativePath: file.name,
+        })),
+        browserState.folder
       );
     } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      input.value = "";
+    }
+  };
+  const saveText = async (path: string, text: string) => {
+    const name = path.split("/").pop() || path;
+    const failed = await uploadFiles([
+      {
+        file: new File([text], name, { type: "text/plain" }),
+        path,
+        label: name,
+      },
+    ]);
+    return failed.length
+      ? tFiles("saveFailed", { name: failed.join(", ") })
+      : null;
+  };
+  const saveFile: SaveFileFn = async (file, text) => {
+    const failed = await saveText(file.path, text);
+    if (failed) throw new Error(failed);
+  };
+
+  const createFolder = async (path: string): Promise<string | null> => {
+    try {
+      const result = await createProjectDirectoryAction(projectId, { path });
+      if (result.error || !result.data) {
+        return apiErrorMessage(result, tFiles("createFailed"));
+      }
+      await fetchFiles();
+      setBrowserState({ ...browserState, folder: path });
+      return null;
+    } catch (err) {
+      console.error("Failed to create project folder", err);
+      return `${tFiles("createFailed")}: ${formatApiError(err)}`;
+    }
+  };
+
+  // A project's files sit under projects/<id>/ in the workspace store, so a
+  // member who reads the workspace's files moves them there; a folder guest
+  // cannot, and gets no drag-to-move.
+  const moveFile = async (source: string, destinationFolder: string) => {
+    const name = source.split("/").filter(Boolean).pop() ?? source;
+    const destination = [destinationFolder, name].filter(Boolean).join("/");
+    if (destination === source) return;
+    setUploadError(null);
+    try {
+      const result = await moveWorkspaceFileAction(
+        `projects/${projectId}/${source}`,
+        `projects/${projectId}/${destination}`
+      );
+      if (result.error) {
+        setUploadError(apiErrorMessage(result, tFiles("moveFailed", { name })));
+        return;
+      }
+      await fetchFiles();
+    } catch (err) {
+      console.error("Failed to move project file", err);
+      setUploadError(
+        `${tFiles("moveFailed", { name })}: ${formatApiError(err)}`
+      );
     }
   };
 
@@ -178,42 +246,53 @@ export default function ProjectFilesPage() {
         fetchHistory={historyReadable ? fetchHistory : undefined}
         error={loadError}
         onRetry={() => void load()}
+        directories={directories}
+        busy={uploading}
+        onNewFolder={canWrite ? () => setFolderDialog(true) : undefined}
+        onNewFile={canWrite ? () => setFileDialog(true) : undefined}
+        onSave={canWrite ? saveFile : undefined}
+        onUploadFiles={canWrite ? uploadDropped : undefined}
+        onMove={canWrite && historyReadable ? moveFile : undefined}
+        onBrowseFiles={
+          canWrite ? () => fileInputRef.current?.click() : undefined
+        }
         emptyMessage={t("empty")}
         className="h-[calc(100vh-8rem)]"
-        toolbar={
-          canWrite ? (
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    className="h-8 w-8"
-                    aria-label={t("upload")}
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploading || Boolean(loadError)}
-                  >
-                    {uploading ? (
-                      <Loader2 className="animate-spin" />
-                    ) : (
-                      <Upload />
-                    )}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{t("upload")}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          ) : undefined
-        }
       />
       {canWrite && (
         <input
           ref={fileInputRef}
           type="file"
+          multiple
           className="hidden"
           onChange={handleUpload}
         />
       )}
+      <NewFolderDialog
+        kind="file"
+        open={fileDialog}
+        onOpenChange={setFileDialog}
+        parent={browserState.folder}
+        parentLabel={browserState.folder || tFiles("allFiles")}
+        exists={(path) => pathTaken(files, directories, path)}
+        onCreate={async (path) => {
+          const failed = await saveText(path, "");
+          if (!failed)
+            setBrowserState({
+              ...browserState,
+              tabs: openTab(browserState.tabs, path),
+            });
+          return failed;
+        }}
+      />
+      <NewFolderDialog
+        open={folderDialog}
+        onOpenChange={setFolderDialog}
+        parent={browserState.folder}
+        parentLabel={browserState.folder || tFiles("allFiles")}
+        exists={(path) => pathTaken(files, directories, path)}
+        onCreate={createFolder}
+      />
     </>
   );
 }

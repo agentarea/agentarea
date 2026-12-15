@@ -136,6 +136,13 @@ func (f *memFiles) Head(context.Context, scope.Workspace, string) (sandboxapi.Ob
 	return sandboxapi.ObjectHead{}, false, nil
 }
 
+func (f *memFiles) CreateDirectory(_ context.Context, _ scope.Workspace, _, path string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.files[path+"/"] = ""
+	return path + "/", nil
+}
+
 func (f *memFiles) DownloadHeaders(string, string) http.Header { return http.Header{} }
 
 func (f *memFiles) has(path string) bool {

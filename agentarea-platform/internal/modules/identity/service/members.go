@@ -33,6 +33,7 @@ type MemberView struct {
 	UserID       string
 	Email        *string
 	DisplayName  *string
+	Picture      *string
 	JoinedAt     *time.Time
 	InvitationID *string
 	IsOwner      bool
@@ -174,7 +175,7 @@ func (s *Service) ListMembers(ctx context.Context, c authn.Caller) ([]MemberView
 		id := domain.IdentityFor(m.UserID, known, c.UserID, email)
 		out = append(out, MemberView{
 			ID: MemberResponseID(ws, m.UserID), WorkspaceID: ws, UserID: m.UserID,
-			Email: id.Email, DisplayName: id.DisplayName, JoinedAt: m.JoinedAt, InvitationID: m.InvitationID,
+			Email: id.Email, DisplayName: id.DisplayName, Picture: id.Picture, JoinedAt: m.JoinedAt, InvitationID: m.InvitationID,
 			IsOwner: m.UserID == owner, Access: accessOf(readers, m.UserID, owner),
 		})
 	}

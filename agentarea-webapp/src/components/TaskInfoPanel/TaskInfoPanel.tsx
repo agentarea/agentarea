@@ -18,7 +18,6 @@ import Metadata from "./components/Metadata";
 import ModelInfo from "./components/ModelInfo";
 import Participants from "./components/Participants";
 import PolicyInfo from "./components/PolicyInfo";
-import TaskInfoHeader from "./components/TaskInfoHeader";
 import TaskInfoTabs from "./components/TaskInfoTabs";
 import type { CostBreakdown } from "./costBreakdown";
 import { Task } from "./types";
@@ -86,7 +85,6 @@ export default function TaskInfoPanel({
 
   return (
     <InfoPanelShell>
-      <TaskInfoHeader task={task} currentStatus={currentStatus} />
       <TaskInfoTabs activeTab={activeTab} setActiveTab={setActiveTab} />
       <InfoPanelBody className="space-y-1.5">
         {activeTab === "overview" && (

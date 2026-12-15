@@ -24,6 +24,7 @@ type PrincipalView struct {
 	Type        string
 	DisplayName *string
 	Email       *string
+	Picture     *string
 }
 
 func reservedPrincipal(id string) bool { return id == "platform" || id == "system" }
@@ -85,7 +86,7 @@ func (s *Service) ResolvePrincipals(ctx context.Context, c authn.Caller, ids []s
 		if rec.DisplayName == nil && rec.Email == nil {
 			continue
 		}
-		out = append(out, PrincipalView{ID: id, Type: PrincipalUser, DisplayName: rec.DisplayName, Email: rec.Email})
+		out = append(out, PrincipalView{ID: id, Type: PrincipalUser, DisplayName: rec.DisplayName, Email: rec.Email, Picture: rec.Picture})
 	}
 	return out, nil
 }

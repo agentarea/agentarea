@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Loader2, Mail, UserMinus, Users } from "lucide-react";
 import type { ProjectMcpInstanceRef } from "@/api/client";
 import EmptyState from "@/components/EmptyState";
+import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
 import Panel from "@/components/Panel";
 import { PersonAvatar } from "@/components/PersonAvatar";
@@ -20,9 +21,12 @@ import {
 } from "@/components/ui/select";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { Switch } from "@/components/ui/switch";
+import { useViewerCapabilities } from "@/components/ViewerCapabilities";
+import { useAttachableResources } from "@/hooks/use-attachable-resources";
 import type { FolderPermission } from "@/lib/api";
 import { formatApiError } from "@/lib/api-errors";
-import { EntityIcon } from "@/lib/entity-icons";
+import type { EntityIdentity } from "@/lib/entity-identity";
+import { mcpRefIdentity } from "@/lib/mcp/resolveMcpRef";
 import {
   removeFolderPermissionAction,
   shareFolderAppAction,
@@ -64,7 +68,12 @@ function PersonCell({ permission }: { permission: FolderPermission }) {
           icon={<Mail strokeWidth={1.8} />}
         />
       ) : (
-        <PersonAvatar id={permission.subject.id} name={label} size={28} />
+        <PersonAvatar
+          id={permission.subject.id}
+          name={label}
+          src={permission.subject.picture}
+          size={28}
+        />
       )}
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-[13px] font-medium">{label}</span>
@@ -237,9 +246,11 @@ function AppsCell({
 function SharedAppRow({
   projectId,
   app,
+  identity,
 }: {
   projectId: string;
   app: ProjectMcpInstanceRef;
+  identity: EntityIdentity;
 }) {
   const t = useTranslations("ProjectAccess");
   const [pending, startTransition] = useTransition();
@@ -262,7 +273,10 @@ function SharedAppRow({
     <li className="space-y-2 px-4 py-2.5">
       <div className="flex items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
-          <EntityIcon kind="mcp" className="shrink-0 text-muted-foreground" />
+          <EntityMark
+            identity={identity}
+            className="h-4 w-4 shrink-0 rounded-sm"
+          />
           <span className="truncate">{app.name}</span>
         </span>
         <Switch
@@ -286,6 +300,12 @@ function SharedApps({
   apps: ProjectMcpInstanceRef[];
 }) {
   const t = useTranslations("ProjectAccess");
+  // A folder guest cannot read the workspace's lists: their apps keep the
+  // plain mark.
+  const { access } = useViewerCapabilities();
+  const { mcpInstances, mcpServers } = useAttachableResources({
+    enabled: access !== "selected",
+  });
   return (
     <Panel title={t("sharedApps")}>
       <p className="note px-4 pt-3">{t("sharedAppsHint")}</p>
@@ -296,7 +316,12 @@ function SharedApps({
       ) : (
         <ul className="divide-y divide-zinc-200 dark:divide-zinc-700">
           {apps.map((app) => (
-            <SharedAppRow key={app.id} projectId={projectId} app={app} />
+            <SharedAppRow
+              key={app.id}
+              projectId={projectId}
+              app={app}
+              identity={mcpRefIdentity(app.id, mcpInstances, mcpServers)}
+            />
           ))}
         </ul>
       )}

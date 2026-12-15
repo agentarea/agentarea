@@ -87,3 +87,12 @@ export function costBreakdown(
     })),
   };
 }
+
+/** The tools worth showing under what a task spent: the paid ones first, then
+ * the free ones of a connection; the platform's own free built-ins (completion,
+ * a question to the user) are not spending and are left out. */
+export function spentOnTools(tools: TaskCostTool[]): TaskCostTool[] {
+  return tools
+    .filter((tool) => tool.amount > 0 || tool.server || tool.connection_id)
+    .sort((a, b) => b.amount - a.amount);
+}

@@ -33,6 +33,7 @@ export const WORKSPACE_ROUTES = [
   "settings",
   "skills",
   "tasks",
+  "team",
   "triggers",
   "workplace",
 ] as const;

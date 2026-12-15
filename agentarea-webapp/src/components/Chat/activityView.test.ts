@@ -72,6 +72,16 @@ describe("activity view", () => {
       segments[0].kind === "work" && segments[0].run.parts.map((p) => p.partId)
     ).toEqual(["intro", "t"]);
   });
+  it("folds what the model wrote before an answer given without tools", () => {
+    const parts = [llm("think", "The user said hi, I should greet back")];
+    const segments = buildActivitySegments(parts, [
+      completed("run-1", parts, "Hi! How can I help?"),
+    ]);
+    expect(segments.map((s) => s.kind)).toEqual(["work", "answer"]);
+    expect(
+      segments[0].kind === "work" && segments[0].run.parts.map((p) => p.partId)
+    ).toEqual(["think"]);
+  });
   it("uses explicit final response instead of promoting progress", () => {
     const parts = [llm("intro", "Checking"), tool("t")];
     const segments = buildActivitySegments(parts, [

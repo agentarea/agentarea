@@ -49,7 +49,6 @@ import {
 import { cn } from "@/lib/utils";
 import type { AddAgentFormState } from "../create/actions";
 import {
-  AgentTriggersLink,
   BasicInformation,
   BehaviorConfig,
   DelegationConfig,
@@ -99,8 +98,8 @@ interface AgentFormProps {
     presets: AgentPresetResponse[] | null;
     streams: StreamOptions;
   };
-  /** Edit only: where this agent's triggers are managed. */
-  triggersHref?: string;
+  /** Edit only: this agent's schedules and channels. */
+  triggers?: React.ReactNode;
   onSubmit: (data: AgentFormValues) => Promise<AddAgentFormState>;
   submitButtonText?: string;
   submitButtonLoadingText?: string;
@@ -132,7 +131,7 @@ export default function AgentForm({
   delegation,
   a2aAccess,
   create,
-  triggersHref,
+  triggers,
   onSubmit,
   onSuccess,
   onError,
@@ -539,9 +538,9 @@ export default function AgentForm({
                 <Divider />
               </>
             ) : (
-              triggersHref && (
+              triggers && (
                 <>
-                  <AgentTriggersLink href={triggersHref} />
+                  {triggers}
                   <Divider />
                 </>
               )

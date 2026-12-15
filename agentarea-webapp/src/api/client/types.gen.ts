@@ -5707,6 +5707,12 @@ export type MemberResponse = {
    */
   joined_at: string | null;
   /**
+   * Picture
+   *
+   * The http(s) address of the person's photo, from their sign-in provider.
+   */
+  picture?: string | null;
+  /**
    * User Id
    */
   user_id: string;
@@ -7493,6 +7499,12 @@ export type PrincipalResponse = {
    * Id
    */
   id: string;
+  /**
+   * Picture
+   *
+   * The http(s) address of the person's photo, from their sign-in provider.
+   */
+  picture?: string | null;
   type: PrincipalType;
 };
 
@@ -7693,6 +7705,10 @@ export type ProjectFileListResponse = {
    * Files
    */
   files: Array<ProjectFileInfo>;
+  /**
+   * Directories
+   */
+  directories: Array<string>;
 };
 
 /**
@@ -13160,6 +13176,12 @@ export type FolderPermissionSubject = {
    * Name
    */
   name: string | null;
+  /**
+   * Picture
+   *
+   * The http(s) address of the person's photo, from their sign-in provider.
+   */
+  picture?: string | null;
 };
 
 /**
@@ -13510,6 +13532,26 @@ export type SidebarPins = {
    * Pins
    */
   pins: Array<SidebarPin>;
+};
+
+/**
+ * CreateProjectDirectoryRequest
+ */
+export type CreateProjectDirectoryRequest = {
+  /**
+   * Path
+   */
+  path: string;
+};
+
+/**
+ * ProjectDirectoryResponse
+ */
+export type ProjectDirectoryResponse = {
+  /**
+   * Path
+   */
+  path: string;
 };
 
 /**
@@ -19961,6 +20003,41 @@ export type ListProjectFilesV1ProjectsProjectIdFilesGetResponses = {
 
 export type ListProjectFilesV1ProjectsProjectIdFilesGetResponse =
   ListProjectFilesV1ProjectsProjectIdFilesGetResponses[keyof ListProjectFilesV1ProjectsProjectIdFilesGetResponses];
+
+export type CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostData =
+  {
+    body: CreateProjectDirectoryRequest;
+    path: {
+      /**
+       * Project Id
+       */
+      project_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/files/directories";
+  };
+
+export type CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostError =
+  CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostErrors[keyof CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostErrors];
+
+export type CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponses =
+  {
+    /**
+     * Successful Response
+     */
+    201: ProjectDirectoryResponse;
+  };
+
+export type CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponse =
+  CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponses[keyof CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponses];
 
 export type StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGetData = {
   body?: never;

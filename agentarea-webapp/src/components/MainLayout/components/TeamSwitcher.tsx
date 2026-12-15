@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import { Check, ChevronsUpDown, Layers, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,6 +34,7 @@ import { resetCurrencyCache } from "@/hooks/useCurrency";
 import { useWorkspaceSlug } from "@/hooks/useWorkspaceNavigation";
 import { createWorkspaceAction } from "@/lib/workspace-actions";
 import {
+  ALL_WORKSPACES_PATH,
   WORKSPACE_HOME,
   workspacePath,
   workspaceSection,
@@ -43,6 +45,7 @@ export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
   const { isMobile } = useSidebar();
   const router = useRouter();
   const pathname = usePathname();
+  const tAll = useTranslations("AllWorkspacesPage");
   const activeSlug = useWorkspaceSlug();
   const [isPending, startTransition] = React.useTransition();
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -132,6 +135,15 @@ export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
                   )}
                 </DropdownMenuItem>
               ))}
+              <DropdownMenuItem
+                onSelect={() => router.push(ALL_WORKSPACES_PATH)}
+                className="gap-2 p-2 cursor-pointer"
+              >
+                <div className="flex size-6 items-center justify-center">
+                  <Layers className="size-4 text-muted-foreground" />
+                </div>
+                <span className="flex-1 truncate">{tAll("title")}</span>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={() => {

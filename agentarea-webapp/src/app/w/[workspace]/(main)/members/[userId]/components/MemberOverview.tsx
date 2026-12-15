@@ -87,6 +87,7 @@ export async function MemberOverview({ userId }: { userId: string }) {
   const model: MemberOverviewModel = {
     userId: member.user_id,
     label: loaded.label,
+    picture: member.picture ?? null,
     secondary: getMemberSecondaryLabel(member, currentUser),
     isSelf,
     access: getMemberAccess(member, ownerUserId),

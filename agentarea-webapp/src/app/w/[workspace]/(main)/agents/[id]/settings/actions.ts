@@ -1,10 +1,10 @@
 "use server";
 
-import type { AgentUpdate } from "@/api/client/types.gen";
 import { getTranslations } from "next-intl/server";
+import type { AgentUpdate } from "@/api/client/types.gen";
 import { zAgentUpdate } from "@/api/client/zod.gen";
-import { apiErrorMessage } from "@/lib/api-errors";
 import { updateAgent as updateAgentAPI } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api-errors";
 import type { AddAgentFormState } from "../../create/actions";
 import type { AgentFormValues } from "../../create/types";
 import { toAgentUpdate } from "../../shared/agentContract";

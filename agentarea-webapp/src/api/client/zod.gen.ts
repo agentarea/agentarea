@@ -1950,6 +1950,7 @@ export const zMemberResponse = z.object({
   invitation_id: z.uuid().nullable(),
   is_owner: z.boolean(),
   joined_at: z.iso.datetime().nullable(),
+  picture: z.string().nullish(),
   user_id: z.string(),
   workspace_id: z.string(),
 });
@@ -2706,6 +2707,7 @@ export const zPrincipalResponse = z.object({
   display_name: z.string().nullish(),
   email: z.string().nullish(),
   id: z.string(),
+  picture: z.string().nullish(),
   type: zPrincipalType,
 });
 
@@ -2831,6 +2833,7 @@ export const zProjectFileInfo = z.object({
  */
 export const zProjectFileListResponse = z.object({
   files: z.array(zProjectFileInfo),
+  directories: z.array(z.string()),
 });
 
 /**
@@ -5486,6 +5489,7 @@ export const zFolderPermissionSubject = z.object({
   email: z.string().nullable(),
   id: z.string().nullable(),
   name: z.string().nullable(),
+  picture: z.string().nullish(),
 });
 
 /**
@@ -5657,6 +5661,20 @@ export const zSidebarPin = z.object({
  */
 export const zSidebarPins = z.object({
   pins: z.array(zSidebarPin).max(50),
+});
+
+/**
+ * CreateProjectDirectoryRequest
+ */
+export const zCreateProjectDirectoryRequest = z.object({
+  path: z.string().min(1),
+});
+
+/**
+ * ProjectDirectoryResponse
+ */
+export const zProjectDirectoryResponse = z.object({
+  path: z.string(),
 });
 
 /**
@@ -7532,6 +7550,20 @@ export const zListProjectFilesV1ProjectsProjectIdFilesGetPath = z.object({
  */
 export const zListProjectFilesV1ProjectsProjectIdFilesGetResponse =
   zProjectFileListResponse;
+
+export const zCreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostBody =
+  zCreateProjectDirectoryRequest;
+
+export const zCreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostPath =
+  z.object({
+    project_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zCreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponse =
+  zProjectDirectoryResponse;
 
 export const zStreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGetPath =
   z.object({

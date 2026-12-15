@@ -173,6 +173,10 @@ interface FullChatProps {
   initialInput?: string;
   /** Connections already attached when the composer opens, e.g. from "Try in chat". */
   initialConnections?: TaskResourceRef[];
+  /** Added to the parameters of the task the first message creates. */
+  parameters?: Record<string, unknown>;
+  /** The task it creates is one endless conversation, see TaskConversation. */
+  continuous?: boolean;
 }
 
 /**
@@ -196,6 +200,8 @@ export default function FullChat({
   runOptions,
   initialInput = "",
   initialConnections = [],
+  parameters,
+  continuous = false,
 }: FullChatProps) {
   const t = useTranslations("Chat");
   const { user } = useAuth();
@@ -356,6 +362,7 @@ export default function FullChat({
         },
         task_type: "chat",
         interaction: { channel: "web" },
+        ...parameters,
         session_id: `chat-${Date.now()}`,
         // Additive for this run only. The activity resolves these against
         // the agent's own tools and refuses the run if one has gone away,
@@ -425,7 +432,7 @@ export default function FullChat({
   if (task) {
     return (
       <div className={cn("flex h-full min-h-0 w-full flex-col", className)}>
-        <TaskConversation task={task} withControls />
+        <TaskConversation task={task} withControls continuous={continuous} />
       </div>
     );
   }

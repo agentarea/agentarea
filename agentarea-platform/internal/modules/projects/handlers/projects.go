@@ -18,6 +18,7 @@ import (
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/service"
+	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
 // Server implements the projects routes (api/v1/projects.py).
@@ -54,6 +55,10 @@ func MapError(err error) (*httpx.Error, bool) {
 		return httpx.HTTPError(http.StatusNotFound, "Project not found"), true
 	case errors.Is(err, service.ErrFileNotFound):
 		return httpx.HTTPError(http.StatusNotFound, "File not found"), true
+	case errors.Is(err, sandboxapi.ErrPathTaken):
+		return httpx.HTTPError(http.StatusConflict, "A file or folder already exists at this path"), true
+	case errors.Is(err, sandboxapi.ErrInvalidPath):
+		return httpx.HTTPError(http.StatusUnprocessableEntity, "Invalid path"), true
 	case errors.As(err, &nf):
 		return httpx.NotFound(nf.Error()), true
 	case errors.Is(err, domain.ErrCycle):
@@ -199,6 +204,9 @@ func (x response) VisitPlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPostR
 	return x.visit(w)
 }
 func (x response) VisitListProjectFilesV1ProjectsProjectIdFilesGetResponse(w http.ResponseWriter) error {
+	return x.visit(w)
+}
+func (x response) VisitCreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
 func (x response) VisitDownloadProjectFileV1ProjectsProjectIdFilesFilePathGetResponse(w http.ResponseWriter) error {

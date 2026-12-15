@@ -57,6 +57,9 @@ type Identity struct {
 	UserID      string
 	Email       *string
 	DisplayName *string
+	// Picture is the http(s) address of the person's photo, from their
+	// sign-in provider.
+	Picture *string
 	// VerifiedEmails are the addresses the user proved they read; only a
 	// single lookup fills them.
 	VerifiedEmails []string
@@ -67,7 +70,7 @@ type Identity struct {
 func IdentityFor(userID string, identities map[string]Identity, currentUserID string, currentEmail *string) Identity {
 	out := Identity{UserID: userID}
 	if id, ok := identities[userID]; ok {
-		out.Email, out.DisplayName = id.Email, id.DisplayName
+		out.Email, out.DisplayName, out.Picture = id.Email, id.DisplayName, id.Picture
 	}
 	if userID == currentUserID {
 		if out.Email == nil {

@@ -249,7 +249,8 @@ export interface ChatInputAreaProps {
   leadingControls?: React.ReactNode;
 
   /**
-   * Stop handler: cancels the work in flight
+   * Stop handler: cancels the work in flight. Given, the send button is a stop
+   * button; the caller passes it only while there is work to stop.
    */
   onStop?: () => void;
 
@@ -566,7 +567,7 @@ export function ChatInputArea({
                     >
                       {isResuming ? <LoadingSpinner size="sm" /> : <Play />}
                     </Button>
-                  ) : isLoading && onStop ? (
+                  ) : onStop ? (
                     <Button
                       type="button"
                       size="icon"

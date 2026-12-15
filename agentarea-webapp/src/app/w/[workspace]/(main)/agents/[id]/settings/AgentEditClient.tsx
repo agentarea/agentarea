@@ -31,6 +31,8 @@ interface AgentEditClientProps {
   initialData: Partial<AgentFormValues>;
   delegation: DelegationData;
   a2aAccess: A2AAccess | null;
+  /** The agent's schedules and channels, read on the server. */
+  triggers: React.ReactNode;
 }
 
 export default function AgentEditClient({
@@ -44,6 +46,7 @@ export default function AgentEditClient({
   toolVerdicts,
   initialData,
   delegation,
+  triggers,
   a2aAccess,
 }: AgentEditClientProps) {
   const router = useWorkspaceRouter();
@@ -83,7 +86,7 @@ export default function AgentEditClient({
       agentId={agentId}
       delegation={delegation}
       a2aAccess={a2aAccess}
-      triggersHref={`/triggers?search=${encodeURIComponent(agentName)}`}
+      triggers={triggers}
       onSubmit={handleSubmit}
       submitButtonText="Save Changes"
       submitButtonLoadingText="Saving..."

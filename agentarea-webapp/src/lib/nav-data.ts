@@ -51,12 +51,6 @@ export const navData = {
           icon: Inbox,
         },
         {
-          title: "Dashboard",
-          titleKey: "dashboard",
-          url: "/dashboard",
-          icon: Gauge,
-        },
-        {
           title: "Tasks",
           titleKey: "tasks",
           url: "/tasks",
@@ -69,6 +63,12 @@ export const navData = {
           icon: Radio,
         },
         {
+          title: "Team",
+          titleKey: "team",
+          url: "/team",
+          icon: MessagesSquare,
+        },
+        {
           title: "Projects",
           titleKey: "projects",
           url: "/projects",
@@ -79,6 +79,19 @@ export const navData = {
           titleKey: "apps",
           url: "/apps",
           icon: AppWindow,
+        },
+      ],
+    },
+    // Everything below sets the workspace up rather than does its work.
+    {
+      labelKey: "platform",
+      collapsible: false,
+      items: [
+        {
+          title: "Dashboard",
+          titleKey: "dashboard",
+          url: "/dashboard",
+          icon: Gauge,
         },
       ],
     },

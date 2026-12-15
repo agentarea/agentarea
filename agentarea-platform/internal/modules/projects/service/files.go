@@ -3,8 +3,10 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"path"
+	"sort"
 	"strings"
 
 	"github.com/google/uuid"
@@ -52,25 +54,55 @@ func (s *Service) PlanUploads(ctx context.Context, ws scope.Workspace, userID st
 	return planned, nil
 }
 
-// ListFiles is list_project_files: directory markers are dropped.
-func (s *Service) ListFiles(ctx context.Context, ws scope.Workspace, id uuid.UUID) ([]sandboxapi.FileInfo, error) {
+// FileListing is a project's files and its folders, relative to the
+// project; a folder is listed by its own marker, with a trailing "/", so an
+// empty one stays after a reload.
+type FileListing struct {
+	Files       []sandboxapi.FileInfo
+	Directories []string
+}
+
+// ListFiles is list_project_files.
+func (s *Service) ListFiles(ctx context.Context, ws scope.Workspace, id uuid.UUID) (FileListing, error) {
 	if err := s.exists(ctx, ws, id); err != nil {
-		return nil, err
+		return FileListing{}, err
 	}
 	prefix := projectPath(id, "")
 	objects, err := s.d.Files.List(ctx, ws, prefix)
 	if err != nil {
-		return nil, err
+		return FileListing{}, err
 	}
-	out := []sandboxapi.FileInfo{}
+	out := FileListing{Files: []sandboxapi.FileInfo{}, Directories: []string{}}
 	for _, o := range objects {
-		if strings.HasSuffix(o.Path, "/") {
-			continue
+		rel := o.Path[len(prefix):]
+		switch {
+		case rel == "":
+		case strings.HasSuffix(rel, "/"):
+			out.Directories = append(out.Directories, rel)
+		default:
+			o.Path = rel
+			out.Files = append(out.Files, o)
 		}
-		o.Path = o.Path[len(prefix):]
-		out = append(out, o)
 	}
+	sort.Strings(out.Directories)
 	return out, nil
+}
+
+// CreateDirectory makes an empty folder in the project and returns its path
+// relative to the project, with the trailing "/".
+func (s *Service) CreateDirectory(ctx context.Context, ws scope.Workspace, userID string, id uuid.UUID, dirPath string) (string, error) {
+	if err := s.exists(ctx, ws, id); err != nil {
+		return "", err
+	}
+	rel := strings.Trim(dirPath, "/")
+	if rel == "" {
+		return "", fmt.Errorf("%w: folder path must not be empty", sandboxapi.ErrInvalidPath)
+	}
+	dir, err := s.d.Files.CreateDirectory(ctx, ws, userID, projectPath(id, rel))
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimPrefix(dir, projectPath(id, "")), nil
 }
 
 // Download is stream_project_file: the whole object and its headers.

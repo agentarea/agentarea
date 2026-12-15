@@ -63,7 +63,12 @@ function MemberCell({
           icon={<User strokeWidth={1.8} />}
         />
       ) : (
-        <PersonAvatar id={member.user_id} name={label} size={28} />
+        <PersonAvatar
+          id={member.user_id}
+          name={label}
+          src={member.picture}
+          size={28}
+        />
       )}
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-2">

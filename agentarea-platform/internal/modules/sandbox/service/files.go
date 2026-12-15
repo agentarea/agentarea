@@ -611,6 +611,20 @@ func (f filesAPI) Archive(ctx context.Context, ws scope.Workspace, actorUserID, 
 	return archived, apiErr(err)
 }
 
+func (f filesAPI) CreateDirectory(ctx context.Context, ws scope.Workspace, actorUserID, path string) (string, error) {
+	dir, err := f.s.CreateDirectory(ctx, ws, actorUserID, path)
+	var he *HTTPError
+	if errors.As(err, &he) {
+		switch he.Status {
+		case http.StatusConflict:
+			return "", fmt.Errorf("%w: %s", api.ErrPathTaken, he.Detail)
+		case http.StatusUnprocessableEntity, http.StatusForbidden:
+			return "", fmt.Errorf("%w: %s", api.ErrInvalidPath, he.Detail)
+		}
+	}
+	return dir, apiErr(err)
+}
+
 func (filesAPI) DownloadHeaders(contentType, filename string) http.Header {
 	return DownloadHeaders(contentType, filename, "file.bin")
 }

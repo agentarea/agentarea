@@ -45,7 +45,6 @@ import EmptyState from "@/components/EmptyState";
 import FormError from "@/components/FormError";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { buildActivitySummary } from "@/components/TaskInfoPanel/buildActivitySummary";
-import { TaskRunControls } from "@/components/TaskRunControls";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusIndicator } from "@/components/ui/status-indicator";
@@ -119,8 +118,12 @@ interface TaskConversationProps {
   /** Open a file of the task beside the conversation; without it a file link
    * goes to the task's Files tab. */
   onOpenFile?: (path: string) => void;
-  /** Stop, pause and retry beside the composer, for a host with no header to hold them. */
+  /** Stop on the send button while the agent works, for a host with no
+   * header to hold the task's controls. */
   withControls?: boolean;
+  /** One conversation that never ends: every message continues this task,
+   * finished or not, instead of starting a new one. */
+  continuous?: boolean;
 }
 
 export function TaskConversation({
@@ -133,6 +136,7 @@ export function TaskConversation({
   onDecideApproval,
   onOpenFile,
   withControls = false,
+  continuous = false,
 }: TaskConversationProps) {
   const router = useWorkspaceRouter();
   const workspaceSlug = useWorkspaceSlug();
@@ -182,6 +186,7 @@ export function TaskConversation({
     autoConnect: true,
   });
   const actions = useTaskActions(task.agent_id, task.id);
+  const [stopping, setStopping] = useState(false);
   const { dispatchAction, error: a2uiError } = useA2UIActions(
     task.agent_id,
     task.id
@@ -305,6 +310,19 @@ export function TaskConversation({
     [actions, t]
   );
 
+  const stopRun = async () => {
+    setStopping(true);
+    setComposerError(null);
+    try {
+      const result = await actions.cancel();
+      if (result.error) {
+        setComposerError(apiErrorMessage(result, t("stopFailed")));
+      }
+    } finally {
+      setStopping(false);
+    }
+  };
+
   const handleSendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!historyReady) return;
@@ -327,6 +345,7 @@ export function TaskConversation({
             ? pendingForm.partId
             : undefined,
         queueOnCurrentTask:
+          continuous ||
           resumes ||
           (executionStatus !== "finished" &&
             QUEUEABLE_STATUSES.includes(status)),
@@ -551,18 +570,6 @@ export function TaskConversation({
 
       <div className="shrink-0 bg-background">
         <div className="mx-auto w-full max-w-3xl px-4 py-3 md:px-6">
-          {withControls && historyReady && (
-            <div className="mb-2 flex justify-end empty:hidden">
-              <TaskRunControls
-                agentId={task.agent_id}
-                taskId={task.id}
-                status={status}
-                onChanged={(control) => {
-                  if (control === "retry" || control === "resume") follow();
-                }}
-              />
-            </div>
-          )}
           {pendingApproval && (
             <div className="mb-3">
               <ApprovalDecisionCard
@@ -614,6 +621,17 @@ export function TaskConversation({
                 attachmentNotice={tc("attachmentNotice", { agent: agentName })}
                 fileInputRef={fileInputRef}
                 textareaRef={textareaRef}
+                // While the agent works the send button stops it; typing turns
+                // it back into send, and the message joins the run.
+                onStop={
+                  withControls &&
+                  executionStatus === "running" &&
+                  !chatInput.trim() &&
+                  selectedFiles.length === 0
+                    ? stopRun
+                    : undefined
+                }
+                isStopping={stopping}
                 variant="centered"
                 rows={1}
                 onKeyDown={(event) => {

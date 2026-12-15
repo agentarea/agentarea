@@ -5,6 +5,7 @@ import type { ZodError } from "zod";
 import type {
   CatalogConnectRequest,
   ContinueTaskPayload,
+  CreateProjectDirectoryRequest,
   CreateWalletRequest,
   CreateWorkspaceDirectoryRequest,
   McpServerInstanceCreate,
@@ -32,6 +33,7 @@ import type {
 } from "@/api/client/types.gen";
 import {
   zCatalogConnectRequest,
+  zCreateProjectDirectoryRequest,
   zCreateWorkspaceDirectoryRequest,
   zListSecretsV1SecretsGetResponse,
   zModelSpecCreate,
@@ -67,6 +69,7 @@ import {
   createMCPAuthConfig,
   createMCPServerInstance,
   createProject,
+  createProjectDirectory,
   createProviderConfig,
   createSkill,
   createWorkspaceDirectory,
@@ -1084,6 +1087,18 @@ export async function removeConnectionFromProjectAction(
 
 export async function listProjectFilesAction(projectId: string) {
   return await listProjectFiles(projectId);
+}
+
+export async function createProjectDirectoryAction(
+  projectId: string,
+  body: CreateProjectDirectoryRequest
+) {
+  if (!/^[a-f0-9-]{36}$/.test(projectId)) {
+    return { data: null, error: { detail: "Invalid project ID" } };
+  }
+  const parsed = zCreateProjectDirectoryRequest.safeParse(body);
+  if (!parsed.success) return { data: null, error: parsed.error.flatten() };
+  return await createProjectDirectory(projectId, parsed.data);
 }
 
 export async function planProjectUploadsAction(

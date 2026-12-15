@@ -3,27 +3,29 @@
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
-import { Folder, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { FileTypeIcon } from "@/components/Chat/utils/fileIcon";
 import { cn } from "@/lib/utils";
-import { FOLDER_TAB } from "./tab-state";
 
-/** The strip above the browser's content: the folder, then each open file.
+/** The strip above the browser's content: each open file.
  *
  * Must be rendered inside a Radix `Tabs` whose value is the folder sentinel or
- * an open file's path. The folder tab has no close button — it is where the
- * browser returns when the last file closes. */
+ * an open file's path. The folder has no tab of its own: the tree beside it
+ * already names it, and closing the last file goes back to it. */
 export function FileTabStrip({
-  folderLabel,
   open,
   active,
   onClose,
+  onNew,
+  newLabel,
 }: {
-  folderLabel: string;
   open: string[];
   /** The focused file, or null while the folder tab is showing. */
   active: string | null;
   onClose: (path: string) => void;
+  /** A new file, made from the end of the strip. */
+  onNew?: () => void;
+  newLabel?: string;
 }) {
   const t = useTranslations("FilesPage");
   const activeRef = useRef<HTMLDivElement>(null);
@@ -33,20 +35,8 @@ export function FileTabStrip({
   return (
     <TabsPrimitive.List
       aria-label={t("openFiles")}
-      className="flex h-9 min-w-0 flex-1 items-stretch overflow-x-auto"
+      className="flex h-10 min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2"
     >
-      <TabsPrimitive.Trigger
-        value={FOLDER_TAB}
-        className={cn(
-          "flex shrink-0 items-center gap-1.5 border-r px-3 text-sm outline-none",
-          active === null
-            ? "bg-background text-foreground"
-            : "text-muted-foreground hover:bg-background/60"
-        )}
-      >
-        <Folder className="h-3.5 w-3.5 shrink-0 text-primary/80" />
-        <span className="max-w-[180px] truncate">{folderLabel}</span>
-      </TabsPrimitive.Trigger>
       {open.map((path) => {
         const name = path.split("/").pop() || path;
         const isActive = path === active;
@@ -55,8 +45,8 @@ export function FileTabStrip({
             key={path}
             ref={isActive ? activeRef : undefined}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 border-r pl-3 pr-1.5 text-sm",
-              isActive ? "bg-background" : "hover:bg-background/60"
+              "group flex h-7 shrink-0 items-center gap-1.5 rounded-md pl-2.5 pr-1 text-sm",
+              isActive ? "bg-muted" : "hover:bg-muted/60"
             )}
           >
             <TabsPrimitive.Trigger
@@ -77,7 +67,10 @@ export function FileTabStrip({
                 event.stopPropagation();
                 onClose(path);
               }}
-              className="rounded p-0.5 text-muted-foreground opacity-60 hover:bg-muted hover:opacity-100"
+              className={cn(
+                "rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground",
+                isActive ? "opacity-70" : "opacity-0 group-hover:opacity-70"
+              )}
               aria-label={t("closeTab", { name })}
             >
               <X className="h-3 w-3" />
@@ -85,6 +78,17 @@ export function FileTabStrip({
           </div>
         );
       })}
+      {onNew && (
+        <button
+          type="button"
+          onClick={onNew}
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-label={newLabel}
+          title={newLabel}
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      )}
     </TabsPrimitive.List>
   );
 }

@@ -10,7 +10,6 @@ import {
 } from "@/components/AttachmentSection";
 import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
-import SectionLoadError from "@/components/SectionLoadError";
 import { Badge } from "@/components/ui/badge";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { useViewerCapabilities } from "@/components/ViewerCapabilities";
@@ -49,6 +48,7 @@ export default function ProjectAttachments({
   project: ProjectResponse;
 }) {
   const t = useTranslations("ProjectOverviewPage");
+  const tPickers = useTranslations("Pickers");
   const projectId = initial.id;
   const { access } = useViewerCapabilities();
   const canAttach = access !== "selected";
@@ -62,7 +62,6 @@ export default function ProjectAttachments({
     connections: allConnections,
     loading: resourcesLoading,
     failed,
-    refresh: refreshResources,
   } = useAttachableResources({ enabled: canAttach, withConnections: true });
   // A failed list is said as such, never shown as "no connections yet".
   const connectionsFailed = failed.includes("connections");
@@ -111,7 +110,6 @@ export default function ProjectAttachments({
       {agentsError && <FormError>{agentsError}</FormError>}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <AttachmentCard
-          id="project-agents"
           title={t("agents")}
           icon={AgentIcon}
           addLabel={t("add")}
@@ -121,17 +119,21 @@ export default function ProjectAttachments({
           attached={hydrateAttachments(project.agents, allAgents)}
           available={allAgents}
           emptyLabel={t("noAgents")}
-          emptyAvailable={<p>{t("noAvailableAgents")}</p>}
+          emptyAvailable={t("noAvailableAgents")}
+          manageText={tPickers("manageAgentsLink")}
+          manageHref="/agents"
           onAdd={(item) => addAgentToProjectAction(projectId, item.id)}
           onRemove={(item) => removeAgentFromProjectAction(projectId, item.id)}
           onChanged={onChanged}
           renderTile={(agent) => (
             <AgentAvatar agent={{ id: agent.id, name: agent.name }} size="sm" />
           )}
+          renderAvatar={(agent) => (
+            <AgentAvatar agent={{ id: agent.id, name: agent.name }} size="md" />
+          )}
           itemHref={(agent) => `/agents/${agent.id}`}
         />
         <AttachmentCard
-          id="project-skills"
           title={t("skills")}
           icon={SkillIcon}
           addLabel={t("add")}
@@ -142,7 +144,9 @@ export default function ProjectAttachments({
           available={allSkills}
           loading={resourcesLoading}
           emptyLabel={t("noSkills")}
-          emptyAvailable={<p>{t("noAvailableSkills")}</p>}
+          emptyAvailable={t("noAvailableSkills")}
+          manageText={tPickers("manageSkillsLink")}
+          manageHref="/skills"
           onAdd={(item) => addSkillToProjectAction(projectId, item.id)}
           onRemove={(item) => removeSkillFromProjectAction(projectId, item.id)}
           onChanged={onChanged}
@@ -159,7 +163,6 @@ export default function ProjectAttachments({
         />
 
         <AttachmentCard
-          id="project-mcp"
           title={t("connections")}
           icon={McpIcon}
           addLabel={t("add")}
@@ -171,27 +174,18 @@ export default function ProjectAttachments({
           loading={resourcesLoading}
           emptyLabel={t("noConnections")}
           emptyAvailable={
-            connectionsFailed ? (
-              <SectionLoadError
-                className="mb-0"
-                message={t("connectionsLoadFailed")}
-                onRetry={refreshResources}
-              />
-            ) : (
-              <p>{t("noAvailableConnections")}</p>
-            )
+            connectionsFailed
+              ? t("connectionsLoadFailed")
+              : t("noAvailableConnections")
           }
+          manageText={tPickers("manageMcpsLink")}
+          manageHref="/connections"
           onAdd={(item) => addConnectionToProjectAction(projectId, item.id)}
           onRemove={(item) =>
             removeConnectionFromProjectAction(projectId, item.id)
           }
           onChanged={onChanged}
-          renderMark={(item) => (
-            <EntityMark
-              identity={identityOf(item)}
-              className="h-4 w-4 rounded-sm"
-            />
-          )}
+          pickerIconSrc={(item) => identityOf(item).sources[0]}
           renderTile={(item) => (
             <EntityMark
               identity={identityOf(item)}

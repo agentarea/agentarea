@@ -96,7 +96,17 @@
     },
     "unnamedAgent": "an agent",
     "fileLoadFailed": "Couldn't load the file",
-    "historyLoadFailed": "Couldn't load the file history"
+    "historyLoadFailed": "Couldn't load the file history",
+    "edit": "Edit",
+    "save": "Save",
+    "saveFailed": "Could not save {name}",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "fileName": "File name",
+    "breadcrumb": "Folder path",
+    "new": "New",
+    "newFile": "New file",
+    "createFile": "Create file"
   },
   "Metadata": {
     "agents": "Agents",
@@ -255,7 +265,9 @@
     "audit": "Audit",
     "allWorkspaces": "All workspaces",
     "workspaces": "Workspaces",
-    "pinned": "Pinned"
+    "pinned": "Pinned",
+    "platform": "Platform",
+    "team": "Team"
   },
   "MembersPage": {
     "title": "Members",
@@ -833,8 +845,6 @@
       "triggerOff": "Off",
       "removeTrigger": "Remove trigger",
       "noTriggers": "No triggers. The agent runs only when a task is started for it.",
-      "triggersManagedElsewhere": "Schedules and channels of this agent are managed in Automation.",
-      "openTriggers": "Open Automation",
       "presets": {
         "title": "Start from",
         "loadFailed": "Could not load agent presets. Refresh the page or try again later.",
@@ -883,7 +893,12 @@
       "editInstanceTitle": "Edit {name}",
       "configureMcpServer": "Set up an MCP server",
       "agentToolsLead": "What the agent can call: platform toolsets, MCP servers and OpenAPI connections.",
-      "connectionMissing": "Not connected: this workspace has no such connection, so runs skip it"
+      "connectionMissing": "Not connected: this workspace has no such connection, so runs skip it",
+      "addTrigger": "Add",
+      "triggersLoadFailed": "Could not load schedules and channels",
+      "agentChannels": "Channels",
+      "agentAutomations": "Schedules and automations",
+      "noChannels": "No channels: the agent is reached from the web only."
     },
     "browseCatalog": "Browse the catalog",
     "newTask": "New task",
@@ -1736,7 +1751,8 @@
       "actionRejected": "The task did not accept the action",
       "pauseFailed": "Couldn't pause the task",
       "scheduleFailed": "Could not schedule the task",
-      "errorLoadingConversation": "Error Loading Conversation"
+      "errorLoadingConversation": "Error Loading Conversation",
+      "stopFailed": "Could not stop the agent"
     },
     "ActivityGroup": {
       "working": "Working",
@@ -2265,8 +2281,6 @@
     "taskLoadFailed": "Couldn't load the task"
   },
   "TaskInfoPanel": {
-    "agentTask": "Agent Task",
-    "untitledTask": "Untitled task",
     "overview": "Overview",
     "modelInfo": "Agent info",
     "execution": {
@@ -2984,7 +2998,7 @@
       "provider": "Source",
       "kind": "Kind",
       "kindPlaceholder": "order.* or order.paid",
-      "result": "Result",
+      "result": "Processing",
       "session": "Session",
       "sender": "Sender",
       "clear": "Clear filters",
@@ -3008,7 +3022,7 @@
       "emptyAction": "Open streams",
       "noneMatchingTitle": "No matching events",
       "showPlatformAction": "Show platform events",
-      "onlyPlatformTitle": "Nothing from outside yet",
+      "onlyPlatformTitle": "No external events yet",
       "onlyPlatform": "Only platform events have arrived, and they are hidden from the feed.",
       "loadingOlder": "Loading…",
       "unknownSource": "Removed source"
@@ -3051,11 +3065,13 @@
       "sourcesCount": "{count, plural, one {# source} other {# sources}}",
       "origin": "Origin",
       "origins": {
-        "outside": "From outside",
-        "all": "Outside and platform",
-        "platform": "Platform only"
+        "outside": "External events",
+        "all": "All events",
+        "platform": "Platform events"
       },
-      "allEvents": "All events"
+      "anyResult": "Any status",
+      "allStreams": "All streams",
+      "allSources": "All sources"
     },
     "streamPage": {
       "label": "Stream sections",
@@ -3450,6 +3466,7 @@
     "skillsHeading": "Skills",
     "thisRun": "This run",
     "manageSkillsLink": "Manage skills",
+    "manageAgentsLink": "Manage agents",
     "manageMcpsLink": "Manage connections",
     "appliesInstantly": "Changes apply instantly",
     "nothingFound": "Try something other than “{query}”.",
@@ -4519,8 +4536,7 @@
   "AttachmentSection": {
     "addFailed": "Couldn’t add {item}",
     "removeFailed": "Couldn’t remove {item}",
-    "remove": "Remove {item}",
-    "loading": "Loading…"
+    "remove": "Remove {item}"
   },
   "DetailsCard": {
     "title": "Details",
@@ -5093,5 +5109,37 @@
     "finished": "Finished",
     "openWorkspace": "Open workspace",
     "workspaceEmptyDescription": "This workspace has not run a task."
+  },
+  "MarkdownEditor": {
+    "placeholder": "Write, or press / for a block",
+    "textGroup": "Text",
+    "text": "Text",
+    "h1": "Heading 1",
+    "h2": "Heading 2",
+    "h3": "Heading 3",
+    "h4": "Heading 4",
+    "h5": "Heading 5",
+    "h6": "Heading 6",
+    "quote": "Quote",
+    "divider": "Divider",
+    "listGroup": "Lists",
+    "bulletList": "Bulleted list",
+    "orderedList": "Numbered list",
+    "taskList": "Task list",
+    "advancedGroup": "More",
+    "codeBlock": "Code",
+    "table": "Table",
+    "searchLanguage": "Find a language",
+    "copy": "Copy",
+    "noLanguage": "No such language",
+    "linkPlaceholder": "Paste a link"
+  },
+  "TeamPage": {
+    "title": "Team",
+    "chats": "Agent chats",
+    "chatsEmpty": "No agents you can write to yet.",
+    "chatsLoadFailed": "Could not load agents",
+    "chatLoadFailed": "Could not load the conversation",
+    "agentProfile": "Profile"
   }
 }

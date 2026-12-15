@@ -66,9 +66,12 @@ interface Created {
 export function CreateChannelForm({
   types,
   agents,
+  agentId,
 }: {
   types: SourceType[];
   agents: SelectableAgent[];
+  /** The agent the channel is made for, when the link names one. */
+  agentId?: string;
 }) {
   const t = useTranslations("ChannelsPage.create");
   const tSenders = useTranslations("EventsPage.sources.senders");
@@ -84,7 +87,7 @@ export function CreateChannelForm({
       credentials: {},
       settings: {},
       senders: DEFAULT_SENDERS,
-      agentId: agents.length === 1 ? agents[0].id : "",
+      agentId: agentId ?? (agents.length === 1 ? agents[0].id : ""),
     },
   });
   const typeSlug = useWatch({ control, name: "sourceType" });
