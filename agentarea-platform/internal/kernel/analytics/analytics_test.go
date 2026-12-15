@@ -26,14 +26,14 @@ func TestEnumLabel(t *testing.T) {
 func TestRunRefusedSkipsBillingOutages(t *testing.T) {
 	c := &tally{}
 	s := func(v string) *string { return &v }
-	for _, code := range []*string{nil, s("no_credits"), s("credit_limit_reached"), s("billing_unavailable"), s("billing_error"), s("account_unresolved"), s("budget")} {
+	for _, code := range []*string{nil, s("no_credits"), s("credit_limit_reached"), s("billing_unavailable"), s("billing_error"), s("account_unresolved"), s("plan_required"), s("budget")} {
 		RunRefused(c, code)
 	}
 	var reasons []string
 	for _, l := range c.got {
 		reasons = append(reasons, l["reason"])
 	}
-	if !reflect.DeepEqual(reasons, []string{"policy_denied", "no_credits", "no_credits", "other"}) {
+	if !reflect.DeepEqual(reasons, []string{"policy_denied", "no_credits", "no_credits", "plan_required", "other"}) {
 		t.Fatal(reasons)
 	}
 }
