@@ -18,7 +18,7 @@ func insightsPorts(d coreDeps, m *moduleSet) insights.Later {
 		Triggers: m.streams.TriggerBoard(), AllTriggers: m.streams.Triggers(),
 		Wallets: m.wallet.Wallets(), Connections: m.connections.ConnectionBoard(), Specs: m.catalog.MCPSpecs(),
 		Agents: m.agents.Network(), Lookup: m.agents.Lookup(), Caps: m.governance.SpendCaps(),
-		Owners: m.identity.WorkspaceOwners(), Members: d.Graph, Pricing: pricing, Usage: usage,
+		Owners: m.identity.WorkspaceOwners(), Members: d.Graph, Access: d.Graph, Pricing: pricing, Usage: usage,
 		Pulse: insightsservice.PulseReads{
 			Identity: m.identity.TenantCounts(), Runs: m.runsSurface.TenantCounts(), Agents: m.agents.TenantCounts(),
 			Connections: m.connections.TenantCounts(), Catalog: m.catalog.TenantCounts(), Models: m.models.TenantCounts(),

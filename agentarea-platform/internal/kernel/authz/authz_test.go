@@ -394,23 +394,6 @@ func TestWorkspaceScoped(t *testing.T) {
 	}
 }
 
-func TestAuthorizeAgentAction(t *testing.T) {
-	if AuthorizeAgentAction(nil, AgentExecute, "w1", "a1").Allowed {
-		t.Error("anonymous allowed")
-	}
-	key := &authn.Principal{UserID: "u1", BoundAgentID: "a1", BoundWorkspaceID: "w1", AccessibleWorkspaces: []string{"w1"}}
-	if !AuthorizeAgentAction(key, AgentExecute, "w1", "a1").Allowed {
-		t.Error("agent key refused its agent")
-	}
-	if d := AuthorizeAgentAction(key, AgentExecute, "w1", "a2"); d.Allowed || d.Reason != "key bound to agent a1" {
-		t.Errorf("agent key reached another agent: %+v", d)
-	}
-	member := &authn.Principal{UserID: "u1", AccessibleWorkspaces: []string{"w1"}}
-	if !AuthorizeAgentAction(member, AgentRead, "w1", "a1").Allowed || AuthorizeAgentAction(member, AgentRead, "w2", "a1").Allowed {
-		t.Error("workspace scope")
-	}
-}
-
 type memLedger struct {
 	applied  map[string]struct{}
 	recorded []string

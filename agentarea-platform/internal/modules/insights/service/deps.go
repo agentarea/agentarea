@@ -44,8 +44,10 @@ type Reads struct {
 	Caps        governanceapi.SpendCaps
 	Owners      identityapi.WorkspaceOwners
 	Members     authz.Reader
-	Pricing     money.CustomerPricing
-	Usage       money.UsageSource
+	// Access answers who may run each agent: can_invoke, asked per person and agent.
+	Access  authz.BatchChecker
+	Pricing money.CustomerPricing
+	Usage   money.UsageSource
 	// Pulse are the owners' parts of the installation pulse.
 	Pulse PulseReads
 }

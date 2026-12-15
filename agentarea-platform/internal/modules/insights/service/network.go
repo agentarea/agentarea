@@ -89,7 +89,7 @@ func (s *Service) specJSON(ctx context.Context, ws scope.Workspace, id string, p
 }
 
 // PeopleAccess is GET /network/people-access for a workspace admin: who of
-// the workspace's people may run which agent (agent:execute admission), at
+// the workspace's people may run which agent (can_invoke in the graph, asked for each person and agent), at
 // most MaxPeople by MaxAgents. The admin check comes before any read.
 func (s *Service) PeopleAccess(ctx context.Context, c authn.Caller) (PeopleAccess, error) {
 	if err := s.d.Admin(ctx); err != nil {
@@ -114,6 +114,7 @@ func (s *Service) PeopleAccess(ctx context.Context, c authn.Caller) (PeopleAcces
 	out := PeopleAccess{WorkspaceID: ws.ID(), People: []Person{}, Access: []Access{},
 		TotalPeople: total, TotalAgents: len(agents),
 		Complete: len(selected) == total && len(chosen) == len(agents)}
+	items := make([]authz.CheckItem, 0, len(selected)*len(chosen))
 	for _, id := range selected {
 		p := Person{UserID: id}
 		if id == c.UserID && c.Email != "" {
@@ -121,11 +122,21 @@ func (s *Service) PeopleAccess(ctx context.Context, c authn.Caller) (PeopleAcces
 			p.Email = &email
 		}
 		out.People = append(out.People, p)
-		subject := &authn.Principal{UserID: id, AccessibleWorkspaces: []string{ws.ID()}}
 		for _, a := range chosen {
-			d := authz.AuthorizeAgentAction(subject, authz.AgentExecute, ws.ID(), a.ID)
-			out.Access = append(out.Access, Access{UserID: id, AgentID: a.ID, Allowed: d.Allowed, Reason: d.Reason})
+			items = append(items, authz.CheckItem{Subject: authz.UserSubject(id), Relation: authz.CanInvoke, ObjectType: authz.TypeResource, ObjectID: a.ID})
 		}
+	}
+	allowed, err := r.Access.BatchCheck(ctx, items)
+	if err != nil {
+		s.d.Log.ErrorContext(ctx, "Failed to check who may run the network's agents", "error", err)
+		return PeopleAccess{}, fmt.Errorf("%w: %w", ErrMembershipGraphDown, err)
+	}
+	for i, it := range items {
+		reason := "no grant to run the agent"
+		if allowed[i] {
+			reason = "may run the agent"
+		}
+		out.Access = append(out.Access, Access{UserID: selected[i/len(chosen)], AgentID: it.ObjectID, Allowed: allowed[i], Reason: reason})
 	}
 	return out, nil
 }
