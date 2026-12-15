@@ -6,33 +6,34 @@ settings:
 
 overrides:
   '@ai-sdk/provider-utils@<3.0.28': 3.0.28
+  axios@>=1.0.0 <1.20.0: 1.20.0
   '@babel/core@<=7.29.0': 7.29.6
   '@babel/plugin-transform-modules-systemjs@<7.29.4': 7.29.4
-  '@hono/node-server@<2.1.6': 2.1.6
-  '@humanfs/node@<0.16.8': 0.16.8
-  '@modelcontextprotocol/sdk@>=1.12.0 <1.32.0': 1.32.0
-  axios@>=1.0.0 <1.20.0: 1.20.0
   baseline-browser-mapping@<2.11.0: 2.11.0
   body-parser@>=2.0.0 <2.4.0: 2.4.0
   brace-expansion@<1.1.21: 1.1.21
   brace-expansion@>=2.0.0 <2.1.7: 2.1.7
   brace-expansion@>=3.0.0 <5.0.12: 5.0.12
   browserslist@<4.28.7: 4.28.7
-  css-what@<8.1.0: 8.1.0
   cross-spawn@<7.1.1: 7.1.1
+  css-what@<8.1.0: 8.1.0
   esbuild@>=0.27.3 <0.28.1: 0.28.1
   fast-copy@>=4.0.0 <4.1.0: 4.1.0
   fast-uri@>=3.0.0 <3.1.9: 3.1.9
   form-data@>=4.0.0 <4.0.6: 4.0.6
   glob@>=9.0.0 <14.0.2: 14.0.6
+  '@hono/node-server@<2.1.6': 2.1.6
   hono@<4.13.16: 4.13.16
+  '@humanfs/node@<0.16.8': 0.16.8
   icu-minify@<4.12.0: 4.12.0
   ip-address@<10.7.4: 10.7.4
   js-yaml@>=3.0.0 <3.15.0: 3.15.0
   js-yaml@>=4.0.0 <4.3.2: 4.3.2
+  katex@<0.18.2: 0.18.2
   linkify-it@<5.0.2: 5.0.2
   markdown-it@<14.3.3: 14.3.3
   minimatch@>=7.0.0 <11.0.10: 11.0.10
+  '@modelcontextprotocol/sdk@>=1.12.0 <1.32.0': 1.32.0
   nanoid@<3.3.18: 3.3.18
   postcss-selector-parser@<7.1.6: 7.1.6
   postcss@<8.5.23: 8.5.23
@@ -6152,8 +6153,8 @@ packages:
   jws@4.0.1:
     resolution: {integrity: sha512-EKI/M/yqPncGUUh44xz0PxSidXFr/+r0pA70+gIYhjv+et7yxM+s29Y+VGDkovRofQem0fs7Uvf4+YmAdyRduA==}
 
-  katex@0.16.47:
-    resolution: {integrity: sha512-Eeo8Ys1doU1z+x8AZsPpQu+p/QcZBI5PeOo7QGQdy2x2m0MU/hYagBbGOmXwr5KVbEfVuWv9LpnQWeehogurjg==}
+  katex@0.18.2:
+    resolution: {integrity: sha512-3snve4y0SXTMequLim1FMiPvLGElySam0blN5xQZBqEY3lOJz1TnuaaiugnBZBqHzlSAGmFTYL7MCQkORuLKCA==}
     hasBin: true
 
   katex@0.19.1:
@@ -14702,7 +14703,7 @@ snapshots:
       jwa: 2.0.1
       safe-buffer: 5.2.1
 
-  katex@0.16.47:
+  katex@0.18.2:
     dependencies:
       commander: 8.3.0
 
@@ -15226,7 +15227,7 @@ snapshots:
     dependencies:
       '@types/katex': 0.16.8
       devlop: 1.1.0
-      katex: 0.16.47
+      katex: 0.18.2
       micromark-factory-space: 2.0.1
       micromark-util-character: 2.1.1
       micromark-util-symbol: 2.0.1
