@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/analytics"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
@@ -329,6 +330,8 @@ type Deps struct {
 	Media     modelsapi.Media
 	VideoJobs modelsapi.VideoJobs
 	Tools     map[string]ToolCaller
+	// Graph decides whether the run's agent may invoke the agent it delegates to.
+	Graph authz.Checker
 	// RemoteTasks reads and stops the tasks remote delegates run; nil leaves them unreachable.
 	RemoteTasks RemoteTaskCaller
 	// Web are the agentarea/web toolset's transports.

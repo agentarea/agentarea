@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
@@ -91,8 +93,17 @@ func a2aSetup(t *testing.T, out http.RoundTripper) a2aFixture {
 		"agentkey": {UserID: "u3", BoundAgentID: f.agent, BoundWorkspaceID: f.ws, Credential: &authn.Credential{Kind: authn.KindAPIKey, KeyID: "k1"}},
 		"otherkey": {UserID: "u3", BoundAgentID: uuid.NewString(), BoundWorkspaceID: f.ws, Credential: &authn.Credential{Kind: authn.KindAPIKey, KeyID: "k2"}},
 		"limited":  {UserID: "slow", AccessibleWorkspaces: []string{f.ws}},
+		"reader":   {UserID: "u4", AccessibleWorkspaces: []string{f.ws}},
+		"outsider": {UserID: "u5", AccessibleWorkspaces: []string{f.ws}},
 	}
-	svc := service.New(service.Deps{DB: d})
+	g := a2aTestGraph{}
+	for _, agent := range []string{f.agent, f.archived} {
+		for _, grant := range []string{"User:u1 can_read", "User:u1 can_invoke", "User:u3 can_read", "User:u3 can_invoke",
+			"User:slow can_read", "User:u4 can_read"} {
+			g[grant+" "+agent] = true
+		}
+	}
+	svc := service.New(service.Deps{DB: d, Graph: g})
 	a2a := service.NewA2A(svc, service.A2APorts{
 		APIURL: "http://api.test/", AgentURL: "https://{agent_id}.a2a.example.com",
 		Principal: func(_ context.Context, token string) (*authn.Principal, error) {
@@ -118,6 +129,28 @@ func a2aSetup(t *testing.T, out http.RoundTripper) a2aFixture {
 	f.h = r
 	return f
 }
+
+// a2aTestGraph grants "<subject> <relation> <agent id>".
+type a2aTestGraph map[string]bool
+
+func (g a2aTestGraph) Check(_ context.Context, subject, relation, _, id string) (bool, error) {
+	return g[subject+" "+relation+" "+id], nil
+}
+
+// ListObjects is never called: agents lists by asking about each row (ADR-0070).
+func (g a2aTestGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
+	return nil, errors.New("the agents service does not list the graph")
+}
+
+func (g a2aTestGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
+}
+
+func (a2aTestGraph) Write(context.Context, []authz.Tuple, []authz.Tuple) error { return nil }
 
 type a2aReq struct {
 	method, path, body, token, host, version string
@@ -192,6 +225,10 @@ func TestA2AAuthorizationAtTheEdge(t *testing.T) {
 	a2aExpect(t, a2aDo(t, f.h, a2aReq{method: "POST", path: rpc, body: body, token: "unknown"}), 401, "Authentication required")
 	a2aExpect(t, a2aDo(t, f.h, a2aReq{method: "POST", path: rpc, body: body, token: "stranger"}), 403, "Insufficient permissions. Required: agent:read")
 	a2aExpect(t, a2aDo(t, f.h, a2aReq{method: "POST", path: rpc, body: body, token: "otherkey"}), 403, "Insufficient permissions. Required: agent:read")
+	a2aExpect(t, a2aDo(t, f.h, a2aReq{method: "POST", path: rpc, body: body, token: "outsider"}), 403, "Insufficient permissions. Required: agent:read")
+	a2aExpect(t, a2aDo(t, f.h, a2aReq{method: "GET", path: "/v1/agents/" + f.agent + "/a2a/well-known", token: "outsider"}), 403, "Required: agent:read")
+	a2aExpect(t, a2aDo(t, f.h, a2aReq{method: "POST", path: rpc, body: body, token: "reader"}), 403, "Insufficient permissions. Required: agent:execute")
+	a2aExpect(t, a2aDo(t, f.h, a2aReq{method: "GET", path: "/v1/agents/" + f.agent + "/a2a/well-known", token: "reader"}), 200)
 	limited := a2aDo(t, f.h, a2aReq{method: "POST", path: rpc, body: body, token: "limited"})
 	a2aExpect(t, limited, 429, "Rate limit exceeded")
 	if limited.Header().Get("Retry-After") != "7" {

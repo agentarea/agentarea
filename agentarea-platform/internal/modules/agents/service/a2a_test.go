@@ -9,22 +9,76 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 )
 
-func TestA2AAllowed(t *testing.T) {
+// a2aGraph grants the relations it lists, keyed "<subject> <relation>", on any agent.
+type a2aGraph struct {
+	Graph
+	grants map[string]bool
+	err    error
+}
+
+func (g a2aGraph) Check(_ context.Context, subject, relation, _, _ string) (bool, error) {
+	return g.grants[subject+" "+relation], g.err
+}
+
+func TestA2AAllowedAsksTheGraph(t *testing.T) {
+	ctx := context.Background()
 	agent := domain.Agent{ID: "a1", WorkspaceID: "w1"}
+	g := a2aGraph{grants: map[string]bool{
+		"User:reader can_read": true,
+		"User:runner can_read": true, "User:runner can_invoke": true,
+		"User:issuer can_read": true, "User:issuer can_invoke": true,
+	}}
+	member := func(user string) *authn.Principal {
+		return &authn.Principal{UserID: user, AccessibleWorkspaces: []string{"w1"}}
+	}
 	for name, c := range map[string]struct {
-		p    *authn.Principal
-		want bool
+		p          *authn.Principal
+		permission string
+		want       bool
 	}{
-		"anonymous":            {nil, false},
-		"member":               {&authn.Principal{UserID: "u", AccessibleWorkspaces: []string{"w1"}}, true},
-		"outsider":             {&authn.Principal{UserID: "u", AccessibleWorkspaces: []string{"w2"}}, false},
-		"own key":              {&authn.Principal{UserID: "u", BoundAgentID: "a1", BoundWorkspaceID: "w1"}, true},
-		"key of another agent": {&authn.Principal{UserID: "u", BoundAgentID: "a2", BoundWorkspaceID: "w1", AccessibleWorkspaces: []string{"w1"}}, false},
-		"key of another ws":    {&authn.Principal{UserID: "u", BoundAgentID: "a1", BoundWorkspaceID: "w2"}, false},
+		"anonymous":                      {nil, A2APermRead, false},
+		"member the graph gives nothing": {member("nobody"), A2APermRead, false},
+		"member who reads":               {member("reader"), A2APermRead, true},
+		"member who reads, rpc":          {member("reader"), A2APermExecute, false},
+		"member who runs, rpc":           {member("runner"), A2APermExecute, true},
+		"credential of another ws":       {&authn.Principal{UserID: "runner", AccessibleWorkspaces: []string{"w2"}}, A2APermExecute, false},
+		"own key, issuer may run":        {&authn.Principal{UserID: "issuer", BoundAgentID: "a1", BoundWorkspaceID: "w1"}, A2APermExecute, true},
+		"own key, issuer may not run":    {&authn.Principal{UserID: "reader", BoundAgentID: "a1", BoundWorkspaceID: "w1"}, A2APermExecute, false},
+		"key of another agent":           {&authn.Principal{UserID: "issuer", BoundAgentID: "a2", BoundWorkspaceID: "w1", AccessibleWorkspaces: []string{"w1"}}, A2APermRead, false},
+		"key of another ws":              {&authn.Principal{UserID: "issuer", BoundAgentID: "a1", BoundWorkspaceID: "w2"}, A2APermRead, false},
 	} {
-		if got := a2aAllowed(c.p, agent); got != c.want {
-			t.Errorf("%s: %v", name, got)
+		got, err := a2aAllowed(ctx, g, c.p, agent, c.permission)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %v %v", name, got, err)
 		}
+	}
+	boom := errors.New("graph unreachable")
+	if _, err := a2aAllowed(ctx, a2aGraph{err: boom}, member("runner"), agent, A2APermRead); !errors.Is(err, boom) {
+		t.Errorf("an unanswered check: %v", err)
+	}
+	var unwired *UnwiredError
+	if _, err := a2aAllowed(ctx, nil, member("runner"), agent, A2APermRead); !errors.As(err, &unwired) {
+		t.Errorf("no graph: %v", err)
+	}
+}
+
+func TestA2ARequireExecuteRefusesAReader(t *testing.T) {
+	ctx := context.Background()
+	g := a2aGraph{grants: map[string]bool{"User:reader can_read": true, "User:runner can_read": true, "User:runner can_invoke": true}}
+	a := NewA2A(&Service{d: Deps{Graph: g}}, A2APorts{})
+	adm := A2AAdmission{Agent: domain.Agent{ID: "a1", WorkspaceID: "w1"},
+		Principal: &authn.Principal{UserID: "reader", AccessibleWorkspaces: []string{"w1"}}, Auth: domain.A2AAuth{Permissions: []string{A2APermRead}}}
+	var forbidden *A2AForbiddenError
+	if err := a.Require(ctx, &adm, A2APermExecute); !errors.As(err, &forbidden) || forbidden.Permission != A2APermExecute {
+		t.Fatalf("a reader calling the agent: %v", err)
+	}
+	adm.Principal.UserID = "runner"
+	if err := a.Require(ctx, &adm, A2APermExecute); err != nil || adm.Auth.Permissions[0] != A2APermExecute {
+		t.Fatalf("a member who may run it: %v %v", err, adm.Auth.Permissions)
+	}
+	adm.Principal = nil
+	if err := a.Require(ctx, &adm, A2APermExecute); !errors.Is(err, ErrA2AAuthRequired) {
+		t.Fatalf("anonymous: %v", err)
 	}
 }
 

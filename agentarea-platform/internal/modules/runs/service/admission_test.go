@@ -113,7 +113,7 @@ func TestADelegationOverTheLimitIsReportedToTheParent(t *testing.T) {
 	d := openDB(t)
 	p, parent := seed(t, d)
 	child := uuid.NewString()
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{},
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{},
 		Agents: fakeAgents{child: {Name: "helper", ModelID: "m1"}}, Admission: &atMost{max: 2}})
 	created, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child,
 		TargetAgentName: "helper", RunBudget: dec("1")})

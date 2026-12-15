@@ -7,8 +7,11 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 )
@@ -57,6 +60,33 @@ func TestA2AAgentTasksRefusesAnOffsetPastInt32(t *testing.T) {
 		t.Fatalf("an offset past int32: %v", err)
 	}
 	if _, _, err := s.A2A().AgentTasks(ctx, p.AgentID, 10, math.MaxInt32); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An agent's A2A endpoint acts on that agent's tasks only: another agent's
+// task, even in the same workspace, is not found there.
+func TestA2ATaskMethodsActOnTheAgentsOwnTasks(t *testing.T) {
+	s, p, _, _, _, ctx := createSurface(t)
+	got, err := s.Create(ctx, CreateRequest{AgentID: p.AgentID, Description: "go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, other := got.Task.ID, uuid.NewString()
+	if _, ok, err := s.A2A().Task(ctx, other, task, false); err != nil || ok {
+		t.Fatalf("another agent's task was read: %v %v", ok, err)
+	}
+	if ok, err := s.A2A().Cancel(ctx, other, task); err != nil || ok {
+		t.Fatalf("another agent's task was cancelled: %v %v", ok, err)
+	}
+	if err := s.A2A().SetParameters(ctx, other, task, wirejson.Object{{Key: "k", Value: "v"}}); !errors.Is(err, agentsapi.ErrA2ATaskNotFound) {
+		t.Fatalf("another agent's task took parameters: %v", err)
+	}
+	own, ok, err := s.A2A().Task(ctx, p.AgentID, task, false)
+	if err != nil || !ok || own.Status != "running" || len(own.Parameters) != 0 {
+		t.Fatalf("the agent's own task: %+v %v %v", own, ok, err)
+	}
+	if err := s.A2A().SetParameters(ctx, p.AgentID, task, wirejson.Object{{Key: "k", Value: "v"}}); err != nil {
 		t.Fatal(err)
 	}
 }

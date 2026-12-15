@@ -352,6 +352,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 			"remote_agent": remoteAgentCaller{t: m.connections.RemoteAgents()},
 		},
 		RemoteTasks: remoteAgentCaller{t: m.connections.RemoteAgents()},
+		Graph:       d.Graph,
 		Settings:    d.RunSettings, Telemetry: d.Telemetry, ToolMetrics: d.ToolMetrics, Log: d.Log,
 		Definitions: newRunDefinitions(runTools{t: m.connections.RunTools()}, runSkillsPort{s: m.agents.RunSkills()},
 			runInstructionsPort{p: m.projects.RunInstructions()}, runInputsPort{i: m.sandbox.RunInputs()}),

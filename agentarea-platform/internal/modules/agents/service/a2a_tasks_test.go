@@ -31,8 +31,11 @@ func (f *fakeA2ARuns) Start(context.Context, agentsapi.A2AStart) (string, error)
 	return "", errors.New("not used")
 }
 
-func (f *fakeA2ARuns) Task(_ context.Context, id string, live bool) (agentsapi.A2ATask, bool, error) {
+func (f *fakeA2ARuns) Task(_ context.Context, agentID, id string, live bool) (agentsapi.A2ATask, bool, error) {
 	t, ok := f.tasks[id]
+	if ok && t.AgentID != agentID {
+		return agentsapi.A2ATask{}, false, nil
+	}
 	if ok && live && t.Status == "running" && len(f.cancelled) > 0 {
 		t.Status = "cancelled"
 	}
@@ -46,7 +49,10 @@ func (f *fakeA2ARuns) MayAct(context.Context, agentsapi.A2ATask) error {
 	return nil
 }
 
-func (f *fakeA2ARuns) Cancel(_ context.Context, id string) (bool, error) {
+func (f *fakeA2ARuns) Cancel(_ context.Context, agentID, id string) (bool, error) {
+	if f.tasks[id].AgentID != agentID {
+		return false, nil
+	}
 	f.cancelled = append(f.cancelled, id)
 	return true, nil
 }
@@ -60,7 +66,10 @@ func (f *fakeA2ARuns) AgentTasks(_ context.Context, _ string, limit, offset int)
 	return all[offset:end], int64(len(all)), nil
 }
 
-func (f *fakeA2ARuns) SetParameters(_ context.Context, id string, p wirejson.Object) error {
+func (f *fakeA2ARuns) SetParameters(_ context.Context, agentID, id string, p wirejson.Object) error {
+	if f.tasks[id].AgentID != agentID {
+		return agentsapi.ErrA2ATaskNotFound
+	}
 	if f.params == nil {
 		f.params = map[string]wirejson.Object{}
 	}
@@ -169,6 +178,28 @@ func TestA2ATaskOfAnotherAgentIsNotFound(t *testing.T) {
 	_, err := w.tasks.Handle(context.Background(), w.call("GetTask", domain.A2AJSON{{Key: "id", Value: w.task}}))
 	if rpcCode(t, err) != domain.A2ACodeTaskNotFound {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestA2ACancelOfAnotherAgentsTaskIsNotFound(t *testing.T) {
+	w := newA2AWorld(t, "running")
+	other := w.runs.tasks[w.task]
+	other.AgentID = uuid.NewString()
+	w.runs.tasks[w.task] = other
+	for _, method := range []string{"CancelTask", "SubscribeToTask"} {
+		call := w.call(method, domain.A2AJSON{{Key: "id", Value: w.task}})
+		var err error
+		if method == "CancelTask" {
+			_, err = w.tasks.Handle(context.Background(), call)
+		} else {
+			err = w.tasks.Stream(context.Background(), call, func(domain.A2AJSON) error { return nil })
+		}
+		if rpcCode(t, err) != domain.A2ACodeTaskNotFound {
+			t.Errorf("%s: %v", method, err)
+		}
+	}
+	if len(w.runs.cancelled) != 0 {
+		t.Errorf("another agent's task was cancelled: %v", w.runs.cancelled)
 	}
 }
 

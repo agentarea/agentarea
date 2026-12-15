@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
@@ -54,11 +55,16 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 	if in.RunBudget == nil {
 		return DelegationOutput{}, nonRetryable("ValueError", "delegation request is missing its allocated run budget", nil)
 	}
-	if s.d.Agents == nil || s.d.Policies == nil || s.d.Audit == nil {
-		return DelegationOutput{}, errors.New("delegation needs the agent definitions, the policy resolver and the audit writer")
+	if s.d.Agents == nil || s.d.Policies == nil || s.d.Audit == nil || s.d.Graph == nil {
+		return DelegationOutput{}, errors.New("delegation needs the agent definitions, the policy resolver, the audit writer and the authorization graph")
 	}
 	failed := func(err error) (DelegationOutput, error) {
 		return DelegationOutput{Status: "failed", Error: err.Error()}, nil
+	}
+	if err := s.mayDelegate(ctx, p, in.TargetAgentID); errors.Is(err, authz.ErrDenied) {
+		return failed(err)
+	} else if err != nil {
+		return DelegationOutput{}, err
 	}
 	def, agent, err := s.agent(ctx, p, in.TargetAgentID)
 	switch {
@@ -138,6 +144,24 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 
 var errQuotaRefused = errors.New("task limit refused the delegation")
 
+// mayDelegate asks the graph whether the run's agent may invoke the agent it
+// hands work to (ADR-0046): configuring the delegate granted it, removing it
+// took it away. A refusal wraps authz.ErrDenied; a graph that cannot answer is
+// an error, retried.
+func (s *Service) mayDelegate(ctx context.Context, p Principal, targetAgentID string) error {
+	if p.AgentID == "" {
+		return nonRetryable("ValueError", "a delegation names no delegating agent", nil)
+	}
+	ok, err := s.d.Graph.Check(ctx, authz.AgentSubject(p.AgentID), authz.CanInvoke, authz.TypeResource, targetAgentID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("agent %s may not delegate to agent %s: %w", p.AgentID, targetAgentID, authz.ErrDenied)
+	}
+	return nil
+}
+
 // useQuotas counts the child's start against each task limit of its agent,
 // by the parent's app metadata; refusal is what the delegating agent reads
 // when one has no room or the metadata lacks what one counts by.
@@ -195,11 +219,16 @@ func (s *Service) ContinueDelegationTask(ctx context.Context, p Principal, in Co
 	if in.RunBudget == nil {
 		return ContinueOutput{}, nonRetryable("ValueError", "delegation request is missing its allocated run budget", nil)
 	}
-	if s.d.Policies == nil {
-		return ContinueOutput{}, errors.New("continuing a delegation needs the policy resolver")
+	if s.d.Policies == nil || s.d.Graph == nil {
+		return ContinueOutput{}, errors.New("continuing a delegation needs the policy resolver and the authorization graph")
 	}
 	failed := func(msg string) (ContinueOutput, error) {
 		return ContinueOutput{DelegationOutput: DelegationOutput{Status: "failed", Error: msg}}, nil
+	}
+	if err := s.mayDelegate(ctx, p, in.TargetAgentID); errors.Is(err, authz.ErrDenied) {
+		return failed(err.Error())
+	} else if err != nil {
+		return ContinueOutput{}, err
 	}
 	t, ok, err := loadTask(ctx, s.d.DB, ws, in.ChildTaskID)
 	if err != nil {

@@ -174,8 +174,8 @@ func (h a2aHandlers) rpc(w http.ResponseWriter, r *http.Request) {
 	h.serveRPC(w, r, chi.URLParam(r, "agent_id"), h.a.APIRPCURL)
 }
 
-// serveRPC is the read check, the rate limit, the execute check (the same
-// decision) and the dispatcher, in FastAPI's dependency order.
+// serveRPC is the read check, the rate limit, the execute check and the
+// dispatcher, in FastAPI's dependency order.
 func (h a2aHandlers) serveRPC(w http.ResponseWriter, r *http.Request, rawID string, rpcURL func(uuid.UUID) string) {
 	adm, admitted := h.admit(w, r, rawID)
 	if !admitted {
@@ -192,7 +192,10 @@ func (h a2aHandlers) serveRPC(w http.ResponseWriter, r *http.Request, rawID stri
 		h.errs.Write(w, r, err)
 		return
 	}
-	adm.Auth.Permissions = []string{service.A2APermExecute}
+	if err := h.a.Require(r.Context(), &adm, service.A2APermExecute); err != nil {
+		h.errs.Write(w, r, err)
+		return
+	}
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, h.maxBody))
 	if tooLarge := (*http.MaxBytesError)(nil); errors.As(err, &tooLarge) {
 		err = errors.Join(httpx.ErrBodyTooLarge, err)
