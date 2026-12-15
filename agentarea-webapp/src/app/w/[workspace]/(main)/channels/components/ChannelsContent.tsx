@@ -3,7 +3,7 @@ import EmptyState from "@/components/EmptyState";
 import ChannelsScene from "@/components/illustrations/ChannelsScene";
 import { listAgents } from "@/lib/api";
 import { getTriggerLane } from "../../triggers/components/triggerDisplay";
-import { triggerFeeds } from "../../triggers/components/triggerFeeds";
+import { enrichTriggers } from "../../triggers/components/triggerFeeds";
 import { getTriggersCached } from "../../triggers/components/triggersData";
 import TriggersTable from "../../triggers/components/TriggersTable";
 
@@ -24,20 +24,9 @@ export default async function ChannelsContent() {
   }
 
   const names = new Map((agents.data ?? []).map((a) => [a.id, a.name]));
-  const feeds = await triggerFeeds(triggers.triggers);
-  const channels = triggers.triggers
-    .map((trigger) => {
-      const feed = trigger.stream_id ? feeds.get(trigger.stream_id) : undefined;
-      return {
-        ...trigger,
-        agent_name: names.get(trigger.agent_id),
-        stream_name: feed?.name,
-        platform_stream: feed?.platform,
-        channel: feed?.channel,
-        sources: feed?.sources,
-      };
-    })
-    .filter((trigger) => getTriggerLane(trigger) === "channel");
+  const channels = (await enrichTriggers(triggers.triggers, names)).filter(
+    (trigger) => getTriggerLane(trigger) === "channel"
+  );
 
   if (channels.length === 0) {
     return (

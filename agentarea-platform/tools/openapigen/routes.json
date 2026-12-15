@@ -836,6 +836,10 @@
   "router_file": "projects"
  },
  {
+  "operation_id": "create_project_directory_v1_projects__project_id__files_directories_post",
+  "router_file": "projects"
+ },
+ {
   "operation_id": "stream_project_file_v1_projects__project_id__files_download__file_path__get",
   "router_file": "projects"
  },

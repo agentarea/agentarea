@@ -172,11 +172,6 @@ export default function FeedToolbar({
           return {
             value: origin,
             label: t(`toolbar.origins.${origin}`),
-            // "Outside and platform" is every event: the button says so in
-            // fewer words, the row keeps the name that explains it.
-            ...(origin === "all" && {
-              triggerLabel: t("toolbar.allEvents"),
-            }),
             icon: <Icon className={ICON} />,
           };
         }),
@@ -199,7 +194,7 @@ export default function FeedToolbar({
           {
             value: ALL,
             label: t("list.all"),
-            triggerLabel: t("list.stream"),
+            triggerLabel: t("toolbar.allStreams"),
             icon: <EntityIcon kind="stream" className={ICON} />,
           },
         ],
@@ -241,7 +236,7 @@ export default function FeedToolbar({
         {
           value: ALL,
           label: t("list.all"),
-          triggerLabel: t("list.provider"),
+          triggerLabel: t("toolbar.allSources"),
           icon: <Shapes className={ICON} />,
         },
         ...(legacyType

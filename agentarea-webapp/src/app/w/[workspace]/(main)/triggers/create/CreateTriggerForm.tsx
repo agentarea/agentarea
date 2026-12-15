@@ -76,7 +76,7 @@ interface CreateTriggerFormProps {
   streams: StreamOptions;
   initialData?: TriggerResponse;
   /** A new trigger on this stream, from a link that names it. */
-  preset?: { streamId: string };
+  preset?: { streamId?: string; agentId?: string };
 }
 
 const INLINE_ERROR_FIELDS = new Set([
@@ -138,7 +138,7 @@ export function CreateTriggerForm({
   );
   const [nameEdited, setNameEdited] = useState(isEditing);
   const [selectedAgentId, setSelectedAgentId] = useState(
-    initialData?.agent_id ?? ""
+    initialData?.agent_id ?? preset?.agentId ?? ""
   );
   const [streamId, setStreamId] = useState(
     initialData?.stream_id ?? presetStream ?? ""

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TaskCost } from "@/api/client/types.gen";
 import type { Delegation } from "@/lib/events/delegation";
-import { costBreakdown } from "./costBreakdown";
+import { costBreakdown, spentOnTools } from "./costBreakdown";
 
 const cost: TaskCost = {
   task_id: "root",
@@ -143,5 +143,27 @@ describe("costBreakdown", () => {
   it("keeps the totals the ledger gave", () => {
     const b = costBreakdown(cost, []);
     expect([b.total, b.charged, b.ownKeys]).toEqual([5.05, 4.75, 0.3]);
+  });
+});
+
+// The panel listed completion and other platform built-ins among what was spent.
+describe("spentOnTools", () => {
+  const tool = (name: string, amount: number, server: string | null) => ({
+    name,
+    server,
+    connection_id: server ? `c-${server}` : null,
+    calls: 1,
+    failed: 0,
+    amount,
+  });
+  it("drops free platform built-ins and puts paid tools first", () => {
+    expect(
+      spentOnTools([
+        tool("completion", 0, null),
+        tool("search", 0, "github"),
+        tool("enrich", 0.2, "apollo"),
+        tool("web_fetch", 0.1, null),
+      ]).map((t) => t.name)
+    ).toEqual(["enrich", "web_fetch", "search"]);
   });
 });

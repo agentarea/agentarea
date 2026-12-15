@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import type JSZip from "jszip";
 import {
   Bot,
+  ChevronRight,
   Code,
   Download,
   History,
   Loader2,
+  Pencil,
   Trash2,
   User,
   X,
@@ -17,6 +20,7 @@ import { FileTypeIcon } from "@/components/Chat/utils/fileIcon";
 import CopyContentsButton from "@/components/CopyContentsButton";
 import FormError from "@/components/FormError";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import {
   apiErrorMessage,
   formatApiError,
@@ -43,6 +47,22 @@ import {
 import { TextPreview } from "./text-preview";
 
 type ViewerKind = MediaKind | PackageKind | "text" | "binary";
+
+function CenteredSpinner() {
+  return (
+    <div className="flex h-full items-center justify-center">
+      <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
+// The editor is a large bundle, fetched on the first edit.
+const MarkdownEditor = dynamic(() => import("./markdown-editor"), {
+  ssr: false,
+  loading: CenteredSpinner,
+});
+
+const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path);
 
 /** An office file or archive bigger than this is offered as a download: it is
  * opened in the browser's memory, all of it. */
@@ -155,6 +175,8 @@ export function MediaPreview({
 }
 
 export type FetchUrlFn = (path: string) => Promise<ApiResultLike<string>>;
+/** Writes a text file's whole contents; throws when the write fails. */
+export type SaveFileFn = (file: BrowsedFile, text: string) => Promise<void>;
 
 export type ArtifactEvent = {
   action: string;
@@ -335,16 +357,81 @@ export function FileViewerContent({
   fetchUrl,
   fetchHistory,
   onDelete,
+  onSave,
   onClose,
 }: {
   file: BrowsedFile;
   fetchUrl: FetchUrlFn;
   fetchHistory?: FetchHistoryFn;
   onDelete?: (file: BrowsedFile) => void;
+  /** Writes a text file's new contents; without it the file is read-only. */
+  onSave?: SaveFileFn;
   /** Shown where the viewer is a pane beside other content. */
   onClose?: () => void;
 }) {
   const t = useTranslations("FilesPage");
+  const editable = Boolean(onSave);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const readEditor = useRef<(() => string) | null>(null);
+  // A markdown file is edited in place and written a moment after typing
+  // stops, the way a notes app keeps a page.
+  const [autosave, setAutosave] = useState<"idle" | "saving" | "saved">("idle");
+  const savedText = useRef<string | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const latest = useRef({ file, onSave, t });
+  useEffect(() => {
+    latest.current = { file, onSave, t };
+  });
+
+  const writeNow = useCallback(() => {
+    // Read now: the editor may be gone by the time the queue gets here.
+    const next = readEditor.current?.();
+    const { file, onSave, t } = latest.current;
+    saveChain.current = saveChain.current.then(async () => {
+      if (!onSave || next === undefined || next === savedText.current) return;
+      setAutosave("saving");
+      setSaveError(null);
+      try {
+        await onSave(file, next);
+        savedText.current = next;
+        setText(next);
+        setAutosave("saved");
+      } catch (err) {
+        console.error("Failed to save file", err);
+        setAutosave("idle");
+        setSaveError(
+          `${t("saveFailed", { name: file.path.split("/").pop() ?? file.path })}: ${formatApiError(err)}`
+        );
+      }
+    });
+  }, []);
+
+  const scheduleSave = useCallback(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
+      writeNow();
+    }, 800);
+  }, [writeNow]);
+
+  // Leaving the file, or the page, still writes what was typed, including
+  // the last keystrokes the editor has not reported yet.
+  useEffect(() => {
+    const flush = () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      writeNow();
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [file.path, writeNow]);
   const [resolvedUrl, setResolvedUrl] = useState<{
     path: string;
     url: string;
@@ -365,6 +452,11 @@ export function FileViewerContent({
     setText(null);
     setContent({ bytes: null, zip: null });
     setError(null);
+    setEditing(false);
+    setSaveError(null);
+    setAutosave("idle");
+    readEditor.current = null;
+    savedText.current = null;
     setLoading(true);
 
     (async () => {
@@ -411,6 +503,17 @@ export function FileViewerContent({
         setKind(seen.kind);
         setText(seen.text);
         setContent({ bytes: seen.bytes, zip: seen.zip });
+        savedText.current = seen.text;
+        // An empty file was just made to be written in.
+        if (
+          editable &&
+          seen.kind === "text" &&
+          seen.text === "" &&
+          !isMarkdown(file.path)
+        ) {
+          setDraft("");
+          setEditing(true);
+        }
       } catch (err) {
         console.error("Failed to read file", err);
         if (!cancelled) {
@@ -423,8 +526,43 @@ export function FileViewerContent({
     return () => {
       cancelled = true;
     };
-  }, [file, fetchUrl, t]);
+    // Keyed on the path: the listing refreshing after a save hands over a new
+    // object for the same file, and reloading it would throw away the cursor.
+  }, [file.path, file.content_type, fetchUrl, t, editable]);
   const url = resolvedUrl?.path === file.path ? resolvedUrl.url : null;
+  const markdown = isMarkdown(file.path);
+  const live = editable && markdown && kind === "text" && text !== null;
+
+  const startEditing = () => {
+    setDraft(text ?? "");
+    setSaveError(null);
+    readEditor.current = null;
+    setEditing(true);
+  };
+
+  const save = async () => {
+    if (!onSave || text === null) return;
+    const next = draft;
+    // Opening and closing a file must never rewrite it.
+    if (next === text) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onSave(file, next);
+      setText(next);
+      setEditing(false);
+    } catch (err) {
+      console.error("Failed to save file", err);
+      setSaveError(
+        `${t("saveFailed", { name: file.path.split("/").pop() ?? file.path })}: ${formatApiError(err)}`
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [showSource, setShowSource] = useState(false);
@@ -445,88 +583,170 @@ export function FileViewerContent({
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
-        <FileTypeIcon name={fileName} className="h-3.5 w-3.5" />
-        <span className="min-w-0 flex-1 truncate text-xs" title={file.path}>
-          {folders.length > 0 && (
-            <span className="text-muted-foreground">
-              {folders.join(" / ")} /{" "}
-            </span>
-          )}
-          <span className="font-medium">{fileName}</span>
-        </span>
-        {kind === "text" && text !== null && <CopyContentsButton text={text} />}
-        {isPage && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className={cn(
-              "h-7 w-7 shrink-0 text-muted-foreground",
-              showSource && "bg-muted text-foreground"
-            )}
-            aria-label={t("showSource")}
-            aria-pressed={showSource}
-            title={t("showSource")}
-            onClick={() => setShowSource(!showSource)}
-          >
-            <Code className="h-4 w-4" />
-          </Button>
-        )}
-        {fetchHistory && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className={cn(
-              "h-7 w-7 shrink-0 text-muted-foreground",
-              historyOpen && "bg-muted text-foreground"
-            )}
-            aria-label={t("history")}
-            aria-pressed={historyOpen}
-            title={t("history")}
-            onClick={() => setHistoryOpen(!historyOpen)}
-          >
-            <History className="h-4 w-4" />
-          </Button>
-        )}
-        <Button
-          size="icon"
-          variant="ghost"
-          className="h-7 w-7 shrink-0 text-muted-foreground"
-          aria-label={t("download")}
-          disabled={!url}
-          onClick={handleDownload}
+        <FileTypeIcon name={fileName} className="h-3.5 w-3.5 shrink-0" />
+        <span
+          className="flex min-w-0 flex-1 items-center gap-1 text-xs"
+          title={file.path}
         >
-          <Download className="h-4 w-4" />
-        </Button>
-        {onDelete && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-            aria-label={t("deleteFile", { name: fileName })}
-            onClick={() => onDelete(file)}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        )}
-        {onClose && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7 shrink-0 text-muted-foreground"
-            aria-label={t("closePreview")}
-            onClick={onClose}
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          {folders.map((folder, index) => (
+            <span
+              key={`${index}:${folder}`}
+              className="flex shrink-0 items-center gap-1 text-muted-foreground"
+            >
+              <span className="max-w-[160px] truncate">{folder}</span>
+              <ChevronRight className="h-3 w-3" />
+            </span>
+          ))}
+          <span className="truncate font-medium">{fileName}</span>
+        </span>
+        {editing ? (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 shrink-0"
+              disabled={saving}
+              onClick={() => setEditing(false)}
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              size="sm"
+              className="h-7 shrink-0"
+              isLoading={saving}
+              onClick={() => void save()}
+            >
+              {t("save")}
+            </Button>
+          </>
+        ) : (
+          <>
+            {live && autosave !== "idle" && (
+              <span
+                role="status"
+                className="shrink-0 text-xs text-muted-foreground"
+              >
+                {autosave === "saving" ? t("saving") : t("saved")}
+              </span>
+            )}
+            {editable &&
+              !markdown &&
+              kind === "text" &&
+              text !== null &&
+              !isPage && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7 shrink-0 text-muted-foreground"
+                  aria-label={t("edit")}
+                  title={t("edit")}
+                  onClick={startEditing}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              )}
+            {kind === "text" && text !== null && (
+              <CopyContentsButton text={text} />
+            )}
+            {isPage && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className={cn(
+                  "h-7 w-7 shrink-0 text-muted-foreground",
+                  showSource && "bg-muted text-foreground"
+                )}
+                aria-label={t("showSource")}
+                aria-pressed={showSource}
+                title={t("showSource")}
+                onClick={() => setShowSource(!showSource)}
+              >
+                <Code className="h-4 w-4" />
+              </Button>
+            )}
+            {fetchHistory && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className={cn(
+                  "h-7 w-7 shrink-0 text-muted-foreground",
+                  historyOpen && "bg-muted text-foreground"
+                )}
+                aria-label={t("history")}
+                aria-pressed={historyOpen}
+                title={t("history")}
+                onClick={() => setHistoryOpen(!historyOpen)}
+              >
+                <History className="h-4 w-4" />
+              </Button>
+            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7 shrink-0 text-muted-foreground"
+              aria-label={t("download")}
+              disabled={!url}
+              onClick={handleDownload}
+            >
+              <Download className="h-4 w-4" />
+            </Button>
+            {onDelete && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                aria-label={t("deleteFile", { name: fileName })}
+                onClick={() => onDelete(file)}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+            {onClose && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 shrink-0 text-muted-foreground"
+                aria-label={t("closePreview")}
+                onClick={onClose}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            )}
+          </>
         )}
       </div>
+      {saveError && <FormError className="m-3 mb-0">{saveError}</FormError>}
 
       <div className="flex min-h-0 flex-1">
-        <div className="min-h-0 min-w-0 flex-1 overflow-auto bg-muted/20">
-          {loading && (
-            <div className="flex h-full items-center justify-center">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            </div>
+        <div
+          className={cn(
+            "min-h-0 min-w-0 flex-1 overflow-auto",
+            editing || live ? "bg-background" : "bg-muted/20"
+          )}
+        >
+          {loading && <CenteredSpinner />}
+
+          {!loading && !error && live && (
+            <MarkdownEditor
+              initialValue={text}
+              onChange={scheduleSave}
+              onReady={({ read, focus }) => {
+                readEditor.current = read;
+                // A file just made is empty: start typing in it at once.
+                if (text === "") focus();
+              }}
+            />
+          )}
+
+          {editing && (
+            <Textarea
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              spellCheck={false}
+              autoFocus
+              aria-label={t("edit")}
+              className="h-full min-h-full resize-none rounded-none border-0 font-mono text-xs focus-visible:ring-0"
+            />
           )}
 
           {!loading && error && (
@@ -578,6 +798,8 @@ export function FileViewerContent({
 
           {!loading &&
             !error &&
+            !editing &&
+            !live &&
             kind === "text" &&
             text !== null &&
             (isPage && !showSource ? (

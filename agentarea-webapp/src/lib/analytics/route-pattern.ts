@@ -89,6 +89,7 @@ export const PAGE_ROUTES = [
   "/tasks/*/files",
   "/tasks/saved",
   "/tasks/upcoming",
+  "/team",
   "/triggers",
   "/triggers/*",
   "/triggers/*/edit",

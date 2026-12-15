@@ -132,15 +132,51 @@ func (s *Server) ListProjectFilesV1ProjectsProjectIdFilesGet(ctx context.Context
 	if err := s.svc.Authorize(ctx, c, rq.ProjectId, false); err != nil {
 		return nil, err
 	}
-	files, err := s.svc.ListFiles(ctx, c.Workspace, rq.ProjectId)
+	listing, err := s.svc.ListFiles(ctx, c.Workspace, rq.ProjectId)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]any, len(files))
-	for i, f := range files {
-		out[i] = wirejson.Object{{Key: "path", Value: f.Path}, {Key: "size", Value: f.Size}, {Key: "last_modified", Value: f.LastModified}}
+	files := make([]any, len(listing.Files))
+	for i, f := range listing.Files {
+		files[i] = wirejson.Object{{Key: "path", Value: f.Path}, {Key: "size", Value: f.Size}, {Key: "last_modified", Value: f.LastModified}}
 	}
-	return response{status: http.StatusOK, body: wirejson.Object{{Key: "files", Value: out}}}, nil
+	dirs := make([]any, len(listing.Directories))
+	for i, d := range listing.Directories {
+		dirs[i] = d
+	}
+	return response{status: http.StatusOK, body: wirejson.Object{{Key: "files", Value: files}, {Key: "directories", Value: dirs}}}, nil
+}
+
+// directoryBody is CreateProjectDirectoryRequest (extra="forbid").
+func directoryBody(v any, in *input, errs *[]httpx.FieldError) any {
+	o, ok := model(v, errs)
+	if !ok {
+		return nil
+	}
+	p, set := str(o, "path", 1, 0, false, errs)
+	switch {
+	case !set:
+		*errs = append(*errs, httpx.Missing("body", "path"))
+	case p != nil:
+		in.dirPath = *p
+	}
+	extraForbidden(o, []string{"path"}, errs)
+	return map[string]any{"path": in.dirPath}
+}
+
+func (s *Server) CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost(ctx context.Context, rq gen.CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostRequestObject) (gen.CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponseObject, error) {
+	c, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.svc.Authorize(ctx, c, rq.ProjectId, true); err != nil {
+		return nil, err
+	}
+	dir, err := s.svc.CreateDirectory(ctx, c.Workspace, c.UserID, rq.ProjectId, inputFrom(ctx).dirPath)
+	if err != nil {
+		return nil, err
+	}
+	return response{status: http.StatusCreated, body: wirejson.Object{{Key: "path", Value: dir}}}, nil
 }
 
 // stream is the StreamingResponse of one buffered chunk.

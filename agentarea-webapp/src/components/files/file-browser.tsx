@@ -4,15 +4,18 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { useTranslations } from "next-intl";
 import {
-  FolderOpen,
+  ChevronRight,
+  FilePlus,
   FolderPlus,
   FolderTree,
   FolderUp,
+  Plus,
   Upload,
 } from "lucide-react";
 import EmptyState from "@/components/EmptyState/EmptyState";
@@ -30,12 +33,6 @@ import {
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import {
   TaskFileLinkContext,
   TaskFileOpenContext,
@@ -55,6 +52,7 @@ import {
   FileViewerContent,
   type FetchHistoryFn,
   type FetchUrlFn,
+  type SaveFileFn,
 } from "./file-viewer";
 import { FolderTable } from "./folder-table";
 import {
@@ -112,6 +110,8 @@ export function FileBrowser({
   onUploadFiles,
   onMove,
   onNewFolder,
+  onNewFile,
+  onSave,
   onBrowseFiles,
   onBrowseFolder,
   rootLabel,
@@ -143,6 +143,10 @@ export function FileBrowser({
   onUploadFiles?: (files: DroppedFile[], destination: string) => void;
   onMove?: (source: string, destination: string) => void;
   onNewFolder?: () => void;
+  /** Starts a new text file in the folder on screen. */
+  onNewFile?: () => void;
+  /** Saves an edited text file; without it files are only viewed. */
+  onSave?: SaveFileFn;
   onBrowseFiles?: () => void;
   onBrowseFolder?: () => void;
   /** What the files are, above the tree; the workspace by default. */
@@ -185,7 +189,10 @@ export function FileBrowser({
   // table keeps its columns while moving between folders.
   const hasDates = files.some((file) => Boolean(file.last_modified));
   const hasSizes = files.some((file) => typeof file.size === "number");
-  const canCreate = Boolean(onNewFolder);
+  const canCreate = Boolean(onNewFolder || onNewFile);
+  // A tree with nothing in it and no way to add a folder is only an empty
+  // column, so the listing takes the whole width instead.
+  const hasTree = canCreate || files.length > 0 || directories.length > 0;
   // An empty writable folder turns its whole area into the upload affordance.
   // It then owns the drag feedback, so the pane-wide overlay stands down
   // rather than drawing a second dashed rectangle on top of it.
@@ -213,6 +220,52 @@ export function FileBrowser({
   };
   const open = (path: string) => setTabs(openTab(tabs, path));
 
+  // A menu holds focus until it has closed, then gives it back to its
+  // button: a dialog or field opened from an item would lose it, typing would
+  // land on the button, and Enter would open the menu again. What an item
+  // opens therefore waits for the menu to close and keeps focus off the button.
+  const afterMenu = useRef<(() => void) | null>(null);
+  const pick = (action: () => void) => () => {
+    afterMenu.current = action;
+  };
+  const runAfterMenu = (event: Event) => {
+    const action = afterMenu.current;
+    if (!action) return;
+    afterMenu.current = null;
+    event.preventDefault();
+    action();
+  };
+
+  const newItems = (
+    <>
+      {onNewFile && (
+        <DropdownMenuItem onSelect={pick(onNewFile)}>
+          <FilePlus className="mr-2 h-4 w-4" />
+          {t("newFile")}
+        </DropdownMenuItem>
+      )}
+      {onNewFolder && (
+        <DropdownMenuItem onSelect={pick(onNewFolder)}>
+          <FolderPlus className="mr-2 h-4 w-4" />
+          {t("newFolder")}
+        </DropdownMenuItem>
+      )}
+      {(onBrowseFiles || onBrowseFolder) && <DropdownMenuSeparator />}
+      {onBrowseFiles && (
+        <DropdownMenuItem onSelect={() => onBrowseFiles()}>
+          <Upload className="mr-2 h-4 w-4" />
+          {t("uploadFiles")}
+        </DropdownMenuItem>
+      )}
+      {onBrowseFolder && (
+        <DropdownMenuItem onSelect={() => onBrowseFolder()}>
+          <FolderUp className="mr-2 h-4 w-4" />
+          {t("uploadFolder")}
+        </DropdownMenuItem>
+      )}
+    </>
+  );
+
   return (
     <div
       className={cn(
@@ -231,78 +284,67 @@ export function FileBrowser({
         direction="horizontal"
         className="min-h-0 min-w-0 flex-1"
       >
-        <ResizablePanel
-          id="files-tree"
-          order={1}
-          defaultSize={22}
-          minSize={12}
-          maxSize={40}
-          className={cn("bg-muted/20", showTree ? "block" : "hidden md:block")}
-        >
-          <aside
-            aria-label={t("fileTree")}
-            className="h-full overflow-auto p-2"
-          >
-            {(rootLabel || canCreate) && (
-              <div className="flex items-center justify-between gap-1 pb-1 pl-2 pr-1 pt-1">
-                <span className="text-xs text-muted-foreground">
-                  {rootLabel}
-                </span>
-                {canCreate && (
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-6 w-6 text-muted-foreground"
-                          aria-label={t("newFolder")}
-                          onClick={onNewFolder}
-                        >
-                          <FolderPlus className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="right">
-                        {t("newFolder")}
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                )}
-              </div>
+        {hasTree && (
+          <ResizablePanel
+            id="files-tree"
+            order={1}
+            defaultSize={22}
+            minSize={12}
+            maxSize={40}
+            className={cn(
+              "bg-muted/20",
+              showTree ? "block" : "hidden md:block"
             )}
-            <button
-              type="button"
-              onClick={() => navigate("")}
-              aria-current={!folder ? "location" : undefined}
-              {...dnd.folderTarget("")}
-              className={cn(
-                "flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
-                !folder && !tabs.active
-                  ? "bg-primary/10 font-medium text-primary dark:text-primary-foreground"
-                  : "hover:bg-muted",
-                dnd.hoveredFolder === "" && "outline outline-2 outline-primary"
-              )}
+          >
+            <aside
+              aria-label={t("fileTree")}
+              className="h-full overflow-auto p-2"
             >
-              <FolderOpen className="h-4 w-4 shrink-0" />
-              {t("allFiles")}
-            </button>
-            <FileTree
-              files={files}
-              directories={directories}
-              selectedPath={tabs.active}
-              onSelect={(file) => open(file.path)}
-              selectedFolder={tabs.active ? undefined : folder}
-              onSelectFolder={navigate}
-              nodeProps={dnd.entryProps}
-              folderLabels={folderLabels}
-              className="border-0"
-            />
-          </aside>
-        </ResizablePanel>
-        <ResizableHandle
-          withHandle
-          className={cn(showTree ? "flex" : "hidden md:flex")}
-        />
+              {rootLabel && (
+                <p className="px-2 pb-1 pt-1 text-xs text-muted-foreground">
+                  {rootLabel}
+                </p>
+              )}
+              <FileTree
+                files={files}
+                directories={directories}
+                selectedPath={tabs.active}
+                onSelect={(file) => open(file.path)}
+                selectedFolder={tabs.active ? undefined : folder}
+                onSelectFolder={navigate}
+                nodeProps={dnd.entryProps}
+                folderLabels={folderLabels}
+                className="border-0"
+              />
+              {canCreate && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="mt-1 flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <Plus className="h-4 w-4 shrink-0" />
+                      {t("new")}
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    className="w-48"
+                    onCloseAutoFocus={runAfterMenu}
+                  >
+                    {newItems}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </aside>
+          </ResizablePanel>
+        )}
+        {hasTree && (
+          <ResizableHandle
+            withHandle
+            className={cn(showTree ? "flex" : "hidden md:flex")}
+          />
+        )}
         <ResizablePanel
           id="files-content"
           order={2}
@@ -329,12 +371,22 @@ export function FileBrowser({
               >
                 <FolderTree />
               </Button>
-              <FileTabStrip
-                folderLabel={folderName}
-                open={tabs.open}
-                active={tabs.active}
-                onClose={(path) => setTabs(closeTab(tabs, path))}
-              />
+              {tabs.open.length > 0 ? (
+                <FileTabStrip
+                  open={tabs.open}
+                  active={tabs.active}
+                  onClose={(path) => setTabs(closeTab(tabs, path))}
+                />
+              ) : (
+                <FolderBreadcrumb
+                  label={t("breadcrumb")}
+                  rootLabel={rootLabel || t("allFiles")}
+                  folder={folder}
+                  folderLabels={folderLabels}
+                  onNavigate={navigate}
+                  targetProps={dnd.folderTarget}
+                />
+              )}
             </div>
             <TabsContent
               value={FOLDER_TAB}
@@ -403,7 +455,34 @@ export function FileBrowser({
                     emptyMessage={folder ? undefined : emptyMessage}
                     showModified={hasDates}
                     showSize={hasSizes}
-                    toolbar={toolbar}
+                    toolbar={
+                      canCreate || toolbar ? (
+                        <>
+                          {canCreate && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 gap-1.5"
+                                >
+                                  <Plus className="h-4 w-4" />
+                                  {t("new")}
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                className="w-48"
+                                onCloseAutoFocus={runAfterMenu}
+                              >
+                                {newItems}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
+                          {toolbar}
+                        </>
+                      ) : undefined
+                    }
                   />
                 )}
               </section>
@@ -439,6 +518,7 @@ export function FileBrowser({
                           fetchUrl={fetchUrl}
                           fetchHistory={fetchHistory}
                           onDelete={onDelete}
+                          onSave={onSave}
                         />
                       </TaskFileLinkContext.Provider>
                     </TaskFileOpenContext.Provider>
@@ -461,29 +541,71 @@ export function FileBrowser({
           className="fixed h-0 w-0"
           style={{ left: menuAt?.x ?? 0, top: menuAt?.y ?? 0 }}
         />
-        <DropdownMenuContent align="start" className="w-48">
-          <DropdownMenuItem onSelect={() => onNewFolder?.()}>
-            <FolderPlus className="mr-2 h-4 w-4" />
-            {t("newFolder")}
-          </DropdownMenuItem>
-          {onBrowseFiles && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => onBrowseFiles()}>
-                <Upload className="mr-2 h-4 w-4" />
-                {t("uploadFiles")}
-              </DropdownMenuItem>
-            </>
-          )}
-          {onBrowseFolder && (
-            <DropdownMenuItem onSelect={() => onBrowseFolder()}>
-              <FolderUp className="mr-2 h-4 w-4" />
-              {t("uploadFolder")}
-            </DropdownMenuItem>
-          )}
+        <DropdownMenuContent
+          align="start"
+          className="w-48"
+          onCloseAutoFocus={runAfterMenu}
+        >
+          {newItems}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+  );
+}
+
+/** Where the folder on screen sits: the root, then each folder down to it.
+ * Each step opens that folder and takes a drop, like a folder in the tree. */
+function FolderBreadcrumb({
+  label,
+  rootLabel,
+  folder,
+  folderLabels,
+  onNavigate,
+  targetProps,
+}: {
+  label: string;
+  rootLabel: string;
+  folder: string;
+  folderLabels?: FolderLabels;
+  onNavigate: (path: string) => void;
+  targetProps: (path: string) => object;
+}) {
+  const parts = folder.split("/").filter(Boolean);
+  const steps = [
+    { path: "", label: rootLabel },
+    ...parts.map((part, i) => {
+      const path = parts.slice(0, i + 1).join("/");
+      return { path, label: folderLabels?.[path] || part };
+    }),
+  ];
+  return (
+    <nav
+      aria-label={label}
+      className="flex h-9 min-w-0 flex-1 items-center gap-1 overflow-x-auto px-3 text-sm"
+    >
+      {steps.map((step, i) => {
+        const last = i === steps.length - 1;
+        return (
+          <span key={step.path} className="flex shrink-0 items-center gap-1">
+            {i > 0 && (
+              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate(step.path)}
+              aria-current={last ? "location" : undefined}
+              {...targetProps(step.path)}
+              className={cn(
+                "max-w-[200px] truncate rounded px-1 py-0.5 hover:bg-muted",
+                last ? "font-medium text-foreground" : "text-muted-foreground"
+              )}
+            >
+              {step.label}
+            </button>
+          </span>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -509,4 +631,4 @@ export function useFileBrowserState(
   return [state, update];
 }
 
-export type { BrowsedFile, FetchUrlFn, FetchHistoryFn };
+export type { BrowsedFile, FetchUrlFn, FetchHistoryFn, SaveFileFn };

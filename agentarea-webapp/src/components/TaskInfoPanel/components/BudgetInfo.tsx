@@ -9,11 +9,12 @@ import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import type { Delegation } from "@/lib/events/delegation";
 import { formatMoney } from "@/lib/money";
-import type {
-  AgentCost,
-  CostBreakdown,
-  ModelUsage,
-  SubtaskCost,
+import {
+  spentOnTools,
+  type AgentCost,
+  type CostBreakdown,
+  type ModelUsage,
+  type SubtaskCost,
 } from "../costBreakdown";
 import Section from "./Section";
 
@@ -65,10 +66,11 @@ function useUsageLine(usage: ModelUsage): string | null {
 
 function ToolRows({ tools, money }: { tools: TaskCostTool[]; money: Money }) {
   const t = useTranslations("TaskInfoPanel");
-  if (tools.length === 0) return null;
+  const shown = spentOnTools(tools);
+  if (shown.length === 0) return null;
   return (
     <div className="ml-6 space-y-0.5">
-      {tools.map((tool) => {
+      {shown.map((tool) => {
         const facts = [t("costCalls", { count: tool.calls })];
         if (tool.failed > 0) {
           facts.push(t("costFailed", { count: tool.failed }));

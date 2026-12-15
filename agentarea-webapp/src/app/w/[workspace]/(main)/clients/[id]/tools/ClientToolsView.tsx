@@ -12,8 +12,6 @@ import {
   SectionCard,
   SectionCardHead,
 } from "@/components/Overview/OverviewCard";
-import SectionLoadError from "@/components/SectionLoadError";
-import { SkillTile } from "@/components/SkillTile";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { useAttachableResources } from "@/hooks/use-attachable-resources";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
@@ -56,6 +54,7 @@ export default function ClientToolsView({
   connectionTools: Record<string, ConnectionToolsResult>;
 }) {
   const t = useTranslations("ClientsPage.tools");
+  const tPickers = useTranslations("Pickers");
   const router = useWorkspaceRouter();
   const resources = useAttachableResources({ withConnections: true });
   const {
@@ -147,7 +146,6 @@ export default function ClientToolsView({
 
         <div className="order-first flex min-w-0 flex-col gap-4 lg:order-none">
           <AttachmentCard
-            id="client-mcp"
             title={t("mcp.title")}
             icon={McpIcon}
             addLabel={t("add")}
@@ -159,22 +157,20 @@ export default function ClientToolsView({
             loading={resources.loading}
             emptyLabel={t("mcp.empty")}
             emptyAvailable={
-              connectionsFailed ? (
-                <SectionLoadError
-                  className="mb-0"
-                  message={t("connectionsLoadFailed")}
-                  onRetry={resources.refresh}
-                />
-              ) : (
-                <p>{t("mcp.noneAvailable")}</p>
-              )
+              connectionsFailed
+                ? t("connectionsLoadFailed")
+                : t("mcp.noneAvailable")
             }
+            manageText={tPickers("manageMcpsLink")}
+            manageHref="/connections"
             onAdd={(item) => addConnectionToClientAction(client.id, item.id)}
             onRemove={(item) =>
               removeConnectionFromClientAction(client.id, item.id)
             }
             onChanged={refresh}
-            renderMark={(item) => connectionMark(item, "h-4 w-4 rounded-sm")}
+            pickerIconSrc={(item) =>
+              connectionIdentity(item, allMcp, mcpServers).sources[0]
+            }
             renderTile={(item) =>
               connectionMark(item, "h-6 w-6 shrink-0 rounded-[7px]")
             }
@@ -188,7 +184,6 @@ export default function ClientToolsView({
           />
 
           <AttachmentCard
-            id="client-platform"
             title={t("toolsets.title")}
             icon={ToolIcon}
             addLabel={t("add")}
@@ -205,9 +200,7 @@ export default function ClientToolsView({
             available={toolsetItems}
             loading={platformCatalog === null && catalogError === null}
             emptyLabel={t("toolsets.empty")}
-            emptyAvailable={
-              <p>{catalogError ?? t("toolsets.noneAvailable")}</p>
-            }
+            emptyAvailable={catalogError ?? t("toolsets.noneAvailable")}
             onAdd={(item) =>
               addPlatformToolsetToClientAction(client.id, item.id, null)
             }
@@ -235,7 +228,6 @@ export default function ClientToolsView({
           />
 
           <AttachmentCard
-            id="client-skills"
             title={t("skills.title")}
             icon={SkillIcon}
             addLabel={t("add")}
@@ -246,11 +238,12 @@ export default function ClientToolsView({
             available={allSkills}
             loading={resources.loading}
             emptyLabel={t("skills.empty")}
-            emptyAvailable={<p>{t("skills.noneAvailable")}</p>}
+            emptyAvailable={t("skills.noneAvailable")}
+            manageText={tPickers("manageSkillsLink")}
+            manageHref="/skills"
             onAdd={(item) => addSkillToClientAction(client.id, item.id)}
             onRemove={(item) => removeSkillFromClientAction(client.id, item.id)}
             onChanged={refresh}
-            renderMark={(item) => <SkillTile skillId={item.id} />}
             renderTile={(skill) => (
               <EntityAvatar
                 size={24}

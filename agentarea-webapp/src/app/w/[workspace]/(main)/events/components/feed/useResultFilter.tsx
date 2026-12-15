@@ -25,8 +25,7 @@ export function useResultFilter(
         {
           value: ALL,
           label: t("result.all"),
-          // Unfiltered, the button names the filter (as Linear does).
-          triggerLabel: t("list.result"),
+          triggerLabel: t("toolbar.anyResult"),
           icon: <ListFilter className="h-3.5 w-3.5" />,
         },
       ],

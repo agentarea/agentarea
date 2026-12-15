@@ -124,6 +124,9 @@ import type {
   CreateProcessorV1StreamsStreamIdProcessorsPostData,
   CreateProcessorV1StreamsStreamIdProcessorsPostErrors,
   CreateProcessorV1StreamsStreamIdProcessorsPostResponses,
+  CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostData,
+  CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostErrors,
+  CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponses,
   CreateProjectV1ProjectsPostData,
   CreateProjectV1ProjectsPostErrors,
   CreateProjectV1ProjectsPostResponses,
@@ -7266,6 +7269,43 @@ export const listProjectFilesV1ProjectsProjectIdFilesGet = <
     ],
     url: "/v1/workspaces/{workspace}/projects/{project_id}/files",
     ...options,
+  });
+
+/**
+ * Create Project Directory
+ *
+ * Make an empty folder in the project's files.
+ */
+export const createProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponses,
+  CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostResponses,
+    CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/projects/{project_id}/files/directories",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 /**

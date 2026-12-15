@@ -1,0 +1,62 @@
+/* Crepe's colours and type, taken from the app's tokens so dark mode follows. */
+.markdown-file-editor .milkdown {
+  --crepe-color-background: hsl(var(--background));
+  --crepe-color-on-background: hsl(var(--foreground));
+  --crepe-color-surface: hsl(var(--muted));
+  --crepe-color-surface-low: hsl(var(--muted));
+  --crepe-color-on-surface: hsl(var(--foreground));
+  --crepe-color-on-surface-variant: hsl(var(--muted-foreground));
+  --crepe-color-outline: hsl(var(--border));
+  --crepe-color-primary: hsl(var(--primary));
+  --crepe-color-secondary: hsl(var(--accent));
+  --crepe-color-on-secondary: hsl(var(--accent-foreground));
+  --crepe-color-inverse: hsl(var(--popover));
+  --crepe-color-on-inverse: hsl(var(--popover-foreground));
+  --crepe-color-inline-code: hsl(var(--foreground));
+  --crepe-color-error: hsl(var(--destructive));
+  --crepe-color-hover: hsl(var(--accent));
+  --crepe-color-selected: hsl(var(--accent));
+  --crepe-color-inline-area: hsl(var(--muted));
+
+  --crepe-base-font-size: 14px;
+  --crepe-font-title: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --crepe-font-default: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --crepe-font-code: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+
+  --crepe-shadow-1:
+    0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --crepe-shadow-2:
+    0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+
+  background: transparent;
+}
+
+.markdown-file-editor .milkdown .ProseMirror {
+  padding: 24px 56px 64px;
+}
+
+/* Headings on the app's scale, as the file's preview sets them. */
+.markdown-file-editor .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.markdown-file-editor .milkdown .ProseMirror h1 {
+  font-size: 1.5em;
+  margin-top: 24px;
+}
+
+.markdown-file-editor .milkdown .ProseMirror h2 {
+  font-size: 1.25em;
+  margin-top: 20px;
+}
+
+.markdown-file-editor .milkdown .ProseMirror h3 {
+  font-size: 1.125em;
+  margin-top: 16px;
+}
+
+.markdown-file-editor .milkdown .ProseMirror :is(h4, h5, h6) {
+  font-size: 1em;
+  margin-top: 12px;
+}

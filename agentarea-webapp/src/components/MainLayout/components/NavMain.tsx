@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/sidebar";
 import Link from "@/components/WorkspaceLink";
 import { useWorkspacePathname } from "@/hooks/useWorkspaceNavigation";
+import { activeNavUrl } from "@/lib/nav-active";
 import { cn } from "@/lib/utils";
 
 // useLayoutEffect has no meaning during SSR and React warns when it is called
@@ -80,34 +81,39 @@ export const navItemClassName = cn(
   "[&[data-active=true]>svg]:text-primary dark:[&[data-active=true]>svg]:text-primary"
 );
 
-const matchesPath = (pathname: string, url: string) =>
-  pathname === url || pathname.startsWith(`${url}/`);
-
 const getSectionId = (section: NavSection, index: number) =>
   section.labelKey ?? section.label ?? `section-${index}`;
 
-const sectionHasActivePath = (section: NavSection, pathname: string) =>
+const sectionHasActivePath = (section: NavSection, activeUrl: string | null) =>
   section.items.some(
     (item) =>
-      matchesPath(pathname, item.url) ||
-      item.items?.some((sub) => matchesPath(pathname, sub.url))
+      item.url === activeUrl || item.items?.some((sub) => sub.url === activeUrl)
+  );
+
+const navUrls = (sections: NavSection[]) =>
+  sections.flatMap((section) =>
+    section.items.flatMap((item) => [
+      item.url,
+      ...(item.items?.map((sub) => sub.url) ?? []),
+    ])
   );
 
 function NavSectionGroup({
   section,
+  activeUrl,
   isIconSidebar,
   open,
   onOpenChange,
   children,
 }: {
   section: NavSection;
+  activeUrl: string | null;
   isIconSidebar: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
 }) {
   const t = useTranslations("Sidebar");
-  const pathname = useWorkspacePathname();
   const label = section.labelKey ? t(section.labelKey) : section.label;
   const collapsible = section.collapsible ?? Boolean(label);
   const Icon = section.icon;
@@ -122,7 +128,7 @@ function NavSectionGroup({
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton
                   aria-label={label}
-                  isActive={sectionHasActivePath(section, pathname)}
+                  isActive={sectionHasActivePath(section, activeUrl)}
                   className={cn(
                     navItemClassName,
                     "data-[state=open]:bg-sidebar-accent"
@@ -147,7 +153,7 @@ function NavSectionGroup({
                     asChild
                     className={cn(
                       "gap-2 text-[13px]",
-                      matchesPath(pathname, item.url) &&
+                      item.url === activeUrl &&
                         "bg-zinc-200/80 dark:bg-zinc-700/50"
                     )}
                   >
@@ -222,12 +228,16 @@ export function NavMain({
 }) {
   const items = sections.flatMap((s) => s.items);
   const pathname = useWorkspacePathname();
+  const activeUrl = useMemo(
+    () => activeNavUrl(pathname, navUrls(sections)),
+    [sections, pathname]
+  );
   const activeSectionIds = useMemo(
     () =>
       sections
         .map((section, index) => getSectionId(section, index))
-        .filter((_, index) => sectionHasActivePath(sections[index], pathname)),
-    [sections, pathname]
+        .filter((_, index) => sectionHasActivePath(sections[index], activeUrl)),
+    [sections, activeUrl]
   );
   const [openSections, setOpenSections] = useState<Set<string>>(
     () => new Set(activeSectionIds)
@@ -325,7 +335,7 @@ export function NavMain({
   }, [openCollapsibles]);
 
   // Активность ссылки для точного совпадения и вложенных путей
-  const isItemActive = (url: string) => matchesPath(pathname, url);
+  const isItemActive = (url: string) => url === activeUrl;
 
   // Проверяем, открыт ли коллапс
   const isCollapsibleOpen = (id: string) => openCollapsibles.has(id);
@@ -344,6 +354,7 @@ export function NavMain({
           <NavSectionGroup
             key={sectionId}
             section={section}
+            activeUrl={activeUrl}
             isIconSidebar={isIconSidebar}
             open={openSections.has(sectionId)}
             onOpenChange={(next) =>

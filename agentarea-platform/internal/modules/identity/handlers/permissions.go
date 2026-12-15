@@ -40,6 +40,7 @@ func permissionObject(p service.Permission) wirejson.Object {
 		{Key: "type", Value: p.Type},
 		{Key: "subject", Value: wirejson.Object{
 			{Key: "id", Value: strOrNil(&p.Subject.ID)}, {Key: "name", Value: strOrNil(p.Subject.Name)}, {Key: "email", Value: strOrNil(p.Subject.Email)},
+			{Key: "picture", Value: strOrNil(p.Subject.Picture)},
 		}},
 		{Key: "role", Value: p.Role},
 		{Key: "app_role", Value: appRoleOrNil(p.AppRole)},

@@ -707,6 +707,9 @@ type FolderPermissionSubject struct {
 	Email *string `json:"email"`
 	Id    *string `json:"id"`
 	Name  *string `json:"name"`
+
+	// Picture The http(s) address of the person's photo, from their sign-in provider.
+	Picture *string `json:"picture"`
 }
 
 // FolderPermissionSubjectInput A member by id, or a person by email (an invitation is made when they are not in the workspace).
@@ -867,8 +870,11 @@ type MemberResponse struct {
 	InvitationId *openapi_types.UUID   `json:"invitation_id"`
 	IsOwner      bool                  `json:"is_owner"`
 	JoinedAt     *time.Time            `json:"joined_at"`
-	UserId       string                `json:"user_id"`
-	WorkspaceId  string                `json:"workspace_id"`
+
+	// Picture The http(s) address of the person's photo, from their sign-in provider.
+	Picture     *string `json:"picture"`
+	UserId      string  `json:"user_id"`
+	WorkspaceId string  `json:"workspace_id"`
 }
 
 // MemberResponseAccess all: the person reads every folder of the workspace; selected: only the folders shared with them.
@@ -895,6 +901,9 @@ type PrincipalResponse struct {
 	DisplayName *string `json:"display_name"`
 	Email       *string `json:"email"`
 	Id          string  `json:"id"`
+
+	// Picture The http(s) address of the person's photo, from their sign-in provider.
+	Picture *string `json:"picture"`
 
 	// Type What kind of thing an id refers to.
 	Type PrincipalType `json:"type"`

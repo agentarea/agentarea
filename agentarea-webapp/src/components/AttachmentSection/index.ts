@@ -1,6 +1,5 @@
 export {
   AttachmentPickerSheet,
-  AttachmentSection,
   hydrateAttachments,
   useAttachmentWrites,
 } from "./AttachmentSection";

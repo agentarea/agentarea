@@ -22,6 +22,7 @@ import (
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/service"
+	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
 type fakeDB struct{ db.Database }
@@ -153,6 +154,11 @@ func server(t *testing.T) *httptest.Server {
 // by folders only, over graph; it returns the rows the store holds.
 func serverAs(t *testing.T, folders bool, graph *readGraph) (*httptest.Server, *fakeStore) {
 	t.Helper()
+	return serverWith(t, folders, graph, nil)
+}
+
+func serverWith(t *testing.T, folders bool, graph *readGraph, files sandboxapi.Files) (*httptest.Server, *fakeStore) {
+	t.Helper()
 	ws, err := scope.NewWorkspace(uuid.NewString(), "acme")
 	if err != nil {
 		t.Fatal(err)
@@ -168,7 +174,7 @@ func serverAs(t *testing.T, folders bool, graph *readGraph) (*httptest.Server, *
 		})
 	}
 	store := &fakeStore{rows: map[uuid.UUID]domain.Project{}}
-	svc := service.New(service.Deps{DB: fakeDB{}, Store: store, Graph: graph, Agents: noLookups{}, Connections: noLookups{}})
+	svc := service.New(service.Deps{DB: fakeDB{}, Store: store, Graph: graph, Agents: noLookups{}, Connections: noLookups{}, Files: files})
 	errs := httpx.NewErrors("http://api", slog.New(slog.DiscardHandler), MapError)
 	r := chi.NewRouter()
 	Mount(r, errs, admit, New(svc), true)
@@ -281,6 +287,8 @@ func TestAFolderOnlyCallerSeesAndChangesOnlyWhatTheGraphGrants(t *testing.T) {
 		{http.MethodDelete, "/projects/" + viewed.String() + "/files/a.txt", "", http.StatusForbidden},
 		{http.MethodDelete, "/projects/" + hidden.String() + "/files/a.txt", "", http.StatusNotFound},
 		{http.MethodGet, "/projects/" + hidden.String() + "/files", "", http.StatusNotFound},
+		{http.MethodPost, "/projects/" + viewed.String() + "/files/directories", `{"path":"notes"}`, http.StatusForbidden},
+		{http.MethodPost, "/projects/" + hidden.String() + "/files/directories", `{"path":"notes"}`, http.StatusNotFound},
 		{http.MethodGet, "/projects/" + hidden.String() + "/files/a.txt", "", http.StatusNotFound},
 		{http.MethodGet, "/projects/" + hidden.String() + "/files/download/a.txt", "", http.StatusNotFound},
 	} {
@@ -302,5 +310,75 @@ func TestARootReaderAsksTheGraphNothing(t *testing.T) {
 	}
 	if graph.checks != 0 {
 		t.Fatalf("%d graph checks", graph.checks)
+	}
+}
+
+// folderFiles is a file store holding objects by path, folders as their
+// "/"-ended markers; what the folder routes do not touch is left unset.
+type folderFiles struct {
+	sandboxapi.Files
+	objects map[string]bool
+}
+
+func (f *folderFiles) List(_ context.Context, _ scope.Workspace, prefix string) ([]sandboxapi.FileInfo, error) {
+	var out []sandboxapi.FileInfo
+	for p := range f.objects {
+		if strings.HasPrefix(p, prefix) {
+			out = append(out, sandboxapi.FileInfo{Path: p})
+		}
+	}
+	return out, nil
+}
+
+func (f *folderFiles) CreateDirectory(_ context.Context, _ scope.Workspace, _, path string) (string, error) {
+	dir := path + "/"
+	if f.objects[path] || f.objects[dir] {
+		return "", sandboxapi.ErrPathTaken
+	}
+	f.objects[dir] = true
+	return dir, nil
+}
+
+func TestAFolderMadeInAProjectIsListedUntilRemoved(t *testing.T) {
+	id := uuid.New()
+	prefix := "projects/" + id.String() + "/"
+	files := &folderFiles{objects: map[string]bool{prefix + "a.md": true, prefix + "docs/b.md": true}}
+	s, store := serverWith(t, false, &readGraph{}, files)
+	store.rows[id] = domain.Project{ID: id.String(), WorkspaceID: "w", CreatedBy: "ann", Name: "P"}
+
+	status, body := call(t, s, http.MethodPost, "/projects/"+id.String()+"/files/directories", `{"path":"/notes/"}`)
+	if status != http.StatusCreated || body != `{"path":"notes/"}` {
+		t.Fatalf("create: %d %s", status, body)
+	}
+	if !files.objects[prefix+"notes/"] {
+		t.Fatalf("no marker under the project: %v", files.objects)
+	}
+	status, body = call(t, s, http.MethodGet, "/projects/"+id.String()+"/files", "")
+	var listing struct {
+		Files       []struct{ Path string }
+		Directories []string
+	}
+	if status != http.StatusOK || json.Unmarshal([]byte(body), &listing) != nil {
+		t.Fatalf("list: %d %s", status, body)
+	}
+	paths := []string{}
+	for _, f := range listing.Files {
+		paths = append(paths, f.Path)
+	}
+	if strings.Join(listing.Directories, ",") != "notes/" || len(paths) != 2 || strings.Contains(strings.Join(paths, ","), "notes") {
+		t.Fatalf("listing: %s", body)
+	}
+
+	status, body = call(t, s, http.MethodPost, "/projects/"+id.String()+"/files/directories", `{"path":"notes"}`)
+	if status != http.StatusConflict {
+		t.Fatalf("again: %d %s", status, body)
+	}
+	status, _ = call(t, s, http.MethodPost, "/projects/"+id.String()+"/files/directories", `{"path":"/"}`)
+	if status != http.StatusUnprocessableEntity {
+		t.Fatalf("root: %d", status)
+	}
+	status, _ = call(t, s, http.MethodPost, "/projects/"+id.String()+"/files/directories", `{"path":"x","extra":1}`)
+	if status != http.StatusUnprocessableEntity {
+		t.Fatalf("extra field: %d", status)
 	}
 }

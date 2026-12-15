@@ -4,7 +4,7 @@ import type { AgentResponse } from "@/api/client/types.gen";
 import WorkspaceLink from "@/components/WorkspaceLink";
 import { listAgents } from "@/lib/api";
 import { getTriggerLane } from "./triggerDisplay";
-import { triggerFeeds } from "./triggerFeeds";
+import { enrichTriggers } from "./triggerFeeds";
 import { getTriggersCached } from "./triggersData";
 import TriggersList from "./TriggersList";
 
@@ -34,27 +34,16 @@ export default async function TriggersContent({
     );
   }
 
-  const triggers = triggersResult.triggers;
-  const feeds = await triggerFeeds(triggers);
   const agents: AgentResponse[] = agentsResponse.data ?? [];
-
-  // Build agent name lookup
-  const agentMap = new Map(agents.map((a) => [a.id, a.name]));
-
-  // Enrich triggers with agent names
-  // A stream trigger is named by what feeds its stream, as the Events pages
-  // name each source.
-  const enrichedTriggers = triggers.map((trigger) => {
-    const feed = trigger.stream_id ? feeds.get(trigger.stream_id) : undefined;
-    return {
-      ...trigger,
-      agent_name: agentMap.get(trigger.agent_id) || "Unknown Agent",
-      stream_name: feed?.name,
-      platform_stream: feed?.platform,
-      channel: feed?.channel,
-      sources: feed?.sources,
-    };
-  });
+  const enrichedTriggers = (
+    await enrichTriggers(
+      triggersResult.triggers,
+      new Map(agents.map((a) => [a.id, a.name]))
+    )
+  ).map((trigger) => ({
+    ...trigger,
+    agent_name: trigger.agent_name || "Unknown Agent",
+  }));
 
   // A channel's trigger is listed in Channels; here it is a link there.
   const automations = enrichedTriggers.filter(

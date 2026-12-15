@@ -24,6 +24,7 @@ type input struct {
 	patch         domain.Patch
 	association   string
 	uploads       []sandboxapi.UploadEntry
+	dirPath       string
 	limit, offset int32
 }
 

@@ -96,7 +96,17 @@
     },
     "unnamedAgent": "агент",
     "fileLoadFailed": "Не удалось загрузить файл",
-    "historyLoadFailed": "Не удалось загрузить историю файла"
+    "historyLoadFailed": "Не удалось загрузить историю файла",
+    "edit": "Редактировать",
+    "save": "Сохранить",
+    "saveFailed": "Не удалось сохранить {name}",
+    "saving": "Сохраняю…",
+    "saved": "Сохранено",
+    "fileName": "Имя файла",
+    "breadcrumb": "Путь к папке",
+    "new": "Создать",
+    "newFile": "Новый файл",
+    "createFile": "Создать файл"
   },
   "Metadata": {
     "agents": "Агенты",
@@ -256,7 +266,9 @@
     "audit": "Аудит",
     "allWorkspaces": "Все воркспейсы",
     "workspaces": "Воркспейсы",
-    "pinned": "Закреплённые"
+    "pinned": "Закреплённые",
+    "platform": "Платформа",
+    "team": "Команда"
   },
   "MembersPage": {
     "title": "Участники",
@@ -834,8 +846,6 @@
       "triggerOff": "Выкл.",
       "removeTrigger": "Удалить триггер",
       "noTriggers": "Триггеров нет. Агент запускается, только когда для него создают задачу.",
-      "triggersManagedElsewhere": "Расписания и каналы этого агента настраиваются в разделе «Автоматизация».",
-      "openTriggers": "Открыть автоматизацию",
       "presets": {
         "title": "Начать с",
         "loadFailed": "Не удалось загрузить пресеты агентов. Обновите страницу или попробуйте позже.",
@@ -884,7 +894,12 @@
       "editInstanceTitle": "Изменение {name}",
       "configureMcpServer": "Настройка MCP-сервера",
       "agentToolsLead": "Что агент может вызывать: наборы платформы, MCP-серверы и OpenAPI-подключения.",
-      "connectionMissing": "Не подключено: в этом рабочем пространстве нет такого подключения, запуски его пропускают"
+      "connectionMissing": "Не подключено: в этом рабочем пространстве нет такого подключения, запуски его пропускают",
+      "addTrigger": "Добавить",
+      "triggersLoadFailed": "Не удалось загрузить расписания и каналы",
+      "agentChannels": "Каналы",
+      "agentAutomations": "Расписания и автоматизации",
+      "noChannels": "Нет каналов: писать агенту можно только из веба."
     },
     "browseCatalog": "Открыть каталог",
     "newTask": "Новая задача",
@@ -1737,7 +1752,8 @@
       "actionRejected": "Задача не приняла действие",
       "pauseFailed": "Не удалось приостановить задачу",
       "scheduleFailed": "Не удалось запланировать задачу",
-      "errorLoadingConversation": "Ошибка загрузки истории"
+      "errorLoadingConversation": "Ошибка загрузки истории",
+      "stopFailed": "Не удалось остановить агента"
     },
     "ActivityGroup": {
       "working": "Работает",
@@ -2266,8 +2282,6 @@
     "taskLoadFailed": "Не удалось загрузить задачу"
   },
   "TaskInfoPanel": {
-    "agentTask": "Задача агента",
-    "untitledTask": "Задача без названия",
     "overview": "Обзор",
     "modelInfo": "Инфо об агенте",
     "execution": {
@@ -2985,7 +2999,7 @@
       "provider": "Источник",
       "kind": "Тип",
       "kindPlaceholder": "order.* или order.paid",
-      "result": "Результат",
+      "result": "Обработка",
       "session": "Сессия",
       "sender": "Отправитель",
       "clear": "Сбросить фильтры",
@@ -3009,7 +3023,7 @@
       "emptyAction": "Открыть потоки",
       "noneMatchingTitle": "Ничего не найдено",
       "showPlatformAction": "Показать события платформы",
-      "onlyPlatformTitle": "Извне пока ничего не пришло",
+      "onlyPlatformTitle": "Внешних событий пока нет",
       "onlyPlatform": "Пришли только события платформы, а они скрыты из ленты.",
       "loadingOlder": "Загружаю…",
       "unknownSource": "Удалённый источник"
@@ -3052,11 +3066,13 @@
       "sourcesCount": "{count, plural, one {# источник} few {# источника} many {# источников} other {# источника}}",
       "origin": "Откуда",
       "origins": {
-        "outside": "Извне",
-        "all": "Извне и платформа",
-        "platform": "Только платформа"
+        "outside": "Внешние события",
+        "all": "Все события",
+        "platform": "События платформы"
       },
-      "allEvents": "Все события"
+      "anyResult": "Любой статус",
+      "allStreams": "Все потоки",
+      "allSources": "Все источники"
     },
     "streamPage": {
       "label": "Разделы потока",
@@ -3451,6 +3467,7 @@
     "skillsHeading": "Навыки",
     "thisRun": "Только эта задача",
     "manageSkillsLink": "Управлять навыками",
+    "manageAgentsLink": "Управлять агентами",
     "manageMcpsLink": "Управлять подключениями",
     "appliesInstantly": "Изменения применяются сразу",
     "nothingFound": "Попробуйте другой запрос вместо «{query}».",
@@ -4520,8 +4537,7 @@
   "AttachmentSection": {
     "addFailed": "Не удалось добавить {item}",
     "removeFailed": "Не удалось убрать {item}",
-    "remove": "Убрать {item}",
-    "loading": "Загрузка…"
+    "remove": "Убрать {item}"
   },
   "DetailsCard": {
     "title": "Детали",
@@ -5094,5 +5110,37 @@
     "finished": "Завершены",
     "openWorkspace": "Открыть воркспейс",
     "workspaceEmptyDescription": "В этом воркспейсе ещё не запускали задач."
+  },
+  "MarkdownEditor": {
+    "placeholder": "Пишите или нажмите / для блока",
+    "textGroup": "Текст",
+    "text": "Текст",
+    "h1": "Заголовок 1",
+    "h2": "Заголовок 2",
+    "h3": "Заголовок 3",
+    "h4": "Заголовок 4",
+    "h5": "Заголовок 5",
+    "h6": "Заголовок 6",
+    "quote": "Цитата",
+    "divider": "Разделитель",
+    "listGroup": "Списки",
+    "bulletList": "Маркированный список",
+    "orderedList": "Нумерованный список",
+    "taskList": "Список задач",
+    "advancedGroup": "Ещё",
+    "codeBlock": "Код",
+    "table": "Таблица",
+    "searchLanguage": "Найти язык",
+    "copy": "Копировать",
+    "noLanguage": "Такого языка нет",
+    "linkPlaceholder": "Вставьте ссылку"
+  },
+  "TeamPage": {
+    "title": "Команда",
+    "chats": "Чаты с агентами",
+    "chatsEmpty": "Пока нет агентов, которым вы можете писать.",
+    "chatsLoadFailed": "Не удалось загрузить агентов",
+    "chatLoadFailed": "Не удалось загрузить переписку",
+    "agentProfile": "Профиль"
   }
 }

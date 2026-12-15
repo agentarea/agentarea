@@ -22,11 +22,14 @@ interface TriggersTableProps {
   triggers: EnrichedTrigger[];
   /** Grouped view already names the channel in the section header. */
   hideChannelColumn?: boolean;
+  /** One agent's own list already says whose they are. */
+  hideAgentColumn?: boolean;
 }
 
 export default function TriggersTable({
   triggers,
   hideChannelColumn = false,
+  hideAgentColumn = false,
 }: TriggersTableProps) {
   const t = useTranslations("TriggersPage.table");
   const tStatus = useTranslations("TriggersPage.status");
@@ -110,29 +113,33 @@ export default function TriggersTable({
             },
           } satisfies Column<EnrichedTrigger>,
         ]),
-    {
-      header: t("agent"),
-      accessor: "agent_name",
-      headerClassName: "hidden w-[170px] md:table-cell",
-      cellClassName: "hidden md:table-cell",
-      render: (_value, trigger) =>
-        trigger ? (
-          <span className="flex min-w-0 items-center gap-2">
-            {trigger.agent_name && (
-              <AgentAvatar
-                agent={{
-                  id: trigger.agent_id || trigger.agent_name,
-                  name: trigger.agent_name,
-                }}
-                size="xs"
-              />
-            )}
-            <span className="truncate text-[13px] text-muted-foreground">
-              {trigger.agent_name || "—"}
-            </span>
-          </span>
-        ) : null,
-    },
+    ...(hideAgentColumn
+      ? []
+      : [
+          {
+            header: t("agent"),
+            accessor: "agent_name",
+            headerClassName: "hidden w-[170px] md:table-cell",
+            cellClassName: "hidden md:table-cell",
+            render: (_value, trigger) =>
+              trigger ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  {trigger.agent_name && (
+                    <AgentAvatar
+                      agent={{
+                        id: trigger.agent_id || trigger.agent_name,
+                        name: trigger.agent_name,
+                      }}
+                      size="xs"
+                    />
+                  )}
+                  <span className="truncate text-[13px] text-muted-foreground">
+                    {trigger.agent_name || "—"}
+                  </span>
+                </span>
+              ) : null,
+          } satisfies Column<EnrichedTrigger>,
+        ]),
     {
       header: t("lastRun"),
       accessor: "last_run",

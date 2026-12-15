@@ -133,7 +133,21 @@ func RecordFromTraits(userID string, traits map[string]any) domain.Identity {
 	} else {
 		rec.DisplayName = rec.Email
 	}
+	if p := picture(traits); p != "" {
+		rec.Picture = &p
+	}
 	return rec
+}
+
+// picture is the traits' photo address when it is an http(s) URL: a page
+// draws it as an image, so no other scheme is let through.
+func picture(traits map[string]any) string {
+	p, _ := traits["picture"].(string)
+	p = strings.TrimSpace(p)
+	if strings.HasPrefix(p, "https://") || strings.HasPrefix(p, "http://") {
+		return p
+	}
+	return ""
 }
 
 func displayName(traits map[string]any) string {

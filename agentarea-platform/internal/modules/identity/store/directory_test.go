@@ -177,3 +177,34 @@ func TestLinkCodesRedeemOnceThenConfirmFromTheSameAccount(t *testing.T) {
 		t.Fatal("confirmed twice")
 	}
 }
+
+func TestRecordFromTraitsPicture(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		traits map[string]any
+		want   string
+	}{
+		{"https", map[string]any{"picture": "https://lh3.example.com/a.jpg"}, "https://lh3.example.com/a.jpg"},
+		{"http", map[string]any{"picture": "http://cdn.example.com/a.png"}, "http://cdn.example.com/a.png"},
+		{"padded", map[string]any{"picture": "  https://x.co/a.png "}, "https://x.co/a.png"},
+		{"script", map[string]any{"picture": "javascript:alert(1)"}, ""},
+		{"data", map[string]any{"picture": "data:image/png;base64,AAAA"}, ""},
+		{"relative", map[string]any{"picture": "/a.png"}, ""},
+		{"blank", map[string]any{"picture": "  "}, ""},
+		{"not a string", map[string]any{"picture": 7}, ""},
+		{"absent", map[string]any{}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := RecordFromTraits("u", tc.traits).Picture
+			if tc.want == "" {
+				if got != nil {
+					t.Fatalf("picture = %q, want none", *got)
+				}
+				return
+			}
+			if got == nil || *got != tc.want {
+				t.Fatalf("picture = %v, want %q", got, tc.want)
+			}
+		})
+	}
+}

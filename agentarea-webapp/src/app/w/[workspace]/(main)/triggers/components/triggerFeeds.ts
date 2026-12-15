@@ -76,3 +76,23 @@ export async function triggerFeeds(
   );
   return out;
 }
+
+/** The triggers as their lists show them: named by their agent and by what
+ * feeds their stream. */
+export async function enrichTriggers(
+  triggers: readonly TriggerResponse[],
+  agentNames: ReadonlyMap<string, string>
+) {
+  const feeds = await triggerFeeds(triggers);
+  return triggers.map((trigger) => {
+    const feed = trigger.stream_id ? feeds.get(trigger.stream_id) : undefined;
+    return {
+      ...trigger,
+      agent_name: agentNames.get(trigger.agent_id),
+      stream_name: feed?.name,
+      platform_stream: feed?.platform,
+      channel: feed?.channel,
+      sources: feed?.sources,
+    };
+  });
+}

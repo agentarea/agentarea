@@ -49,6 +49,8 @@ import type { MemberGrant, MemberTaskSummary } from "../memberStats";
 export type MemberOverviewModel = {
   userId: string;
   label: string;
+  /** The person's photo, when their sign-in provider gives one. */
+  picture: string | null;
   secondary: string | null;
   isSelf: boolean;
   access: MemberAccess;
@@ -162,6 +164,7 @@ export async function MemberOverviewView({
           <PersonAvatar
             id={model.userId}
             name={model.label}
+            src={model.picture}
             size={34}
             className="mt-0.5 shrink-0"
           />

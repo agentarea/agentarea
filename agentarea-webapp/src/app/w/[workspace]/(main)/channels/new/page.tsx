@@ -8,11 +8,16 @@ import CreateChannelHeaderControls from "./CreateChannelHeaderControls";
 
 export const metadata = { title: "New channel" };
 
-export default async function CreateChannelPage() {
+export default async function CreateChannelPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const t = await getTranslations("ChannelsPage");
-  const [types, agents] = await Promise.all([
+  const [types, agents, query] = await Promise.all([
     listStreamSourceTypes(),
     listAgents(),
+    searchParams,
   ]);
   const channelTypes = requireApiData(types, t("create.typesFailed")).filter(
     isChannelType
@@ -35,7 +40,11 @@ export default async function CreateChannelPage() {
         controls: <CreateChannelHeaderControls />,
       }}
     >
-      <CreateChannelForm types={channelTypes} agents={selectable} />
+      <CreateChannelForm
+        types={channelTypes}
+        agents={selectable}
+        agentId={selectable.find((agent) => agent.id === query.agent)?.id}
+      />
     </ContentBlock>
   );
 }

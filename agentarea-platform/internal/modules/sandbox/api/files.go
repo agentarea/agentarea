@@ -43,6 +43,10 @@ type Files interface {
 	// Head is an object's stored digest, size and content type; false when
 	// absent, ErrInvalidPath for a path the store refuses.
 	Head(ctx context.Context, ws scope.Workspace, path string) (ObjectHead, bool, error)
+	// CreateDirectory stores an empty folder at path as the actor and returns
+	// its path with the trailing "/"; ErrInvalidPath for a path the store
+	// refuses, ErrPathTaken when a file or folder is already there.
+	CreateDirectory(ctx context.Context, ws scope.Workspace, actorUserID, path string) (string, error)
 	// DownloadHeaders are secure_download_headers: nosniff, and attachment
 	// for content a browser would render.
 	DownloadHeaders(contentType, filename string) http.Header
@@ -60,6 +64,9 @@ var ErrFileNotFound = errors.New("file not found")
 
 // ErrInvalidPath is InvalidArtifactPathError.
 var ErrInvalidPath = errors.New("invalid artifact path")
+
+// ErrPathTaken is a file or folder already stored where a new one goes.
+var ErrPathTaken = errors.New("path already taken")
 
 // UploadEntry is one manifest entry; ContentType may be empty.
 type UploadEntry struct {

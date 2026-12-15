@@ -26,9 +26,10 @@ const (
 // PermissionSubject is the person a permission names; Name and Email are nil
 // when the identity directory does not know them.
 type PermissionSubject struct {
-	ID    string
-	Name  *string
-	Email *string
+	ID      string
+	Name    *string
+	Email   *string
+	Picture *string
 }
 
 // InheritedFrom is where an inherited permission comes from: a folder above
@@ -101,7 +102,7 @@ func (s *Service) manageFolder(ctx context.Context, c authn.Caller, projectID st
 func (s *Service) person(known map[string]domain.Identity, userID string) PermissionSubject {
 	out := PermissionSubject{ID: userID}
 	if rec, ok := known[userID]; ok {
-		out.Name, out.Email = rec.DisplayName, rec.Email
+		out.Name, out.Email, out.Picture = rec.DisplayName, rec.Email, rec.Picture
 	}
 	return out
 }

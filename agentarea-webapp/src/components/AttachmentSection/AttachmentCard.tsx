@@ -25,8 +25,6 @@ import {
 } from "./AttachmentSection";
 
 type AttachmentCardProps<T extends AttachmentItem> = {
-  /** Prefix for the picker's list ids, unique on the page. */
-  id: string;
   title: string;
   icon: LucideIcon;
   /** Label of the "Add" trigger in the card head. */
@@ -41,7 +39,11 @@ type AttachmentCardProps<T extends AttachmentItem> = {
   /** Shown in place of the rows while nothing is attached. */
   emptyLabel: string;
   /** Shown inside the sheet when nothing can be picked. */
-  emptyAvailable: ReactNode;
+  emptyAvailable: string;
+  emptyAvailableHint?: string;
+  /** The picker's footer link to where these are managed. */
+  manageText?: string;
+  manageHref?: string;
   onAdd: (item: T) => Promise<MutationResult>;
   onRemove: (item: T) => Promise<MutationResult>;
   /** Called after a write succeeds — refetch the owning resource here. */
@@ -52,9 +54,10 @@ type AttachmentCardProps<T extends AttachmentItem> = {
   itemHref?: (item: T) => string | undefined;
   /** The row's second line; the item's description by default. */
   renderSub?: (item: T) => ReactNode;
-  /** The item's own mark in the picker; the section icon otherwise. */
-  renderMark?: (item: T) => ReactNode;
-  renderDetails?: (item: T) => ReactNode;
+  /** A logo for the item's tile in the picker, in place of the section glyph. */
+  pickerIconSrc?: (item: T) => string | null | undefined;
+  /** The item's own 32px avatar in the picker, in place of the tile. */
+  renderAvatar?: (item: T) => ReactNode;
   /** Lists what is attached without the add and remove controls. */
   readOnly?: boolean;
 };
@@ -66,7 +69,6 @@ type AttachmentCardProps<T extends AttachmentItem> = {
  * `AttachmentSection`, sharing its picker and its writes.
  */
 export function AttachmentCard<T extends AttachmentItem>({
-  id,
   title,
   icon: Icon,
   addLabel,
@@ -78,14 +80,17 @@ export function AttachmentCard<T extends AttachmentItem>({
   loading,
   emptyLabel,
   emptyAvailable,
+  emptyAvailableHint,
+  manageText,
+  manageHref,
   onAdd,
   onRemove,
   onChanged,
   renderTile,
   itemHref,
   renderSub,
-  renderMark,
-  renderDetails,
+  pickerIconSrc,
+  renderAvatar,
   readOnly = false,
 }: AttachmentCardProps<T>) {
   const t = useTranslations("AttachmentSection");
@@ -102,7 +107,6 @@ export function AttachmentCard<T extends AttachmentItem>({
         action={
           readOnly ? undefined : (
             <AttachmentPickerSheet
-              id={id}
               icon={Icon}
               sheetTitle={sheetTitle}
               sheetDescription={sheetDescription}
@@ -110,7 +114,10 @@ export function AttachmentCard<T extends AttachmentItem>({
               available={available}
               attachedIds={attached.map((item) => item.id)}
               loading={loading}
-              emptyAvailable={emptyAvailable}
+              emptyTitle={emptyAvailable}
+              emptyHint={emptyAvailableHint}
+              manageText={manageText}
+              manageHref={manageHref}
               onAdd={(item) => run(item, onAdd, "add")}
               onRemove={(item) => run(item, onRemove, "remove")}
               error={error}
@@ -129,8 +136,8 @@ export function AttachmentCard<T extends AttachmentItem>({
                   {addLabel}
                 </Button>
               }
-              renderMark={renderMark}
-              renderDetails={renderDetails}
+              extractIconSrc={pickerIconSrc}
+              renderAvatar={renderAvatar}
             />
           )
         }

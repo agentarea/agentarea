@@ -47,6 +47,7 @@ func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.H
 	}
 	on(request{pathUUIDs: id, body: uploadPlanBody}).Post(p+"/{project_id}/files/upload-urls", w.PlanProjectUploadsV1ProjectsProjectIdFilesUploadUrlsPost)
 	on(request{pathUUIDs: id}).Get(p+"/{project_id}/files", w.ListProjectFilesV1ProjectsProjectIdFilesGet)
+	on(request{pathUUIDs: id, body: directoryBody}).Post(p+"/{project_id}/files/directories", w.CreateProjectDirectoryV1ProjectsProjectIdFilesDirectoriesPost)
 	// {file_path:path} spans segments: chi's wildcard, read back as file_path.
 	on(request{pathUUIDs: id}).With(filePath).Get(p+"/{project_id}/files/download/*", w.StreamProjectFileV1ProjectsProjectIdFilesDownloadFilePathGet)
 	on(request{pathUUIDs: id}).With(filePath).Get(p+"/{project_id}/files/*", w.DownloadProjectFileV1ProjectsProjectIdFilesFilePathGet)
