@@ -11,6 +11,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	kobs "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/obs"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects"
 	clusterauthz "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/authz"
@@ -19,7 +20,7 @@ import (
 
 // graphMigrations is every graph migration, in id order (agentarea_api/graph_migrations.py).
 func graphMigrations(log *slog.Logger) []kauthz.GraphMigration {
-	return []kauthz.GraphMigration{secrets.SecretOwners(log), identity.MembershipRows(log), identity.MemberRootAccess(log), projects.FolderObjects(log)}
+	return []kauthz.GraphMigration{secrets.SecretOwners(log), identity.MembershipRows(log), identity.MemberRootAccess(log), projects.FolderObjects(log), agents.DelegateInvokers(log)}
 }
 
 // applyGraphMigrations applies the steps graph_migrations has not recorded, after the schema

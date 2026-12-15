@@ -15,6 +15,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/service"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/store"
 	govapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
 )
@@ -66,6 +67,12 @@ type Module struct {
 	d      Deps
 	lookup *service.Lookup
 	svc    *service.Service
+}
+
+// DelegateInvokers is the graph migration that lets every agent invoke the
+// delegates its tools already name (service.DelegateInvokersMigration).
+func DelegateInvokers(log *slog.Logger) authz.GraphMigration {
+	return service.DelegateInvokersMigration(store.Agents{}, log)
 }
 
 // New constructs the module.

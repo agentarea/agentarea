@@ -73,7 +73,7 @@ func (t *a2aTasks) ownedTask(ctx context.Context, call A2ACall, raw string, live
 	if err != nil {
 		return agentsapi.A2ATask{}, domain.A2AInvalidParams("Invalid task ID: " + raw)
 	}
-	task, ok, err := t.runs().Task(ctx, id.String(), live)
+	task, ok, err := t.runs().Task(ctx, call.AgentID.String(), id.String(), live)
 	if err != nil {
 		return task, err
 	}
@@ -149,7 +149,7 @@ func (t *a2aTasks) registerPush(ctx context.Context, call A2ACall, task agentsap
 			return nil, err
 		}
 	}
-	if err := t.runs().SetParameters(ctx, task.ID, A2AToWire(next).(wirejson.Object)); err != nil {
+	if err := t.runs().SetParameters(ctx, call.AgentID.String(), task.ID, A2AToWire(next).(wirejson.Object)); err != nil {
 		return nil, err
 	}
 	return stored, nil
@@ -188,7 +188,7 @@ func (t *a2aTasks) submit(ctx context.Context, call A2ACall) (agentsapi.A2ATask,
 	if err != nil {
 		return agentsapi.A2ATask{}, t.startFailure(ctx, call, err)
 	}
-	task, ok, err := t.runs().Task(ctx, id, false)
+	task, ok, err := t.runs().Task(ctx, call.AgentID.String(), id, false)
 	if err != nil {
 		return task, err
 	}
@@ -202,7 +202,7 @@ func (t *a2aTasks) submit(ctx context.Context, call A2ACall) (agentsapi.A2ATask,
 				return task, err
 			}
 			t.a.warn(ctx, "Ignoring invalid inline push notification config", "task_id", task.ID, "error", err.Error())
-		} else if refreshed, ok, err := t.runs().Task(ctx, id, false); err == nil && ok {
+		} else if refreshed, ok, err := t.runs().Task(ctx, call.AgentID.String(), id, false); err == nil && ok {
 			task = refreshed
 		}
 	}
@@ -270,14 +270,14 @@ func (t *a2aTasks) cancel(ctx context.Context, call A2ACall) (domain.A2AJSON, er
 	if state, _ := domain.A2ATaskState(task.Status); domain.A2ATerminalState(state) {
 		return nil, domain.A2ATaskNotCancelable(fmt.Sprintf("Task cannot be cancelled (current status: %s)", task.Status))
 	}
-	ok, err := t.runs().Cancel(ctx, task.ID)
+	ok, err := t.runs().Cancel(ctx, call.AgentID.String(), task.ID)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
 		return nil, domain.A2AInternal("Task cancellation failed")
 	}
-	updated, found, err := t.runs().Task(ctx, task.ID, true)
+	updated, found, err := t.runs().Task(ctx, call.AgentID.String(), task.ID, true)
 	if err != nil {
 		return nil, err
 	}
@@ -384,7 +384,7 @@ func (t *a2aTasks) deletePush(ctx context.Context, call A2ACall) (domain.A2AJSON
 	if !removed {
 		return nil, nil
 	}
-	if err := t.runs().SetParameters(ctx, task.ID, A2AToWire(next).(wirejson.Object)); err != nil {
+	if err := t.runs().SetParameters(ctx, call.AgentID.String(), task.ID, A2AToWire(next).(wirejson.Object)); err != nil {
 		return nil, err
 	}
 	if t.a.d.PushSecrets != nil {
