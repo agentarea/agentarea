@@ -15,10 +15,10 @@ export function AuditChangeList({
   return (
     <div className={className}>
       {lines.map((line) => (
-        <div key={line.field} className="break-all font-mono text-xs">
+        <div key={line.field} className="break-all font-mono text-caption">
           <span className="text-muted-foreground">{line.field}:</span>{" "}
-          <span className="text-red-500 line-through">{line.before}</span>{" "}
-          <span className="text-emerald-600">{line.after}</span>
+          <span className="text-status-danger line-through">{line.before}</span>{" "}
+          <span className="text-status-success">{line.after}</span>
         </div>
       ))}
     </div>

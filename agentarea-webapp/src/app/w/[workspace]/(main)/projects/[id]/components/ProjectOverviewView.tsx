@@ -38,7 +38,7 @@ export default function ProjectOverviewView({
 
   return (
     // The hero stays put; only the body below it scrolls, as on the agent page.
-    <div className="font-inter md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
+    <div className="font-sans md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
       <OverviewHero
         mark={
           <EntityAvatar

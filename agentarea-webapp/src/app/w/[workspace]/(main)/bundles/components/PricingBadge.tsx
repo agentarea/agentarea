@@ -51,7 +51,7 @@ function CurrencyIcon({ currency }: { currency?: string }) {
   return (
     <Icon
       aria-hidden="true"
-      className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-300"
+      className="h-3.5 w-3.5 shrink-0 text-status-success"
     />
   );
 }

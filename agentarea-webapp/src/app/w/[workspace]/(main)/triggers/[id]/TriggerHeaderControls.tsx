@@ -101,7 +101,7 @@ export default function TriggerHeaderControls({
         </span>
       )}
       {skipped && (
-        <span className="text-xs text-muted-foreground" role="status">
+        <span className="text-caption text-muted-foreground" role="status">
           {skipped}
         </span>
       )}

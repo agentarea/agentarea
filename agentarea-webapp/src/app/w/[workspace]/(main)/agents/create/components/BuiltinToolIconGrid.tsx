@@ -142,8 +142,8 @@ export const BuiltinToolIconGrid = ({
   if (loading) {
     return (
       <div className="space-y-3">
-        <h4 className="text-sm font-medium text-foreground">{t("title")}</h4>
-        <div className="flex items-center justify-center p-8 text-sm text-muted-foreground">
+        <h4 className="text-body font-medium text-foreground">{t("title")}</h4>
+        <div className="flex items-center justify-center p-8 text-body text-muted-foreground">
           {t("loading")}
         </div>
       </div>
@@ -153,8 +153,8 @@ export const BuiltinToolIconGrid = ({
   return (
     <div className="space-y-4">
       <div>
-        <h4 className="text-sm font-medium text-foreground">{t("title")}</h4>
-        <p className="text-xs text-muted-foreground">{t("hint")}</p>
+        <h4 className="text-body font-medium text-foreground">{t("title")}</h4>
+        <p className="text-caption text-muted-foreground">{t("hint")}</p>
       </div>
 
       <div className="space-y-3">
@@ -196,7 +196,7 @@ export const BuiltinToolIconGrid = ({
                     <IconComponent
                       className={cn(
                         "h-4 w-4 transition-colors",
-                        isSelected ? "text-primary" : "text-muted-foreground"
+                        isSelected ? "text-link" : "text-muted-foreground"
                       )}
                     />
                   </div>
@@ -206,8 +206,8 @@ export const BuiltinToolIconGrid = ({
                     <div className="flex items-center justify-between">
                       <p
                         className={cn(
-                          "truncate text-sm font-medium",
-                          isSelected ? "text-primary" : "text-foreground"
+                          "truncate text-body font-medium",
+                          isSelected ? "text-link" : "text-foreground"
                         )}
                       >
                         {tool.display_name}
@@ -216,7 +216,7 @@ export const BuiltinToolIconGrid = ({
                       {/* Method count or expand button */}
                       <div className="ml-2 flex items-center space-x-2">
                         {isSelected && hasMethodSelection && (
-                          <span className="rounded-full bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground">
+                          <span className="rounded-full bg-muted/50 px-2 py-0.5 text-caption text-muted-foreground">
                             {enabledMethodsCount}/
                             {tool.available_methods?.length ?? 0}
                           </span>
@@ -244,7 +244,7 @@ export const BuiltinToolIconGrid = ({
                     </div>
 
                     {!isExpanded && (
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <p className="mt-0.5 truncate text-caption text-muted-foreground">
                         {tool.description}
                       </p>
                     )}
@@ -259,7 +259,7 @@ export const BuiltinToolIconGrid = ({
                 {/* Method selection (expanded) */}
                 {isSelected && isExpanded && hasMethodSelection && (
                   <div className="space-y-2 border-t border-border/50 p-3 pt-2">
-                    <p className="mb-2 text-xs text-muted-foreground">
+                    <p className="mb-2 text-caption text-muted-foreground">
                       {tool.description}
                     </p>
 
@@ -290,11 +290,11 @@ export const BuiltinToolIconGrid = ({
                             <div className="min-w-0 flex-1">
                               <label
                                 htmlFor={`${tool.name}-${method.name}`}
-                                className="cursor-pointer text-xs font-medium text-foreground"
+                                className="cursor-pointer text-caption font-medium text-foreground"
                               >
                                 {method.display_name}
                               </label>
-                              <p className="truncate text-xs text-muted-foreground">
+                              <p className="truncate text-caption text-muted-foreground">
                                 {method.description}
                               </p>
                             </div>
@@ -312,7 +312,7 @@ export const BuiltinToolIconGrid = ({
 
       {selectedTools.length > 0 && (
         <div className="border-t border-border/30 pt-2">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             {t("toolsEnabled", { count: selectedTools.length })}
           </p>
         </div>

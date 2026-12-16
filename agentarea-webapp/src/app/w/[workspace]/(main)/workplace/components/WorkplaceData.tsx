@@ -69,7 +69,7 @@ export async function WorkplaceData({
   if (error) {
     return (
       <div className="flex h-full items-center justify-center">
-        <p className="text-destructive">{tPage("failedToLoadAgents")}</p>
+        <p className="text-status-danger">{tPage("failedToLoadAgents")}</p>
       </div>
     );
   }
@@ -166,8 +166,8 @@ export async function WorkplaceData({
             role={policiesNotice.isError ? "alert" : undefined}
             className={
               policiesNotice.isError
-                ? "shrink-0 pt-2 text-center text-xs text-destructive"
-                : "shrink-0 pt-2 text-center text-xs text-muted-foreground"
+                ? "shrink-0 pt-2 text-center text-caption text-status-danger"
+                : "shrink-0 pt-2 text-center text-caption text-muted-foreground"
             }
           >
             {policiesNotice.text}

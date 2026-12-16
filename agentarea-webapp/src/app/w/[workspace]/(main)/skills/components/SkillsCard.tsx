@@ -24,10 +24,10 @@ export default function SkillsCard({ skill, onUpdated }: SkillsCardProps) {
   return (
     <div
       className={cn(
-        "group relative cursor-pointer overflow-hidden rounded-[10px] border border-zinc-200 bg-background p-3.5",
+        "group relative cursor-pointer overflow-hidden rounded-[10px] border border-border bg-background p-3.5",
         "transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none",
-        "hover:border-zinc-300 hover:shadow-[0_2px_10px_rgba(0,0,0,0.04)]",
-        "dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:shadow-[0_2px_10px_rgba(0,0,0,0.3)]"
+        "hover:border-border hover:shadow-[0_2px_10px_rgba(0,0,0,0.04)]",
+        "dark:border-border dark:hover:border-border dark:hover:shadow-[0_2px_10px_rgba(0,0,0,0.3)]"
       )}
     >
       <WorkspaceLink
@@ -41,14 +41,14 @@ export default function SkillsCard({ skill, onUpdated }: SkillsCardProps) {
         <span
           id={skillNameId}
           aria-hidden
-          className="truncate text-[13.5px] font-semibold text-foreground"
+          className="truncate text-compact font-semibold text-foreground"
         >
           {skill.name}
         </span>
       </div>
 
       {/* description — fixed two-line clamp */}
-      <p className="pointer-events-none relative z-[1] mb-3 h-[38px] line-clamp-2 text-[12.5px] leading-[1.5] text-muted-foreground">
+      <p className="pointer-events-none relative z-[1] mb-3 h-[38px] line-clamp-2 text-compact text-muted-foreground">
         {skill.description || ""}
       </p>
 
@@ -57,7 +57,7 @@ export default function SkillsCard({ skill, onUpdated }: SkillsCardProps) {
           <SkillProvenance skill={skill} />
         </span>
         <SkillVersion skill={skill} onUpdated={onUpdated} />
-        <span className="pointer-events-none text-[11.5px] tabular-nums text-muted-foreground">
+        <span className="pointer-events-none text-caption tabular-nums text-muted-foreground">
           {t("agentCount", { count: skill.agent_count ?? 0 })}
         </span>
       </div>
@@ -74,7 +74,7 @@ export default function SkillsCard({ skill, onUpdated }: SkillsCardProps) {
           title={t("rowActions.duplicate")}
           aria-label={t("rowActions.duplicate")}
           onClick={() => router.push(`/skills/create?from=${skill.id}`)}
-          className="grid h-[26px] w-[26px] place-items-center rounded-md bg-background/80 text-muted-foreground backdrop-blur-sm hover:bg-zinc-200/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-zinc-700 max-[767px]:h-11 max-[767px]:w-11"
+          className="grid h-[26px] w-[26px] place-items-center rounded-md bg-background/80 text-muted-foreground backdrop-blur-sm hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[767px]:h-11 max-[767px]:w-11"
         >
           <Copy className="h-[15px] w-[15px]" />
         </button>
@@ -83,7 +83,7 @@ export default function SkillsCard({ skill, onUpdated }: SkillsCardProps) {
       <span className="skill-card-hatch pointer-events-none" aria-hidden />
 
       {/* brand: diagonal open-arrow, bottom-right */}
-      <span className="pointer-events-none absolute bottom-[11px] right-[11px] z-[2] grid h-5 w-5 place-items-center text-muted-foreground/70 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary motion-reduce:transition-none">
+      <span className="pointer-events-none absolute bottom-[11px] right-[11px] z-[2] grid h-5 w-5 place-items-center text-muted-foreground transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-link motion-reduce:transition-none">
         <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
       </span>
     </div>

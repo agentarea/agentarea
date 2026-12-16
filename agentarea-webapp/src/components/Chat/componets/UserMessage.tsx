@@ -49,9 +49,9 @@ export const UserMessage: React.FC<UserMessageProps> = ({
       }
     >
       <div className="min-w-0 max-w-[calc(100%-2.125rem)] sm:max-w-[76%]">
-        <div className="rounded-2xl bg-zinc-900 px-4 py-2.5 text-[15px] leading-6 text-zinc-50 dark:bg-zinc-800 sm:text-[13px] sm:leading-[21px]">
+        <div className="rounded-2xl bg-accent-subtle px-4 py-2.5 text-body text-accent-subtle-foreground">
           {showName && (
-            <div className="mb-0.5 text-xs font-medium leading-5 text-zinc-400">
+            <div className="mb-0.5 text-caption font-medium text-muted-foreground">
               {authorName}
             </div>
           )}
@@ -66,7 +66,7 @@ export const UserMessage: React.FC<UserMessageProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-block rounded bg-white/10 px-1 leading-[17px] text-zinc-50 underline decoration-white/30 underline-offset-2 hover:bg-white/20"
+                      className="inline-block rounded bg-card/10 px-1 leading-[17px] text-muted-foreground underline decoration-input/30 underline-offset-2 hover:bg-card/20"
                     >
                       {part.text}
                     </Link>
@@ -90,7 +90,7 @@ export const UserMessage: React.FC<UserMessageProps> = ({
           )}
         </div>
         {timestamp && (
-          <div className="mt-1 px-1 text-right text-[11px] leading-4 text-muted-foreground">
+          <div className="mt-1 px-1 text-right text-meta text-muted-foreground">
             {formatTimestamp(timestamp)}
           </div>
         )}

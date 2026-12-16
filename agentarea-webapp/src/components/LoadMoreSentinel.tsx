@@ -38,7 +38,7 @@ export default function LoadMoreSentinel({
     >
       {error ? (
         <>
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-body text-status-danger">
             {error}
           </p>
           <Button variant="outline" size="sm" onClick={onLoadMore}>

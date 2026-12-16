@@ -32,7 +32,7 @@ interface Props {
 }
 
 const TILE =
-  "flex h-6 w-6 items-center justify-center overflow-hidden rounded-lg bg-zinc-100 p-1 transition-colors hover:bg-primary/20 dark:bg-zinc-800";
+  "flex h-6 w-6 items-center justify-center overflow-hidden rounded-lg bg-muted p-1 transition-colors hover:bg-primary/20";
 
 function ToolTile({ tool }: { tool: AgentToolIcon }) {
   const unresolved = "resolved" in tool && !tool.resolved;
@@ -53,7 +53,7 @@ function ToolTile({ tool }: { tool: AgentToolIcon }) {
     );
   } else if (tool.kind === "openapi" && tool.initials) {
     content = (
-      <span className="grid h-full w-full place-items-center rounded-sm bg-zinc-900 text-[8px] font-semibold leading-none text-white dark:bg-zinc-100 dark:text-zinc-950">
+      <span className="grid h-full w-full place-items-center rounded-sm bg-foreground text-[8px] font-semibold leading-none text-background">
         {tool.initials}
       </span>
     );

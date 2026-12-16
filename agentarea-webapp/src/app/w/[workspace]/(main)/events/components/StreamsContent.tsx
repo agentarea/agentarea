@@ -117,11 +117,11 @@ export default async function StreamsContent({
           <div className="flex min-w-0 items-center gap-2.5">
             <StreamAvatar stream={stream} size={28} />
             <div className="min-w-0">
-              <div className="truncate text-[13px] font-medium text-foreground">
+              <div className="truncate text-control font-medium text-foreground">
                 {String(name)}
               </div>
               {stream.description && (
-                <div className="max-w-md truncate text-xs text-muted-foreground">
+                <div className="max-w-md truncate text-caption text-muted-foreground">
                   {stream.description}
                 </div>
               )}
@@ -135,7 +135,7 @@ export default async function StreamsContent({
       headerClassName: "hidden w-[320px] md:table-cell",
       cellClassName: "hidden md:table-cell",
       render: (_value: unknown, stream?: StreamResponse) => (
-        <span className="block min-w-0 text-[13px] text-muted-foreground">
+        <span className="block min-w-0 text-compact text-muted-foreground">
           {stream && summary(stream)}
         </span>
       ),

@@ -67,7 +67,7 @@ function SandboxState({ listing }: { listing: SandboxListing }) {
   }[listing.kind];
 
   return (
-    <div className="flex min-w-0 items-center gap-2 text-xs">
+    <div className="flex min-w-0 items-center gap-2 text-caption">
       <StatusIndicator kind={STATE_KINDS[listing.kind]} size="sm">
         {label}
       </StatusIndicator>

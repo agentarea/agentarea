@@ -67,7 +67,7 @@ function childText(children: React.ReactNode): string {
  */
 export const fileAwareMarkdownComponents: Components = {
   think: (props: Record<string, unknown>) => (
-    <div className="text-xs text-gray-400 dark:text-gray-300">
+    <div className="text-caption text-muted-foreground">
       {props.children as React.ReactNode}
     </div>
   ),

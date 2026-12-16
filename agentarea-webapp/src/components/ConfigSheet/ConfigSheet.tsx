@@ -110,7 +110,7 @@ const ConfigSheet = ({
             {shortcut && (
               <Badge
                 variant="outline"
-                className="ml-1 h-4 border-muted-foreground/30 bg-background/50 px-1 py-0 text-[10px] font-normal text-muted-foreground"
+                className="ml-1 h-4 border-muted-foreground/30 bg-background/50 px-1 py-0 text-meta font-normal text-muted-foreground"
               >
                 ⌥{shortcut.toUpperCase()}
               </Badge>
@@ -143,7 +143,7 @@ const ConfigSheet = ({
         {!panel && (
           <SheetHeader className="">
             <SheetTitle>{title}</SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription className="text-caption">
               {description}
             </SheetDescription>
           </SheetHeader>

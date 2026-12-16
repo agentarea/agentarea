@@ -175,7 +175,7 @@ export function AttachmentCard<T extends AttachmentItem>({
                         size="icon"
                         onClick={() => run(item, onRemove, "remove")}
                         disabled={pending}
-                        className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-red-500/15 dark:hover:text-red-200"
+                        className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-status-danger dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
                         aria-label={t("remove", { item: item.name })}
                       >
                         {pending ? (
@@ -193,11 +193,11 @@ export function AttachmentCard<T extends AttachmentItem>({
               }
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[12.5px] font-medium">
+                <div className="truncate text-control font-medium">
                   {item.name}
                 </div>
                 {sub && (
-                  <div className="mt-px truncate text-[11px] text-muted-foreground">
+                  <div className="mt-px truncate text-meta text-muted-foreground">
                     {sub}
                   </div>
                 )}

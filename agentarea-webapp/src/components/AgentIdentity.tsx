@@ -37,13 +37,13 @@ export function AgentIdentity({
     <div className={cn("flex min-w-0 items-center gap-2", className)}>
       <AgentAvatar agent={agent} size={AVATAR_SIZE[size]} />
       <div className="min-w-0 flex-1">
-        <div className={cn("truncate text-sm text-foreground", nameClassName)}>
+        <div className={cn("truncate text-body text-foreground", nameClassName)}>
           {agent.name || agent.id}
         </div>
         {meta && (
           <div
             className={cn(
-              "truncate text-xs text-muted-foreground",
+              "truncate text-caption text-muted-foreground",
               metaClassName
             )}
           >
@@ -85,7 +85,7 @@ export function AgentLink({
         agent={agent}
         className={cn("w-full", identityClassName)}
         nameClassName={cn(
-          "font-medium transition-colors group-hover/agent:text-primary group-hover/agent:underline group-hover/agent:underline-offset-2",
+          "font-medium transition-colors group-hover/agent:text-link group-hover/agent:underline group-hover/agent:underline-offset-2",
           nameClassName
         )}
         {...identityProps}

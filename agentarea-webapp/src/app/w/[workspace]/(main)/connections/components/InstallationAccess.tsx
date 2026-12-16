@@ -136,7 +136,7 @@ export function InstallationAccess({
   if (!editor) {
     return (
       <div className="space-y-1">
-        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-1.5 text-caption text-muted-foreground">
           {summary}
           <Button
             variant="link"
@@ -164,17 +164,17 @@ export function InstallationAccess({
 
   return (
     <div className="space-y-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5">
-      <p className="text-xs text-muted-foreground">{t("accessHint")}</p>
+      <p className="text-caption text-muted-foreground">{t("accessHint")}</p>
       <Select value={editor.choice} onValueChange={choose} disabled={pending}>
-        <SelectTrigger className="h-8 text-xs" aria-label={t("accessLabel")}>
+        <SelectTrigger className="h-8 text-caption" aria-label={t("accessLabel")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={USER_TOKEN} className="text-xs">
+          <SelectItem value={USER_TOKEN} className="text-caption">
             {t("accessUserToken")}
           </SelectItem>
           {editor.installations.map((i) => (
-            <SelectItem key={i.id} value={String(i.id)} className="text-xs">
+            <SelectItem key={i.id} value={String(i.id)} className="text-caption">
               {i.account}
             </SelectItem>
           ))}
@@ -182,7 +182,7 @@ export function InstallationAccess({
       </Select>
       {chosen && editor.repositories && (
         <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             {editor.repositories.length
               ? t("accessRepositoriesHint", { account: chosen.account })
               : t("accessNoRepositories")}

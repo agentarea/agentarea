@@ -129,14 +129,14 @@ export default function SearchInput({
   );
 
   return (
-    <div className="relative w-full">
-      <div className="absolute left-0 top-1/2 -translate-y-1/2 transform text-muted-foreground">
-        <Search className="h-4 w-4" />
+    <div className="group relative w-full">
+      <div className="absolute left-0 top-1/2 -translate-y-1/2 transform text-muted-foreground group-focus-within:text-foreground">
+        <Search className="h-4 w-4 group-focus-within:stroke-[2.5]" />
       </div>
 
       <input
         placeholder={placeholder || commonT("search")}
-        className="w-full border-none py-2 pl-6 text-sm font-light hover:border-none focus:border-none focus:outline-none focus:ring-0 dark:bg-zinc-800"
+        className="w-full border-none bg-transparent py-2 pl-6 text-compact outline-none placeholder:text-muted-foreground"
         value={searchQuery}
         onChange={handleSearchChange}
         onKeyDown={handleKeyDown}

@@ -41,7 +41,7 @@ function Row({
       <span className="flex min-w-0 items-baseline gap-2">
         <span className="truncate">{name}</span>
         {detail ? (
-          <span className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span className="truncate text-meta text-muted-foreground">
             {detail}
           </span>
         ) : null}
@@ -109,8 +109,8 @@ export function AgentRunPicker({
   };
 
   const itemClass =
-    "min-h-8 rounded-sm px-2 py-1.5 text-[13px] font-normal text-zinc-800 focus:bg-zinc-100/90 dark:text-zinc-100 dark:focus:bg-zinc-900";
-  const labelClass = "px-2 pb-1 pt-1.5 text-[11px] font-medium text-zinc-500";
+    "min-h-8 rounded-sm px-2 py-1.5 text-compact font-normal text-background focus:bg-foreground/90";
+  const labelClass = "px-2 pb-1 pt-1.5 text-meta font-medium text-muted-foreground";
   const harnessKind = agent.harnessClientId ? agent.client?.kind : null;
 
   return (
@@ -121,8 +121,8 @@ export function AgentRunPicker({
         title={error ?? undefined}
         className={cn(
           "group flex h-7 w-fit min-w-0 max-w-full items-center gap-1.5 rounded-md border border-transparent bg-transparent pl-1.5 pr-1.5 text-left outline-none",
-          "transition-colors duration-150 ease-out hover:bg-zinc-100/70 data-[state=open]:bg-zinc-100/80 disabled:cursor-default disabled:hover:bg-transparent",
-          "dark:hover:bg-zinc-800/80 dark:data-[state=open]:bg-zinc-800/80"
+          "transition-colors duration-150 ease-out hover:bg-popover/70 data-[state=open]:bg-popover/80 disabled:cursor-default disabled:hover:bg-transparent",
+          "dark:hover:bg-popover/80 dark:data-[state=open]:bg-popover/80"
         )}
       >
         {harnessKind ? (
@@ -132,28 +132,28 @@ export function AgentRunPicker({
         )}
         <span
           className={cn(
-            "min-w-0 truncate pb-px text-[13px] leading-[1.2] text-zinc-600 dark:text-zinc-300",
-            error && "text-destructive"
+            "min-w-0 truncate pb-px text-compact text-muted-foreground",
+            error && "text-status-danger"
           )}
         >
           {agent.name}
         </span>
         {model ? (
-          <span className="min-w-0 truncate pb-px text-[13px] leading-[1.2] text-zinc-400 dark:text-zinc-500">
+          <span className="min-w-0 truncate pb-px text-compact text-muted-foreground">
             {model}
           </span>
         ) : null}
         {canSwitch ? (
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400 dark:text-zinc-500" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         ) : null}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
         sideOffset={8}
         className={cn(
-          "max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-zinc-200/90 bg-white p-1 text-zinc-900",
+          "max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-border/90 bg-popover p-1 text-foreground",
           "shadow-[0_12px_32px_rgba(15,23,42,0.10),0_2px_6px_rgba(15,23,42,0.04)]",
-          "dark:border-zinc-800 dark:bg-zinc-950/95 dark:text-zinc-100"
+          "dark:border-border dark:bg-popover/95 dark:text-foreground"
         )}
       >
         {agents?.length ? (

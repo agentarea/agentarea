@@ -39,7 +39,7 @@ export function InboxPageSkeleton() {
             // agent + preview line, then status and age on the right.
             <div
               key={i}
-              className="flex items-center gap-3 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-700"
+              className="flex items-center gap-3 border-b border-border px-4 py-2.5"
             >
               <Skeleton className="h-6 w-6 shrink-0 rounded-[7px]" />
               <div className="min-w-0 flex-1 space-y-1.5">

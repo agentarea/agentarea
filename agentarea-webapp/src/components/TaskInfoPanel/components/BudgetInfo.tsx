@@ -38,7 +38,7 @@ type Money = (amount: number) => string;
 
 function Amount({ children }: { children: ReactNode }) {
   return (
-    <span className="shrink-0 text-[12px] tabular-nums text-foreground">
+    <span className="shrink-0 text-caption tabular-nums text-foreground">
       {children}
     </span>
   );
@@ -182,7 +182,7 @@ function PaidBy({
     [t("costOnOwnKeys"), breakdown.ownKeys],
   ];
   return (
-    <dl className="space-y-0.5 text-[11px]">
+    <dl className="space-y-0.5 text-meta">
       {rows.map(([label, amount]) => (
         <div key={label} className="flex items-center justify-between">
           <dt className="text-muted-foreground">{label}</dt>
@@ -223,13 +223,13 @@ export default function BudgetInfo({
     (breakdown.own.usage.calls > 0 || breakdown.own.tools.length > 0);
 
   return (
-    <Section title={t("budget")} contentClassName="text-xs space-y-1.5">
+    <Section title={t("budget")} contentClassName="text-caption space-y-1.5">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-          <DollarSign className="h-3 w-3 text-primary" />
+        <div className="flex items-center gap-1.5 text-meta font-medium uppercase tracking-wide text-muted-foreground">
+          <DollarSign className="h-3 w-3 text-link" />
           {t("cost")}
         </div>
-        <span className="text-sm font-semibold text-foreground">
+        <span className="text-body font-semibold text-foreground">
           {money(total)}
           {budgetLimit != null && (
             <span className="font-normal text-muted-foreground">
@@ -255,7 +255,7 @@ export default function BudgetInfo({
       )}
       {breakdown && <PaidBy breakdown={breakdown} money={money} />}
       {!breakdown && subtaskSpent > 0 && (
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-meta text-muted-foreground">
           {t("costSplit", {
             own: money(Math.max(totalCost - subtaskSpent, 0)),
             subtasks: money(subtaskSpent),
@@ -263,13 +263,13 @@ export default function BudgetInfo({
         </div>
       )}
       {subtaskReserved > 0 && (
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-meta text-muted-foreground">
           {t("subtasksReserved", { reserved: money(subtaskReserved) })}
         </div>
       )}
       {breakdown && (ownSpent || breakdown.subtasks.length > 0) && (
         <div className="space-y-0.5 pt-1">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
             {t("costSpentOn")}
           </div>
           {ownSpent && agentId && (

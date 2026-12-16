@@ -30,14 +30,14 @@ const ROWS: {
   fill: string;
   text: string;
 }[] = [
-  { y: 64, icon: ShieldAlert, fill: "fill-amber-500", text: "text-amber-500" },
+  { y: 64, icon: ShieldAlert, fill: "fill-status-attention", text: "text-status-attention" },
   {
     y: 110,
     icon: MessageCircleQuestion,
     fill: "fill-primary",
-    text: "text-primary",
+    text: "text-link",
   },
-  { y: 156, icon: ShieldAlert, fill: "fill-amber-500", text: "text-amber-500" },
+  { y: 156, icon: ShieldAlert, fill: "fill-status-attention", text: "text-status-attention" },
 ];
 
 /** A row picked from the list opens beside it, is read and answered. */
@@ -113,7 +113,7 @@ export default function InboxDetailScene() {
           cx="314"
           cy="50"
           r="11"
-          className="fill-amber-500"
+          className="fill-status-attention"
           opacity="0.16"
         />
         <Glyph
@@ -121,7 +121,7 @@ export default function InboxDetailScene() {
           x={314}
           y={50}
           size={12}
-          className="text-amber-500"
+          className="text-status-attention"
         />
         <Bar x={332} y={43} w={120} h={6} tone="strong" />
         <Bar x={332} y={54} w={70} />

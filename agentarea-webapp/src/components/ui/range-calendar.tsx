@@ -93,7 +93,7 @@ export function RangeCalendar({
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <span className="text-[13px] font-medium">
+        <span className="text-control font-medium">
           {title.charAt(0).toUpperCase() + title.slice(1)}
         </span>
         <button
@@ -111,7 +111,7 @@ export function RangeCalendar({
         {days.slice(0, 7).map((day) => (
           <span
             key={`weekday-${day.getDay()}`}
-            className="pb-1 text-[11px] font-medium capitalize text-muted-foreground"
+            className="pb-1 text-meta font-medium capitalize text-muted-foreground"
           >
             {format(day, "EEEEEE", { locale })}
           </span>
@@ -156,15 +156,15 @@ export function RangeCalendar({
                 onClick={() => onPick(day)}
                 onMouseEnter={() => setHovered(day)}
                 className={cn(
-                  "h-8 w-8 rounded-md text-[12.5px] tabular-nums transition-colors",
+                  "h-8 w-8 rounded-md text-compact tabular-nums transition-colors",
                   isStart || isStop
                     ? "bg-primary font-medium text-primary-foreground"
                     : "hover:bg-muted",
-                  outside && !isStart && !isStop && "text-muted-foreground/50",
+                  outside && !isStart && !isStop && "text-muted-foreground",
                   isToday(day) &&
                     !isStart &&
                     !isStop &&
-                    "font-semibold text-primary",
+                    "font-semibold text-link",
                   disabled && "pointer-events-none opacity-30"
                 )}
               >

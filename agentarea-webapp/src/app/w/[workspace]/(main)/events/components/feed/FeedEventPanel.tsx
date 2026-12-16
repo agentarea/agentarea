@@ -132,7 +132,7 @@ export default function FeedEventPanel({
         label={streamName}
         title={event.kind}
       />
-      <div className="-mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-3 text-xs text-muted-foreground">
+      <div className="-mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-3 text-caption text-muted-foreground">
         <EventTime value={event.received_at} style="dateTime" />
         {event.processing && event.processing.status !== "no_handlers" && (
           <>
@@ -146,10 +146,10 @@ export default function FeedEventPanel({
         )}
       </div>
       <InfoPanelBody>
-        {event.summary && <p className="text-sm">{event.summary}</p>}
+        {event.summary && <p className="text-body">{event.summary}</p>}
         <InfoPanelSection
           title={t("panel.details")}
-          contentClassName="space-y-3 text-xs"
+          contentClassName="space-y-3 text-caption"
         >
           <InfoPanelField label={tDetail("source")}>
             <InfoPanelValueBox>
@@ -213,7 +213,7 @@ export default function FeedEventPanel({
 
         <InfoPanelSection
           title={t("panel.handlers")}
-          contentClassName="space-y-0.5 text-xs"
+          contentClassName="space-y-0.5 text-caption"
         >
           <Handlers
             handlers={event.handlers}
@@ -235,7 +235,7 @@ export default function FeedEventPanel({
         {event.attachments.length > 0 && (
           <InfoPanelSection
             title={tDetail("attachments")}
-            contentClassName="space-y-0.5 text-xs"
+            contentClassName="space-y-0.5 text-caption"
           >
             {event.attachments.map((file, index) => (
               <InfoPanelRow
@@ -293,7 +293,7 @@ function Facts({ facts }: { facts: [string, ReactNode][] }) {
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
       {shown.map(([label, value]) => (
         <div key={label} className="contents">
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <dt className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
             {label}
           </dt>
           <dd className="min-w-0 text-foreground">{value}</dd>
@@ -376,7 +376,7 @@ function Handlers({
                         key={id}
                         href={openEvent(id)}
                         scroll={false}
-                        className="font-mono text-primary hover:underline"
+                        className="font-mono text-link hover:underline"
                         title={id}
                       >
                         {id.slice(0, 8)}

@@ -52,10 +52,10 @@ export function InboxResultMessage({
             headerRight={timestamp || null}
           >
             <details>
-              <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+              <summary className="cursor-pointer text-caption font-medium text-muted-foreground hover:text-foreground">
                 {t("structured")}
               </summary>
-              <pre className="mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-2 font-mono text-xs [overflow-wrap:anywhere]">
+              <pre className="mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-2 font-mono text-caption [overflow-wrap:anywhere]">
                 {view.content}
               </pre>
             </details>
@@ -64,10 +64,10 @@ export function InboxResultMessage({
       )}
       {view.kind === "text" && details && (
         <details className="ml-11 mt-2 border-t border-border/60 pt-2">
-          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+          <summary className="cursor-pointer text-caption text-muted-foreground hover:text-foreground">
             {t("details")}
           </summary>
-          <pre className="mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-2 font-mono text-xs [overflow-wrap:anywhere]">
+          <pre className="mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-2 font-mono text-caption [overflow-wrap:anywhere]">
             {JSON.stringify(details, null, 2)}
           </pre>
         </details>

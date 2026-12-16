@@ -167,7 +167,7 @@ export function GroupedSelect({
           // Bordered and filled like an Input beside it, not like an outline
           // button: the same line in both themes, no tint on hover.
           className={cn(
-            "w-full justify-between rounded-md border-input bg-white px-3 text-foreground shadow-none hover:border-input hover:bg-white hover:text-foreground focus:border-primary focus-visible:border-primary focus-visible:ring-0 aria-[invalid=true]:border-destructive dark:border-zinc-700 dark:bg-zinc-900/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/60 dark:focus:border-accent-foreground dark:focus-visible:border-accent-foreground",
+            "w-full justify-between rounded-md border-input bg-card px-3 text-foreground shadow-none hover:border-input hover:bg-card hover:text-foreground focus:border-ring focus-visible:border-ring focus-visible:ring-0 aria-[invalid=true]:border-destructive",
             className
           )}
           disabled={disabled}
@@ -179,22 +179,22 @@ export function GroupedSelect({
               </div>
               {showGroupInValue ? (
                 <div className="flex min-w-0 flex-col items-start">
-                  <span className="max-w-full truncate text-xs">
+                  <span className="max-w-full truncate text-caption">
                     {selectedItem.label}
                   </span>
-                  <span className="max-w-full truncate text-[10px] font-normal leading-none text-muted-foreground">
+                  <span className="max-w-full truncate text-meta font-normal leading-none text-muted-foreground">
                     {selectedGroup?.label}
                   </span>
                 </div>
               ) : (
                 // One line, set like any other field's value.
-                <span className="truncate font-normal text-inputSize">
+                <span className="truncate font-normal text-compact">
                   {selectedItem.label}
                 </span>
               )}
             </div>
           ) : (
-            <span className="font-normal text-inputSize text-muted-foreground">
+            <span className="font-normal text-compact text-muted-foreground">
               {placeholder}
             </span>
           )}
@@ -229,7 +229,7 @@ export function GroupedSelect({
               <div className="flex h-full flex-1 overflow-hidden">
                 <div className="flex w-[40%] flex-col border-r border-border bg-muted/20">
                   <div className="flex h-8 items-center justify-between border-b border-border px-2 py-1">
-                    <h3 className="text-xs font-medium">{groupsTitle}</h3>
+                    <h3 className="text-caption font-medium">{groupsTitle}</h3>
                     {onAddGroup && (
                       <Button
                         variant="secondary"
@@ -257,10 +257,10 @@ export function GroupedSelect({
                             {group.icon}
                           </div>
                         )}
-                        <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                        <span className="min-w-0 flex-1 truncate text-caption font-medium">
                           {group.label}
                           {group.description && (
-                            <div className="truncate text-[10px] font-normal leading-none text-muted-foreground">
+                            <div className="truncate text-meta font-normal leading-none text-muted-foreground">
                               {group.description}
                             </div>
                           )}
@@ -273,7 +273,7 @@ export function GroupedSelect({
 
                 <div className="flex h-full w-[60%] flex-col overflow-hidden">
                   <div className="h-8 flex-shrink-0 border-b border-border px-2 py-2">
-                    <h3 className="text-xs font-medium">{itemsTitle}</h3>
+                    <h3 className="text-caption font-medium">{itemsTitle}</h3>
                   </div>
                   <div className="min-h-0 flex-1 overflow-hidden">
                     <Command className="flex h-full flex-col">
@@ -292,11 +292,11 @@ export function GroupedSelect({
                                   {item.icon ?? activeGroup?.icon}
                                 </div>
                                 <div className="flex min-w-0 flex-1 flex-col items-start overflow-hidden">
-                                  <span className="w-full truncate text-xs font-medium">
+                                  <span className="w-full truncate text-caption font-medium">
                                     {item.label}
                                   </span>
                                   {item.description && (
-                                    <span className="w-full truncate text-[10px] leading-snug text-muted-foreground">
+                                    <span className="w-full truncate text-meta text-muted-foreground">
                                       {item.description}
                                     </span>
                                   )}
@@ -307,7 +307,7 @@ export function GroupedSelect({
                               <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
                                 <Check
                                   className={cn(
-                                    "h-4 w-4 text-accent dark:text-accent-foreground",
+                                    "h-4 w-4 text-link",
                                     value === item.id
                                       ? "opacity-100"
                                       : "opacity-0"

@@ -2,9 +2,9 @@
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
-  color: hsl(var(--foreground) / 0.85);
-  font-size: 15px;
-  line-height: 24px;
+  color: hsl(var(--text));
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 .root > :first-child {
@@ -29,26 +29,27 @@
 
 .root :global([data-streamdown="heading-1"]) {
   margin: 20px 0 8px;
-  font-size: 18px;
-  line-height: 24px;
+  font-weight: 700;
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
 }
 
 .root :global([data-streamdown="heading-2"]) {
   margin: 16px 0 8px;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
 }
 
 .root :global([data-streamdown="heading-3"]) {
   margin: 12px 0 6px;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
 }
 
 .root :global([data-streamdown="heading-4"]) {
   margin: 12px 0 4px;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--font-size-compact);
+  line-height: var(--line-height-compact);
 }
 
 .root :global([data-streamdown="unordered-list"]),
@@ -133,8 +134,8 @@
   width: 100%;
   min-width: max-content;
   border-collapse: collapse;
-  font-size: 13px;
-  line-height: 21px;
+  font-size: var(--font-size-compact);
+  line-height: var(--line-height-compact);
 }
 
 .root th,
@@ -176,8 +177,9 @@
   align-items: center;
   padding: 0 72px 0 10px;
   color: hsl(var(--muted-foreground));
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-meta);
   border-bottom: 1px solid hsl(var(--border) / 0.65);
 }
 
@@ -223,9 +225,9 @@
   min-width: max-content;
   margin: 0;
   padding: 12px 14px 14px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 13px;
-  line-height: 21px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-compact);
+  line-height: var(--line-height-compact);
   white-space: pre;
 }
 
@@ -294,6 +296,10 @@
   color: hsl(var(--foreground));
 }
 
+.root a {
+  color: hsl(var(--link));
+}
+
 .root a:focus-visible,
 .root
   :global([data-streamdown="table-wrapper"])
@@ -314,13 +320,6 @@
   margin: 16px 0;
   border: 0;
   border-top: 1px solid hsl(var(--border));
-}
-
-@media (min-width: 640px) {
-  .root {
-    font-size: 13px;
-    line-height: 21px;
-  }
 }
 
 @media (max-width: 639px), (pointer: coarse) {

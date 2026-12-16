@@ -57,24 +57,24 @@ export function CatalogAgentPreview({
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-xl font-semibold tracking-tight">
+            <h2 className="text-page-title font-semibold tracking-tight">
               {agent.name}
             </h2>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-2.5 py-0.5 text-[11.5px] font-semibold text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-subtle px-2.5 py-0.5 text-caption font-semibold text-accent-subtle-foreground">
               <Sparkles className="h-3 w-3" />
               Catalog template
             </span>
           </div>
 
           {agent.description && (
-            <p className="mt-1 max-w-[640px] text-[13px] text-muted-foreground">
+            <p className="mt-1 max-w-[640px] text-compact text-muted-foreground">
               {agent.description}
             </p>
           )}
 
           {modelLabel && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5 [&>svg]:text-muted-foreground/70">
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-caption text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 [&>svg]:text-muted-foreground">
                 {providerIconUrl ? (
                   <ProviderIcon
                     iconUrl={providerIconUrl}
@@ -84,7 +84,7 @@ export function CatalogAgentPreview({
                 ) : (
                   <Boxes className="h-3.5 w-3.5" />
                 )}
-                <span className="font-medium text-foreground/80">
+                <span className="font-medium text-muted-foreground">
                   {modelLabel}
                 </span>
               </span>
@@ -109,9 +109,9 @@ export function CatalogAgentPreview({
                 key={s.id}
                 className="border-b border-border/60 px-[15px] py-3 last:border-b-0"
               >
-                <div className="text-[12.5px] font-medium">{s.name}</div>
+                <div className="text-control font-medium">{s.name}</div>
                 {s.description && (
-                  <div className="truncate text-[11px] text-muted-foreground">
+                  <div className="truncate text-meta text-muted-foreground">
                     {s.description}
                   </div>
                 )}
@@ -125,14 +125,14 @@ export function CatalogAgentPreview({
           {connectionsCount === 0 ? (
             <EmptyRow text="No connections required." />
           ) : (
-            <div className="px-[15px] py-3 text-[12.5px] text-foreground/80">
+            <div className="px-[15px] py-3 text-compact text-muted-foreground">
               {mcpCount} MCP · {openapiCount} API
             </div>
           )}
         </Card>
       </div>
 
-      <p className="mt-4 px-1 text-[11px] leading-relaxed text-muted-foreground">
+      <p className="mt-4 px-1 text-meta text-muted-foreground">
         This is a read-only built-in template. Adding it to your workspace
         creates an editable copy you own — its tasks, budgets and approvals are
         then governed like any other agent.
@@ -158,17 +158,17 @@ function CardHead({
 }) {
   return (
     <div className="flex items-center gap-2.5 border-b border-border/60 px-[15px] py-2.5">
-      <span className="grid h-[23px] w-[23px] place-items-center rounded-md bg-muted text-foreground/70">
+      <span className="grid h-[23px] w-[23px] place-items-center rounded-md bg-muted text-muted-foreground">
         {icon}
       </span>
-      <span className="flex-1 text-[13px] font-semibold">{title}</span>
+      <span className="flex-1 text-compact font-semibold">{title}</span>
     </div>
   );
 }
 
 function EmptyRow({ text }: { text: string }) {
   return (
-    <div className="px-[15px] py-7 text-center text-[12px] text-muted-foreground">
+    <div className="px-[15px] py-7 text-center text-caption text-muted-foreground">
       {text}
     </div>
   );

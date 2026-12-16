@@ -45,7 +45,7 @@ function visibleItems<T extends { id: string }>(
 }
 
 const moreClass =
-  "min-h-9 w-full px-4 text-left text-[12.5px] font-medium text-primary hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
+  "min-h-9 w-full px-4 text-left text-control font-medium text-link hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
 
 /**
  * The graph as rows: every node grouped by kind, then every relationship. The
@@ -120,13 +120,13 @@ export default function NetworkSelectionList({
                 onClick={() => onSelectNode(node.id)}
                 end={
                   kinds.length > 1 && (
-                    <span className="text-[11.5px] text-muted-foreground">
+                    <span className="text-caption text-muted-foreground">
                       {kindLabel(node.kind)}
                     </span>
                   )
                 }
               >
-                <span className="truncate text-[13px] font-medium">
+                <span className="truncate text-control font-medium">
                   {node.label}
                 </span>
               </InteractiveListRow>
@@ -156,17 +156,17 @@ export default function NetworkSelectionList({
                 onClick={() => onSelectEdge(edge.id)}
                 contentClassName="gap-1.5"
                 end={
-                  <span className="text-[11.5px] text-muted-foreground">
+                  <span className="text-caption text-muted-foreground">
                     {relation}
                   </span>
                 }
               >
-                <span className="truncate text-[13px]">{source}</span>
+                <span className="truncate text-compact">{source}</span>
                 <ArrowRight
                   aria-hidden="true"
                   className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
                 />
-                <span className="truncate text-[13px]">{target}</span>
+                <span className="truncate text-compact">{target}</span>
               </InteractiveListRow>
             );
           })}

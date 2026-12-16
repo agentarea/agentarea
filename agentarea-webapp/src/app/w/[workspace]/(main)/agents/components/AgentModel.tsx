@@ -16,7 +16,7 @@ export function AgentModel({
     return (
       <span
         className={cn(
-          "flex min-w-0 max-w-full items-center gap-1.5 text-xs",
+          "flex min-w-0 max-w-full items-center gap-1.5 text-caption",
           className
         )}
       >

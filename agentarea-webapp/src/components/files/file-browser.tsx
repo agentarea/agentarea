@@ -417,7 +417,7 @@ export function FileBrowser({
                   dnd.hoveredFolder === null &&
                   !showUploadZone && (
                     <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded border-2 border-dashed border-primary bg-primary/5">
-                      <p className="rounded bg-background px-3 py-1.5 text-sm font-medium">
+                      <p className="rounded bg-background px-3 py-1.5 text-body font-medium">
                         {t("dropToUpload", { path: folderName })}
                       </p>
                     </div>

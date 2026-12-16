@@ -50,7 +50,7 @@ export function CredentialFields({
               {field.label ?? field.name}
             </FormLabel>
             {field.description && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {field.description}
               </p>
             )}
@@ -58,7 +58,7 @@ export function CredentialFields({
               <select
                 id={id}
                 disabled={disabled}
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-compact"
                 {...bind(field.name, index)}
               >
                 <option value="">Select...</option>
@@ -90,7 +90,7 @@ export function CredentialEncryptionNote({ className }: { className?: string }) 
   return (
     <div
       className={cn(
-        "flex items-center gap-2 text-xs text-muted-foreground",
+        "flex items-center gap-2 text-caption text-muted-foreground",
         className
       )}
     >

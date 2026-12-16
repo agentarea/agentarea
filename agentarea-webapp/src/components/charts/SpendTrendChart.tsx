@@ -23,7 +23,7 @@ const fmtDateShort = (iso: string, locale: string) => {
 type Point = { date: string; usd: number };
 
 /**
- * Hero spend chart — one violet bar per day with horizontal gridlines, a money
+ * Hero spend chart — one brand-blue bar per day with horizontal gridlines, a money
  * Y axis and a date X axis, so a day that spent more than usual stands out.
  * Hovering shows that day's spend. Distinct from the compact inline `Sparkline`.
  *
@@ -63,43 +63,47 @@ export function SpendTrendChart({
           domain={[0, "auto"]}
           tickCount={3}
           tickFormatter={(v) => fmtAxis(Number(v))}
-          tick={{ fontSize: 10.5, fill: "currentColor", opacity: 0.5 }}
+          tick={{ fontSize: "var(--font-size-meta)", fill: "currentColor" }}
           axisLine={false}
           tickLine={false}
           width="auto"
-          className="text-muted-foreground [&_text]:font-mono"
+          className="font-sans text-muted-foreground"
         />
         <XAxis
           dataKey="date"
           tickFormatter={(v) => fmtDateShort(String(v), locale)}
-          tick={{ fontSize: 11, fill: "currentColor", opacity: 0.5 }}
+          tick={{ fontSize: "var(--font-size-meta)", fill: "currentColor" }}
           axisLine={false}
           tickLine={false}
           interval="preserveStartEnd"
           minTickGap={44}
-          className="text-muted-foreground [&_text]:font-mono"
+          className="font-sans text-muted-foreground"
         />
         <Tooltip
           contentStyle={{
             background: "hsl(var(--popover))",
             border: "1px solid hsl(var(--border))",
             borderRadius: 9,
-            fontSize: 12.5,
+            fontSize: "var(--font-size-compact)",
+            lineHeight: "var(--line-height-compact)",
             padding: "7px 10px",
             boxShadow: "0 8px 28px rgba(0,0,0,0.12)",
           }}
-          labelStyle={{ color: "hsl(var(--muted-foreground))", fontSize: 11 }}
+          labelStyle={{
+            color: "hsl(var(--muted-foreground))",
+            fontSize: "var(--font-size-meta)",
+          }}
           itemStyle={{ color: "hsl(var(--foreground))", fontWeight: 600 }}
           labelFormatter={(label) => fmtDateShort(String(label), locale)}
           formatter={(v) => [
             formatMoney(Number(v), currency, locale),
             seriesLabel,
           ]}
-          cursor={{ fill: "var(--violet)", fillOpacity: 0.08 }}
+          cursor={{ fill: "hsl(var(--chart-1))", fillOpacity: 0.08 }}
         />
         <Bar
           dataKey="usd"
-          fill="var(--violet)"
+          fill="hsl(var(--chart-1))"
           radius={[3, 3, 0, 0]}
           isAnimationActive={false}
         />

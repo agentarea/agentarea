@@ -20,7 +20,7 @@ export function RunButton({
     <div className="flex items-center justify-end gap-2">
       {error && (
         <span
-          className="max-w-48 truncate text-xs text-muted-foreground"
+          className="max-w-48 truncate text-caption text-muted-foreground"
           title={error}
         >
           {error}

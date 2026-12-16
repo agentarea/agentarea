@@ -83,7 +83,7 @@ function subLine(parts: unknown[], unavailable?: string | false) {
     <>
       {facts.join(" · ")}
       {unavailable && (
-        <span className="text-destructive">
+        <span className="text-status-danger">
           {facts.length ? " · " : ""}
           {unavailable}
         </span>
@@ -172,7 +172,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
         }
       : undefined;
   const empty = (key: string) => (
-    <p className="py-1 text-[11px] text-muted-foreground">{t(key)}</p>
+    <p className="py-1 text-meta text-muted-foreground">{t(key)}</p>
   );
   // Triggers used to carry their own MCP servers and skills. They no longer
   // can, but ones saved back then still do, and an edit must not quietly drop
@@ -187,7 +187,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
       <InfoPanelShell className="h-auto overflow-visible border-l-0 border-t lg:h-full lg:overflow-auto lg:border-l lg:border-t-0">
         <InfoPanelHeader label={t("execution.title")} className="px-3.5" />
         <InfoPanelBody className="space-y-1.5 pt-0">
-          <div className="space-y-2 pb-2 text-xs">
+          <div className="space-y-2 pb-2 text-caption">
             <div className="flex items-center justify-between gap-2">
               <FormLabel htmlFor="agent_id" icon={ENTITY_ICONS.agent} required>
                 {t("execution.orchestrator")}
@@ -215,7 +215,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
             {pending && (
               <div
                 role="status"
-                className="flex items-center gap-2 text-[11px] text-muted-foreground"
+                className="flex items-center gap-2 text-meta text-muted-foreground"
               >
                 <LoadingSpinner size="sm" />
                 {t("execution.loading")}
@@ -224,7 +224,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
             {current?.error && (
               <div
                 role="alert"
-                className="flex items-center justify-between gap-2 text-[11px] text-destructive"
+                className="flex items-center justify-between gap-2 text-meta text-status-danger"
               >
                 <span>{t("execution.agentError")}</span>
                 <Button
@@ -238,7 +238,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
               </div>
             )}
             {resourceErrorLabels.length > 0 && (
-              <p role="alert" className="text-[11px] text-destructive">
+              <p role="alert" className="text-meta text-status-danger">
                 {t("resourcesLoadFailed")} {resourceErrorLabels.join(", ")}
               </p>
             )}
@@ -247,7 +247,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
           {agent && (
             <InfoPanelSection
               title={t("execution.agents")}
-              contentClassName="space-y-0.5 text-xs"
+              contentClassName="space-y-0.5 text-caption"
             >
               {resources.delegatedAgents.length === 0 &&
                 empty("execution.noAgents")}
@@ -283,7 +283,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
 
           <InfoPanelSection
             title={t("execution.connections")}
-            contentClassName="space-y-0.5 text-xs"
+            contentClassName="space-y-0.5 text-caption"
           >
             {!pending &&
               !current?.error &&
@@ -331,7 +331,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
                   !resource.unavailable &&
                   // Nothing to unfold without a tool list.
                   resource.tools.length > 0 && (
-                    <details className="group mb-1 ml-7 text-[11px] text-muted-foreground">
+                    <details className="group mb-1 ml-7 text-meta text-muted-foreground">
                       <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                         <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
                         {!resource.restricted
@@ -348,7 +348,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
                             </p>
                             {tool.approval && <p>{t("execution.approval")}</p>}
                             {tool.unavailable && (
-                              <p className="text-destructive">
+                              <p className="text-status-danger">
                                 {t("execution.unavailable")}
                               </p>
                             )}
@@ -363,7 +363,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
 
           <InfoPanelSection
             title={t("execution.skills")}
-            contentClassName="space-y-0.5 text-xs"
+            contentClassName="space-y-0.5 text-caption"
           >
             {!pending &&
               !current?.error &&
@@ -408,7 +408,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
                 {props.fileControl}
               </div>
             }
-            contentClassName="space-y-0.5 text-xs"
+            contentClassName="space-y-0.5 text-caption"
           >
             {props.selectedFiles.length === 0 && empty("execution.noFiles")}
             {/* A whole folder is one click in the picker, so this list can
@@ -456,7 +456,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
           {resources.capabilities.length > 0 && (
             <InfoPanelSection
               title={t("execution.capabilities")}
-              contentClassName="space-y-0.5 text-xs"
+              contentClassName="space-y-0.5 text-caption"
             >
               {resources.capabilities.map((tool) => (
                 <InfoPanelRow
@@ -475,7 +475,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
           )}
 
           {carriedOver && (
-            <p className="rounded-md border border-border/60 bg-muted/40 px-2.5 py-2 text-[11px] text-muted-foreground">
+            <p className="rounded-md border border-border/60 bg-muted/40 px-2.5 py-2 text-meta text-muted-foreground">
               {t("execution.carriedOver")}
             </p>
           )}
@@ -490,7 +490,7 @@ export function TriggerExecutionContext(props: TriggerExecutionContextProps) {
                   className="h-3.5 w-3.5 text-muted-foreground"
                 />
               }
-              className="text-xs"
+              className="text-caption"
             >
               <span className="flex items-center gap-2">
                 <Network className="h-3.5 w-3.5 text-muted-foreground" />

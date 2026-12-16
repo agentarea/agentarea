@@ -25,17 +25,17 @@ export function BoardSectionHeader({
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
       <EntityAvatar variant="soft" size={22} color={color} icon={icon} />
-      <h2 className="m-0 text-[15px] font-semibold tracking-[-0.018em] text-foreground">
+      <h2 className="m-0 text-body font-semibold tracking-[-0.018em] text-foreground">
         {title}
       </h2>
       {pill != null && (
-        <span className="rounded-full bg-muted px-2 py-px text-[11.5px] font-medium text-muted-foreground">
+        <span className="rounded-full bg-muted px-2 py-px text-caption font-medium text-muted-foreground">
           {pill}
         </span>
       )}
       <span className="flex-1" />
       {meta != null && (
-        <span className="text-[12px] font-medium text-muted-foreground">{meta}</span>
+        <span className="text-caption font-medium text-muted-foreground">{meta}</span>
       )}
     </div>
   );

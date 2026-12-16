@@ -52,20 +52,20 @@ function NameChips({
 }) {
   const list = items ?? [];
   if (!list.length)
-    return <span className="text-xs text-muted-foreground">—</span>;
+    return <span className="text-caption text-muted-foreground">—</span>;
   return (
     <div className="flex flex-wrap items-center gap-1">
       {list.slice(0, 3).map((i) => (
         <Badge
           key={i.id}
           variant="secondary"
-          className="max-w-[120px] truncate text-[10px]"
+          className="max-w-[120px] truncate text-meta"
         >
           {i.name}
         </Badge>
       ))}
       {list.length > 3 && (
-        <span className="text-[10px] text-muted-foreground">
+        <span className="text-meta text-muted-foreground">
           +{list.length - 3}
         </span>
       )}
@@ -157,12 +157,12 @@ export default function ClientsClient({
         <div className="flex items-center gap-2">
           <HarnessIcon
             kind={client.kind}
-            className="h-5 w-5 shrink-0 text-primary"
+            className="h-5 w-5 shrink-0 text-link"
           />
           <div>
             <div className="font-medium">{name}</div>
             {client.description && (
-              <div className="mt-1 max-w-md text-xs text-muted-foreground line-clamp-1">
+              <div className="mt-1 max-w-md text-caption text-muted-foreground line-clamp-1">
                 {client.description}
               </div>
             )}
@@ -243,20 +243,20 @@ export default function ClientsClient({
                         kind={client.kind}
                         className="h-5 w-5 shrink-0 text-muted-foreground"
                       />
-                      <h3 className="truncate text-[15px] font-medium leading-tight tracking-tight">
+                      <h3 className="truncate text-body font-medium tracking-tight">
                         {client.name}
                       </h3>
                     </div>
                     <HarnessBadge kind={client.kind} />
                   </div>
                   {client.description && (
-                    <p className="line-clamp-2 text-sm text-muted-foreground">
+                    <p className="line-clamp-2 text-body text-muted-foreground">
                       {client.description}
                     </p>
                   )}
                   {/* Counts say what they count. A bare "0 / 2" beside two
                       glyphs asked the reader to decode the icons first. */}
-                  <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-xs text-muted-foreground">
+                  <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-caption text-muted-foreground">
                     <span className="flex items-center gap-1.5">
                       <McpIcon className="h-3.5 w-3.5" />
                       {t("connectionsCount", { count: mcpCount })}

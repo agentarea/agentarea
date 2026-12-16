@@ -32,7 +32,7 @@ export default async function SavedTasksContent({ query }: { query: string }) {
       render: (name: string, d: TaskDefinitionResponse) => (
         <div className="min-w-0">
           <div className="font-medium">{name}</div>
-          <div className="mt-1 max-w-xl text-xs text-muted-foreground line-clamp-2">
+          <div className="mt-1 max-w-xl text-caption text-muted-foreground line-clamp-2">
             {d.description}
           </div>
         </div>
@@ -44,12 +44,12 @@ export default async function SavedTasksContent({ query }: { query: string }) {
       render: (agentId: string) => {
         const name = agentName.get(agentId);
         return name ? (
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-2 text-body">
             <AgentAvatar agent={{ id: agentId, name }} size="xs" />
             <span className="truncate">{name}</span>
           </div>
         ) : (
-          <span className="text-xs text-muted-foreground">—</span>
+          <span className="text-caption text-muted-foreground">—</span>
         );
       },
     },

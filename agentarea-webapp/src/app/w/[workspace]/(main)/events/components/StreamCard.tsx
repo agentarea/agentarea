@@ -52,7 +52,7 @@ export default function StreamCard({
         ) : undefined
       }
     >
-      <div className="flex min-w-0 flex-col gap-1.5 text-xs text-muted-foreground">
+      <div className="flex min-w-0 flex-col gap-1.5 text-caption text-muted-foreground">
         <span className="min-w-0">{sources}</span>
         <span className="min-w-0">{lastEvent}</span>
       </div>

@@ -116,7 +116,7 @@ export function ActivityGroup({
           event.preventDefault();
           setUserOpen(!open);
         }}
-        className="flex w-fit cursor-pointer list-none flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-[13px] leading-5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+        className="flex w-fit cursor-pointer list-none flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-compact text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
       >
         {marker && (
           <StatusIndicator
@@ -148,7 +148,7 @@ export function ActivityGroup({
           />
         ))}
         {hasUnavailableDetails && (
-          <p className="px-1 pt-1 text-[11px] leading-5 text-muted-foreground">
+          <p className="px-1 pt-1 text-meta text-muted-foreground">
             {TOOL_DETAILS_UNAVAILABLE}
           </p>
         )}

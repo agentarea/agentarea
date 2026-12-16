@@ -25,7 +25,7 @@ const FILES = [
 export default function FolderScene() {
   return (
     <Scene>
-      <Tile x={130} y={118} size={52} icon={Bot} iconClassName="text-primary" />
+      <Tile x={130} y={118} size={52} icon={Bot} iconClassName="text-link" />
       {FILES.map(({ y, at }) => (
         <Route
           key={y}
@@ -49,7 +49,7 @@ export default function FolderScene() {
         x={298}
         y={64}
         size={12}
-        className="text-amber-500"
+        className="text-status-attention"
       />
       <Bar x={312} y={61} w={60} h={6} tone="strong" />
       <line x1="278" y1="78" x2="514" y2="78" className="stroke-border" />

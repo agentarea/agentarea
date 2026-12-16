@@ -82,11 +82,11 @@ export default function EgressExitsClient({
       render: (_, exit) =>
         exit ? (
           <div className="min-w-0">
-            <span className="block truncate text-[13px] font-medium">
+            <span className="block truncate text-control font-medium">
               {exit.name}
             </span>
             {exit.description && (
-              <span className="block truncate text-xs text-muted-foreground">
+              <span className="block truncate text-caption text-muted-foreground">
                 {exit.description}
               </span>
             )}
@@ -99,7 +99,7 @@ export default function EgressExitsClient({
       cellClassName: "max-w-[280px]",
       render: (_, exit) =>
         exit ? (
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
             <Globe aria-hidden className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate font-mono">{exit.upstream_url}</span>
           </span>
@@ -111,7 +111,7 @@ export default function EgressExitsClient({
       headerClassName: "w-[200px]",
       render: (_, exit) =>
         exit?.username ? (
-          <span className="flex min-w-0 items-center gap-1.5 text-xs">
+          <span className="flex min-w-0 items-center gap-1.5 text-caption">
             <span className="truncate font-mono">{exit.username}</span>
             {exit.password_secret_id && (
               <KeyRound
@@ -121,7 +121,7 @@ export default function EgressExitsClient({
             )}
           </span>
         ) : (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             {t("noCredentials")}
           </span>
         ),

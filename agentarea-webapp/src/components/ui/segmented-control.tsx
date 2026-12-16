@@ -25,11 +25,11 @@ export function SegmentedControl<T extends string = string>({
       {...props}
       variant={variant}
       className={cn(
-        "rounded-md border border-border/70 bg-transparent p-0.5 shadow-none dark:border-zinc-700 dark:bg-zinc-900",
+        "rounded-md border border-border/70 bg-transparent p-0.5 shadow-none dark:border-border dark:bg-card",
         className
       )}
       itemClassName={cn(
-        "h-7 min-w-24 justify-center rounded-[5px] px-4 text-xs",
+        "h-7 min-w-24 justify-center rounded-[5px] px-4 text-caption",
         itemClassName
       )}
       activePillClassName={cn(

@@ -71,7 +71,7 @@ export default function TriggerFormSkeleton() {
           <LabelSkeleton width="w-32" />
         </div>
       </div>
-      <div className="border-t border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800 lg:h-full lg:w-[360px] lg:shrink-0 lg:border-l lg:border-t-0">
+      <div className="border-t border-border bg-card lg:h-full lg:w-[360px] lg:shrink-0 lg:border-l lg:border-t-0">
         <div className="space-y-4 px-3.5 py-3">
           <Skeleton className="h-2.5 w-32" />
           <FieldSkeleton label="w-24" />

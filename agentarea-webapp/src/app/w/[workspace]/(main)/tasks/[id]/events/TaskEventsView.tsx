@@ -125,7 +125,7 @@ export default function TaskEventsView({
               e.stopPropagation();
               toggle(event.id);
             }}
-            className="-m-1 grid h-6 w-6 place-items-center rounded text-muted-foreground/70 hover:bg-muted hover:text-foreground"
+            className="-m-1 grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <Chevron className="h-3.5 w-3.5" />
           </button>
@@ -136,7 +136,7 @@ export default function TaskEventsView({
       accessor: "index",
       header: t("columns.index"),
       headerClassName: "w-10",
-      cellClassName: "w-10 text-xs tabular-nums text-muted-foreground",
+      cellClassName: "w-10 text-caption tabular-nums text-muted-foreground",
     },
     {
       accessor: "timestamp",
@@ -148,7 +148,7 @@ export default function TaskEventsView({
         value instanceof Date ? (
           <TableDateDisplay dateString={value.toISOString()} precise />
         ) : (
-          <span className="text-xs text-muted-foreground">—</span>
+          <span className="text-caption text-muted-foreground">—</span>
         ),
     },
     {
@@ -180,7 +180,7 @@ export default function TaskEventsView({
         event && (
           <EventDescriptionCell event={event}>
             {expanded.has(event.id) && hasData(event) && (
-              <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 font-mono text-[11px] text-muted-foreground">
+              <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 font-mono text-meta text-muted-foreground">
                 {JSON.stringify(shownEventData(event.data), null, 2)}
               </pre>
             )}

@@ -219,7 +219,6 @@ const BasicInformation = ({
                   : undefined
               }
               placeholder={t("agentNamePlaceholder")}
-              // className="mt-2 text-lg px-4 py-3 border-2 border-slate-200 focus:border-blue-400 transition-colors"
               aria-invalid={!!getNestedErrorMessage(errors, "name")}
             />
             {getNestedErrorMessage(errors, "name") && (

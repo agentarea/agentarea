@@ -15,10 +15,10 @@ type AgentToolIconsProps = {
 };
 
 const CIRCLE =
-  "flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900";
+  "flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border border-border bg-card";
 
 const INITIALS_MARK =
-  "grid h-full w-full place-items-center bg-zinc-900 text-[8px] font-semibold leading-none text-white dark:bg-zinc-100 dark:text-zinc-950";
+  "grid h-full w-full place-items-center bg-foreground text-[8px] font-semibold leading-none text-background";
 
 /** A ref that resolved to nothing — the runtime skips it, so say so. */
 function isUnresolved(tool: AgentToolIcon): boolean {
@@ -139,7 +139,7 @@ export function AgentToolPills({
           key={index}
           title={toolTitle(tool)}
           className={cn(
-            "inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11.5px] text-foreground/80",
+            "inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-caption text-muted-foreground",
             isUnresolved(tool) && "border-dashed opacity-60"
           )}
         >
@@ -169,7 +169,7 @@ export function AgentToolIcons({
         <ToolChip key={index} tool={tool} />
       ))}
       {extra > 0 && (
-        <div className="flex h-6 w-6 items-center justify-center rounded-full border border-zinc-200 bg-white text-center text-xs font-light text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+        <div className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-center text-caption text-background">
           +{extra}
         </div>
       )}

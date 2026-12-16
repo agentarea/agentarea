@@ -216,7 +216,7 @@ export function BundlePlan({
 
   if (load.kind === "loading") {
     return (
-      <StatusIndicator kind="running" size="sm" className="py-8 text-sm">
+      <StatusIndicator kind="running" size="sm" className="py-8 text-body">
         Reading bundle…
       </StatusIndicator>
     );
@@ -377,7 +377,7 @@ export function BundlePlan({
           key={i.message}
           kind="attention"
           size="sm"
-          className="text-xs"
+          className="text-caption"
         >
           {i.message}
         </StatusIndicator>
@@ -398,12 +398,12 @@ export function BundlePlan({
         <div className="flex flex-col gap-2 border-t border-border/60 pt-5">
           {planned && <DeployPlan plan={planned.preview} />}
           {install.kind === "planned" && install.changed && planned && (
-            <StatusIndicator kind="attention" size="sm" className="text-xs">
+            <StatusIndicator kind="attention" size="sm" className="text-caption">
               {t("planChanged")}
             </StatusIndicator>
           )}
           {shown && !planned && (
-            <StatusIndicator kind="attention" size="sm" className="text-xs">
+            <StatusIndicator kind="attention" size="sm" className="text-caption">
               {t("planStale")}
             </StatusIndicator>
           )}
@@ -418,12 +418,12 @@ export function BundlePlan({
           )}
           {install.kind === "error" && <FormError>{install.message}</FormError>}
           {modelless.length > 0 && (
-            <StatusIndicator kind="attention" size="sm" className="text-xs">
+            <StatusIndicator kind="attention" size="sm" className="text-caption">
               Pick a model for: {modelless.map((a) => a.name).join(", ")}
             </StatusIndicator>
           )}
           {missing.length > 0 && (
-            <StatusIndicator kind="attention" size="sm" className="text-xs">
+            <StatusIndicator kind="attention" size="sm" className="text-caption">
               Fill required fields: {missing.map((f) => f.label).join(", ")}
             </StatusIndicator>
           )}
@@ -877,7 +877,7 @@ function AgentRow({
     >
       <div className="flex items-center gap-3">
         <AgentAvatar agent={{ id: agent.key, name: agent.name }} size="sm" />
-        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">
+        <span className="min-w-0 flex-1 truncate text-compact font-semibold">
           {agent.name}
         </span>
         {dispatch && (
@@ -891,14 +891,14 @@ function AgentRow({
         )}
       </div>
       {agent.instruction && (
-        <p className="line-clamp-3 whitespace-pre-line text-xs text-muted-foreground">
+        <p className="line-clamp-3 whitespace-pre-line text-caption text-muted-foreground">
           {agent.instruction}
         </p>
       )}
 
       <div className="grid gap-3 md:grid-cols-2">
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Model</Label>
+          <Label className="text-caption text-muted-foreground">Model</Label>
           {dispatch ? (
             <ProviderModelSelector
               modelInstances={models}
@@ -911,14 +911,14 @@ function AgentRow({
               onAddProvider={onAddProvider}
             />
           ) : (
-            <p className="text-sm">
+            <p className="text-body">
               {pickedModel
                 ? pickedModel.model_display_name || pickedModel.model_name
                 : "No model in this workspace yet"}
             </p>
           )}
           {showSuggestion && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               The bundle suggests {suggestion}; it runs on a model of this
               workspace.
             </p>
@@ -927,7 +927,7 @@ function AgentRow({
 
         {(agent.connections ?? []).length > 0 && (
           <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Connections</Label>
+            <Label className="text-caption text-muted-foreground">Connections</Label>
             {dispatch ? (
               <div className="space-y-1.5">
                 {(agent.connections ?? []).map((ref) => {
@@ -935,7 +935,7 @@ function AgentRow({
                   return (
                     <label
                       key={ref}
-                      className="flex items-center gap-2 text-sm"
+                      className="flex items-center gap-2 text-control"
                     >
                       <Checkbox
                         checked={isAgentMcpOn(edit, agent.key, ref)}
@@ -953,7 +953,7 @@ function AgentRow({
                         {mcpName(ref)}
                       </span>
                       {globallyOff && (
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-meta text-muted-foreground">
                           not installed
                         </span>
                       )}
@@ -972,7 +972,7 @@ function AgentRow({
 
         {(agent.skills ?? []).length > 0 && (
           <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Skills</Label>
+            <Label className="text-caption text-muted-foreground">Skills</Label>
             <RefList
               icon={<ENTITY_ICONS.skill />}
               names={(agent.skills ?? []).map(skillName)}
@@ -982,7 +982,7 @@ function AgentRow({
       </div>
 
       {(toolScope.allowed.length > 0 || toolScope.denied.length > 0) && (
-        <StatusIndicator kind="attention" size="sm" className="text-[11px]">
+        <StatusIndicator kind="attention" size="sm" className="text-meta">
           {toolScope.allowed.length > 0
             ? `Tools locked to ${toolScope.allowed.join(", ")}; all others blocked`
             : `Blocked tools: ${toolScope.denied.join(", ")}`}
@@ -1055,9 +1055,9 @@ function SetupFieldInput({
 
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-sm">
+      <Label htmlFor={id} className="text-control">
         {field.label}
-        {field.required && <span className="ml-0.5 text-red-500">*</span>}
+        {field.required && <span className="ml-0.5 text-status-danger">*</span>}
       </Label>
       {type === "boolean" ? (
         <div className="flex items-center gap-2">
@@ -1066,14 +1066,14 @@ function SetupFieldInput({
             checked={Boolean(value)}
             onCheckedChange={(c) => onChange(c)}
           />
-          <span className="text-sm text-muted-foreground">{field.help}</span>
+          <span className="text-body text-muted-foreground">{field.help}</span>
         </div>
       ) : type === "select" ? (
         <select
           id={id}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
-          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+          className="h-9 w-full rounded-md border border-input bg-background px-3 text-compact"
         >
           <option value="" disabled>
             Select…
@@ -1106,7 +1106,7 @@ function SetupFieldInput({
         />
       )}
       {field.help && type !== "boolean" && (
-        <p className="text-[11px] text-muted-foreground">{field.help}</p>
+        <p className="text-meta text-muted-foreground">{field.help}</p>
       )}
     </div>
   );
@@ -1125,7 +1125,7 @@ function BundleLaunch({
 
   return (
     <div className="space-y-4">
-      <StatusIndicator kind="done" size="sm" className="text-sm">
+      <StatusIndicator kind="done" size="sm" className="text-body">
         {t("installed", { name })}
       </StatusIndicator>
 
@@ -1135,7 +1135,7 @@ function BundleLaunch({
             icon={<ENTITY_ICONS.agent />}
             title={t("agentsTitle", { count: plan.agents.length })}
           />
-          <p className="border-b border-border/60 px-[15px] py-[9px] text-xs text-muted-foreground">
+          <p className="border-b border-border/60 px-[15px] py-[9px] text-caption text-muted-foreground">
             {t("agentsHint")}
           </p>
           {plan.agents.map((agent, index) => (
@@ -1223,7 +1223,7 @@ function BundleLaunch({
               icon={<ENTITY_ICONS.mcp />}
               title={t("connectionsTitle", { count: plan.connections.length })}
             />
-            <p className="border-b border-border/60 px-[15px] py-[9px] text-xs text-muted-foreground">
+            <p className="border-b border-border/60 px-[15px] py-[9px] text-caption text-muted-foreground">
               {t("connectionsHint")}
             </p>
             {plan.connections.map((c) => (

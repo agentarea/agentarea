@@ -144,7 +144,7 @@ async function AppsList({
           />
           <div className="min-w-0">
             <div className="font-medium">{app.name}</div>
-            <div className="mt-1 line-clamp-2 max-w-xl text-xs text-muted-foreground">
+            <div className="mt-1 line-clamp-2 max-w-xl text-caption text-muted-foreground">
               {app.description}
             </div>
           </div>
@@ -156,7 +156,7 @@ async function AppsList({
       header: labels.connection,
       accessor: "connectionTitle",
       render: (value: unknown) => (
-        <span className="text-sm text-muted-foreground">{String(value)}</span>
+        <span className="text-body text-muted-foreground">{String(value)}</span>
       ),
     },
   ];
@@ -189,12 +189,12 @@ async function AppsList({
           }
           subtitle={
             app.name === app.connectionTitle ? undefined : (
-              <span className="truncate text-xs">{app.connectionTitle}</span>
+              <span className="truncate text-caption">{app.connectionTitle}</span>
             )
           }
         >
           {app.description && (
-            <p className="line-clamp-3 text-sm text-muted-foreground">
+            <p className="line-clamp-3 text-body text-muted-foreground">
               {app.description}
             </p>
           )}

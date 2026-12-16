@@ -118,7 +118,7 @@ export default function ToolbarSelect<T extends string>({
           </span>
           <ChevronDown
             data-toolbar-chevron
-            className="h-3.5 w-3.5 text-muted-foreground/70"
+            className="h-3.5 w-3.5 text-muted-foreground"
           />
         </ToolbarButton>
       </PopoverTrigger>
@@ -148,7 +148,7 @@ export default function ToolbarSelect<T extends string>({
                     trailing={
                       <ChevronRight
                         className={cn(
-                          "h-3.5 w-3.5 text-muted-foreground/70 transition-transform duration-200 motion-reduce:transition-none",
+                          "h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
                           isOpen && "rotate-90"
                         )}
                       />

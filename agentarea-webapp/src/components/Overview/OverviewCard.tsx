@@ -46,13 +46,13 @@ export function SectionCardHead({
 }) {
   return (
     <div className="flex items-center gap-[9px] border-b border-border/60 bg-muted/20 px-[15px] py-[11px]">
-      <span className="grid h-[23px] w-[23px] shrink-0 place-items-center rounded bg-muted/80 text-foreground/75 ring-1 ring-inset ring-border/50 [&>svg]:h-3.5 [&>svg]:w-3.5">
+      <span className="grid h-[23px] w-[23px] shrink-0 place-items-center rounded bg-muted/80 text-muted-foreground ring-1 ring-inset ring-border/50 [&>svg]:h-3.5 [&>svg]:w-3.5">
         {icon}
       </span>
-      <span className="flex flex-1 items-baseline gap-1.5 text-[13px] font-semibold">
+      <span className="flex flex-1 items-baseline gap-1.5 text-compact font-semibold">
         {title}
         {count != null && (
-          <span className="text-[12px] font-normal tabular-nums text-muted-foreground">
+          <span className="text-caption font-normal tabular-nums text-muted-foreground">
             {count}
           </span>
         )}
@@ -83,7 +83,7 @@ export function EmptyRow({
   action?: { label: string; href: string };
 }) {
   return (
-    <div className="px-[15px] py-7 text-center text-[12px] text-muted-foreground">
+    <div className="px-[15px] py-7 text-center text-caption text-muted-foreground">
       {text}
       {action && (
         <>
@@ -110,7 +110,7 @@ export function CardField({
 }) {
   return (
     <div className="space-y-1.5 border-b border-border/60 px-[15px] py-3 last:border-b-0">
-      <div className="text-[11px] text-muted-foreground">{label}</div>
+      <div className="text-meta text-muted-foreground">{label}</div>
       {children}
     </div>
   );
@@ -127,7 +127,7 @@ export function HeroMeta({
   children: ReactNode;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap before:mx-3 before:h-1 before:w-1 before:shrink-0 before:rounded-full before:bg-muted-foreground/40 before:content-[''] first:before:hidden [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-muted-foreground/70">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap before:mx-3 before:h-1 before:w-1 before:shrink-0 before:rounded-full before:bg-muted-foreground/40 before:content-[''] first:before:hidden [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-muted-foreground">
       {icon}
       <span>{children}</span>
     </span>
@@ -137,7 +137,7 @@ export function HeroMeta({
 /** Muted 28px icon tile for the glance rail rows. */
 export function SoftTile({ icon }: { icon: ReactNode }) {
   return (
-    <span className="grid h-7 w-7 shrink-0 place-items-center rounded bg-muted text-foreground/80 [&>svg]:h-[15px] [&>svg]:w-[15px]">
+    <span className="grid h-7 w-7 shrink-0 place-items-center rounded bg-muted text-muted-foreground [&>svg]:h-[15px] [&>svg]:w-[15px]">
       {icon}
     </span>
   );
@@ -169,16 +169,16 @@ export function GlanceRow({
         dividerClassName="border-b border-border/60"
         start={tile}
         end={
-          <span className="flex items-center gap-[7px] text-[12px] text-muted-foreground">
+          <span className="flex items-center gap-[7px] text-caption text-muted-foreground">
             {trailing}
             {count != null && (
-              <b className="font-semibold text-foreground/80 tabular-nums">
+              <b className="font-semibold text-muted-foreground tabular-nums">
                 {count}
               </b>
             )}
             {chevron && (
               <ChevronRight
-                className="h-3.5 w-3.5 text-muted-foreground/60"
+                className="h-3.5 w-3.5 text-muted-foreground"
                 strokeWidth={2}
               />
             )}
@@ -186,8 +186,8 @@ export function GlanceRow({
         }
       >
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12.5px] font-medium">{title}</div>
-          <div className="mt-px truncate text-[11px] text-muted-foreground">
+          <div className="truncate text-control font-medium">{title}</div>
+          <div className="mt-px truncate text-meta text-muted-foreground">
             {sub}
           </div>
         </div>
@@ -216,15 +216,15 @@ export function FactRow({
     <div className="flex items-center gap-3 border-b border-border/60 px-[15px] py-[11px] last:border-b-0">
       {tile}
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[12.5px] font-medium">{title}</div>
+        <div className="truncate text-control font-medium">{title}</div>
         {sub != null && (
-          <div className="mt-px truncate text-[11px] text-muted-foreground">
+          <div className="mt-px truncate text-meta text-muted-foreground">
             {sub}
           </div>
         )}
       </div>
       {trailing != null && (
-        <span className="shrink-0 text-[12px] text-muted-foreground">
+        <span className="shrink-0 text-caption text-muted-foreground">
           {trailing}
         </span>
       )}
@@ -332,7 +332,7 @@ export function Stat({
         "lg:border-l lg:first:border-l-0 lg:[&:nth-child(n+3)]:border-t-0"
       )}
     >
-      <div className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground [&>svg]:h-[13px] [&>svg]:w-[13px] [&>svg]:text-muted-foreground/70">
+      <div className="flex items-center gap-1.5 text-caption text-muted-foreground [&>svg]:h-[13px] [&>svg]:w-[13px] [&>svg]:text-muted-foreground">
         {icon}
         <span className="min-w-0 truncate">{label}</span>
         {period != null && (
@@ -340,11 +340,11 @@ export function Stat({
         )}
       </div>
       <div className="mt-[7px] flex items-baseline gap-1.5 leading-none">
-        <span className="font-mono text-[24px] font-medium tracking-[-0.03em] tabular-nums">
+        <span className="font-mono text-page-title font-medium tracking-[-0.03em] tabular-nums">
           {value}
         </span>
         {unit != null && (
-          <span className="text-[12px] font-medium text-muted-foreground">
+          <span className="text-caption font-medium text-muted-foreground">
             {unit}
           </span>
         )}
@@ -364,12 +364,12 @@ export function Stat({
       {sub != null && (
         <div
           className={cn(
-            "mt-2 truncate text-[11px]",
+            "mt-2 truncate text-meta",
             subTone === "muted"
               ? "text-muted-foreground"
               : subTone === "down"
-                ? "font-medium text-[var(--status-danger)]"
-                : "font-medium text-foreground/70"
+                ? "font-medium text-status-danger"
+                : "font-medium text-muted-foreground"
           )}
         >
           {sub}

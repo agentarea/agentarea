@@ -26,14 +26,14 @@ export default function InfoPanelHeader({
       <div className="min-w-0 flex-1 space-y-1">
         <div
           className={cn(
-            "text-xs font-normal uppercase tracking-wide text-muted-foreground",
+            "text-caption font-normal uppercase tracking-wide text-muted-foreground",
             labelClassName
           )}
         >
           {label}
         </div>
         {title && (
-          <h3 className="line-clamp-2 text-sm font-semibold text-foreground">
+          <h3 className="line-clamp-2 text-body font-semibold text-foreground">
             {title}
           </h3>
         )}

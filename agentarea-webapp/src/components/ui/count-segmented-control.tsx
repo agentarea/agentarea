@@ -20,9 +20,9 @@ const VARIANTS: Record<
 > = {
   // Quiet secondary filter (e.g. inbox status filter): light raised pill.
   subtle: {
-    pill: "bg-zinc-100 dark:bg-zinc-900",
+    pill: "bg-muted",
     activeText: "text-foreground",
-    activeCount: "text-muted-foreground dark:text-zinc-300",
+    activeCount: "text-muted-foreground",
   },
   // Primary page-level navigation (e.g. explore type switcher): solid pill
   // with inverted text. Theme-aware via foreground/background tokens, so it
@@ -82,10 +82,10 @@ export function CountSegmentedControl<T extends string = string>({
             aria-pressed={isActive}
             onClick={() => onChange(item.value)}
             className={cn(
-              "relative inline-flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-3 text-[12.5px] font-normal tracking-normal transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              "relative inline-flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-3 text-compact font-normal tracking-normal transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
               isActive
                 ? styles.activeText
-                : "text-muted-foreground hover:text-foreground dark:text-zinc-400 dark:hover:text-zinc-100",
+                : "text-muted-foreground hover:text-foreground dark:hover:text-foreground",
               itemClassName,
               isActive ? activeItemClassName : inactiveItemClassName
             )}
@@ -115,7 +115,7 @@ export function CountSegmentedControl<T extends string = string>({
             {item.count != null ? (
               <span
                 className={cn(
-                  "relative z-10 text-[11px] font-normal text-muted-foreground transition-colors",
+                  "relative z-10 text-meta font-normal text-muted-foreground transition-colors",
                   countClassName,
                   isActive && styles.activeCount,
                   isActive && activeCountClassName

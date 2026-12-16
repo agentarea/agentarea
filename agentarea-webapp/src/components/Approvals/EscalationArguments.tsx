@@ -5,7 +5,7 @@ import { StatusIndicator } from "@/components/ui/status-indicator";
 import type { PendingEscalationState } from "./usePendingEscalation";
 
 const BLOCK_CLASS =
-  "max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-background/70 px-2.5 py-1.5 font-mono text-xs";
+  "max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-background/70 px-2.5 py-1.5 font-mono text-caption";
 
 /**
  * The arguments of the call awaiting approval: a shell command verbatim, every
@@ -21,21 +21,21 @@ export function EscalationArguments({
 
   if (pending.state === "loading") {
     return (
-      <p className="text-xs text-muted-foreground" role="status">
+      <p className="text-caption text-muted-foreground" role="status">
         {t("argumentsLoading")}
       </p>
     );
   }
   if (pending.state === "error") {
     return (
-      <StatusIndicator kind="failed" size="sm" className="text-xs">
+      <StatusIndicator kind="failed" size="sm" className="text-caption">
         {pending.message}
       </StatusIndicator>
     );
   }
   if (!pending.escalation) {
     return (
-      <p className="text-xs text-muted-foreground">{t("notAnApprover")}</p>
+      <p className="text-caption text-muted-foreground">{t("notAnApprover")}</p>
     );
   }
 
@@ -58,7 +58,7 @@ export function ToolArguments({ args }: { args: Record<string, unknown> }) {
         </pre>
       )}
       {typeof command !== "string" && Object.keys(others).length === 0 && (
-        <p className="text-xs text-muted-foreground">{t("noArguments")}</p>
+        <p className="text-caption text-muted-foreground">{t("noArguments")}</p>
       )}
     </div>
   );

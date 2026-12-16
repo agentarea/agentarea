@@ -74,13 +74,13 @@ export function InboxClientPanel({
         <StatusIndicator
           kind={failureKind}
           size="sm"
-          className="max-w-3xl whitespace-pre-wrap break-words text-sm leading-relaxed [overflow-wrap:anywhere]"
+          className="max-w-3xl whitespace-pre-wrap break-words text-body [overflow-wrap:anywhere]"
         >
           {failureText}
         </StatusIndicator>
       )}
       {!hasResult && !failureText && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {pend ? t("detail.outputPending") : t("detail.noOutput")}
         </p>
       )}
@@ -88,7 +88,7 @@ export function InboxClientPanel({
         <StatusIndicator
           kind={failureKind}
           size="sm"
-          className="mt-4 break-words text-sm leading-relaxed [overflow-wrap:anywhere]"
+          className="mt-4 break-words text-body [overflow-wrap:anywhere]"
         >
           {failureText}
         </StatusIndicator>
@@ -100,12 +100,12 @@ export function InboxClientPanel({
     <div className="flex h-full min-h-0 flex-1 flex-col bg-background">
       <header className="shrink-0 border-b border-border px-5 py-3 sm:px-6">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-2 text-caption text-muted-foreground">
             <AgentAvatar
               agent={{ id: task.agent_id || agentName, name: agentName }}
               size="xs"
             />
-            <span className="truncate font-medium text-foreground/80">
+            <span className="truncate font-medium text-muted-foreground">
               {agentName}
             </span>
             <ChevronRight size={13} aria-hidden />
@@ -117,7 +117,7 @@ export function InboxClientPanel({
             )}
             <Link
               href={`/tasks/${task.id}`}
-              className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-caption font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ExternalLink size={12} aria-hidden />
               <span className="hidden sm:inline">{t("detail.openChat")}</span>
@@ -138,7 +138,7 @@ export function InboxClientPanel({
 
         {/* The request itself opens the transcript as a user message, exactly
             as in the chat, so the header does not repeat it. */}
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-caption">
           <span className="inline-flex items-center rounded-full border border-border bg-muted/40 px-2.5 py-1">
             <TaskStatus status={status} />
           </span>

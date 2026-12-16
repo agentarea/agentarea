@@ -1,371 +1,132 @@
 # AgentArea Design System
 
-This document serves as the single source of truth for visual design tokens, component primitives, and usage guidelines for the **AgentArea** web application.
-
----
-
-## Table of Contents
-
-1. [Overview](#overview)
-2. [Design Tokens](#design-tokens)
-   - [Colors](#colors)
-   - [Typography](#typography)
-   - [Spacing](#spacing)
-   - [Border Radius](#border-radius)
-   - [Shadows](#shadows)
-   - [Transitions](#transitions)
-3. [Themes](#themes)
-   - [Light Mode](#light-mode)
-   - [Dark Mode](#dark-mode)
-4. [Component Primitives](#component-primitives)
-   - [Card](#card)
-   - [Button](#button)
-   - [Input](#input)
-   - [Label](#label)
-   - [Link](#link)
-   - [Loader](#loader)
-5. [Usage Guidelines](#usage-guidelines)
-
----
-
-## Overview
-
-The AgentArea frontend is built with **Next.js**, **Tailwind CSS**, and **shadcn/ui** primitives. Styles are managed through CSS custom properties (variables) defined in `globals.css` and mapped to Tailwind's theme in `tailwind.config.ts`.
-
-**Key technologies:**
-- Tailwind CSS v3.4
-- next-themes (light / dark / system)
-- CSS Variables for token-driven theming
-- Inter font family (Google Fonts)
-
----
+Use this guide to apply AgentArea’s visual roles on the web. The reference shows the two themes, status glyphs, chart series and text styles. [Color & Typography in Figma](https://www.figma.com/design/OEmD7e2Ec9m0U0MdH1YdcV/AgentArea-v2.0?node-id=3025-7551)
 
 ## Design Tokens
 
+Theme values live in [`src/styles/theme.css`](src/styles/theme.css). [`tailwind.config.ts`](tailwind.config.ts) exposes the semantic utilities. [`src/app/globals.css`](src/app/globals.css) applies them to the shared CSS, including Ory forms. Update the Figma role and its CSS alias together.
+
 ### Colors
 
-#### Brand Colors
+The palette pairs AgentArea blue `#3258B6` with white, cool gray and graphite. Components consume the role that describes the surface, text or interaction. Use `hsl(var(--name))` in CSS or SVG and a named utility such as `bg-card` in JSX.
 
-| Token | Light Mode | Dark Mode | Usage |
-|-------|------------|-----------|-------|
-| **Primary** | `#2252b3` | `#3b6ad4` | Main CTA, active states, key actions |
-| **Primary Hover** | `#8c9eff` | `#5b85e0` | Primary buttons / links on hover |
-| **Accent** | `#6a7bff` | `#6a7bff` | Highlights, badges, secondary emphasis |
-| **Accent Hover** | `#5b6caa` | `#5b6caa` | Accent elements on hover |
+#### Surfaces, text and borders
 
-#### Semantic Colors
+| Figma role | CSS variable | Light | Dark | Use |
+|---|---|---|---|---|
+| `surface/canvas` | `--background` | `#FCFCFD` | `#141619` | Main page canvas |
+| `surface/shell` | `--layout-background` | `#F3F4F6` | `#181A1E` | Application chrome |
+| `surface/sidebar` | `--sidebar-background` | `#F5F6F8` | `#1B1D21` | Workspace navigation |
+| `surface/sidebar-active` | `--sidebar-accent` | `#E9EBEF` | `#2D3138` | Selected navigation item |
+| `surface/card` | `--card` | `#FFFFFF` | `#202328` | Cards and panels |
+| `surface/popover` | `--popover` | `#FFFFFF` | `#25282E` | Menus and popovers |
+| `surface/muted` | `--muted` | `#EEF0F3` | `#292D33` | Subtle fills and quiet states |
+| `surface/secondary` | `--secondary` | `#EEF0F3` | `#292D33` | Secondary action fill |
+| `surface/chat` | `--chat-background` | `#F5F6F8` | `#202328` | Chat canvas |
+| `text/default` | `--foreground` | `#181A1F` | `#F2F4F7` | Primary readable text |
+| `text/body` | `--text` | `#343941` | `#F2F4F7` | Longer body text |
+| `text/muted` | `--muted-foreground` | `#575E69` | `#ACB2BC` | Secondary text, .note and placeholders |
+| `text/card` | `--card-foreground` | `#181A1F` | `#F2F4F7` | Text on cards |
+| `text/popover` | `--popover-foreground` | `#181A1F` | `#F2F4F7` | Text in popovers |
+| `text/sidebar` | `--sidebar-foreground` | `#151515` | `#F4F4F4` | Navigation text |
+| `text/sidebar-active` | `--sidebar-accent-foreground` | `#151515` | `#F4F4F4` | Selected navigation text and icon |
+| `text/on-secondary` | `--secondary-foreground` | `#181A1F` | `#F2F4F7` | Secondary control labels |
+| `text/link` | `--link` | `#3258B6` | `#9EB4F3` | Links and stand-alone brand-colored text |
+| `border/subtle` | `--border` | `#DFE2E7` | `#383D46` | Quiet dividers and decorative outlines |
+| `border/input` | `--input` | `#7D8591` | `#737C8A` | Interactive field boundaries |
+| `border/focus` | `--ring` | `#3258B6` | `#9EB4F3` | Keyboard focus, with offset on filled controls |
+| `border/sidebar` | `--sidebar-border` | `#DEDEDE` | `#363636` | Sidebar divider |
+| `border/sidebar-focus` | `--sidebar-ring` | `#3258B6` | `#9EB4F3` | Focus in the sidebar |
 
-| Token | Light | Dark | Usage |
-|-------|-------|------|-------|
-| **Background** | `#ffffff` | `#0a0a0a` | Page background |
-| **Layout Background** | `#fafafa` | `#18181b` | App shell / sidebar backdrop |
-| **Foreground** | `#0a0a0a` | `#fafafa` | Primary text |
-| **Text** | `#2c2f33` | `#ffffff` | Body text (slightly softer than foreground) |
-| **Chat Background** | `#fafafa` | `#26262b` | Chat panel background |
-| **Card** | `#ffffff` | `#0a0a0a` | Card surfaces |
-| **Card Foreground** | `#0a0a0a` | `#fafafa` | Text on cards |
-| **Popover** | `#ffffff` | `#0a0a0a` | Popover / dropdown surfaces |
-| **Popover Foreground** | `#0a0a0a` | `#fafafa` | Text inside popovers |
-| **Sidebar** | `#f4f4f5` | `#18181b` | Sidebar background |
+Use `border-border` for decorative dividers and `border-input` when a field needs a visible boundary. Use `ring-ring` or `border-ring` for focus. Offset the ring on filled controls so it stays visible against the surrounding surface.
 
-#### Neutral Colors
+The current navigation row uses a cool gray fill and medium-weight text. Expanded sections use the chevron to show their state. The sidebar focus ring uses brand blue. Shared controls inside the sidebar inherit its surface and text colors.
 
-| Token | Light | Dark | Usage |
-|-------|-------|------|-------|
-| **Secondary** | `#f5f5f5` | `#262626` | Secondary buttons, muted tags |
-| **Secondary Foreground** | `#171717` | `#fafafa` | Text on secondary backgrounds |
-| **Muted** | `#f5f5f5` | `#262626` | Disabled / placeholder surfaces |
-| **Muted Foreground** | `#737373` | `#a3a3a3` | Placeholder text, captions |
-| **Border** | `#e5e5e5` | `#262626` | Dividers, input borders |
-| **Input** | `#e5e5e5` | `#262626` | Form field borders |
-| **Ring** | `#0a0a0a` | `#d4d4d4` | Focus rings |
+#### Actions, badges and status
 
-#### Status Colors
+| Figma role | CSS variable | Light | Dark | Use |
+|---|---|---|---|---|
+| `action/primary` | `--primary` | `#3258B6` | `#365CC4` | Filled primary action |
+| `action/primary-hover` | `--primary-hover` | `#254393` | `#4268CC` | Filled primary action, hover |
+| `action/on-primary` | `--primary-foreground` | `#FFFFFF` | `#FFFFFF` | Text on both primary button states |
+| `action/brand` | `--brand-action` | `#181A1F` | `#383D46` | Filled action with the AgentArea mark |
+| `action/brand-hover` | `--brand-action-hover` | `#343941` | `#434955` | Filled action with the AgentArea mark on hover |
+| `action/on-brand` | `--brand-action-foreground` | `#FFFFFF` | `#FFFFFF` | Text and mark on the filled brand action |
+| `action/accent` | `--accent` | `#3258B6` | `#365CC4` | Filled brand accent |
+| `action/accent-hover` | `--accent-hover` | `#254393` | `#4268CC` | Filled accent, hover |
+| `action/on-accent` | `--accent-foreground` | `#FFFFFF` | `#FFFFFF` | Text on filled accent |
+| `action/sidebar-primary` | `--sidebar-primary` | `#3258B6` | `#365CC4` | Filled sidebar action |
+| `action/on-sidebar-primary` | `--sidebar-primary-foreground` | `#FFFFFF` | `#FFFFFF` | Text on filled sidebar action |
+| `action/destructive` | `--destructive` | `#B42332` | `#BF3044` | Filled destructive action |
+| `action/on-destructive` | `--destructive-foreground` | `#FFFFFF` | `#FFFFFF` | Text on filled destructive actions |
+| `badge/brand` | `--accent-subtle` | `#EDF1FA` | `#232D46` | Soft blue label background |
+| `badge/on-brand` | `--accent-subtle-foreground` | `#3258B6` | `#9EB4F3` | Text on soft blue labels |
+| `status/success` | `--status-success` | `#08754D` | `#60D5A5` | Active or successful glyph |
+| `status/info` | `--status-info` | `#3258B6` | `#9EB4F3` | Running and done glyphs |
+| `status/attention` | `--status-attention` | `#181A1F` | `#F2F4F7` | Needs action or approaching a limit. Pair with a label |
+| `status/danger` | `--status-danger` | `#B42332` | `#FF9BA7` | Error text, failed glyph, or exceeded limit |
 
-| Token | Light | Dark | Usage |
-|-------|-------|------|-------|
-| **Destructive** | `#ef4444` | `#7f1d1d` | Errors, delete actions |
-| **Destructive Foreground** | `#fafafa` | `#fafafa` | Text on destructive elements |
-| **Success** | `#16a34a` | — | Success toasts (Sonner) |
-| **Warning** | `#ea580c` | — | Warning toasts (Sonner) |
-| **Error** | `#dc2626` | — | Error toasts (Sonner) |
+Use `bg-primary text-primary-foreground hover:bg-primary-hover` for the main action. Use `text-link` and an underline for links, `bg-accent-subtle text-accent-subtle-foreground` for brand badges, and `text-status-danger` for readable error text. Budget usage uses attention at 80% and danger at 100%. Accompany those colors with a readable state label.
 
-#### Chart Palette
+#### Chart palette
 
-| Token | Light | Dark |
-|-------|-------|------|
-| **Chart 1** | `#e88c5a` | `#2a6fdf` |
-| **Chart 2** | `#2a9d8f` | `#2dbf8f` |
-| **Chart 3** | `#264653` | `#e6992e` |
-| **Chart 4** | `#e9c46a` | `#b366d9` |
-| **Chart 5** | `#f4a261` | `#e62e6b` |
+| Figma role | CSS variable | Light | Dark | Use |
+|---|---|---|---|---|
+| `chart/1` | `--chart-1` | `#3258B6` | `#9EB4F3` | Primary data series and Spend Trend |
+| `chart/2` | `--chart-2` | `#434955` | `#C9CED6` | Neutral comparison series |
+| `chart/3` | `--chart-3` | `#626A76` | `#A6ADBA` | Neutral comparison series |
+| `chart/4` | `--chart-4` | `#75808B` | `#87919E` | Neutral comparison series |
+| `chart/5` | `--chart-5` | `#848A94` | `#707984` | Neutral comparison series |
 
-#### Ory Auth Specific
-
-The authentication UI (Ory Elements) uses hard-coded overrides to match the AgentArea brand:
-
-| Element | Color |
-|---------|-------|
-| Submit button | `#2252b3` |
-| Submit hover | `#1a3f8a` |
-| Links | `#2252b3` |
-| Link hover | `#1a3f8a` |
-| Input focus border | `#2252b3` |
-| Decorative crosses | `#2252b3` |
-| Divider (light) | `#e2e8f0` |
-| Divider (dark) | `#64748b` |
-
----
+Use blue `chart-1` for the main measure, including spend. Use neutral `chart-2` through `chart-5` for comparisons and identify each series with a label or a distinct line pattern.
 
 ### Typography
 
-| Property | Value |
-|----------|-------|
-| **Font Family** | `Inter` (weights: 300, 400, 500, 600, 700) |
-| **Base Size** | Browser default (`16px`) |
-| **Input Size** | `13px` |
+Inter is loaded by the root layout for Latin and Cyrillic. Use the named utility to apply size, line height and weight together. Use `font-mono` for technical content such as code, IDs and aligned values where appropriate. Initials in avatar marks scale with the icon geometry.
 
-#### Heading Scale
+| Figma style | Tailwind | Size / line height | Weight | Use |
+|---|---|---|---|---|
+| Page title | `text-page-title` | 20 / 28 px | 700 | Page title · H1 |
+| Section title | `text-section-title` | 16 / 24 px | 600 | Section heading · H2/H3 |
+| Body | `text-body` | 14 / 20 px | 400 | Descriptions and reading text |
+| Compact body | `text-compact` | 13 / 18 px | 400 | Table cells and input values |
+| Control label | `text-control` | 13 / 18 px | 500 | Buttons, tabs and field labels |
+| Caption | `text-caption` | 12 / 16 px | 400 | Supporting text, hints and statuses |
+| Metadata | `text-meta` | 11 / 16 px | 500 | Short timestamps and metadata |
 
-| Level | Mobile | Desktop | Weight |
-|-------|--------|---------|--------|
-| **H1** | `1.25rem` (20px) | `1.5rem` (24px) | Bold (`700`) |
-| **H2** | `1.125rem` (18px) | `1.25rem` (20px) | Semibold (`600`) |
-| **H3** | `16px` | `16px` | Medium (`500`) |
+Use `text-meta` for short metadata only. Use `text-caption text-muted-foreground` for notes and supporting text. Use compact body in tables and fields, and control labels for buttons, tabs and form labels.
 
-#### Utility Text Styles
+### Spacing and radius
 
-| Class | Size | Weight | Color |
-|-------|------|--------|-------|
-| `.note` | `0.75rem` (12px) | Normal | `zinc-400` |
-| `.form-error` | `0.75rem` (12px) | Normal | `red-500` |
-| `.small-link` | `0.75rem` (12px) | Medium | Primary / Accent |
+`ContentBlock` applies `px-4 py-5` to the content area. Cards use responsive padding of 14, 16 and 18 px. The base radius is 8 px (`rounded-lg`), with 6 px (`rounded-md`) and 4 px (`rounded-sm`) variants.
 
----
+### Elevation and transitions
 
-### Spacing
-
-| Context | Value |
-|---------|-------|
-| **Base radius** | `0.5rem` (8px) |
-| **Content section gap** | `1rem` (16px) vertical, `20px`–`25px` bottom padding |
-| **Main content padding** | `16px` horizontal, `20px`–`28px` vertical |
-| **Card padding** | `14px` (mobile) / `16px` (tablet) / `18px` (desktop) |
-| **Form gap** | `1.25rem` (20px) vertical |
-
----
-
-### Border Radius
-
-| Token | Value |
-|-------|-------|
-| `--radius` | `0.5rem` (8px) |
-| `rounded-lg` | `8px` |
-| `rounded-md` | `6px` |
-| `rounded-sm` | `4px` |
-
----
-
-### Shadows
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| **Card** | `0 2px 10px rgba(0,0,0,0.04)` | Default card elevation |
-| **Card Hover** | `shadow-md` (Tailwind) | Card hover state |
-| **Inner Strong** | `inset 0 4px 10px rgba(139,92,246,0.2), inset 0 2px 6px rgba(59,130,246,0.2)` | Special inner glow |
-| **Inner Strong MD** | `inset 0 4px 12px rgba(0,0,0,0.15)` | Medium inset shadow |
-| **Inner Strong LG** | `inset 0 6px 16px rgba(0,0,0,0.12)` | Large inset shadow |
-
----
-
-### Transitions
-
-| Context | Duration | Easing |
-|---------|----------|--------|
-| Cards | `300ms` | Default Tailwind ease |
-| Links / small interactions | `300ms` | Default Tailwind ease |
-| Inputs (Ory) | `200ms` | `ease` |
-| Accordions | `200ms` | `ease-out` |
-
----
+`shadow-card` provides neutral elevation. Clickable cards use `hover:shadow-md`. Keep shared control transitions in their existing components and use a visible focus ring for keyboard interaction.
 
 ## Themes
 
-### Light Mode
-
-```css
-:root {
-  --layout-background: 0 0% 98%;
-  --background: 0 0% 100%;
-  --foreground: 0 0% 3.9%;
-  --card: 0 0% 100%;
-  --card-foreground: 0 0% 3.9%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 3.9%;
-  --sidebar: 240 10% 96%;
-  --text: 220 9% 19%;
-  --chat-background: 0 0 98%;
-
-  --primary: 225 66% 39%;
-  --primary-foreground: 0 0% 100%;
-  --primary-hover: 234 100% 74.7%;
-
-  --accent: 233 100% 70.8%;
-  --accent-foreground: 0 0% 100%;
-  --accent-hover: 227 31.7% 51.2%;
-
-  --secondary: 0 0% 96.1%;
-  --secondary-foreground: 0 0% 9%;
-  --muted: 0 0% 96.1%;
-  --muted-foreground: 0 0% 45.1%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 0 0% 98%;
-  --border: 0 0% 89.8%;
-  --input: 0 0% 89.8%;
-  --ring: 0 0% 3.9%;
-  --radius: 0.5rem;
-}
-```
-
-### Dark Mode
-
-```css
-.dark {
-  --layout-background: 240 5.9% 10%;
-  --background: 0 0% 3.9%;
-  --foreground: 0 0% 98%;
-  --card: 0 0% 3.9%;
-  --card-foreground: 0 0% 98%;
-  --popover: 0 0% 3.9%;
-  --popover-foreground: 0 0% 98%;
-  --text: 0 0% 100%;
-  --chat-background: 240 4% 16%;
-
-  --primary: 225 60% 54%;
-  --primary-foreground: 0 0% 100%;
-  --primary-hover: 225 60% 60%;
-
-  --accent: 233 100% 70.8%;
-  --accent-foreground: 224 40% 74%;
-  --accent-hover: 227 31.7% 51.2%;
-
-  --secondary: 0 0% 14.9%;
-  --secondary-foreground: 0 0% 98%;
-  --muted: 0 0% 14.9%;
-  --muted-foreground: 0 0% 63.9%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 0 0% 98%;
-  --border: 0 0% 14.9%;
-  --input: 0 0% 14.9%;
-  --ring: 0 0% 83.1%;
-}
-```
-
----
+`next-themes` applies `.dark` at the root and supports light, dark and system settings. Most components use the same Tailwind classes across themes. Check both themes when changing a surface, especially text on tinted backgrounds and visible input borders.
 
 ## Component Primitives
 
-### Card
-
-```
-Base:
-  rounded-md
-  bg-white dark:bg-zinc-800
-  border border-zinc-200 dark:border-zinc-700
-  p-[14px] → p-[18px] (responsive)
-  transition-all duration-300
-  hover:shadow-md
-```
-
-### Button
-
-**Primary (Ory override):**
-```
-  bg-[#2252b3] hover:bg-[#1a3f8a]
-  text-white
-  rounded-[4px]
-  h-[40px]
-  w-full
-```
-
-**Standard shadcn primary:**
-```
-  bg-primary text-primary-foreground
-  hover:bg-primary-hover
-```
-
-### Input
-
-```
-  height: 40px
-  border-radius: 4px
-  border: 1px solid hsl(var(--border))
-  focus: border-[#2252b3] (Ory)
-  focus: ring-ring (standard)
-  font-size: 13px–15px
-```
-
-### Label
-
-```
-  flex items-center gap-[5px]
-  font-size: 0.9375rem
-  mb-[0.125rem]
-```
-
-### Link
-
-```
-  text-xs text-primary dark:text-accent-foreground
-  flex items-center gap-2
-  hover:text-accent
-  transition-all duration-300
-```
-
-### Loader
-
-```
-  .loader-primary  → color: hsl(var(--primary))
-  .loader-light    → color: white
-  Sizes:
-    .loader-small   → 3px
-    .loader-medium  → 6px
-    .loader-large   → 8px
-```
-
----
+| Component | Reference |
+|---|---|
+| Card | `bg-card text-card-foreground border-border` in `ui/card.tsx` and `.card` |
+| Button | `text-control` for regular labels, `text-caption` for dense toolbar controls |
+| Input | `bg-card border-input text-compact`, with a one-pixel `border-ring` on focus |
+| Toolbar search | Borderless `SearchInput` with a stronger search icon when focused |
+| StartAgentButton | Graphite `bg-brand-action` for the filled button with the AgentArea mark |
+| Label | `text-control` for field labels and `text-caption text-muted-foreground` for supporting copy |
+| Link | `text-link` and a visible underline on hover or in flowing text |
+| Loader | `.loader-primary` uses `--link`. `.loader-light` uses the label color for filled primary controls. |
 
 ## Usage Guidelines
 
-### Tailwind Classes
-
-Always prefer Tailwind utility classes over arbitrary values. When a value is not in the default scale, add it to `tailwind.config.ts` under `theme.extend`.
-
-**Do:**
-```tsx
-<div className="bg-primary text-primary-foreground rounded-lg shadow-card" />
-```
-
-**Avoid:**
-```tsx
-<div style={{ backgroundColor: '#2252b3' }} />
-```
-
-### CSS Variables
-
-Use `hsl(var(--token))` for any color that must respect the current theme. Custom components should expose their own CSS variables if they need to be themeable.
-
-### Theming
-
-The app uses `next-themes` with `attribute="class"`. Toggle between `light`, `dark`, and `system`. Always test new components in both modes.
-
-### Adding New Tokens
-
-1. Define the variable in `globals.css` under both `:root` and `.dark`.
-2. Map it in `tailwind.config.ts` under `theme.extend.colors` (or `spacing`, etc.).
-3. Document the token in this file under the relevant section.
+Choose the component and the semantic class before adding CSS. When a role is missing, add it to the Figma reference, `theme.css` and the Tailwind map. Color variables contain HSL channels so existing opacity modifiers and SVG paints resolve in each theme.
 
 ---
+
 
 ## Patterns & Conventions
 
@@ -383,6 +144,9 @@ Pick one of two header shapes:
   pages.
 - `{ breadcrumb: [{label, href?}], description?, controls? }` — for
   index pages and dashboards.
+
+Use section title for plain headers and semibold body for the final breadcrumb.
+On phones, the final breadcrumb uses semibold caption.
 
 `<ContentBlock>` already wraps in `flex h-full flex-col overflow-hidden`
 and pads its content area (`px-4 py-5`) — **do not double-wrap**.
@@ -427,7 +191,7 @@ hover-shadow**. Use it where the whole card is a link.
 </Link>
 ```
 
-Reference: `src/app/(main)/agents/components/AgentCard.tsx` is the
+Reference: `src/app/w/[workspace]/(main)/agents/components/AgentCard.tsx` is the
 flagship pattern.
 
 #### b) Static dashboard widget / panel
@@ -435,9 +199,9 @@ flagship pattern.
 panel itself is clickable. Build a panel from raw tokens:
 
 ```tsx
-<section className="rounded-md border border-zinc-200 bg-white card-shadow dark:border-zinc-700 dark:bg-zinc-800">
-  <header className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
-    <h2 className="text-base font-semibold">Spend</h2>
+<section className="rounded-md border border-border bg-card text-card-foreground card-shadow">
+  <header className="flex items-center justify-between border-b border-border px-4 py-3">
+    <h2 className="text-section-title">Spend</h2>
     <span className="note">12% of cap</span>
   </header>
   <div className="space-y-4 p-4">…</div>
@@ -445,7 +209,7 @@ panel itself is clickable. Build a panel from raw tokens:
 ```
 
 Why this shape:
-- Same surface tokens as `.card` (white / zinc-800, zinc border).
+- Uses the same card surface and divider roles as `.card`.
 - `.card-shadow` reuses the documented elevation.
 - Explicit `<header>` strip mirrors `ContentBlock` header style and
   gives the panel an obvious title region.
@@ -464,17 +228,17 @@ Project convention is plain `<table>` with these rules — no heavy table
 library:
 
 - Wrapper: `overflow-x-auto`.
-- `<thead>` row: `text-xs uppercase tracking-wide text-muted-foreground`,
+- `<thead>` row: `text-meta uppercase tracking-wide text-muted-foreground`,
   cells `pb-2 font-medium`.
-- Body cell font: default (`text-sm`).
+- Body cells use `text-compact`.
 - Numeric cells: `tabular-nums text-right`. Always.
 - Row hover: `hover:bg-muted/40`.
-- Row separator: `border-t border-zinc-200 dark:border-zinc-700`.
+- Row separator: `border-t border-border`.
 - Cell padding: `py-2 pr-3`.
 - Truncate long strings: wrap `<td>` with `max-w-[260px] truncate`.
 
 Status emphasis: only the **number** turns red, never the row
-(`<span className={count > 0 ? "text-red-600" : undefined}>`).
+(`<span className={count > 0 ? "text-status-danger" : undefined}>`).
 
 ### Empty states
 
@@ -486,7 +250,7 @@ For *inline* empty inside a panel sub-section (e.g. blockers panel
 with nothing waiting), a single muted line is enough — no decorations:
 
 ```tsx
-<div className="py-6 text-center text-sm text-muted-foreground">
+<div className="py-6 text-center text-body text-muted-foreground">
   No blockers — fleet healthy.
 </div>
 ```
@@ -515,7 +279,7 @@ next to it stays neutral:
 | `paused` | `CirclePause` | muted | paused |
 | `active` | `CircleDot` | `--status-success` | switched on and healthy |
 | `off` | `CircleMinus` | muted | switched off, stopped, expired |
-| `done` | `CircleCheck` | `--primary` | finished successfully |
+| `done` | `CircleCheck` | `--status-info` | finished successfully |
 | `failed` | `CircleX` | `--status-danger` | error, broken |
 | `cancelled` | `CircleSlash` | muted | cancelled, revoked, rejected |
 
@@ -537,10 +301,8 @@ next to it stays neutral:
   children (avatar corner, graph node, group header marker). Charts that
   need the raw colour read `STATUS_KIND_COLOR[kind]`.
 - **Inline destructive accent** (e.g. failure count): only the
-  number/value turns `text-red-600`; surrounding row stays neutral.
-- **Pills / tags** (e.g. A2UI marker): `rounded-full bg-blue-100
-  px-2 py-0.5 text-[10px] font-medium text-blue-700` (and dark
-  counterpart).
+  number/value turns `text-status-danger`; surrounding row stays neutral.
+- **Pills / tags** (e.g. A2UI marker): `rounded-full bg-accent-subtle px-2 py-0.5 text-meta text-accent-subtle-foreground`.
 - **Banners — use sparingly**, one per page max: `<NoticeBanner>`
   (`@/components/NoticeBanner`). Neutral surface (`bg-muted/40`, `border`,
   foreground text); the tone only picks the mark. `info` (`Info`, muted) for a
@@ -614,18 +376,7 @@ in flight inside a control (`Button isLoading`), not for a page.
 
 ### Dark mode is mandatory
 
-Every surface gets a `dark:` counterpart. Common pairs in this codebase:
-
-| Light | Dark |
-|---|---|
-| `bg-white` | `dark:bg-zinc-800` (panel) or `dark:bg-zinc-900` (deeper card) |
-| `border-zinc-200` | `dark:border-zinc-700` |
-| `text-zinc-900` | `dark:text-zinc-100` |
-| `text-zinc-400` | (already neutral) |
-| `bg-muted/40` / `bg-muted` | (already token-driven) |
-
-If you change a surface, change both modes in the same edit. Never
-ship a "we'll do dark mode later" component.
+Use semantic colors for each surface and verify its text, field boundaries and focus indication in both themes. Shared roles resolve to the theme values in `theme.css`.
 
 ### Anti-patterns
 
@@ -635,8 +386,7 @@ ship a "we'll do dark mode later" component.
 - Inline `style={{ … }}` for spacing or color — breaks the token
   system. Allowed only for animated transforms or inline svg patterns.
 - Hardcoding hex in component code — always use tokens
-  (`bg-primary`, `text-muted-foreground`) or the conventional
-  `zinc-*` / `red-*` shorthands.
+  (`bg-primary`, `text-muted-foreground`, `text-status-danger`).
 - Toast notifications for system events.
 - Custom `h1` / `h2` sizing per page — `globals.css` already defines
   the scale.
@@ -644,8 +394,7 @@ ship a "we'll do dark mode later" component.
   affordance.
 - Mixing icon libraries.
 - Skipping i18n keys "for now".
-- Re-implementing a status at the call site — a coloured dot
-  (`bg-green-500`), a coloured `<Badge>`, a lucide `CheckCircle`/`XCircle`
+- Re-implementing a status at the call site — a coloured dot, a coloured `<Badge>`, a lucide `CheckCircle`/`XCircle`
   chosen locally, a state→colour map — instead of `<StatusIndicator kind>`
   / `<TaskStatus>`. The copies drift the moment the design moves.
 - Copy-pasting a block of JSX that already exists as a component.
@@ -681,15 +430,16 @@ ship a "we'll do dark mode later" component.
 - `src/components/ui/card.tsx` + `globals.css` `.card`/`.card-shadow`/
   `.card-item` — surface atoms.
 - `src/components/ui/button.tsx` — variants reference.
-- `src/app/(main)/agents/components/AgentCard.tsx` — flagship clickable
+- `src/app/w/[workspace]/(main)/agents/components/AgentCard.tsx` — flagship clickable
   card pattern.
-- `src/app/(main)/inbox/page.tsx` — minimal RSC page pattern.
-- `src/app/(main)/dashboard/components/*.tsx` — static panel pattern
+- `src/app/w/[workspace]/(main)/inbox/page.tsx` — minimal RSC page pattern.
+- `src/app/w/[workspace]/(main)/dashboard/components/*.tsx` — static panel pattern
   (Spend, Blockers, Agent rows).
-- `src/app/globals.css` — tokens, base styles, utility classes.
+- `src/styles/theme.css` — palette, theme aliases and typography.
+- `src/app/globals.css` — base styles, utilities and Ory theme integration.
 - `src/components/TaskStatus.tsx` + `src/lib/status.ts` +
   `src/components/ui/status-indicator.tsx` — the status stack.
 
 ---
 
-*Last updated: 2026-09-29*
+*Last updated: 2026-12-10*

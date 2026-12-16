@@ -222,11 +222,11 @@ export function TaskResourcePanelView({
   return (
     <>
       <SheetHeader className="space-y-1 border-b px-5 pb-4 pr-12 pt-5 text-left">
-        <SheetTitle className="flex items-center gap-2 text-[15px]">
+        <SheetTitle className="flex items-center gap-2 text-body">
           {t("attachTitle")}
           <BlueprintBadge>{t("thisRun")}</BlueprintBadge>
         </SheetTitle>
-        <SheetDescription className="text-xs">
+        <SheetDescription className="text-caption">
           {t("attachDescription")}
         </SheetDescription>
       </SheetHeader>
@@ -270,7 +270,7 @@ export function TaskResourcePanelView({
           href={isSkills ? "/skills" : "/connections"}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-caption text-link hover:underline"
         >
           {isSkills ? t("manageSkillsLink") : t("manageMcpsLink")}
           <ArrowUpRight className="h-3 w-3" />

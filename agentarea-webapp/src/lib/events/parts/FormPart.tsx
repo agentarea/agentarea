@@ -99,7 +99,7 @@ function ApprovalPart({ part, resolved }: { part: Part; resolved: boolean }) {
   // the transcript only marks where the run stopped to ask.
   return (
     <div className="rounded-md border border-border bg-muted/30 px-3 py-2">
-      <StatusIndicator kind="attention" className="text-sm font-medium">
+      <StatusIndicator kind="attention" className="text-body font-medium">
         {toolName ? t("requiredForTool", { tool: toolName }) : t("required")}
       </StatusIndicator>
     </div>

@@ -1,19 +1,19 @@
 import { cn } from "@/lib/utils";
 
-/** Text colour for a share of a cap: neutral, then amber at 80%, red at 100%. */
+/** Text tone for a share of the cap. */
 export function capTone(pct: number) {
-  if (pct >= 100) return "text-red-600 dark:text-red-400";
-  if (pct >= 80) return "text-foreground";
+  if (pct >= 100) return "text-status-danger";
+  if (pct >= 80) return "text-status-attention";
   return "text-muted-foreground";
 }
 
 function barTone(pct: number) {
-  if (pct >= 100) return "bg-[color:var(--status-danger)]";
-  if (pct >= 80) return "bg-[color:var(--status-warning)]";
-  return "bg-[color:var(--violet)]";
+  if (pct >= 100) return "bg-status-danger";
+  if (pct >= 80) return "bg-status-attention";
+  return "bg-chart-1";
 }
 
-/** How much of a cap is spent, as a bar that turns amber and then red. */
+/** How much of the cap is spent. */
 export function CapMeter({
   pct,
   className,

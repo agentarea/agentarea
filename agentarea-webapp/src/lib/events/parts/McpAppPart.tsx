@@ -162,7 +162,7 @@ function ChatMcpAppView({ app, folded }: { app: ChatMcpApp; folded: boolean }) {
         )}
       </div>
       {open && linked?.state === "opening" && (
-        <div className="flex h-24 items-center justify-center rounded-xl border border-border text-sm text-muted-foreground">
+        <div className="flex h-24 items-center justify-center rounded-xl border border-border text-body text-muted-foreground">
           {t("loading")}
         </div>
       )}
@@ -190,14 +190,14 @@ function ChatMcpAppView({ app, folded }: { app: ChatMcpApp; folded: boolean }) {
         />
       )}
       {open && !linked && view.phase === "loading" && (
-        <div className="flex h-24 items-center justify-center rounded-xl border border-border text-sm text-muted-foreground">
+        <div className="flex h-24 items-center justify-center rounded-xl border border-border text-body text-muted-foreground">
           {t("loading")}
         </div>
       )}
       {open && !linked && view.phase === "failed" && (
         <div
           role="alert"
-          className="rounded-xl border border-border p-3 text-sm text-destructive"
+          className="rounded-xl border border-border p-3 text-body text-status-danger"
         >
           <p className="font-medium">{t("resourceError")}</p>
           <p className="mt-1 break-words text-muted-foreground">{view.error}</p>

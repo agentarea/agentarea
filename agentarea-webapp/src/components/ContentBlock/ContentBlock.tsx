@@ -48,11 +48,11 @@ export default function ContentBlock({
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {header && (
-        <div className="flex shrink-0 min-h-[40px] flex-row items-center justify-between border-b border-zinc-200 bg-white px-2 sm:px-4 dark:border-zinc-700 dark:bg-zinc-800 touch-targets">
+        <div className="flex shrink-0 min-h-[40px] flex-row items-center justify-between border-b border-border bg-card px-2 sm:px-4 touch-targets">
           {"title" in header ? (
             <>
               <div className="flex flex-col gap-1">
-                <h1>{header.title}</h1>
+                <h1 className="text-section-title">{header.title}</h1>
                 {header.description && (
                   <p className="note">{header.description}</p>
                 )}
@@ -60,7 +60,7 @@ export default function ContentBlock({
                 {header.backLink && (
                   <Link
                     href={header.backLink.href}
-                    className="note flex items-center gap-2 transition-colors duration-300 hover:text-accent"
+                    className="note flex items-center gap-2 transition-colors duration-300 hover:text-link"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     {header.backLink.label || "Back"}
@@ -83,12 +83,12 @@ export default function ContentBlock({
                 {showSidebarTrigger && (
                   <>
                     <SidebarTrigger className="h-5 w-5" />
-                    <div className="h-5 w-px bg-zinc-200 dark:bg-zinc-700" />
+                    <div className="h-5 w-px bg-border" />
                   </>
                 )}
                 <div className="flex min-w-0 flex-col gap-1">
                   <Breadcrumb>
-                    <BreadcrumbList className="min-w-0 gap-1 sm:gap-2.5 max-sm:text-xs max-sm:leading-[22px]">
+                    <BreadcrumbList className="min-w-0 gap-1 text-compact sm:gap-2.5">
                       {header.breadcrumb.map((item, index) => (
                         <React.Fragment key={`breadcrumb-${index}`}>
                           <BreadcrumbItem
@@ -100,7 +100,7 @@ export default function ContentBlock({
                             {index === header.breadcrumb.length - 1 ? (
                               <h1
                                 aria-current="page"
-                                className="block min-w-0 truncate text-[length:inherit] font-semibold leading-[inherit] text-foreground"
+                                className="block min-w-0 truncate text-body font-semibold text-foreground max-sm:text-caption max-sm:font-semibold"
                               >
                                 {item.label}
                               </h1>
@@ -148,7 +148,7 @@ export default function ContentBlock({
         </div>
       )}
       {subheader && (
-        <div className="flex h-[42px] shrink-0 items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4 dark:border-zinc-700 dark:bg-zinc-800 md:gap-10 touch-targets">
+        <div className="flex h-[42px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 md:gap-10 touch-targets">
           {subheader}
         </div>
       )}

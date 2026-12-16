@@ -86,9 +86,9 @@ export function UpdateAllSkillsResults({
   if (state.phase !== "done") return null;
 
   return (
-    <section className="rounded-md border border-zinc-200 bg-white card-shadow dark:border-zinc-700 dark:bg-zinc-800">
-      <header className="flex items-center justify-between border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-700">
-        <h2 className="text-sm font-semibold">{t("resultsTitle")}</h2>
+    <section className="rounded-md border border-border bg-card card-shadow">
+      <header className="flex items-center justify-between border-b border-border px-4 py-2.5">
+        <h2 className="text-body font-semibold">{t("resultsTitle")}</h2>
         <Button
           size="icon"
           variant="ghost"
@@ -100,11 +100,11 @@ export function UpdateAllSkillsResults({
         </Button>
       </header>
       {state.results.length === 0 ? (
-        <div className="py-4 text-center text-sm text-muted-foreground">
+        <div className="py-4 text-center text-body text-muted-foreground">
           {t("nothingToUpdate")}
         </div>
       ) : (
-        <ul className="divide-y divide-zinc-200 dark:divide-zinc-700">
+        <ul className="divide-y divide-border">
           {state.results.map((result) => {
             const presentation = getSkillUpdateResultPresentation(
               result.status
@@ -112,7 +112,7 @@ export function UpdateAllSkillsResults({
             return (
               <li
                 key={result.skill_id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-body"
               >
                 <StatusIndicator
                   kind={presentation.kind}
@@ -128,12 +128,12 @@ export function UpdateAllSkillsResults({
                   {result.name}
                 </Link>
                 {result.status === "customized" && (
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-caption text-muted-foreground">
                     {t("customizedSkipped")}
                   </span>
                 )}
                 {result.error && (
-                  <span className="basis-full text-xs text-red-600 dark:text-red-400 sm:basis-auto">
+                  <span className="basis-full text-caption text-status-danger sm:basis-auto">
                     {result.error}
                   </span>
                 )}

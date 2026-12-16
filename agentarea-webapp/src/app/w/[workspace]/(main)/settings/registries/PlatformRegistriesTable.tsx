@@ -20,7 +20,7 @@ export default function PlatformRegistriesTable({
       description={t("platformSection.description")}
     >
       {registries.length === 0 ? (
-        <div className="py-6 text-center text-sm text-muted-foreground">
+        <div className="py-6 text-center text-body text-muted-foreground">
           {t("platformSection.empty")}
         </div>
       ) : (

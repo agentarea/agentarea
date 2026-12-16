@@ -1,5 +1,19 @@
 import type { Config } from "tailwindcss";
 
+type TextScale = "title" | "section" | "body" | "compact" | "caption" | "meta";
+
+function typography(
+  scale: TextScale,
+  weight: 400 | 500 | 600 | 700
+): [string, { lineHeight: string; fontWeight: string }] {
+  return [
+    `var(--font-size-${scale})`,
+    { lineHeight: `var(--line-height-${scale})`, fontWeight: String(weight) },
+  ];
+}
+
+const color = (name: string) => `hsl(var(--${name}) / <alpha-value>)`;
+
 export default {
   darkMode: ["class"],
   content: [
@@ -10,67 +24,88 @@ export default {
   theme: {
     extend: {
       colors: {
-        layoutBackground: "hsl(var(--layout-background))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        text: "hsl(var(--text))",
-        chatBackground: "hsl(var(--chat-background))",
+        layoutBackground: color("layout-background"),
+        background: color("background"),
+        foreground: color("foreground"),
+        text: color("text"),
+        chatBackground: color("chat-background"),
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
+          DEFAULT: color("card"),
+          foreground: color("card-foreground"),
         },
         popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          DEFAULT: color("popover"),
+          foreground: color("popover-foreground"),
         },
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
-          hover: "hsl(var(--primary-hover))",
+          DEFAULT: color("primary"),
+          foreground: color("primary-foreground"),
+          hover: color("primary-hover"),
+        },
+        "brand-action": {
+          DEFAULT: color("brand-action"),
+          foreground: color("brand-action-foreground"),
+          hover: color("brand-action-hover"),
         },
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: color("secondary"),
+          foreground: color("secondary-foreground"),
         },
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: color("muted"),
+          foreground: color("muted-foreground"),
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-          hover: "hsl(var(--accent-hover))",
+          DEFAULT: color("accent"),
+          foreground: color("accent-foreground"),
+          hover: color("accent-hover"),
+          subtle: color("accent-subtle"),
+          "subtle-foreground": color("accent-subtle-foreground"),
         },
+        link: color("link"),
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: color("destructive"),
+          foreground: color("destructive-foreground"),
         },
-        border: "hsl(var(--border))",
+        status: {
+          success: color("status-success"),
+          info: color("status-info"),
+          attention: color("status-attention"),
+          danger: color("status-danger"),
+        },
+        border: color("border"),
         sidebar: {
-          DEFAULT: "hsl(var(--sidebar-background))",
-          foreground: "hsl(var(--sidebar-foreground))",
-          primary: "hsl(var(--sidebar-primary))",
-          "primary-foreground": "hsl(var(--sidebar-primary-foreground))",
-          accent: "hsl(var(--sidebar-accent))",
-          "accent-foreground": "hsl(var(--sidebar-accent-foreground))",
-          border: "hsl(var(--sidebar-border))",
-          ring: "hsl(var(--sidebar-ring))",
+          DEFAULT: color("sidebar-background"),
+          foreground: color("sidebar-foreground"),
+          primary: color("sidebar-primary"),
+          "primary-foreground": color("sidebar-primary-foreground"),
+          accent: color("sidebar-accent"),
+          "accent-foreground": color("sidebar-accent-foreground"),
+          border: color("sidebar-border"),
+          ring: color("sidebar-ring"),
         },
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
+        input: color("input"),
+        ring: color("ring"),
         chart: {
-          "1": "hsl(var(--chart-1))",
-          "2": "hsl(var(--chart-2))",
-          "3": "hsl(var(--chart-3))",
-          "4": "hsl(var(--chart-4))",
-          "5": "hsl(var(--chart-5))",
+          "1": color("chart-1"),
+          "2": color("chart-2"),
+          "3": color("chart-3"),
+          "4": color("chart-4"),
+          "5": color("chart-5"),
         },
       },
       fontFamily: {
-        inter: ["var(--font-inter)"],
+        sans: ["var(--font-sans)"],
+        mono: ["var(--font-mono)"],
       },
       fontSize: {
-        inputSize: "13px",
+        "page-title": typography("title", 700),
+        "section-title": typography("section", 600),
+        body: typography("body", 400),
+        compact: typography("compact", 400),
+        control: typography("compact", 500),
+        caption: typography("caption", 400),
+        meta: typography("meta", 500),
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -107,9 +142,7 @@ export default {
         "accordion-up": "accordion-up 0.2s ease-out",
       },
       boxShadow: {
-        card: "0 2px 10px rgba(0,0,0,0.04)",
-        "inner-strong":
-          "inset 0 4px 10px 0 rgba(139, 92, 246, 0.2), inset 0 2px 6px 0 rgba(59, 130, 246, 0.2)",
+        card: "0 2px 10px rgb(0 0 0 / 0.04)",
         "inner-strong-md": "inset 0 4px 12px 0 rgba(0, 0, 0, 0.15)",
         "inner-strong-lg": "inset 0 6px 16px 0 rgba(0, 0, 0, 0.12)",
       },

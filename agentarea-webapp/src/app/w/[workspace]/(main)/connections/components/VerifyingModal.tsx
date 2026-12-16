@@ -134,7 +134,7 @@ export function VerifyingModal({
           {phase === "verifying" && (
             <div
               aria-live="polite"
-              className="flex items-center gap-3 text-sm text-muted-foreground"
+              className="flex items-center gap-3 text-body text-muted-foreground"
             >
               <StatusIndicator kind="running" size="sm">
                 Connecting to {instanceName}…
@@ -145,7 +145,7 @@ export function VerifyingModal({
           {phase === "timeout" && (
             <div
               aria-live="polite"
-              className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm"
+              className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-body"
             >
               <StatusIndicator kind="attention" size="sm">
                 Verification is still running in the background.
@@ -162,7 +162,7 @@ export function VerifyingModal({
                 {errorMessage}
               </StatusIndicator>
               {errorCode && (
-                <p className="font-mono text-xs text-destructive/60">
+                <p className="font-mono text-caption text-status-danger">
                   Code: {errorCode}
                 </p>
               )}

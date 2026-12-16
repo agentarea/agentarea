@@ -123,7 +123,7 @@ const A2UITabs: React.FC<{
           <button
             key={i}
             onClick={() => setActive(i)}
-            className={`px-2.5 py-1.5 text-[13px] font-medium leading-5 ${
+            className={`px-2.5 py-1.5 text-control font-medium ${
               active === i
                 ? "border-b-2 border-foreground text-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -200,11 +200,11 @@ const A2UIInput: React.FC<{ node: A2UIComponent; ctx: RenderCtx }> = ({
   const textValue =
     typeof value === "string" || typeof value === "number" ? value : "";
   const inputClass =
-    "w-full rounded-md border border-border bg-background px-3 py-1.5 text-[13px] leading-5 text-foreground";
+    "w-full rounded-md border border-border bg-background px-3 py-1.5 text-compact text-foreground";
 
   if (node.component === "CheckBox") {
     return (
-      <label className="flex items-center gap-2 text-[13px] leading-5 text-foreground">
+      <label className="flex items-center gap-2 text-control text-foreground">
         <Checkbox
           checked={value === true}
           onCheckedChange={(checked) => update(checked === true)}
@@ -221,7 +221,7 @@ const A2UIInput: React.FC<{ node: A2UIComponent; ctx: RenderCtx }> = ({
     return (
       <fieldset className="flex flex-col gap-1">
         {label && (
-          <legend className="text-[13px] font-medium leading-5">{label}</legend>
+          <legend className="text-control font-medium">{label}</legend>
         )}
         <div
           className={
@@ -236,7 +236,7 @@ const A2UIInput: React.FC<{ node: A2UIComponent; ctx: RenderCtx }> = ({
                 key={option.value}
                 type="button"
                 aria-pressed={selected.includes(option.value)}
-                className="rounded-full border border-border px-2.5 py-0.5 text-[13px] aria-pressed:bg-muted"
+                className="rounded-full border border-border px-2.5 py-0.5 text-compact aria-pressed:bg-muted"
                 onClick={() => choose(option.value)}
               >
                 {option.label}
@@ -244,7 +244,7 @@ const A2UIInput: React.FC<{ node: A2UIComponent; ctx: RenderCtx }> = ({
             ) : (
               <label
                 key={option.value}
-                className="flex items-center gap-2 text-[13px] leading-5"
+                className="flex items-center gap-2 text-compact"
               >
                 {multiple ? (
                   <Checkbox
@@ -289,7 +289,7 @@ const A2UIInput: React.FC<{ node: A2UIComponent; ctx: RenderCtx }> = ({
       {label && (
         <label
           htmlFor={id}
-          className="text-[13px] font-medium leading-5 text-foreground"
+          className="text-control font-medium text-foreground"
         >
           {label}
         </label>
@@ -325,7 +325,7 @@ const A2UIInput: React.FC<{ node: A2UIComponent; ctx: RenderCtx }> = ({
         />
       )}
       {secret && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           Use the secure input form to submit secrets.
         </p>
       )}
@@ -347,16 +347,16 @@ const A2UINode: React.FC<{
 
     case "Text": {
       const variantClass: Record<string, string> = {
-        h1: "text-base font-semibold leading-6",
-        h2: "text-[15px] font-semibold leading-6",
-        h3: "text-sm font-semibold leading-5",
-        h4: "text-[13px] font-semibold leading-5",
-        h5: "text-[13px] font-medium leading-5",
-        caption: "text-xs leading-5 text-muted-foreground",
-        body: "text-[13px] leading-5",
+        h1: "text-section-title font-semibold",
+        h2: "text-body font-semibold",
+        h3: "text-body font-semibold",
+        h4: "text-compact font-semibold",
+        h5: "text-control font-medium",
+        caption: "text-caption text-muted-foreground",
+        body: "text-compact",
       };
       const cls =
-        variantClass[node.variant ?? "body"] ?? "text-[13px] leading-5";
+        variantClass[node.variant ?? "body"] ?? "text-compact";
       return (
         <span className={`${cls} text-foreground/85`}>
           {resolveString(node.text, dm)}
@@ -401,7 +401,7 @@ const A2UINode: React.FC<{
       return (
         <div className="flex flex-col gap-1">
           {node.description && (
-            <span className="text-xs leading-5 text-muted-foreground">
+            <span className="text-caption text-muted-foreground">
               {resolveString(node.description, dm)}
             </span>
           )}
@@ -520,7 +520,7 @@ const A2UINode: React.FC<{
       };
       return (
         <button
-          className={`cursor-pointer rounded-md px-3 py-1.5 text-[13px] font-medium leading-5 ${variantClass[node.variant ?? "default"] ?? variantClass.default}`}
+          className={`cursor-pointer rounded-md px-3 py-1.5 text-control font-medium ${variantClass[node.variant ?? "default"] ?? variantClass.default}`}
           disabled={node.disabled || ctx.disabled}
           title={resolveString(node.accessibility?.label, dm)}
           onClick={handleClick}
@@ -568,7 +568,7 @@ const A2UIMessage: React.FC<{
   if (!rootNode) {
     // Surface created but no components yet — show skeleton
     return (
-      <div className="a2ui-surface py-2 text-[13px] leading-5 text-muted-foreground">
+      <div className="a2ui-surface py-2 text-compact text-muted-foreground">
         <StatusIndicator kind="running" size="sm">
           Rendering UI surface…
         </StatusIndicator>

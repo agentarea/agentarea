@@ -65,7 +65,7 @@ export function BatchSetting({
           <FormLabel htmlFor={`${id}-on`} icon={Layers}>
             {t("title")}
           </FormLabel>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             {value ? t("onHint") : t("offHint")}
           </p>
         </div>

@@ -109,7 +109,7 @@ export default function Table<T>({
                           : "descending"
                   }
                   className={cn(
-                    "h-auto py-[4px] text-[11px] font-medium uppercase text-zinc-400 first:pl-[20px] last:pr-[20px] dark:text-zinc-400",
+                    "h-auto py-[4px] text-meta font-medium uppercase text-muted-foreground first:pl-[20px] last:pr-[20px]",
                     column.headerClassName
                   )}
                 >
@@ -151,7 +151,7 @@ export default function Table<T>({
           const hasRowLink = Boolean(href && columns.some((column) => column.rowLink));
           const expanded = Boolean(renderExpanded && isExpanded?.(item));
           const rowClassName = cn(
-            "group border-b border-zinc-100 transition-colors duration-200 dark:border-zinc-800",
+            "group border-b border-border transition-colors duration-200",
             (href || onRowClick) &&
               "cursor-pointer hover:bg-primary/5 dark:hover:bg-primary/10",
             // An open row and its details read as one block: no rule between
@@ -217,7 +217,7 @@ export default function Table<T>({
                   <TableCell colSpan={columns.length} className="p-0">
                     <Collapsible open={expanded}>
                       <CollapsibleContent className="aa-collapsible">
-                        <div className="border-b border-zinc-100 bg-muted/20 px-[20px] py-3 dark:border-zinc-800">
+                        <div className="border-b border-border bg-muted/20 px-[20px] py-3">
                           {renderExpanded(item)}
                         </div>
                       </CollapsibleContent>

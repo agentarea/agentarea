@@ -59,11 +59,11 @@ export default function NetworkRoutePanel({
   return (
     <aside
       aria-label={t("title")}
-      className="z-10 flex max-h-[45%] w-full shrink-0 flex-col overflow-hidden border-t border-border bg-white dark:bg-zinc-800 md:absolute md:inset-y-0 md:right-0 md:max-h-none md:w-80 md:border-l md:border-t-0 md:shadow-lg xl:w-96"
+      className="z-10 flex max-h-[45%] w-full shrink-0 flex-col overflow-hidden border-t border-border bg-card md:absolute md:inset-y-0 md:right-0 md:max-h-none md:w-80 md:border-l md:border-t-0 md:shadow-lg xl:w-96"
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-border p-4">
-        <Route className="h-4 w-4 shrink-0 text-primary" />
-        <h2 className="min-w-0 flex-1 text-sm font-semibold">{t("title")}</h2>
+        <Route className="h-4 w-4 shrink-0 text-link" />
+        <h2 className="min-w-0 flex-1 text-body font-semibold">{t("title")}</h2>
         <button
           type="button"
           aria-label={t("close")}
@@ -76,8 +76,8 @@ export default function NetworkRoutePanel({
       <div className="flex-1 space-y-5 overflow-auto p-4">
         <div>
           <dl className="rounded-md border border-border p-3">
-            <dt className="text-[11px] text-muted-foreground">{t("source")}</dt>
-            <dd className="mt-1.5 flex items-start gap-2 text-xs font-medium">
+            <dt className="text-meta text-muted-foreground">{t("source")}</dt>
+            <dd className="mt-1.5 flex items-start gap-2 text-caption font-medium">
               <EntityIcon
                 kind={kinds[source.type]}
                 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground"
@@ -90,8 +90,8 @@ export default function NetworkRoutePanel({
             className="my-2 ml-3 h-4 w-4 text-muted-foreground"
           />
           <dl className="rounded-md border border-border p-3">
-            <dt className="text-[11px] text-muted-foreground">{t("target")}</dt>
-            <dd className="mt-1.5 flex items-start gap-2 text-xs font-medium">
+            <dt className="text-meta text-muted-foreground">{t("target")}</dt>
+            <dd className="mt-1.5 flex items-start gap-2 text-caption font-medium">
               <EntityIcon
                 kind={kinds[target.type]}
                 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground"
@@ -102,19 +102,19 @@ export default function NetworkRoutePanel({
         </div>
 
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold">{t("why")}</h3>
-          <p className="text-xs leading-5 text-muted-foreground">
+          <h3 className="text-caption font-semibold">{t("why")}</h3>
+          <p className="text-caption text-muted-foreground">
             {t.has(`explanation.${relation}`)
               ? t(`explanation.${relation}`)
               : t("unknownRelation")}
           </p>
           {personAccess && (
             <div className="rounded-md border border-border p-3">
-              <p className="flex items-center gap-2 text-xs font-medium">
+              <p className="flex items-center gap-2 text-caption font-medium">
                 <DecisionIcon
                   className={
                     decision?.allowed
-                      ? "h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+                      ? "h-3.5 w-3.5 text-status-success"
                       : "h-3.5 w-3.5 text-muted-foreground"
                   }
                 />
@@ -123,7 +123,7 @@ export default function NetworkRoutePanel({
                   : peopleText("unknown")}
               </p>
               {decision && (
-                <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
+                <p className="mt-2 text-meta text-muted-foreground">
                   {peopleText(
                     decision.reason === "workspace scope"
                       ? "membershipReason"
@@ -138,7 +138,7 @@ export default function NetworkRoutePanel({
         </section>
 
         {resource && (
-          <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3 text-xs">
+          <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3 text-caption">
             <ScopeIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <div>
               <p className="font-medium">{t(`scope.${scope}`)}</p>
@@ -149,7 +149,7 @@ export default function NetworkRoutePanel({
           </div>
         )}
 
-        <div className="space-y-2 text-[11px] leading-4 text-muted-foreground">
+        <div className="space-y-2 text-meta text-muted-foreground">
           <p>{t(personAccess ? "requestAccess" : "configured")}</p>
           <p>
             {personAccess
@@ -163,7 +163,7 @@ export default function NetworkRoutePanel({
         <button
           type="button"
           onClick={() => onSelect(target)}
-          className="inline-flex items-center gap-1.5 rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-primary"
+          className="inline-flex items-center gap-1.5 rounded text-caption font-medium text-link hover:underline focus-visible:ring-2 focus-visible:ring-primary"
         >
           {t("openTarget")}
           <ArrowUpRight className="h-3.5 w-3.5" />

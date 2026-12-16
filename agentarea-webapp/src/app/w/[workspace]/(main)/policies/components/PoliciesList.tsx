@@ -113,7 +113,7 @@ export default function PoliciesList({
         const Icon = CATEGORY_ICON[item.category] ?? Settings2;
         return (
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-border bg-white dark:bg-zinc-800">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-border bg-card">
               <Icon
                 className="h-[15px] w-[15px] text-muted-foreground"
                 strokeWidth={1.8}
@@ -123,11 +123,11 @@ export default function PoliciesList({
                 budget" alone says nothing, and a column headed "Value" holding
                 "$500" said even less. */}
             <div className="min-w-0">
-              <div className="truncate text-[13px] font-medium text-foreground">
+              <div className="truncate text-control font-medium text-foreground">
                 {value}
               </div>
               {item.value && (
-                <div className="truncate font-mono text-[11.5px] text-muted-foreground">
+                <div className="truncate font-mono text-caption text-muted-foreground">
                   {item.value}
                 </div>
               )}
@@ -140,7 +140,7 @@ export default function PoliciesList({
       accessor: "subjectLabel",
       header: "Applies to",
       render: (_: unknown, item: PolicyRow) => (
-        <span className="truncate text-[12.5px] text-foreground/80">
+        <span className="truncate text-compact text-muted-foreground">
           {item.subjectLabel}
         </span>
       ),
@@ -149,14 +149,14 @@ export default function PoliciesList({
       accessor: "category",
       header: "Category",
       render: (value: string) => (
-        <span className="text-[12.5px] text-muted-foreground">{value}</span>
+        <span className="text-compact text-muted-foreground">{value}</span>
       ),
     },
     {
       accessor: "effect",
       header: "Effect",
       render: (value: string) => (
-        <span className="text-[12.5px] capitalize text-foreground/70">
+        <span className="text-compact capitalize text-muted-foreground">
           {value}
         </span>
       ),

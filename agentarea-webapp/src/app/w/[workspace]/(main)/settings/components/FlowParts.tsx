@@ -49,7 +49,7 @@ export function FlowMessages() {
         <div
           key={`${message.id}-${index}`}
           role="status"
-          className="flex items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-sm"
+          className="flex items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-body"
         >
           <StatusIndicator kind="done" />
           <OryText message={message} />

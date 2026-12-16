@@ -53,7 +53,7 @@ function CountedLabel({ name, count }: { name: string; count: number }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span className="min-w-0 flex-1 truncate">{name}</span>
-      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+      <span className="shrink-0 text-caption tabular-nums text-muted-foreground">
         {count}
       </span>
     </span>
@@ -217,7 +217,7 @@ export function ExploreConnectionFilters({
           <ToolbarButton aria-label={t("title")}>
             <ListFilter className={`${GLYPH} text-muted-foreground`} />
             {active > 0 && (
-              <span className="rounded-full bg-primary px-1.5 text-[11px] leading-4 text-primary-foreground">
+              <span className="rounded-full bg-primary px-1.5 text-meta text-primary-foreground">
                 {active}
               </span>
             )}

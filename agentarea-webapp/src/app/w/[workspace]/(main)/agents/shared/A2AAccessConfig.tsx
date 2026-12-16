@@ -85,17 +85,17 @@ export default function A2AAccessConfig({
         <div className="space-y-1.5">
           <Label>{t("address")}</Label>
           <CopyableText text={address} />
-          <p className="text-xs text-muted-foreground">{t("addressHint")}</p>
+          <p className="text-caption text-muted-foreground">{t("addressHint")}</p>
         </div>
 
         <div className="space-y-2">
           <Label>{t("keys")}</Label>
           {keys === null ? (
-            <p role="alert" className="text-xs text-destructive">
+            <p role="alert" className="text-caption text-status-danger">
               {t("keysLoadFailed")}
             </p>
           ) : activeKeys.length === 0 ? (
-            <Note className="cursor-default items-center gap-2 rounded-md border p-3 text-center text-xs text-muted-foreground">
+            <Note className="cursor-default items-center gap-2 rounded-md border p-3 text-center text-caption text-muted-foreground">
               <p>{t("noKeys")}</p>
             </Note>
           ) : (
@@ -103,11 +103,11 @@ export default function A2AAccessConfig({
               {activeKeys.map((key) => (
                 <li
                   key={key.id}
-                  className="group flex items-center gap-3 px-3 py-2 text-xs"
+                  className="group flex items-center gap-3 px-3 py-2 text-caption"
                 >
                   <Key className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium">
+                    <p className="truncate text-control font-medium">
                       {key.name}
                     </p>
                     <p className="text-muted-foreground">
@@ -184,7 +184,7 @@ export default function A2AAccessConfig({
           </div>
         )}
         {error && (
-          <p role="alert" className="text-xs text-destructive">
+          <p role="alert" className="text-caption text-status-danger">
             {error}
           </p>
         )}

@@ -57,8 +57,8 @@ export function PickerPanel({
   return (
     <>
       <SheetHeader className="space-y-1 border-b px-5 pb-4 pr-12 pt-5 text-left">
-        <SheetTitle className="text-[15px]">{title}</SheetTitle>
-        <SheetDescription className="text-xs">{description}</SheetDescription>
+        <SheetTitle className="text-body">{title}</SheetTitle>
+        <SheetDescription className="text-caption">{description}</SheetDescription>
       </SheetHeader>
 
       {(tabs || search) && (
@@ -78,7 +78,7 @@ export function PickerPanel({
               href={manageHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-caption text-link hover:underline"
             >
               {manageText}
               <ArrowUpRight className="h-3 w-3" />

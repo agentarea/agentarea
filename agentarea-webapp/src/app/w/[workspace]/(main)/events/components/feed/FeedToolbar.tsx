@@ -75,7 +75,7 @@ function FiltersMenu({ filters }: { filters: Filter[] }) {
           {/* Icon-only on a phone, as DisplayMenu. */}
           <span className="max-sm:sr-only">{t("filters")}</span>
           {active > 0 && (
-            <span className="rounded-full bg-muted px-[7px] text-[11.5px] leading-[17px] tabular-nums text-muted-foreground">
+            <span className="rounded-full bg-muted px-[7px] text-caption tabular-nums text-muted-foreground">
               {active}
             </span>
           )}
@@ -262,7 +262,7 @@ export default function FeedToolbar({
           <span className="flex min-w-0 items-center gap-3">
             <span className="flex-1 truncate">{source.name}</span>
             {!state.stream && (
-              <span className="max-w-[40%] truncate text-xs text-muted-foreground">
+              <span className="max-w-[40%] truncate text-caption text-muted-foreground">
                 {streamNameOf(source.streamId)}
               </span>
             )}

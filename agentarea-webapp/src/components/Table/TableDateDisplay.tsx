@@ -57,7 +57,7 @@ export function TableDateDisplay({
       suppressHydrationWarning={recent}
       dateTime={dateString}
       title={full}
-      className="whitespace-nowrap text-xs text-muted-foreground"
+      className="whitespace-nowrap text-caption text-muted-foreground"
     >
       {recent
         ? format.relativeTime(date, now)

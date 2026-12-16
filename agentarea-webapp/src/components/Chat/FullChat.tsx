@@ -459,7 +459,7 @@ export default function FullChat({
             welcomeComponent
           ) : (
             <div className="relative flex flex-col items-center justify-center">
-              <h1 className="relative z-10 text-primary/20 dark:text-accent-foreground/20">
+              <h1 className="relative z-10 text-link">
                 {placeholder}
               </h1>
             </div>

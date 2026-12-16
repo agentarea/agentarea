@@ -133,7 +133,7 @@ export default function ProjectForm({
     >
       {formError && <FormError>{formError}</FormError>}
       {saved && (
-        <p className="text-xs text-muted-foreground" role="status">
+        <p className="text-caption text-muted-foreground" role="status">
           {tCommon("saved")}
         </p>
       )}

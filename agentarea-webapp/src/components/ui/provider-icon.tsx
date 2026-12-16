@@ -45,7 +45,7 @@ export function ProviderIcon({
           className="object-contain p-[16%]"
         />
       )}
-      <AvatarFallback className="rounded-[26%] bg-transparent text-[0.6em] font-semibold text-zinc-600">
+      <AvatarFallback className="rounded-[26%] bg-transparent text-[0.6em] font-semibold text-muted-foreground">
         {name.charAt(0).toUpperCase()}
       </AvatarFallback>
     </Avatar>

@@ -41,10 +41,10 @@ export default function ProcessorsTable({
       renderExpanded={(processor) =>
         processor.code && (
           <section className="space-y-1.5 py-1">
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-meta text-muted-foreground">
               {t("processors.code")}
             </div>
-            <pre className="max-h-80 overflow-auto rounded-md border border-border bg-background px-3 py-2.5 font-mono text-[12px] leading-relaxed">
+            <pre className="max-h-80 overflow-auto rounded-md border border-border bg-background px-3 py-2.5 font-mono text-caption">
               {processor.code}
             </pre>
           </section>
@@ -63,7 +63,7 @@ export default function ProcessorsTable({
                       key={id}
                       href={`/events/${id}`}
                       onClick={(e) => e.stopPropagation()}
-                      className="flex items-center gap-1.5 text-[13px] font-medium text-foreground hover:text-primary"
+                      className="flex items-center gap-1.5 text-control font-medium text-foreground hover:text-link"
                     >
                       <EntityIcon
                         kind="stream"
@@ -88,8 +88,8 @@ export default function ProcessorsTable({
             return (
               <span
                 className={cn(
-                  "block truncate text-[13px] text-muted-foreground",
-                  kinds.length > 0 && "font-mono text-[12px]"
+                  "block truncate text-compact text-muted-foreground",
+                  kinds.length > 0 && "font-mono text-caption"
                 )}
               >
                 {kinds.length > 0

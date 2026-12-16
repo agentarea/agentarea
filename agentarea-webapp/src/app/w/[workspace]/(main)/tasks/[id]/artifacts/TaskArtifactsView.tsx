@@ -41,7 +41,7 @@ function ArtifactsSummary({ listing }: { listing: ArtifactListing }) {
   if (listing.kind === "loading") return null;
 
   return (
-    <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+    <div className="flex min-w-0 items-center gap-2 text-caption text-muted-foreground">
       {listing.kind === "error" ? (
         <span className="text-foreground">{t("unavailable")}</span>
       ) : (

@@ -88,7 +88,7 @@ export default function McpEventsSourceFields({
           {t("server")}
         </FormLabel>
         {resources.failed.includes("mcps") ? (
-          <p role="alert" className="text-xs text-destructive">
+          <p role="alert" className="text-caption text-status-danger">
             {t("serversLoadFailed")}
           </p>
         ) : !resources.loading && servers.length === 0 ? (
@@ -160,7 +160,7 @@ export default function McpEventsSourceFields({
                   value={entry.name}
                   textValue={entry.name}
                 >
-                  <span className="font-mono text-xs">{entry.name}</span>
+                  <span className="font-mono text-caption">{entry.name}</span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -175,7 +175,7 @@ export default function McpEventsSourceFields({
             {t("mode")}
           </FormLabel>
           {kinds.length === 0 ? (
-            <p role="alert" className="text-xs text-destructive">
+            <p role="alert" className="text-caption text-status-danger">
               {t("noMode")}
             </p>
           ) : (
@@ -299,7 +299,7 @@ function ArgumentInput({
               id={id}
               value={text}
               rows={3}
-              className="font-mono text-xs"
+              className="font-mono text-caption"
               placeholder={t("jsonPlaceholder")}
               aria-invalid={shownProblem !== undefined}
               onChange={(event) => onChange(event.target.value)}
@@ -317,7 +317,7 @@ function ArgumentInput({
         </>
       )}
       {shownProblem ? (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-caption text-status-danger">
           {t(`problems.${shownProblem}`)}
         </p>
       ) : (

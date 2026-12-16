@@ -37,9 +37,9 @@ export default function TaskItem({
         <TaskStatus status={task.status} caption="never" />
       }
     >
-      <div className="flex flex-col gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-col gap-2 text-caption text-muted-foreground">
         {isDelegation && (
-          <div className="flex items-center gap-1.5 text-primary">
+          <div className="flex items-center gap-1.5 text-link">
             <GitFork className="h-3 w-3" />
             <span>Delegated subtask</span>
           </div>
@@ -59,7 +59,7 @@ export default function TaskItem({
           </div>
         )}
         {task.scheduled_at && (
-          <div className="flex items-center gap-1.5 text-primary">
+          <div className="flex items-center gap-1.5 text-link">
             <CalendarClock className="h-3 w-3" />
             <span>
               Runs{" "}

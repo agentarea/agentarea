@@ -112,7 +112,7 @@ export default function ExecutionsTable({
             </StatusIndicator>
             {(row?.error_message || row?.reason) && (
               <p
-                className="truncate text-xs text-muted-foreground"
+                className="truncate text-caption text-muted-foreground"
                 title={row.error_message || row.reason || undefined}
               >
                 {row.error_message || row.reason}
@@ -161,7 +161,7 @@ export default function ExecutionsTable({
           );
         }
         return (
-          <span className="block truncate text-xs text-muted-foreground">
+          <span className="block truncate text-caption text-muted-foreground">
             {t("executionSchedule")}
           </span>
         );
@@ -173,7 +173,7 @@ export default function ExecutionsTable({
       headerClassName: "hidden w-[110px] text-right md:table-cell",
       cellClassName: "hidden text-right md:table-cell",
       render: (value: unknown) => (
-        <span className="font-mono text-xs tabular-nums text-muted-foreground">
+        <span className="font-mono text-caption tabular-nums text-muted-foreground">
           {value != null ? fmtDuration(value as number) : "—"}
         </span>
       ),
@@ -186,7 +186,7 @@ export default function ExecutionsTable({
       // Null means the run created no task, or the task has not reported a
       // cost yet — different from a run that genuinely cost nothing.
       render: (value: unknown) => (
-        <span className="font-mono text-xs tabular-nums text-muted-foreground">
+        <span className="font-mono text-caption tabular-nums text-muted-foreground">
           {value != null ? fmtCost(value as number) : "—"}
         </span>
       ),

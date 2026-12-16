@@ -136,7 +136,7 @@ export function SearchableSelect({
       <div className="flex h-4 w-4 flex-shrink-0 items-center justify-center">
         {"icon" in option && renderIcon(option as SelectOption)}
       </div>
-      <div className="flex flex-col items-start text-inputSize">
+      <div className="flex flex-col items-start text-compact">
         <span>{option.label}</span>
         {"description" in option && option.description && (
           <span className="note">{option.description}</span>
@@ -153,7 +153,7 @@ export function SearchableSelect({
     }
     return (
       <div className="flex items-center gap-2">
-        <span className="font-normal text-muted-foreground text-inputSize">{placeholder}</span>
+        <span className="font-normal text-muted-foreground text-compact">{placeholder}</span>
       </div>
     );
   };
@@ -166,7 +166,7 @@ export function SearchableSelect({
         <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
           <Check
             className={cn(
-              "h-4 w-4 text-accent dark:text-accent-foreground",
+              "h-4 w-4 text-link",
               isSelected ? "opacity-100" : "opacity-0"
             )}
           />
@@ -183,7 +183,7 @@ export function SearchableSelect({
           variant="outline"
           role="combobox"
           className={cn(
-            "w-full justify-between rounded-md px-3 text-foreground shadow-none hover:bg-background hover:text-foreground focus:border-primary focus-visible:border-primary focus-visible:ring-0 dark:border-zinc-700 dark:bg-zinc-900/60 dark:focus:border-accent-foreground dark:focus-visible:border-accent-foreground",
+            "w-full justify-between rounded-md px-3 text-foreground shadow-none hover:bg-background hover:text-foreground focus:border-ring focus-visible:border-ring focus-visible:ring-0 dark:border-border dark:bg-card/60",
             className
           )}
           disabled={disabled}

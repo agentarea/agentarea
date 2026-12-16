@@ -61,7 +61,7 @@ export function ClientRunner({
   const status = getRunnerStatusPresentation(client.online ?? false);
 
   return (
-    <div className="font-inter h-full w-full overflow-y-auto overscroll-contain bg-muted/20 px-4 pb-11 pt-[18px]">
+    <div className="font-sans h-full w-full overflow-y-auto overscroll-contain bg-muted/20 px-4 pb-11 pt-[18px]">
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           <SectionCard>
@@ -199,7 +199,7 @@ function AllowDomains({ client }: { client: ClientResponse }) {
           name="allow_domains"
           aria-label={t("domains")}
           rows={3}
-          className="font-mono text-xs"
+          className="font-mono text-caption"
           placeholder="api.example.com"
           defaultValue={(client.allow_domains ?? []).join("\n")}
         />

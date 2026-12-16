@@ -48,10 +48,10 @@ export const AttachmentCard: React.FC<AttachmentCardProps> = ({
     return (
       <div className={`relative inline-block ${className}`}>
         <div
-          className={`relative flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg border bg-gray-100 dark:bg-gray-700`}
+          className={`relative flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg border bg-muted`}
         >
           {imageLoading ? (
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-300 border-t-gray-600" />
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-input" />
           ) : imagePreview && !imageError ? (
             <Image
               src={imagePreview}
@@ -75,7 +75,7 @@ export const AttachmentCard: React.FC<AttachmentCardProps> = ({
             size="sm"
             onClick={onAction}
             aria-label={actionLabel}
-            className={`${actionSizeClass} absolute -right-1 -top-1 flex-shrink-0 rounded-full bg-zinc-700 p-0 text-white hover:bg-zinc-900 dark:hover:bg-gray-600`}
+            className={`${actionSizeClass} absolute -right-1 -top-1 flex-shrink-0 rounded-full bg-foreground p-0 text-background hover:bg-foreground`}
           >
             {actionType === "remove" ? <X /> : <Download />}
           </Button>
@@ -86,10 +86,10 @@ export const AttachmentCard: React.FC<AttachmentCardProps> = ({
 
   return (
     <div
-      className={`relative inline-flex h-12 items-center gap-2 rounded-lg border bg-white pl-1 pr-4 dark:bg-zinc-900 ${className}`}
+      className={`relative inline-flex h-12 items-center gap-2 rounded-lg border bg-card pl-1 pr-4 ${className}`}
     >
       <div
-        className={`flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-700`}
+        className={`flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted`}
       >
         <FileTypeIcon
           name={file.name}
@@ -99,10 +99,10 @@ export const AttachmentCard: React.FC<AttachmentCardProps> = ({
       </div>
 
       <div className="min-w-0 flex-1">
-        <div className="max-w-[160px] truncate text-xs font-medium text-gray-900 dark:text-gray-100">
+        <div className="max-w-[160px] truncate text-caption font-medium text-foreground">
           {file.name}
         </div>
-        <div className="text-xs text-gray-500 dark:text-gray-400">
+        <div className="text-caption text-muted-foreground">
           {fileInfo.type}
         </div>
       </div>
@@ -113,7 +113,7 @@ export const AttachmentCard: React.FC<AttachmentCardProps> = ({
         size="sm"
         onClick={onAction}
         aria-label={actionLabel}
-        className={`${actionSizeClass} absolute -right-1 -top-1 flex-shrink-0 rounded-full bg-zinc-700 p-0 text-white hover:bg-zinc-900 dark:hover:bg-gray-600`}
+        className={`${actionSizeClass} absolute -right-1 -top-1 flex-shrink-0 rounded-full bg-foreground p-0 text-background hover:bg-foreground`}
       >
         {actionType === "remove" ? <X /> : <Download />}
       </Button>

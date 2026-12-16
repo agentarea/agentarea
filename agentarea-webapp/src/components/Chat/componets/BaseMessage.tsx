@@ -31,20 +31,20 @@ const BaseMessage = ({
       <AccordionItem
         value="item-1"
         className={cn(
-          "w-full rounded-lg border data-[state=open]:shadow-sm dark:border-zinc-700",
+          "w-full rounded-lg border data-[state=open]:shadow-sm dark:border-border",
           isUser ? "bg-primary/10" : "bg-chatBackground"
         )}
       >
-        <AccordionTrigger className="px-2 py-1 text-sm hover:no-underline">
+        <AccordionTrigger className="px-2 py-1 text-body hover:no-underline">
           <div className="flex w-full flex-row items-center justify-between">
             <div className="">{headerLeft}</div>
-            <div className="flex items-center gap-2 text-xs font-normal text-gray-400">
+            <div className="flex items-center gap-2 text-caption font-normal text-muted-foreground">
               {headerRight}
             </div>
           </div>
         </AccordionTrigger>
         <AccordionContent>
-          <div className="whitespace-pre-wrap rounded-lg border-t bg-white px-2 py-4 text-sm leading-[20px] text-text/70 dark:border-zinc-700 dark:bg-zinc-900">
+          <div className="whitespace-pre-wrap rounded-lg border-t bg-card px-2 py-4 text-body text-muted-foreground dark:border-border">
             {children}
           </div>
         </AccordionContent>

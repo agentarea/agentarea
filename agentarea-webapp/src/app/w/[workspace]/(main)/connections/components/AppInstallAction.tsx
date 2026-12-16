@@ -30,14 +30,14 @@ export function AppInstallAction({
         <Button asChild size="sm">
           {link}
         </Button>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           {t("chooseRepositoriesHint")}
         </p>
       </div>
     );
   }
   return (
-    <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+    <p className="flex flex-wrap items-center gap-x-1.5 text-caption text-muted-foreground">
       {t("chooseRepositoriesHint")}
       <Button
         asChild

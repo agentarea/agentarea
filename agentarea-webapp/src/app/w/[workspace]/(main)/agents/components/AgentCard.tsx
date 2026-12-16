@@ -19,11 +19,11 @@ export default function AgentCard({ agent }: AgentCardProps) {
       <Card
         className={cn(
           "group relative flex h-full cursor-pointer flex-col justify-between overflow-hidden p-0 transition-[box-shadow,border-color,background-color,transform] duration-300",
-          "border border-zinc-200 dark:border-zinc-800",
-          "bg-white dark:bg-zinc-900",
-          "hover:shadow-lg hover:shadow-zinc-200/50 dark:hover:shadow-zinc-950/50",
+          "border border-border",
+          "bg-card",
+          "hover:shadow-lg",
           "hover:border-primary/20 dark:hover:border-primary/40",
-          "hover:bg-white dark:hover:bg-zinc-800",
+          "hover:bg-card",
           "hover:-translate-y-0.5",
           "active:scale-[0.99]"
         )}
@@ -60,7 +60,7 @@ export default function AgentCard({ agent }: AgentCardProps) {
                     }}
                     size="sm"
                   />
-                  <h3 className="truncate text-[15px] font-medium leading-tight tracking-tight text-zinc-900 transition-colors duration-300 group-hover:text-primary dark:text-zinc-100 dark:group-hover:text-zinc-50">
+                  <h3 className="truncate text-body font-medium tracking-tight text-foreground transition-colors duration-300 group-hover:text-link dark:group-hover:text-foreground">
                     {agent.name}
                   </h3>
                   {agent.active_task_count != null &&
@@ -68,16 +68,16 @@ export default function AgentCard({ agent }: AgentCardProps) {
                       <StatusIndicator
                         kind="running"
                         size="sm"
-                        className="shrink-0 text-xs"
+                        className="shrink-0 text-caption"
                       >
                         {agent.active_task_count} running
                       </StatusIndicator>
                     )}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-body text-muted-foreground">
                   <AgentModel agent={agent} />
                   {agent.a2ui_enabled && (
-                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                    <span className="rounded-full bg-accent-subtle px-2 py-0.5 text-meta font-medium text-accent-subtle-foreground">
                       A2UI
                     </span>
                   )}
@@ -89,12 +89,12 @@ export default function AgentCard({ agent }: AgentCardProps) {
           <div
             className={cn(
               "relative overflow-hidden border-t",
-              "border-zinc-200/60 dark:border-zinc-700/60",
+              "border-border/60",
               "pl-[16px] pr-[8px] py-[10px] md:pl-[20px] md:pr-[10px] lg:pl-[24px] lg:pr-[10px]",
               "transition-colors duration-500"
             )}
           >
-            <div className="pointer-events-none absolute inset-0 bg-white opacity-0 transition-opacity duration-300 group-hover:opacity-100 dark:bg-zinc-800" />
+            <div className="pointer-events-none absolute inset-0 bg-card opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
             <div className="relative z-10 flex items-center justify-between">
               {/* These are what the agent is wired to — MCP servers, APIs,
                     other agents — so the row is labelled for what it is rather
@@ -102,14 +102,14 @@ export default function AgentCard({ agent }: AgentCardProps) {
               {agent.tool_icons && agent.tool_icons.length > 0 ? (
                 <div className="flex min-w-0 items-center gap-2">
                   <AgentToolIcons maxDisplay={5} tools={agent.tool_icons} />
-                  <span className="truncate text-xs text-muted-foreground">
+                  <span className="truncate text-caption text-muted-foreground">
                     {agent.tool_icons.length === 1
                       ? "1 connection"
                       : `${agent.tool_icons.length} connections`}
                   </span>
                 </div>
               ) : (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-caption text-muted-foreground">
                   No connections
                 </span>
               )}

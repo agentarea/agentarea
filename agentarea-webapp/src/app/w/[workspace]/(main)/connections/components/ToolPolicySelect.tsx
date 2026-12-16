@@ -42,7 +42,7 @@ function StricterVerdict({ state }: { state: ToolPolicyState }) {
   if (state.effective === state.default) return null;
   const Icon = EFFECT_STYLES[state.effective].icon;
   const text = (
-    <span className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+    <span className="mt-1 flex items-center gap-1 text-meta text-muted-foreground">
       <Icon className="h-3 w-3" />
       {t("stricter", { effect: tEffects(state.effective) })}
     </span>
@@ -89,7 +89,7 @@ export function ToolPolicySelect({
   if (!onChange) {
     return value ? (
       <div>
-        <span className="text-xs text-foreground/80" aria-label={label}>
+        <span className="text-caption text-muted-foreground" aria-label={label}>
           <PolicyLabel policy={value} />
         </span>
         {verdict}
@@ -104,7 +104,7 @@ export function ToolPolicySelect({
         onValueChange={(v) => onChange(v as ToolPolicy)}
       >
         <SelectTrigger
-          className="h-7 w-full text-xs text-foreground"
+          className="h-7 w-full text-caption text-foreground"
           aria-label={label}
         >
           <SelectValue

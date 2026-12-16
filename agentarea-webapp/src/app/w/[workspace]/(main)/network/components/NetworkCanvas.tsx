@@ -42,14 +42,14 @@ const KINDS: Record<GraphKind, EntityKind> = {
 // Each role is read off a Tailwind class so the canvas follows the theme the
 // rest of the page is drawn in, light or dark, without a second palette.
 const PALETTE = {
-  primary: "text-primary",
+  primary: "text-link",
   foreground: "text-foreground",
   muted: "text-muted-foreground",
   border: "text-border",
   background: "text-background",
-  destructive: "text-destructive",
-  attention: "text-[color:var(--status-attention)]",
-  person: "text-slate-500 dark:text-slate-400",
+  destructive: "text-status-danger",
+  attention: "text-status-attention",
+  person: "text-muted-foreground",
 } as const;
 type Palette = Record<keyof typeof PALETTE, string>;
 
@@ -928,7 +928,7 @@ export default function NetworkCanvas({
         >
           <Minus className="h-4 w-4" />
         </button>
-        <span className="w-12 text-center text-xs tabular-nums text-muted-foreground">
+        <span className="w-12 text-center text-caption tabular-nums text-muted-foreground">
           {Math.round(viewport.zoom * 100)}%
         </span>
         <button
@@ -972,7 +972,7 @@ function FlowLabel({
   return (
     <p
       className={cn(
-        "absolute flex -translate-x-1/2 -translate-y-full items-center gap-1.5 whitespace-nowrap pb-1.5 text-xs font-medium uppercase tracking-wide",
+        "absolute flex -translate-x-1/2 -translate-y-full items-center gap-1.5 whitespace-nowrap pb-1.5 text-caption font-medium uppercase tracking-wide",
         className
       )}
       style={{ left: x, top: y }}

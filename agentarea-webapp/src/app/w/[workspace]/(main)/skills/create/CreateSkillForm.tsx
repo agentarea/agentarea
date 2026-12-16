@@ -156,8 +156,8 @@ function SegPill<T extends string>({
             className={cn(
               "relative inline-flex items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md font-medium transition-colors",
               size === "md"
-                ? "h-8 px-[13px] text-[12.5px]"
-                : "h-[26px] px-[11px] text-[12.5px]",
+                ? "h-8 px-[13px] text-compact"
+                : "h-[26px] px-[11px] text-compact",
               active
                 ? "bg-background font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                 : "text-muted-foreground hover:text-foreground"
@@ -177,7 +177,7 @@ function SegPill<T extends string>({
             <span
               className={cn(
                 "z-[1] flex",
-                active ? "text-primary" : "text-muted-foreground/80"
+                active ? "text-link" : "text-muted-foreground"
               )}
             >
               {o.icon}
@@ -610,14 +610,14 @@ export function CreateSkillForm() {
           </div>
 
           {parsedContent.hasFrontmatter && (
-            <div className="mb-2.5 flex items-start gap-2 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            <div className="mb-2.5 flex items-start gap-2 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-caption text-muted-foreground">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{tCreate("frontmatterDetected")}</span>
             </div>
           )}
 
           {isDuplicating && (
-            <div className="mb-2.5 flex items-start gap-2 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            <div className="mb-2.5 flex items-start gap-2 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-caption text-muted-foreground">
               <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin" />
               <span>{tCreate("loadingDuplicate")}</span>
             </div>
@@ -636,7 +636,7 @@ export function CreateSkillForm() {
                   viewMode === "split" && "border-border/70 lg:border-r"
                 )}
               >
-                <div className="flex h-[33px] items-center gap-1.5 border-b border-border/70 bg-muted/30 px-3.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                <div className="flex h-[33px] items-center gap-1.5 border-b border-border/70 bg-muted/30 px-3.5 text-meta font-semibold uppercase tracking-[0.05em] text-muted-foreground">
                   <FileCode className="h-3.5 w-3.5" strokeWidth={1.7} />
                   {tCreate("markdownPane")}
                 </div>
@@ -649,7 +649,7 @@ export function CreateSkillForm() {
                   aria-required="true"
                   aria-describedby="content-markdown-example"
                   placeholder={tCreate("contentPlaceholder")}
-                  className="min-h-0 flex-1 resize-none bg-background p-[17px_19px] font-mono text-[12.5px] leading-[1.75] outline-none focus:outline-none"
+                  className="min-h-0 flex-1 resize-none bg-background p-[17px_19px] font-mono text-compact outline-none focus:outline-none"
                   value={contentMarkdown}
                   onChange={(e) => {
                     setContentMarkdown(e.target.value);
@@ -663,19 +663,19 @@ export function CreateSkillForm() {
 
             {(viewMode === "preview" || viewMode === "split") && (
               <div className="flex min-h-0 flex-col">
-                <div className="flex h-[33px] items-center gap-1.5 border-b border-border/70 bg-muted/30 px-3.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                <div className="flex h-[33px] items-center gap-1.5 border-b border-border/70 bg-muted/30 px-3.5 text-meta font-semibold uppercase tracking-[0.05em] text-muted-foreground">
                   <Eye className="h-3.5 w-3.5" strokeWidth={1.7} />
                   {tCreate("previewPane")}
                 </div>
                 <div className="min-h-0 flex-1 overflow-auto p-[19px_23px]">
                   {contentMarkdown.trim() ? (
-                    <div className="prose prose-sm dark:prose-invert max-w-none prose-headings:font-semibold prose-headings:tracking-tight prose-h1:text-xl prose-h1:mt-1 prose-h1:mb-2 prose-h2:text-base prose-h2:mt-5 prose-h2:mb-2 prose-h3:text-sm prose-h3:mt-4 prose-h3:mb-1.5 prose-p:leading-relaxed prose-pre:bg-muted prose-pre:border prose-pre:border-border/70 prose-pre:rounded-md prose-pre:p-4 prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded">
+                    <div className="prose prose-sm dark:prose-invert max-w-none prose-headings:font-semibold prose-headings:tracking-tight prose-h1:text-page-title prose-h1:mt-1 prose-h1:mb-2 prose-h2:text-section-title prose-h2:mt-5 prose-h2:mb-2 prose-h3:text-body prose-h3:mt-4 prose-h3:mb-1.5 prose-p:leading-relaxed prose-pre:bg-muted prose-pre:border prose-pre:border-border/70 prose-pre:rounded-md prose-pre:p-4 prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded">
                       <Streamdown>
                         {parsedContent.body || contentMarkdown}
                       </Streamdown>
                     </div>
                   ) : (
-                    <div className="flex h-full flex-col items-center justify-center gap-2.5 px-8 text-center text-[13px] text-muted-foreground">
+                    <div className="flex h-full flex-col items-center justify-center gap-2.5 px-8 text-center text-compact text-muted-foreground">
                       <span className="grid h-[42px] w-[42px] place-items-center rounded-[11px] bg-muted text-muted-foreground">
                         <Eye className="h-[18px] w-[18px]" strokeWidth={1.7} />
                       </span>
@@ -687,7 +687,7 @@ export function CreateSkillForm() {
             )}
           </div>
           {fieldError && (
-            <p role="alert" className="mt-1.5 text-xs text-destructive">
+            <p role="alert" className="mt-1.5 text-caption text-status-danger">
               {fieldError}
             </p>
           )}
@@ -698,7 +698,7 @@ export function CreateSkillForm() {
       {source === "github" && (
         <div className="flex min-h-[460px] flex-col overflow-hidden rounded-[10px] border border-border bg-background">
           <div className="flex flex-wrap items-center gap-2.5 border-b border-border/70 px-[18px] py-4">
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 text-control font-medium text-muted-foreground">
               <Github className="h-3.5 w-3.5" strokeWidth={1.7} />
               github.com/
             </span>
@@ -725,7 +725,7 @@ export function CreateSkillForm() {
               {tCreate("browseRepo")}
             </Button>
             {fieldError && (
-              <p role="alert" className="basis-full text-xs text-destructive">
+              <p role="alert" className="basis-full text-caption text-status-danger">
                 {fieldError}
               </p>
             )}
@@ -745,13 +745,13 @@ export function CreateSkillForm() {
             <span className="relative z-[1] grid h-12 w-12 place-items-center rounded-xl bg-muted text-muted-foreground">
               <Github className="h-6 w-6" strokeWidth={1.7} />
             </span>
-            <div className="relative z-[1] text-sm font-semibold text-foreground/90">
+            <div className="relative z-[1] text-body font-semibold text-foreground/90">
               {tCreate("githubConnectTitle")}
             </div>
-            <div className="relative z-[1] max-w-[360px] text-[12.5px] leading-relaxed text-muted-foreground">
+            <div className="relative z-[1] max-w-[360px] text-compact text-muted-foreground">
               {tCreate.rich("githubConnectDescription", {
                 b: (c) => (
-                  <b className="font-semibold text-foreground/80">{c}</b>
+                  <b className="font-semibold text-muted-foreground">{c}</b>
                 ),
               })}
             </div>
@@ -808,21 +808,21 @@ export function CreateSkillForm() {
                 maskImage: "linear-gradient(0deg,#000,transparent)",
               }}
             />
-            <span className="relative z-[1] grid h-[54px] w-[54px] place-items-center rounded-[15px] border border-primary/20 bg-primary/10 text-primary transition-transform duration-200 group-hover/dz:-translate-y-[3px]">
+            <span className="relative z-[1] grid h-[54px] w-[54px] place-items-center rounded-[15px] border border-primary/20 bg-primary/10 text-link transition-transform duration-200 group-hover/dz:-translate-y-[3px]">
               <Upload className="h-6 w-6" strokeWidth={1.7} />
             </span>
-            <div className="relative z-[1] text-sm font-semibold text-foreground">
+            <div className="relative z-[1] text-body font-semibold text-foreground">
               {tCreate.rich("dropTitle", {
                 zip: (c) => <b className="font-semibold">{c}</b>,
               })}{" "}
               <label
                 htmlFor="file-upload"
-                className="cursor-pointer text-primary hover:underline"
+                className="cursor-pointer text-link hover:underline"
               >
                 {tCreate("browse")}
               </label>
             </div>
-            <div className="relative z-[1] max-w-[380px] text-[12.5px] text-muted-foreground">
+            <div className="relative z-[1] max-w-[380px] text-compact text-muted-foreground">
               {tCreate("dropSubtitle")}
             </div>
             <input
@@ -834,14 +834,14 @@ export function CreateSkillForm() {
             />
             <label
               htmlFor="file-upload"
-              className="relative z-[1] mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-3.5 py-2 text-[12.5px] font-semibold text-foreground/80 shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors hover:border-muted-foreground/40 hover:bg-muted"
+              className="relative z-[1] mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-3.5 py-2 text-compact font-semibold text-muted-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors hover:border-muted-foreground/40 hover:bg-muted"
             >
               <Archive className="h-3.5 w-3.5 text-muted-foreground" />
               {tCreate("chooseZip")}
             </label>
 
             {uploadFile ? (
-              <div className="relative z-[1] mt-4 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-sm font-medium">
+              <div className="relative z-[1] mt-4 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-body font-medium">
                 <Archive className="h-4 w-4" />
                 {uploadFile.name}
                 <button
@@ -868,7 +868,7 @@ export function CreateSkillForm() {
             )}
           </div>
           {fieldError && (
-            <p role="alert" className="mt-2 text-xs text-destructive">
+            <p role="alert" className="mt-2 text-caption text-status-danger">
               {fieldError}
             </p>
           )}
@@ -876,15 +876,15 @@ export function CreateSkillForm() {
       )}
 
       {/* ---------------- footer meta line ---------------- */}
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <div className="mt-4 flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
         <Lock className="h-3.5 w-3.5" strokeWidth={1.7} />
         {tCreate("metaScope")}{" "}
-        <b className="font-semibold text-foreground/80">
+        <b className="font-semibold text-muted-foreground">
           {tCreate("metaPrivate")}
         </b>
-        <span className="text-muted-foreground/60">·</span>
+        <span className="text-muted-foreground">·</span>
         {tCreate("metaVisibleTo")}{" "}
-        <b className="font-semibold text-foreground/80">
+        <b className="font-semibold text-muted-foreground">
           {tCreate("metaWorkspace")}
         </b>
       </div>
@@ -909,8 +909,8 @@ function Chip({
   children: React.ReactNode;
 }) {
   return (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 text-[11px] font-medium text-muted-foreground">
-      <span className="text-muted-foreground/70">{icon}</span>
+    <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 text-meta font-medium text-muted-foreground">
+      <span className="text-muted-foreground">{icon}</span>
       {children}
     </span>
   );

@@ -63,11 +63,11 @@ export default function LinkedCard({
     <Card
       className={cn(
         "group h-full flex flex-col justify-between cursor-pointer transition-[box-shadow,border-color,background-color,transform] duration-300",
-        "border border-zinc-200 dark:border-zinc-800",
-        "bg-white dark:bg-zinc-900",
-        "hover:shadow-lg hover:shadow-zinc-200/50 dark:hover:shadow-zinc-950/50",
+        "border border-border",
+        "bg-card",
+        "hover:shadow-lg",
         "hover:border-primary/20 dark:hover:border-primary/40",
-        "hover:bg-white dark:hover:bg-zinc-800",
+        "hover:bg-card",
         "hover:-translate-y-0.5 relative",
         "active:scale-[0.99]",
         compact ? "px-3 py-2" : "px-4 py-4",
@@ -105,7 +105,7 @@ export default function LinkedCard({
                 // thing", not "this thing".
                 isStringIcon
                   ? "avatar-plate"
-                  : "border border-transparent bg-primary/5 text-primary group-hover:bg-primary/10 dark:border-zinc-700/50 dark:bg-zinc-800 dark:text-zinc-200 dark:group-hover:border-zinc-600 dark:group-hover:bg-zinc-700/80 dark:group-hover:text-zinc-50"
+                  : "border border-transparent bg-primary/5 text-link group-hover:bg-primary/10 dark:border-border/50 dark:bg-muted dark:text-foreground dark:group-hover:border-input dark:group-hover:bg-muted/80 dark:group-hover:text-foreground"
               )}
             >
               {isStringIcon ? (
@@ -134,15 +134,15 @@ export default function LinkedCard({
               <div className={cn("min-w-0 flex-1", subtitle ? "pt-0.5" : null)}>
                 <h4
                   className={cn(
-                    compact ? "text-[13px]" : "text-[15px]",
-                    "block truncate font-medium text-zinc-900 dark:text-zinc-100 leading-tight tracking-tight group-hover:text-primary dark:group-hover:text-zinc-50 transition-colors duration-300",
+                    compact ? "text-compact" : "text-body",
+                    "block truncate font-medium text-foreground leading-tight tracking-tight group-hover:text-link dark:group-hover:text-foreground transition-colors duration-300",
                     subtitle ? (compact ? "mb-0.5" : "mb-1") : null
                   )}
                 >
                   {title}
                 </h4>
                 {subtitle ? (
-                  <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-2 text-body text-muted-foreground">
                     {subtitle}
                   </div>
                 ) : null}

@@ -41,6 +41,9 @@ import {
 } from "@/lib/workspace-routes";
 import type { Workspace } from "@/lib/workspaces";
 
+const workspaceMenuItemClassName =
+  "cursor-pointer gap-2 p-2 focus:bg-sidebar-accent focus:text-sidebar-accent-foreground";
+
 export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
   const { isMobile } = useSidebar();
   const router = useRouter();
@@ -99,15 +102,15 @@ export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
             <DropdownMenuTrigger asChild>
               <SidebarMenuButton
                 size="lg"
-                className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground transition-colors duration-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground transition-colors duration-200 hover:bg-muted"
               >
                 <div className="flex aspect-square size-8 items-center justify-center bg-transparent">
                   <WorkspaceIcon workspace={active} size={32} />
                 </div>
-                <span className="flex-1 truncate text-left text-sm font-semibold leading-tight tracking-tight text-zinc-900 dark:text-zinc-100">
+                <span className="flex-1 truncate text-left text-body font-semibold tracking-tight text-foreground">
                   {active.name}
                 </span>
-                <ChevronsUpDown className="ml-auto text-zinc-400" />
+                <ChevronsUpDown className="ml-auto text-muted-foreground" />
               </SidebarMenuButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -116,7 +119,7 @@ export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
               side={isMobile ? "bottom" : "right"}
               sideOffset={4}
             >
-              <DropdownMenuLabel className="text-xs text-muted-foreground">
+              <DropdownMenuLabel className="text-caption text-muted-foreground">
                 Workspaces
               </DropdownMenuLabel>
               {workspaces.map((workspace) => (
@@ -124,7 +127,7 @@ export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
                   key={workspace.id}
                   onClick={() => switchTo(workspace.slug)}
                   disabled={isPending}
-                  className="gap-2 p-2 cursor-pointer"
+                  className={workspaceMenuItemClassName}
                 >
                   <div className="flex size-6 items-center justify-center">
                     <WorkspaceIcon workspace={workspace} size={24} />
@@ -150,12 +153,12 @@ export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
                   setError(null);
                   setCreateOpen(true);
                 }}
-                className="gap-2 p-2 cursor-pointer"
+                className={workspaceMenuItemClassName}
               >
-                <div className="flex size-6 items-center justify-center rounded-md border bg-primary/10">
-                  <Plus className="size-4 text-primary" />
+                <div className="flex size-6 items-center justify-center rounded-md border bg-muted">
+                  <Plus className="size-4 text-muted-foreground" />
                 </div>
-                <span className="text-sm font-medium">Add workspace</span>
+                <span className="text-body font-medium">Add workspace</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -186,7 +189,7 @@ export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
               placeholder="Acme Inc"
               autoFocus
             />
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <p className="text-body text-status-danger">{error}</p>}
           </div>
           <DialogFooter>
             <Button

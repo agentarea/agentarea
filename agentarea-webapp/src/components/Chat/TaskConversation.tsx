@@ -444,7 +444,7 @@ export function TaskConversation({
             {eventsError && parts.length > 0 && (
               <div
                 role="alert"
-                className="flex items-center justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                className="flex items-center justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-caption text-status-danger"
               >
                 <span>{eventsError}</span>
                 <Button size="xs" variant="ghost" onClick={refreshEvents}>
@@ -546,7 +546,7 @@ export function TaskConversation({
               parts.length === 0 &&
               !terminalMessage &&
               !fallback && (
-                <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+                <div className="flex items-center justify-center py-8 text-body text-muted-foreground">
                   {tc("noExecutionEvents")}
                 </div>
               )}
@@ -644,7 +644,7 @@ export function TaskConversation({
               {!historyReady && (
                 <p
                   role="status"
-                  className="px-1 pt-1.5 text-[11px] leading-4 text-muted-foreground"
+                  className="px-1 pt-1.5 text-meta text-muted-foreground"
                 >
                   {eventsError
                     ? tc("historyUnavailable")

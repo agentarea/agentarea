@@ -23,7 +23,7 @@ export function ArtifactFileList({
 }) {
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <span className="text-[11px] text-muted-foreground">{label}</span>
+      <span className="text-meta text-muted-foreground">{label}</span>
       <div className="flex flex-wrap gap-2">
         {files.map((file) => (
           <ArtifactMedia

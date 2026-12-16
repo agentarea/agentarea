@@ -102,7 +102,7 @@ function PasswordField({
       {invalid ? (
         <FieldErrors messages={messages} />
       ) : (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           {typed && missing > 0
             ? t("passwordMissing", { count: missing })
             : t("passwordHint", { count: MIN_PASSWORD_LENGTH })}

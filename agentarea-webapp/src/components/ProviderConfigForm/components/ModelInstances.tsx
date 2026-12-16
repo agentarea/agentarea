@@ -263,7 +263,7 @@ export default function ModelInstances({
             size="sm"
             onClick={handleDiscoverModels}
             disabled={isDiscovering}
-            className="h-7 gap-1.5 text-xs"
+            className="h-7 gap-1.5 text-caption"
             title={
               providerConfigId
                 ? t("discoverModelsTooltip")
@@ -284,7 +284,7 @@ export default function ModelInstances({
           </p>
         )}
         {discoverSummary && (
-          <p className="text-xs text-muted-foreground">{discoverSummary}</p>
+          <p className="text-caption text-muted-foreground">{discoverSummary}</p>
         )}
         <p className="note">
           {t("selectModelsToCreateInstances", {
@@ -310,7 +310,7 @@ export default function ModelInstances({
               >
                 {(isAllSelected || isIndeterminate) && <Check className="h-3 w-3" />}
               </button>
-              <span className="note cursor-pointer text-xs font-normal">
+              <span className="note cursor-pointer text-caption font-normal">
                 {t("selectedModelsCount", {
                   selectedCount: selectedModels.length,
                   totalCount: visibleModels.length,
@@ -322,9 +322,9 @@ export default function ModelInstances({
 
         {!hasDiscovered ? (
           <div className="rounded-lg border border-dashed bg-muted/30 p-6 text-center">
-            <Brain className="mx-auto mb-2 h-6 w-6 text-muted-foreground/60" />
-            <p className="text-sm font-medium">{t("noModelsLoaded")}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <Brain className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
+            <p className="text-body font-medium">{t("noModelsLoaded")}</p>
+            <p className="mt-1 text-caption text-muted-foreground">
               {t(
                 selectedProvider.auth === "chatgpt"
                   ? "noModelsLoadedSignInHint"
@@ -334,12 +334,12 @@ export default function ModelInstances({
             </p>
           </div>
         ) : visibleModels.length === 0 ? (
-          <div className="rounded-lg bg-gray-50 p-4 text-center text-sm text-muted-foreground">
+          <div className="rounded-lg bg-background p-4 text-center text-body text-muted-foreground">
             {t("noModelsAvailableForThisProvider")}
           </div>
         ) : (
           <div className="overflow-hidden rounded-md border">
-            <div className="grid grid-cols-[32px_1fr_90px_90px_100px_100px_180px] items-center gap-2 border-b bg-muted/40 px-3 py-2 text-[11px] font-medium uppercase text-muted-foreground">
+            <div className="grid grid-cols-[32px_1fr_90px_90px_100px_100px_180px] items-center gap-2 border-b bg-muted/40 px-3 py-2 text-meta font-medium uppercase text-muted-foreground">
               <div className="flex items-center justify-center" />
               <div>Model</div>
               <div className="text-right">Context</div>
@@ -363,7 +363,7 @@ export default function ModelInstances({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-sm font-medium">
+                  <div className="flex items-center gap-1.5 text-body font-medium">
                     {selectedProvider?.icon_url && (
                       <ProviderIcon
                         iconUrl={selectedProvider.icon_url}
@@ -374,35 +374,35 @@ export default function ModelInstances({
                     <span className="truncate">{model.display_name}</span>
                     <ModelKindBadge kind={model.kind} />
                   </div>
-                  <div className="text-right text-xs text-muted-foreground">
+                  <div className="text-right text-caption text-muted-foreground">
                     {model.context_window != null &&
                       formatTokens(model.context_window)}
                   </div>
-                  <div className="text-right text-xs text-muted-foreground">
+                  <div className="text-right text-caption text-muted-foreground">
                     {formatTokens(model.max_output_tokens)}
                   </div>
-                  <div className="text-right text-xs text-muted-foreground">
+                  <div className="text-right text-caption text-muted-foreground">
                     {formatCostPerMillion(model.input_cost_per_token)}
                   </div>
-                  <div className="text-right text-xs text-muted-foreground">
+                  <div className="text-right text-caption text-muted-foreground">
                     {formatCostPerMillion(model.output_cost_per_token)}
                   </div>
 
                   <div className="flex flex-wrap gap-1">
                     {model.supports_function_calling && (
-                      <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
+                      <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-meta">
                         <Wrench className="h-2.5 w-2.5" />
                         Tools
                       </Badge>
                     )}
                     {model.supports_vision && (
-                      <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
+                      <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-meta">
                         <Eye className="h-2.5 w-2.5" />
                         Vision
                       </Badge>
                     )}
                     {model.supports_reasoning && (
-                      <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
+                      <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-meta">
                         <Brain className="h-2.5 w-2.5" />
                         Reasoning
                       </Badge>

@@ -111,7 +111,7 @@ export function ArtifactMedia({
           className="max-h-72 max-w-full rounded-md border bg-black"
         />
       )}
-      <Caption className={inline ? undefined : "text-[11px]"}>{chip}</Caption>
+      <Caption className={inline ? undefined : "text-meta"}>{chip}</Caption>
     </Frame>
   );
 }
