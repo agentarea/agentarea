@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -135,11 +134,6 @@ type a2aTestGraph map[string]bool
 
 func (g a2aTestGraph) Check(_ context.Context, subject, relation, _, id string) (bool, error) {
 	return g[subject+" "+relation+" "+id], nil
-}
-
-// ListObjects is never called: agents lists by asking about each row (ADR-0070).
-func (g a2aTestGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
-	return nil, errors.New("the agents service does not list the graph")
 }
 
 func (g a2aTestGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {

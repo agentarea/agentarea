@@ -350,6 +350,8 @@ type BundleProjectSpec struct {
 	Name                              string
 	Description, Instructions         *string
 	AgentIDs, ConnectionIDs, SkillIDs []string
+	// ParentID is the project it sits inside; nil at the workspace's top.
+	ParentID *string
 }
 
 // BundleProjects is what a bundle deploy reads and writes of projects

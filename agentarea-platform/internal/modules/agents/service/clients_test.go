@@ -66,6 +66,14 @@ func (g *clientFakeGraph) Check(_ context.Context, _, _, _, id string) (bool, er
 	return g.objects[id] && !g.deny[id], nil
 }
 
+func (g *clientFakeGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
+}
+
 func (g *clientFakeGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()

@@ -26,8 +26,12 @@ type clientGraph struct{ allow map[string]bool }
 func (g clientGraph) Check(_ context.Context, _, _, _, id string) (bool, error) {
 	return g.allow[id], nil
 }
-func (g clientGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
-	return nil, nil
+func (g clientGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
 }
 func (g clientGraph) Write(context.Context, []authz.Tuple, []authz.Tuple) error { return nil }
 

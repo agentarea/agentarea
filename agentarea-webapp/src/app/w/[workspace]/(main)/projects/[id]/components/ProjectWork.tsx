@@ -129,7 +129,7 @@ export default function ProjectWork({
                 <GlanceRow
                   key={agent.id}
                   href={`/agents/${agent.id}`}
-                  tile={<AgentAvatar agent={agent} size="sm" />}
+                  tile={<AgentAvatar agent={agent} size={28} />}
                   title={agent.name}
                   sub={
                     busy > 0

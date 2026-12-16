@@ -219,6 +219,14 @@ func (g relationGraph) Check(ctx context.Context, subject, relation, typ, id str
 	return g.clientFakeGraph.Check(ctx, subject, relation, typ, id)
 }
 
+func (g relationGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
+}
+
 func TestInstallByAnAgentsIDOrSlugChecksTheGraph(t *testing.T) {
 	ctx := context.Background()
 	_, g, s, c := clientSetup(t)

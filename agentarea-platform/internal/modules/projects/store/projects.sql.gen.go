@@ -175,6 +175,30 @@ func (q *Queries) GetProject(ctx context.Context, arg GetProjectParams) (GetProj
 	return i, err
 }
 
+const listProjectIDs = `-- name: ListProjectIDs :many
+SELECT id FROM projects WHERE workspace_id = $1
+`
+
+func (q *Queries) ListProjectIDs(ctx context.Context, workspaceID string) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listProjectIDs, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProjects = `-- name: ListProjects :many
 SELECT id, workspace_id, created_by, name, description, instructions, parent_project_id
 FROM projects WHERE workspace_id = $1

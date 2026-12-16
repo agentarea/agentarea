@@ -64,6 +64,18 @@ func (m *memSpecs) CatalogJSONSpec(context.Context, scope.Workspace, string) (ma
 	return nil, false, nil
 }
 
+func (m *memSpecs) TenantIDs(_ context.Context, ws scope.Workspace) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []string
+	for _, s := range m.specs {
+		if s.WorkspaceID == ws.ID() {
+			out = append(out, s.ID)
+		}
+	}
+	return out, nil
+}
+
 func (m *memSpecs) List(_ context.Context, ws scope.Workspace, _ catalogapi.MCPSpecQuery) ([]catalogapi.MCPSpec, int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -121,6 +133,14 @@ type recGraph struct {
 
 func (g *recGraph) Check(_ context.Context, _, _, _, id string) (bool, error) {
 	return !g.denied[id], nil
+}
+
+func (g *recGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
 }
 func (g *recGraph) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
 	if g.personal[q.ID] {

@@ -43,6 +43,9 @@ WHERE id = @id AND workspace_id = @workspace_id;
 -- the caller may read, without specs of a deactivated registry. A NULL
 -- filter is no filter; readable is always applied.
 
+-- name: TenantMCPSpecIDs :many
+SELECT id FROM mcp_servers WHERE workspace_id = @workspace_id;
+
 -- name: CountTenantMCPSpecs :one
 SELECT count(*) FROM mcp_servers s
 WHERE s.workspace_id = @workspace_id AND s.id = ANY(@readable::uuid[])

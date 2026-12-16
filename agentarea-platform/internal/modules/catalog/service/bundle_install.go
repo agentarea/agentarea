@@ -40,7 +40,7 @@ type bundleInstaller struct {
 	created        []created
 	updatedInPlace bool
 
-	mcpIDs, skillIDs, agentIDs, streamIDs, openapiIDs, taskIDs map[string]string
+	mcpIDs, skillIDs, agentIDs, streamIDs, openapiIDs, taskIDs, projectIDs map[string]string
 }
 
 func refusalOf(err error) (string, bool) {

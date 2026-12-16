@@ -2024,6 +2024,12 @@ export type BundleProject = {
      */
     name: string;
     /**
+     * Parent
+     *
+     * Key of the bundle's project this one sits inside; omitted at the top of the workspace.
+     */
+    parent?: string | null;
+    /**
      * Renamed From
      *
      * The key an earlier install of this bundle knew the object by; the redeploy updates that object in place under the new key.

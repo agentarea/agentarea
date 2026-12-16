@@ -1728,6 +1728,7 @@
         "mondayMorning": "Monday morning"
       },
       "agents": "Agents",
+      "models": "Models",
       "harnesses": "Harnesses",
       "add": "Add",
       "attachFiles": "Files",
@@ -1831,6 +1832,11 @@
       "spentOfReserved": "Spent {spent} of {reserved} set aside",
       "spent": "Spent {spent}",
       "reserved": "Up to {reserved} set aside"
+    },
+    "result": {
+      "assistant": "Assistant",
+      "structured": "Structured result",
+      "details": "Result details"
     }
   },
   "TasksPage": {
@@ -3957,11 +3963,6 @@
       "requestedRecently": "Requested recently",
       "outputPending": "Output will be available after the action runs.",
       "noOutput": "No output was returned for this task."
-    },
-    "result": {
-      "assistant": "Assistant",
-      "structured": "Structured result",
-      "details": "Result details"
     },
     "emptyList": {
       "all": {

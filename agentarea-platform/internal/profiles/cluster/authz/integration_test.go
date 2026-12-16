@@ -131,8 +131,8 @@ func TestWorkspaceMembers(t *testing.T) {
 	if err != nil || !slices.Equal(ws, []string{"w1"}) {
 		t.Fatalf("workspaces = %v %v", ws, err)
 	}
-	readable, err := kauthz.ReadableResourceIDs(ctx, c, "User:member")
-	if _, ok := readable["r1"]; err != nil || !ok {
+	readable, err := kauthz.ReadableOf(ctx, c, "User:member", []string{"r1"})
+	if err != nil || !slices.Equal(readable, []string{"r1"}) {
 		t.Fatalf("readable = %v %v", readable, err)
 	}
 
@@ -146,7 +146,7 @@ func TestWorkspaceMembers(t *testing.T) {
 		{"User:member", kauthz.CanRead, "resource:r1", false},
 		{"User:owner", kauthz.RelMembers, "Workspace:w1", true},
 	})
-	readable, err = kauthz.ReadableResourceIDs(ctx, c, "User:member")
+	readable, err = kauthz.ReadableOf(ctx, c, "User:member", []string{"r1"})
 	if err != nil || len(readable) != 0 {
 		t.Fatalf("revoked member still reads %v %v", readable, err)
 	}
@@ -382,7 +382,7 @@ func TestUnreachableGraphFailsClosed(t *testing.T) {
 	if ok, err := c.Check(ctx, "User:u1", kauthz.CanRead, "resource", "r1"); ok || !errors.As(err, &ue) {
 		t.Fatalf("check = %v %v", ok, err)
 	}
-	if _, err := kauthz.ReadableResourceIDs(ctx, c, "User:u1"); !errors.As(err, &ue) {
+	if _, err := c.ListObjects(ctx, "User:u1", kauthz.CanRead, kauthz.TypeResource); !errors.As(err, &ue) {
 		t.Fatalf("list = %v", err)
 	}
 	if ok, err := c.BatchCheck(ctx, []kauthz.CheckItem{{Subject: "User:u1", Relation: kauthz.CanRead, ObjectType: "resource", ObjectID: "r1"}}); ok != nil || !errors.As(err, &ue) {

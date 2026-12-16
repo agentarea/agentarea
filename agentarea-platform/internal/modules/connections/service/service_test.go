@@ -227,6 +227,14 @@ type memGraph struct{ personal map[string]bool }
 func (g memGraph) Check(context.Context, string, string, string, string) (bool, error) {
 	return false, nil
 }
+
+func (g memGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
+}
 func (g memGraph) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
 	if g.personal[q.ID] {
 		return []authz.Tuple{{User: authz.EveryUser, Relation: authz.RelPersonal, Object: "resource:" + q.ID}}, nil

@@ -1729,6 +1729,7 @@
         "mondayMorning": "В понедельник утром"
       },
       "agents": "Агенты",
+      "models": "Модели",
       "harnesses": "Харнессы",
       "add": "Добавить",
       "attachFiles": "Файлы",
@@ -1832,6 +1833,11 @@
       "spentOfReserved": "Потрачено {spent} из выделенных {reserved}",
       "spent": "Потрачено {spent}",
       "reserved": "Выделено до {reserved}"
+    },
+    "result": {
+      "assistant": "Ассистент",
+      "structured": "Структурированный результат",
+      "details": "Подробности результата"
     }
   },
   "TasksPage": {
@@ -3958,11 +3964,6 @@
       "requestedRecently": "Запрошено недавно",
       "outputPending": "Результат появится после выполнения действия.",
       "noOutput": "Задача не вернула результат."
-    },
-    "result": {
-      "assistant": "Ассистент",
-      "structured": "Структурированный результат",
-      "details": "Подробности результата"
     },
     "emptyList": {
       "all": {

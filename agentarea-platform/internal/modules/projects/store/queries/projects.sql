@@ -19,6 +19,9 @@ FROM projects WHERE workspace_id = @workspace_id AND id = ANY(@ids::uuid[])
 ORDER BY created_at, id
 LIMIT @lim OFFSET @off;
 
+-- name: ListProjectIDs :many
+SELECT id FROM projects WHERE workspace_id = @workspace_id;
+
 -- name: GetInstructions :one
 SELECT name, instructions, parent_project_id
 FROM projects WHERE workspace_id = @workspace_id AND id = @id;

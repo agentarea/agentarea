@@ -224,15 +224,25 @@ func (x *Clients) one(ctx context.Context, ws scope.Workspace, id uuid.UUID) (Cl
 
 // List is list_clients: the clients the caller may read.
 func (x *Clients) List(ctx context.Context, c authn.Caller, limit, offset int32) ([]ClientView, error) {
-	readable, err := authz.ReadableResourceIDs(ctx, x.s.d.Graph, c.GraphSubject())
+	var all []uuid.UUID
+	if err := x.s.read(ctx, c.Workspace, func(sess db.Session) error {
+		var err error
+		all, err = clientStore().IDs(ctx, sess)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	candidates := make([]string, len(all))
+	for i, id := range all {
+		candidates[i] = id.String()
+	}
+	readable, err := authz.ReadableOf(ctx, x.s.d.Graph, c.GraphSubject(), candidates)
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]uuid.UUID, 0, len(readable))
-	for id := range readable {
-		if u, err := uuid.Parse(id); err == nil {
-			ids = append(ids, u)
-		}
+	ids := make([]uuid.UUID, len(readable))
+	for i, id := range readable {
+		ids[i] = uuid.MustParse(id)
 	}
 	var rows []store.ClientRow
 	if err := x.s.read(ctx, c.Workspace, func(sess db.Session) error {

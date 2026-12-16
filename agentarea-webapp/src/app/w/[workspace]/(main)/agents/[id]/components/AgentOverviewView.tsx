@@ -18,6 +18,7 @@ import {
 import type { AgentClientSummary, TriggerResponse } from "@/api/client";
 import { formatRelTime } from "@/app/w/[workspace]/(main)/dashboard/components/relTime";
 import { TriggersCard } from "@/app/w/[workspace]/(main)/triggers/components/TriggersCard";
+import { AgentAvatar } from "@/components/AgentAvatar";
 import { HarnessClientLink, HarnessIcon } from "@/components/harnesses";
 import {
   EmptyRow,
@@ -38,9 +39,7 @@ import { InteractiveListRow } from "@/components/ui/interactive-list-row";
 import { ProviderIcon } from "@/components/ui/provider-icon";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import Link from "@/components/WorkspaceLink";
-import { getAgentIconComponent } from "@/lib/agent-identity";
 import type { TaskResponse } from "@/lib/api";
-import type { AvatarHue } from "@/lib/avatar-hue";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { formatMoney } from "@/lib/money";
 import type { StatusPresentation } from "@/lib/status";
@@ -56,8 +55,7 @@ export type AgentOverviewModel = {
   agentRef: string;
   name: string;
   description?: string | null;
-  hue: AvatarHue;
-  iconKey: string;
+  agentId: string;
   status: StatusPresentation;
   model: {
     label: string | null;
@@ -196,7 +194,6 @@ export async function AgentOverviewView({
     stats.cap && stats.cap > 0
       ? Math.min(100, (stats.costMtd / stats.cap) * 100)
       : null;
-  const HeroIcon = getAgentIconComponent(model.iconKey);
   const triggerText =
     model.triggers.titles.length > 0 && model.triggers.titles.length <= 3
       ? model.triggers.titles.join(" + ")
@@ -213,13 +210,10 @@ export async function AgentOverviewView({
       {/* ===== hero ===== */}
       <OverviewHero
         mark={
-          <EntityAvatar
+          <AgentAvatar
+            agent={{ id: model.agentId, name: model.name }}
             size={34}
-            rounded={9}
-            hue={model.hue}
-            icon={createElement(HeroIcon, { strokeWidth: 1.85 })}
             className="mt-0.5"
-            aria-hidden
           />
         }
         title={model.name}

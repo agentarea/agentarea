@@ -1630,16 +1630,18 @@ type otherInstall struct {
 	result   InstallResult
 }
 
-// ownershipKinds are the kinds a bundle creates under a name another bundle may already own.
-func ownershipKinds() []EntityKind {
-	return []EntityKind{KindMCP, KindOpenAPI, KindSkill, KindAgent, KindTask, KindProject, KindStream}
+// namedOnceKinds are the kinds the workspace holds one of per name: a stream is
+// addressed by its name. Any other kind a bundle may name as another bundle
+// does, since its names address its own objects (ADR-0073).
+func namedOnceKinds() []EntityKind {
+	return []EntityKind{KindStream}
 }
 
-// checkOwnership blocks taking what another install owns: creating an MCP
-// server, skill or agent under the name of one it created, or linking one of its entities.
+// checkOwnership blocks taking what another install owns: linking one of its
+// entities, or creating a stream under the name of one it created.
 func (a *bundleAnalyzer) checkOwnership(ctx context.Context, entities []PreviewEntity, issues *[]PreviewIssue) error {
 	for _, e := range entities {
-		creates := e.Status == StatusWillCreate && containsKind(ownershipKinds(), e.Kind)
+		creates := e.Status == StatusWillCreate && containsKind(namedOnceKinds(), e.Kind)
 		if !creates && e.Status != StatusAlreadyExists {
 			continue
 		}

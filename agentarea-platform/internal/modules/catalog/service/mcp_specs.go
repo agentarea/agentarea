@@ -16,6 +16,7 @@ import (
 
 // MCPSpecStore is store.MCPSpecs.
 type MCPSpecStore interface {
+	TenantIDs(ctx context.Context, s db.Session) ([]uuid.UUID, error)
 	Workspace(ctx context.Context, s db.Session, id uuid.UUID) (api.MCPSpec, bool, error)
 	CatalogMirror(ctx context.Context, s db.Session, id uuid.UUID) (api.MCPSpec, bool, error)
 	Platform(ctx context.Context, s db.Session, id uuid.UUID) (api.MCPSpec, bool, error)
@@ -425,6 +426,21 @@ func uuids(ids []string) []uuid.UUID {
 		}
 	}
 	return out
+}
+
+// TenantIDs are the ids of the workspace's own spec rows.
+func (x MCPSpecs) TenantIDs(ctx context.Context, ws scope.Workspace) ([]string, error) {
+	var ids []uuid.UUID
+	err := x.s.read(ctx, ws, func(sess db.Session) error {
+		var err error
+		ids, err = x.st.TenantIDs(ctx, sess)
+		return err
+	})
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
+	}
+	return out, err
 }
 
 // List is list_servers: a projection is always an active, non-public spec,

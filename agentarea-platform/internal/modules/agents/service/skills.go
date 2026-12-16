@@ -124,15 +124,25 @@ func (k *Skills) get(ctx context.Context, sess db.Session, id uuid.UUID) (domain
 
 // List is list_skills: the tenant rows the graph says the caller may read.
 func (k *Skills) List(ctx context.Context, c authn.Caller, q SkillListQuery) ([]SkillView, int, error) {
-	readable, err := authz.ReadableResourceIDs(ctx, k.s.d.Graph, c.GraphSubject())
+	var all []domain.Skill
+	if err := k.s.read(ctx, c.Workspace, func(sess db.Session) error {
+		var err error
+		all, err = skills().All(ctx, sess)
+		return err
+	}); err != nil {
+		return nil, 0, err
+	}
+	candidates := make([]string, len(all))
+	for i, sk := range all {
+		candidates[i] = sk.ID
+	}
+	readable, err := authz.ReadableOf(ctx, k.s.d.Graph, c.GraphSubject(), candidates)
 	if err != nil {
 		return nil, 0, err
 	}
-	ids := make([]uuid.UUID, 0, len(readable))
-	for id := range readable {
-		if u, err := uuid.Parse(id); err == nil {
-			ids = append(ids, u)
-		}
+	ids := make([]uuid.UUID, len(readable))
+	for i, id := range readable {
+		ids[i] = uuid.MustParse(id)
 	}
 	var rows []domain.Skill
 	var total int

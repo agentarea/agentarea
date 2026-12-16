@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,10 +40,6 @@ func skillID(id string) (uuid.UUID, error) {
 
 // List is skills_list: the workspace's skills the caller may read.
 func (t SkillToolset) List(ctx context.Context, c authn.Caller) ([]api.SkillSummary, error) {
-	readable, err := authz.ReadableResourceIDs(ctx, t.K.s.d.Graph, c.GraphSubject())
-	if err != nil {
-		return nil, err
-	}
 	var all []domain.Skill
 	if err := t.K.s.read(ctx, c.Workspace, func(sess db.Session) error {
 		var err error
@@ -51,9 +48,17 @@ func (t SkillToolset) List(ctx context.Context, c authn.Caller) ([]api.SkillSumm
 	}); err != nil {
 		return nil, err
 	}
+	ids := make([]string, len(all))
+	for i, sk := range all {
+		ids[i] = sk.ID
+	}
+	readable, err := authz.ReadableOf(ctx, t.K.s.d.Graph, c.GraphSubject(), ids)
+	if err != nil {
+		return nil, err
+	}
 	out := []api.SkillSummary{}
 	for _, sk := range all {
-		if _, ok := readable[sk.ID]; ok {
+		if slices.Contains(readable, sk.ID) {
 			out = append(out, skillSummary(sk))
 		}
 	}

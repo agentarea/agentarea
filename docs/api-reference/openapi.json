@@ -3565,6 +3565,19 @@
             "title": "Name",
             "type": "string"
           },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent",
+            "description": "Key of the bundle's project this one sits inside; omitted at the top of the workspace."
+          },
           "renamed_from": {
             "anyOf": [
               {

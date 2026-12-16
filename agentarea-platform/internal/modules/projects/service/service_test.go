@@ -66,6 +66,16 @@ func (f *fakeStore) List(_ context.Context, s db.Session, _, _ int32) ([]domain.
 	return out, nil
 }
 
+func (f *fakeStore) IDs(_ context.Context, s db.Session) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	for id, r := range f.rows {
+		if r.ws == s.Workspace().ID() {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeStore) ListByIDs(_ context.Context, s db.Session, ids []uuid.UUID, _, _ int32) ([]domain.Project, error) {
 	var out []domain.Project
 	for _, id := range ids {
@@ -240,10 +250,10 @@ func setup(t *testing.T, names map[string]string) (*Service, *fakeStore, scope.W
 
 // graph holds tuples; the answers of a check come from what the test sets.
 type graph struct {
-	tuples                 []authz.Tuple
-	read, write, manage    map[string]bool
-	checks, lists, batches int
-	writeErr               error
+	tuples              []authz.Tuple
+	read, write, manage map[string]bool
+	checks, batches     int
+	writeErr            error
 }
 
 func newGraph() *graph {
@@ -266,17 +276,6 @@ func (g *graph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool
 	out := make([]bool, len(items))
 	for i, it := range items {
 		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
-	}
-	return out, nil
-}
-
-func (g *graph) ListObjects(context.Context, string, string, string) ([]string, error) {
-	g.lists++
-	var out []string
-	for id, ok := range g.read {
-		if ok {
-			out = append(out, id)
-		}
 	}
 	return out, nil
 }
@@ -513,8 +512,8 @@ func TestAReaderOfTheRootIsNotAskedAboutFolders(t *testing.T) {
 	if rights, _ = svc.Rights(ctx, admin, got); !rights[0].CanManage {
 		t.Fatal("the folder's creator and the workspace admin manage it")
 	}
-	if g.checks != 0 || g.lists != 0 || g.batches != 0 {
-		t.Fatalf("graph asked: %d checks, %d lists, %d batches", g.checks, g.lists, g.batches)
+	if g.checks != 0 || g.batches != 0 {
+		t.Fatalf("graph asked: %d checks, %d batches", g.checks, g.batches)
 	}
 }
 
@@ -587,6 +586,6 @@ func (failing) Check(context.Context, string, string, string, string) (bool, err
 	return false, errors.New("fga down")
 }
 
-func (failing) ListObjects(context.Context, string, string, string) ([]string, error) {
+func (failing) BatchCheck(context.Context, []authz.CheckItem) ([]bool, error) {
 	return nil, errors.New("fga down")
 }

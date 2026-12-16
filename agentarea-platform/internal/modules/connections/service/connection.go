@@ -308,11 +308,7 @@ func (s *Service) readableIDs(ctx context.Context, c authn.Caller, ids []string)
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	bc, ok := s.d.Graph.(authz.BatchChecker)
-	if !ok {
-		return nil, errNoGraphBatch
-	}
-	allowed, err := authz.ReadableOf(ctx, bc, c.GraphSubject(), ids)
+	allowed, err := authz.ReadableOf(ctx, s.d.Graph, c.GraphSubject(), ids)
 	if err != nil {
 		return nil, err
 	}
@@ -361,11 +357,7 @@ func (s *Service) rightsOf(ctx context.Context, c authn.Caller, ids []string) (m
 			authz.CheckItem{Subject: subject, Relation: authz.CanWrite, ObjectType: authz.TypeResource, ObjectID: id},
 			authz.CheckItem{Subject: subject, Relation: authz.CanManage, ObjectType: authz.TypeResource, ObjectID: id})
 	}
-	bc, ok := s.d.Graph.(authz.BatchChecker)
-	if !ok {
-		return nil, errNoGraphBatch
-	}
-	answers, err := bc.BatchCheck(ctx, checks)
+	answers, err := s.d.Graph.BatchCheck(ctx, checks)
 	if err != nil {
 		return nil, err
 	}
