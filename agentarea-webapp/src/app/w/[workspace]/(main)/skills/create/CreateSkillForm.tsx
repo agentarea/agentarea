@@ -159,7 +159,7 @@ function SegPill<T extends string>({
                 ? "h-8 px-[13px] text-compact"
                 : "h-[26px] px-[11px] text-compact",
               active
-                ? "bg-background font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                ? "bg-background font-semibold text-foreground shadow-[0_1px_2px_hsl(var(--palette-neutral-975)/0.08)]"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -834,7 +834,7 @@ export function CreateSkillForm() {
             />
             <label
               htmlFor="file-upload"
-              className="relative z-[1] mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-3.5 py-2 text-compact font-semibold text-muted-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors hover:border-muted-foreground/40 hover:bg-muted"
+              className="relative z-[1] mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-3.5 py-2 text-compact font-semibold text-muted-foreground shadow-[0_1px_2px_hsl(var(--palette-neutral-975)/0.05)] transition-colors hover:border-muted-foreground/40 hover:bg-muted"
             >
               <Archive className="h-3.5 w-3.5 text-muted-foreground" />
               {tCreate("chooseZip")}

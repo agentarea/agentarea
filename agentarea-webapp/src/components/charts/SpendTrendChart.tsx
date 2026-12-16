@@ -87,7 +87,7 @@ export function SpendTrendChart({
             fontSize: "var(--font-size-compact)",
             lineHeight: "var(--line-height-compact)",
             padding: "7px 10px",
-            boxShadow: "0 8px 28px rgba(0,0,0,0.12)",
+            boxShadow: "0 8px 28px hsl(var(--palette-neutral-975) / 0.12)",
           }}
           labelStyle={{
             color: "hsl(var(--muted-foreground))",

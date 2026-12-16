@@ -78,7 +78,7 @@ export default async function TriggersContent({
       {channels > 0 && (
         <WorkspaceLink
           href="/channels"
-          className="mt-4 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground hover:underline"
+          className="mt-4 inline-flex items-center gap-1 text-compact text-muted-foreground hover:text-foreground hover:underline"
         >
           {t("channelsElsewhere", { count: channels })}
           <ArrowUpRight className="h-3.5 w-3.5" />

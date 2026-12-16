@@ -142,7 +142,7 @@ export default function ExecutionsTable({
         const firedBy = value as string | null;
         if (firedBy) {
           return (
-            <span className="block truncate text-xs text-muted-foreground">
+            <span className="block truncate text-caption text-muted-foreground">
               {principalNames[firedBy]
                 ? `${t("executionManual")} · ${principalNames[firedBy]}`
                 : t("executionManual")}
@@ -153,7 +153,7 @@ export default function ExecutionsTable({
           return (
             <WorkspaceLink
               href={eventByIdHref(row.event_id)}
-              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
+              className="inline-flex items-center gap-1 text-caption text-muted-foreground hover:text-foreground hover:underline"
             >
               {t("executionEvent")}
               <ArrowUpRight className="h-3 w-3" />

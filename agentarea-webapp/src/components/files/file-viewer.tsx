@@ -624,7 +624,7 @@ export function FileViewerContent({
             {live && autosave !== "idle" && (
               <span
                 role="status"
-                className="shrink-0 text-xs text-muted-foreground"
+                className="shrink-0 text-caption text-muted-foreground"
               >
                 {autosave === "saving" ? t("saving") : t("saved")}
               </span>
@@ -745,7 +745,7 @@ export function FileViewerContent({
               spellCheck={false}
               autoFocus
               aria-label={t("edit")}
-              className="h-full min-h-full resize-none rounded-none border-0 font-mono text-xs focus-visible:ring-0"
+              className="h-full min-h-full resize-none rounded-none border-0 font-mono text-caption focus-visible:ring-0"
             />
           )}
 

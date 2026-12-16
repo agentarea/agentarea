@@ -142,9 +142,9 @@ export default {
         "accordion-up": "accordion-up 0.2s ease-out",
       },
       boxShadow: {
-        card: "0 2px 10px rgb(0 0 0 / 0.04)",
-        "inner-strong-md": "inset 0 4px 12px 0 rgba(0, 0, 0, 0.15)",
-        "inner-strong-lg": "inset 0 6px 16px 0 rgba(0, 0, 0, 0.12)",
+        card: "0 2px 10px hsl(var(--palette-neutral-975) / 0.04)",
+        "inner-strong-md": "inset 0 4px 12px 0 hsl(var(--palette-neutral-975) / 0.15)",
+        "inner-strong-lg": "inset 0 6px 16px 0 hsl(var(--palette-neutral-975) / 0.12)",
       },
     },
   },

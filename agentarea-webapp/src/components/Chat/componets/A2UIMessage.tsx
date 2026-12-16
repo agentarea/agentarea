@@ -157,7 +157,7 @@ const A2UIModal: React.FC<{
           : null}
       </div>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--palette-neutral-975)/0.4)]">
           <div className="relative max-h-[80vh] w-full max-w-md overflow-auto rounded-lg border border-border bg-background p-4 shadow-xl">
             <button
               onClick={() => setOpen(false)}

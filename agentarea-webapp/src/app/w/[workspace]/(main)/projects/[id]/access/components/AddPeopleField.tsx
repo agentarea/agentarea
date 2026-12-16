@@ -126,7 +126,7 @@ export default function AddPeopleField({
             <div className="min-w-[220px] max-w-md flex-1">
               <Input
                 id="folder-access-add"
-                className="h-8 text-[13px]"
+                className="h-8 text-compact"
                 autoComplete="off"
                 placeholder={t("addPlaceholder")}
                 value={query}

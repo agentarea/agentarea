@@ -277,7 +277,7 @@
   }
 
   .card-shadow {
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 2px 10px hsl(var(--palette-neutral-975) / 0.04);
   }
 
   /* Brand identity: diagonal hatch. `bg-hatch-on-color` lays light stripes
@@ -568,9 +568,13 @@
     var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--default-font-family);
   --text-xs: var(--font-size-caption);
+  --text-xs--line-height: var(--line-height-caption);
   --text-sm: var(--font-size-body);
+  --text-sm--line-height: var(--line-height-body);
   --text-lg: var(--font-size-section);
+  --text-lg--line-height: var(--line-height-section);
   --text-xl: var(--font-size-title);
+  --text-xl--line-height: var(--line-height-title);
   --interface-background-default-primary: hsl(var(--card));
   --interface-background-default-primary-hover: hsl(var(--muted));
   --interface-background-default-secondary: hsl(var(--muted));
@@ -587,6 +591,7 @@
   --interface-foreground-default-primary: hsl(var(--foreground));
   --interface-foreground-default-secondary: hsl(var(--muted-foreground));
   --interface-foreground-default-tertiary: hsl(var(--muted-foreground));
+  --interface-foreground-disabled-disabled: hsl(var(--muted-foreground));
   --interface-foreground-disabled-on-disabled: hsl(var(--muted-foreground));
   --interface-foreground-brand-primary: hsl(var(--link));
   --interface-foreground-brand-on-primary: hsl(var(--primary-foreground));

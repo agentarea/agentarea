@@ -100,7 +100,7 @@ export default function TaskInfoPanelDock({
           aria-hidden="true"
           tabIndex={-1}
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-30 bg-black/20"
+          className="fixed inset-0 z-30 bg-[hsl(var(--palette-neutral-975)/0.2)]"
         />
       )}
 

@@ -121,7 +121,7 @@ export function NewFolderDialog({
               <p
                 id="folder-error"
                 role="alert"
-                className="text-sm text-destructive"
+                className="text-body text-destructive"
               >
                 {error}
               </p>

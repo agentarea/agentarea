@@ -139,7 +139,7 @@ function RoleCell({
 
   if (permission.inherited) {
     return (
-      <span className="text-[13px] text-muted-foreground">
+      <span className="text-compact text-muted-foreground">
         {t(`role.${permission.role}`)}
       </span>
     );
@@ -207,7 +207,7 @@ function AppsCell({
 
   if (permission.inherited) {
     return (
-      <span className="text-[13px] text-muted-foreground">
+      <span className="text-compact text-muted-foreground">
         {t(`appRole.${permission.app_role ?? "none"}`)}
       </span>
     );

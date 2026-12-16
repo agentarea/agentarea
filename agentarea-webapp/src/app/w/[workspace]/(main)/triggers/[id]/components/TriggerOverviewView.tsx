@@ -474,7 +474,7 @@ export async function TriggerOverviewView({
                           relative
                         />
                       ) : (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-caption text-muted-foreground">
                           {t("noEventsYet")}
                         </span>
                       )}

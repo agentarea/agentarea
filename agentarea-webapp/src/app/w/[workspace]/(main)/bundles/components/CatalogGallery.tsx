@@ -1196,7 +1196,7 @@ function CatalogCard({
       onClick={onOpen}
       className="group flex flex-col overflow-hidden rounded-lg border border-border/60 bg-card text-left transition-[box-shadow,border-color] hover:border-border hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-border/60 dark:hover:border-input"
     >
-      <div className="relative flex h-[72px] items-center justify-center gap-1.5 border-b border-border/40 bg-[radial-gradient(circle,theme(colors.zinc.200)_1px,transparent_1px)] [background-size:12px_12px] dark:bg-[radial-gradient(circle,theme(colors.zinc.800)_1px,transparent_1px)]">
+      <div className="relative flex h-[72px] items-center justify-center gap-1.5 border-b border-border/40 bg-[radial-gradient(circle,hsl(var(--border)/0.65)_1px,transparent_1px)] [background-size:12px_12px]">
         {entry.verified ? (
           <span className="absolute left-2 top-2">
             <Badge variant="blue" size="sm" className="gap-1">
@@ -2707,7 +2707,7 @@ function CatalogCardSkeleton() {
       className="flex flex-col overflow-hidden rounded-lg border border-border/60 bg-card dark:border-border/60"
       aria-hidden="true"
     >
-      <div className="flex h-[72px] items-center justify-center border-b border-border/40 bg-[radial-gradient(circle,theme(colors.zinc.200)_1px,transparent_1px)] [background-size:12px_12px] dark:bg-[radial-gradient(circle,theme(colors.zinc.800)_1px,transparent_1px)]">
+      <div className="flex h-[72px] items-center justify-center border-b border-border/40 bg-[radial-gradient(circle,hsl(var(--border)/0.65)_1px,transparent_1px)] [background-size:12px_12px]">
         <div className="h-12 w-12 animate-pulse rounded-xl bg-muted" />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">

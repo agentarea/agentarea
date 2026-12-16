@@ -301,7 +301,7 @@ export function FileBrowser({
               className="h-full overflow-auto p-2"
             >
               {rootLabel && (
-                <p className="px-2 pb-1 pt-1 text-xs text-muted-foreground">
+                <p className="px-2 pb-1 pt-1 text-caption text-muted-foreground">
                   {rootLabel}
                 </p>
               )}
@@ -321,7 +321,7 @@ export function FileBrowser({
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="mt-1 flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                      className="mt-1 flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-body text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <Plus className="h-4 w-4 shrink-0" />
                       {t("new")}
@@ -581,7 +581,7 @@ function FolderBreadcrumb({
   return (
     <nav
       aria-label={label}
-      className="flex h-9 min-w-0 flex-1 items-center gap-1 overflow-x-auto px-3 text-sm"
+      className="flex h-9 min-w-0 flex-1 items-center gap-1 overflow-x-auto px-3 text-body"
     >
       {steps.map((step, i) => {
         const last = i === steps.length - 1;

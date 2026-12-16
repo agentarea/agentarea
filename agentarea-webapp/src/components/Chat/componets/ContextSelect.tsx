@@ -69,7 +69,7 @@ export function ContextSelect({
         sideOffset={8}
         className={cn(
           "w-[min(13rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border border-border/90 bg-popover p-1 text-foreground sm:w-auto sm:min-w-[14rem] lg:min-w-[15rem]",
-          "shadow-[0_12px_32px_rgba(15,23,42,0.10),0_2px_6px_rgba(15,23,42,0.04)]",
+          "shadow-[0_12px_32px_hsl(var(--palette-neutral-975)/0.1),0_2px_6px_hsl(var(--palette-neutral-975)/0.04)]",
           "dark:border-border dark:bg-popover/95 dark:text-foreground"
         )}
       >

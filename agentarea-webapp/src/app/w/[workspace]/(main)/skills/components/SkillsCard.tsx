@@ -26,8 +26,8 @@ export default function SkillsCard({ skill, onUpdated }: SkillsCardProps) {
       className={cn(
         "group relative cursor-pointer overflow-hidden rounded-[10px] border border-border bg-background p-3.5",
         "transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none",
-        "hover:border-border hover:shadow-[0_2px_10px_rgba(0,0,0,0.04)]",
-        "dark:border-border dark:hover:border-border dark:hover:shadow-[0_2px_10px_rgba(0,0,0,0.3)]"
+        "hover:border-border hover:shadow-card",
+        "dark:border-border dark:hover:border-border dark:hover:shadow-[0_2px_10px_hsl(var(--palette-neutral-975)/0.3)]"
       )}
     >
       <WorkspaceLink

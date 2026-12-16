@@ -134,12 +134,12 @@ function ChatMcpAppView({ app, folded }: { app: ChatMcpApp; folded: boolean }) {
           type="button"
           aria-expanded={open}
           onClick={() => setUserOpen(!open)}
-          className="flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-[13px] leading-5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-compact text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <EntityIcon kind="app" className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">{title}</span>
           {detail && (
-            <span className="truncate font-mono text-xs">{detail}</span>
+            <span className="truncate font-mono text-caption">{detail}</span>
           )}
           <ChevronDown
             aria-hidden
@@ -169,7 +169,7 @@ function ChatMcpAppView({ app, folded }: { app: ChatMcpApp; folded: boolean }) {
       {open && linked?.state === "failed" && (
         <div
           role="alert"
-          className="rounded-xl border border-border p-3 text-sm text-destructive"
+          className="rounded-xl border border-border p-3 text-body text-destructive"
         >
           <p className="font-medium">{t("openAppError")}</p>
           <p className="mt-1 break-words text-muted-foreground">
