@@ -9,6 +9,7 @@ import {
   publishedFile,
   runEnds,
   segmentRuns,
+  workspaceFilePath,
 } from "./turnFiles";
 
 const run = (
@@ -132,5 +133,28 @@ describe("turn files", () => {
     expect(segments.map((s) => s.kind)).toEqual(["work", "answer", "work"]);
     expect(owners.map((r) => r?.id ?? null)).toEqual(["run-1", "run-1", null]);
     expect([...runEnds(owners)]).toEqual([1]);
+  });
+});
+
+describe("workspaceFilePath", () => {
+  it("takes a relative path with a folder", () => {
+    expect(workspaceFilePath("tenders/реестр.md")).toBe("tenders/реестр.md");
+    expect(workspaceFilePath(" tenders/T-2026-114/ТЗ.md ")).toBe(
+      "tenders/T-2026-114/ТЗ.md"
+    );
+  });
+
+  it("leaves bare names, rooted paths, schemes and walks out", () => {
+    for (const text of [
+      "реестр.md",
+      "/workspace/out.csv",
+      "sandbox:/x.csv",
+      "https://example.com/a.md",
+      "../secret.md",
+      "a//b.md",
+      "./a/b.md",
+    ]) {
+      expect(workspaceFilePath(text)).toBeNull();
+    }
   });
 });

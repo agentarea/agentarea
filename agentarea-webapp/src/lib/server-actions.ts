@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ZodError } from "zod";
 import type {
   CatalogConnectRequest,
+  ConnectionResponse,
   ContinueTaskPayload,
   CreateProjectDirectoryRequest,
   CreateWalletRequest,
@@ -19,7 +20,6 @@ import type {
   OAuthInstallationBindingRequest,
   OAuthInstallationRepository,
   OAuthPreflightResponse,
-  ConnectionResponse,
   PaginatedResponseSkillResponse,
   ProjectCreate,
   ProjectUpdate,
@@ -27,6 +27,7 @@ import type {
   ProviderConfigUpdate,
   SecretResponse,
   SkillResponse,
+  TriggerResponse,
   TriggerType,
   UpdateWalletRequest,
   UploadPlanEntry,
@@ -88,6 +89,7 @@ import {
   getAgentTaskStatus,
   getAgentWallet,
   getAgentWalletPayments,
+  getInbox,
   getMCPServerInstance,
   getNetworkTopology,
   getProject,
@@ -99,6 +101,7 @@ import {
   installAgent,
   installSkill,
   listAgents,
+  listAgentTasks,
   listClients,
   listConnections,
   listMCPAuthConfigs,
@@ -150,6 +153,7 @@ import {
   upsertModelSpec,
   workspaceFileHistory,
 } from "@/lib/api";
+import type { TaskResponse } from "@/lib/api";
 import {
   getPricingCurrency,
   updateWorkspaceSettings,
@@ -1310,4 +1314,53 @@ export async function principalNamesAction(
     if (name) names[principal.id] = name;
   }
   return names;
+}
+
+/** One section of a folder's work: its rows, or why they did not load. */
+export type FolderSection<T> = { items: T[] } | { error: string };
+
+export type FolderWork = {
+  tasks: FolderSection<TaskResponse>;
+  triggers: FolderSection<TriggerResponse>;
+  waiting: FolderSection<TaskResponse>;
+};
+
+/**
+ * What the agents of a folder are doing: their latest tasks, their schedules
+ * and events, and what waits on a person. Each section fails on its own.
+ */
+export async function folderWorkAction(
+  agentIds: string[]
+): Promise<FolderWork> {
+  const section = async <T>(
+    load: (agentId: string) => Promise<T[]>,
+    label: string
+  ): Promise<FolderSection<T>> => {
+    try {
+      return { items: (await Promise.all(agentIds.map(load))).flat() };
+    } catch (err) {
+      console.error(`Failed to load the folder's ${label}`, err);
+      return { error: formatApiError(err) };
+    }
+  };
+  const must = <T>(res: { data?: T; error?: unknown }): T => {
+    if (res.error !== undefined && res.error !== null) throw res.error;
+    if (res.data === undefined) throw new Error("empty response");
+    return res.data;
+  };
+  const [tasks, triggers, waiting] = await Promise.all([
+    section(async (id) => {
+      const data = must(await listAgentTasks(id, { limit: 10 }));
+      return Array.isArray(data) ? data : [];
+    }, "tasks"),
+    section(async (id) => {
+      const data = must(await listTriggers({ agent_id: id }));
+      return Array.isArray(data) ? data : [];
+    }, "triggers"),
+    section(
+      async (id) => must(await getInbox({ agent_id: id })).items ?? [],
+      "inbox"
+    ),
+  ]);
+  return { tasks, triggers, waiting };
 }

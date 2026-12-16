@@ -15,8 +15,9 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import type { AgentClientSummary } from "@/api/client";
+import type { AgentClientSummary, TriggerResponse } from "@/api/client";
 import { formatRelTime } from "@/app/w/[workspace]/(main)/dashboard/components/relTime";
+import { TriggersCard } from "@/app/w/[workspace]/(main)/triggers/components/TriggersCard";
 import { HarnessClientLink, HarnessIcon } from "@/components/harnesses";
 import {
   EmptyRow,
@@ -65,6 +66,8 @@ export type AgentOverviewModel = {
     client: AgentClientSummary | null;
   };
   triggers: { count: number; titles: string[] };
+  /** Every trigger of the agent, switched off too. */
+  triggerList: { items: TriggerResponse[] } | { error: string };
   lastActivityAt: string | null;
   stats: {
     /** Terminal runs over the last 7 days. */
@@ -221,12 +224,22 @@ export async function AgentOverviewView({
         }
         title={model.name}
         status={
-          <StatusIndicator
-            kind={model.status.kind}
-            className="whitespace-nowrap text-[13px] font-medium"
-          >
-            {model.status.label}
-          </StatusIndicator>
+          // "Active" is every agent that is not archived: it says nothing.
+          model.status.kind !== "active" ? (
+            <StatusIndicator
+              kind={model.status.kind}
+              className="whitespace-nowrap text-[12px] font-medium"
+            >
+              {model.status.label}
+            </StatusIndicator>
+          ) : model.runningTasks.length > 0 ? (
+            <StatusIndicator
+              kind="running"
+              className="whitespace-nowrap text-[12px] font-medium"
+            >
+              {t("running")}
+            </StatusIndicator>
+          ) : undefined
         }
         description={model.description}
         showMoreLabel={t("showMore")}
@@ -234,16 +247,7 @@ export async function AgentOverviewView({
         meta={
           <>
             {model.model.client ? (
-              <HeroMeta
-                icon={
-                  <span className="grid h-[18px] w-[18px] place-items-center rounded-[3px] bg-muted">
-                    <HarnessIcon
-                      kind={model.model.client.kind}
-                      className="h-3 w-3 text-foreground"
-                    />
-                  </span>
-                }
-              >
+              <HeroMeta icon={<HarnessIcon kind={model.model.client.kind} />}>
                 {model.model.label && (
                   <>
                     <b className="font-medium text-foreground/80">
@@ -261,18 +265,16 @@ export async function AgentOverviewView({
               model.model.label && (
                 <HeroMeta
                   icon={
-                    <span className="grid h-[18px] w-[18px] place-items-center rounded-[3px] bg-muted">
-                      {model.model.iconUrl ? (
-                        <ProviderIcon
-                          iconUrl={model.model.iconUrl}
-                          name={model.model.provider || model.model.label}
-                          size="sm"
-                          className="h-3.5 w-3.5"
-                        />
-                      ) : (
-                        <Boxes className="h-3 w-3 text-foreground" />
-                      )}
-                    </span>
+                    model.model.iconUrl ? (
+                      <ProviderIcon
+                        iconUrl={model.model.iconUrl}
+                        name={model.model.provider || model.model.label}
+                        size="sm"
+                        className="h-4 w-4"
+                      />
+                    ) : (
+                      <Boxes />
+                    )
                   }
                 >
                   <b className="font-medium text-foreground/80">
@@ -296,7 +298,7 @@ export async function AgentOverviewView({
         }
       />
 
-      <div className="w-full bg-muted/20 px-4 pb-11 pt-[18px] md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain">
+      <div className="w-full bg-background px-4 pb-11 pt-[18px] md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain">
         {/* ===== stat strip ===== */}
         {loadErrors.overview ? (
           <SectionLoadError message={loadErrors.overview} />
@@ -378,50 +380,48 @@ export async function AgentOverviewView({
               title={t("tasks")}
               link={{ label: t("allTasks"), href: `/agents/${agentRef}/tasks` }}
             />
-            <CollapsibleGroup
-              label={t("upcoming")}
-              count={model.upcoming.length}
-              icon={
-                <StatusIndicator
-                  kind="scheduled"
-                  size="sm"
-                  aria-label={t("upcoming")}
-                />
-              }
-              sticky={false}
-              headerClassName="h-[30px] px-[15px]"
-            >
-              {loadErrors.overview ? (
-                <SectionError message={loadErrors.overview} />
-              ) : model.upcoming.length === 0 ? (
-                <EmptyRow text={t("nothingUpcoming")} />
-              ) : (
-                model.upcoming.map((item) => (
-                  <UpcomingRow key={item.id} item={item} t={t} />
-                ))
-              )}
-            </CollapsibleGroup>
+            {(loadErrors.overview || model.upcoming.length > 0) && (
+              <CollapsibleGroup
+                label={t("upcoming")}
+                count={model.upcoming.length}
+                icon={
+                  <StatusIndicator
+                    kind="scheduled"
+                    size="sm"
+                    aria-label={t("upcoming")}
+                  />
+                }
+                sticky={false}
+                headerClassName="h-[30px] px-[15px]"
+              >
+                {loadErrors.overview ? (
+                  <SectionError message={loadErrors.overview} />
+                ) : (
+                  model.upcoming.map((item) => (
+                    <UpcomingRow key={item.id} item={item} t={t} />
+                  ))
+                )}
+              </CollapsibleGroup>
+            )}
             {loadErrors.tasks ? (
               <SectionError message={loadErrors.tasks} />
             ) : (
               <>
-                <CollapsibleGroup
-                  label={t("running")}
-                  count={model.runningTasks.length}
-                  icon={
-                    <StatusIndicator
-                      kind="running"
-                      size="sm"
-                      aria-label={t("running")}
-                    />
-                  }
-                  sticky={false}
-                  headerClassName="h-[30px] px-[15px]"
-                >
-                  {model.runningTasks.length === 0 ? (
-                    <EmptyRow text={t("nothingRunning")} />
-                  ) : (
-                    model.runningTasks.map((task) => (
+                {model.runningTasks.length > 0 && (
+                  <CollapsibleGroup
+                    label={t("running")}
+                    count={model.runningTasks.length}
+                    icon={
+                      <StatusIndicator
+                        kind="running"
+                        size="sm"
+                        aria-label={t("running")}
+                      />
+                    }
+                    sticky={false}
+                    headerClassName="h-[30px] px-[15px]"
+                  >
+                    {model.runningTasks.map((task) => (
                       <TaskRow
                         key={task.id}
                         task={task}
@@ -430,9 +430,9 @@ export async function AgentOverviewView({
                         locale={locale}
                         hideRunningStatus
                       />
-                    ))
-                  )}
-                </CollapsibleGroup>
+                    ))}
+                  </CollapsibleGroup>
+                )}
                 <CollapsibleGroup
                   label={t("recent")}
                   count={model.recentTasks.length}
@@ -465,6 +465,8 @@ export async function AgentOverviewView({
 
           {/* right rail */}
           <div className="flex min-w-0 flex-col gap-4">
+            <TriggersCard section={model.triggerList} />
+
             {/* configuration: model · skills · connections */}
             <SectionCard className="[&>a:last-child>div]:border-b-0">
               <SectionCardHead

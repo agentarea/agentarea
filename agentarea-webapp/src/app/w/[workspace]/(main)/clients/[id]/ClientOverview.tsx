@@ -106,7 +106,7 @@ export default function ClientOverview({
         }
       />
 
-      <div className="w-full bg-muted/20 px-4 pb-11 pt-[18px] md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain">
+      <div className="w-full bg-background px-4 pb-11 pt-[18px] md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain">
         <StatStrip columns={runner ? 4 : 3}>
           <Stat
             icon={<ENTITY_ICONS.mcp />}

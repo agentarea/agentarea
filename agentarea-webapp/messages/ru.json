@@ -1938,7 +1938,12 @@
     "sectionAttention": "Требуют внимания",
     "endUser": "Для кого",
     "nothingNeedsAttention": "Ничего не ждёт вас",
-    "nothingNeedsAttentionDescription": "Ни одна задача не ждёт вашего ответа, подтверждения или продолжения."
+    "nothingNeedsAttentionDescription": "Ни одна задача не ждёт вашего ответа, подтверждения или продолжения.",
+    "savedWhen": "Когда",
+    "savedManual": "вручную",
+    "savedLoadFailed": "Не удалось загрузить сохранённые задачи",
+    "agentSavedTitle": "Регулярные задачи",
+    "agentRunsTitle": "Запуски"
   },
   "SkillsPage": {
     "title": "Навыки",
@@ -3807,7 +3812,6 @@
     "allTasks": "Все задачи",
     "running": "Выполняются",
     "recent": "Недавние",
-    "nothingRunning": "Сейчас ничего не выполняется.",
     "noTasksYet": "Задач пока нет.",
     "startOne": "Создать",
     "started": "Запущена {time}",
@@ -3835,14 +3839,14 @@
     "effectAllow": "{count} разрешение",
     "effectSafety": "{count} безопасность",
     "upcoming": "Предстоит",
-    "nothingUpcoming": "На ближайшие 7 дней ничего не запланировано.",
     "inFmt": "через {time}",
     "guardrailsLoadFailed": "Не удалось загрузить ограничения",
     "activityLoadFailed": "Не удалось загрузить активность агента",
     "capLoadFailed": "Не удалось загрузить месячный лимит",
     "tasksLoadFailed": "Не удалось загрузить задачи",
     "connectionsLoadFailed": "Не удалось загрузить подключения",
-    "currencyLoadFailed": "Не удалось загрузить валюту расчётов"
+    "currencyLoadFailed": "Не удалось загрузить валюту расчётов",
+    "triggersLoadFailed": "Не удалось загрузить расписания и события агента"
   },
   "SecretsPage": {
     "title": "Секреты",
@@ -4757,7 +4761,15 @@
     "setupAgents": "{count, plural, =0 {нет агентов} one {# агент} few {# агента} many {# агентов} other {# агента}}",
     "setupSkills": "{count, plural, =0 {нет навыков} one {# навык} few {# навыка} many {# навыков} other {# навыка}}",
     "setupConnections": "{count, plural, =0 {нет подключений} one {# подключение} few {# подключения} many {# подключений} other {# подключения}}",
-    "connectionsLoadFailed": "Не удалось загрузить подключения воркспейса"
+    "connectionsLoadFailed": "Не удалось загрузить подключения воркспейса",
+    "waiting": "Ждут тебя",
+    "openInbox": "Инбокс",
+    "tasks": "Задачи",
+    "allTasks": "Все задачи",
+    "noTasks": "Агенты этой папки ещё ничего не делали.",
+    "agentBusy": "работает: {count}",
+    "agentLastTask": "последняя задача {time}",
+    "agentIdle": "задач ещё не было"
   },
   "Approvals": {
     "cardLabel": "Ожидает согласования",
@@ -5145,5 +5157,13 @@
     "chatsLoadFailed": "Не удалось загрузить агентов",
     "chatLoadFailed": "Не удалось загрузить переписку",
     "agentProfile": "Профиль"
+  },
+  "TriggersCard": {
+    "title": "Расписания и события",
+    "all": "Все",
+    "empty": "Ничего не запускает работу само.",
+    "on": "вкл",
+    "off": "выкл",
+    "event": "по событию"
   }
 }
