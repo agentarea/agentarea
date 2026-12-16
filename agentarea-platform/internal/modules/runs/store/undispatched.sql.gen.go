@@ -19,7 +19,7 @@ UPDATE tasks SET
     updated_at = $3::timestamp,
     started_at = CASE WHEN $1::text = 'running'
         THEN COALESCE(started_at, $3::timestamp) ELSE started_at END
-WHERE id = $4 AND workspace_id = $5
+WHERE id = $4 AND workspace_id = $5 AND status <> 'cancelled'
 `
 
 type MarkTaskLaunchedParams struct {
@@ -70,6 +70,47 @@ type TaskToLaunchRow struct {
 func (q *Queries) TaskToLaunch(ctx context.Context, arg TaskToLaunchParams) (TaskToLaunchRow, error) {
 	row := q.db.QueryRow(ctx, taskToLaunch, arg.ID, arg.WorkspaceID)
 	var i TaskToLaunchRow
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.Description,
+		&i.Parameters,
+		&i.Status,
+		&i.ExecutionID,
+		&i.TaskMetadata,
+		&i.CreatedBy,
+		&i.ScheduledAt,
+	)
+	return i, err
+}
+
+const taskToLaunchLocked = `-- name: TaskToLaunchLocked :one
+SELECT id, agent_id, description, parameters, status, execution_id, task_metadata, created_by, scheduled_at
+FROM tasks
+WHERE id = $1 AND workspace_id = $2
+FOR UPDATE
+`
+
+type TaskToLaunchLockedParams struct {
+	ID          uuid.UUID
+	WorkspaceID string
+}
+
+type TaskToLaunchLockedRow struct {
+	ID           uuid.UUID
+	AgentID      uuid.UUID
+	Description  string
+	Parameters   []byte
+	Status       string
+	ExecutionID  pgtype.Text
+	TaskMetadata []byte
+	CreatedBy    string
+	ScheduledAt  pgtype.Timestamptz
+}
+
+func (q *Queries) TaskToLaunchLocked(ctx context.Context, arg TaskToLaunchLockedParams) (TaskToLaunchLockedRow, error) {
+	row := q.db.QueryRow(ctx, taskToLaunchLocked, arg.ID, arg.WorkspaceID)
+	var i TaskToLaunchLockedRow
 	err := row.Scan(
 		&i.ID,
 		&i.AgentID,

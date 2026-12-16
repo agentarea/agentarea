@@ -120,7 +120,7 @@ func TestPayloadsRoundTrip(t *testing.T) {
 func TestActivitySpecs(t *testing.T) {
 	names := []string{
 		api.ActivityResolveRunConfig, api.ActivityCheckMonthlySpendCap, api.ActivityRecord,
-		api.ActivityUpdateGovernanceSnapshot, api.ActivityCreateDelegationTask, api.ActivityContinueDelegationTask, api.ActivityHandOverFiles, api.ActivityDeliverFiles, api.ActivityDelegatedTaskSpend,
+		api.ActivityUpdateGovernanceSnapshot, api.ActivityCreateDelegationTask, api.ActivityContinueDelegationTask, api.ActivityHandOverFiles, api.ActivityDeliverFiles, api.ActivityDelegatedTaskSpend, api.ActivityCloseStoppedTask,
 		api.ActivityCallLLM, api.ActivityCompactMessages, api.ActivityExecuteTool, sandboxapi.ActivitySandboxExec, api.ActivityGetRemoteTask,
 		api.ActivityCancelRemoteTask, api.ActivityValidateArtifacts,
 		api.ActivityActivateSkill, api.ActivityRecallHistory, api.ActivityStoreContextOutput,

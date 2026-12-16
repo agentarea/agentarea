@@ -229,7 +229,7 @@ func (s *Scheduling) startUndispatched(ctx context.Context, c store.Undispatched
 	}
 	started := false
 	err = s.d.DB.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
-		t, err := s.store.TaskToLaunch(ctx, tx, c.ID)
+		t, err := s.store.TaskToLaunchLocked(ctx, tx, c.ID)
 		if errors.Is(err, store.ErrTaskNotFound) {
 			return nil
 		}

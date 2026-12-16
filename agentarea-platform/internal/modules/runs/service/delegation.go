@@ -197,6 +197,9 @@ type ContinueInput struct {
 	TargetAgentName string
 	ParentPolicy    api.Policy
 	RunBudget       *money.Decimal
+	// ExecutionID is the child workflow the task continues in; empty keeps the
+	// one it has (a run recorded before the id was passed).
+	ExecutionID string
 }
 
 // ContinueOutput is CreateDelegationTask's answer for a continued child, with
@@ -271,7 +274,11 @@ func (s *Service) ContinueDelegationTask(ctx context.Context, p Principal, in Co
 		if err != nil {
 			return err
 		}
-		_, err = store.SetSurfaceTaskStatus(ctx, tx, t.ID, "running", "", s.now())
+		if in.ExecutionID == "" {
+			_, err = store.SetSurfaceTaskStatus(ctx, tx, t.ID, "running", "", s.now())
+			return err
+		}
+		_, err = store.Runs{}.ReopenDelegated(ctx, tx, t.ID, in.ExecutionID, s.now())
 		return err
 	})
 	if err != nil {

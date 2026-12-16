@@ -13,6 +13,12 @@ SELECT id, agent_id, description, parameters, status, execution_id, task_metadat
 FROM tasks
 WHERE id = @id AND workspace_id = @workspace_id;
 
+-- name: TaskToLaunchLocked :one
+SELECT id, agent_id, description, parameters, status, execution_id, task_metadata, created_by, scheduled_at
+FROM tasks
+WHERE id = @id AND workspace_id = @workspace_id
+FOR UPDATE;
+
 -- name: MarkTaskLaunched :execrows
 UPDATE tasks SET
     status = sqlc.arg(status)::text,
@@ -20,4 +26,4 @@ UPDATE tasks SET
     updated_at = sqlc.arg(now)::timestamp,
     started_at = CASE WHEN sqlc.arg(status)::text = 'running'
         THEN COALESCE(started_at, sqlc.arg(now)::timestamp) ELSE started_at END
-WHERE id = @id AND workspace_id = @workspace_id;
+WHERE id = @id AND workspace_id = @workspace_id AND status <> 'cancelled';

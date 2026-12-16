@@ -118,10 +118,8 @@ func (r A2ARuns) Cancel(ctx context.Context, agentID, taskID string) (bool, erro
 	if t.Status == "scheduled" {
 		return r.s.cancelScheduled(ctx, c.Workspace, t)
 	}
-	execID := t.executionID()
-	if err := r.s.d.Executor.Cancel(ctx, execID); err != nil {
-		r.s.d.Log.ErrorContext(ctx, "Failed to cancel workflow", "workflow_id", execID, "error", err.Error())
-		return false, nil
+	if ok, err := r.s.stopRun(ctx, c, t); err != nil || !ok {
+		return ok, err
 	}
 	err = r.s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, tx db.Session) error {
 		_, err := store.SetSurfaceTaskStatus(ctx, tx, t.ID, "cancelled", "", r.s.d.Now())

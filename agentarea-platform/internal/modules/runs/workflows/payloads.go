@@ -377,6 +377,20 @@ type DelegatedSpendRequest struct {
 	TaskID    string    `json:"task_id"`
 }
 
+// CloseStoppedTaskRequest names a delegated task whose run is over, or never started.
+type CloseStoppedTaskRequest struct {
+	Principal Principal `json:"principal"`
+	TaskID    string    `json:"task_id"`
+	// Status is cancelled when the delegating run was stopped, failed when the subtask's run was lost.
+	Status string `json:"status"`
+	Reason string `json:"reason"`
+}
+
+// CloseStoppedTaskResult is whether the task was closed here; false when its run recorded its end.
+type CloseStoppedTaskResult struct {
+	Closed bool `json:"closed"`
+}
+
 type DelegatedSpendResult struct {
 	Spent money.Decimal `json:"spent"`
 }
@@ -448,6 +462,8 @@ type ContinueDelegationTaskRequest struct {
 	TargetAgentName string         `json:"target_agent_name"`
 	ParentPolicy    api.Policy     `json:"parent_policy"`
 	RunBudget       *money.Decimal `json:"run_budget"`
+	// ExecutionID is the child workflow the continued task runs in.
+	ExecutionID string `json:"execution_id,omitempty"`
 }
 
 // ContinueDelegationTaskResult is Created as for a new child, and where its conversation resumes.

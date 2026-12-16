@@ -74,11 +74,16 @@ type fakeEvents struct {
 	submitted []events.IntegrationEvent
 	broadcast []events.IntegrationEvent
 	runner    []map[string]string
+	// down fails every submit while set.
+	down bool
 }
 
 func (f *fakeEvents) Submit(_ context.Context, e events.IntegrationEvent) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.down {
+		return errors.New("broker unreachable")
+	}
 	f.submitted = append(f.submitted, e)
 	return nil
 }
