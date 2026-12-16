@@ -193,17 +193,22 @@ agents:
 	}
 }
 
-func TestAnalyzeBlocksWhatAnotherBundleOwns(t *testing.T) {
+// Two bundles in one workspace may each create a skill called Writer: a
+// bundle's names address its own objects, which are told apart by id.
+func TestAnalyzeCreatesWhatAnotherBundleNamesTheSame(t *testing.T) {
 	f := newDeployFixture(t)
 	f.agents.live["skill-9"] = true
 	others := []otherInstall{{id: "inst-2", name: "other", result: InstallResult{Entities: []InstalledEntity{
 		{Kind: KindSkill, Key: "notes", Name: "Writer", Action: ActionCreated, ID: strp("skill-9")},
-		{Kind: KindAgent, Key: "gone", Name: "Demo", Action: ActionCreated, ID: strp("agent-gone")},
 	}}}}
 	p := analyzeWith(t, f, demoBundle, func(a *bundleAnalyzer) { a.others, a.supplied = others, demoValues() })
-	want := []string{"skill 'Writer' belongs to bundle 'other' (install inst-2); a bundle owns what it creates, so give this one another name or deploy it from that bundle"}
-	if got := blockMessages(p); !reflect.DeepEqual(got, want) {
+	if got := blockMessages(p); len(got) != 0 {
 		t.Fatalf("blocks = %q", got)
+	}
+	for _, e := range p.Entities {
+		if e.Kind == KindSkill && e.Status != StatusWillCreate {
+			t.Fatalf("skill %s: %s, want its own new one", e.Key, e.Status)
+		}
 	}
 }
 

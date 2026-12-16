@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,6 +46,9 @@ func (s *Service) Create(ctx context.Context, c authn.Caller, in Create) (View, 
 	if err := s.requireUsable(ctx, c, tools, nil); err != nil {
 		return View{}, err
 	}
+	if err := s.requireDelegates(ctx, c, "", tools, nil); err != nil {
+		return View{}, err
+	}
 	modelID, err := s.validateModelID(ctx, ws, in.ModelID)
 	if err != nil {
 		return View{}, err
@@ -78,6 +82,9 @@ func (s *Service) Create(ctx context.Context, c authn.Caller, in Create) (View, 
 				return err
 			}
 			if err := s.syncLoans(ctx, a.ID, tools, nil); err != nil {
+				return err
+			}
+			if err := s.syncDelegates(ctx, a.ID, tools, nil); err != nil {
 				return err
 			}
 			return s.syncApprovals(ctx, sess, c, a.ID, targets, false)
@@ -286,13 +293,21 @@ func (s *Service) List(ctx context.Context, c authn.Caller) ([]View, error) {
 	if err != nil {
 		return nil, err
 	}
-	readable, err := authz.ReadableResourceIDs(ctx, s.d.Graph, c.GraphSubject())
+	var candidates []domain.Agent
+	ids := make([]string, 0, len(all))
+	for _, a := range all {
+		if a.Status != domain.StatusArchived && a.HarnessClientID == nil {
+			candidates = append(candidates, a)
+			ids = append(ids, a.ID)
+		}
+	}
+	readable, err := authz.ReadableOf(ctx, s.d.Graph, c.GraphSubject(), ids)
 	if err != nil {
 		return nil, err
 	}
 	var shown []domain.Agent
-	for _, a := range all {
-		if _, ok := readable[a.ID]; ok && a.Status != domain.StatusArchived && a.HarnessClientID == nil {
+	for _, a := range candidates {
+		if slices.Contains(readable, a.ID) {
 			shown = append(shown, a)
 		}
 	}
@@ -417,6 +432,9 @@ func (s *Service) Update(ctx context.Context, c authn.Caller, identifier string,
 		if err := s.requireUsable(ctx, c, edited, previous); err != nil {
 			return View{}, err
 		}
+		if err := s.requireDelegates(ctx, c, a.ID, edited, previous); err != nil {
+			return View{}, err
+		}
 	}
 	if p.Name != nil {
 		a.Name = *p.Name
@@ -480,6 +498,9 @@ func (s *Service) Update(ctx context.Context, c authn.Caller, identifier string,
 			return nil
 		}
 		if err := s.syncApprovals(ctx, sess, c, a.ID, targets, true); err != nil {
+			return err
+		}
+		if err := s.syncDelegates(ctx, a.ID, stored, previous); err != nil {
 			return err
 		}
 		return s.syncLoans(ctx, a.ID, stored, previous)
@@ -568,7 +589,7 @@ func (s *Service) Restore(ctx context.Context, c authn.Caller, identifier string
 }
 
 // unmake is delete_agent rolling back a create whose triggers failed: the row,
-// and what the create wrote beside it (loans, approval rules, graph tuples),
+// and what the create wrote beside it (loans, delegate grants, approval rules, graph tuples),
 // and the agent's wallet keys.
 func (s *Service) unmake(ctx context.Context, c authn.Caller, id string, tools []domain.Tool) error {
 	err := s.write(ctx, c.Workspace, func(sess db.Session) error {
@@ -581,6 +602,9 @@ func (s *Service) unmake(ctx context.Context, c authn.Caller, id string, tools [
 			}
 		}
 		if err := s.syncLoans(ctx, id, nil, tools); err != nil {
+			return err
+		}
+		if err := s.syncDelegates(ctx, id, nil, tools); err != nil {
 			return err
 		}
 		if s.d.Approvals == nil {

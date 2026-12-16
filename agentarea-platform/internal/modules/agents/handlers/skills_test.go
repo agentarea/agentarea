@@ -41,12 +41,10 @@ func (g *skillGraph) Check(_ context.Context, _, _, _, id string) (bool, error) 
 	return g.objs[id], nil
 }
 
-func (g *skillGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	var out []string
-	for id := range g.objs {
-		out = append(out, id)
+func (g *skillGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
 	}
 	return out, nil
 }

@@ -23,6 +23,20 @@ export function isTaskRelative(href: string): boolean {
   return href !== "" && !/^([a-z][a-z0-9+.-]*:|\/|#)/i.test(href);
 }
 
+/**
+ * The workspace file an inline path names (`tenders/реестр.md`), or null. Only
+ * a relative path with a folder qualifies: a bare name could be any file.
+ */
+export function workspaceFilePath(text: string): string | null {
+  const path = text.trim();
+  if (!isTaskRelative(path) || !path.includes("/")) return null;
+  if (
+    path.split("/").some((part) => part === "" || part === "." || part === "..")
+  )
+    return null;
+  return path;
+}
+
 /** The marker path a task-relative link is rewritten to, so it survives sanitize. */
 export const TASK_FILE_PATH = "/__task-file/";
 

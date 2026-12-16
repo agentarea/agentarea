@@ -86,6 +86,9 @@ type MCPSpecs interface {
 	// for a spec (its own for platform data, the registry item's for a
 	// workspace copy, none for a member's own spec).
 	CatalogJSONSpec(ctx context.Context, ws scope.Workspace, id string) (map[string]any, bool, error)
+	// TenantIDs are the ids of the workspace's own spec rows, readable or not:
+	// the candidates a caller's list asks the graph about.
+	TenantIDs(ctx context.Context, ws scope.Workspace) ([]string, error)
 	// List is list_servers: the workspace's readable rows first, then the
 	// catalog items none of them instantiates, paged together.
 	List(ctx context.Context, ws scope.Workspace, q MCPSpecQuery) ([]MCPSpec, int, error)

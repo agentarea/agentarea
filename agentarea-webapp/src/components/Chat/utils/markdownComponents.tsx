@@ -1,5 +1,6 @@
 import React from "react";
 import type { Components, ExtraProps } from "streamdown";
+import { useWorkspacePath } from "@/hooks/useWorkspaceNavigation";
 import { ArtifactMedia } from "@/lib/events/parts/ArtifactMedia";
 import {
   useTaskFileLink,
@@ -11,6 +12,7 @@ import {
   isTaskRelative,
   TASK_FILE_PATH,
   taskFilePath,
+  workspaceFilePath,
 } from "../turnFiles";
 import { fileBasename, FileChip, isFileLike } from "./fileIcon";
 import { SiteLink } from "./SiteLink";
@@ -73,15 +75,28 @@ export const fileAwareMarkdownComponents: Components = {
   ),
   // Inline code that is just a filename (`leads_raw.csv`) → render as a file chip.
   // Streamdown routes only inline code here; fenced blocks keep their renderer.
-  inlineCode: ({
+  inlineCode: function InlineCode({
     children,
     node: _node,
     ...props
-  }: React.ComponentProps<"code"> & ExtraProps) => {
+  }: React.ComponentProps<"code"> & ExtraProps) {
     void _node;
+    const workspacePath = useWorkspacePath();
     const text = childText(children);
     if (isFileLike(text)) {
-      return <FileChip name={text} />;
+      // A path with a folder names a workspace file: it opens on Files.
+      const path = workspaceFilePath(text);
+      return (
+        <FileChip
+          name={text}
+          href={
+            path
+              ? workspacePath(`/files?file=${encodeURIComponent(path)}`)
+              : undefined
+          }
+          newTab={false}
+        />
+      );
     }
     return (
       <code

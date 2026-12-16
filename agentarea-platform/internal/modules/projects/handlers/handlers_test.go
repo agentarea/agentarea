@@ -115,14 +115,6 @@ func (g *readGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]
 	return out, nil
 }
 
-func (g *readGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
-	var out []string
-	for id := range g.read {
-		out = append(out, id)
-	}
-	return out, nil
-}
-
 func (g *readGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error) { return nil, nil }
 
 func (g *readGraph) Write(context.Context, []authz.Tuple, []authz.Tuple) error { return nil }
@@ -131,6 +123,14 @@ func (f *fakeStore) List(_ context.Context, _ db.Session, _, _ int32) ([]domain.
 	var out []domain.Project
 	for _, p := range f.rows {
 		out = append(out, p)
+	}
+	return out, nil
+}
+
+func (f *fakeStore) IDs(context.Context, db.Session) ([]uuid.UUID, error) {
+	out := make([]uuid.UUID, 0, len(f.rows))
+	for id := range f.rows {
+		out = append(out, id)
 	}
 	return out, nil
 }

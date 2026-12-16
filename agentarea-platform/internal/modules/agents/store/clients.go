@@ -77,6 +77,11 @@ func (Clients) Get(ctx context.Context, s db.Session, id uuid.UUID) (ClientRow, 
 	return clientRow(r), true, nil
 }
 
+// IDs are the ids of every client of the workspace.
+func (Clients) IDs(ctx context.Context, s db.Session) ([]uuid.UUID, error) {
+	return New(s.Q()).ListClientIDs(ctx, s.Workspace().ID())
+}
+
 // List is the workspace's clients among ids, newest first.
 func (Clients) List(ctx context.Context, s db.Session, ids []uuid.UUID, offset, limit int32) ([]ClientRow, error) {
 	rows, err := New(s.Q()).ListClients(ctx, ListClientsParams{WorkspaceID: s.Workspace().ID(), Ids: ids, RowOffset: offset, RowLimit: limit})

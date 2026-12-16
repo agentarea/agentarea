@@ -239,31 +239,23 @@ func MemberWorkspaceIDs(ctx context.Context, r Reader, userID string) ([]string,
 	return slices.Compact(ids), nil
 }
 
-// ReadableResourceIDs are the resource ids subject may read: everything under
-// the workspace root project for a member, plus direct grants. No fallback:
-// an unreachable graph is an error, never "everything" or "nothing".
-func ReadableResourceIDs(ctx context.Context, l Lister, subject string) (map[string]struct{}, error) {
-	ids, err := l.ListObjects(ctx, subject, CanRead, TypeResource)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]struct{}, len(ids))
-	for _, id := range ids {
-		out[id] = struct{}{}
-	}
-	return out, nil
+// ReadableOf is which of the resources ids subject may read, in their order
+// (AllowedOf with can_read).
+func ReadableOf(ctx context.Context, b BatchChecker, subject string, ids []string) ([]string, error) {
+	return AllowedOf(ctx, b, subject, CanRead, TypeResource, ids)
 }
 
-// ReadableOf is which of ids subject may read, in their order: one batch
-// check, each object asked about itself (zero trust, ADR-0070). It never lists
-// what subject reads, and never answers for an object on its workspace's word.
-func ReadableOf(ctx context.Context, b BatchChecker, subject string, ids []string) ([]string, error) {
+// AllowedOf is which of the objectType objects ids subject has relation on, in
+// their order: one batch check, each object asked about itself (zero trust,
+// ADR-0070). It never lists what subject reaches, and never answers for an
+// object on its workspace's word.
+func AllowedOf(ctx context.Context, b BatchChecker, subject, relation, objectType string, ids []string) ([]string, error) {
 	if len(ids) == 0 {
 		return []string{}, nil
 	}
 	items := make([]CheckItem, len(ids))
 	for i, id := range ids {
-		items[i] = CheckItem{Subject: subject, Relation: CanRead, ObjectType: TypeResource, ObjectID: id}
+		items[i] = CheckItem{Subject: subject, Relation: relation, ObjectType: objectType, ObjectID: id}
 	}
 	allowed, err := b.BatchCheck(ctx, items)
 	if err != nil {

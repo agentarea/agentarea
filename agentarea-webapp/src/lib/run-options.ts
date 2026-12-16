@@ -26,6 +26,7 @@ export async function loadRunOptions(): Promise<RunOptions | null> {
         instance.model_display_name || instance.config_name || instance.name,
       provider: instance.provider_name || null,
       iconUrl: instance.provider_icon_url || null,
+      instance,
     })),
     runners: clients.data.filter((client) => client.has_runner),
   };

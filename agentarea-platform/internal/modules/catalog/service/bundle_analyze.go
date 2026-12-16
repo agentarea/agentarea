@@ -17,6 +17,8 @@ import (
 const (
 	githubSkillNotApplied = "changes not applied: a GitHub skill is not re-imported on redeploy"
 	orphanedDetail        = "removed from the bundle; left in place, not deleted"
+	// A trigger left on would keep starting work nobody deploys any more.
+	orphanedTriggerDetail = "removed from the bundle; switched off, not deleted"
 	notYetCreated         = "<created by this deploy>"
 	placeholderSubjectID  = "00000000-0000-0000-0000-000000000000"
 	maxSkillErrorLength   = 300
@@ -50,6 +52,9 @@ func linkedAction(a InstallAction) bool {
 	}
 	return false
 }
+
+// orphanTrigger is a kind whose orphan a deploy switches off: a trigger.
+func orphanTrigger(k EntityKind) bool { return k == KindAutomation || k == KindChannel }
 
 func writes(s EntityStatus) bool { return s == StatusWillCreate || s == StatusWillUpdate }
 
@@ -1094,10 +1099,13 @@ func (a *bundleAnalyzer) reportOrphans(ctx context.Context, b *Bundle, entities 
 			continue
 		}
 		a.ids[entityRef{ref.Kind, ref.Key}] = *ref.ID
+		detail, what := orphanedDetail, "it stays in the workspace as an orphan, not deleted"
+		if orphanTrigger(ref.Kind) {
+			detail, what = orphanedTriggerDetail, "it is switched off and stays in the workspace as an orphan, not deleted"
+		}
 		*entities = append(*entities, PreviewEntity{Kind: ref.Kind, Key: ref.Key, Name: ref.Name, Status: StatusOrphaned,
-			Detail: strp(orphanedDetail)})
-		*issues = append(*issues, warnIssue(ref.Key, fmt.Sprintf("%s '%s' left the bundle; it stays in the workspace as an orphan, not deleted",
-			ref.Kind, ref.Key)))
+			Detail: strp(detail)})
+		*issues = append(*issues, warnIssue(ref.Key, fmt.Sprintf("%s '%s' left the bundle; %s", ref.Kind, ref.Key, what)))
 	}
 	return nil
 }
@@ -1622,16 +1630,18 @@ type otherInstall struct {
 	result   InstallResult
 }
 
-// ownershipKinds are the kinds a bundle creates under a name another bundle may already own.
-func ownershipKinds() []EntityKind {
-	return []EntityKind{KindMCP, KindOpenAPI, KindSkill, KindAgent, KindTask, KindProject, KindStream}
+// namedOnceKinds are the kinds the workspace holds one of per name: a stream is
+// addressed by its name. Any other kind a bundle may name as another bundle
+// does, since its names address its own objects (ADR-0073).
+func namedOnceKinds() []EntityKind {
+	return []EntityKind{KindStream}
 }
 
-// checkOwnership blocks taking what another install owns: creating an MCP
-// server, skill or agent under the name of one it created, or linking one of its entities.
+// checkOwnership blocks taking what another install owns: linking one of its
+// entities, or creating a stream under the name of one it created.
 func (a *bundleAnalyzer) checkOwnership(ctx context.Context, entities []PreviewEntity, issues *[]PreviewIssue) error {
 	for _, e := range entities {
-		creates := e.Status == StatusWillCreate && containsKind(ownershipKinds(), e.Kind)
+		creates := e.Status == StatusWillCreate && containsKind(namedOnceKinds(), e.Kind)
 		if !creates && e.Status != StatusAlreadyExists {
 			continue
 		}

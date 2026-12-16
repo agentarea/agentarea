@@ -1077,6 +1077,754 @@
       ]
     },
     {
+      "slug": "shopify",
+      "name": "Shopify",
+      "description": "Orders, checkouts, customers and products of a Shopify store",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Signing Secret",
+          "placeholder": "App client secret, or the key under Settings → Notifications → Webhooks",
+          "required": true,
+          "issued": false
+        }
+      ],
+      "verification": {
+        "scheme": "hmac",
+        "secret": "signing_secret",
+        "header": "X-Shopify-Hmac-Sha256",
+        "encoding": "base64"
+      },
+      "event": {
+        "kind": "{header:x-shopify-topic}",
+        "key": "{header:x-shopify-webhook-id}",
+        "sender": "shopify:{header:x-shopify-shop-domain}",
+        "occurred_at": "{header:x-shopify-triggered-at}",
+        "summary": [
+          "{body:name}",
+          "{body:title}",
+          "{body:email}"
+        ]
+      },
+      "events": [
+        "orders/create",
+        "orders/paid",
+        "orders/updated",
+        "orders/cancelled",
+        "orders/fulfilled",
+        "refunds/create",
+        "checkouts/create",
+        "customers/create",
+        "customers/update",
+        "products/create",
+        "products/update",
+        "app/uninstalled"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "woocommerce",
+      "name": "WooCommerce",
+      "description": "Orders, products and customers of a WooCommerce store",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Secret",
+          "placeholder": "Leave empty to have one issued, then paste it into the webhook's Secret field",
+          "required": false,
+          "issued": true
+        }
+      ],
+      "verification": {
+        "scheme": "hmac",
+        "secret": "signing_secret",
+        "header": "X-WC-Webhook-Signature",
+        "encoding": "base64"
+      },
+      "event": {
+        "kind": "{header:x-wc-webhook-topic}",
+        "key": "{header:x-wc-webhook-delivery-id}",
+        "sender": "woocommerce:{header:x-wc-webhook-source}",
+        "summary": [
+          "{body:number}",
+          "{body:name}",
+          "{body:email}"
+        ]
+      },
+      "events": [
+        "order.created",
+        "order.updated",
+        "order.deleted",
+        "order.restored",
+        "product.created",
+        "product.updated",
+        "product.deleted",
+        "customer.created",
+        "customer.updated",
+        "coupon.created"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "polar",
+      "name": "Polar",
+      "description": "Orders, subscriptions and checkouts in Polar",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Signing Secret",
+          "placeholder": "whsec_… from the endpoint (format: Raw)",
+          "required": true,
+          "issued": false
+        }
+      ],
+      "config": [
+        {
+          "key": "secret_format",
+          "label": "Secret Format",
+          "placeholder": "whsec for secrets from 2026-09-08, raw for older ones",
+          "required": false,
+          "issued": false
+        }
+      ],
+      "verification": {
+        "scheme": "hmac_timestamped",
+        "secret": "signing_secret",
+        "header": "webhook-signature",
+        "timestamp_header": "webhook-timestamp",
+        "id_header": "webhook-id",
+        "payload": "{id}.{timestamp}.{body}",
+        "signature_format": "list",
+        "encoding": "base64",
+        "secret_format": "whsec",
+        "configurable": [
+          "secret_format"
+        ]
+      },
+      "event": {
+        "kind": "{body:type}",
+        "key": "{header:webhook-id}",
+        "occurred_at": "{body:timestamp}",
+        "summary": [
+          "{body:data.product.name}",
+          "{body:data.customer.email}"
+        ]
+      },
+      "events": [
+        "checkout.created",
+        "checkout.updated",
+        "order.created",
+        "order.paid",
+        "order.refunded",
+        "subscription.created",
+        "subscription.active",
+        "subscription.canceled",
+        "subscription.revoked",
+        "customer.created",
+        "benefit_grant.created"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "intercom",
+      "name": "Intercom",
+      "description": "Conversations, contacts and tickets in Intercom",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Client Secret",
+          "placeholder": "client_secret from the app's Basic Info page",
+          "required": true,
+          "issued": false
+        }
+      ],
+      "verification": {
+        "scheme": "hmac",
+        "secret": "signing_secret",
+        "header": "X-Hub-Signature",
+        "algorithm": "sha1",
+        "prefix": "sha1="
+      },
+      "event": {
+        "kind": "{body:topic}",
+        "key": "{body:id}",
+        "occurred_at": "{body:created_at}",
+        "summary": [
+          "{body:data.item.title}",
+          "{body:data.item.source.subject}",
+          "{body:data.item.name}"
+        ]
+      },
+      "events": [
+        "conversation.user.created",
+        "conversation.user.replied",
+        "conversation.admin.replied",
+        "conversation.admin.assigned",
+        "conversation.admin.closed",
+        "contact.user.created",
+        "contact.lead.created",
+        "ticket.created",
+        "ticket.state.updated",
+        "ping"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "help_scout",
+      "name": "Help Scout",
+      "description": "Conversations, replies and ratings in Help Scout",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Secret Key",
+          "placeholder": "Leave empty to have one issued, then paste it into the Webhooks app",
+          "required": false,
+          "issued": true
+        }
+      ],
+      "verification": {
+        "scheme": "hmac",
+        "secret": "signing_secret",
+        "header": "X-HelpScout-Signature",
+        "algorithm": "sha1",
+        "encoding": "base64"
+      },
+      "event": {
+        "kind": "{header:x-helpscout-event}",
+        "summary": "{body:subject}",
+        "occurred_at": [
+          "{body:userUpdatedAt}",
+          "{body:createdAt}"
+        ]
+      },
+      "events": [
+        "convo.created",
+        "convo.assigned",
+        "convo.status",
+        "convo.customer.reply.created",
+        "convo.agent.reply.created",
+        "convo.note.created",
+        "customer.created",
+        "satisfaction.ratings"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "postmark",
+      "name": "Postmark",
+      "description": "Deliveries, bounces, opens, clicks and inbound mail of a Postmark server",
+      "credentials": [
+        {
+          "key": "secret_token",
+          "label": "Token",
+          "placeholder": "Leave empty to have one issued, then add it as the X-Webhook-Token custom header",
+          "required": false,
+          "issued": true
+        }
+      ],
+      "verification": {
+        "scheme": "shared_token",
+        "secret": "secret_token",
+        "header": "X-Webhook-Token"
+      },
+      "event": {
+        "kind": [
+          "{body:RecordType}",
+          "Inbound"
+        ],
+        "key": [
+          "{body:MessageID}:{body:RecordType}",
+          "{body:MessageID}"
+        ],
+        "sender": [
+          "postmark:{body:Recipient}",
+          "postmark:{body:Email}",
+          "postmark:{body:From}"
+        ],
+        "occurred_at": [
+          "{body:DeliveredAt}",
+          "{body:BouncedAt}",
+          "{body:ReceivedAt}",
+          "{body:Date}"
+        ],
+        "summary": [
+          "{body:Subject}",
+          "{body:Description}"
+        ]
+      },
+      "events": [
+        "Delivery",
+        "Bounce",
+        "SpamComplaint",
+        "Open",
+        "Click",
+        "SubscriptionChange",
+        "Inbound"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "typeform",
+      "name": "Typeform",
+      "description": "Form responses from Typeform",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Secret",
+          "placeholder": "Leave empty to have one issued, then paste it into the webhook's Secret",
+          "required": false,
+          "issued": true
+        }
+      ],
+      "verification": {
+        "scheme": "hmac",
+        "secret": "signing_secret",
+        "header": "Typeform-Signature",
+        "encoding": "base64",
+        "prefix": "sha256="
+      },
+      "event": {
+        "kind": "{body:event_type}",
+        "key": "{body:event_id}",
+        "occurred_at": "{body:form_response.submitted_at}",
+        "summary": "{body:form_response.definition.title}"
+      },
+      "events": [
+        "form_response"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "calendly",
+      "name": "Calendly",
+      "description": "Bookings, cancellations and no-shows in Calendly",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Signing Key",
+          "placeholder": "Leave empty to have one issued, then pass it as signing_key when creating the subscription",
+          "required": false,
+          "issued": true
+        }
+      ],
+      "verification": {
+        "scheme": "hmac_timestamped",
+        "secret": "signing_secret",
+        "header": "Calendly-Webhook-Signature",
+        "signature_format": "kv",
+        "payload": "{timestamp}.{body}"
+      },
+      "event": {
+        "kind": "{body:event}",
+        "key": "{body:payload.uri}:{body:event}",
+        "occurred_at": "{body:created_at}",
+        "summary": [
+          "{body:payload.name}",
+          "{body:payload.email}"
+        ]
+      },
+      "events": [
+        "invitee.created",
+        "invitee.canceled",
+        "invitee_no_show.created",
+        "invitee_no_show.deleted",
+        "routing_form_submission.created"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "cal_com",
+      "name": "Cal.com",
+      "description": "Bookings and meetings in Cal.com",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Secret",
+          "placeholder": "Leave empty to have one issued, then paste it into the webhook's Secret",
+          "required": false,
+          "issued": true
+        }
+      ],
+      "verification": {
+        "scheme": "hmac",
+        "secret": "signing_secret",
+        "header": "X-Cal-Signature-256"
+      },
+      "event": {
+        "kind": "{body:triggerEvent}",
+        "key": "{body:payload.uid}:{body:triggerEvent}",
+        "occurred_at": "{body:createdAt}",
+        "summary": "{body:payload.title}"
+      },
+      "events": [
+        "BOOKING_CREATED",
+        "BOOKING_RESCHEDULED",
+        "BOOKING_CANCELLED",
+        "BOOKING_REQUESTED",
+        "BOOKING_REJECTED",
+        "BOOKING_PAID",
+        "MEETING_STARTED",
+        "MEETING_ENDED",
+        "FORM_SUBMITTED"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "jira",
+      "name": "Jira",
+      "description": "Issues, comments and sprints of a Jira Cloud site",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Secret",
+          "placeholder": "Leave empty to have one issued, then paste it into the webhook's Secret",
+          "required": false,
+          "issued": true
+        }
+      ],
+      "verification": {
+        "scheme": "hmac",
+        "secret": "signing_secret",
+        "header": "X-Hub-Signature",
+        "prefix": "sha256="
+      },
+      "event": {
+        "kind": "{body:webhookEvent}",
+        "key": "{header:x-atlassian-webhook-identifier}",
+        "sender": "jira:{body:user.accountId}",
+        "occurred_at": "{body:timestamp}",
+        "summary": [
+          "{body:issue.key} {body:issue.fields.summary}",
+          "{body:sprint.name}"
+        ]
+      },
+      "events": [
+        "jira:issue_created",
+        "jira:issue_updated",
+        "jira:issue_deleted",
+        "comment_created",
+        "comment_updated",
+        "sprint_started",
+        "sprint_closed",
+        "jira:version_released"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "gitlab",
+      "name": "GitLab",
+      "description": "Pushes, merge requests, issues and pipelines of a GitLab project or group",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Signing Token",
+          "placeholder": "whsec_… from Generate signing token in the webhook",
+          "required": true,
+          "issued": false
+        }
+      ],
+      "verification": {
+        "scheme": "hmac_timestamped",
+        "secret": "signing_secret",
+        "header": "webhook-signature",
+        "timestamp_header": "webhook-timestamp",
+        "id_header": "webhook-id",
+        "payload": "{id}.{timestamp}.{body}",
+        "signature_format": "list",
+        "encoding": "base64",
+        "secret_format": "whsec"
+      },
+      "event": {
+        "kind": [
+          "{body:object_kind}.{body:object_attributes.action}",
+          "{body:object_kind}"
+        ],
+        "key": "{header:webhook-id}",
+        "sender": [
+          "gitlab:{body:user.username}",
+          "gitlab:{body:user_username}"
+        ],
+        "summary": [
+          "{body:object_attributes.title}",
+          "{body:project.path_with_namespace} {body:ref}"
+        ]
+      },
+      "events": [
+        "push",
+        "tag_push",
+        "merge_request.open",
+        "merge_request.update",
+        "merge_request.merge",
+        "merge_request.close",
+        "issue.open",
+        "issue.close",
+        "note",
+        "pipeline",
+        "deployment",
+        "release.create"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "bitbucket",
+      "name": "Bitbucket",
+      "description": "Pushes, pull requests and comments of a Bitbucket Cloud repository",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Secret",
+          "placeholder": "Leave empty to have one issued, then paste it into the webhook's Secret",
+          "required": false,
+          "issued": true
+        }
+      ],
+      "verification": {
+        "scheme": "hmac",
+        "secret": "signing_secret",
+        "header": "X-Hub-Signature",
+        "prefix": "sha256="
+      },
+      "event": {
+        "kind": "{header:x-event-key}",
+        "key": "{header:x-request-uuid}",
+        "sender": "bitbucket:{body:actor.uuid}",
+        "summary": [
+          "{body:pullrequest.title}",
+          "{body:repository.full_name}"
+        ]
+      },
+      "events": [
+        "repo:push",
+        "pullrequest:created",
+        "pullrequest:updated",
+        "pullrequest:approved",
+        "pullrequest:fulfilled",
+        "pullrequest:rejected",
+        "pullrequest:comment_created",
+        "issue:created",
+        "issue:updated"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "vercel",
+      "name": "Vercel",
+      "description": "Deployments and projects on Vercel",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Secret",
+          "placeholder": "Webhook secret shown at creation, or the integration's client secret",
+          "required": true,
+          "issued": false
+        }
+      ],
+      "verification": {
+        "scheme": "hmac",
+        "secret": "signing_secret",
+        "header": "x-vercel-signature",
+        "algorithm": "sha1"
+      },
+      "event": {
+        "kind": "{body:type}",
+        "key": "{body:id}",
+        "occurred_at": "{body:createdAt}",
+        "summary": [
+          "{body:payload.deployment.url}",
+          "{body:payload.project.name}"
+        ]
+      },
+      "events": [
+        "deployment.created",
+        "deployment.succeeded",
+        "deployment.ready",
+        "deployment.error",
+        "deployment.canceled",
+        "deployment.promoted",
+        "project.created",
+        "project.removed"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "resend",
+      "name": "Resend",
+      "description": "Sent, delivered, bounced and opened emails in Resend",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Signing Secret",
+          "placeholder": "whsec_… from the webhook page",
+          "required": true,
+          "issued": false
+        }
+      ],
+      "verification": {
+        "scheme": "hmac_timestamped",
+        "secret": "signing_secret",
+        "header": "svix-signature",
+        "timestamp_header": "svix-timestamp",
+        "id_header": "svix-id",
+        "payload": "{id}.{timestamp}.{body}",
+        "signature_format": "list",
+        "encoding": "base64",
+        "secret_format": "whsec"
+      },
+      "event": {
+        "kind": "{body:type}",
+        "key": "{header:svix-id}",
+        "occurred_at": "{body:created_at}",
+        "summary": "{body:data.subject}"
+      },
+      "events": [
+        "email.sent",
+        "email.delivered",
+        "email.delivery_delayed",
+        "email.bounced",
+        "email.complained",
+        "email.opened",
+        "email.clicked",
+        "contact.created",
+        "contact.updated"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "clerk",
+      "name": "Clerk",
+      "description": "Users, sessions and organizations in Clerk",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Signing Secret",
+          "placeholder": "whsec_… from the endpoint in the Clerk dashboard",
+          "required": true,
+          "issued": false
+        }
+      ],
+      "verification": {
+        "scheme": "hmac_timestamped",
+        "secret": "signing_secret",
+        "header": "svix-signature",
+        "timestamp_header": "svix-timestamp",
+        "id_header": "svix-id",
+        "payload": "{id}.{timestamp}.{body}",
+        "signature_format": "list",
+        "encoding": "base64",
+        "secret_format": "whsec"
+      },
+      "event": {
+        "kind": "{body:type}",
+        "key": "{header:svix-id}",
+        "occurred_at": "{body:timestamp}",
+        "summary": [
+          "{body:data.email_addresses.0.email_address}",
+          "{body:data.name}"
+        ]
+      },
+      "events": [
+        "user.created",
+        "user.updated",
+        "user.deleted",
+        "session.created",
+        "organization.created",
+        "organizationMembership.created",
+        "organizationInvitation.accepted"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "docusign",
+      "name": "DocuSign",
+      "description": "Envelope and recipient events from DocuSign Connect (JSON SIM, HMAC on)",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "HMAC Key",
+          "placeholder": "The first HMAC key on the Connect screen",
+          "required": true,
+          "issued": false
+        }
+      ],
+      "verification": {
+        "scheme": "hmac",
+        "secret": "signing_secret",
+        "header": "X-DocuSign-Signature-1",
+        "encoding": "base64"
+      },
+      "event": {
+        "kind": "{body:event}",
+        "key": "{body:data.envelopeId}:{body:event}:{body:generatedDateTime}",
+        "occurred_at": "{body:generatedDateTime}",
+        "summary": "{body:data.envelopeSummary.emailSubject}"
+      },
+      "events": [
+        "envelope-sent",
+        "envelope-delivered",
+        "envelope-completed",
+        "envelope-declined",
+        "envelope-voided",
+        "recipient-sent",
+        "recipient-completed",
+        "recipient-declined"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
+      "slug": "clickup",
+      "name": "ClickUp",
+      "description": "Tasks, statuses and comments in a ClickUp workspace",
+      "credentials": [
+        {
+          "key": "signing_secret",
+          "label": "Webhook Secret",
+          "placeholder": "secret returned when the webhook is created",
+          "required": true,
+          "issued": false
+        }
+      ],
+      "verification": {
+        "scheme": "hmac",
+        "secret": "signing_secret",
+        "header": "X-Signature"
+      },
+      "event": {
+        "kind": "{body:event}",
+        "key": "{body:history_items.0.id}",
+        "sender": "clickup:{body:history_items.0.user.id}",
+        "occurred_at": "{body:history_items.0.date}",
+        "summary": "{body:task_id}"
+      },
+      "events": [
+        "taskCreated",
+        "taskUpdated",
+        "taskStatusUpdated",
+        "taskAssigneeUpdated",
+        "taskDueDateUpdated",
+        "taskCommentPosted",
+        "taskDeleted",
+        "listCreated"
+      ],
+      "icon": "webhook",
+      "delivery": "webhook"
+    },
+    {
       "slug": "mcp_events",
       "name": "MCP Events",
       "description": "Events a connected MCP server offers (MCP Events, draft SEP-3415): pick the server, one of its events and its arguments; delivered by a webhook subscription or by polling",

@@ -1,6 +1,7 @@
 import type {
   AgentClientSummary,
   ClientResponse,
+  ModelInstanceResponse,
 } from "@/api/client/types.gen";
 
 /** A chat model of the workspace a platform agent runs on. */
@@ -9,6 +10,8 @@ export type PlatformModel = {
   name: string;
   provider: string | null;
   iconUrl: string | null;
+  /** The model as the model selector lists it: its configuration and tags. */
+  instance: ModelInstanceResponse;
 };
 
 /** A Codex or Claude Code client: a harness a task can be given to directly. */

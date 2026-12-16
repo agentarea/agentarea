@@ -82,7 +82,6 @@ func (q *Queries) CountCatalogMCPItems(ctx context.Context, arg CountCatalogMCPI
 }
 
 const countTenantMCPSpecs = `-- name: CountTenantMCPSpecs :one
-
 SELECT count(*) FROM mcp_servers s
 WHERE s.workspace_id = $1 AND s.id = ANY($2::uuid[])
   AND ($3::uuid[] IS NULL OR s.id = ANY($3::uuid[]))
@@ -104,9 +103,6 @@ type CountTenantMCPSpecsParams struct {
 	Search      pgtype.Text
 }
 
-// The tenant half of list_servers (_build_list_query): the workspace's rows
-// the caller may read, without specs of a deactivated registry. A NULL
-// filter is no filter; readable is always applied.
 func (q *Queries) CountTenantMCPSpecs(ctx context.Context, arg CountTenantMCPSpecsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countTenantMCPSpecs,
 		arg.WorkspaceID,
@@ -603,6 +599,34 @@ func (q *Queries) SetMCPSpecJSONSpec(ctx context.Context, arg SetMCPSpecJSONSpec
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const tenantMCPSpecIDs = `-- name: TenantMCPSpecIDs :many
+
+SELECT id FROM mcp_servers WHERE workspace_id = $1
+`
+
+// The tenant half of list_servers (_build_list_query): the workspace's rows
+// the caller may read, without specs of a deactivated registry. A NULL
+// filter is no filter; readable is always applied.
+func (q *Queries) TenantMCPSpecIDs(ctx context.Context, workspaceID string) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, tenantMCPSpecIDs, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateMCPSpec = `-- name: UpdateMCPSpec :one

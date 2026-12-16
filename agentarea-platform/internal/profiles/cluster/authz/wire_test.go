@@ -139,8 +139,9 @@ func goScenarios(c *Client, base string) map[string]func(ctx context.Context) (a
 			return kauthz.MemberWorkspaceIDs(ctx, c, "u1")
 		},
 		"readable_resource_ids": func(ctx context.Context) (any, error) {
-			ids, err := kauthz.ReadableResourceIDs(ctx, c, "User:u1")
-			return sortedKeys(ids), err
+			ids, err := c.ListObjects(ctx, "User:u1", kauthz.CanRead, kauthz.TypeResource)
+			slices.Sort(ids)
+			return ids, err
 		},
 		"make_personal":        func(ctx context.Context) (any, error) { return none(kauthz.MakePersonal(ctx, c, "c1")) },
 		"share_with_workspace": func(ctx context.Context) (any, error) { return none(kauthz.ShareWithWorkspace(ctx, c, "c1")) },

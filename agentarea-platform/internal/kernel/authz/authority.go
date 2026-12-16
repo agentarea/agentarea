@@ -141,37 +141,3 @@ func (a Admins) RequireOf(ctx context.Context, c *authn.Caller, workspaceID stri
 	}
 	return nil
 }
-
-// Edge actions on an agent (auth/access.py).
-const (
-	AgentRead    = "agent:read"
-	AgentWrite   = "agent:write"
-	AgentExecute = "agent:execute"
-	AgentStream  = "agent:stream"
-)
-
-// EdgeDecision is the answer of AuthorizeAgentAction.
-type EdgeDecision struct {
-	Allowed bool
-	Reason  string
-}
-
-// AuthorizeAgentAction is the one edge admission decision every protocol
-// (REST, A2A, MCP, triggers) asks: may p perform action on the agent. A nil p
-// is anonymous; there are no public grants, so it is refused. An agent's key
-// reaches that agent only. Otherwise the agent's workspace must be accessible.
-func AuthorizeAgentAction(p *authn.Principal, action, agentWorkspaceID, agentID string) EdgeDecision {
-	if p == nil {
-		return EdgeDecision{Reason: "anonymous subject and no public grant"}
-	}
-	if p.BoundAgentID != "" {
-		if p.BoundAgentID == agentID && p.BoundWorkspaceID == agentWorkspaceID {
-			return EdgeDecision{Allowed: true, Reason: "agent key"}
-		}
-		return EdgeDecision{Reason: "key bound to agent " + p.BoundAgentID}
-	}
-	if slices.Contains(p.AccessibleWorkspaces, agentWorkspaceID) {
-		return EdgeDecision{Allowed: true, Reason: "workspace scope"}
-	}
-	return EdgeDecision{Reason: "subject " + p.UserID + " not in agent workspace " + agentWorkspaceID}
-}

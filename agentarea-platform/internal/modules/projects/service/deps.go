@@ -20,6 +20,8 @@ type Store interface {
 	Create(ctx context.Context, s db.Session, id uuid.UUID, createdBy string, n domain.New, now time.Time) (domain.Project, error)
 	Get(ctx context.Context, s db.Session, id uuid.UUID) (domain.Project, bool, error)
 	List(ctx context.Context, s db.Session, limit, offset int32) ([]domain.Project, error)
+	// IDs are the ids of every project of the workspace.
+	IDs(ctx context.Context, s db.Session) ([]uuid.UUID, error)
 	// ListByIDs is the workspace's projects among ids, oldest first.
 	ListByIDs(ctx context.Context, s db.Session, ids []uuid.UUID, limit, offset int32) ([]domain.Project, error)
 	Node(ctx context.Context, s db.Session, id uuid.UUID) (domain.Node, bool, error)
@@ -36,7 +38,6 @@ type Store interface {
 type Graph interface {
 	authz.Checker
 	authz.BatchChecker
-	authz.Lister
 	authz.Reader
 	authz.Writer
 }

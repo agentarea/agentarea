@@ -88,6 +88,7 @@ export async function WorkplaceData({
     icon: agent.icon ?? null,
     modelId: agent.model_id ?? null,
     client: agent.client ?? null,
+    isPlatform: agent.is_platform ?? false,
   }));
   const platformAgentId = runnable.find((agent) => agent.is_platform)?.id;
 

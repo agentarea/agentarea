@@ -178,7 +178,7 @@ func TestCreateDelegationTaskStoresTheChildUnderItsParent(t *testing.T) {
 	p, parent := seed(t, d)
 	child := uuid.NewString()
 	audit := &fakeAudit{}
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: audit, Agents: fakeAgents{
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: audit, Agents: fakeAgents{
 		child: {Name: "helper", ModelID: "m1"},
 	}})
 	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "helper",
@@ -213,7 +213,7 @@ func TestCreateDelegationTaskToAnAgentOnAClientNamesItsRunner(t *testing.T) {
 	d := openDB(t)
 	p, parent := seed(t, d)
 	child := uuid.NewString()
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
 		child: {Name: "coder", ClientID: "client-1"},
 	}})
 	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "coder", RunBudget: dec("1")})
@@ -229,7 +229,7 @@ func TestASubtaskIsStoredWithTheTaskItWorksOn(t *testing.T) {
 	d := openDB(t)
 	p, parent := seed(t, d)
 	child := uuid.NewString()
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
 		child: {Name: "helper", ModelID: "m1"},
 	}})
 	in := DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "helper", RunBudget: dec("1"),
@@ -254,7 +254,7 @@ func TestASubtaskActsForTheParentsEndUserWithoutItsWebhook(t *testing.T) {
 		t.Fatal(err)
 	}
 	child := uuid.NewString()
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
 		child: {Name: "estimator", ModelID: "m1"},
 	}})
 	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "estimator", RunBudget: dec("1")})
@@ -285,7 +285,7 @@ func TestADelegationPastItsTaskLimitDoesNotStart(t *testing.T) {
 	child := uuid.NewString()
 	quota := governanceapi.TaskQuota{RuleID: uuid.NewString(), Per: "billingUserId", Period: "month", Plan: "plan",
 		ByPlan: map[string]int64{"basic": 2}, Message: "Лимит смет исчерпан."}
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{quotas: []governanceapi.TaskQuota{quota}}, Log: quiet(), Audit: &fakeAudit{},
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{quotas: []governanceapi.TaskQuota{quota}}, Log: quiet(), Audit: &fakeAudit{},
 		Agents: fakeAgents{child: {Name: "estimator", ModelID: "m1"}}})
 	start := func(exec string) DelegationOutput {
 		t.Helper()
@@ -333,7 +333,7 @@ func TestAParentContinuesItsClosedSubtask(t *testing.T) {
 	p, parent := seed(t, d)
 	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
 	child, other := uuid.NewString(), uuid.NewString()
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{},
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{},
 		Agents: fakeAgents{child: {Name: "estimator", ModelID: "m1"}, other: {Name: "writer", ModelID: "m1"}}})
 	created, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child,
 		TargetAgentName: "estimator", Message: "Посчитай санузел", RunBudget: dec("1"), ExecutionID: "e1"})

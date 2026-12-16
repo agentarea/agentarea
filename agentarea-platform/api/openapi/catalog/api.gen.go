@@ -1201,6 +1201,9 @@ type BundleProject struct {
 	Key          string    `json:"key"`
 	Name         string    `json:"name"`
 
+	// Parent Key of the bundle's project this one sits inside; omitted at the top of the workspace.
+	Parent *string `json:"parent"`
+
 	// RenamedFrom The key an earlier install of this bundle knew the object by; the redeploy updates that object in place under the new key.
 	RenamedFrom *string `json:"renamed_from"`
 

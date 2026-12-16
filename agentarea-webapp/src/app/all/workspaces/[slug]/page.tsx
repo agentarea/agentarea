@@ -1,13 +1,15 @@
+import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { InboxPageSkeleton } from "@/components/Inbox/InboxPageSkeleton";
 import { Button } from "@/components/ui/button";
 import Link from "@/components/WorkspaceLink";
 import { getWorkspaces } from "@/lib/workspace-context";
 import { WORKSPACE_HOME, workspacePath } from "@/lib/workspace-routes";
-import { WorkspaceSummary } from "../../components/AllWorkspacesLists";
-import { AllWorkspacesPage } from "../../components/AllWorkspacesPage";
+import { AllInboxData } from "../../inbox/AllInboxData";
 
-export default async function AllWorkspaceSummaryPage({
+/** One workspace's inbox, acted on in place without switching to it. */
+export default async function AllWorkspaceInboxPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
@@ -21,17 +23,17 @@ export default async function AllWorkspaceSummaryPage({
   if (!workspace) notFound();
 
   return (
-    <AllWorkspacesPage
-      title={workspace.name}
-      controls={
-        <Button size="sm" variant="outline" asChild>
-          <Link href={workspacePath(workspace.slug, WORKSPACE_HOME)}>
-            {t("openWorkspace")}
-          </Link>
-        </Button>
-      }
-    >
-      <WorkspaceSummary slug={workspace.slug} />
-    </AllWorkspacesPage>
+    <Suspense fallback={<InboxPageSkeleton />}>
+      <AllInboxData
+        workspace={{ slug: workspace.slug, name: workspace.name }}
+        controls={
+          <Button size="sm" variant="outline" asChild>
+            <Link href={workspacePath(workspace.slug, WORKSPACE_HOME)}>
+              {t("openWorkspace")}
+            </Link>
+          </Button>
+        }
+      />
+    </Suspense>
   );
 }

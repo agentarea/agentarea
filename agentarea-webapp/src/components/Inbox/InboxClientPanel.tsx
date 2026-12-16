@@ -5,6 +5,7 @@ import { ChevronRight, Clock, ExternalLink, Wallet, X } from "lucide-react";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import type { ApprovalDecisionResult } from "@/components/Approvals/ApprovalDecisionCard";
 import { TaskConversation } from "@/components/Chat/TaskConversation";
+import { extractTaskResult } from "@/components/Chat/taskResult";
 import { InboxDoneButton } from "@/components/Inbox/InboxDoneButton";
 import {
   fmtCost,
@@ -18,8 +19,6 @@ import { StatusIndicator } from "@/components/ui/status-indicator";
 import Link from "@/components/WorkspaceLink";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
-import { extractInboxResult } from "./inboxResult";
-import { InboxResultMessage } from "./InboxResultMessage";
 
 interface InboxClientPanelProps {
   task: InboxTask | null;
@@ -54,22 +53,14 @@ export function InboxClientPanel({
   const status = task.status;
   const pend = isPending(status);
   const agentName = task.agent_name || t("row.unknownAgent");
-  const hasResult = extractInboxResult(task.result).kind !== "empty";
+  const hasResult = extractTaskResult(task.result).kind !== "empty";
   const failureText = task.error || task.failure_reason;
   const failureKind = status === "blocked" ? "attention" : "failed";
 
-  // Shown only when the transcript carries no assistant answer of its own —
-  // an approval still waiting to run, or a task whose output lives in the
-  // record rather than the event stream.
+  // Shown only when the transcript carries no assistant answer of its own,
+  // under the task's recorded result the conversation sets there itself.
   const resultFallback = (
     <>
-      <InboxResultMessage
-        id={String(task.id)}
-        agentId={task.agent_id}
-        result={task.result}
-        agentName={agentName}
-        timestamp={task.created_at}
-      />
       {!hasResult && failureText && (
         <StatusIndicator
           kind={failureKind}
@@ -170,6 +161,7 @@ export function InboxClientPanel({
             status,
             created_at: task.created_at,
             created_by: task.created_by ?? null,
+            result: task.result,
           }}
           currentStatus={status}
           fallback={resultFallback}

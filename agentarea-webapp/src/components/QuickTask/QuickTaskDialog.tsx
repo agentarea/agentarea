@@ -128,6 +128,7 @@ export default function QuickTaskDialog() {
               icon: a.icon ?? null,
               modelId: a.model_id ?? null,
               client: a.client ?? null,
+              isPlatform: a.is_platform ?? false,
             })
           );
           const projectList: ProjectOption[] = (

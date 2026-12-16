@@ -1,19 +1,65 @@
 import { getTranslations } from "next-intl/server";
-import type { TaskDefinitionResponse } from "@/api/client/types.gen";
+import type {
+  TaskDefinitionResponse,
+  TriggerResponse,
+} from "@/api/client/types.gen";
+import {
+  describeTriggerSchedule,
+  getTriggerHealth,
+} from "@/app/w/[workspace]/(main)/triggers/components/triggerDisplay";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import EmptyState from "@/components/EmptyState";
 import GridAndTableViews from "@/components/GridAndTableViews/GridAndTableViews";
 import SavedTasksScene from "@/components/illustrations/SavedTasksScene";
-import { listAgents, listTaskDefinitions } from "@/lib/api";
+import SectionLoadError from "@/components/SectionLoadError";
+import Link from "@/components/WorkspaceLink";
+import { listAgents, listTaskDefinitions, listTriggers } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api-errors";
 import { unwrapSoftBreaks } from "@/lib/events/toolText";
 import { RunSavedTaskButton } from "./RunSavedTaskButton";
 
-/** Saved tasks, narrowed by `query` to those whose name, text or agent has it. */
-export default async function SavedTasksContent({ query }: { query: string }) {
+// The API's ceiling: a page past it would show its tasks as manual.
+const ALL = 1000;
+
+/**
+ * Saved tasks, narrowed by `query` to those whose name, text or agent has it,
+ * or to one agent's. Each says when it runs: the triggers that start it.
+ */
+export default async function SavedTasksContent({
+  query,
+  agentId,
+}: {
+  query: string;
+  /** One agent's saved tasks, without the agent column; none renders nothing. */
+  agentId?: string;
+}) {
   const t = await getTranslations("TasksPage");
-  const [{ data: definitions = [] }, { data: agents = [] }] = await Promise.all(
-    [listTaskDefinitions(), listAgents()]
+  const tTriggers = await getTranslations("TriggersCard");
+  const [definitionsRes, agentsRes, triggersRes] = await Promise.all([
+    listTaskDefinitions({ agent_id: agentId, limit: ALL }),
+    agentId ? Promise.resolve({ data: [], error: undefined }) : listAgents(),
+    listTriggers({ agent_id: agentId, limit: ALL }),
+  ]);
+  const failed = [definitionsRes, agentsRes, triggersRes].find(
+    (res) => res.error
   );
+  if (failed) {
+    return (
+      <SectionLoadError
+        message={apiErrorMessage(failed, t("savedLoadFailed"))}
+      />
+    );
+  }
+  const definitions = definitionsRes.data ?? [];
+  const agents = agentsRes.data ?? [];
+  const startedBy = new Map<string, TriggerResponse[]>();
+  for (const trigger of (triggersRes.data ?? []) as TriggerResponse[]) {
+    if (!trigger.task_definition_id) continue;
+    startedBy.set(trigger.task_definition_id, [
+      ...(startedBy.get(trigger.task_definition_id) ?? []),
+      trigger,
+    ]);
+  }
   const agentName = new Map(agents.map((a) => [a.id, a.name]));
   const needle = query.trim().toLocaleLowerCase();
   const shown = needle
@@ -23,6 +69,7 @@ export default async function SavedTasksContent({ query }: { query: string }) {
         )
       )
     : definitions;
+  if (agentId && shown.length === 0) return null;
 
   const columns = [
     {
@@ -39,20 +86,64 @@ export default async function SavedTasksContent({ query }: { query: string }) {
       ),
     },
     {
-      header: t("agent"),
-      accessor: "agent_id",
-      render: (agentId: string) => {
-        const name = agentName.get(agentId);
-        return name ? (
-          <div className="flex items-center gap-2 text-sm">
-            <AgentAvatar agent={{ id: agentId, name }} size="xs" />
-            <span className="truncate">{name}</span>
+      header: t("savedWhen"),
+      accessor: "id",
+      render: (id: string) => {
+        const triggers = startedBy.get(id) ?? [];
+        if (!triggers.length) {
+          return (
+            <span className="text-xs text-muted-foreground">
+              {t("savedManual")}
+            </span>
+          );
+        }
+        return (
+          <div className="flex flex-col gap-0.5 text-xs">
+            {triggers.map((trigger) => {
+              const on = getTriggerHealth(trigger) === "active";
+              return (
+                <Link
+                  key={trigger.id}
+                  href={`/triggers/${trigger.id}`}
+                  className="truncate hover:underline"
+                >
+                  <span
+                    className={on ? "text-foreground" : "text-muted-foreground"}
+                  >
+                    {trigger.trigger_type === "cron"
+                      ? describeTriggerSchedule(trigger)
+                      : tTriggers("event")}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {" · "}
+                    {on ? tTriggers("on") : tTriggers("off")}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
-        ) : (
-          <span className="text-xs text-muted-foreground">—</span>
         );
       },
     },
+    ...(agentId
+      ? []
+      : [
+          {
+            header: t("agent"),
+            accessor: "agent_id",
+            render: (agentId: string) => {
+              const name = agentName.get(agentId);
+              return name ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <AgentAvatar agent={{ id: agentId, name }} size="xs" />
+                  <span className="truncate">{name}</span>
+                </div>
+              ) : (
+                <span className="text-xs text-muted-foreground">—</span>
+              );
+            },
+          },
+        ]),
     {
       header: "",
       accessor: "id",
@@ -60,7 +151,7 @@ export default async function SavedTasksContent({ query }: { query: string }) {
     },
   ];
 
-  return (
+  const table = (
     <GridAndTableViews
       viewMode="table"
       data={shown}
@@ -89,5 +180,13 @@ export default async function SavedTasksContent({ query }: { query: string }) {
         )
       }
     />
+  );
+  return agentId ? (
+    <section className="mb-6">
+      <h2 className="mb-2 text-[13px] font-semibold">{t("agentSavedTitle")}</h2>
+      {table}
+    </section>
+  ) : (
+    table
   );
 }

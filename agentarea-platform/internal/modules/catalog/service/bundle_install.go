@@ -40,7 +40,7 @@ type bundleInstaller struct {
 	created        []created
 	updatedInPlace bool
 
-	mcpIDs, skillIDs, agentIDs, streamIDs, openapiIDs, taskIDs map[string]string
+	mcpIDs, skillIDs, agentIDs, streamIDs, openapiIDs, taskIDs, projectIDs map[string]string
 }
 
 func refusalOf(err error) (string, bool) {
@@ -311,6 +311,15 @@ func (in *bundleInstaller) recordOrphans(ctx context.Context) error {
 			return err
 		}
 		detail := orphanedDetail
+		if orphanTrigger(ref.Kind) {
+			if err := in.authorizeUpdate(ctx, ref.Kind, ref.Key, *ref.ID); err != nil {
+				return err
+			}
+			if err := in.w.b.d.Triggers.SetTriggerEnabled(ctx, *ref.ID, false); err != nil {
+				return err
+			}
+			detail = orphanedTriggerDetail
+		}
 		in.add(InstalledEntity{Kind: ref.Kind, Key: ref.Key, Name: ref.Name, Action: ActionOrphaned, ID: ref.ID, Detail: &detail, Fingerprint: fp})
 	}
 	return nil

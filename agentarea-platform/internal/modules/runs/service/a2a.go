@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
@@ -66,12 +67,22 @@ func (r A2ARuns) Start(ctx context.Context, in agentsapi.A2AStart) (string, erro
 	return id, nil
 }
 
-func (r A2ARuns) Task(ctx context.Context, taskID string, live bool) (agentsapi.A2ATask, bool, error) {
+// agentTask is the agent's task of the caller's workspace; false when the
+// workspace has none with this id or it is another agent's.
+func (r A2ARuns) agentTask(ctx context.Context, agentID, taskID string) (authn.Caller, Task, bool, error) {
 	c, err := caller(ctx)
 	if err != nil {
-		return agentsapi.A2ATask{}, false, err
+		return authn.Caller{}, Task{}, false, err
 	}
 	t, ok, err := r.s.loadTask(ctx, c.Workspace, taskID)
+	if err != nil || !ok || t.AgentID != agentID {
+		return c, Task{}, false, err
+	}
+	return c, t, true, nil
+}
+
+func (r A2ARuns) Task(ctx context.Context, agentID, taskID string, live bool) (agentsapi.A2ATask, bool, error) {
+	_, t, ok, err := r.agentTask(ctx, agentID, taskID)
 	if err != nil || !ok {
 		return agentsapi.A2ATask{}, false, err
 	}
@@ -96,12 +107,8 @@ func (r A2ARuns) MayAct(ctx context.Context, t agentsapi.A2ATask) error {
 	return nil
 }
 
-func (r A2ARuns) Cancel(ctx context.Context, taskID string) (bool, error) {
-	c, err := caller(ctx)
-	if err != nil {
-		return false, err
-	}
-	t, ok, err := r.s.loadTask(ctx, c.Workspace, taskID)
+func (r A2ARuns) Cancel(ctx context.Context, agentID, taskID string) (bool, error) {
+	c, t, ok, err := r.agentTask(ctx, agentID, taskID)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -161,12 +168,15 @@ func (r A2ARuns) AgentTasks(ctx context.Context, agentID string, limit, offset i
 	return out, total, nil
 }
 
-func (r A2ARuns) SetParameters(ctx context.Context, taskID string, params wirejson.Object) error {
-	c, err := caller(ctx)
+func (r A2ARuns) SetParameters(ctx context.Context, agentID, taskID string, params wirejson.Object) error {
+	c, t, ok, err := r.agentTask(ctx, agentID, taskID)
 	if err != nil {
 		return err
 	}
-	id, ok := parseID(taskID)
+	if !ok {
+		return agentsapi.ErrA2ATaskNotFound
+	}
+	id, ok := parseID(t.ID)
 	if !ok {
 		return errors.New("task id is not a UUID")
 	}

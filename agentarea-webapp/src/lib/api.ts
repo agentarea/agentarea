@@ -1466,6 +1466,7 @@ export const listTriggers = async (params?: {
   agent_id?: string;
   trigger_type?: TriggerType;
   active_only?: boolean;
+  limit?: number;
 }) => {
   const { data, error } = await sdk.listTriggersV1TriggersGet({
     client: serverClient,
@@ -2956,9 +2957,13 @@ export const getAnalyticsConfig = async () => {
   return withStatus(result);
 };
 
-export const listTaskDefinitions = async () => {
+export const listTaskDefinitions = async (query?: {
+  agent_id?: string;
+  limit?: number;
+}) => {
   const result = await sdk.listTaskDefinitionsV1TaskDefinitionsGet({
     client: serverClient,
+    query,
   });
   return withStatus(result);
 };

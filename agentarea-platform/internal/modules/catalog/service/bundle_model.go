@@ -116,7 +116,9 @@ type BundleProject struct {
 	Key, Name, Description      string
 	Instructions                *string
 	Agents, Connections, Skills []string
-	RenamedFrom                 *string
+	// Parent is the key of the bundle's project this one sits inside.
+	Parent      *string
+	RenamedFrom *string
 }
 
 // BundleSkill is a skill the bundle creates.
@@ -1182,6 +1184,11 @@ func bundleProjectFrom(c *checker, v any, loc []any) (BundleProject, bool) {
 	if v, ok := f.get("instructions"); ok {
 		out.Instructions, _ = c.optStr(v, 0, f.at("instructions"))
 	}
+	if v, ok := f.get("parent"); ok && v != nil {
+		if s, ok := c.str(v, 1, 0, f.at("parent")); ok {
+			out.Parent = &s
+		}
+	}
 	for _, l := range []struct {
 		key string
 		dst *[]string
@@ -1193,7 +1200,7 @@ func bundleProjectFrom(c *checker, v any, loc []any) (BundleProject, bool) {
 		}
 	}
 	out.RenamedFrom = c.renamedFrom(f)
-	known := []string{"key", "name", "description", "instructions", "agents", "connections", "skills", "renamed_from"}
+	known := []string{"key", "name", "description", "instructions", "agents", "connections", "skills", "parent", "renamed_from"}
 	c.extra(o, known, loc)
 	return out, c.count() == before
 }
@@ -1596,9 +1603,14 @@ func (t BundleTask) dump() wirejson.Object {
 }
 
 func (p BundleProject) dump() wirejson.Object {
-	return withRenamedFrom(wirejson.Object{{Key: "key", Value: p.Key}, {Key: "name", Value: p.Name}, {Key: "description", Value: p.Description},
+	out := wirejson.Object{{Key: "key", Value: p.Key}, {Key: "name", Value: p.Name}, {Key: "description", Value: p.Description},
 		{Key: "instructions", Value: optStrValue(p.Instructions)}, {Key: "agents", Value: strList(p.Agents)}, {Key: "connections", Value: strList(p.Connections)},
-		{Key: "skills", Value: strList(p.Skills)}}, p.RenamedFrom)
+		{Key: "skills", Value: strList(p.Skills)}}
+	// Written only when set, so a project without one keeps its fingerprint.
+	if p.Parent != nil {
+		out = append(out, wirejson.Member{Key: "parent", Value: *p.Parent})
+	}
+	return withRenamedFrom(out, p.RenamedFrom)
 }
 
 func (w BundleStreamWriter) dump() wirejson.Object {

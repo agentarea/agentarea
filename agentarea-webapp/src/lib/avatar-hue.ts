@@ -39,7 +39,7 @@ export function isAvatarHue(value: unknown): value is AvatarHue {
  * eight long, so a plain djb2 would pick a swatch from three low bits alone and
  * hand sequential ids (`agent-1`, `agent-2`) the same colour.
  */
-function hash(seed: string): number {
+export function stableHash(seed: string): number {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) {
     h ^= seed.charCodeAt(i);
@@ -53,7 +53,7 @@ function hash(seed: string): number {
 
 /** Stable hue for anything with an id but no chosen colour. */
 export function deterministicHue(seed: string): AvatarHue {
-  return AVATAR_HUE_NAMES[hash(seed) % AVATAR_HUE_NAMES.length];
+  return AVATAR_HUE_NAMES[stableHash(seed) % AVATAR_HUE_NAMES.length];
 }
 
 /** Hands the hue to CSS, which is the only part of the ramp that varies. */

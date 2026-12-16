@@ -41,6 +41,9 @@ type world struct {
 	setCap  *money.Decimal
 	err     error
 	readErr error
+	// invokers are the user:agent pairs the graph grants can_invoke.
+	invokers map[string]bool
+	checkErr error
 }
 
 func (w *world) note(s string) { w.calls = append(w.calls, s) }
@@ -173,13 +176,25 @@ func (w *world) Read(context.Context, authz.Query) ([]authz.Tuple, error) {
 	return out, nil
 }
 
+func (w *world) BatchCheck(_ context.Context, items []authz.CheckItem) ([]bool, error) {
+	w.note("access")
+	if w.checkErr != nil {
+		return nil, w.checkErr
+	}
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i] = it.Relation == authz.CanInvoke && it.ObjectType == authz.TypeResource && w.invokers[it.Subject+"|"+it.ObjectID]
+	}
+	return out, nil
+}
+
 var now = time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 
 func newService(w *world, admin error) *Service {
 	return New(Deps{DB: fakeDB{}, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return now },
 		Admin: func(context.Context) error { return admin },
 		Reads: Reads{Ledger: w, Tasks: w, Triggers: w, AllTriggers: w, Wallets: w, Connections: w, Specs: w, Agents: w,
-			Lookup: w, Caps: w, Owners: w, Members: w}})
+			Lookup: w, Caps: w, Owners: w, Members: w, Access: w}})
 }
 
 func at(h int) *time.Time { t := now.Add(time.Duration(h) * time.Hour); return &t }
@@ -287,20 +302,33 @@ func TestPeopleAccessGraphDownIs503(t *testing.T) {
 }
 
 func TestPeopleAccessMatrix(t *testing.T) {
-	w := &world{members: []string{"u-me", "u-other"}, agents: []agentsapi.AgentName{{ID: "a1", Name: "Scout"}}}
+	w := &world{members: []string{"u-me", "u-other"}, agents: []agentsapi.AgentName{{ID: "a1", Name: "Scout"}},
+		invokers: map[string]bool{"User:u-me|a1": true}}
 	c := caller(t)
 	c.UserID, c.Email = "u-me", "me@example.com"
 	p, err := newService(w, nil).PeopleAccess(context.Background(), c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.TotalPeople != 3 || p.TotalAgents != 1 || !p.Complete || len(p.Access) != 3 || !p.Access[0].Allowed {
+	if p.TotalPeople != 3 || p.TotalAgents != 1 || !p.Complete || len(p.Access) != 3 {
 		t.Fatalf("matrix %+v", p)
 	}
 	for _, x := range p.People {
 		if (x.UserID == "u-me") != (x.Email != nil) {
 			t.Fatalf("email shown for %s", x.UserID)
 		}
+	}
+	for _, a := range p.Access {
+		if a.Allowed != (a.UserID == "u-me") {
+			t.Errorf("%s on %s: allowed %v, the graph grants only u-me", a.UserID, a.AgentID, a.Allowed)
+		}
+	}
+}
+
+func TestPeopleAccessWithTheGraphDownIs503(t *testing.T) {
+	w := &world{members: []string{"u-me"}, agents: []agentsapi.AgentName{{ID: "a1", Name: "Scout"}}, checkErr: errors.New("graph down")}
+	if _, err := newService(w, nil).PeopleAccess(context.Background(), caller(t)); !errors.Is(err, ErrMembershipGraphDown) {
+		t.Fatalf("err = %v", err)
 	}
 }
 

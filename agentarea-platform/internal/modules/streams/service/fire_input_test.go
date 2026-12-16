@@ -158,3 +158,19 @@ func jsonText(t *testing.T, v any) string {
 	}
 	return string(b)
 }
+
+func TestASavedTaskRunsWithItsTriggersParameters(t *testing.T) {
+	def := &TaskDefinitionText{Description: "Write the report.", Parameters: map[string]any{"period": "week", "lang": "en"}}
+	tr := domain.Trigger{Name: "Monthly", Type: "cron", TaskParameters: map[string]any{"period": "month"}}
+	params := buildTaskParameters(tr, nil, "", nil, def, time.Now())
+	if params["period"] != "month" || params["lang"] != "en" {
+		t.Errorf("the run's parameters are not the task's with the trigger's over them: %v", params)
+	}
+	ask, err := resolveTaskQuery(tr, nil, def)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(ask, "- period: month") || !strings.Contains(ask, "- lang: en") {
+		t.Errorf("the ask does not carry the trigger's parameters:\n%s", ask)
+	}
+}

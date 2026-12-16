@@ -56,16 +56,19 @@ export function useProviderModelGroups(
 ): GroupedSelectGroup[] {
   const t = useTranslations("ModelSelector");
   return React.useMemo(() => {
+    // Keyed by the configuration itself: two configurations may share a name,
+    // and folding them together would list their models as indistinguishable
+    // twins under one heading.
     const byConfig = new Map<string, LLMModelInstance[]>();
     for (const instance of modelInstances) {
-      const configName = instance.config_name || t("defaultConfiguration");
-      byConfig.set(configName, [...(byConfig.get(configName) ?? []), instance]);
+      const configId = instance.provider_config_id;
+      byConfig.set(configId, [...(byConfig.get(configId) ?? []), instance]);
     }
-    return [...byConfig].map(([configName, instances]): GroupedSelectGroup => {
+    return [...byConfig].map(([configId, instances]): GroupedSelectGroup => {
       const providerName = instances[0]?.provider_name || t("unknownProvider");
       return {
-        id: configName,
-        label: configName,
+        id: configId,
+        label: instances[0]?.config_name || t("defaultConfiguration"),
         description: providerName,
         icon: (
           <ProviderIcon
