@@ -19,7 +19,7 @@ export default function TriggerOverviewSkeleton() {
     >
       <OverviewHeroSkeleton />
 
-      <div className="w-full bg-muted/20 px-4 pb-11 pt-[18px] md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain">
+      <div className="w-full bg-background px-4 pb-11 pt-[18px] md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain">
         <StatStripSkeleton />
 
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">

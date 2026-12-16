@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import TasksList from "@/app/w/[workspace]/(main)/tasks/components/TasksList";
 import TasksSkeleton from "@/app/w/[workspace]/(main)/tasks/components/TasksSkeleton";
+import SavedTasksContent from "@/app/w/[workspace]/(main)/tasks/saved/components/SavedTasksContent";
 import EmptyState from "@/components/EmptyState";
 import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
 import TasksScene from "@/components/illustrations/TasksScene";
@@ -58,10 +59,7 @@ async function AgentTasksData({ agentId }: { agentId: string }) {
   // and reporting that as "no tasks yet" would hide every backend failure.
   if (error) {
     return (
-      <RetryEmptyState
-        title={t("error.loadFailed")}
-        description={error}
-      />
+      <RetryEmptyState title={t("error.loadFailed")} description={error} />
     );
   }
 
@@ -133,6 +131,11 @@ export default async function AgentTasksPage({ params }: Props) {
 
   return (
     <div className="h-full overflow-auto px-4 py-5">
+      {/* What the agent does regularly, then what it has run. */}
+      <Suspense fallback={null}>
+        <SavedTasksContent query="" agentId={agent.id} />
+      </Suspense>
+      <h2 className="mb-2 text-[13px] font-semibold">{t("agentRunsTitle")}</h2>
       <Suspense
         fallback={<TasksSkeleton viewMode="table" columns={skeletonColumns} />}
       >

@@ -8,6 +8,7 @@ import {
   listMCPServerInstances,
   listMCPServers,
   listOpenAPIConnections,
+  listTriggers,
   previewEffectivePolicy,
   type TaskResponse,
 } from "@/lib/api";
@@ -79,6 +80,7 @@ export async function AgentOverview({ agentId }: { agentId: string }) {
     policiesRes,
     modelInstanceRes,
     pricingCurrency,
+    triggersRes,
   ] = await Promise.all([
     getAgentOverview(realId).catch(thrown("Failed to load agent overview")),
     listAgentTasks(realId).catch(thrown("Failed to load agent tasks")),
@@ -101,6 +103,9 @@ export async function AgentOverview({ agentId }: { agentId: string }) {
         }))
       : Promise.resolve({ data: undefined, error: undefined }),
     getPricingCurrency(),
+    listTriggers({ agent_id: realId }).catch(
+      thrown("Failed to load agent triggers")
+    ),
   ]);
 
   const overview = overviewRes.data;
@@ -188,6 +193,10 @@ export async function AgentOverview({ agentId }: { agentId: string }) {
     hue,
     iconKey,
     status: getAgentStatusPresentation(agent.status || "inactive"),
+    triggerList:
+      triggersRes.error || !Array.isArray(triggersRes.data)
+        ? { error: apiErrorMessage(triggersRes, t("triggersLoadFailed")) }
+        : { items: triggersRes.data },
     // An agent on a client's runner runs the CLI's model, not a platform model instance.
     model: agent.client
       ? {
