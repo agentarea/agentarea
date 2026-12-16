@@ -3,14 +3,17 @@ import { getTranslations } from "next-intl/server";
 import ContentBlock from "@/components/ContentBlock/ContentBlock";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** A page that reads every workspace: its header, then its list once it loads. */
+/** A page that reads every workspace: its header, then its content once it loads. */
 export async function AllWorkspacesPage({
   title,
   controls,
+  fallback = <RowsSkeleton />,
   children,
 }: {
   title: string;
   controls?: ReactNode;
+  /** What shows while the content loads; rows by default. */
+  fallback?: ReactNode;
   children: ReactNode;
 }) {
   const t = await getTranslations("AllWorkspacesPage");
@@ -22,7 +25,7 @@ export async function AllWorkspacesPage({
       }}
       className="overflow-y-auto p-0"
     >
-      <Suspense fallback={<RowsSkeleton />}>{children}</Suspense>
+      <Suspense fallback={fallback}>{children}</Suspense>
     </ContentBlock>
   );
 }

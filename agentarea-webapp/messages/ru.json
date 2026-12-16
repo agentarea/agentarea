@@ -3747,7 +3747,10 @@
       "month": "Месяц"
     },
     "nextRun": "Следующий запуск: {title}, {when}",
-    "nothingInView": "{view, select, upcoming {Ближайших запусков нет} today {На сегодня ничего не запланировано} week {На этой неделе ничего не запланировано} other {В этом месяце ничего не запланировано}}"
+    "nothingInView": "{view, select, upcoming {Ближайших запусков нет} today {На сегодня ничего не запланировано} week {На этой неделе ничего не запланировано} other {В этом месяце ничего не запланировано}}",
+    "streams": "Стримы",
+    "allStreams": "Все стримы",
+    "streamsLoadFailed": "Стримы не загрузились."
   },
   "BudgetsPage": {
     "couldntLoadTitle": "Не удалось загрузить данные бюджета",
@@ -5117,14 +5120,12 @@
     "tasks": "Задачи",
     "loadFailed": "Не удалось загрузить воркспейсы",
     "untitledTask": "Задача без названия",
-    "wantsTool": "хочет запустить {tool}",
     "tasksEmpty": "Задач пока нет",
     "tasksEmptyDescription": "Ни в одном из ваших воркспейсов ещё не запускали задач.",
     "needsYou": "Ждут вас",
     "running": "Выполняются",
     "finished": "Завершены",
-    "openWorkspace": "Открыть воркспейс",
-    "workspaceEmptyDescription": "В этом воркспейсе ещё не запускали задач."
+    "openWorkspace": "Открыть воркспейс"
   },
   "MarkdownEditor": {
     "placeholder": "Пишите или нажмите / для блока",

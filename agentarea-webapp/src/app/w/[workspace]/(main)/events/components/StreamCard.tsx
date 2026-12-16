@@ -1,32 +1,7 @@
 import type { ReactNode } from "react";
 import type { StreamResponse } from "@/api/client/types.gen";
 import LinkedCard from "@/components/LinkedCard/LinkedCard";
-import { EntityAvatar } from "@/components/ui/entity-avatar";
-import { deterministicHue } from "@/lib/avatar-hue";
-import { EntityIcon } from "@/lib/entity-icons";
-import { isPlatformStream } from "@/lib/platformStream";
-
-/** The stream's tile in the house style: graphite, hued by its id. */
-export function StreamAvatar({
-  stream,
-  size,
-}: {
-  stream: StreamResponse;
-  size: number;
-}) {
-  return (
-    <EntityAvatar
-      size={size}
-      hue={deterministicHue(stream.id)}
-      icon={
-        <EntityIcon
-          kind={isPlatformStream(stream) ? "platformStream" : "stream"}
-        />
-      }
-      aria-hidden
-    />
-  );
-}
+import { StreamAvatar } from "@/components/StreamAvatar";
 
 /** A stream in the grid: a LinkedCard like a project's, opening its feed. */
 export default function StreamCard({
