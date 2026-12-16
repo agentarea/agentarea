@@ -3,7 +3,10 @@
 // render in the active language.
 import { getValidTimestamp } from "@/utils/dateUtils";
 
-type Translator = (key: string, values?: Record<string, string | number>) => string;
+type Translator = (
+  key: string,
+  values?: Record<string, string | number>
+) => string;
 
 export function formatRelTime(iso: string | null, t: Translator): string {
   const timestamp = getValidTimestamp(iso);

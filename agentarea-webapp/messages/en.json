@@ -3746,7 +3746,10 @@
       "month": "Month"
     },
     "nextRun": "Next run: {title}, {when}",
-    "nothingInView": "{view, select, upcoming {Nothing coming up} today {Nothing scheduled today} week {Nothing scheduled this week} other {Nothing scheduled this month}}"
+    "nothingInView": "{view, select, upcoming {Nothing coming up} today {Nothing scheduled today} week {Nothing scheduled this week} other {Nothing scheduled this month}}",
+    "streams": "Streams",
+    "allStreams": "All streams",
+    "streamsLoadFailed": "Streams didn't load."
   },
   "BudgetsPage": {
     "couldntLoadTitle": "Couldn't load budget data",
@@ -5116,14 +5119,12 @@
     "tasks": "Tasks",
     "loadFailed": "Couldn't load your workspaces",
     "untitledTask": "Untitled task",
-    "wantsTool": "wants to run {tool}",
     "tasksEmpty": "No tasks yet",
     "tasksEmptyDescription": "None of your workspaces has run a task.",
     "needsYou": "Needs you",
     "running": "Running",
     "finished": "Finished",
-    "openWorkspace": "Open workspace",
-    "workspaceEmptyDescription": "This workspace has not run a task."
+    "openWorkspace": "Open workspace"
   },
   "MarkdownEditor": {
     "placeholder": "Write, or press / for a block",

@@ -6,6 +6,7 @@ import type {
   AgentOverviewResponse,
   BalanceResponse,
   DashboardResponse,
+  StreamResponse,
   WorkspaceSettingsResponse,
 } from "@/api/client";
 import { env } from "@/env";
@@ -14,7 +15,12 @@ import { getAuthToken } from "./getAuthToken";
 import { getRequestWorkspaceSlug } from "./workspace-context";
 import { fillWorkspace } from "./workspace-url";
 
-async function authedFetch(path: string, init?: RequestInit) {
+/** `workspace` names the workspace when it is not the page's (an all-workspaces page). */
+async function authedFetch(
+  path: string,
+  init?: RequestInit,
+  workspace?: string
+) {
   const token = await getAuthToken();
   if (!token) {
     throw new Error(`[Dashboard Client] ${path} - No auth token available`);
@@ -28,7 +34,7 @@ async function authedFetch(path: string, init?: RequestInit) {
   }
   const url = fillWorkspace(
     `${env.AGENTAREA_API_URL}${path}`,
-    await getRequestWorkspaceSlug()
+    workspace ?? (await getRequestWorkspaceSlug())
   );
   return fetch(url, {
     ...init,
@@ -46,9 +52,10 @@ export type DashboardResult<T> = {
 /** A failed request keeps its status and the API's own error body. */
 async function request<T>(
   path: string,
-  init?: RequestInit
+  init?: RequestInit,
+  workspace?: string
 ): Promise<DashboardResult<T>> {
-  const res = await authedFetch(path, init);
+  const res = await authedFetch(path, init, workspace);
   if (res.ok) return { data: (await res.json()) as T, status: res.status };
 
   const body = await res.text();
@@ -61,8 +68,21 @@ async function request<T>(
   return { error, status: res.status };
 }
 
-export function getDashboard() {
-  return request<DashboardResponse>("/v1/workspaces/{workspace}/dashboard");
+export function getDashboard(workspace?: string) {
+  return request<DashboardResponse>(
+    "/v1/workspaces/{workspace}/dashboard",
+    undefined,
+    workspace
+  );
+}
+
+/** The workspace's streams, each with the newest event it received. */
+export function getStreams(workspace?: string) {
+  return request<StreamResponse[]>(
+    "/v1/workspaces/{workspace}/streams/",
+    undefined,
+    workspace
+  );
 }
 
 /** The workspace layout and the dashboard both ask; one request per render. */

@@ -1,12 +1,14 @@
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { DashboardData } from "@/app/w/[workspace]/(main)/dashboard/components/DashboardData";
+import DashboardSkeleton from "@/app/w/[workspace]/(main)/dashboard/components/DashboardSkeleton";
 import { Button } from "@/components/ui/button";
 import Link from "@/components/WorkspaceLink";
 import { getWorkspaces } from "@/lib/workspace-context";
 import { WORKSPACE_HOME, workspacePath } from "@/lib/workspace-routes";
-import { WorkspaceSummary } from "../../components/AllWorkspacesLists";
 import { AllWorkspacesPage } from "../../components/AllWorkspacesPage";
 
+/** One workspace at a glance, as its own dashboard shows it. */
 export default async function AllWorkspaceSummaryPage({
   params,
 }: {
@@ -30,8 +32,9 @@ export default async function AllWorkspaceSummaryPage({
           </Link>
         </Button>
       }
+      fallback={<DashboardSkeleton />}
     >
-      <WorkspaceSummary slug={workspace.slug} />
+      <DashboardData workspace={workspace.slug} />
     </AllWorkspacesPage>
   );
 }
