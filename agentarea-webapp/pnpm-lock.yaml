@@ -6,25 +6,26 @@ settings:
 
 overrides:
   '@ai-sdk/provider-utils@<3.0.28': 3.0.28
-  axios@>=1.0.0 <1.20.0: 1.20.0
   '@babel/core@<=7.29.0': 7.29.6
   '@babel/plugin-transform-modules-systemjs@<7.29.4': 7.29.4
+  '@hono/node-server@<2.1.6': 2.1.6
+  '@humanfs/node@<0.16.8': 0.16.8
+  '@modelcontextprotocol/sdk@>=1.12.0 <1.32.0': 1.32.0
+  axios@>=1.0.0 <1.20.0: 1.20.0
   baseline-browser-mapping@<2.11.0: 2.11.0
   body-parser@>=2.0.0 <2.4.0: 2.4.0
   brace-expansion@<1.1.21: 1.1.21
   brace-expansion@>=2.0.0 <2.1.7: 2.1.7
   brace-expansion@>=3.0.0 <5.0.12: 5.0.12
   browserslist@<4.28.7: 4.28.7
-  cross-spawn@<7.1.1: 7.1.1
   css-what@<8.1.0: 8.1.0
+  cross-spawn@<7.1.1: 7.1.1
   esbuild@>=0.27.3 <0.28.1: 0.28.1
   fast-copy@>=4.0.0 <4.1.0: 4.1.0
   fast-uri@>=3.0.0 <3.1.9: 3.1.9
   form-data@>=4.0.0 <4.0.6: 4.0.6
   glob@>=9.0.0 <14.0.2: 14.0.6
-  '@hono/node-server@<2.1.6': 2.1.6
   hono@<4.13.16: 4.13.16
-  '@humanfs/node@<0.16.8': 0.16.8
   icu-minify@<4.12.0: 4.12.0
   ip-address@<10.7.4: 10.7.4
   js-yaml@>=3.0.0 <3.15.0: 3.15.0
@@ -33,7 +34,6 @@ overrides:
   linkify-it@<5.0.2: 5.0.2
   markdown-it@<14.3.3: 14.3.3
   minimatch@>=7.0.0 <11.0.10: 11.0.10
-  '@modelcontextprotocol/sdk@>=1.12.0 <1.32.0': 1.32.0
   nanoid@<3.3.18: 3.3.18
   postcss-selector-parser@<7.1.6: 7.1.6
   postcss@<8.5.23: 8.5.23
@@ -48,6 +48,8 @@ overrides:
   ws@>=8.0.0 <8.23.0: 8.23.0
   yaml@>=2.0.0 <2.8.3: 2.8.3
   zod@<4.6.6: 4.6.6
+  semver@<6.3.2: 6.3.2
+  semver@>=7.0.0 <7.8.6: 7.8.6
 
 pnpmfileChecksum: rkslasoctzhaxe33ef7qr6pwaq
 
@@ -7558,22 +7560,12 @@ packages:
   secure-json-parse@4.1.0:
     resolution: {integrity: sha512-l4KnYfEyqYJxDwlNVyRfO2E4NTHfMKAWdUuA8J0yve2Dz/E/PdBepY03RvyJpssIpRFwJoCD55wA+mEDs6ByWA==}
 
-  semver@6.3.1:
-    resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
+  semver@6.3.2:
+    resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
 
-  semver@7.7.4:
-    resolution: {integrity: sha512-vFKC2IEtQnVhpT78h1Yp8wzwrf8CM+MzKMHGJZfBtzhZNycRFnXsHk6E5TxIkkMsgNS7mdX3AGB7x2QM2di4lA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
-  semver@7.8.4:
-    resolution: {integrity: sha512-rUCObTnP32Q08R2uuIrt7r9PlEonuTmtuXYcW6s5kjdlj3xbnwe+21yXptAUYcMAABLkYYTtnmzb3w3EDZfueA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -8570,7 +8562,7 @@ snapshots:
       debug: 4.4.3
       gensync: 1.0.0-beta.2
       json5: 2.2.3
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -8600,7 +8592,7 @@ snapshots:
       '@babel/helper-validator-option': 7.27.1
       browserslist: 4.28.7
       lru-cache: 5.1.1
-      semver: 6.3.1
+      semver: 6.3.2
 
   '@babel/helper-create-class-features-plugin@7.28.6(@babel/core@7.29.6)':
     dependencies:
@@ -8611,7 +8603,7 @@ snapshots:
       '@babel/helper-replace-supers': 7.28.6(@babel/core@7.29.6)
       '@babel/helper-skip-transparent-expression-wrappers': 7.27.1
       '@babel/traverse': 7.29.0
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -8620,7 +8612,7 @@ snapshots:
       '@babel/core': 7.29.6
       '@babel/helper-annotate-as-pure': 7.27.3
       regexpu-core: 6.4.0
-      semver: 6.3.1
+      semver: 6.3.2
 
   '@babel/helper-define-polyfill-provider@0.6.6(@babel/core@7.29.6)':
     dependencies:
@@ -9222,7 +9214,7 @@ snapshots:
       babel-plugin-polyfill-corejs3: 0.14.0(@babel/core@7.29.6)
       babel-plugin-polyfill-regenerator: 0.6.6(@babel/core@7.29.6)
       core-js-compat: 3.48.0
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -10071,7 +10063,7 @@ snapshots:
       ansi-colors: 4.1.3
       cross-spawn: 7.1.1
       open: 11.0.0
-      semver: 7.8.4
+      semver: 7.8.6
     transitivePeerDependencies:
       - magicast
 
@@ -10129,7 +10121,7 @@ snapshots:
       '@babel/traverse': 7.29.0
       '@babel/types': 7.29.0
       prettier: 3.6.2
-      semver: 7.7.4
+      semver: 7.8.6
     optionalDependencies:
       '@vue/compiler-sfc': 3.5.47
     transitivePeerDependencies:
@@ -12614,7 +12606,7 @@ snapshots:
       '@typescript-eslint/visitor-keys': 8.57.0
       debug: 4.4.3
       minimatch: 11.0.10
-      semver: 7.8.5
+      semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.4.0(typescript@5.9.3)
       typescript: 5.9.3
@@ -12982,7 +12974,7 @@ snapshots:
       '@babel/compat-data': 7.29.0
       '@babel/core': 7.29.6
       '@babel/helper-define-polyfill-provider': 0.6.6(@babel/core@7.29.6)
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -13796,7 +13788,7 @@ snapshots:
       object.fromentries: 2.0.8
       object.groupby: 1.0.3
       object.values: 1.2.1
-      semver: 6.3.1
+      semver: 6.3.2
       string.prototype.trimend: 1.0.9
       tsconfig-paths: 3.15.0
     optionalDependencies:
@@ -13854,7 +13846,7 @@ snapshots:
       object.values: 1.2.1
       prop-types: 15.8.1
       resolve: 2.0.0-next.5
-      semver: 6.3.1
+      semver: 6.3.2
       string.prototype.matchall: 4.0.12
       string.prototype.repeat: 1.0.0
 
@@ -14477,7 +14469,7 @@ snapshots:
 
   is-bun-module@2.0.0:
     dependencies:
-      semver: 7.8.5
+      semver: 7.8.6
 
   is-callable@1.2.7: {}
 
@@ -16422,13 +16414,9 @@ snapshots:
 
   secure-json-parse@4.1.0: {}
 
-  semver@6.3.1: {}
+  semver@6.3.2: {}
 
-  semver@7.7.4: {}
-
-  semver@7.8.4: {}
-
-  semver@7.8.5: {}
+  semver@7.8.6: {}
 
   send@1.2.1:
     dependencies:
@@ -16489,7 +16477,7 @@ snapshots:
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
-      semver: 7.8.5
+      semver: 7.8.6
     optionalDependencies:
       '@img/sharp-darwin-arm64': 0.35.5
       '@img/sharp-darwin-x64': 0.35.5
