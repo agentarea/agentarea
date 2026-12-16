@@ -5125,7 +5125,9 @@
     "needsYou": "Needs you",
     "running": "Running",
     "finished": "Finished",
-    "openWorkspace": "Open workspace"
+    "openWorkspace": "Open workspace",
+    "overview": "Overview",
+    "sections": "Workspace sections"
   },
   "MarkdownEditor": {
     "placeholder": "Write, or press / for a block",
