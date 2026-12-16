@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"sort"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
@@ -475,22 +477,92 @@ func (s *Surface) Cancel(ctx context.Context, agentID, taskID string) (wirejson.
 	if uncancellable(t.Status) {
 		return nil, httpx.HTTPError(http.StatusConflict, "Task already ended: "+t.Status)
 	}
-	execID := t.executionID()
 	var ok bool
 	if t.Status == "scheduled" {
 		ok, err = s.cancelScheduled(ctx, c.Workspace, t)
-		if err != nil {
-			return nil, s.internal(ctx, "Failed to cancel task", err)
-		}
-	} else if err := s.d.Executor.Cancel(ctx, execID); err != nil {
-		s.d.Log.ErrorContext(ctx, "Failed to cancel workflow", "workflow_id", execID, "error", err.Error())
 	} else {
-		ok = true
+		ok, err = s.stopRun(ctx, c, t)
+	}
+	if he, isHTTP := errors.AsType[*httpx.Error](err); isHTTP && he.Status < http.StatusInternalServerError {
+		return nil, err
+	}
+	if err != nil {
+		return nil, s.internal(ctx, "Failed to cancel task", err)
 	}
 	if !ok {
 		return nil, notFound("Task not found or already completed")
 	}
-	return wirejson.Object{{Key: "status", Value: "cancelled"}, {Key: "task_id", Value: t.ID}, {Key: "execution_id", Value: execID}}, nil
+	return wirejson.Object{{Key: "status", Value: "cancelled"}, {Key: "task_id", Value: t.ID}, {Key: "execution_id", Value: t.executionID()}}, nil
+}
+
+// stopRun cancels the workflow of t's run, which records the run's end. A task
+// whose workflow is gone or closed without recording its end (it never started,
+// or Temporal ended it) is closed here, unless a run may still start for it.
+func (s *Surface) stopRun(ctx context.Context, c authn.Caller, t Task) (bool, error) {
+	if s.d.Broker == nil {
+		return false, errors.New("stopping a run needs the broker its end is published to")
+	}
+	execID := t.executionID()
+	err := s.d.Executor.Cancel(ctx, execID)
+	switch {
+	case err == nil:
+		st, err := s.d.Executor.Status(ctx, execID)
+		if err != nil {
+			// The cancel was delivered; a cancel sent again closes the task if its run is gone.
+			s.d.Log.WarnContext(ctx, "Cancelled a workflow whose state could not be read", "workflow_id", execID, "error", err.Error())
+			return true, nil
+		}
+		if st.Status == durable.StatusRunning {
+			return true, nil
+		}
+	case !errors.Is(err, durable.ErrNotFound):
+		return false, fmt.Errorf("cancel workflow %s: %w", execID, err)
+	}
+	starting, err := s.parentRunning(ctx, c.Workspace, t)
+	if err != nil {
+		return false, err
+	}
+	if starting {
+		return false, httpx.HTTPError(http.StatusConflict, subtaskStarting)
+	}
+	closed, err := closeStopped(ctx, s.d.DB, BrokerEvents{Broker: s.d.Broker}, c.Workspace, t,
+		stopEnd{Status: "cancelled", FailureReason: "cancelled", Reason: "Task cancelled", By: messageSender(c)}, s.d.Now())
+	if err != nil || closed {
+		return closed, err
+	}
+	now, ok, err := loadTask(ctx, s.d.DB, c.Workspace, t.ID)
+	if err != nil {
+		return false, err
+	}
+	if ok && now.Status == "cancelled" {
+		return true, nil
+	}
+	return false, httpx.HTTPError(http.StatusConflict, taskChanged)
+}
+
+const taskChanged = "The task started or ended while it was being cancelled; cancel it again if it still runs."
+
+const subtaskStarting = "The subtask has no run yet; the run that delegated it starts or closes it. Cancel that run, or try again in a few seconds."
+
+// parentRunning is whether t is a subtask whose delegating run is still live:
+// that run starts the subtask's workflow, or closes the subtask when it cannot.
+// A run of the parent that started after the subtask was stored or reopened
+// did not delegate it and never closes it.
+func (s *Surface) parentRunning(ctx context.Context, ws scope.Workspace, t Task) (bool, error) {
+	if v, _ := t.Metadata.Get("created_via"); v != "agent_delegation" {
+		return false, nil
+	}
+	id, _ := t.Metadata.Get("parent_task_id")
+	parentID, _ := id.(string)
+	parent, ok, err := loadTask(ctx, s.d.DB, ws, parentID)
+	if err != nil || !ok {
+		return false, err
+	}
+	st, err := s.d.Executor.Status(ctx, parent.executionID())
+	if err != nil {
+		return false, err
+	}
+	return st.Status == durable.StatusRunning && st.StartTime != nil && !st.StartTime.After(t.UpdatedAt), nil
 }
 
 // cancelScheduled is TemporalTaskManager.cancel_task: the delayed workflow

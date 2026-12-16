@@ -23,6 +23,7 @@ const (
 	ActivityHandOverFiles             = "hand_over_files_activity"
 	ActivityDeliverFiles              = "deliver_files_activity"
 	ActivityDelegatedTaskSpend        = "delegated_task_spend_activity"
+	ActivityCloseStoppedTask          = "close_stopped_task_activity"
 	ActivityCallLLM                   = "call_llm_activity"
 	ActivityCompactMessages           = "compact_messages_activity"
 	ActivityExecuteTool               = "execute_mcp_tool_activity"

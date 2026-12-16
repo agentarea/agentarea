@@ -117,6 +117,15 @@ flagged agents only once steps 1 to 12 exist. Steps 13 and 14 belong to phase
 - Read only. Spend 5 min 3 attempts; cap check 5 min bookkeeping.
 - Deps: runs store (`cost_entries`), `governance/api` (current caps),
   `money.CustomerPricing` (currency). Billing: none.
+- `close_stopped_task_activity`: `CloseStoppedTaskRequest` →
+  `CloseStoppedTaskResult`. A delegation that ended in an error closes the
+  subtask when its own run left it open (never started, or ended by Temporal
+  before it recorded its end): `cancelled` with a `task.cancelled` row when
+  the delegating run was stopped, `failed` (`run_lost`) with a `task.failed`
+  row when the subtask's run was lost; published. A subtask whose status moved
+  meanwhile is left as it is; a retry publishes an end stored but not yet
+  published. Bookkeeping retry. Deps: runs store, the task-events broker.
+  Billing: none.
 
 ### Step 4. `deliver_to_runner_activity` (data)
 

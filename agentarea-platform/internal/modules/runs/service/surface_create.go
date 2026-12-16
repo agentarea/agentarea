@@ -15,6 +15,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/analytics"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
@@ -491,13 +492,18 @@ func (s *Surface) launch(ctx context.Context, ws scope.Workspace, t store.Stored
 	if launched.Scheduled {
 		status = "scheduled"
 	}
-	return s.d.DB.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
-		ok, err := store.Runs{}.MarkLaunched(ctx, tx, t.ID, status, launched.ExecutionID, s.d.Now())
-		if err == nil && !ok {
-			err = fmt.Errorf("failed to update task %s status", t.ID)
-		}
+	var ok bool
+	if err := s.d.DB.Write(ctx, ws, func(ctx context.Context, tx db.Session) (err error) {
+		ok, err = store.Runs{}.MarkLaunched(ctx, tx, t.ID, status, launched.ExecutionID, s.d.Now())
 		return err
-	})
+	}); err != nil || ok {
+		return err
+	}
+	// Cancelled while its workflow started: that workflow stops too.
+	if err := s.d.Executor.Cancel(ctx, launched.ExecutionID); err != nil && !errors.Is(err, durable.ErrNotFound) {
+		return fmt.Errorf("cancel the workflow of task %s, cancelled before it started: %w", t.ID, err)
+	}
+	return httpx.HTTPError(http.StatusConflict, "The task was cancelled before it started")
 }
 
 func monthStartUTC(t time.Time) time.Time {

@@ -272,10 +272,8 @@ func (p PlatformRuns) Cancel(ctx context.Context, c authn.Caller, runID string) 
 	if t.Status == "scheduled" {
 		return p.s.cancelScheduled(ctx, c.Workspace, t)
 	}
-	execID := t.executionID()
-	if err := p.s.d.Executor.Cancel(ctx, execID); err != nil {
-		p.s.d.Log.ErrorContext(ctx, "Failed to cancel workflow", "workflow_id", execID, "error", err.Error())
-		return false, nil
+	if ok, err := p.s.stopRun(ctx, c, t); err != nil || !ok {
+		return ok, err
 	}
 	err = p.s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, tx db.Session) error {
 		_, err := store.SetSurfaceTaskStatus(ctx, tx, t.ID, "cancelled", "", p.s.d.Now())

@@ -82,6 +82,8 @@ func ActivitySpecs() []ActivitySpec {
 			In: RecallHistoryRequest{}, Out: RecallHistoryResult{}, StartToClose: activity, Retry: retry(2), Step: 2},
 		{Name: api.ActivityDelegatedTaskSpend, Kind: durable.KindControl, Queue: QueueAgent,
 			In: DelegatedSpendRequest{}, Out: DelegatedSpendResult{}, StartToClose: activity, Retry: retry(3), Step: 3},
+		{Name: api.ActivityCloseStoppedTask, Kind: durable.KindControl, Queue: QueueAgent,
+			In: CloseStoppedTaskRequest{}, Out: CloseStoppedTaskResult{}, StartToClose: activity, Retry: bookkeeping(), Step: 3},
 		{Name: api.ActivityCheckMonthlySpendCap, Kind: durable.KindControl, Queue: QueueAgent,
 			In: MonthlySpendCapRequest{}, Out: MonthlySpendCapResult{}, StartToClose: activity, Retry: bookkeeping(), Step: 3},
 		{Name: api.ActivityDeliverToRunner, Kind: durable.KindData, Queue: QueueAgent,

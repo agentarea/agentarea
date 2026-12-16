@@ -152,7 +152,11 @@ func (r *agentRun) queueMessage(ctx workflow.Context, payload map[string]any) er
 	r.messageQueue = append(r.messageQueue, q)
 	r.wakeWait = true
 	if r.taskID != "" {
-		r.emit(ctx, domain.EventMessageQueued, map[string]any{"message_id": id, "content_length": utf8.RuneCountInString(text)})
+		data := map[string]any{"message_id": id, "content_length": utf8.RuneCountInString(text)}
+		if q.Sender != nil {
+			data["sender"] = q.Sender
+		}
+		r.emit(ctx, domain.EventMessageQueued, data)
 	}
 	return nil
 }

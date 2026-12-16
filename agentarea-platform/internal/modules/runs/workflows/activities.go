@@ -44,6 +44,7 @@ func (a *Activities) byName() map[string]any {
 		api.ActivitySearchHistory:            a.SearchHistory,
 		api.ActivityRecallHistory:            a.RecallHistory,
 		api.ActivityDelegatedTaskSpend:       a.DelegatedTaskSpend,
+		api.ActivityCloseStoppedTask:         a.CloseStoppedTask,
 		api.ActivityCheckMonthlySpendCap:     a.CheckMonthlySpendCap,
 		api.ActivityDeliverToRunner:          a.DeliverToRunner,
 		api.ActivityValidateArtifacts:        a.ValidateArtifacts,
@@ -189,6 +190,12 @@ func (a *Activities) DelegatedTaskSpend(ctx context.Context, req DelegatedSpendR
 	return DelegatedSpendResult{Spent: spent}, err
 }
 
+// CloseStoppedTask stores a delegated task cancelled when no run recorded its end.
+func (a *Activities) CloseStoppedTask(ctx context.Context, req CloseStoppedTaskRequest) (CloseStoppedTaskResult, error) {
+	closed, err := a.svc.CloseStoppedTask(ctx, principal(req.Principal), req.TaskID, req.Status, req.Reason)
+	return CloseStoppedTaskResult{Closed: closed}, err
+}
+
 // CheckMonthlySpendCap is check_monthly_spend_cap_activity.
 func (a *Activities) CheckMonthlySpendCap(ctx context.Context, req MonthlySpendCapRequest) (MonthlySpendCapResult, error) {
 	out, err := a.svc.CheckMonthlySpendCap(ctx, principal(req.Principal), service.SpendCapInput{
@@ -303,7 +310,7 @@ func (a *Activities) CreateDelegationTask(ctx context.Context, req CreateDelegat
 func (a *Activities) ContinueDelegationTask(ctx context.Context, req ContinueDelegationTaskRequest) (ContinueDelegationTaskResult, error) {
 	out, err := a.svc.ContinueDelegationTask(ctx, principal(req.Principal), service.ContinueInput{
 		ParentTaskID: req.ParentTaskID, ChildTaskID: req.ChildTaskID, TargetAgentID: req.TargetAgentID, TargetAgentName: req.TargetAgentName,
-		ParentPolicy: req.ParentPolicy, RunBudget: req.RunBudget,
+		ParentPolicy: req.ParentPolicy, RunBudget: req.RunBudget, ExecutionID: req.ExecutionID,
 	})
 	if err != nil {
 		return ContinueDelegationTaskResult{}, err
