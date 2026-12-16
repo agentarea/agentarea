@@ -139,7 +139,7 @@ func (sv *Service) CurrentBudget(ctx context.Context, p api.RunPrincipal) (*api.
 // the target agent's own layers with {budget: {run_budget_usd}} and the
 // lower of its own and the parent's token and execution limits as task
 // policy, complete, and no looser than the parent's effective policy (whose
-// agent cap bounds only the parent's agent). p.UserID is who started the parent run.
+// monthly caps bound no delegate). p.UserID is who started the parent run.
 func (sv *Service) Delegation(ctx context.Context, p api.RunPrincipal, req api.DelegationRequest) (api.Policy, api.Snapshot, error) {
 	run := req.RunBudget
 	if run.Sign() <= 0 {
@@ -165,10 +165,13 @@ func (sv *Service) Delegation(ctx context.Context, p api.RunPrincipal, req api.D
 		if err := effective.RequireRuntimeContract(); err != nil {
 			return err
 		}
+		// Monthly caps are the workspace's and each agent's, checked against
+		// today's layers where money is spent; the parent's copy of them is
+		// as old as its run, so it bounds no delegate.
 		upper := req.UpperBound.Document()
 		if upper.Budget != nil {
 			b := *upper.Budget
-			b.AgentMonthlySpendCapUSD = nil
+			b.MonthlySpendCapUSD, b.AgentMonthlySpendCapUSD = nil, nil
 			upper.Budget = &b
 		}
 		mine := effective.Document()
