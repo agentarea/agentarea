@@ -5126,7 +5126,9 @@
     "needsYou": "Ждут вас",
     "running": "Выполняются",
     "finished": "Завершены",
-    "openWorkspace": "Открыть воркспейс"
+    "openWorkspace": "Открыть воркспейс",
+    "overview": "Обзор",
+    "sections": "Разделы воркспейса"
   },
   "MarkdownEditor": {
     "placeholder": "Пишите или нажмите / для блока",
