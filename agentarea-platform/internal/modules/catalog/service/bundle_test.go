@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -590,6 +591,40 @@ func TestBundleRedeployFailureKeepsWhatItUpdated(t *testing.T) {
 	want := []string{"skill:s1:unchanged:skill-1", "agent:agent:updated:agent-2", "automation:daily:created:trigger-1", "policy:cap:created:rule-1"}
 	if got := actions(partial); !reflect.DeepEqual(got, want) {
 		t.Fatalf("partial = %v, want %v", got, want)
+	}
+}
+
+func TestBundleRedeploySwitchesAnOrphanedTriggerOff(t *testing.T) {
+	f := newDeployFixture(t)
+	_, prior := redeploy(t, f)
+	b := mustParse(t, demoBundle)
+	key := b.Automations[0].Key
+	b.Automations = nil
+	_, res, err := f.install(t, &b, prior, entityRef{KindAutomation, key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var orphan *InstalledEntity
+	for i, e := range res.Entities {
+		if e.Kind == KindAutomation && e.Key == key {
+			orphan = &res.Entities[i]
+		}
+	}
+	if orphan == nil || orphan.Action != ActionOrphaned || orphan.Detail == nil || *orphan.Detail != orphanedTriggerDetail {
+		t.Fatalf("orphan = %+v", orphan)
+	}
+	if !slices.Contains(f.log.calls, fmt.Sprintf("enable trigger %s false", *orphan.ID)) {
+		t.Fatalf("the orphaned trigger was left on: %v", f.log.calls)
+	}
+}
+
+func TestBundleRedeployRefusesToSwitchOffAnUnapprovedOrphan(t *testing.T) {
+	f := newDeployFixture(t)
+	_, prior := redeploy(t, f)
+	b := mustParse(t, demoBundle)
+	b.Automations = nil
+	if _, _, err := f.install(t, &b, prior); err == nil {
+		t.Fatal("an orphaned trigger the plan did not approve was switched off")
 	}
 }
 
