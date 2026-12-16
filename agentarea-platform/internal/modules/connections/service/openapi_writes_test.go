@@ -152,6 +152,10 @@ func (g *writesGraph) Check(_ context.Context, subject, relation, _, id string) 
 	if relation == authz.RelManager {
 		return g.managers[subject+"#"+id], nil
 	}
+	// Every connection granted to an owner is readable, as a listing showed it.
+	if relation == authz.CanRead && g.owners[id] {
+		return true, nil
+	}
 	return g.allowed[subject+"#"+id], nil
 }
 func (g *writesGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
@@ -162,14 +166,6 @@ func (g *writesGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) (
 	return out, nil
 }
 
-// ListObjects is what the caller reads: every connection granted to an owner.
-func (g *writesGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
-	ids := make([]string, 0, len(g.owners))
-	for id := range g.owners {
-		ids = append(ids, id)
-	}
-	return ids, nil
-}
 func (g *writesGraph) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
 	if g.personal[q.ID] {
 		return []authz.Tuple{{User: authz.EveryUser, Relation: authz.RelPersonal, Object: "resource:" + q.ID}}, nil
@@ -243,7 +239,7 @@ func newWritesFixture(t *testing.T, allowPrivate bool, policy governanceapi.Poli
 		caller:  authn.Caller{Principal: authn.Principal{UserID: "owner"}, Workspace: ws},
 	}
 	f.svc = New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(),
-		DB: memDB{}, Auth: &memAuth{rows: map[uuid.UUID]domain.AuthConfig{}}, Connections: f.conns, OpenAPIWrites: f.conns,
+		DB: memDB{}, Auth: &memAuth{rows: map[uuid.UUID]domain.AuthConfig{}}, Connections: f.conns, OpenAPIWrites: f.conns, Instances: noInstances{},
 		Secrets: f.secrets, Graph: f.graph, Out: newWritesOut(t, allowPrivate), Policies: writesPolicies{policy},
 		Now: func() time.Time { return time.Date(2026, 11, 12, 10, 0, 0, 0, time.UTC) },
 	})
@@ -710,7 +706,7 @@ func TestCatalogConnectNamesByTheItemWhenConnectionsAreUnreadable(t *testing.T) 
 	f.svc.d.CatalogItems = oaItems{keyed: {ID: keyed, Name: "Pets", Spec: map[string]any{"base_url": "https://api.example.com",
 		"api_key": map[string]any{"fields": []any{map[string]any{"name": "X-Key", "location": "header", "label": "Key"}}}}}}
 	f.conns.workspace = f.ws.ID()
-	f.svc.d.Graph = unlistedGraph{f.graph} // the readable connections cannot be listed
+	f.svc.d.Graph = unreadableGraph{f.graph} // which connections the caller reads cannot be told
 	ctx := context.Background()
 	for range 2 {
 		v, err := f.svc.ConnectCatalogAPI(ctx, f.caller, keyed, [][2]string{{"X-Key", "k"}})
@@ -720,12 +716,23 @@ func TestCatalogConnectNamesByTheItemWhenConnectionsAreUnreadable(t *testing.T) 
 	}
 }
 
-// unlistedGraph is a graph that cannot list what a subject reads.
-type unlistedGraph struct{ *writesGraph }
+// unreadableGraph cannot answer which resources a subject reads; every other
+// check it answers as writesGraph does.
+type unreadableGraph struct{ *writesGraph }
 
-func (g unlistedGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
-	return nil, errors.New("graph unavailable")
+func (g unreadableGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	for _, it := range items {
+		if it.Relation == authz.CanRead {
+			return nil, errors.New("graph unavailable")
+		}
+	}
+	return g.writesGraph.BatchCheck(ctx, items)
 }
+
+// noInstances is a workspace with no MCP instances.
+type noInstances struct{ InstanceStore }
+
+func (noInstances) List(context.Context, db.Session) ([]domain.Instance, error) { return nil, nil }
 
 func TestNextConnectionName(t *testing.T) {
 	for _, tc := range []struct {

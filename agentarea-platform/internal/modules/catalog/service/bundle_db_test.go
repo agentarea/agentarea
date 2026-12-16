@@ -174,8 +174,15 @@ func TestBundleInstallIsFoundByIDNotByName(t *testing.T) {
 		t.Fatalf("renamed install not found by its new name: %+v", p.Issues)
 	}
 	copied := analyze(demoBundle, BundleTarget{})
-	if copied.Installable || len(copied.Issues) == 0 || !strings.Contains(copied.Issues[0].Message, "belongs to bundle 'demo-renamed'") {
-		t.Fatalf("a second bundle took the first one's skill: %+v", copied.Issues)
+	for _, issue := range copied.Issues {
+		if strings.Contains(issue.Message, "skill") && strings.Contains(issue.Message, "belongs to bundle") {
+			t.Fatalf("a second bundle may not name its skill as the first one does: %+v", copied.Issues)
+		}
+	}
+	for _, e := range copied.Entities {
+		if e.Kind == KindSkill && e.Status != StatusWillCreate {
+			t.Fatalf("a second bundle took the first one's skill: %s %s", e.Key, e.Status)
+		}
 	}
 }
 

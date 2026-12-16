@@ -44,15 +44,15 @@ func (s *Service) ListSpecs(ctx context.Context, c authn.Caller, q catalogapi.MC
 	if err != nil {
 		return nil, 0, err
 	}
-	readable, err := s.ReadableIDs(ctx, c)
+	own, err := specs.TenantIDs(ctx, c.Workspace)
 	if err != nil {
 		return nil, 0, err
 	}
-	q.Readable = make([]string, 0, len(readable))
-	for id := range readable {
-		q.Readable = append(q.Readable, id)
+	readable, err := authz.ReadableOf(ctx, s.d.Graph, c.GraphSubject(), own)
+	if err != nil {
+		return nil, 0, err
 	}
-	sort.Strings(q.Readable)
+	q.Readable = readable
 	return specs.List(ctx, c.Workspace, q)
 }
 

@@ -189,6 +189,11 @@ func (f MCPSpecFilter) binds() (readable []uuid.UUID, status, tag, search pgtype
 }
 
 // Tenant is the tenant half of list_servers: one page and the total.
+// TenantIDs are the ids of every spec row of the workspace.
+func (MCPSpecs) TenantIDs(ctx context.Context, s db.Session) ([]uuid.UUID, error) {
+	return New(s.Q()).TenantMCPSpecIDs(ctx, s.Workspace().ID())
+}
+
 func (MCPSpecs) Tenant(ctx context.Context, s db.Session, f MCPSpecFilter, limit, offset int32) ([]api.MCPSpec, int, error) {
 	q := New(s.Q())
 	readable, status, tag, search, public := f.binds()

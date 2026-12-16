@@ -78,9 +78,9 @@ export async function WorkplaceData({
   const runOptions = await loadRunOptions();
   // Only the agents the viewer may run: picking one they may not only ends in
   // "Permission denied" on send. The workspace's AgentArea agent comes first.
-  const runnable = ((agentsData as AgentWithDisplay[] | undefined) ?? []).filter(
-    (agent) => agent.can_invoke
-  );
+  const runnable = (
+    (agentsData as AgentWithDisplay[] | undefined) ?? []
+  ).filter((agent) => agent.can_invoke);
   const agents = runnable.map((agent) => ({
     id: String(agent.id),
     name: agent.name,
@@ -88,6 +88,7 @@ export async function WorkplaceData({
     icon: agent.icon ?? null,
     modelId: agent.model_id ?? null,
     client: agent.client ?? null,
+    isPlatform: agent.is_platform ?? false,
   }));
   const platformAgentId = runnable.find((agent) => agent.is_platform)?.id;
 

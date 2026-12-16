@@ -65,6 +65,7 @@ type Catalog func(ws scope.Workspace, actor ksecrets.Actor) ksecrets.Catalog
 // Graph is the authorization graph the sharing and permission checks read.
 type Graph interface {
 	authz.Checker
+	authz.BatchChecker
 	authz.Reader
 }
 

@@ -1,10 +1,5 @@
-import { createElement } from "react";
 import { Boxes, Plug, Sparkles } from "lucide-react";
-import {
-  getAgentIconComponent,
-  resolveAgentIdentity,
-} from "@/lib/agent-identity";
-import { EntityAvatar } from "@/components/ui/entity-avatar";
+import { AgentAvatar } from "@/components/AgentAvatar";
 import { ProviderIcon } from "@/components/ui/provider-icon";
 import { agentSkillViews, type Agent } from "@/types/agent";
 import { InstallAgentButton } from "./InstallAgentButton";
@@ -22,9 +17,6 @@ export function CatalogAgentPreview({
   agent: Agent;
   agentRef: string;
 }) {
-  const { hue, iconKey } = resolveAgentIdentity(agent);
-  const HeroIcon = getAgentIconComponent(iconKey);
-
   const modelLabel =
     agent.model_info?.config_name ||
     agent.model_info?.model_display_name ||
@@ -47,13 +39,7 @@ export function CatalogAgentPreview({
     <div className="mx-auto w-full max-w-[1180px]">
       {/* ===== hero ===== */}
       <header className="flex items-start gap-4 pb-5">
-        <EntityAvatar
-          size={50}
-          rounded={14}
-          hue={hue}
-          icon={createElement(HeroIcon, { strokeWidth: 1.85 })}
-          aria-hidden
-        />
+        <AgentAvatar agent={agent} size={50} />
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -100,7 +86,10 @@ export function CatalogAgentPreview({
       {/* ===== what's included ===== */}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <Card>
-          <CardHead icon={<Sparkles className="h-3.5 w-3.5" />} title="Skills" />
+          <CardHead
+            icon={<Sparkles className="h-3.5 w-3.5" />}
+            title="Skills"
+          />
           {skills.length === 0 ? (
             <EmptyRow text="No skills bundled." />
           ) : (
@@ -121,7 +110,10 @@ export function CatalogAgentPreview({
         </Card>
 
         <Card>
-          <CardHead icon={<Plug className="h-3.5 w-3.5" />} title="Connections" />
+          <CardHead
+            icon={<Plug className="h-3.5 w-3.5" />}
+            title="Connections"
+          />
           {connectionsCount === 0 ? (
             <EmptyRow text="No connections required." />
           ) : (
@@ -149,13 +141,7 @@ function Card({ children }: { children: React.ReactNode }) {
   );
 }
 
-function CardHead({
-  icon,
-  title,
-}: {
-  icon: React.ReactNode;
-  title: string;
-}) {
+function CardHead({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
     <div className="flex items-center gap-2.5 border-b border-border/60 px-[15px] py-2.5">
       <span className="grid h-[23px] w-[23px] place-items-center rounded-md bg-muted text-foreground/70">

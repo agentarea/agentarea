@@ -1,6 +1,5 @@
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { resolveAgentIdentity } from "@/lib/agent-identity";
 import {
   getAgent,
   getModelInstance,
@@ -184,14 +183,11 @@ export async function AgentOverview({ agentId }: { agentId: string }) {
         }
       : { status: "ok", ...summarizeEffectivePolicy(effectivePolicy) };
 
-  const { hue, iconKey } = resolveAgentIdentity(agent);
-
   const model: AgentOverviewModel = {
     agentRef,
+    agentId: agent.id,
     name: agent.name,
     description: agent.description,
-    hue,
-    iconKey,
     status: getAgentStatusPresentation(agent.status || "inactive"),
     triggerList:
       triggersRes.error || !Array.isArray(triggersRes.data)

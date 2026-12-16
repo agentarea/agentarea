@@ -17,10 +17,11 @@ import (
 	modelsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
 )
 
-// Graph is the authorization graph agents checks, lists and writes through.
+// Graph is the authorization graph agents checks and writes through. It never
+// lists: a list selects its rows and asks about each (ADR-0070).
 type Graph interface {
 	authz.Checker
-	authz.Lister
+	authz.BatchChecker
 	authz.Writer
 }
 

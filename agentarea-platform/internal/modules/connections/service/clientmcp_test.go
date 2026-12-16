@@ -76,6 +76,14 @@ func (g useGraph) Check(_ context.Context, _, relation, _, id string) (bool, err
 	return relation == "can_read" && g.readable[id], nil
 }
 
+func (g useGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
+}
+
 type fakeCarrier struct{ called []string }
 
 func (f *fakeCarrier) Carried(context.Context, authn.Caller, []agentsapi.ClientToolset) ([]mcpserver.Tool, error) {
@@ -412,9 +420,6 @@ func TestProxyAccessIsCallReadOnlyOrNotFound(t *testing.T) {
 	var nf *domain.NotFound
 	if _, err := svc.ProxyAccess(ctx, c, none); !errors.As(err, &nf) || nf.Msg != "MCP instance not found" {
 		t.Errorf("none: %v", err)
-	}
-	if _, err := New(Deps{Stamps: NewStamps(), Verdicts: NewVerdicts(), Graph: g.useGraph}).ProxyAccess(ctx, c, full); !errors.Is(err, errNoGraphBatch) {
-		t.Errorf("a graph without batch checks: %v", err)
 	}
 }
 

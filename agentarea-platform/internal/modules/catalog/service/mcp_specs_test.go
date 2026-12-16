@@ -30,6 +30,14 @@ func newFakeMCPSpecs() *fakeMCPSpecs {
 		items: map[uuid.UUID]store.CatalogMCPItem{}, slugs: map[string]bool{}, written: map[uuid.UUID]map[string]any{}}
 }
 
+func (f *fakeMCPSpecs) TenantIDs(context.Context, db.Session) ([]uuid.UUID, error) {
+	out := make([]uuid.UUID, 0, len(f.own))
+	for id := range f.own {
+		out = append(out, id)
+	}
+	return out, nil
+}
+
 func (f *fakeMCPSpecs) Workspace(_ context.Context, _ db.Session, id uuid.UUID) (api.MCPSpec, bool, error) {
 	sp, ok := f.own[id]
 	return sp, ok, nil

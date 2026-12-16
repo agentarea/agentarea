@@ -1,11 +1,11 @@
 /**
- * Result shapes returned by an inbox task after the agent has finished.
+ * Result shapes a task records once its agent has finished.
  *
  * A response envelope may include validation and cost metadata alongside the
  * human-facing response. Those fields are intentionally not inferred into a
  * business outcome or rendered as part of the assistant message.
  */
-export type InboxResultView =
+export type TaskResultView =
   | { kind: "empty"; content: null }
   | { kind: "text"; content: string }
   | { kind: "structured"; content: string; value: object };
@@ -34,7 +34,7 @@ function withoutAccounting(
 }
 
 /** Return non-response envelope fields for an explicit, collapsed details view. */
-export function getInboxResultDetails(result: unknown): object | null {
+export function getTaskResultDetails(result: unknown): object | null {
   if (result == null || typeof result !== "object" || Array.isArray(result)) {
     return null;
   }
@@ -48,7 +48,7 @@ export function getInboxResultDetails(result: unknown): object | null {
  * Unknown structured results remain available as a deliberately disclosed
  * JSON view so data is not silently discarded.
  */
-export function extractInboxResult(result: unknown): InboxResultView {
+export function extractTaskResult(result: unknown): TaskResultView {
   if (result == null || result === "") {
     return { kind: "empty", content: null };
   }

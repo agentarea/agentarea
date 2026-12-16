@@ -54,12 +54,8 @@ func (s *Service) LocateConnection(ctx context.Context, p authn.Principal, raw s
 // (readOnly); neither is "MCP instance not found". A folder guest reaches a
 // connection only once it is shared into a folder where they hold an app role.
 func (s *Service) ProxyAccess(ctx context.Context, c authn.Caller, id uuid.UUID) (readOnly bool, err error) {
-	bc, ok := s.d.Graph.(authz.BatchChecker)
-	if !ok {
-		return false, errNoGraphBatch
-	}
 	subject := c.GraphSubject()
-	answers, err := bc.BatchCheck(ctx, []authz.CheckItem{
+	answers, err := s.d.Graph.BatchCheck(ctx, []authz.CheckItem{
 		{Subject: subject, Relation: authz.ConnectionsToolsCall, ObjectType: authz.TypeResource, ObjectID: id.String()},
 		{Subject: subject, Relation: authz.ConnectionsToolsCallReadOnly, ObjectType: authz.TypeResource, ObjectID: id.String()},
 	})

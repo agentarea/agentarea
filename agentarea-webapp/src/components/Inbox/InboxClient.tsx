@@ -77,6 +77,8 @@ interface InboxClientProps {
    * decisions tab: decisions are listed per workspace.
    */
   allWorkspaces?: boolean;
+  /** Header controls of the page, after the inbox's own. */
+  controls?: ReactNode;
 }
 
 type BatchDecision = { approved: boolean; tasks: InboxTask[] };
@@ -91,6 +93,7 @@ export function InboxClient({
   toolCallsError,
   breadcrumb,
   allWorkspaces = false,
+  controls,
 }: InboxClientProps) {
   const router = useWorkspaceRouter();
   const t = useTranslations("InboxPage");
@@ -440,7 +443,15 @@ export function InboxClient({
     <ContentBlock
       header={{
         breadcrumb: breadcrumb ?? [{ label: t("title") }],
-        controls: approveAll ?? dismissAll,
+        controls:
+          (approveAll ?? dismissAll) && controls ? (
+            <div className="flex items-center gap-2">
+              {approveAll ?? dismissAll}
+              {controls}
+            </div>
+          ) : (
+            (approveAll ?? dismissAll ?? controls)
+          ),
       }}
       subheader={
         error ? undefined : (

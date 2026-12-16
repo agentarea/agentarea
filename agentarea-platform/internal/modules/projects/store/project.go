@@ -107,6 +107,11 @@ func (Projects) List(ctx context.Context, s db.Session, limit, offset int32) ([]
 	return out, nil
 }
 
+// IDs are the ids of every project of the workspace.
+func (Projects) IDs(ctx context.Context, s db.Session) ([]uuid.UUID, error) {
+	return New(s.Q()).ListProjectIDs(ctx, s.Workspace().ID())
+}
+
 // ListByIDs is the workspace's projects among ids, oldest first.
 func (Projects) ListByIDs(ctx context.Context, s db.Session, ids []uuid.UUID, limit, offset int32) ([]domain.Project, error) {
 	rows, err := New(s.Q()).ListProjectsByID(ctx, ListProjectsByIDParams{WorkspaceID: s.Workspace().ID(), Ids: ids, Lim: limit, Off: offset})

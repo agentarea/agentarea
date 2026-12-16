@@ -51,15 +51,25 @@ func (s *Service) ListFor(ctx context.Context, c authn.Caller, limit, offset int
 	if c.ReadsRoot() {
 		return s.List(ctx, c.Workspace, limit, offset)
 	}
-	readable, err := s.d.Graph.ListObjects(ctx, c.GraphSubject(), authz.CanRead, authz.TypeProject)
+	var all []uuid.UUID
+	if err := s.read(ctx, c.Workspace, func(sess db.Session) error {
+		var err error
+		all, err = s.d.Store.IDs(ctx, sess)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	candidates := make([]string, len(all))
+	for i, id := range all {
+		candidates[i] = id.String()
+	}
+	readable, err := authz.AllowedOf(ctx, s.d.Graph, c.GraphSubject(), authz.CanRead, authz.TypeProject, candidates)
 	if err != nil {
 		return nil, err
 	}
 	ids := make([]uuid.UUID, 0, len(readable))
 	for _, r := range readable {
-		if u, err := uuid.Parse(r); err == nil {
-			ids = append(ids, u)
-		}
+		ids = append(ids, uuid.MustParse(r))
 	}
 	var out []domain.Project
 	err = s.read(ctx, c.Workspace, func(sess db.Session) error {

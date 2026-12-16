@@ -44,11 +44,6 @@ func (g *tupleGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([
 	return out, nil
 }
 
-// ListObjects is never called: agents lists by asking about each row (ADR-0070).
-func (g *tupleGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
-	return nil, errors.New("the agents service does not list the graph")
-}
-
 func (g *tupleGraph) Write(_ context.Context, writes, deletes []authz.Tuple) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()

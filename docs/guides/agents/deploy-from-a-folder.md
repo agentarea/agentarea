@@ -570,6 +570,32 @@ A key that is not an object of this bundle blocks the plan. A redeploy
 changes only the members the bundle added; members added to the project in
 the workspace stay.
 
+A project sits inside another project of the bundle with `parent`, so a team
+can keep one folder for the company and one inside it per function:
+
+```yaml
+# projects/acme.yaml
+name: acme
+display_name: Acme
+```
+
+```yaml
+# projects/sales.yaml
+name: sales
+display_name: Sales
+parent: acme
+agents: [lead]
+```
+
+The parent is created first whatever the file order. A parent that is not a
+project of the bundle, or a project inside itself, blocks the plan. A redeploy
+moves the project only when the bundle names a parent now or did on the last
+deploy; a project moved by hand under no parent stays where it was put.
+
+Names are the bundle's own: two bundles in one workspace may each have an
+agent `ceo` or a skill `seo-writer`, and each deploy updates only its own. A
+stream is the exception: the workspace holds one stream per name.
+
 ## Workspace policies
 
 A workspace policy binds every agent in the workspace, not only the bundle's,

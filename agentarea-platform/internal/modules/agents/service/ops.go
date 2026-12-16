@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -292,13 +293,21 @@ func (s *Service) List(ctx context.Context, c authn.Caller) ([]View, error) {
 	if err != nil {
 		return nil, err
 	}
-	readable, err := authz.ReadableResourceIDs(ctx, s.d.Graph, c.GraphSubject())
+	var candidates []domain.Agent
+	ids := make([]string, 0, len(all))
+	for _, a := range all {
+		if a.Status != domain.StatusArchived && a.HarnessClientID == nil {
+			candidates = append(candidates, a)
+			ids = append(ids, a.ID)
+		}
+	}
+	readable, err := authz.ReadableOf(ctx, s.d.Graph, c.GraphSubject(), ids)
 	if err != nil {
 		return nil, err
 	}
 	var shown []domain.Agent
-	for _, a := range all {
-		if _, ok := readable[a.ID]; ok && a.Status != domain.StatusArchived && a.HarnessClientID == nil {
+	for _, a := range candidates {
+		if slices.Contains(readable, a.ID) {
 			shown = append(shown, a)
 		}
 	}

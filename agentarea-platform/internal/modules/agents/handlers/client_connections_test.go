@@ -24,8 +24,12 @@ type openGraph struct{}
 func (openGraph) Check(context.Context, string, string, string, string) (bool, error) {
 	return true, nil
 }
-func (openGraph) ListObjects(context.Context, string, string, string) ([]string, error) {
-	return nil, nil
+func (openGraph) BatchCheck(_ context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i := range out {
+		out[i] = true
+	}
+	return out, nil
 }
 func (openGraph) Write(context.Context, []authz.Tuple, []authz.Tuple) error { return nil }
 
