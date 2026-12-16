@@ -412,6 +412,38 @@ func TestDelegationBoundedByParent(t *testing.T) {
 	}
 }
 
+func TestDelegationAfterMonthlyCapRaised(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	if err := f.sv.ProvisionDefaults(ctx, nil, f.ws, "creator"); err != nil {
+		t.Fatal(err)
+	}
+	p := api.RunPrincipal{Workspace: f.ws, UserID: "u", AgentID: "coordinator"}
+	parent, err := f.sv.Resolve(ctx, p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raised := false
+	for i, r := range f.rules.rows {
+		if v, _ := api.Field(r.Params, "period"); r.Target == "spend" && v == "month" {
+			f.rules.rows[i].Params = obj("amount_usd", "10000", "period", "month")
+			raised = true
+		}
+	}
+	if !raised {
+		t.Fatal("the baseline has no monthly spend cap to raise")
+	}
+	f.rules.rows = append(f.rules.rows, domain.Rule{SubjectType: "agent", SubjectID: "researcher", Target: "spend", Effect: "cap", Enabled: true,
+		Params: obj("amount_usd", "8000", "period", "month")})
+	pol, _, err := f.sv.Delegation(ctx, p, api.DelegationRequest{TargetAgentID: "researcher", UpperBound: parent, RunBudget: mustMoney(t, "5")})
+	if err != nil {
+		t.Fatalf("a run started under the old monthly cap could not delegate after it was raised: %v", err)
+	}
+	if pol.Budget.MonthlySpendCapUSD.String() != "10000" || pol.Budget.AgentMonthlySpendCapUSD.String() != "8000" {
+		t.Fatalf("child monthly caps %+v, want today's", pol.Budget)
+	}
+}
+
 func TestDelegationInheritsTighterParentLimits(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
