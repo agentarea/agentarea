@@ -17,6 +17,8 @@ import (
 const (
 	githubSkillNotApplied = "changes not applied: a GitHub skill is not re-imported on redeploy"
 	orphanedDetail        = "removed from the bundle; left in place, not deleted"
+	// A trigger left on would keep starting work nobody deploys any more.
+	orphanedTriggerDetail = "removed from the bundle; switched off, not deleted"
 	notYetCreated         = "<created by this deploy>"
 	placeholderSubjectID  = "00000000-0000-0000-0000-000000000000"
 	maxSkillErrorLength   = 300
@@ -50,6 +52,9 @@ func linkedAction(a InstallAction) bool {
 	}
 	return false
 }
+
+// orphanTrigger is a kind whose orphan a deploy switches off: a trigger.
+func orphanTrigger(k EntityKind) bool { return k == KindAutomation || k == KindChannel }
 
 func writes(s EntityStatus) bool { return s == StatusWillCreate || s == StatusWillUpdate }
 
@@ -1094,10 +1099,13 @@ func (a *bundleAnalyzer) reportOrphans(ctx context.Context, b *Bundle, entities 
 			continue
 		}
 		a.ids[entityRef{ref.Kind, ref.Key}] = *ref.ID
+		detail, what := orphanedDetail, "it stays in the workspace as an orphan, not deleted"
+		if orphanTrigger(ref.Kind) {
+			detail, what = orphanedTriggerDetail, "it is switched off and stays in the workspace as an orphan, not deleted"
+		}
 		*entities = append(*entities, PreviewEntity{Kind: ref.Kind, Key: ref.Key, Name: ref.Name, Status: StatusOrphaned,
-			Detail: strp(orphanedDetail)})
-		*issues = append(*issues, warnIssue(ref.Key, fmt.Sprintf("%s '%s' left the bundle; it stays in the workspace as an orphan, not deleted",
-			ref.Kind, ref.Key)))
+			Detail: strp(detail)})
+		*issues = append(*issues, warnIssue(ref.Key, fmt.Sprintf("%s '%s' left the bundle; %s", ref.Kind, ref.Key, what)))
 	}
 	return nil
 }
