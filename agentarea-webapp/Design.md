@@ -118,7 +118,7 @@ Use `text-meta` for short metadata only. Use `text-caption text-muted-foreground
 | Input | `bg-card border-input text-compact`, with a one-pixel `border-ring` on focus |
 | Toolbar search | Borderless `SearchInput` with a stronger search icon when focused |
 | StartAgentButton | Graphite `bg-brand-action` for the filled button with the AgentArea mark |
-| Label | `text-control` for field labels and `text-caption text-muted-foreground` for supporting copy |
+| Label | `text-control leading-none` for field labels (13 / 13 px) and `text-caption text-muted-foreground` for supporting copy |
 | Link | `text-link` and a visible underline on hover or in flowing text |
 | Loader | `.loader-primary` uses `--link`. `.loader-light` uses the label color for filled primary controls. |
 

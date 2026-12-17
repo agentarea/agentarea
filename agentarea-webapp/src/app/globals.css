@@ -50,6 +50,7 @@
   /* ---- Skills brand identity: 135° diagonal hatch ---- */
   /* group-header band — softer hatch than rows/cards */
   .skill-hatch {
+    background-color: hsl(var(--background));
     background-image: var(--hatch-soft);
   }
   .skill-hatch:hover {
