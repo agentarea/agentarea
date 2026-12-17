@@ -563,3 +563,18 @@ func TestCurrencyComesFromTheExtension(t *testing.T) {
 		t.Fatal(svc.Currency())
 	}
 }
+
+func TestDescribeCarriesWhetherTheModelReadsFiles(t *testing.T) {
+	e := newEnv(t)
+	p := api.Principal{WorkspaceID: e.ws.ID(), UserID: "u1"}
+	own := e.config(e.ws.ID(), "", nil)
+	for _, reads := range []bool{true, false} {
+		spec := catalogapi.ModelSpec{ID: uuid.New(), ProviderSpecID: e.prov.ID, WorkspaceID: e.ws.ID(), ModelName: "gemini-decision-1",
+			Kind: api.KindDecision, SupportsVision: &reads}
+		e.cat.models[spec.ID] = spec
+		m, err := e.svc.Describe(context.Background(), p, e.instance(e.ws.ID(), own, spec.ID), api.KindDecision)
+		if err != nil || m.SupportsVision != reads {
+			t.Fatalf("supports_vision %v: %+v, %v", reads, m.SupportsVision, err)
+		}
+	}
+}

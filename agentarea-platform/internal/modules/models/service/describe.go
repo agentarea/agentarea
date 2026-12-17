@@ -41,7 +41,7 @@ func (s *Service) Describe(ctx context.Context, p api.Principal, modelID, kind s
 	m := v.Model
 	out := api.ResolvedModel{
 		ModelID: modelID, ModelName: m.ModelName, DisplayName: m.DisplayName, ProviderType: v.Provider.ProviderType, ProviderDisplayName: v.Provider.Name,
-		MaxOutputTokens: m.MaxOutputTokens,
+		MaxOutputTokens: m.MaxOutputTokens, SupportsVision: m.SupportsVision != nil && *m.SupportsVision,
 		Prices: api.ModelPrices{
 			Input: m.InputCostPerToken, Output: m.OutputCostPerToken, CachedInput: m.CachedInputCostPerToken,
 			CacheCreation: m.CacheCreationInputCostPerToken, Image: m.OutputCostPerImage, VideoSecond: m.OutputCostPerVideoPerSecond,
