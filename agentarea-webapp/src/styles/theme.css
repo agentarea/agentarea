@@ -146,6 +146,8 @@
   --line-height-caption: 1rem;
   --font-size-meta: 0.6875rem;
   --line-height-meta: 1rem;
+  --font-size-annotation: 0.5rem;
+  --line-height-annotation: 0.6875rem;
 
   --radius: 0.5rem;
 }

@@ -93,6 +93,7 @@ Inter is loaded by the root layout for Latin and Cyrillic. Use the named utility
 | Control label | `text-control` | 13 / 18 px | 500 | Buttons, tabs and field labels |
 | Caption | `text-caption` | 12 / 16 px | 400 | Supporting text, hints and statuses |
 | Metadata | `text-meta` | 11 / 16 px | 500 | Short timestamps and metadata |
+| Annotation | `text-annotation` | 8 / 11 px | 500 | Short blueprint badges such as period tags |
 
 Use `text-meta` for short metadata only. Use `text-caption text-muted-foreground` for notes and supporting text. Use compact body in tables and fields, and control labels for buttons, tabs and form labels.
 

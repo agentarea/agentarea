@@ -1,6 +1,6 @@
 import type { Config } from "tailwindcss";
 
-type TextScale = "title" | "section" | "body" | "compact" | "caption" | "meta";
+type TextScale = "title" | "section" | "body" | "compact" | "caption" | "meta" | "annotation";
 
 function typography(
   scale: TextScale,
@@ -106,6 +106,7 @@ export default {
         control: typography("compact", 500),
         caption: typography("caption", 400),
         meta: typography("meta", 500),
+        annotation: typography("annotation", 500),
       },
       borderRadius: {
         lg: "var(--radius)",

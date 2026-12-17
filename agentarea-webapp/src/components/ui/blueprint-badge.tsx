@@ -19,7 +19,7 @@ export function BlueprintBadge({
   return (
     <span
       className={cn(
-        "relative inline-flex shrink-0 items-center text-meta font-medium uppercase tracking-[0.08em] text-link",
+        "relative inline-flex shrink-0 items-center text-annotation uppercase tracking-[0.08em] text-link",
         variant === "corners" && "px-[5px] py-[2px]",
         variant === "crop" && "gap-[5px]",
         variant === "bracket" && "px-[5px] py-px",
