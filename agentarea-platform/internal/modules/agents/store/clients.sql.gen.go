@@ -237,6 +237,30 @@ func (q *Queries) InsertClient(ctx context.Context, arg InsertClientParams) erro
 	return err
 }
 
+const listClientIDs = `-- name: ListClientIDs :many
+SELECT id FROM clients WHERE workspace_id = $1
+`
+
+func (q *Queries) ListClientIDs(ctx context.Context, workspaceID string) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listClientIDs, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listClients = `-- name: ListClients :many
 SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox
 FROM clients

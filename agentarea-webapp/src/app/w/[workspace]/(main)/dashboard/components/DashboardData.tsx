@@ -1,22 +1,46 @@
 import { getTranslations } from "next-intl/server";
 import { BoardColumns } from "@/components/board";
 import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
-import { getDashboard, getPricingCurrency } from "@/lib/api-dashboard";
+import { WorkspaceScope } from "@/hooks/useWorkspaceNavigation";
+import {
+  getDashboard,
+  getPricingCurrency,
+  getStreams,
+} from "@/lib/api-dashboard";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { ActivityPanel } from "./ActivityPanel";
 import { AttentionPanel } from "./AttentionPanel";
 import { ScheduleCalendar } from "./ScheduleCalendar";
 import { SpendCard } from "./SpendCard";
+import { StreamsPanel } from "./StreamsPanel";
 import { WalletAlerts } from "./WalletAlerts";
 
-export async function DashboardData() {
-  const [result, pricing] = await Promise.all([
-    getDashboard().catch((e: unknown) => {
+/**
+ * One workspace at a glance. `workspace` names it when the page is not inside
+ * it (the all-workspaces page); its links then lead into that workspace.
+ */
+export async function DashboardData({
+  workspace,
+}: { workspace?: string } = {}) {
+  const [result, pricing, streamsResult] = await Promise.all([
+    getDashboard(workspace).catch((e: unknown) => {
       console.error("Failed to load dashboard", e);
       return { data: undefined, error: e, status: undefined };
     }),
     getPricingCurrency(),
+    getStreams(workspace).catch((e: unknown) => ({
+      data: undefined,
+      error: e,
+      status: undefined,
+    })),
   ]);
+  if (streamsResult.error || !streamsResult.data) {
+    console.error(
+      "Failed to load the streams of the dashboard",
+      streamsResult.error
+    );
+  }
+  const streams = streamsResult.data ?? null;
   const currency = pricing.ok ? pricing.currency : null;
   const data = result.data;
 
@@ -32,7 +56,7 @@ export async function DashboardData() {
     );
   }
 
-  return (
+  const board = (
     <BoardColumns
       left={[
         <AttentionPanel
@@ -58,6 +82,7 @@ export async function DashboardData() {
             />
           </div>
         </div>,
+        <StreamsPanel key="streams" streams={streams} />,
         <ActivityPanel
           key="activity"
           active={data.active_tasks}
@@ -66,5 +91,10 @@ export async function DashboardData() {
         />,
       ]}
     />
+  );
+  return workspace ? (
+    <WorkspaceScope slug={workspace}>{board}</WorkspaceScope>
+  ) : (
+    board
   );
 }

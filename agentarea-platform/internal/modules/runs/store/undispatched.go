@@ -64,6 +64,21 @@ func (Runs) TaskToLaunch(ctx context.Context, s db.Session, taskID string) (Stor
 		return StoredTask{}, err
 	}
 	row, err := New(s.Q()).TaskToLaunch(ctx, TaskToLaunchParams{ID: id, WorkspaceID: s.Workspace().ID()})
+	return launchRow(taskID, row, err)
+}
+
+// TaskToLaunchLocked is TaskToLaunch holding the row until the transaction ends, so a cancel
+// waits for the launch and sees what it stored.
+func (Runs) TaskToLaunchLocked(ctx context.Context, s db.Session, taskID string) (StoredTask, error) {
+	id, err := parseUUID("task id", taskID)
+	if err != nil {
+		return StoredTask{}, err
+	}
+	row, err := New(s.Q()).TaskToLaunchLocked(ctx, TaskToLaunchLockedParams{ID: id, WorkspaceID: s.Workspace().ID()})
+	return launchRow(taskID, TaskToLaunchRow(row), err)
+}
+
+func launchRow(taskID string, row TaskToLaunchRow, err error) (StoredTask, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return StoredTask{}, fmt.Errorf("task %s: %w", taskID, ErrTaskNotFound)
 	}
@@ -83,7 +98,8 @@ func (Runs) TaskToLaunch(ctx context.Context, s db.Session, taskID string) (Stor
 }
 
 // MarkLaunched records a started workflow: status running (started_at
-// stamped once) or scheduled, and its execution id; false when the task is gone.
+// stamped once) or scheduled, and its execution id; false when the task is
+// gone or was cancelled before it started.
 func (Runs) MarkLaunched(ctx context.Context, s db.Session, taskID, status, executionID string, now time.Time) (bool, error) {
 	id, err := parseUUID("task id", taskID)
 	if err != nil {

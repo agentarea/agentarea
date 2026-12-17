@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
-import { BoardCrossMark } from "@/components/board";
 import { BlueprintBadge } from "@/components/ui/blueprint-badge";
 import { Button } from "@/components/ui/button";
 import { InteractiveListRow } from "@/components/ui/interactive-list-row";
@@ -10,12 +9,12 @@ import { cn } from "@/lib/utils";
 /**
  * Overview building blocks shared by the detail pages (agent, trigger): a
  * bordered section card with a compact icon+title head, the four-up stat strip
- * whose cells are separated by dashed board lines, and the rail rows that
+ * whose cells are separated by hairlines, and the rail rows that
  * summarise a linked resource.
  */
 
 const OVERVIEW_SURFACE_CLASS =
-  "overflow-hidden rounded-md border border-border/80 bg-card shadow-sm";
+  "overflow-hidden rounded-md border border-border/80 bg-card";
 
 export function SectionCard({
   children,
@@ -45,8 +44,8 @@ export function SectionCardHead({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-[9px] border-b border-border/60 bg-muted/20 px-[15px] py-[11px]">
-      <span className="grid h-[23px] w-[23px] shrink-0 place-items-center rounded bg-muted/80 text-muted-foreground ring-1 ring-inset ring-border/50 [&>svg]:h-3.5 [&>svg]:w-3.5">
+    <div className="flex items-center gap-[9px] border-b border-border/60 px-[15px] py-[11px]">
+      <span className="grid shrink-0 place-items-center text-muted-foreground [&>svg]:h-3.5 [&>svg]:w-3.5">
         {icon}
       </span>
       <span className="flex flex-1 items-baseline gap-1.5 text-compact font-semibold">
@@ -234,8 +233,6 @@ export function FactRow({
 
 /* ------------------------------ stat strip ------------------------------ */
 
-const STAT_MARKER_COLOR = "hsl(var(--foreground) / 0.78)";
-
 export function StatStrip({
   children,
   columns = 4,
@@ -244,58 +241,16 @@ export function StatStrip({
   /** Stats per row on a large screen. */
   columns?: 3 | 4;
 }) {
-  const dividers = columns === 3 ? [100 / 3, 200 / 3] : [25, 50, 75];
   return (
     <div className="mb-4">
       <div
         className={cn(
           OVERVIEW_SURFACE_CLASS,
-          "relative grid grid-cols-2",
+          "grid grid-cols-2",
           columns === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"
         )}
       >
         {children}
-        {dividers.map((left) => (
-          <BoardCrossMark
-            key={`top-${left}`}
-            className="top-0 -translate-x-1/2 -translate-y-1/2"
-            color={STAT_MARKER_COLOR}
-            style={{ left: `${left}%` }}
-          />
-        ))}
-        {dividers.map((left) => (
-          <BoardCrossMark
-            key={`bottom-${left}`}
-            className="bottom-0 -translate-x-1/2 translate-y-1/2"
-            color={STAT_MARKER_COLOR}
-            style={{ left: `${left}%` }}
-          />
-        ))}
-        <BoardCrossMark
-          className="top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 lg:hidden"
-          color={STAT_MARKER_COLOR}
-          visibleFrom="base"
-        />
-        <BoardCrossMark
-          className="bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 lg:hidden"
-          color={STAT_MARKER_COLOR}
-          visibleFrom="base"
-        />
-        <BoardCrossMark
-          className="top-1/2 left-0 -translate-x-1/2 -translate-y-1/2 lg:hidden"
-          color={STAT_MARKER_COLOR}
-          visibleFrom="base"
-        />
-        <BoardCrossMark
-          className="top-1/2 right-0 translate-x-1/2 -translate-y-1/2 lg:hidden"
-          color={STAT_MARKER_COLOR}
-          visibleFrom="base"
-        />
-        <BoardCrossMark
-          className="top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 lg:hidden"
-          color={STAT_MARKER_COLOR}
-          visibleFrom="base"
-        />
       </div>
     </div>
   );
@@ -325,10 +280,10 @@ export function Stat({
   return (
     <div
       className={cn(
-        "min-w-0 border-dashed px-4 py-[13px] [border-color:var(--board-line)]",
-        // 2-up on small screens: dashed divider on even cells + a top divider on the second row
+        "min-w-0 border-border/60 px-4 py-[13px]",
+        // 2-up on small screens: divider on even cells + a top divider on the second row
         "even:border-l [&:nth-child(n+3)]:border-t",
-        // 4-up on large screens: dashed divider on every cell but the first
+        // 4-up on large screens: divider on every cell but the first
         "lg:border-l lg:first:border-l-0 lg:[&:nth-child(n+3)]:border-t-0"
       )}
     >

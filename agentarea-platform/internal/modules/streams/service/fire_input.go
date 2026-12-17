@@ -155,7 +155,7 @@ func resolveTaskQuery(t domain.Trigger, triggerData map[string]any, def *TaskDef
 		if description == "" {
 			return "", nil
 		}
-		return runsapi.TaskAsk(description, domain.DropReserved(def.Parameters))
+		return runsapi.TaskAsk(description, domain.DropReserved(askedParameters(t, def)))
 	}
 	if text, ok := t.TaskParameters["text"].(string); ok && strings.TrimSpace(text) != "" {
 		return strings.TrimSpace(text), nil
@@ -332,12 +332,20 @@ func (d TaskDelivery) stamp(p map[string]any) {
 	}
 }
 
-// askedParameters are the parameters a firing asks for: the saved task's, else the trigger's.
+// askedParameters are the parameters a firing asks for: the saved task's with the trigger's
+// over them (a schedule's parameters for the task it runs), else the trigger's.
 func askedParameters(t domain.Trigger, def *TaskDefinitionText) map[string]any {
-	if def != nil {
-		return def.Parameters
+	if def == nil {
+		return t.TaskParameters
 	}
-	return t.TaskParameters
+	p := make(map[string]any, len(def.Parameters)+len(t.TaskParameters))
+	for k, v := range def.Parameters {
+		p[k] = v
+	}
+	for k, v := range t.TaskParameters {
+		p[k] = v
+	}
+	return p
 }
 
 // buildTaskParameters is _build_task_parameters up to its LLM extraction (Service.extractParameters).

@@ -25,12 +25,8 @@ export function OverviewHero({
   meta?: ReactNode;
 }) {
   return (
-    <header className="relative overflow-hidden border-b border-border bg-gradient-to-b from-muted/30 to-background md:shrink-0">
-      <span
-        aria-hidden
-        className="bg-hatch-soft pointer-events-none absolute inset-y-0 right-0 w-[300px] opacity-[0.35] [-webkit-mask-image:linear-gradient(90deg,transparent,#000_88%)] [mask-image:linear-gradient(90deg,transparent,#000_88%)]"
-      />
-      <div className="relative w-full px-4 pb-[14px] pt-[13px]">
+    <header className="border-b border-border bg-background md:shrink-0">
+      <div className="w-full px-4 py-3">
         <div className="flex items-start gap-3">
           {mark}
 
@@ -51,7 +47,7 @@ export function OverviewHero({
             )}
 
             {meta && (
-              <div className="mt-1.5 flex flex-wrap items-center gap-y-1.5 text-caption text-muted-foreground">
+              <div className="mt-1 flex flex-wrap items-center gap-y-1 text-caption text-muted-foreground">
                 {meta}
               </div>
             )}

@@ -55,8 +55,8 @@ const (
 	outputOffloadChars   = 8000
 	seenURLsLimit        = 5000
 	budgetWarnThreshold  = 0.8
-	stoppedWhileRunning  = "Stopped by the user while this call was running. Whether it finished, and what it returned, is not known to this conversation; check before relying on its effects."
-	stoppedBeforeRunning = "Not executed: the user stopped the run before this call ran."
+	stoppedWhileRunning  = "Stopped while this call was running. Whether it finished, and what it returned, is not known to this conversation; check before relying on its effects."
+	stoppedBeforeRunning = "Not executed: the run was stopped before this call ran."
 )
 
 func nonRetryable(msg, typ string) error {

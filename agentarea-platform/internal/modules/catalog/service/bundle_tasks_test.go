@@ -69,7 +69,11 @@ func projectText(s catalogapi.BundleProjectSpec) string {
 		sort.Strings(out)
 		return strings.Join(out, ",")
 	}
-	return fmt.Sprintf("%s agents[%s] conn[%s] skills[%s]", s.Name, sorted(s.AgentIDs), sorted(s.ConnectionIDs), sorted(s.SkillIDs))
+	out := fmt.Sprintf("%s agents[%s] conn[%s] skills[%s]", s.Name, sorted(s.AgentIDs), sorted(s.ConnectionIDs), sorted(s.SkillIDs))
+	if s.ParentID != nil {
+		out += " in " + *s.ParentID
+	}
+	return out
 }
 
 func (f *fakeBundleProjects) CreateProject(_ context.Context, _ authn.Caller, s catalogapi.BundleProjectSpec) (string, error) {

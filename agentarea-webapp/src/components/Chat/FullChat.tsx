@@ -45,6 +45,10 @@ export interface Agent {
   client?: AgentClientSummary | null;
   /** Set when the agent stands for a harness itself: the task goes to that CLI with no agent configured. */
   harnessClientId?: string | null;
+  /** The workspace's built-in AgentArea agent. */
+  isPlatform?: boolean;
+  /** Set when a model was picked rather than an agent: the built-in agent runs the task on it. */
+  modelOverrideId?: string | null;
 }
 
 export interface ProjectOption {
@@ -363,6 +367,9 @@ export default function FullChat({
         task_type: "chat",
         interaction: { channel: "web" },
         ...parameters,
+        ...(agent.modelOverrideId
+          ? { model_override: agent.modelOverrideId }
+          : {}),
         session_id: `chat-${Date.now()}`,
         // Additive for this run only. The activity resolves these against
         // the agent's own tools and refuses the run if one has gone away,

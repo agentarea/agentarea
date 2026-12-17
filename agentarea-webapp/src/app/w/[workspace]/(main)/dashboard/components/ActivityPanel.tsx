@@ -2,13 +2,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowUpRight, History } from "lucide-react";
 import type { DashboardTask } from "@/api/client";
 import { BoardSectionHeader } from "@/components/board";
+import { RowGroup, type Row } from "@/components/DashboardRow";
 import EmptyState from "@/components/EmptyState";
 import TasksScene from "@/components/illustrations/TasksScene";
 import { TaskStatus } from "@/components/TaskStatus";
 import { Button } from "@/components/ui/button";
 import Link from "@/components/WorkspaceLink";
 import { formatMoney } from "@/lib/money";
-import { RowGroup, type Row } from "@/components/DashboardRow";
 import { formatRelTime } from "./relTime";
 
 /** The work in flight and the work just done. */

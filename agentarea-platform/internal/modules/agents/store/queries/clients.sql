@@ -13,6 +13,9 @@ WHERE workspace_id = @workspace_id AND id = ANY(@ids::uuid[])
 ORDER BY created_at DESC, id
 OFFSET @row_offset LIMIT @row_limit;
 
+-- name: ListClientIDs :many
+SELECT id FROM clients WHERE workspace_id = @workspace_id;
+
 -- name: UpdateClient :exec
 UPDATE clients SET name = @name, description = @description, kind = @kind, default_model = @default_model,
     allow_domains = @allow_domains, sandbox = @sandbox, updated_at = @now

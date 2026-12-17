@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	delegationStopped = "Stopped by the user while the delegated agent was running."
+	delegationStopped = "The run was stopped while the delegated agent was running."
 	// workspaceTaskKey names, in a subtask's metadata, the task whose files it works on.
 	workspaceTaskKey = "workspace_task_id"
 	// versionDelegateChargesSpend: a delegate that fails or is stopped charges what the
@@ -26,6 +26,17 @@ const (
 	// versionDelegateChargesAssignment: a subtask charges its parent what its assignment cost,
 	// a continued one what it spent since it was continued; before it, its running total.
 	versionDelegateChargesAssignment = "delegate-charges-its-assignment"
+	// versionCloseStoppedChild: a delegation that ends in an error closes the subtask when its
+	// own run left it open; before it, such a subtask stayed submitted or running.
+	versionCloseStoppedChild = "close-stopped-child"
+	// versionResumeCommandReceived: a message that reopens a closed task is recorded as a
+	// command.received; before it, only as message.queued. The event takes an id from the
+	// run's counter, so runs recorded before it must replay without it.
+	versionResumeCommandReceived = "resume-command-received"
+	// versionChildRowSettles: the activity that stores a subtask finishes even when the
+	// delegating run is stopped meanwhile, so the subtask is known and closed; before it, a
+	// stop left the row it may have stored open.
+	versionChildRowSettles = "child-row-settles"
 )
 
 // delegation is one call handed to another agent: a local one runs as a child run, a
@@ -224,6 +235,11 @@ func (r *agentRun) settleLocal(ctx workflow.Context, d *delegation) error {
 		return nil
 	}
 	alone := childStoppedAlone(ctx, err)
+	if isCancellation(err) || ctx.Err() != nil {
+		r.closeStoppedChild(ctx, d, "cancelled", "The run that delegated this task was stopped.")
+	} else {
+		r.closeStoppedChild(ctx, d, "failed", delegateFailureText(err))
+	}
 	if (isCancellation(err) || ctx.Err() != nil) && !alone {
 		if serr := r.recordStoppedDelegation(ctx, d, target); serr != nil {
 			return errors.Join(err, serr)
@@ -247,7 +263,7 @@ func (r *agentRun) settleLocal(ctx workflow.Context, d *delegation) error {
 	}
 	text, status := delegateFailureText(err), "failed"
 	if alone {
-		text, status = "The delegated agent's run was stopped by a person before it finished.", "cancelled"
+		text, status = "The delegated agent's run was cancelled before it finished.", "cancelled"
 	}
 	d.settle(domain.Ordered{{Key: "status", Value: status}, {Key: "agent", Value: target.AgentName}, {Key: "error", Value: text}})
 	data := map[string]any{
@@ -301,7 +317,7 @@ func (r *agentRun) settleRemote(ctx workflow.Context, d *delegation) error {
 	}
 	text, status := failureText(d.err), "failed"
 	if alone {
-		text, status = "The remote delegation was stopped by a person before it finished.", "cancelled"
+		text, status = "The remote delegation was cancelled before it finished.", "cancelled"
 		data["cancelled"] = true
 	}
 	d.settle(domain.Ordered{{Key: "status", Value: status}, {Key: "agent", Value: name}, {Key: "error", Value: text}})
@@ -315,19 +331,26 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 	charges := workflow.GetVersion(ctx, versionDelegateChargesAssignment, workflow.DefaultVersion, 1) == 1
 	var created CreateDelegationTaskResult
 	var resume *RunResume
+	rowCtx := ctx
+	if workflow.GetVersion(ctx, versionChildRowSettles, workflow.DefaultVersion, 1) == 1 {
+		var cancel workflow.CancelFunc
+		rowCtx, cancel = workflow.NewDisconnectedContext(ctx)
+		defer cancel()
+	}
 	if continues != "" {
 		req := ContinueDelegationTaskRequest{
 			Principal: r.principal, ParentTaskID: r.taskID, ChildTaskID: continues, TargetAgentID: target.AgentID,
-			TargetAgentName: target.AgentName, ParentPolicy: r.cfg.Policy, RunBudget: &budget,
+			TargetAgentName: target.AgentName, ParentPolicy: r.cfg.Policy, RunBudget: &budget, ExecutionID: childID,
 		}
 		var out ContinueDelegationTaskResult
-		if err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityContinueDelegationTask, "", 0), api.ActivityContinueDelegationTask, req).Get(ctx, &out); err != nil {
+		if err := workflow.ExecuteActivity(activityCtx(rowCtx, api.ActivityContinueDelegationTask, "", 0), api.ActivityContinueDelegationTask, req).Get(rowCtx, &out); err != nil {
 			return AgentRunResult{}, err
 		}
 		if out.Created.Status != "created" || out.Created.TaskID == "" {
 			return AgentRunResult{}, temporal.NewApplicationError("Failed to continue the delegated task: "+out.Created.Error, "ApplicationError")
 		}
 		created, resume = out.Created, &out.Resume
+		*childTaskID = created.TaskID
 		resume.Message, resume.Sender = message, map[string]string{"type": "agent", "id": r.principal.AgentID}
 		if charges {
 			before, err := r.delegatedSpend(ctx, created.TaskID)
@@ -342,7 +365,7 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 			Message: message, ParentPolicy: r.cfg.Policy, RunBudget: &budget, ExecutionID: childID,
 			WorkspaceTaskID: r.filesTask(), OwnFiles: own,
 		}
-		if err := workflow.ExecuteActivity(activityCtx(ctx, api.ActivityCreateDelegationTask, "", 0), api.ActivityCreateDelegationTask, req).Get(ctx, &created); err != nil {
+		if err := workflow.ExecuteActivity(activityCtx(rowCtx, api.ActivityCreateDelegationTask, "", 0), api.ActivityCreateDelegationTask, req).Get(rowCtx, &created); err != nil {
 			return AgentRunResult{}, err
 		}
 		if created.Status != "created" || created.TaskID == "" {
@@ -350,6 +373,9 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 		}
 	}
 	*childTaskID = created.TaskID
+	if err := ctx.Err(); err != nil {
+		return AgentRunResult{}, err
+	}
 	child := AgentRunRequest{
 		TaskID: created.TaskID, AgentID: target.AgentID, UserID: r.principal.UserID, WorkspaceID: r.principal.WorkspaceID,
 		TaskQuery: message, Policy: created.Policy, Resume: resume,
@@ -444,6 +470,21 @@ func since(spent money.Decimal, before *money.Decimal) money.Decimal {
 		return spent
 	}
 	return maxDec(spent.Sub(*before), money.Zero())
+}
+
+// closeStoppedChild closes a subtask its own run left open: one whose run never started, or
+// that Temporal ended (a timeout) before it recorded its end. A subtask that recorded its end
+// is left as it is.
+func (r *agentRun) closeStoppedChild(ctx workflow.Context, d *delegation, status, reason string) {
+	if d.childTaskID == "" || workflow.GetVersion(ctx, versionCloseStoppedChild, workflow.DefaultVersion, 1) != 1 {
+		return
+	}
+	dctx, cancel := workflow.NewDisconnectedContext(ctx)
+	defer cancel()
+	req := CloseStoppedTaskRequest{Principal: r.principal, TaskID: d.childTaskID, Status: status, Reason: reason}
+	if err := workflow.ExecuteActivity(activityCtx(dctx, api.ActivityCloseStoppedTask, "", 0), api.ActivityCloseStoppedTask, req).Get(dctx, nil); err != nil {
+		workflow.GetLogger(ctx).Error("closing a stopped subtask failed", "task_id", d.childTaskID, "error", err)
+	}
 }
 
 // delegatedSpend is what a delegated task spent, as the ledger has it.

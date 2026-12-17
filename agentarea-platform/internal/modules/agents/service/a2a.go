@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
@@ -162,17 +163,74 @@ func (a *A2A) Principal(ctx context.Context, token string) (*authn.Principal, er
 	return a.d.Principal(ctx, token)
 }
 
-// a2aAllowed is authorize_agent_action: no public grants exist; an agent's
-// key reaches its own agent only; anyone else reaches the agents of the
-// workspaces they can access.
-func a2aAllowed(p *authn.Principal, agent domain.Agent) bool {
+// a2aRelations are what permission needs of the agent in the graph: reading
+// it, and invoking it as well for the JSON-RPC methods.
+func a2aRelations(permission string) []string {
+	if permission == A2APermExecute {
+		return []string{authz.CanRead, authz.CanInvoke}
+	}
+	return []string{authz.CanRead}
+}
+
+// a2aAllowed is authorize_agent_action over the graph. No public grants
+// exist. A credential reaches what it was issued for: an agent's key that
+// agent, any other credential the workspaces it acts in. Within that reach the
+// graph decides: the principal's subject (a key's issuer) must hold every
+// relation permission needs on the agent. A graph that cannot answer is an
+// error, never a refusal.
+func a2aAllowed(ctx context.Context, graph authz.Checker, p *authn.Principal, agent domain.Agent, permission string) (bool, error) {
 	if p == nil {
-		return false
+		return false, nil
 	}
 	if p.BoundAgentID != "" {
-		return p.BoundAgentID == agent.ID && p.BoundWorkspaceID == agent.WorkspaceID
+		if p.BoundAgentID != agent.ID || p.BoundWorkspaceID != agent.WorkspaceID {
+			return false, nil
+		}
+	} else if !slices.Contains(p.AccessibleWorkspaces, agent.WorkspaceID) {
+		return false, nil
 	}
-	return slices.Contains(p.AccessibleWorkspaces, agent.WorkspaceID)
+	if graph == nil {
+		return false, &UnwiredError{Feature: "A2A authorization"}
+	}
+	for _, relation := range a2aRelations(permission) {
+		ok, err := graph.Check(ctx, p.GraphSubject(), relation, authz.TypeResource, agent.ID)
+		if err != nil || !ok {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// authorize is require_a2a_auth's decision: nil when p may act with
+// permission on agent, ErrA2AAuthRequired without a principal, an
+// *A2AForbiddenError when the graph refuses.
+func (a *A2A) authorize(ctx context.Context, p *authn.Principal, agent domain.Agent, permission string) error {
+	var graph authz.Checker
+	if a.s.d.Graph != nil {
+		graph = a.s.d.Graph
+	}
+	allowed, err := a2aAllowed(ctx, graph, p, agent, permission)
+	if err != nil {
+		return err
+	}
+	if allowed {
+		return nil
+	}
+	if p == nil {
+		return ErrA2AAuthRequired
+	}
+	a.warn(ctx, "A2A authorization denied", "user_id", p.UserID, "agent_id", agent.ID, "required", permission)
+	return &A2AForbiddenError{Permission: permission}
+}
+
+// Require is require_a2a_auth for a further permission of an admitted caller:
+// the JSON-RPC endpoint asks execute once the call is past the rate limit.
+func (a *A2A) Require(ctx context.Context, adm *A2AAdmission, permission string) error {
+	if err := a.authorize(ctx, adm.Principal, adm.Agent, permission); err != nil {
+		return err
+	}
+	adm.Auth.Permissions = []string{permission}
+	return nil
 }
 
 // Admit is require_a2a_auth after load_a2a_agent: the agent rawID names, the
@@ -193,12 +251,8 @@ func (a *A2A) Admit(ctx context.Context, rawID, token, permission string, meta A
 	if err != nil {
 		return A2AAdmission{}, err
 	}
-	if !a2aAllowed(p, agent) {
-		if p == nil {
-			return A2AAdmission{}, ErrA2AAuthRequired
-		}
-		a.warn(ctx, "A2A authorization denied", "user_id", p.UserID, "agent_id", agent.ID, "required", permission)
-		return A2AAdmission{}, &A2AForbiddenError{Permission: permission}
+	if err := a.authorize(ctx, p, agent, permission); err != nil {
+		return A2AAdmission{}, err
 	}
 	md := domain.A2AJSON{{Key: "user_agent", Value: nil}, {Key: "client_ip", Value: nil}}
 	if meta.UserAgent != nil {

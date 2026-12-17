@@ -52,6 +52,8 @@ func RunRefused(c Counter, code *string) {
 			return
 		case "no_credits", "credit_limit_reached":
 			reason = "no_credits"
+		case "plan_required":
+			reason = "plan_required"
 		default:
 			reason = "other"
 		}

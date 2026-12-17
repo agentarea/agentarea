@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
@@ -145,22 +144,33 @@ func (s *Service) catalogConnections(ctx context.Context, c authn.Caller, itemID
 	if len(wanted) == 0 {
 		return map[string][]api.CatalogConnection{}, nil
 	}
-	readable, err := s.ReadableIDs(ctx, c)
-	if err != nil || len(readable) == 0 {
-		return map[string][]api.CatalogConnection{}, err
-	}
 	var instances []domain.Instance
-	err = s.read(ctx, c, func(sess db.Session) (err error) {
+	err := s.read(ctx, c, func(sess db.Session) (err error) {
 		instances, err = s.d.Instances.List(ctx, sess)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
+	conns, err := s.allConnections(ctx, c, ConnectionFilter{})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(instances)+len(conns))
+	for _, inst := range instances {
+		ids = append(ids, inst.ID)
+	}
+	for _, conn := range conns {
+		ids = append(ids, conn.ID)
+	}
+	readable, err := s.readableIDs(ctx, c, ids)
+	if err != nil {
+		return nil, err
+	}
 	found := map[string][]catalogConnection{}
 	items := map[string]string{}
 	for _, inst := range instances {
-		if _, ok := readable[inst.ID]; !ok || inst.WorkspaceID != c.Workspace.ID() || inst.ID == exclude || inst.ServerSpecID == "" {
+		if !readable[inst.ID] || inst.WorkspaceID != c.Workspace.ID() || inst.ID == exclude || inst.ServerSpecID == "" {
 			continue
 		}
 		item, seen := items[inst.ServerSpecID]
@@ -174,12 +184,8 @@ func (s *Service) catalogConnections(ctx context.Context, c authn.Caller, itemID
 			found[item] = append(found[item], catalogConnection{api.CatalogConnection{ID: inst.ID, Kind: "mcp", Name: inst.Name}, inst.CreatedAt})
 		}
 	}
-	conns, err := s.allConnections(ctx, c, ConnectionFilter{})
-	if err != nil {
-		return nil, err
-	}
 	for _, conn := range conns {
-		if _, ok := readable[conn.ID]; !ok || conn.WorkspaceID != c.Workspace.ID() || conn.ID == exclude ||
+		if !readable[conn.ID] || conn.WorkspaceID != c.Workspace.ID() || conn.ID == exclude ||
 			conn.RegistryItemID == nil || !wanted[*conn.RegistryItemID] {
 			continue
 		}
@@ -365,15 +371,6 @@ func (s *Service) runInstanceTool(ctx context.Context, c authn.Caller, inst doma
 // c's policy and audited against the connection.
 func (s *Service) CallOpenAPITool(ctx context.Context, c authn.Caller, connectionID, operation string, args json.RawMessage) (ToolResult, error) {
 	return s.callConnectionTool(ctx, c, connectionID, operation, args, true)
-}
-
-// ReadableIDs are the resources the graph says c may read (readable_resource_ids).
-func (s *Service) ReadableIDs(ctx context.Context, c authn.Caller) (map[string]struct{}, error) {
-	lister, ok := s.d.Graph.(authz.Lister)
-	if !ok {
-		return nil, errors.New("connections: the authorization graph cannot list readable resources")
-	}
-	return authz.ReadableResourceIDs(ctx, lister, c.GraphSubject())
 }
 
 // OperationHints is _openapi_hints: each operation's safety hint from its

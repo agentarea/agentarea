@@ -61,7 +61,8 @@ func (b BundleProjects) link(ctx context.Context, c authn.Caller, project uuid.U
 }
 
 func (b BundleProjects) CreateProject(ctx context.Context, c authn.Caller, spec catalogapi.BundleProjectSpec) (string, error) {
-	p, err := b.S.Create(ctx, c.Workspace, c.UserID, domain.New{Name: spec.Name, Description: spec.Description, Instructions: spec.Instructions})
+	p, err := b.S.Create(ctx, c.Workspace, c.UserID, domain.New{Name: spec.Name, Description: spec.Description, Instructions: spec.Instructions,
+		ParentProjectID: spec.ParentID})
 	if err != nil {
 		return "", projectRefusal(err)
 	}
@@ -78,8 +79,11 @@ func (b BundleProjects) UpdateProject(ctx context.Context, c authn.Caller, id st
 		return catalogapi.ErrBundleEntityGone
 	}
 	name := spec.Name
+	// The parent is the bundle's to move only when it names one now or did
+	// last time; a project placed by hand stays where it was put.
+	parent := domain.Field{Set: spec.ParentID != nil || managed.ParentID != nil, Value: spec.ParentID}
 	_, err = b.S.Update(ctx, c.Workspace, u, domain.Patch{Name: &name, Description: domain.Field{Set: true, Value: spec.Description},
-		Instructions: domain.Field{Set: true, Value: spec.Instructions}})
+		Instructions: domain.Field{Set: true, Value: spec.Instructions}, ParentProjectID: parent})
 	if errors.Is(err, domain.ErrProjectNotFound) {
 		return catalogapi.ErrBundleEntityGone
 	}

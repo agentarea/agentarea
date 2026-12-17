@@ -1,14 +1,13 @@
-import { createElement } from "react";
-import { EntityAvatar, nameInitials } from "@/components/ui/entity-avatar";
+import { EntityAvatar } from "@/components/ui/entity-avatar";
 import {
   StatusIndicator,
   type StatusKind,
 } from "@/components/ui/status-indicator";
 import {
-  getAgentIconComponent,
   resolveAgentIdentity,
   type AgentIdentityInput,
 } from "@/lib/agent-identity";
+import { agentSprite, SPRITE_CELLS, spriteCell } from "@/lib/agent-sprite";
 import { avatarHueStyle } from "@/lib/avatar-hue";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +15,8 @@ export type AgentAvatarAgent = AgentIdentityInput;
 
 type AgentAvatarProps = {
   agent: AgentAvatarAgent;
-  size?: "xs" | "sm" | "md" | "lg";
+  /** A named size, or the tile's side in px for a one-off like a page hero. */
+  size?: "xs" | "sm" | "md" | "lg" | number;
   className?: string;
   status?: "idle" | "running" | "hitl" | "error" | "paused" | null;
 };
@@ -39,9 +39,9 @@ const STATUS_KIND: Record<Activity, StatusKind> = {
 };
 
 /**
- * An agent, wherever one is listed. Graphite rather than pigment on purpose:
- * people are the coloured marks in a list, agents are the neutral ones, and the
- * split is what makes a mixed feed readable at a glance.
+ * An agent, wherever one is listed: a pixel robot drawn from its id, white on
+ * a tile of its hue. People wear initials on the same kind of tile, so the
+ * face, not the colour, is what tells an agent from a person.
  */
 export function AgentAvatar({
   agent,
@@ -49,30 +49,19 @@ export function AgentAvatar({
   className,
   status,
 }: AgentAvatarProps) {
-  const { hue, iconKey, iconChosen } = resolveAgentIdentity(agent);
-  // An agent's name is a phrase, not a first and last name: its first two words.
-  const initials = nameInitials(
-    (agent.name ?? "")
-      .split(/\s+/)
-      .filter((word) => /^\p{L}/u.test(word))
-      .slice(0, 2)
-      .join(" ")
-  );
-  const px = SIZE_PX[size];
+  const { hue } = resolveAgentIdentity(agent);
+  const px = typeof size === "number" ? size : SIZE_PX[size];
+  const side = spriteCell(px) * SPRITE_CELLS;
 
   return (
     <span className={cn("relative inline-flex shrink-0", className)}>
       <EntityAvatar
         size={px}
         hue={hue}
-        text={iconChosen || !initials ? undefined : initials}
-        icon={
-          iconChosen || !initials
-            ? createElement(getAgentIconComponent(iconKey), {
-                strokeWidth: 1.85,
-              })
-            : undefined
-        }
+        variant="pigment"
+        iconScale={side / px}
+        icon={<AgentSprite seed={agent.id || agent.name || "agent"} />}
+        aria-hidden
       />
       {status && (
         <span className="absolute -right-1 -bottom-1 rounded-full bg-background p-0.5">
@@ -86,6 +75,26 @@ export function AgentAvatar({
         </span>
       )}
     </span>
+  );
+}
+
+/** The sprite as one path of whole cells; the tile sizes it to whole pixels. */
+function AgentSprite({ seed }: { seed: string }) {
+  let d = "";
+  agentSprite(seed).forEach((row, y) =>
+    row.forEach((lit, x) => {
+      if (lit) d += `M${x} ${y}h1v1h-1z`;
+    })
+  );
+  return (
+    <svg
+      viewBox={`0 0 ${SPRITE_CELLS} ${SPRITE_CELLS}`}
+      fill="currentColor"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
   );
 }
 

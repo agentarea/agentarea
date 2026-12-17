@@ -16,10 +16,6 @@ func (s *Service) FolderReach(ctx context.Context, c authn.Caller, ids []string)
 	if len(ids) == 0 {
 		return out, nil
 	}
-	bc, ok := s.d.Graph.(authz.BatchChecker)
-	if !ok {
-		return nil, errNoGraphBatch
-	}
 	subject := c.GraphSubject()
 	items := make([]authz.CheckItem, 0, 2*len(ids))
 	for _, id := range ids {
@@ -27,7 +23,7 @@ func (s *Service) FolderReach(ctx context.Context, c authn.Caller, ids []string)
 			authz.CheckItem{Subject: subject, Relation: authz.ConnectionsToolsCall, ObjectType: authz.TypeResource, ObjectID: id},
 			authz.CheckItem{Subject: subject, Relation: authz.ConnectionsToolsCallReadOnly, ObjectType: authz.TypeResource, ObjectID: id})
 	}
-	answers, err := bc.BatchCheck(ctx, items)
+	answers, err := s.d.Graph.BatchCheck(ctx, items)
 	if err != nil {
 		return nil, err
 	}
@@ -57,18 +53,25 @@ func (s *Service) Reach(ctx context.Context, c authn.Caller, instances []domain.
 		}
 		return s.FolderReach(ctx, c, ids)
 	}
-	readable, err := s.ReadableIDs(ctx, c)
+	ids := make([]string, 0, len(instances)+len(conns))
+	for _, inst := range instances {
+		ids = append(ids, inst.ID)
+	}
+	for _, conn := range conns {
+		ids = append(ids, conn.ID)
+	}
+	readable, err := s.readableIDs(ctx, c, ids)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]bool{}
 	for _, inst := range instances {
-		if _, ok := readable[inst.ID]; ok || inst.PlatformManaged() {
+		if readable[inst.ID] || inst.PlatformManaged() {
 			out[inst.ID] = false
 		}
 	}
 	for _, conn := range conns {
-		if _, ok := readable[conn.ID]; ok || conn.PlatformManaged() {
+		if readable[conn.ID] || conn.PlatformManaged() {
 			out[conn.ID] = false
 		}
 	}

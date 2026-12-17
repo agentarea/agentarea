@@ -18,12 +18,57 @@ func taskDetail(t BundleTask) string { return fmt.Sprintf("runs agent '%s'", t.A
 
 func projectDeps(b *Bundle, p BundleProject) []entityRef {
 	out := b.connectionDeps(p.Connections)
+	if p.Parent != nil {
+		out = append(out, entityRef{KindProject, *p.Parent})
+	}
 	for _, g := range []struct {
 		kind EntityKind
 		keys []string
 	}{{KindAgent, p.Agents}, {KindSkill, p.Skills}} {
 		for _, k := range g.keys {
 			out = append(out, entityRef{g.kind, k})
+		}
+	}
+	return out
+}
+
+// parentProblem is why p's parent cannot hold it, "" when it can: the parent
+// is another project of the bundle and p is not inside itself.
+func parentProblem(p BundleProject, parents map[string]*string) string {
+	if p.Parent == nil {
+		return ""
+	}
+	if *p.Parent == p.Key {
+		return fmt.Sprintf("project '%s' is its own parent", p.Key)
+	}
+	if _, ok := parents[*p.Parent]; !ok {
+		return fmt.Sprintf("project '%s' names unknown parent project '%s'", p.Key, *p.Parent)
+	}
+	path := []string{p.Key}
+	for at := p.Parent; at != nil && len(path) <= len(parents); at = parents[*at] {
+		path = append(path, *at)
+		if *at == p.Key {
+			return fmt.Sprintf("project '%s' is inside itself: %s", p.Key, strings.Join(path, " -> "))
+		}
+	}
+	return ""
+}
+
+// parentsFirst is the bundle's projects ordered so each parent comes before
+// the projects inside it; the analyzer has refused a cycle.
+func parentsFirst(projects []BundleProject) []BundleProject {
+	placed := map[string]bool{}
+	out := make([]BundleProject, 0, len(projects))
+	for len(out) < len(projects) {
+		before := len(out)
+		for _, p := range projects {
+			if !placed[p.Key] && (p.Parent == nil || placed[*p.Parent]) {
+				placed[p.Key] = true
+				out = append(out, p)
+			}
+		}
+		if len(out) == before {
+			return projects
 		}
 	}
 	return out
@@ -61,7 +106,14 @@ func (a *bundleAnalyzer) analyzeTasks(ctx context.Context, b *Bundle, agentKeys 
 
 func (a *bundleAnalyzer) analyzeProjects(ctx context.Context, b *Bundle, keys map[EntityKind]map[string]bool, entities *[]PreviewEntity,
 	issues *[]PreviewIssue) error {
+	parents := map[string]*string{}
 	for _, p := range b.Projects {
+		parents[p.Key] = p.Parent
+	}
+	for _, p := range b.Projects {
+		if msg := parentProblem(p, parents); msg != "" {
+			*issues = append(*issues, blockIssue(p.Key, msg))
+		}
 		for _, g := range []struct {
 			label string
 			refs  []string
@@ -165,11 +217,17 @@ func projectSpec(b *Bundle, p BundleProject, ids func(EntityKind, []string) []st
 	if p.Description != "" {
 		out.Description = strp(p.Description)
 	}
+	if p.Parent != nil {
+		if got := ids(KindProject, []string{*p.Parent}); len(got) == 1 {
+			out.ParentID = &got[0]
+		}
+	}
 	return out
 }
 
 func (in *bundleInstaller) linkedNow(kind EntityKind, keys []string) []string {
-	byKind := map[EntityKind]map[string]string{KindAgent: in.agentIDs, KindMCP: in.mcpIDs, KindOpenAPI: in.openapiIDs, KindSkill: in.skillIDs}[kind]
+	byKind := map[EntityKind]map[string]string{KindAgent: in.agentIDs, KindMCP: in.mcpIDs, KindOpenAPI: in.openapiIDs, KindSkill: in.skillIDs,
+		KindProject: in.projectIDs}[kind]
 	out := []string{}
 	for _, k := range keys {
 		if id, ok := byKind[k]; ok {
@@ -182,7 +240,8 @@ func (in *bundleInstaller) linkedNow(kind EntityKind, keys []string) []string {
 func (in *bundleInstaller) installProjects(ctx context.Context) error {
 	w := in.w
 	pj := w.b.d.Projects
-	for _, p := range in.pkg.Projects {
+	in.projectIDs = map[string]string{}
+	for _, p := range parentsFirst(in.pkg.Projects) {
 		detail := projectDetail(p)
 		fp, err := in.fingerprint(p)
 		if err != nil {
@@ -217,6 +276,7 @@ func (in *bundleInstaller) installProjects(ctx context.Context) error {
 				in.updatedInPlace = true
 				action = ActionUpdated
 			}
+			in.projectIDs[p.Key] = *id
 			in.add(InstalledEntity{Kind: KindProject, Key: p.Key, Name: p.Name, Action: action, ID: id, Detail: &detail, Fingerprint: fp})
 			continue
 		}
@@ -225,6 +285,7 @@ func (in *bundleInstaller) installProjects(ctx context.Context) error {
 			return err
 		}
 		if reused != nil {
+			in.projectIDs[p.Key] = *reused
 			in.add(reusedEntity(KindProject, p.Key, p.Name, *reused))
 			continue
 		}
@@ -232,6 +293,7 @@ func (in *bundleInstaller) installProjects(ctx context.Context) error {
 		if err != nil {
 			return refusedInstall(err)
 		}
+		in.projectIDs[p.Key] = made
 		in.track(fmt.Sprintf("project '%s'", p.Name), func(ctx context.Context) error { return pj.DeleteProject(ctx, w.c, made) })
 		in.add(InstalledEntity{Kind: KindProject, Key: p.Key, Name: p.Name, Action: ActionCreated, ID: &made, Detail: &detail, Fingerprint: fp})
 	}

@@ -53,11 +53,7 @@ export default function AgentCard({ agent }: AgentCardProps) {
               <div className="min-w-0 flex-1 pt-0.5">
                 <div className="flex items-center gap-2">
                   <AgentAvatar
-                    agent={{
-                      id: agent.id,
-                      name: agent.name,
-                      icon: agent.icon,
-                    }}
+                    agent={{ id: agent.id, name: agent.name }}
                     size="sm"
                   />
                   <h3 className="truncate text-body font-medium tracking-tight text-foreground transition-colors duration-300 group-hover:text-link dark:group-hover:text-foreground">

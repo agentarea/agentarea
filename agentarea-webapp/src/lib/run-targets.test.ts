@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { runsOn } from "./run-targets";
+import type { ModelInstanceResponse } from "@/api/client/types.gen";
+import { runsOn, type PlatformModel } from "./run-targets";
 
-const sonnet = {
+const sonnet: PlatformModel = {
   id: "m-sonnet",
   name: "Claude Sonnet 5",
   provider: "Anthropic",
   iconUrl: null,
+  instance: { id: "m-sonnet" } as ModelInstanceResponse,
 };
 const codex = {
   id: "codex-1",

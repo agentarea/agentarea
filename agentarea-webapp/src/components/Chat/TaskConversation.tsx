@@ -23,11 +23,17 @@ import {
 } from "@/components/Chat/activityView";
 import { ChatInputArea } from "@/components/Chat/componets/ChatInputArea";
 import { ScrollToBottomButton } from "@/components/Chat/componets/ScrollToBottomButton";
+import { TaskResultMessage } from "@/components/Chat/componets/TaskResultMessage";
 import { UserMessage as UserMessageComponent } from "@/components/Chat/componets/UserMessage";
 import { ContinuationGrantForm } from "@/components/Chat/ContinuationGrantForm";
 import { useA2UIActions } from "@/components/Chat/hooks/useA2UIActions";
 import { useFileUpload } from "@/components/Chat/hooks/useFileUpload";
 import { useScrollManagement } from "@/components/Chat/hooks/useScrollManagement";
+import {
+  messagesFrom,
+  unshownMessages,
+  type SentMessage,
+} from "@/components/Chat/sentMessages";
 import {
   linkedTaskFiles,
   publishedByRun,
@@ -48,6 +54,7 @@ import { buildActivitySummary } from "@/components/TaskInfoPanel/buildActivitySu
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusIndicator } from "@/components/ui/status-indicator";
+import { useAuth } from "@/hooks/useAuth";
 import { useTaskActions } from "@/hooks/useTaskActions";
 import {
   useWorkspaceRouter,
@@ -86,6 +93,8 @@ export type TaskConversationTask = Pick<TaskWithAgent, "id" | "agent_id"> &
   > & {
     /** Who gave the task; its first message carries their avatar. */
     created_by: string | null;
+    /** What the run recorded as its result: the answer when the transcript has none. */
+    result?: unknown;
   };
 
 export interface TaskConversationActivity {
@@ -157,6 +166,9 @@ export function TaskConversation({
   const tc = useTranslations("Chat.conversation");
   const [chatInput, setChatInput] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [sentMessages, setSentMessages] = useState<SentMessage[]>([]);
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const [composerError, setComposerError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const {
@@ -186,6 +198,12 @@ export function TaskConversation({
     autoConnect: true,
   });
   const actions = useTaskActions(task.agent_id, task.id);
+  // A message sent into this task shows at once; the run's own event for it
+  // takes its place when it arrives, which for a finished run is a restart.
+  const unshown = useMemo(
+    () => unshownMessages(sentMessages, parts, userId),
+    [parts, sentMessages, userId]
+  );
   const [stopping, setStopping] = useState(false);
   const { dispatchAction, error: a2uiError } = useA2UIActions(
     task.agent_id,
@@ -335,21 +353,34 @@ export function TaskConversation({
       status: streamStatus,
       executionStatus,
     });
+    const answersInput = pendingForm?.eventType === "input.request";
+    const queueOnCurrentTask =
+      continuous ||
+      resumes ||
+      (executionStatus !== "finished" && QUEUEABLE_STATUSES.includes(status));
+    const echo: SentMessage | null =
+      message && queueOnCurrentTask && !answersInput
+        ? {
+            id: `sent-${Date.now()}`,
+            content: message,
+            sentAt: new Date().toISOString(),
+            after: messagesFrom(parts, userId),
+          }
+        : null;
+    if (echo) setSentMessages((current) => [...current, echo]);
+    const unsend = () => {
+      if (echo)
+        setSentMessages((current) => current.filter((m) => m.id !== echo.id));
+    };
     try {
       const delivery = await deliverTaskMessage({
         actions,
         files: selectedFiles,
         message,
-        pendingInputId:
-          pendingForm?.eventType === "input.request"
-            ? pendingForm.partId
-            : undefined,
-        queueOnCurrentTask:
-          continuous ||
-          resumes ||
-          (executionStatus !== "finished" &&
-            QUEUEABLE_STATUSES.includes(status)),
+        pendingInputId: answersInput ? pendingForm.partId : undefined,
+        queueOnCurrentTask,
       });
+      if (delivery.route !== "queue" || delivery.error) unsend();
       if (delivery.route === "followup" && !delivery.taskId) {
         setComposerError(apiErrorMessage(delivery, t("createTaskFailed")));
         return;
@@ -370,6 +401,7 @@ export function TaskConversation({
         router.push(`/tasks/${delivery.taskId}`);
       }
     } catch (error) {
+      unsend();
       console.error("Failed to send message", error);
       setComposerError(`${t("sendFailed")}: ${formatApiError(error)}`);
     } finally {
@@ -537,6 +569,16 @@ export function TaskConversation({
                 </TaskFileOpenContext.Provider>
               </TaskFileLinkContext.Provider>
             </TaskFileUrlContext.Provider>
+            {unshown.map((sent) => (
+              <div key={sent.id} className="opacity-60">
+                <UserMessageComponent
+                  id={sent.id}
+                  content={sent.content}
+                  timestamp={sent.sentAt}
+                  authorId={userId}
+                />
+              </div>
+            ))}
             {showTerminalMessage && (
               <StatusIndicator kind={terminalKind}>
                 {terminalMessage}
@@ -554,8 +596,17 @@ export function TaskConversation({
               shouldRenderConversationFallback(
                 eventsLoading,
                 activitySegments
-              ) &&
-              fallback}
+              ) && (
+                <>
+                  <TaskResultMessage
+                    id={`task-${task.id}-result`}
+                    agentId={task.agent_id}
+                    result={task.result}
+                    agentName={task.agent_name}
+                  />
+                  {fallback}
+                </>
+              )}
             <div ref={messagesEndRef} />
           </div>
         </div>

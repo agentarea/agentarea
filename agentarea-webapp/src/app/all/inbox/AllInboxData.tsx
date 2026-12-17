@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
 import { InboxClient } from "@/components/Inbox/InboxClient";
 import type {
@@ -9,12 +10,21 @@ import { getMyInbox } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { getWorkspaces } from "@/lib/workspace-context";
 
-/** The workspace inbox, with what waits on the caller in every workspace. */
-export async function AllInboxData() {
+/**
+ * The workspace inbox, with what waits on the caller in every workspace, or
+ * in the one `workspace` names.
+ */
+export async function AllInboxData({
+  workspace,
+  controls,
+}: {
+  workspace?: InboxWorkspace;
+  controls?: ReactNode;
+} = {}) {
   const [t, tInbox, res, workspaces] = await Promise.all([
     getTranslations("AllWorkspacesPage"),
     getTranslations("InboxPage"),
-    getMyInbox(),
+    getMyInbox(workspace ? { workspace: workspace.slug } : undefined),
     getWorkspaces(),
   ]);
   // A workspace the list no longer has keeps its slug as its name.
@@ -27,7 +37,11 @@ export async function AllInboxData() {
   let toolCalls: InboxToolCall[] = [];
   let error: string | null = null;
   if (res.error || !res.data) {
-    console.error("Failed to load the inbox of every workspace", res.error);
+    console.error(
+      "Failed to load the inbox of",
+      workspace?.slug ?? "every workspace",
+      res.error
+    );
     error = apiErrorMessage(res, tInbox("loadFailed"));
   } else {
     items = res.data.tasks.map(({ workspace_slug, task }) => ({
@@ -49,8 +63,12 @@ export async function AllInboxData() {
       decisionsError={null}
       toolCalls={toolCalls}
       toolCallsError={null}
-      breadcrumb={[{ label: t("title") }, { label: t("inbox") }]}
+      breadcrumb={[
+        { label: t("title") },
+        { label: workspace?.name ?? t("inbox") },
+      ]}
       allWorkspaces
+      controls={controls}
     />
   );
 }

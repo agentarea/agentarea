@@ -1895,6 +1895,10 @@
             "title": "Exhausted",
             "type": "boolean"
           },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
           "runway_days": {
             "anyOf": [
               {
@@ -1927,7 +1931,8 @@
           "currency",
           "exhausted",
           "viewer_is_payer",
-          "amount"
+          "amount",
+          "locked"
         ],
         "title": "BalanceResponse",
         "type": "object"
@@ -3564,6 +3569,19 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent",
+            "description": "Key of the bundle's project this one sits inside; omitted at the top of the workspace."
           },
           "renamed_from": {
             "anyOf": [

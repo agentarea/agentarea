@@ -64,6 +64,14 @@ type rtGraph struct{ allowed map[string]bool }
 func (g rtGraph) Check(_ context.Context, subject, _, _, id string) (bool, error) {
 	return g.allowed[subject+"#"+id], nil
 }
+
+func (g rtGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = g.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
+}
 func (rtGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error) { return nil, nil }
 
 func succeeded(id, name string, tools ...any) domain.Instance {

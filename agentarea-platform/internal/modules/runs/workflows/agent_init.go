@@ -143,6 +143,8 @@ func (r *agentRun) adoptResume(ctx workflow.Context, resume *RunResume) {
 		}
 		if err := r.queueMessage(ctx, payload); err != nil {
 			workflow.GetLogger(ctx).Warn("the resumed run's message was not queued", "error", err)
+		} else if r.taskID != "" && workflow.GetVersion(ctx, versionResumeCommandReceived, workflow.DefaultVersion, 1) == 1 {
+			r.emit(ctx, domain.EventCommandReceived, map[string]any{"command": api.CommandQueueMessage, "iteration": r.iteration, "resumed": true})
 		}
 	}
 }

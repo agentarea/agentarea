@@ -1728,6 +1728,7 @@
         "mondayMorning": "Monday morning"
       },
       "agents": "Agents",
+      "models": "Models",
       "harnesses": "Harnesses",
       "add": "Add",
       "attachFiles": "Files",
@@ -1831,6 +1832,11 @@
       "spentOfReserved": "Spent {spent} of {reserved} set aside",
       "spent": "Spent {spent}",
       "reserved": "Up to {reserved} set aside"
+    },
+    "result": {
+      "assistant": "Assistant",
+      "structured": "Structured result",
+      "details": "Result details"
     }
   },
   "TasksPage": {
@@ -1937,7 +1943,12 @@
     "sectionAttention": "Needs attention",
     "endUser": "End user",
     "nothingNeedsAttention": "Nothing waits on you",
-    "nothingNeedsAttentionDescription": "No task is waiting for your input, approval or a go-ahead."
+    "nothingNeedsAttentionDescription": "No task is waiting for your input, approval or a go-ahead.",
+    "savedWhen": "When",
+    "savedManual": "manually",
+    "savedLoadFailed": "Couldn't load saved tasks",
+    "agentSavedTitle": "Regular tasks",
+    "agentRunsTitle": "Runs"
   },
   "SkillsPage": {
     "title": "Skills",
@@ -3741,7 +3752,10 @@
       "month": "Month"
     },
     "nextRun": "Next run: {title}, {when}",
-    "nothingInView": "{view, select, upcoming {Nothing coming up} today {Nothing scheduled today} week {Nothing scheduled this week} other {Nothing scheduled this month}}"
+    "nothingInView": "{view, select, upcoming {Nothing coming up} today {Nothing scheduled today} week {Nothing scheduled this week} other {Nothing scheduled this month}}",
+    "streams": "Streams",
+    "allStreams": "All streams",
+    "streamsLoadFailed": "Streams didn't load."
   },
   "BudgetsPage": {
     "couldntLoadTitle": "Couldn't load budget data",
@@ -3806,7 +3820,6 @@
     "allTasks": "All tasks",
     "running": "Running",
     "recent": "Recent",
-    "nothingRunning": "Nothing running right now.",
     "noTasksYet": "No tasks yet.",
     "startOne": "Start one",
     "started": "Started {time}",
@@ -3834,14 +3847,14 @@
     "effectAllow": "{count} allow",
     "effectSafety": "{count} safety",
     "upcoming": "Upcoming",
-    "nothingUpcoming": "Nothing scheduled in the next 7 days.",
     "inFmt": "in {time}",
     "guardrailsLoadFailed": "Couldn't load guardrails",
     "activityLoadFailed": "Couldn't load the agent's activity",
     "capLoadFailed": "Couldn't load the monthly cap",
     "tasksLoadFailed": "Couldn't load tasks",
     "connectionsLoadFailed": "Couldn't load connections",
-    "currencyLoadFailed": "Couldn't load the billing currency"
+    "currencyLoadFailed": "Couldn't load the billing currency",
+    "triggersLoadFailed": "Couldn't load the agent's schedules and events"
   },
   "SecretsPage": {
     "title": "Secrets",
@@ -3950,11 +3963,6 @@
       "requestedRecently": "Requested recently",
       "outputPending": "Output will be available after the action runs.",
       "noOutput": "No output was returned for this task."
-    },
-    "result": {
-      "assistant": "Assistant",
-      "structured": "Structured result",
-      "details": "Result details"
     },
     "emptyList": {
       "all": {
@@ -4756,7 +4764,15 @@
     "setupAgents": "{count, plural, =0 {no agents} one {# agent} other {# agents}}",
     "setupSkills": "{count, plural, =0 {no skills} one {# skill} other {# skills}}",
     "setupConnections": "{count, plural, =0 {no connections} one {# connection} other {# connections}}",
-    "connectionsLoadFailed": "Couldn't load workspace connections"
+    "connectionsLoadFailed": "Couldn't load workspace connections",
+    "waiting": "Waiting on you",
+    "openInbox": "Inbox",
+    "tasks": "Tasks",
+    "allTasks": "All tasks",
+    "noTasks": "The agents of this folder have not run anything yet.",
+    "agentBusy": "running: {count}",
+    "agentLastTask": "last task {time}",
+    "agentIdle": "no tasks yet"
   },
   "Approvals": {
     "cardLabel": "Pending approval",
@@ -5056,7 +5072,10 @@
     "unavailable": "Unavailable",
     "topUp": "Top up",
     "runway": "Enough for ~{days, plural, one {# day} other {# days}} at {perDay}/day",
-    "runwayUnderDay": "Enough for less than a day at {perDay}/day"
+    "runwayUnderDay": "Enough for less than a day at {perDay}/day",
+    "lockedTitle": "Payment is not set up for this workspace",
+    "lockedPayer": "Agents here do not run until payment is set up.",
+    "lockedMember": "Agents here do not run until the workspace owner sets up payment."
   },
   "ChannelsPage": {
     "title": "Channels",
@@ -5101,14 +5120,14 @@
     "tasks": "Tasks",
     "loadFailed": "Couldn't load your workspaces",
     "untitledTask": "Untitled task",
-    "wantsTool": "wants to run {tool}",
     "tasksEmpty": "No tasks yet",
     "tasksEmptyDescription": "None of your workspaces has run a task.",
     "needsYou": "Needs you",
     "running": "Running",
     "finished": "Finished",
     "openWorkspace": "Open workspace",
-    "workspaceEmptyDescription": "This workspace has not run a task."
+    "overview": "Overview",
+    "sections": "Workspace sections"
   },
   "MarkdownEditor": {
     "placeholder": "Write, or press / for a block",
@@ -5141,5 +5160,13 @@
     "chatsLoadFailed": "Could not load agents",
     "chatLoadFailed": "Could not load the conversation",
     "agentProfile": "Profile"
+  },
+  "TriggersCard": {
+    "title": "Schedules and events",
+    "all": "All",
+    "empty": "Nothing starts work on its own.",
+    "on": "on",
+    "off": "off",
+    "event": "on an event"
   }
 }

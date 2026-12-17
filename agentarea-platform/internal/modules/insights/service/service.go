@@ -61,7 +61,7 @@ func (s *Service) Balance(ctx context.Context, c authn.Caller) (*domain.Balance,
 		s.d.Log.ErrorContext(ctx, "balance read failed", "workspace", c.Workspace.ID(), "error", err)
 		return nil, fmt.Errorf("%w: %w", ErrBalanceUnavailable, err)
 	}
-	out := domain.Balance{Currency: string(b.Currency), Exhausted: b.Exhausted, ViewerIsPayer: b.ViewerIsPayer}
+	out := domain.Balance{Currency: string(b.Currency), Exhausted: b.Exhausted, Locked: b.Locked, ViewerIsPayer: b.ViewerIsPayer}
 	if b.Amount != nil {
 		out.Amount = text(b.Amount.String())
 	}

@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import { CalendarDays, History, Shield, Wallet } from "lucide-react";
 import { BoardColumns, BoardSectionHeader } from "@/components/board";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EntityIcon } from "@/lib/entity-icons";
 import { cn } from "@/lib/utils";
 
 function SpendSkeleton() {
@@ -105,6 +106,13 @@ export default function DashboardSkeleton() {
           <div key="money" className="flex flex-col px-10 pb-8 pt-7">
             <SpendSkeleton />
           </div>,
+          <ListSkeleton
+            key="streams"
+            icon={<EntityIcon kind="stream" />}
+            color="hsl(var(--foreground))"
+            title={t("streams")}
+            rows={3}
+          />,
           <ListSkeleton
             key="activity"
             icon={<History />}

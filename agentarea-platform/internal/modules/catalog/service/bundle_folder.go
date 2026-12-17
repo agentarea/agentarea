@@ -64,7 +64,7 @@ func taskFields() []string {
 }
 
 func projectFields() []string {
-	return []string{"name", "display_name", "description", "instructions", "agents", "connections", "skills", "renamed_from"}
+	return []string{"name", "display_name", "description", "instructions", "agents", "connections", "skills", "parent", "renamed_from"}
 }
 
 func streamFields() []string {

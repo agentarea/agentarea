@@ -61,7 +61,7 @@ export default async function TriggerMetricsPage({
   const totalCost = metrics.total_cost_usd ?? 0;
 
   return (
-    <div className="bg-muted/20 px-4 pb-11 pt-[18px]">
+    <div className="bg-background px-4 pb-11 pt-[18px]">
       {/* Every figure covers the picked window: said once, over the strip,
           rather than as the same tag on each of the four. */}
       <p className="mb-2 flex items-center gap-1.5 px-0.5 text-caption text-muted-foreground">

@@ -147,6 +147,7 @@ type BalanceResponse struct {
 	Amount        *string `json:"amount"`
 	Currency      string  `json:"currency"`
 	Exhausted     bool    `json:"exhausted"`
+	Locked        bool    `json:"locked"`
 	RunwayDays    *string `json:"runway_days"`
 	SpendPerDay   *string `json:"spend_per_day"`
 	ViewerIsPayer bool    `json:"viewer_is_payer"`

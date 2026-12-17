@@ -178,7 +178,7 @@ func TestCreateDelegationTaskStoresTheChildUnderItsParent(t *testing.T) {
 	p, parent := seed(t, d)
 	child := uuid.NewString()
 	audit := &fakeAudit{}
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: audit, Agents: fakeAgents{
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: audit, Agents: fakeAgents{
 		child: {Name: "helper", ModelID: "m1"},
 	}})
 	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "helper",
@@ -213,7 +213,7 @@ func TestCreateDelegationTaskToAnAgentOnAClientNamesItsRunner(t *testing.T) {
 	d := openDB(t)
 	p, parent := seed(t, d)
 	child := uuid.NewString()
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
 		child: {Name: "coder", ClientID: "client-1"},
 	}})
 	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "coder", RunBudget: dec("1")})
@@ -229,7 +229,7 @@ func TestASubtaskIsStoredWithTheTaskItWorksOn(t *testing.T) {
 	d := openDB(t)
 	p, parent := seed(t, d)
 	child := uuid.NewString()
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
 		child: {Name: "helper", ModelID: "m1"},
 	}})
 	in := DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "helper", RunBudget: dec("1"),
@@ -254,7 +254,7 @@ func TestASubtaskActsForTheParentsEndUserWithoutItsWebhook(t *testing.T) {
 		t.Fatal(err)
 	}
 	child := uuid.NewString()
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
 		child: {Name: "estimator", ModelID: "m1"},
 	}})
 	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "estimator", RunBudget: dec("1")})
@@ -285,7 +285,7 @@ func TestADelegationPastItsTaskLimitDoesNotStart(t *testing.T) {
 	child := uuid.NewString()
 	quota := governanceapi.TaskQuota{RuleID: uuid.NewString(), Per: "billingUserId", Period: "month", Plan: "plan",
 		ByPlan: map[string]int64{"basic": 2}, Message: "Лимит смет исчерпан."}
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{quotas: []governanceapi.TaskQuota{quota}}, Log: quiet(), Audit: &fakeAudit{},
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{quotas: []governanceapi.TaskQuota{quota}}, Log: quiet(), Audit: &fakeAudit{},
 		Agents: fakeAgents{child: {Name: "estimator", ModelID: "m1"}}})
 	start := func(exec string) DelegationOutput {
 		t.Helper()
@@ -333,7 +333,7 @@ func TestAParentContinuesItsClosedSubtask(t *testing.T) {
 	p, parent := seed(t, d)
 	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
 	child, other := uuid.NewString(), uuid.NewString()
-	s := New(Deps{DB: d, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{},
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{},
 		Agents: fakeAgents{child: {Name: "estimator", ModelID: "m1"}, other: {Name: "writer", ModelID: "m1"}}})
 	created, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child,
 		TargetAgentName: "estimator", Message: "Посчитай санузел", RunBudget: dec("1"), ExecutionID: "e1"})
@@ -343,7 +343,7 @@ func TestAParentContinuesItsClosedSubtask(t *testing.T) {
 	cont := func(parentID, agentID string) ContinueOutput {
 		t.Helper()
 		out, err := s.ContinueDelegationTask(context.Background(), p, ContinueInput{ParentTaskID: parentID, ChildTaskID: created.TaskID,
-			TargetAgentID: agentID, TargetAgentName: "estimator", RunBudget: dec("1")})
+			TargetAgentID: agentID, TargetAgentName: "estimator", RunBudget: dec("1"), ExecutionID: "e2"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -374,8 +374,8 @@ func TestAParentContinuesItsClosedSubtask(t *testing.T) {
 	if out.Status != "created" || out.TaskID != created.TaskID || out.Policy.Budget.RunBudget.String() != "1" || out.Resume.NextSeq == 0 {
 		t.Fatalf("continue %+v", out)
 	}
-	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND status = 'running'`, created.TaskID); n != 1 {
-		t.Fatal("the continued subtask is not running")
+	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND status = 'running' AND execution_id = 'e2'`, created.TaskID); n != 1 {
+		t.Fatal("the continued subtask is not running under the workflow it continues in")
 	}
 	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE parent_task_id = $1`, parent); n != 1 {
 		t.Fatalf("%d subtasks, want the one continued", n)
@@ -405,5 +405,107 @@ func TestExecuteToolMetersItsDeclaredCostOnce(t *testing.T) {
 	capped, err := s.ExecuteTool(context.Background(), p, call)
 	if err != nil || capped.Out.Error != "run spend cap of 0.3 EUR would be exceeded: 0.2 EUR spent in this run, this call costs 0.2 EUR" {
 		t.Fatalf("capped %+v %v", capped, err)
+	}
+}
+
+func TestASubtaskLeftOpenIsClosedOnceWithItsEnd(t *testing.T) {
+	d := openDB(t)
+	p, parent := seed(t, d)
+	child := uuid.NewString()
+	ev := &fakeEvents{}
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Events: ev,
+		Agents: fakeAgents{child: {Name: "estimator", ModelID: "m1"}}})
+	subtask := func() string {
+		t.Helper()
+		created, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child,
+			TargetAgentName: "estimator", Message: "Посчитай санузел", RunBudget: dec("1"), ExecutionID: uuid.NewString()})
+		if err != nil || created.Status != "created" {
+			t.Fatalf("create %+v %v", created, err)
+		}
+		return created.TaskID
+	}
+	stopped := subtask()
+	ev.down = true
+	if closed, err := s.CloseStoppedTask(context.Background(), p, stopped, "cancelled", "The run that delegated this task was stopped."); err == nil || !closed {
+		t.Fatalf("a publish that failed after the end was stored: closed %v, err %v", closed, err)
+	}
+	ev.down = false
+	if closed, err := s.CloseStoppedTask(context.Background(), p, stopped, "cancelled", "The run that delegated this task was stopped."); err != nil || closed {
+		t.Fatalf("the retry: closed %v, err %v", closed, err)
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND status = 'cancelled' AND completed_at IS NOT NULL`, stopped); n != 1 {
+		t.Fatal("the subtask left submitted was not stored cancelled")
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM task_conversation_entries WHERE task_id = $1 AND kind = 'event' AND name = 'task.cancelled'`, stopped); n != 1 {
+		t.Fatalf("%d task.cancelled rows, want one", n)
+	}
+	if len(ev.submitted) != 1 || ev.submitted[0].Type != domain.EventTaskCancelled || ev.submitted[0].Subject != stopped {
+		t.Fatalf("the retry should publish the stored end once, published %+v", ev.submitted)
+	}
+	by, _ := ev.submitted[0].Data["cancelled_by"].(map[string]any)
+	if by["type"] != "agent" || by["id"] != p.AgentID {
+		t.Fatalf("cancelled_by %+v, want the delegating agent", ev.submitted[0].Data["cancelled_by"])
+	}
+
+	lost := subtask()
+	if closed, err := s.CloseStoppedTask(context.Background(), p, lost, "failed", "Child workflow execution timed out"); err != nil || !closed {
+		t.Fatalf("closing a lost subtask: %v %v", closed, err)
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND status = 'failed' AND error = 'Child workflow execution timed out'`, lost); n != 1 {
+		t.Fatal("a subtask whose run was lost is failed, not cancelled")
+	}
+	if last := ev.submitted[len(ev.submitted)-1]; last.Type != domain.EventTaskFailed || last.Data["cancelled_by"] != nil {
+		t.Fatalf("published %+v", last)
+	}
+	if _, err := s.CloseStoppedTask(context.Background(), p, lost, "blocked", "x"); err == nil {
+		t.Fatal("a stopped task ends cancelled or failed")
+	}
+}
+
+func TestATaskStartedMeanwhileIsNotClosed(t *testing.T) {
+	d := openDB(t)
+	p, taskID := seed(t, d)
+	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
+	ctx := context.Background()
+	if err := d.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
+		_, err := tx.Q().Exec(ctx, `UPDATE tasks SET status = 'pending' WHERE id = $1`, taskID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	read, _, err := loadTask(ctx, d, ws, taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
+		_, err := store.Runs{}.MarkLaunched(ctx, tx, taskID, "running", "task-"+taskID, time.Now())
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ended, err := closeStopped(ctx, d, &fakeEvents{}, ws, read, stopEnd{Status: "cancelled", FailureReason: "cancelled", Reason: "Task cancelled"}, time.Now())
+	if err != nil || ended {
+		t.Fatalf("a task a launch started after it was read was closed: %v %v", ended, err)
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND status = 'running'`, taskID); n != 1 {
+		t.Fatal("the launched task lost its status")
+	}
+	if err := d.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
+		ok, err := store.Runs{}.EndUnfinished(ctx, tx, taskID, "running", "cancelled", "Task cancelled", time.Now())
+		if err == nil && !ok {
+			t.Error("a running task was not ended")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
+		ok, err := store.Runs{}.MarkLaunched(ctx, tx, taskID, "running", "task-"+taskID, time.Now())
+		if err == nil && ok {
+			t.Error("a launch stored a cancelled task running")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
 	}
 }

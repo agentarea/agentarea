@@ -287,6 +287,7 @@ export const zBalanceResponse = z.object({
   amount: z.string().nullable(),
   currency: z.string(),
   exhausted: z.boolean(),
+  locked: z.boolean(),
   runway_days: z
     .string()
     .regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)
@@ -506,6 +507,7 @@ export const zBundleProject = z.object({
   instructions: z.string().nullish(),
   key: z.string().min(1),
   name: z.string().min(1).max(255),
+  parent: z.string().min(1).nullish(),
   renamed_from: z.string().nullish(),
   skills: z.array(z.string()).optional(),
 });

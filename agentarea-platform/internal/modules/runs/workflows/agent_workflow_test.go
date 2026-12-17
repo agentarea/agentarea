@@ -43,6 +43,10 @@ type fakeRun struct {
 	created    []CreateDelegationTaskRequest
 	continued  []ContinueDelegationTaskRequest
 	handedOver []HandOverFilesRequest
+	// closed are the subtasks a parent closed after their run left them open.
+	closed []CloseStoppedTaskRequest
+	// handOverErr fails handing a subtask its parent's files, before its run starts.
+	handOverErr error
 	delivered  []DeliverFilesRequest
 	// deliver is what a child's outputs/ delivery answers, by child task.
 	deliver map[string][]DeliveredFile
@@ -221,10 +225,20 @@ func (f *fakeRun) continueDelegation(_ context.Context, req ContinueDelegationTa
 		Resume: resume}, nil
 }
 
+func (f *fakeRun) closeStopped(_ context.Context, req CloseStoppedTaskRequest) (CloseStoppedTaskResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.closed = append(f.closed, req)
+	return CloseStoppedTaskResult{Closed: true}, nil
+}
+
 func (f *fakeRun) handOver(_ context.Context, req HandOverFilesRequest) (HandOverFilesResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.handedOver = append(f.handedOver, req)
+	if f.handOverErr != nil {
+		return HandOverFilesResult{}, f.handOverErr
+	}
 	return HandOverFilesResult{Base: map[string]string{"outputs/estimate.json": "v1"}}, nil
 }
 
@@ -319,7 +333,7 @@ func newEnv(t *testing.T, f *fakeRun) *testsuite.TestWorkflowEnvironment {
 		api.ActivityExecuteTool: f.executeTool, api.ActivityValidateArtifacts: f.validate,
 		api.ActivityCheckMonthlySpendCap: f.spendCap, api.ActivityCompactMessages: f.compact,
 		api.ActivityCreateDelegationTask: f.createDelegation, api.ActivityDelegatedTaskSpend: f.delegatedSpend,
-		api.ActivityContinueDelegationTask: f.continueDelegation,
+		api.ActivityContinueDelegationTask: f.continueDelegation, api.ActivityCloseStoppedTask: f.closeStopped,
 		api.ActivityHandOverFiles:          f.handOver, api.ActivityDeliverFiles: f.deliverFiles,
 		api.ActivityUpdateGovernanceSnapshot: f.updateSnapshot,
 		api.ActivityGetRemoteTask:            f.getRemoteTask, api.ActivityCancelRemoteTask: f.cancelRemoteTask,
@@ -658,6 +672,9 @@ func TestDelegationRunsTheOtherAgentAsAChild(t *testing.T) {
 	if !res.Success || res.TotalCost.String() != "0.03" {
 		t.Fatalf("result = %+v", res)
 	}
+	if len(f.closed) != 0 {
+		t.Fatalf("a subtask that recorded its own end was closed again: %+v", f.closed)
+	}
 	if len(f.created) != 1 || f.created[0].RunBudget.String() != "9.99" {
 		t.Fatalf("created = %+v", f.created)
 	}
@@ -730,6 +747,9 @@ func TestADelegationWithATaskIDContinuesThatSubtask(t *testing.T) {
 	if len(f.created) != 0 || len(f.continued) != 1 || f.continued[0].ChildTaskID != childTask || f.continued[0].ParentTaskID != parentTask {
 		t.Fatalf("created %+v, continued %+v", f.created, f.continued)
 	}
+	if id := f.continued[0].ExecutionID; !strings.HasPrefix(id, "delegation-") || !strings.HasSuffix(id, "-call-1") {
+		t.Fatalf("the continued subtask should be stored under the workflow it runs in, got %q", id)
+	}
 	started := f.eventData(parentTask, domain.EventDelegationStarted)
 	if len(started) != 1 || started[0]["continued"] != true || started[0]["child_task_id"] != childTask {
 		t.Fatalf("delegation.started = %+v", started)
@@ -740,6 +760,14 @@ func TestADelegationWithATaskIDContinuesThatSubtask(t *testing.T) {
 	}
 	if !heard {
 		t.Fatalf("the continued subtask did not get the message: %+v", f.messages(childTask, "user"))
+	}
+	received := f.eventData(childTask, domain.EventCommandReceived)
+	if len(received) != 1 || received[0]["command"] != api.CommandQueueMessage || received[0]["resumed"] != true {
+		t.Fatalf("a message that reopens a closed task is a command the feed shows, got %+v", received)
+	}
+	queued := f.eventData(childTask, domain.EventMessageQueued)
+	if len(queued) != 1 || fmt.Sprint(queued[0]["sender"]) != fmt.Sprint(map[string]string{"type": "agent", "id": "agent-1"}) {
+		t.Fatalf("message.queued should name who sent it, got %+v", queued)
 	}
 }
 
@@ -771,6 +799,32 @@ func TestAFailedDelegateChargesItsSpendNotItsReserve(t *testing.T) {
 	}
 	if failed[0]["error"] != "413 request too large" {
 		t.Fatalf("the parent should hear why the subtask failed, got %q", failed[0]["error"])
+	}
+	if len(f.closed) != 1 || f.closed[0].TaskID != childTask || f.closed[0].Status != "failed" || f.closed[0].Reason != "413 request too large" {
+		t.Fatalf("a failed subtask is closed if its run left it open, got %+v", f.closed)
+	}
+}
+
+func TestASubtaskWhoseRunNeverStartedIsClosed(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.Tools = append(f.cfg.Tools, api.ToolDefinition{Name: "delegate_to_helper", Parameters: map[string]any{"type": "object"}})
+	f.cfg.Delegates = map[string]api.Delegate{"delegate_to_helper": {AgentID: "agent-2", AgentName: "helper"}}
+	f.handOverErr = temporal.NewNonRetryableApplicationError("files unavailable", "Unavailable", nil)
+	f.llm[parentTask] = turns(
+		calls(ToolCall{ID: "call-1", Name: "delegate_to_helper", Arguments: `{"message": "summarize"}`}),
+		calls(complete("call-2", "the helper never started")),
+	)
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success {
+		t.Fatalf("result = %+v", res)
+	}
+	if f.llmCalls[childTask] != 0 {
+		t.Fatalf("the subtask ran %d turns; its run should not have started", f.llmCalls[childTask])
+	}
+	if len(f.closed) != 1 || f.closed[0].TaskID != childTask {
+		t.Fatalf("a subtask created but never started should be closed, got %+v", f.closed)
 	}
 }
 

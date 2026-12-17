@@ -4,13 +4,16 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 )
@@ -135,5 +138,112 @@ func TestCancelRunsOfCancelsEveryUnfinishedRunOfTheMemberOnce(t *testing.T) {
 	}
 	if n, err := s.MemberRuns(ctx, ws, p.UserID); err != nil || n != 1 {
 		t.Fatalf("member runs after = %d %v", n, err)
+	}
+}
+
+// submitLog is a broker that keeps what was submitted to it.
+type submitLog struct {
+	events.Broker
+	streams []string
+}
+
+func (b *submitLog) Submit(_ context.Context, stream string, _ map[string]string, _ time.Duration) (string, error) {
+	b.streams = append(b.streams, stream)
+	return "1-0", nil
+}
+
+// closedLog answers each workflow's status from closed: true is a workflow that ended. A
+// running one started at started, or long ago.
+type closedLog struct {
+	cancelLog
+	closed  map[string]bool
+	started time.Time
+}
+
+func (c *closedLog) Status(_ context.Context, id string) (durable.Result, error) {
+	if c.closed[id] {
+		return durable.Result{WorkflowID: id, Status: durable.StatusTerminated}, nil
+	}
+	at := c.started
+	if at.IsZero() {
+		at = time.Now().Add(-time.Hour)
+	}
+	return durable.Result{WorkflowID: id, Status: durable.StatusRunning, StartTime: &at}, nil
+}
+
+func TestStoppingARunWhoseWorkflowIsGoneClosesTheTask(t *testing.T) {
+	d := openDB(t)
+	p, gone := seed(t, d)
+	q, ended := seed(t, d)
+	r, live := seed(t, d)
+	ctx := context.Background()
+	broker := &submitLog{}
+	exec := &closedLog{cancelLog: cancelLog{gone: map[string]bool{"task-" + gone: true}}, closed: map[string]bool{"task-" + ended: true}}
+	s := NewSurface(SurfaceDeps{DB: d, Executor: exec, Broker: broker, Log: quiet(), Now: time.Now})
+	stop := func(pr Principal, id string) (bool, error) {
+		t.Helper()
+		ws, _ := scope.NewWorkspace(pr.WorkspaceID, "")
+		task, _, err := loadTask(ctx, d, ws, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.stopRun(ctx, authn.Caller{Principal: authn.Principal{UserID: pr.UserID}, Workspace: ws}, task)
+	}
+
+	for name, c := range map[string]struct {
+		p  Principal
+		id string
+	}{"never started": {p, gone}, "ended without recording it": {q, ended}} {
+		if ok, err := stop(c.p, c.id); err != nil || !ok {
+			t.Fatalf("%s: not stopped: %v %v", name, ok, err)
+		}
+		if n := count(t, d, c.p, `SELECT count(*) FROM tasks WHERE id = $1 AND status = 'cancelled'`, c.id); n != 1 {
+			t.Fatalf("%s: the task is still open; nothing else will ever record its end", name)
+		}
+		if n := count(t, d, c.p, `SELECT count(*) FROM task_conversation_entries WHERE task_id = $1 AND name = 'task.cancelled'`, c.id); n != 1 {
+			t.Fatalf("%s: %d task.cancelled rows", name, n)
+		}
+	}
+	if !slices.Equal(broker.streams, []string{events.TaskEvents, events.TaskEvents}) {
+		t.Fatalf("published to %v", broker.streams)
+	}
+
+	if ok, err := stop(r, live); err != nil || !ok {
+		t.Fatalf("a live workflow was not asked to cancel: %v %v", ok, err)
+	}
+	if n := count(t, d, r, `SELECT count(*) FROM tasks WHERE id = $1 AND status = 'running'`, live); n != 1 || len(broker.streams) != 2 {
+		t.Fatal("a live run records its own end; nothing is written for it here")
+	}
+}
+
+func TestASubtaskWhoseParentStillRunsIsLeftToTheParent(t *testing.T) {
+	d := openDB(t)
+	p, parent := seed(t, d)
+	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
+	ctx := context.Background()
+	child := uuid.NewString()
+	if err := d.Write(ctx, ws, func(ctx context.Context, s db.Session) error {
+		if err := (store.Runs{}).CreateTask(ctx, s, store.NewTask{ID: child, AgentID: p.AgentID, Description: "d", Status: "submitted",
+			ExecutionID: "delegation-x", CreatedBy: p.UserID, ParentTaskID: parent}, time.Now()); err != nil {
+			return err
+		}
+		_, err := s.Q().Exec(ctx, `UPDATE tasks SET task_metadata = json_build_object('created_via', 'agent_delegation', 'parent_task_id', $2::text) WHERE id = $1`, child, parent)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	exec := &closedLog{cancelLog: cancelLog{gone: map[string]bool{"delegation-x": true}}}
+	s := NewSurface(SurfaceDeps{DB: d, Executor: exec, Broker: &submitLog{}, Log: quiet(), Now: time.Now})
+	task, _, err := loadTask(ctx, d, ws, child)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := authn.Caller{Principal: authn.Principal{UserID: p.UserID}, Workspace: ws}
+	if _, err := s.stopRun(ctx, c, task); err == nil || !strings.Contains(err.Error(), "starts or closes it") {
+		t.Fatalf("a subtask its live parent may still start was closed under it: %v", err)
+	}
+	exec.started = time.Now().Add(time.Minute)
+	if ok, err := s.stopRun(ctx, c, task); err != nil || !ok {
+		t.Fatalf("a subtask a later run of its parent never delegated stays open: %v %v", ok, err)
 	}
 }

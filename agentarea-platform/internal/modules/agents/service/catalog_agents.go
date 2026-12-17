@@ -276,6 +276,9 @@ func (x CatalogAgents) fork(ctx context.Context, c authn.Caller, item catalogapi
 	if err := s.requireUsable(ctx, c, tools, nil); err != nil {
 		return "", err
 	}
+	if err := s.requireDelegates(ctx, c, "", tools, nil); err != nil {
+		return "", err
+	}
 	targets, tools := liftApprovals(tools)
 	raw, err := StoredJSON(tools)
 	if err != nil {
@@ -299,6 +302,9 @@ func (x CatalogAgents) fork(ctx context.Context, c authn.Caller, item catalogapi
 				return err
 			}
 			if err := s.syncLoans(ctx, a.ID, tools, nil); err != nil {
+				return err
+			}
+			if err := s.syncDelegates(ctx, a.ID, tools, nil); err != nil {
 				return err
 			}
 			if err := x.Items.MarkInstalled(ctx, sess, item.ID, a.ID, item.Version); err != nil {

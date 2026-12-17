@@ -86,11 +86,11 @@ func TestBalanceNoSourceIsNull(t *testing.T) {
 }
 
 func TestBalanceRendersDecimalsAndHidesAmountForNonPayer(t *testing.T) {
-	src := fakeBalance{b: money.AccountBalance{Currency: "USD", ViewerIsPayer: false, Exhausted: true,
+	src := fakeBalance{b: money.AccountBalance{Currency: "USD", ViewerIsPayer: false, Exhausted: true, Locked: true,
 		SpendPerDay: ptr(money.MustParse("1.50")), RunwayDays: ptr(money.MustParse("3"))}}
 	s := New(Deps{DB: fakeDB{}, Balance: src, Log: slog.New(slog.DiscardHandler)})
 	b, err := s.Balance(context.Background(), caller(t))
-	if err != nil || b == nil || b.Amount != nil || *b.SpendPerDay != "1.50" || *b.RunwayDays != "3" || b.Currency != "USD" || !b.Exhausted {
+	if err != nil || b == nil || b.Amount != nil || *b.SpendPerDay != "1.50" || *b.RunwayDays != "3" || b.Currency != "USD" || !b.Exhausted || !b.Locked {
 		t.Fatalf("balance: %+v %v", b, err)
 	}
 }

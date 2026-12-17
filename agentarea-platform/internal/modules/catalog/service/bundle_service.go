@@ -1085,7 +1085,7 @@ func (b *Bundles) installLocked(ctx context.Context, w *workspace, record record
 	approved := map[entityRef]bool{}
 	writesPolicies := false
 	for _, e := range preview.Entities {
-		if e.Status == StatusWillUpdate {
+		if e.Status == StatusWillUpdate || e.Status == StatusOrphaned && orphanTrigger(e.Kind) {
 			approved[entityRef{e.Kind, e.Key}] = true
 		}
 		writesPolicies = writesPolicies || e.Kind == KindPolicy && writes(e.Status)

@@ -1032,6 +1032,10 @@ export type BalanceResponse = {
      */
     exhausted: boolean;
     /**
+     * Locked
+     */
+    locked: boolean;
+    /**
      * Runway Days
      */
     runway_days?: string | null;
@@ -2019,6 +2023,12 @@ export type BundleProject = {
      * Name
      */
     name: string;
+    /**
+     * Parent
+     *
+     * Key of the bundle's project this one sits inside; omitted at the top of the workspace.
+     */
+    parent?: string | null;
     /**
      * Renamed From
      *

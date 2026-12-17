@@ -44,9 +44,11 @@ export const LLMResponseMessage: React.FC<{
       <div className="min-w-0 flex-1 pb-1">
         <div className="flex items-center gap-2 text-meta text-muted-foreground">
           <span>{agent_name || "Assistant"}</span>
-          <span className="text-muted-foreground">
-            {formatTimestamp(data.timestamp)}
-          </span>
+          {data.timestamp ? (
+            <span className="text-muted-foreground">
+              {formatTimestamp(data.timestamp)}
+            </span>
+          ) : null}
         </div>
 
         {data.thinking && <ThinkingBlock content={data.thinking} />}

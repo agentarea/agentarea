@@ -3,6 +3,7 @@ import type { StreamResponse } from "@/api/client/types.gen";
 import EmptyState from "@/components/EmptyState";
 import GridAndTableViews from "@/components/GridAndTableViews/GridAndTableViews";
 import EventsScene from "@/components/illustrations/EventsScene";
+import { StreamAvatar } from "@/components/StreamAvatar";
 import {
   listMCPServerInstances,
   listStreams,
@@ -13,7 +14,7 @@ import { isPlatformStream } from "@/lib/platformStream";
 import { optionalApiData, requireApiData } from "@/lib/server-resource";
 import { sourceDisplay, type SourceDisplay } from "@/lib/sourceDisplay";
 import { sourceTypeBySlug } from "@/lib/sourceTypes";
-import StreamCard, { StreamAvatar } from "./StreamCard";
+import StreamCard from "./StreamCard";
 import StreamLastEvent from "./StreamLastEvent";
 import StreamSourcesSummary from "./StreamSourcesSummary";
 

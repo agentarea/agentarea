@@ -1,0 +1,106 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+)
+
+// invokeGraph answers can_invoke from its grants, keyed "<subject> <resource id>".
+type invokeGraph struct {
+	grants map[string]bool
+	err    error
+	asked  []string
+}
+
+func (g *invokeGraph) Check(_ context.Context, subject, relation, objectType, id string) (bool, error) {
+	g.asked = append(g.asked, subject+" "+relation+" "+objectType+":"+id)
+	if g.err != nil {
+		return false, g.err
+	}
+	return relation == authz.CanInvoke && objectType == authz.TypeResource && g.grants[subject+" "+id], nil
+}
+
+var errReachedDB = errors.New("reached the database")
+
+// reachedDB stops a delegation at its first read or write: it got past every check.
+type reachedDB struct{ db.Database }
+
+func (reachedDB) Read(context.Context, scope.Workspace) (db.Session, func(), error) {
+	return db.Session{}, func() {}, errReachedDB
+}
+
+func (reachedDB) Write(context.Context, scope.Workspace, func(context.Context, db.Session) error) error {
+	return errReachedDB
+}
+
+func delegationWorld(g *invokeGraph) (*Service, Principal, string) {
+	p := Principal{WorkspaceID: uuid.NewString(), UserID: "user-1", AgentID: uuid.NewString()}
+	child := uuid.NewString()
+	s := New(Deps{DB: reachedDB{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{},
+		Agents: fakeAgents{child: agentsapi.Definition{Name: "helper", ModelID: "m1"}}, Graph: g})
+	return s, p, child
+}
+
+func TestADelegationTheGraphDoesNotGrantIsRefused(t *testing.T) {
+	g := &invokeGraph{grants: map[string]bool{}}
+	s, p, child := delegationWorld(g)
+	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: uuid.NewString(), TargetAgentID: child,
+		TargetAgentName: "helper", RunBudget: dec("1")})
+	if err != nil || out.Status != "failed" || !strings.Contains(out.Error, authz.ErrDenied.Error()) {
+		t.Fatalf("an ungranted delegation: %+v %v", out, err)
+	}
+	want := authz.AgentSubject(p.AgentID) + " " + authz.CanInvoke + " " + authz.ObjectRef(authz.TypeResource, child)
+	if len(g.asked) != 1 || g.asked[0] != want {
+		t.Fatalf("asked %v, want %s", g.asked, want)
+	}
+	cont, err := s.ContinueDelegationTask(context.Background(), p, ContinueInput{ParentTaskID: uuid.NewString(), ChildTaskID: uuid.NewString(),
+		TargetAgentID: child, TargetAgentName: "helper", RunBudget: dec("1")})
+	if err != nil || cont.Status != "failed" || !strings.Contains(cont.Error, authz.ErrDenied.Error()) {
+		t.Fatalf("an ungranted continuation: %+v %v", cont, err)
+	}
+}
+
+func TestADelegationTheGraphGrantsGoesOn(t *testing.T) {
+	g := &invokeGraph{grants: map[string]bool{}}
+	s, p, child := delegationWorld(g)
+	g.grants[authz.AgentSubject(p.AgentID)+" "+child] = true
+	if _, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: uuid.NewString(), TargetAgentID: child,
+		TargetAgentName: "helper", RunBudget: dec("1")}); !errors.Is(err, errReachedDB) {
+		t.Fatalf("a granted delegation stopped before storing its task: %v", err)
+	}
+	if _, err := s.ContinueDelegationTask(context.Background(), p, ContinueInput{ParentTaskID: uuid.NewString(), ChildTaskID: uuid.NewString(),
+		TargetAgentID: child, TargetAgentName: "helper", RunBudget: dec("1")}); !errors.Is(err, errReachedDB) {
+		t.Fatalf("a granted continuation stopped before reading its task: %v", err)
+	}
+}
+
+func TestADelegationTheGraphCannotAnswerIsAnError(t *testing.T) {
+	boom := errors.New("graph unreachable")
+	s, p, child := delegationWorld(&invokeGraph{err: boom})
+	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: uuid.NewString(), TargetAgentID: child,
+		TargetAgentName: "helper", RunBudget: dec("1")})
+	if !errors.Is(err, boom) || out.Status != "" {
+		t.Fatalf("an unanswered check: %+v %v", out, err)
+	}
+	s.d.Graph = nil
+	if _, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: uuid.NewString(), TargetAgentID: child,
+		TargetAgentName: "helper", RunBudget: dec("1")}); err == nil || errors.Is(err, errReachedDB) {
+		t.Fatalf("a delegation without the graph: %v", err)
+	}
+}
+
+// everyInvoke lets every agent invoke every agent.
+type everyInvoke struct{}
+
+func (everyInvoke) Check(context.Context, string, string, string, string) (bool, error) {
+	return true, nil
+}

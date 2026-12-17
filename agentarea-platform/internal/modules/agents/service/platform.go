@@ -132,12 +132,16 @@ func (s *Service) markInvocable(ctx context.Context, c authn.Caller, vs []View) 
 	if len(vs) == 0 {
 		return nil
 	}
-	ids, err := s.d.Graph.ListObjects(ctx, c.GraphSubject(), authz.CanInvoke, authz.TypeResource)
+	ids := make([]string, len(vs))
+	for i := range vs {
+		ids[i] = vs[i].Agent.ID
+	}
+	invocable, err := authz.AllowedOf(ctx, s.d.Graph, c.GraphSubject(), authz.CanInvoke, authz.TypeResource, ids)
 	if err != nil {
 		return err
 	}
 	for i := range vs {
-		vs[i].CanInvoke = slices.Contains(ids, vs[i].Agent.ID)
+		vs[i].CanInvoke = slices.Contains(invocable, vs[i].Agent.ID)
 	}
 	return nil
 }

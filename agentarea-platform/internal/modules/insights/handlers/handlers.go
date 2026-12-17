@@ -131,6 +131,7 @@ func balanceJSON(b domain.Balance) wirejson.Object {
 	return wirejson.Object{
 		{Key: "currency", Value: b.Currency},
 		{Key: "exhausted", Value: b.Exhausted},
+		{Key: "locked", Value: b.Locked},
 		{Key: "viewer_is_payer", Value: b.ViewerIsPayer},
 		{Key: "amount", Value: b.Amount},
 		{Key: "spend_per_day", Value: b.SpendPerDay},
