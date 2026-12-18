@@ -58,7 +58,7 @@ function Row({
 export default function InboxScene() {
   return (
     <Scene>
-      <Tile x={90} y={110} size={48} icon={Bot} iconClassName="text-primary" />
+      <Tile x={90} y={110} size={48} icon={Bot} iconClassName="text-link" />
 
       <Route
         d="M114 100 C 160 100, 190 82, 236 82"
@@ -79,8 +79,8 @@ export default function InboxScene() {
       >
         <Parcel
           icon={Check}
-          className="fill-emerald-500"
-          iconClassName="text-white"
+          className="fill-status-success"
+          iconClassName="text-primary-foreground"
         />
       </Route>
 
@@ -117,8 +117,8 @@ export default function InboxScene() {
         <Row
           y={80}
           icon={ShieldAlert}
-          fill="fill-amber-500"
-          text="text-amber-500"
+          fill="fill-status-attention"
+          text="text-status-attention"
         >
           <Appear at={ARRIVE} until={APPROVE + 0.02} dur={D}>
             <rect
@@ -156,7 +156,7 @@ export default function InboxScene() {
         y={127}
         icon={MessageCircleQuestion}
         fill="fill-primary"
-        text="text-primary"
+        text="text-link"
       >
         <circle cx="510" cy="127" r="4" className="fill-primary" />
       </Row>

@@ -79,7 +79,7 @@ export function SecretRows({
             variant="ghost"
             size="xs"
             // Quiet until hovered, then the colour of what it does.
-            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20 dark:hover:text-destructive"
+            className="text-muted-foreground hover:bg-destructive/10 hover:text-status-danger dark:hover:bg-destructive/20 dark:hover:text-status-danger"
             aria-label={tCommon("delete")}
             title={tCommon("delete")}
             onClick={() => onChange(rows.filter((_, idx) => idx !== i))}

@@ -14,10 +14,10 @@ export const ToolbarButton = React.forwardRef<
     ref={ref}
     type={type}
     className={cn(
-      "inline-flex h-7 min-w-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-normal transition-colors motion-reduce:transition-none touch-target",
+      "inline-flex h-7 min-w-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-compact font-normal transition-colors motion-reduce:transition-none touch-target",
       active
         ? "bg-muted text-foreground"
-        : "text-foreground/80 hover:bg-muted/60",
+        : "text-muted-foreground hover:bg-muted/60",
       className
     )}
     {...props}
@@ -30,7 +30,7 @@ export function ToolbarDivider({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "mx-1 h-[18px] w-px shrink-0 bg-zinc-200 dark:bg-zinc-700",
+        "mx-1 h-[18px] w-px shrink-0 bg-border",
         className
       )}
     />

@@ -12,10 +12,10 @@ export default async function MembersLoadError({
   return (
     <div className="flex items-start gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-4">
       <div className="min-w-0 space-y-1">
-        <StatusIndicator kind="failed" size="sm" className="text-sm font-medium">
+        <StatusIndicator kind="failed" size="sm" className="text-body font-medium">
           {t("loadFailedTitle")}
         </StatusIndicator>
-        <p className="break-words text-sm text-muted-foreground">{message}</p>
+        <p className="break-words text-body text-muted-foreground">{message}</p>
       </div>
     </div>
   );

@@ -40,7 +40,7 @@ export default function SkillsScene() {
         className="fill-primary"
         opacity="0.15"
       />
-      <Glyph icon={Sparkles} x={99} y={69} size={14} className="text-primary" />
+      <Glyph icon={Sparkles} x={99} y={69} size={14} className="text-link" />
       <Bar x={120} y={60} w={58} h={6} tone="strong" />
       <Bar x={120} y={72} w={38} />
       {[94, 106, 118, 130, 142, 154, 166].map((y, i) => (
@@ -83,7 +83,7 @@ export default function SkillsScene() {
             x={420}
             y={u.y + 24}
             size={14}
-            className="text-primary"
+            className="text-link"
           />
           <Bar x={440} y={u.y + 16} w={54} tone="strong" />
           <Bar x={440} y={u.y + 27} w={34} />
@@ -102,7 +102,7 @@ export default function SkillsScene() {
               x={521}
               y={u.y + 24}
               size={11}
-              className="text-primary"
+              className="text-link"
             />
           </Appear>
         </g>

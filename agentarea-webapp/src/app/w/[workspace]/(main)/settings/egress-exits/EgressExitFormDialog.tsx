@@ -207,7 +207,7 @@ export default function EgressExitFormDialog({
                     v.trim().length > 0 || t("upstreamUrlRequired"),
                 })}
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {t("upstreamUrlHint")}
               </p>
               <FieldError message={errors.upstream_url?.message} />
@@ -254,7 +254,7 @@ export default function EgressExitFormDialog({
                   disabled={isSubmitting}
                 />
               </Suspense>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {t("passwordHint")}
               </p>
               <FieldError message={errors.password_secret_id?.message} />
@@ -279,7 +279,7 @@ export default function EgressExitFormDialog({
                     )}
                   />
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-caption text-muted-foreground">
                   {t("allowPlaintextHint")}
                 </p>
               </div>

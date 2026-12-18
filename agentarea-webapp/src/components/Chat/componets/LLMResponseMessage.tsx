@@ -14,7 +14,7 @@ const ThinkingBlock: React.FC<{ content: string }> = ({ content }) => {
       <button
         onClick={() => setIsExpanded(!isExpanded)}
         aria-expanded={isExpanded}
-        className="flex w-full items-center gap-1.5 rounded-md py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full items-center gap-1.5 rounded-md py-1 text-caption text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ChevronRight
           className={cn(
@@ -26,7 +26,7 @@ const ThinkingBlock: React.FC<{ content: string }> = ({ content }) => {
         <span className="font-medium">Reasoning</span>
       </button>
       {isExpanded && (
-        <div className="whitespace-pre-wrap py-2 pl-5 text-xs leading-5 text-muted-foreground">
+        <div className="whitespace-pre-wrap py-2 pl-5 text-caption text-muted-foreground">
           {content}
         </div>
       )}
@@ -42,7 +42,7 @@ export const LLMResponseMessage: React.FC<{
   return (
     <MessageWrapper>
       <div className="min-w-0 flex-1 pb-1">
-        <div className="flex items-center gap-2 text-[11px] leading-4 text-muted-foreground">
+        <div className="flex items-center gap-2 text-meta text-muted-foreground">
           <span>{agent_name || "Assistant"}</span>
           {data.timestamp ? (
             <span className="text-muted-foreground">

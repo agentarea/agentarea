@@ -52,8 +52,8 @@ export function ComposerMenu({
   disabled,
 }: ComposerMenuProps) {
   const t = useTranslations("Chat.inputControls");
-  const itemClass = "gap-2 text-[13px]";
-  const iconClass = "h-3.5 w-3.5 text-zinc-500";
+  const itemClass = "gap-2 text-compact";
+  const iconClass = "h-3.5 w-3.5 text-muted-foreground";
 
   return (
     <DropdownMenu>
@@ -64,7 +64,7 @@ export function ComposerMenu({
           size="xs"
           disabled={disabled}
           aria-label={t("add")}
-          className="h-7 w-7 shrink-0 rounded-md p-0 text-zinc-500 hover:bg-muted hover:text-zinc-700 data-[state=open]:bg-muted dark:text-zinc-400 dark:hover:text-zinc-200"
+          className="h-7 w-7 shrink-0 rounded-md p-0 text-muted-foreground hover:bg-muted hover:text-foreground data-[state=open]:bg-muted"
         >
           <Plus className="h-4 w-4" />
         </Button>

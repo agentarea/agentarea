@@ -56,7 +56,7 @@ export function ApprovalOutcome({
     : null;
 
   return (
-    <div className="space-y-1 rounded-md px-1 py-0.5 text-[13px] leading-5">
+    <div className="space-y-1 rounded-md px-1 py-0.5 text-compact">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
         <StatusIndicator kind={approved === false ? "cancelled" : "done"}>
           {toolName ? t("outcomeForTool", { outcome, tool: toolName }) : outcome}

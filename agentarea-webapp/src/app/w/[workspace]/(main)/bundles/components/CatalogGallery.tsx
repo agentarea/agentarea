@@ -747,7 +747,7 @@ export default function CatalogGallery({
                 view switch; search joins the strip as a row of its own. */}
             <div
               className={cn(
-                "sticky -top-5 z-10 -mx-4 -mt-5 border-b border-zinc-200 bg-white py-1 dark:border-zinc-700 dark:bg-zinc-800 lg:hidden",
+                "sticky -top-5 z-10 -mx-4 -mt-5 border-b border-border bg-card py-1 lg:hidden",
                 categories.length === 0 && "sm:hidden"
               )}
             >
@@ -780,8 +780,8 @@ export default function CatalogGallery({
             {/* A first page that failed to load. A later page's failure is
                 the sentinel's to show, with its retry, at the end of the list. */}
             {paging.error && !moreAvailable && (
-              <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 dark:border-red-900/50 dark:bg-red-950/30">
-                <StatusIndicator kind="failed" size="sm" className="text-sm">
+              <div className="flex items-center gap-2 rounded-lg border border-status-danger/40 bg-status-danger/10 px-4 py-3">
+                <StatusIndicator kind="failed" size="sm" className="text-body">
                   {paging.error}
                 </StatusIndicator>
               </div>
@@ -979,13 +979,13 @@ const CATALOG_COLUMNS: Column<CatalogEntry>[] = [
           <EntityMark
             identity={e.identity}
             brandFallback={false}
-            className="h-7 w-7 shrink-0 rounded-md border border-border/60 bg-white p-[3px] text-[10px] dark:bg-zinc-800"
+            className="h-7 w-7 shrink-0 rounded-md border border-border/60 bg-card p-[3px] text-meta"
           />
-          <span className="min-w-0 truncate text-sm font-medium">
+          <span className="min-w-0 truncate text-body font-medium">
             {e.title}
           </span>
           {e.verified && (
-            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-blue-500" />
+            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-link" />
           )}
           {e.connections.length > 0 && (
             <ConnectedCount count={e.connections.length} />
@@ -1077,7 +1077,7 @@ function FacetGroup({
   const rows: [string, number | null][] = [[ALL, null], ...options];
   return (
     <div className="mb-6">
-      <div className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="mb-2 px-2 text-meta font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </div>
       <div className="space-y-0.5">
@@ -1094,12 +1094,12 @@ function FacetGroup({
               key={value}
               onClick={() => onSelect(value)}
               className={cn(
-                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors",
+                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-control transition-colors",
                 selected === value
                   ? // bg-muted is the dark content background itself, so the
                     // dark theme lifts the selection a step to stay visible.
-                    "bg-muted font-medium text-foreground dark:bg-zinc-700/70"
-                  : "text-muted-foreground hover:bg-muted/50 dark:hover:bg-zinc-700/40"
+                    "bg-muted font-medium text-foreground dark:bg-muted/70"
+                  : "text-muted-foreground hover:bg-muted/50 dark:hover:bg-muted/40"
               )}
             >
               {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
@@ -1107,7 +1107,7 @@ function FacetGroup({
                 {value === ALL ? allLabel : (labels?.[value] ?? value)}
               </span>
               {count !== null && (
-                <span className="text-[10px] tabular-nums text-muted-foreground">
+                <span className="text-meta tabular-nums text-muted-foreground">
                   {count}
                 </span>
               )}
@@ -1175,7 +1175,7 @@ function ConnectedCount({ count }: { count: number }) {
     <StatusIndicator
       kind="done"
       size="sm"
-      className="shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+      className="shrink-0 whitespace-nowrap text-caption text-muted-foreground"
     >
       {t("badge", { count })}
     </StatusIndicator>
@@ -1194,9 +1194,9 @@ function CatalogCard({
   return (
     <button
       onClick={onOpen}
-      className="group flex flex-col overflow-hidden rounded-lg border border-border/60 bg-white text-left transition-[box-shadow,border-color] hover:border-border hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-zinc-700/60 dark:bg-zinc-900 dark:hover:border-zinc-600"
+      className="group flex flex-col overflow-hidden rounded-lg border border-border/60 bg-card text-left transition-[box-shadow,border-color] hover:border-border hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-border/60 dark:hover:border-input"
     >
-      <div className="relative flex h-[72px] items-center justify-center gap-1.5 border-b border-border/40 bg-[radial-gradient(circle,theme(colors.zinc.200)_1px,transparent_1px)] [background-size:12px_12px] dark:bg-[radial-gradient(circle,theme(colors.zinc.800)_1px,transparent_1px)]">
+      <div className="relative flex h-[72px] items-center justify-center gap-1.5 border-b border-border/40 bg-[radial-gradient(circle,hsl(var(--border)/0.65)_1px,transparent_1px)] [background-size:12px_12px]">
         {entry.verified ? (
           <span className="absolute left-2 top-2">
             <Badge variant="blue" size="sm" className="gap-1">
@@ -1220,7 +1220,7 @@ function CatalogCard({
             <span
               key={name}
               title={name}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border/60 bg-white text-xs font-bold uppercase text-zinc-500 shadow-sm dark:bg-zinc-800"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border/60 bg-card text-caption font-bold uppercase text-muted-foreground shadow-sm"
             >
               {name.slice(0, 1)}
             </span>
@@ -1229,7 +1229,7 @@ function CatalogCard({
           <EntityMark
             identity={entry.identity}
             brandFallback={false}
-            className="h-12 w-12 rounded-xl border border-border/60 bg-white p-1.5 text-xs shadow-sm dark:bg-zinc-800"
+            className="h-12 w-12 rounded-xl border border-border/60 bg-card p-1.5 text-caption shadow-sm"
           />
         )}
         <span className="absolute right-2 top-2">
@@ -1240,7 +1240,7 @@ function CatalogCard({
       <div className="flex flex-1 flex-col gap-1 p-3">
         {/* The title gets the whole row: next to the category badge a long
             name was cut to a few letters. */}
-        <span className="truncate text-sm font-semibold" title={entry.title}>
+        <span className="truncate text-body font-semibold" title={entry.title}>
           {entry.title}
         </span>
         <p className="table-description line-clamp-2 min-h-[2lh]">
@@ -1382,11 +1382,11 @@ function DetailView({ entry }: { entry: CatalogEntry }) {
           <EntityMark
             identity={entry.identity}
             brandFallback={false}
-            className="h-12 w-12 shrink-0 rounded-lg border border-border/60 bg-white p-1.5 text-sm shadow-sm dark:bg-zinc-800"
+            className="h-12 w-12 shrink-0 rounded-lg border border-border/60 bg-card p-1.5 text-body shadow-sm"
           />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-semibold tracking-tight">
+              <h2 className="text-page-title font-semibold tracking-tight">
                 {entry.title}
               </h2>
               {entry.verified && (
@@ -1416,7 +1416,7 @@ function DetailView({ entry }: { entry: CatalogEntry }) {
               )}
             </div>
             {entry.description && (
-              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-1.5 text-body text-muted-foreground">
                 {entry.description}
               </p>
             )}
@@ -1456,24 +1456,24 @@ function DetailView({ entry }: { entry: CatalogEntry }) {
 
       {/* install feedback */}
       {state.phase === "error" && (
-        <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 dark:border-red-900/50 dark:bg-red-950/30">
+        <div className="flex items-start gap-2 rounded-lg border border-status-danger/40 bg-status-danger/10 px-4 py-3">
           <StatusIndicator
             kind="failed"
             size="sm"
             iconClassName="mt-0.5 h-4 w-4"
-            className="text-sm"
+            className="text-body"
           >
             {state.message}
           </StatusIndicator>
         </div>
       )}
       {state.phase === "done" && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+        <div className="flex items-center gap-2 rounded-lg border border-status-success/40 bg-status-success/10 px-4 py-3">
           <StatusIndicator
             kind="done"
             size="sm"
             iconClassName="h-4 w-4"
-            className="text-sm"
+            className="text-body"
           >
             {entry.type === "agents"
               ? "Added to your workspace — it's now an editable copy you own."
@@ -1585,7 +1585,7 @@ function PreferredModels({ models }: { models: string[] }) {
 
   return (
     <div>
-      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="mb-1.5 flex items-center gap-1.5 text-meta font-semibold uppercase tracking-wide text-muted-foreground">
         <Bot className="h-3.5 w-3.5" />
         Preferred models
         <span className="tabular-nums">({models.length})</span>
@@ -1596,7 +1596,7 @@ function PreferredModels({ models }: { models: string[] }) {
           return (
             <li
               key={slug}
-              className="flex items-center justify-between gap-2 rounded bg-muted/50 px-2 py-1.5 text-sm"
+              className="flex items-center justify-between gap-2 rounded bg-muted/50 px-2 py-1.5 text-body"
             >
               <span className="truncate">{slug}</span>
               {instances == null ? null : best ? (
@@ -1639,7 +1639,7 @@ function PreferredModels({ models }: { models: string[] }) {
           </Button>
         </div>
       ) : (
-        <p className="mt-1.5 text-[11px] text-muted-foreground">
+        <p className="mt-1.5 text-meta text-muted-foreground">
           {instances == null
             ? "Checking your workspace models…"
             : anyMatch
@@ -1692,12 +1692,12 @@ function ConnectionSetup({ tier }: { tier: SetupTier }) {
         <StatusIndicator
           kind={c.kind}
           size="sm"
-          className="text-sm font-medium"
+          className="text-body font-medium"
         >
           {c.title}
         </StatusIndicator>
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">{c.detail}</p>
+          <p className="text-caption text-muted-foreground">{c.detail}</p>
         </div>
       </div>
     </div>
@@ -1840,7 +1840,7 @@ function AddSkillToAgent({ skillId }: { skillId: string }) {
               ) : (
                 <>
                   <CommandEmpty>
-                    <div className="space-y-1.5 py-3 text-center text-sm text-muted-foreground">
+                    <div className="space-y-1.5 py-3 text-center text-body text-muted-foreground">
                       <p>No agents yet.</p>
                       <Link href="/agents/create" className="block underline">
                         Create an agent
@@ -1879,7 +1879,7 @@ function AddSkillToAgent({ skillId }: { skillId: string }) {
         <StatusIndicator
           kind="failed"
           size="sm"
-          className="max-w-[15rem] text-xs md:text-right"
+          className="max-w-[15rem] text-caption md:text-right"
         >
           {message}
         </StatusIndicator>
@@ -1983,9 +1983,9 @@ function SkillSourceLink({ sourceUrl }: { sourceUrl: string | null }) {
   return (
     <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5">
       <Puzzle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 text-sm">
+      <div className="min-w-0 text-body">
         <p className="font-medium">Sourced from a repository</p>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           The skill files are fetched from{" "}
           {sourceUrl ? (
             <a
@@ -2009,7 +2009,7 @@ function SkillSourceLink({ sourceUrl }: { sourceUrl: string | null }) {
 function SkillMarkdown({ content }: { content: string }) {
   return (
     <div>
-      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="mb-2 flex items-center gap-1.5 text-meta font-semibold uppercase tracking-wide text-muted-foreground">
         <Puzzle className="h-3.5 w-3.5" />
         Skill instructions
       </div>
@@ -2179,7 +2179,7 @@ function SkillPackageFiles({ skillId }: { skillId: string }) {
           {body.value}
         </Streamdown>
       ) : body.kind === "text" ? (
-        <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed">
+        <pre className="whitespace-pre-wrap break-words text-caption">
           {body.value}
         </pre>
       ) : body.kind === "error" ? (
@@ -2201,20 +2201,20 @@ function SkillPackageFiles({ skillId }: { skillId: string }) {
           href={body.value}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-sm underline"
+          className="inline-flex items-center gap-1.5 text-body underline"
         >
           <ExternalLink className="h-4 w-4" />
           Open file
         </a>
       ) : (
-        <p className="text-sm text-muted-foreground">Preview unavailable.</p>
+        <p className="text-body text-muted-foreground">Preview unavailable.</p>
       )}
     </div>
   );
 
   return (
     <div>
-      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="mb-2 flex items-center gap-1.5 text-meta font-semibold uppercase tracking-wide text-muted-foreground">
         <Puzzle className="h-3.5 w-3.5" />
         {single ? "Skill instructions" : "Skill files"}
         {!single && <span className="tabular-nums">({files.length})</span>}
@@ -2230,15 +2230,15 @@ function SkillPackageFiles({ skillId }: { skillId: string }) {
                   type="button"
                   onClick={() => setSelected(f.path)}
                   className={cn(
-                    "flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs transition-colors",
+                    "flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-caption transition-colors",
                     selected === f.path
-                      ? "bg-muted font-medium text-foreground dark:bg-zinc-700/70"
-                      : "text-muted-foreground hover:bg-muted/50 dark:hover:bg-zinc-700/40"
+                      ? "bg-muted font-medium text-foreground dark:bg-muted/70"
+                      : "text-muted-foreground hover:bg-muted/50 dark:hover:bg-muted/40"
                   )}
                 >
                   <FileText className="h-3.5 w-3.5 shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{f.path}</span>
-                  <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                  <span className="shrink-0 text-meta tabular-nums text-muted-foreground">
                     {fmtSize(f.size)}
                   </span>
                 </button>
@@ -2271,7 +2271,7 @@ function SkillFacts({ entry }: { entry: CatalogEntry }) {
     <div className="overflow-hidden rounded-lg border border-border/60">
       <dl className="divide-y divide-border/60">
         {shown.map(([k, v]) => (
-          <div key={k} className="flex gap-4 px-4 py-2.5 text-sm">
+          <div key={k} className="flex gap-4 px-4 py-2.5 text-body">
             <dt className="w-28 shrink-0 text-muted-foreground">{k}</dt>
             <dd className="min-w-0 truncate font-medium">{v}</dd>
           </div>
@@ -2383,7 +2383,7 @@ function ConnectionFacts({ entry }: { entry: CatalogEntry }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex max-w-full items-center gap-1 truncate text-primary hover:underline"
+      className="inline-flex max-w-full items-center gap-1 truncate text-link hover:underline"
     >
       <span className="truncate">{href.replace(/^https?:\/\//, "")}</span>
       <ExternalLink className="h-3 w-3 shrink-0" />
@@ -2408,7 +2408,7 @@ function ConnectionFacts({ entry }: { entry: CatalogEntry }) {
   if (id)
     facts.push([
       "Registry ID",
-      <span key="id" className="font-mono text-xs text-muted-foreground">
+      <span key="id" className="font-mono text-caption text-muted-foreground">
         {id}
       </span>,
     ]);
@@ -2417,7 +2417,7 @@ function ConnectionFacts({ entry }: { entry: CatalogEntry }) {
     <div className="overflow-hidden rounded-lg border border-border/60">
       <dl className="divide-y divide-border/60">
         {facts.map(([k, v]) => (
-          <div key={k} className="flex gap-4 px-4 py-2.5 text-sm">
+          <div key={k} className="flex gap-4 px-4 py-2.5 text-body">
             <dt className="w-28 shrink-0 text-muted-foreground">{k}</dt>
             <dd className="min-w-0 truncate font-medium">{v}</dd>
           </div>
@@ -2445,16 +2445,16 @@ function ConnectionPricing({
   return (
     <div>
       <SectionLabel>{t("title")}</SectionLabel>
-      <p className="text-sm text-muted-foreground">{hint}</p>
+      <p className="text-body text-muted-foreground">{hint}</p>
       {pricing.prices.length > 0 && (
         <div className="mt-2 overflow-hidden rounded-lg border border-border/60">
           <dl className="divide-y divide-border/60">
             {pricing.prices.map((price) => (
               <div
                 key={price.tool ?? ""}
-                className="flex items-center gap-4 px-4 py-2.5 text-sm"
+                className="flex items-center gap-4 px-4 py-2.5 text-body"
               >
-                <dt className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
+                <dt className="min-w-0 flex-1 truncate font-mono text-caption text-muted-foreground">
                   {price.tool ?? t("otherTools")}
                 </dt>
                 <dd className="shrink-0">
@@ -2505,7 +2505,7 @@ function ConnectionCompute({
   return (
     <div>
       <SectionLabel>{t("computeTitle")}</SectionLabel>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-body text-muted-foreground">
         {priced ? t("computeHint") : t("computeUnpricedHint")}
       </p>
       <div className="mt-2 overflow-hidden rounded-lg border border-border/60">
@@ -2513,7 +2513,7 @@ function ConnectionCompute({
           {rows.map(([label, value]) => (
             <div
               key={label}
-              className="flex items-center gap-4 px-4 py-2.5 text-sm"
+              className="flex items-center gap-4 px-4 py-2.5 text-body"
             >
               <dt className="min-w-0 flex-1 truncate text-muted-foreground">
                 {label}
@@ -2529,7 +2529,7 @@ function ConnectionCompute({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className="mb-1.5 text-meta font-semibold uppercase tracking-wide text-muted-foreground">
       {children}
     </div>
   );
@@ -2545,12 +2545,12 @@ function ConnectionHow({ entry }: { entry: CatalogEntry }) {
     return (
       <div>
         <SectionLabel>How it connects</SectionLabel>
-        <p className="text-sm">
+        <p className="text-body">
           Hosted by {hostOf(url) ?? "the vendor"}. AgentArea calls their
           endpoint — nothing runs on our side.
         </p>
         {url && (
-          <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
+          <p className="mt-1 truncate font-mono text-caption text-muted-foreground">
             {url}
             {transport ? ` · ${TRANSPORT_LABELS[transport] ?? transport}` : ""}
           </p>
@@ -2567,7 +2567,7 @@ function ConnectionHow({ entry }: { entry: CatalogEntry }) {
   return (
     <div>
       <SectionLabel>How it connects</SectionLabel>
-      <p className="text-sm">
+      <p className="text-body">
         Runs on AgentArea: we start the server for your workspace from{" "}
         {registry
           ? (PACKAGE_REGISTRY_LABELS[registry] ?? registry)
@@ -2575,13 +2575,13 @@ function ConnectionHow({ entry }: { entry: CatalogEntry }) {
         {identifier ? (
           <>
             {" "}
-            <span className="font-mono text-xs">{identifier}</span>
+            <span className="font-mono text-caption">{identifier}</span>
           </>
         ) : null}
         .
       </p>
       {command && (
-        <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
+        <p className="mt-1 truncate font-mono text-caption text-muted-foreground">
           $ {command}
         </p>
       )}
@@ -2602,7 +2602,7 @@ function ConnectionNeeds({ entry }: { entry: CatalogEntry }) {
       <SectionLabel>What you will need</SectionLabel>
       <ul className="space-y-1.5">
         {oauth && (
-          <li className="rounded bg-muted/50 px-3 py-2 text-sm">
+          <li className="rounded bg-muted/50 px-3 py-2 text-body">
             An account with the vendor — Connect asks you to sign in and approve
             access.
           </li>
@@ -2610,21 +2610,21 @@ function ConnectionNeeds({ entry }: { entry: CatalogEntry }) {
         {inputs.map((f) => (
           <li
             key={f.name}
-            className="flex flex-col gap-0.5 rounded bg-muted/50 px-3 py-2 text-sm"
+            className="flex flex-col gap-0.5 rounded bg-muted/50 px-3 py-2 text-body"
           >
             <span className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs font-medium">{f.name}</span>
+              <span className="font-mono text-caption font-medium">{f.name}</span>
               {f.secret && (
                 <Badge variant="light" size="sm">
                   secret
                 </Badge>
               )}
-              <span className="text-xs text-muted-foreground">
+              <span className="text-caption text-muted-foreground">
                 {f.required ? "required" : "optional"}
               </span>
             </span>
             {f.description && (
-              <span className="text-xs text-muted-foreground">
+              <span className="text-caption text-muted-foreground">
                 {f.description}
               </span>
             )}
@@ -2704,15 +2704,15 @@ export function CatalogGallerySkeleton({
 function CatalogCardSkeleton() {
   return (
     <div
-      className="flex flex-col overflow-hidden rounded-lg border border-border/60 bg-white dark:border-zinc-700/60 dark:bg-zinc-900"
+      className="flex flex-col overflow-hidden rounded-lg border border-border/60 bg-card dark:border-border/60"
       aria-hidden="true"
     >
-      <div className="flex h-[72px] items-center justify-center border-b border-border/40 bg-[radial-gradient(circle,theme(colors.zinc.200)_1px,transparent_1px)] [background-size:12px_12px] dark:bg-[radial-gradient(circle,theme(colors.zinc.800)_1px,transparent_1px)]">
+      <div className="flex h-[72px] items-center justify-center border-b border-border/40 bg-[radial-gradient(circle,hsl(var(--border)/0.65)_1px,transparent_1px)] [background-size:12px_12px]">
         <div className="h-12 w-12 animate-pulse rounded-xl bg-muted" />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
         <div className="h-5 w-1/2 animate-pulse rounded bg-muted" />
-        <div className="flex min-h-[2lh] flex-col justify-center gap-1.5 text-xs">
+        <div className="flex min-h-[2lh] flex-col justify-center gap-1.5 text-caption">
           <div className="h-3 w-full animate-pulse rounded bg-muted/60" />
           <div className="h-3 w-2/3 animate-pulse rounded bg-muted/60" />
         </div>

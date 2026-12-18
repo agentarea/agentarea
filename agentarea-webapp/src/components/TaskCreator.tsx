@@ -36,7 +36,7 @@ export function TaskCreator({ userId, name }: TaskCreatorProps) {
   const t = useTranslations("TasksPage");
 
   if (!userId) {
-    return <span className="text-xs text-muted-foreground">—</span>;
+    return <span className="text-caption text-muted-foreground">—</span>;
   }
 
   if (!name) {
@@ -46,13 +46,13 @@ export function TaskCreator({ userId, name }: TaskCreatorProps) {
           <TooltipTrigger asChild>
             <span className="inline-flex min-w-0 items-center gap-2">
               <PersonAvatar id={null} size={20} />
-              <span className="truncate text-xs italic text-muted-foreground">
+              <span className="truncate text-caption italic text-muted-foreground">
                 {t("unknownCreator")}
               </span>
             </span>
           </TooltipTrigger>
           <TooltipContent>
-            <span className="font-mono text-xs">{userId}</span>
+            <span className="font-mono text-caption">{userId}</span>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -68,7 +68,7 @@ export function TaskCreator({ userId, name }: TaskCreatorProps) {
       className="group/creator inline-flex min-w-0 items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <PersonAvatar id={userId} name={name} size={20} />
-      <span className="truncate text-xs text-foreground transition-colors group-hover/creator:text-primary group-hover/creator:underline group-hover/creator:underline-offset-2">
+      <span className="truncate text-caption text-foreground transition-colors group-hover/creator:text-link group-hover/creator:underline group-hover/creator:underline-offset-2">
         {name}
       </span>
     </Link>

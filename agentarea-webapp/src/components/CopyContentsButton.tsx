@@ -45,7 +45,7 @@ export default function CopyContentsButton({ text }: { text: string }) {
       {outcome === "copied" ? (
         <Check className="h-4 w-4" />
       ) : outcome === "failed" ? (
-        <CircleX className="h-4 w-4 text-destructive" />
+        <CircleX className="h-4 w-4 text-status-danger" />
       ) : (
         <Copy className="h-4 w-4" />
       )}

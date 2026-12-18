@@ -37,7 +37,7 @@ import { TeamSwitcher } from "./TeamSwitcher";
 // New task sits beside the search field and is framed like it: an action, not
 // one more nav row.
 const headerButtonClassName =
-  "border border-sidebar-border bg-background shadow-sm hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800";
+  "border border-sidebar-border bg-background shadow-sm hover:bg-background dark:bg-card";
 
 interface AppSidebarData {
   navSections: React.ComponentProps<typeof NavMain>["sections"];
@@ -136,7 +136,7 @@ export function AppSidebarContent({
                     className={cn(
                       navItemClassName,
                       headerButtonClassName,
-                      "w-8 shrink-0 justify-center [&>svg]:text-primary dark:[&>svg]:text-primary"
+                      "w-8 shrink-0 justify-center [&>svg]:text-link dark:[&>svg]:text-link"
                     )}
                   >
                     <Link

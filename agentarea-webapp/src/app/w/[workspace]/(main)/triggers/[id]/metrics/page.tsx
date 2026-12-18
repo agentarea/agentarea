@@ -64,7 +64,7 @@ export default async function TriggerMetricsPage({
     <div className="bg-background px-4 pb-11 pt-[18px]">
       {/* Every figure covers the picked window: said once, over the strip,
           rather than as the same tag on each of the four. */}
-      <p className="mb-2 flex items-center gap-1.5 px-0.5 text-xs text-muted-foreground">
+      <p className="mb-2 flex items-center gap-1.5 px-0.5 text-caption text-muted-foreground">
         <CalendarClock className="h-3.5 w-3.5" />
         {t(`periodLabel.${period}`)}
       </p>

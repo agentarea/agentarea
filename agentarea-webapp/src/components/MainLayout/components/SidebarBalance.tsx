@@ -59,7 +59,7 @@ export function SidebarBalance() {
           <Link href={href}>
             <span className="relative flex shrink-0">
               <Wallet
-                className="size-4 text-zinc-500 dark:text-zinc-400"
+                className="size-4 text-muted-foreground"
                 strokeWidth={1.75}
               />
               {alert && (
@@ -67,7 +67,7 @@ export function SidebarBalance() {
                   aria-hidden
                   className={cn(
                     "absolute -right-0.5 -top-0.5 size-1.5 rounded-full ring-2 ring-sidebar",
-                    balance.exhausted ? "bg-red-600" : "bg-primary"
+                    balance.exhausted ? "bg-status-danger" : "bg-primary"
                   )}
                 />
               )}
@@ -78,8 +78,8 @@ export function SidebarBalance() {
                 className={cn(
                   "ml-auto tabular-nums",
                   balance.exhausted
-                    ? "font-medium text-red-600 dark:text-red-400"
-                    : "text-zinc-500 dark:text-zinc-400"
+                    ? "font-medium text-status-danger"
+                    : "text-muted-foreground"
                 )}
               >
                 {amount}

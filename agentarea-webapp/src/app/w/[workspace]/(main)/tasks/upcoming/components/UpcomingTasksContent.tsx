@@ -49,7 +49,7 @@ export function UpcomingTasksContent({ rows }: { rows: ExpectedRun[] }) {
           <div className="flex justify-end">
             <Link
               href={hrefOf(r)}
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="text-caption text-muted-foreground hover:text-foreground"
             >
               {t("open")}
             </Link>

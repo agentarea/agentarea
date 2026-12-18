@@ -159,13 +159,13 @@ export function ScheduleChip({
           disabled={disabled}
           aria-label={`${t("when")}: ${label}`}
           className={cn(
-            "flex h-7 min-w-0 items-center gap-1 rounded-md px-1.5 text-[13px] leading-[1.2] transition-colors duration-150",
-            "text-zinc-400 hover:bg-zinc-100/70 data-[state=open]:bg-zinc-100/80 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:data-[state=open]:bg-zinc-800/80"
+            "flex h-7 min-w-0 items-center gap-1 rounded-md px-1.5 text-compact transition-colors duration-150",
+            "text-muted-foreground hover:bg-muted/70 data-[state=open]:bg-muted/80"
           )}
         >
           <CalendarClock
             aria-hidden
-            className="h-3.5 w-3.5 shrink-0 text-zinc-400 dark:text-zinc-500"
+            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
           />
           <span className="truncate whitespace-nowrap pb-px">{label}</span>
         </button>
@@ -204,7 +204,7 @@ export function ScheduleChip({
                     setOpen(false);
                   }}
                   trailing={
-                    <span className="text-[11.5px] tabular-nums text-muted-foreground max-sm:hidden">
+                    <span className="text-caption tabular-nums text-muted-foreground max-sm:hidden">
                       {formatScheduleClock(date)}
                     </span>
                   }
@@ -226,7 +226,7 @@ export function ScheduleChip({
                 value={dayText}
                 placeholder={formatScheduleDay(new Date(), calendarLocale)}
                 leading={<CalendarDays className={ICON} />}
-                className="h-8 text-[13px] tabular-nums"
+                className="h-8 text-compact tabular-nums"
                 onChange={(event) => {
                   setDayText(event.target.value);
                   setError(null);
@@ -240,7 +240,7 @@ export function ScheduleChip({
                   placeholder="09:30"
                   inputMode="numeric"
                   leading={<Clock className={ICON} />}
-                  className="h-8 text-[13px] tabular-nums"
+                  className="h-8 text-compact tabular-nums"
                   onChange={(event) => {
                     setClockText(event.target.value);
                     setError(null);
@@ -250,7 +250,7 @@ export function ScheduleChip({
               </div>
             </div>
             {error ? (
-              <p role="alert" className="text-xs text-destructive">
+              <p role="alert" className="text-caption text-status-danger">
                 {error}
               </p>
             ) : null}

@@ -46,7 +46,7 @@ export function CopyableText({
     >
       <span
         className={cn(
-          "min-w-0 flex-1 truncate font-mono text-[13px] text-foreground",
+          "min-w-0 flex-1 truncate font-mono text-compact text-foreground",
           labelClassName
         )}
       >
@@ -54,9 +54,9 @@ export function CopyableText({
       </span>
       <span className="flex shrink-0 items-center justify-center">
         {copied ? (
-          <Check className="h-3 w-3 text-green-500" />
+          <Check className="h-3 w-3 text-status-success" />
         ) : (
-          <Copy className="h-3 w-3 text-muted-foreground/50 transition-opacity group-hover:text-muted-foreground" />
+          <Copy className="h-3 w-3 text-muted-foreground transition-opacity group-hover:text-muted-foreground" />
         )}
       </span>
     </button>

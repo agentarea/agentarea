@@ -217,7 +217,7 @@ export function MyMCPsSection({
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1.5">
                 <div
-                  className="truncate text-[13px] font-medium text-foreground"
+                  className="truncate text-control text-foreground"
                   title={cleanDescription(item.description) || undefined}
                 >
                   {value}
@@ -229,7 +229,7 @@ export function MyMCPsSection({
                 )}
               </div>
               {rowSubtitle(item) && (
-                <div className="truncate text-[11px] text-muted-foreground">
+                <div className="truncate text-meta text-muted-foreground">
                   {rowSubtitle(item)}
                 </div>
               )}
@@ -244,7 +244,7 @@ export function MyMCPsSection({
       render: (_: unknown, item: TableRow) => {
         const connectionUsage = item._usage;
         if (!connectionUsage) {
-          return <span className="text-[12px] text-muted-foreground">—</span>;
+          return <span className="text-caption text-muted-foreground">—</span>;
         }
         const { agents, folders } = connectionUsage;
         const parts = [
@@ -259,8 +259,8 @@ export function MyMCPsSection({
           <span
             className={
               parts.length
-                ? "line-clamp-1 text-[12.5px] text-foreground/80"
-                : "text-[12.5px] text-muted-foreground"
+                ? "line-clamp-1 text-caption text-foreground/80"
+                : "text-caption text-muted-foreground"
             }
             title={folders.length > 1 ? folders.join(", ") : undefined}
           >
@@ -312,7 +312,7 @@ export function MyMCPsSection({
             </StatusIndicator>
             {secondary && (
               <span
-                className="line-clamp-1 pl-3.5 text-[11px] text-muted-foreground"
+                className="line-clamp-1 pl-3.5 text-meta text-muted-foreground"
                 title={connectionState.error ?? undefined}
               >
                 {secondary}

@@ -67,7 +67,7 @@ export function ErrorFallback({
         >
           <AlertTriangle
             className={cn(
-              "text-destructive",
+              "text-status-danger",
               isCompact ? "h-6 w-6" : "h-10 w-10"
             )}
           />
@@ -76,21 +76,21 @@ export function ErrorFallback({
         <h2
           className={cn(
             "font-semibold text-foreground",
-            isCompact ? "text-base" : "mb-2 text-xl"
+            isCompact ? "text-section-title" : "mb-2 text-page-title"
           )}
         >
           {title}
         </h2>
 
         {!isCompact && (
-          <p className="mb-6 max-w-md text-sm text-muted-foreground">
+          <p className="mb-6 max-w-md text-body text-muted-foreground">
             {description}
           </p>
         )}
 
         {process.env.NODE_ENV === "development" && error?.message && (
           <div className="mb-4 max-w-md overflow-auto rounded-md bg-muted p-3 text-left">
-            <p className="font-mono text-xs text-destructive">
+            <p className="font-mono text-caption text-status-danger">
               {error.message}
             </p>
           </div>

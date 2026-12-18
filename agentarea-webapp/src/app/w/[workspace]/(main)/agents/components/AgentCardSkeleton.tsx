@@ -12,8 +12,8 @@ export default function AgentCardSkeleton() {
     <Card
       className={cn(
         "relative flex h-full flex-col justify-between overflow-hidden p-0",
-        "border border-zinc-200 dark:border-zinc-800",
-        "bg-white dark:bg-zinc-900"
+        "border border-border",
+        "bg-card"
       )}
       aria-hidden="true"
     >
@@ -37,7 +37,7 @@ export default function AgentCardSkeleton() {
         <div
           className={cn(
             "relative overflow-hidden border-t",
-            "border-zinc-200/60 dark:border-zinc-700/60",
+            "border-border/60",
             "pl-[16px] pr-[8px] py-[10px] md:pl-[20px] md:pr-[10px] lg:pl-[24px] lg:pr-[10px]"
           )}
         >

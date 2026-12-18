@@ -25,7 +25,7 @@ export function CustomHeadersList({ headers }: { headers: CustomHeader[] }) {
                 ••••••••
               </span>
             ) : (
-              <span className="font-mono text-foreground/80">{header.value ?? ""}</span>
+              <span className="font-mono text-muted-foreground">{header.value ?? ""}</span>
             )
           }
         />

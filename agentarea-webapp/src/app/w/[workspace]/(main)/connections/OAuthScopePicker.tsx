@@ -29,7 +29,7 @@ export function OAuthScopePicker({
 
   return (
     <Collapsible>
-      <CollapsibleTrigger className="group/scopes flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
+      <CollapsibleTrigger className="group/scopes flex items-center gap-1 text-caption text-muted-foreground transition-colors hover:text-foreground">
         <ChevronRight
           aria-hidden="true"
           className="h-3.5 w-3.5 transition-transform duration-200 group-data-[state=open]/scopes:rotate-90 motion-reduce:transition-none"
@@ -37,7 +37,7 @@ export function OAuthScopePicker({
         {t("scopesSummary", { picked: selected.length, total: offered.length })}
       </CollapsibleTrigger>
       <CollapsibleContent className="aa-collapsible">
-        <p className="mt-2 text-xs text-muted-foreground">{t("scopesHint")}</p>
+        <p className="mt-2 text-caption text-muted-foreground">{t("scopesHint")}</p>
         <CheckboxList
           className="mt-2"
           items={offered.map((scope) => {
@@ -53,7 +53,7 @@ export function OAuthScopePicker({
           disabled={disabled}
         />
         {selected.length === 0 && (
-          <p role="alert" className="mt-2 text-xs text-destructive">
+          <p role="alert" className="mt-2 text-caption text-status-danger">
             {t("scopesNone")}
           </p>
         )}

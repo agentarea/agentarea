@@ -100,7 +100,7 @@ export default function AutomationScene() {
       />
 
       <Clock x={90} y={64} />
-      <Tile x={90} y={156} size={56} icon={Zap} iconClassName="text-primary" />
+      <Tile x={90} y={156} size={56} icon={Zap} iconClassName="text-link" />
       <Hub x={290} y={104} />
 
       <Lifted>

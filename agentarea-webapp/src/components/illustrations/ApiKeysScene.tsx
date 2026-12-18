@@ -31,8 +31,8 @@ export default function ApiKeysScene() {
         dur={D}
         at={0.02}
         gap={14}
-        accent="#a78bfa"
-        bullet="#34d399"
+        accent="hsl(var(--link))"
+        bullet="hsl(var(--status-success))"
       />
 
       <Route

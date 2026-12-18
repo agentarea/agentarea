@@ -54,7 +54,7 @@ function FrequentChip({
   return (
     <Link
       href={`/triggers/${item.trigger_id}`}
-      className="flex min-w-0 items-center gap-1.5 rounded-md border border-dashed border-zinc-300 px-2 py-1 text-[11.5px] transition-colors hover:bg-muted dark:border-zinc-600"
+      className="flex min-w-0 items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-1 text-caption transition-colors hover:bg-muted"
       title={name}
       aria-label={[name, perDay, from].filter(Boolean).join(", ")}
     >
@@ -77,8 +77,8 @@ function FrequentStrip({
   const t = useTranslations("DashboardPage");
   if (items.length === 0) return null;
   return (
-    <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-zinc-200 px-10 py-3.5 dark:border-zinc-700">
-      <span className="mr-1 shrink-0 text-[11.5px] text-muted-foreground">
+    <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border px-10 py-3.5">
+      <span className="mr-1 shrink-0 text-caption text-muted-foreground">
         {t("throughoutTheDay")}
       </span>
       {items.map((item) => (
@@ -281,7 +281,7 @@ export function ScheduleCalendar({ schedule }: { schedule: Schedule }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-b border-zinc-200 px-10 pb-5 pt-7 dark:border-zinc-700">
+      <div className="border-b border-border px-10 pb-5 pt-7">
         <BoardSectionHeader
           icon={<CalendarDays />}
           color="hsl(var(--foreground))"

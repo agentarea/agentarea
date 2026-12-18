@@ -21,7 +21,7 @@ export default function Metadata({ task }: MetadataProps) {
   return (
     <InfoPanelSection
       title={t("metadata")}
-      contentClassName="space-y-3 text-xs"
+      contentClassName="space-y-3 text-caption"
     >
       <InfoPanelField label={t("taskId")} icon={Hash}>
         <CopyableText text={task.id} displayValue={task.id.split("-")[0]} />
@@ -35,7 +35,7 @@ export default function Metadata({ task }: MetadataProps) {
               name: task.agent_name || t("agent"),
             }}
             size="xs"
-            nameClassName="text-xs font-medium"
+            nameClassName="text-caption font-medium"
           />
         </InfoPanelValueBox>
       </InfoPanelField>
@@ -55,7 +55,7 @@ export default function Metadata({ task }: MetadataProps) {
             href={`/tasks/${parentTaskId}`}
             mono
             // Lined up with the copyable ids above it.
-            className="px-3 text-[13px]"
+            className="px-3 text-compact"
           >
             {parentTaskId.split("-")[0]}
           </InfoPanelValueBox>

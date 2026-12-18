@@ -10,6 +10,6 @@ export default function InfoPanelBody({
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={cn("space-y-4 px-3.5 py-3 text-xs", className)}>{children}</div>;
+  return <div className={cn("space-y-4 px-3.5 py-3 text-caption", className)}>{children}</div>;
 }
 

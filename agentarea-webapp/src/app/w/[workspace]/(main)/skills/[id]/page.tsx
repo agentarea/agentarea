@@ -529,7 +529,7 @@ export default function SkillDetailPage() {
                 ) : (
                   <>
                     {saved && !hasChanges && (
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-caption text-muted-foreground">
                         {tCommon("saved")}
                       </span>
                     )}
@@ -580,7 +580,7 @@ export default function SkillDetailPage() {
             {filesError && <FormError>{filesError}</FormError>}
             <Card className="h-full flex flex-col overflow-hidden p-0 cursor-default hover:shadow-none">
               <CardHeader className="border-b border-border/70 bg-sidebar p-3 flex flex-row items-center justify-between shrink-0 space-y-0">
-                <CardTitle className="text-xs font-mono">
+                <CardTitle className="text-caption font-mono">
                   {selectedFile || tDetail("selectFile")}
                 </CardTitle>
                 <div className="flex items-center gap-2">
@@ -637,7 +637,7 @@ export default function SkillDetailPage() {
                       ]}
                       activeTab={editModeTab}
                       onChange={(val) => setIsEditing(val === "edit")}
-                      className="w-auto rounded-md border border-border/70 bg-background/60 p-0.5 text-xs font-normal"
+                      className="w-auto rounded-md border border-border/70 bg-background/60 p-0.5 text-caption font-normal"
                       tabClassName="flex-none px-2 py-1 gap-1"
                       labelClassName="sr-only"
                       activeIndicatorClassName="bg-background shadow-none ring-1 ring-border/70"
@@ -684,7 +684,7 @@ export default function SkillDetailPage() {
                       hasChangesRef.current = true;
                       setEditContent(e.target.value);
                     }}
-                    className="w-full h-full p-4 bg-background text-sm font-mono leading-relaxed resize-none focus:outline-none"
+                    className="w-full h-full p-4 bg-background text-body font-mono resize-none focus:outline-none"
                     spellCheck={false}
                   />
                 ) : (
@@ -695,13 +695,13 @@ export default function SkillDetailPage() {
                         className="shadow-none"
                         contentClassName="p-4"
                       >
-                        <pre className="text-xs font-mono whitespace-pre-wrap text-foreground">
+                        <pre className="text-caption font-mono whitespace-pre-wrap text-foreground">
                           {parsed?.rawFrontmatter}
                         </pre>
                       </Section>
                     )}
 
-                    <div className="prose prose-sm dark:prose-invert max-w-none pb-10 prose-headings:font-semibold prose-headings:tracking-tight prose-h2:text-xl prose-h2:mt-6 prose-h2:mb-2 prose-h3:text-lg prose-h3:mt-5 prose-h3:mb-2 prose-h4:text-base prose-h4:mt-4 prose-h4:mb-1.5 prose-p:leading-relaxed prose-ul:my-3 prose-ol:my-3 prose-li:my-1 prose-pre:bg-muted prose-pre:border prose-pre:border-border/70 prose-pre:rounded-md prose-pre:p-4 prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded">
+                    <div className="prose prose-sm dark:prose-invert max-w-none pb-10 prose-headings:font-semibold prose-headings:tracking-tight prose-h2:text-page-title prose-h2:mt-6 prose-h2:mb-2 prose-h3:text-section-title prose-h3:mt-5 prose-h3:mb-2 prose-h4:text-section-title prose-h4:mt-4 prose-h4:mb-1.5 prose-p:leading-relaxed prose-ul:my-3 prose-ol:my-3 prose-li:my-1 prose-pre:bg-muted prose-pre:border prose-pre:border-border/70 prose-pre:rounded-md prose-pre:p-4 prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded">
                       <Streamdown components={skillMarkdownComponents}>
                         {parsed?.body || fileContent}
                       </Streamdown>
@@ -731,7 +731,7 @@ export default function SkillDetailPage() {
       {!readOnly && (
         <div className="border-t px-6 py-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium">
+            <h3 className="text-body font-medium">
               {tChildren("title", { count: childSkills.length })}
             </h3>
             <Button
@@ -749,7 +749,7 @@ export default function SkillDetailPage() {
           {childrenError && <FormError>{childrenError}</FormError>}
           {childSkills.length === 0 ? (
             !childrenError && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 {tChildren("empty")}
               </p>
             )
@@ -758,7 +758,7 @@ export default function SkillDetailPage() {
               {childSkills.map((child) => (
                 <li
                   key={child.id}
-                  className="flex items-center justify-between rounded border px-3 py-2 text-sm"
+                  className="flex items-center justify-between rounded border px-3 py-2 text-body"
                 >
                   <span>{child.name}</span>
                   <Button
@@ -770,7 +770,7 @@ export default function SkillDetailPage() {
                     {removingChildId === child.id ? (
                       <Loader2 className="animate-spin" />
                     ) : (
-                      <Trash2 className="text-destructive" />
+                      <Trash2 className="text-status-danger" />
                     )}
                   </Button>
                 </li>
@@ -790,7 +790,7 @@ export default function SkillDetailPage() {
             {allSkillsError && <FormError>{allSkillsError}</FormError>}
             {addChildError && <FormError>{addChildError}</FormError>}
             <select
-              className="w-full rounded border bg-background px-3 py-2 text-sm"
+              className="w-full rounded border bg-background px-3 py-2 text-compact"
               value={addingChildId}
               onChange={(e) => {
                 setAddingChildId(e.target.value);

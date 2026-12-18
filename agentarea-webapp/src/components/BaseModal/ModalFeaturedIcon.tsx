@@ -6,9 +6,9 @@ import { cn } from "@/lib/utils";
 
 const ICON_BACKGROUND = {
   delete:
-    "bg-destructive/30 text-destructive dark:bg-destructive dark:text-zinc-200",
+    "bg-destructive/30 text-status-danger dark:bg-destructive dark:text-foreground",
   success:
-    "bg-accent/30 text-accent dark:bg-accent-foreground/20 dark:text-accent",
+    "bg-accent/30 text-link dark:bg-accent-foreground/20 dark:text-link",
 } as const;
 
 const ICON = { delete: Trash2, success: CheckCircle } as const;
@@ -48,7 +48,7 @@ export function ModalFeaturedIcon({
           viewBox="0 0 336 336"
           fill="none"
           aria-hidden
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-zinc-300 dark:text-zinc-500"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-muted-foreground"
         >
           <mask
             id={maskId}

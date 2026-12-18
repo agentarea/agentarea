@@ -7,14 +7,22 @@ export const MCP_UI_STYLE_TOKEN_NAMES = [
   "--card-foreground",
   "--muted",
   "--muted-foreground",
-  "--primary",
-  "--primary-foreground",
-  "--destructive",
-  "--destructive-foreground",
+  "--link",
+  "--status-danger",
+  "--status-success",
+  "--status-attention",
   "--border",
   "--ring",
-  "--chart-2",
-  "--chart-4",
+  "--font-size-caption",
+  "--font-size-compact",
+  "--font-size-body",
+  "--font-size-section",
+  "--font-size-title",
+  "--line-height-caption",
+  "--line-height-compact",
+  "--line-height-body",
+  "--line-height-section",
+  "--line-height-title",
   "--font-sans",
   "--font-mono",
 ] as const;
@@ -61,21 +69,21 @@ function fontToken(
 export function mcpUiStyleVariablesFromTokens(
   tokens: CssTokenValues
 ): McpUiStyles {
-  const background = hslToken(tokens, "--background", "hsl(0 0% 100%)");
-  const foreground = hslToken(tokens, "--foreground", "hsl(0 0% 3.9%)");
+  const background = hslToken(tokens, "--background", "hsl(240 20% 99.0196078%)");
+  const foreground = hslToken(tokens, "--foreground", "hsl(222.8571429 12.7272727% 10.7843137%)");
   const card = hslToken(tokens, "--card", background);
-  const muted = hslToken(tokens, "--muted", "hsl(0 0% 96.1%)");
+  const muted = hslToken(tokens, "--muted", "hsl(216 17.2413793% 94.3137255%)");
   const mutedForeground = hslToken(
     tokens,
     "--muted-foreground",
-    "hsl(0 0% 45.1%)"
+    "hsl(216.6666667 9.375% 37.6470588%)"
   );
-  const primary = hslToken(tokens, "--primary", "hsl(221 67% 42%)");
-  const destructive = hslToken(tokens, "--destructive", "hsl(0 84.2% 60.2%)");
-  const border = hslToken(tokens, "--border", "hsl(0 0% 89.8%)");
+  const info = hslToken(tokens, "--link", "hsl(222.7272727 56.8965517% 45.4901961%)");
+  const danger = hslToken(tokens, "--status-danger", "hsl(353.79 67.44% 42.16%)");
+  const border = hslToken(tokens, "--border", "hsl(217.5 14.2857143% 89.0196078%)");
   const ring = hslToken(tokens, "--ring", foreground);
-  const success = hslToken(tokens, "--chart-2", "hsl(173 58% 39%)");
-  const warning = hslToken(tokens, "--chart-4", "hsl(43 74% 66%)");
+  const success = hslToken(tokens, "--status-success", "hsl(157.98 87.2% 24.51%)");
+  const attention = hslToken(tokens, "--status-attention", foreground);
 
   return {
     "--color-background-primary": background,
@@ -83,15 +91,15 @@ export function mcpUiStyleVariablesFromTokens(
     "--color-background-tertiary": muted,
     "--color-background-inverse": foreground,
     "--color-background-ghost": "transparent",
-    "--color-background-info": hslToken(tokens, "--primary", primary, 0.08),
+    "--color-background-info": hslToken(tokens, "--link", info, 0.08),
     "--color-background-danger": hslToken(
       tokens,
-      "--destructive",
-      destructive,
+      "--status-danger",
+      danger,
       0.08
     ),
-    "--color-background-success": hslToken(tokens, "--chart-2", success, 0.08),
-    "--color-background-warning": hslToken(tokens, "--chart-4", warning, 0.08),
+    "--color-background-success": hslToken(tokens, "--status-success", success, 0.08),
+    "--color-background-warning": hslToken(tokens, "--status-attention", attention, 0.08),
     "--color-background-disabled": muted,
 
     "--color-text-primary": foreground,
@@ -99,10 +107,10 @@ export function mcpUiStyleVariablesFromTokens(
     "--color-text-tertiary": mutedForeground,
     "--color-text-inverse": background,
     "--color-text-ghost": mutedForeground,
-    "--color-text-info": primary,
-    "--color-text-danger": destructive,
+    "--color-text-info": info,
+    "--color-text-danger": danger,
     "--color-text-success": success,
-    "--color-text-warning": warning,
+    "--color-text-warning": attention,
     "--color-text-disabled": mutedForeground,
 
     "--color-border-primary": border,
@@ -110,24 +118,24 @@ export function mcpUiStyleVariablesFromTokens(
     "--color-border-tertiary": muted,
     "--color-border-inverse": foreground,
     "--color-border-ghost": "transparent",
-    "--color-border-info": hslToken(tokens, "--primary", primary, 0.3),
+    "--color-border-info": hslToken(tokens, "--link", info, 0.3),
     "--color-border-danger": hslToken(
       tokens,
-      "--destructive",
-      destructive,
+      "--status-danger",
+      danger,
       0.3
     ),
-    "--color-border-success": hslToken(tokens, "--chart-2", success, 0.3),
-    "--color-border-warning": hslToken(tokens, "--chart-4", warning, 0.3),
+    "--color-border-success": hslToken(tokens, "--status-success", success, 0.3),
+    "--color-border-warning": hslToken(tokens, "--status-attention", attention, 0.3),
     "--color-border-disabled": muted,
 
     "--color-ring-primary": ring,
     "--color-ring-secondary": mutedForeground,
     "--color-ring-inverse": background,
-    "--color-ring-info": primary,
-    "--color-ring-danger": destructive,
+    "--color-ring-info": info,
+    "--color-ring-danger": danger,
     "--color-ring-success": success,
-    "--color-ring-warning": warning,
+    "--color-ring-warning": attention,
 
     "--font-sans": fontToken(tokens, "--font-sans", FALLBACK_SANS),
     "--font-mono": fontToken(tokens, "--font-mono", FALLBACK_MONO),
@@ -136,28 +144,28 @@ export function mcpUiStyleVariablesFromTokens(
     "--font-weight-semibold": "600",
     "--font-weight-bold": "700",
 
-    "--font-text-xs-size": "0.75rem",
-    "--font-text-sm-size": "0.875rem",
-    "--font-text-md-size": "1rem",
-    "--font-text-lg-size": "1.125rem",
-    "--font-heading-xs-size": "0.75rem",
-    "--font-heading-sm-size": "0.875rem",
-    "--font-heading-md-size": "1rem",
-    "--font-heading-lg-size": "1.125rem",
-    "--font-heading-xl-size": "1.25rem",
-    "--font-heading-2xl-size": "1.5rem",
-    "--font-heading-3xl-size": "1.875rem",
-    "--font-text-xs-line-height": "1.333",
-    "--font-text-sm-line-height": "1.429",
-    "--font-text-md-line-height": "1.5",
-    "--font-text-lg-line-height": "1.556",
-    "--font-heading-xs-line-height": "1.333",
-    "--font-heading-sm-line-height": "1.429",
-    "--font-heading-md-line-height": "1.5",
-    "--font-heading-lg-line-height": "1.4",
-    "--font-heading-xl-line-height": "1.4",
-    "--font-heading-2xl-line-height": "1.333",
-    "--font-heading-3xl-line-height": "1.2",
+    "--font-text-xs-size": tokenValue(tokens, "--font-size-caption") ?? "0.75rem",
+    "--font-text-sm-size": tokenValue(tokens, "--font-size-compact") ?? "0.8125rem",
+    "--font-text-md-size": tokenValue(tokens, "--font-size-body") ?? "0.875rem",
+    "--font-text-lg-size": tokenValue(tokens, "--font-size-section") ?? "1rem",
+    "--font-heading-xs-size": tokenValue(tokens, "--font-size-caption") ?? "0.75rem",
+    "--font-heading-sm-size": tokenValue(tokens, "--font-size-compact") ?? "0.8125rem",
+    "--font-heading-md-size": tokenValue(tokens, "--font-size-body") ?? "0.875rem",
+    "--font-heading-lg-size": tokenValue(tokens, "--font-size-section") ?? "1rem",
+    "--font-heading-xl-size": tokenValue(tokens, "--font-size-title") ?? "1.25rem",
+    "--font-heading-2xl-size": tokenValue(tokens, "--font-size-title") ?? "1.25rem",
+    "--font-heading-3xl-size": tokenValue(tokens, "--font-size-title") ?? "1.25rem",
+    "--font-text-xs-line-height": tokenValue(tokens, "--line-height-caption") ?? "1rem",
+    "--font-text-sm-line-height": tokenValue(tokens, "--line-height-compact") ?? "1.125rem",
+    "--font-text-md-line-height": tokenValue(tokens, "--line-height-body") ?? "1.25rem",
+    "--font-text-lg-line-height": tokenValue(tokens, "--line-height-section") ?? "1.5rem",
+    "--font-heading-xs-line-height": tokenValue(tokens, "--line-height-caption") ?? "1rem",
+    "--font-heading-sm-line-height": tokenValue(tokens, "--line-height-compact") ?? "1.125rem",
+    "--font-heading-md-line-height": tokenValue(tokens, "--line-height-body") ?? "1.25rem",
+    "--font-heading-lg-line-height": tokenValue(tokens, "--line-height-section") ?? "1.5rem",
+    "--font-heading-xl-line-height": tokenValue(tokens, "--line-height-title") ?? "1.75rem",
+    "--font-heading-2xl-line-height": tokenValue(tokens, "--line-height-title") ?? "1.75rem",
+    "--font-heading-3xl-line-height": tokenValue(tokens, "--line-height-title") ?? "1.75rem",
 
     "--border-radius-xs": "2px",
     "--border-radius-sm": "4px",

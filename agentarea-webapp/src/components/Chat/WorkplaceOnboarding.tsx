@@ -83,7 +83,7 @@ export function WorkplaceOnboarding({
             rows={3}
             leadingControls={
               // Sits where the agent picker will be, shaped like its trigger.
-              <span className="flex h-7 items-center gap-1 px-1.5 text-[13px] leading-[1.2] text-zinc-400 dark:text-zinc-500">
+              <span className="flex h-7 items-center gap-1 px-1.5 text-compact text-muted-foreground">
                 <EntityAvatar
                   variant="soft"
                   size={20}

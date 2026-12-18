@@ -532,7 +532,7 @@ export function CreateTriggerForm({
                       >
                         <span className="flex min-w-0 flex-col items-start text-left">
                           <span className="truncate">{item.name}</span>
-                          <span className="min-w-0 truncate text-xs text-muted-foreground">
+                          <span className="min-w-0 truncate text-caption text-muted-foreground">
                             <StreamSourcesSummary
                               sources={item.sources}
                               platform={isPlatformStream(item)}

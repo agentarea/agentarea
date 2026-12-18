@@ -47,7 +47,7 @@ function Retry() {
           x={214}
           y={66}
           size={13}
-          className="text-primary"
+          className="text-link"
           strokeWidth={2.25}
         />
       </g>
@@ -84,19 +84,19 @@ export default function ErrorScene() {
       <path
         d={`M${MID + 12} 112 L 444 112`}
         fill="none"
-        className="stroke-red-500"
+        className="stroke-status-danger"
         strokeOpacity="0.35"
         strokeWidth="1.5"
         strokeDasharray="4 5"
         strokeLinecap="round"
       />
-      <circle cx={MID + 6} cy="112" r="9" className="fill-red-500" />
+      <circle cx={MID + 6} cy="112" r="9" className="fill-status-danger" />
       <Glyph
         icon={X}
         x={MID + 6}
         y={112}
         size={10}
-        className="text-white"
+        className="text-primary-foreground"
         strokeWidth={3}
       />
 

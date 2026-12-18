@@ -141,17 +141,17 @@ export const CONNECTION_TYPE_CONFIG: Record<
   docker: {
     label: TRANSPORT_LABEL.docker,
     color:
-      "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/30 dark:text-blue-300 dark:border-blue-800",
+      "bg-accent-subtle text-accent-subtle-foreground border-link",
   },
   command: {
     label: TRANSPORT_LABEL.command,
     color:
-      "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800",
+      "bg-status-success/10 text-status-success border-status-success/40",
   },
   url: {
     label: TRANSPORT_LABEL.url,
     color:
-      "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/30 dark:text-sky-300 dark:border-sky-800",
+      "bg-accent-subtle text-accent-subtle-foreground border-link",
   },
 };
 
@@ -238,15 +238,15 @@ export function getMCPServerCategory(tags: string[]): MCPServerCategory {
  */
 export function getCategoryColorClasses(category: MCPServerCategory): string {
   const colorMap: Record<MCPServerCategory, string> = {
-    AI: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/30 dark:text-blue-300 dark:border-blue-800",
-    Data: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/30 dark:text-blue-300 dark:border-blue-800",
+    AI: "bg-accent-subtle text-accent-subtle-foreground border-link",
+    Data: "bg-accent-subtle text-accent-subtle-foreground border-link",
     Dev: "bg-muted text-foreground border-border",
-    Web: "bg-green-50 text-green-700 border-green-200 dark:bg-green-950/30 dark:text-green-300 dark:border-green-800",
+    Web: "bg-status-success/10 text-status-success border-status-success/40",
     Files: "bg-muted text-foreground border-border",
     Messaging:
-      "bg-pink-50 text-pink-700 border-pink-200 dark:bg-pink-950/30 dark:text-pink-300 dark:border-pink-800",
+      "bg-accent-subtle text-accent-subtle-foreground border-link",
     Tools:
-      "bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-950/30 dark:text-gray-300 dark:border-gray-800",
+      "bg-background text-foreground border-border",
   };
 
   return colorMap[category];

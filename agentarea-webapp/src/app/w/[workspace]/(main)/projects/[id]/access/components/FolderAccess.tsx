@@ -76,9 +76,9 @@ function PersonCell({ permission }: { permission: FolderPermission }) {
         />
       )}
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate text-[13px] font-medium">{label}</span>
+        <span className="truncate text-control font-medium">{label}</span>
         {(secondary || pending) && (
-          <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-2 text-caption text-muted-foreground">
             {secondary && <span className="truncate">{secondary}</span>}
             {pending && (
               <StatusIndicator kind="queued">{t("pending")}</StatusIndicator>
@@ -139,7 +139,7 @@ function RoleCell({
 
   if (permission.inherited) {
     return (
-      <span className="text-[13px] text-muted-foreground">
+      <span className="text-compact text-muted-foreground">
         {t(`role.${permission.role}`)}
       </span>
     );
@@ -153,14 +153,14 @@ function RoleCell({
         disabled={pending}
       >
         <SelectTrigger
-          className="h-8 w-[140px] text-[13px]"
+          className="h-8 w-[140px] text-compact"
           aria-label={t("roleLabel")}
         >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {options.map((role) => (
-            <SelectItem key={role} value={role} className="text-[13px]">
+            <SelectItem key={role} value={role} className="text-compact">
               {t(`role.${role}`)}
             </SelectItem>
           ))}
@@ -207,7 +207,7 @@ function AppsCell({
 
   if (permission.inherited) {
     return (
-      <span className="text-[13px] text-muted-foreground">
+      <span className="text-compact text-muted-foreground">
         {t(`appRole.${permission.app_role ?? "none"}`)}
       </span>
     );
@@ -221,14 +221,14 @@ function AppsCell({
         disabled={permission.status === "pending" || pending}
       >
         <SelectTrigger
-          className="h-8 w-[140px] text-[13px]"
+          className="h-8 w-[140px] text-compact"
           aria-label={t("appsLabel")}
         >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {APP_CHOICES.map((choice) => (
-            <SelectItem key={choice} value={choice} className="text-[13px]">
+            <SelectItem key={choice} value={choice} className="text-compact">
               {t(`appRole.${choice}`)}
             </SelectItem>
           ))}
@@ -272,7 +272,7 @@ function SharedAppRow({
   return (
     <li className="space-y-2 px-4 py-2.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
+        <span className="flex min-w-0 items-center gap-2 text-control">
           <EntityMark
             identity={identity}
             className="h-4 w-4 shrink-0 rounded-sm"
@@ -310,11 +310,11 @@ function SharedApps({
     <Panel title={t("sharedApps")}>
       <p className="note px-4 pt-3">{t("sharedAppsHint")}</p>
       {apps.length === 0 ? (
-        <div className="py-6 text-center text-sm text-muted-foreground">
+        <div className="py-6 text-center text-body text-muted-foreground">
           {t("noApps")}
         </div>
       ) : (
-        <ul className="divide-y divide-zinc-200 dark:divide-zinc-700">
+        <ul className="divide-y divide-border">
           {apps.map((app) => (
             <SharedAppRow
               key={app.id}
@@ -420,7 +420,7 @@ export default function FolderAccess({
       header: t("source"),
       accessor: "inherited_from",
       headerClassName: "w-[220px] max-md:hidden",
-      cellClassName: "max-md:hidden text-xs",
+      cellClassName: "max-md:hidden text-caption",
       render: (_, permission) =>
         permission ? <SourceText permission={permission} /> : null,
     },

@@ -52,7 +52,7 @@ export default function NetworkScene() {
       {/* Denied: drawn, but nothing crosses it. */}
       <path
         d="M318 110 L 498 110"
-        className="stroke-red-500"
+        className="stroke-status-danger"
         strokeOpacity="0.45"
         strokeWidth="1.5"
         strokeDasharray="4 5"
@@ -60,13 +60,13 @@ export default function NetworkScene() {
         fill="none"
       />
       <Appear at={0.7} dur={D}>
-        <circle cx="458" cy="110" r="7" className="fill-red-500" />
+        <circle cx="458" cy="110" r="7" className="fill-status-danger" />
         <Glyph
           icon={X}
           x={458}
           y={110}
           size={9}
-          className="text-white"
+          className="text-primary-foreground"
           strokeWidth={3}
         />
       </Appear>
@@ -79,35 +79,35 @@ export default function NetworkScene() {
         y={60}
         size={40}
         icon={ENTITY_ICONS.trigger}
-        iconClassName="text-amber-500"
+        iconClassName="text-status-attention"
       />
       <Tile
         x={150}
         y={160}
         size={40}
         icon={ENTITY_ICONS.person}
-        iconClassName="text-sky-500"
+        iconClassName="text-link"
       />
       <Tile
         x={430}
         y={60}
         size={40}
         icon={ENTITY_ICONS.mcp}
-        iconClassName="text-emerald-600"
+        iconClassName="text-status-success"
       />
       <Tile
         x={430}
         y={160}
         size={40}
         icon={ENTITY_ICONS.skill}
-        iconClassName="text-violet-500"
+        iconClassName="text-link"
       />
       <Tile
         x={290}
         y={110}
         size={56}
         icon={ENTITY_ICONS.agent}
-        iconClassName="text-primary"
+        iconClassName="text-link"
       />
     </Scene>
   );

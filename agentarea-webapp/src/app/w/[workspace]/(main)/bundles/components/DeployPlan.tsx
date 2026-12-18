@@ -49,7 +49,7 @@ export function DeployPlan({ plan }: { plan: ImportPreview }) {
         title={t("planTitle")}
         count={entities.length}
       />
-      <p className="border-b border-border/60 px-[15px] py-[9px] text-xs text-muted-foreground">
+      <p className="border-b border-border/60 px-[15px] py-[9px] text-caption text-muted-foreground">
         {t("planHint")}
       </p>
       {entities.map((entity) => {

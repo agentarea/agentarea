@@ -17,7 +17,7 @@ export function InfoHint({ label, children }: { label: string; children: ReactNo
           <button
             type="button"
             onClick={(e) => e.preventDefault()}
-            className="inline-flex shrink-0 text-muted-foreground/60 hover:text-muted-foreground"
+            className="inline-flex shrink-0 text-muted-foreground hover:text-muted-foreground"
             aria-label={label}
           >
             <Info className="h-3.5 w-3.5" />

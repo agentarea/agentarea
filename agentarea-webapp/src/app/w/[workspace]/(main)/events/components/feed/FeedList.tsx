@@ -246,10 +246,10 @@ export default function FeedList({
       {rows.length === 0 ? (
         <FeedEmptyState state={state} hidesPlatform={hidesPlatform} />
       ) : (
-        <div className="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 [&>div:last-child>div]:border-b-0">
+        <div className="overflow-hidden rounded-lg border border-border [&>div:last-child>div]:border-b-0">
           {groups.map((group) => (
             <section key={group.day} aria-label={group.day}>
-              <h2 className="border-b border-zinc-200 bg-muted/40 px-4 py-1 text-[11px] uppercase tracking-wide text-muted-foreground dark:border-zinc-700">
+              <h2 className="border-b border-border bg-muted/40 px-4 py-1 text-meta uppercase tracking-wide text-muted-foreground">
                 {group.relative
                   ? t(group.relative)
                   : new Date(`${group.day}T12:00:00Z`).toLocaleDateString(

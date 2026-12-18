@@ -170,7 +170,7 @@ export function DeltaBadge({
   if (pct === null || direction === "flat") {
     return (
       <span
-        className={cn("text-xs text-muted-foreground tabular-nums", className)}
+        className={cn("text-caption text-muted-foreground tabular-nums", className)}
       >
         —
       </span>
@@ -183,10 +183,10 @@ export function DeltaBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-0.5 tabular-nums text-xs font-medium",
+        "inline-flex items-center gap-0.5 tabular-nums text-caption font-medium",
         isGood
-          ? "text-emerald-700 dark:text-emerald-400"
-          : "text-red-600 dark:text-red-400",
+          ? "text-status-success"
+          : "text-status-danger",
         className
       )}
     >

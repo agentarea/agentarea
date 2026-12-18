@@ -17,7 +17,7 @@ export async function TeamChatData({ agentId }: { agentId?: string }) {
   ]);
   if (error) {
     return (
-      <p className="p-4 text-sm text-destructive">
+      <p className="p-4 text-body text-destructive">
         {apiErrorMessage({ error }, t("chatsLoadFailed"))}
       </p>
     );
@@ -31,7 +31,7 @@ export async function TeamChatData({ agentId }: { agentId?: string }) {
   if (!agent) {
     return (
       <div className="flex h-full items-center justify-center p-6">
-        <p className="text-sm text-muted-foreground">{t("chatsEmpty")}</p>
+        <p className="text-body text-muted-foreground">{t("chatsEmpty")}</p>
       </div>
     );
   }
@@ -42,7 +42,7 @@ export async function TeamChatData({ agentId }: { agentId?: string }) {
   ]);
   if (tasksRes.error) {
     return (
-      <p className="p-4 text-sm text-destructive">
+      <p className="p-4 text-body text-destructive">
         {apiErrorMessage(tasksRes, t("chatLoadFailed"))}
       </p>
     );

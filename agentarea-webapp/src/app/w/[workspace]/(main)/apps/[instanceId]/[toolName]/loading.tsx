@@ -12,7 +12,7 @@ export default async function Loading() {
     >
       <div
         role="status"
-        className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground"
+        className="flex flex-1 items-center justify-center p-6 text-body text-muted-foreground"
       >
         {t("loading")}
       </div>

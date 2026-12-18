@@ -25,7 +25,7 @@ export function ProviderConfigCard({ config }: ProviderConfigCardProps) {
       type="edit"
       topRight={config.spec?.is_first_party ? <FirstPartyBadge /> : undefined}
       subtitle={
-        <p className="w-full truncate text-xs text-muted-foreground">
+        <p className="w-full truncate text-caption text-muted-foreground">
           {config.spec?.name}
         </p>
       }
@@ -71,10 +71,10 @@ export function PlatformProviderConfigCard({
           </span>
         ) : null}
         <div className="min-w-0 flex-1 pt-0.5">
-          <h4 className="truncate text-[15px] font-medium leading-tight tracking-tight text-zinc-900 dark:text-zinc-100">
+          <h4 className="truncate text-body font-medium tracking-tight text-foreground">
             {config.name}
           </h4>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="truncate text-caption text-muted-foreground">
             {config.spec?.name}
           </p>
         </div>
@@ -86,7 +86,7 @@ export function PlatformProviderConfigCard({
         <Badge
           variant="success"
           size="sm"
-          className="w-fit bg-green-50 text-green-700 border-green-200"
+          className="w-fit bg-status-success/10 text-status-success border-status-success/40"
         >
           <Check className="mr-1 h-3 w-3" />
           {badgeLabel}
@@ -117,7 +117,7 @@ export function ProviderSpecCard({ spec }: ProviderSpecCardProps) {
       type="config"
       topRight={spec.is_first_party ? <FirstPartyBadge /> : undefined}
       subtitle={
-        <p className="w-full truncate text-xs text-muted-foreground">
+        <p className="w-full truncate text-caption text-muted-foreground">
           {spec.provider_key}
         </p>
       }

@@ -17,17 +17,17 @@ const D = 7;
 
 /** Each step the task takes, logged as it happens: when, what kind, how it went. */
 const EVENTS = [
-  { y: 82, dot: "fill-sky-500", w: 96 },
-  { y: 106, dot: "fill-violet-500", w: 72 },
-  { y: 130, dot: "fill-sky-500", w: 110 },
-  { y: 154, dot: "fill-emerald-500", w: 84 },
+  { y: 82, dot: "fill-link", w: 96 },
+  { y: 106, dot: "fill-link", w: 72 },
+  { y: 130, dot: "fill-link", w: 110 },
+  { y: 154, dot: "fill-status-success", w: 84 },
 ] as const;
 
 /** A running task leaves a trail of events, one row per step. */
 export default function TaskEventsScene() {
   return (
     <Scene>
-      <Tile x={96} y={110} size={52} icon={Bot} iconClassName="text-primary" />
+      <Tile x={96} y={110} size={52} icon={Bot} iconClassName="text-link" />
       <Spinner x={118} y={88} r={6} />
 
       {EVENTS.map(({ y }, i) => (

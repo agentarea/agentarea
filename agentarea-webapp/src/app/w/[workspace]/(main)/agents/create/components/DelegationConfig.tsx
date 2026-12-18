@@ -241,11 +241,11 @@ function RemoteAgentForm({
           <div className="flex items-start gap-3 rounded-md border px-3 py-2">
             <Globe className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
-              <p className="truncate text-[13px] font-medium leading-5">
+              <p className="truncate text-control font-medium">
                 {card.name}
               </p>
               {card.description && (
-                <p className="line-clamp-2 text-xs text-muted-foreground">
+                <p className="line-clamp-2 text-caption text-muted-foreground">
                   {card.description}
                 </p>
               )}
@@ -287,7 +287,7 @@ function RemoteAgentForm({
             href="/secrets"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary hover:underline"
+            className="text-link hover:underline"
           >
             {t("manageSecrets")}
           </Link>

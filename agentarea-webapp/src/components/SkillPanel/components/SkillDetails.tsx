@@ -22,29 +22,29 @@ export default function SkillDetails({ skill }: SkillDetailsProps) {
   return (
     <InfoPanelSection
       title={tDetail("details")}
-      contentClassName="space-y-3 text-xs"
+      contentClassName="space-y-3 text-caption"
     >
       <div className="space-y-1">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
           {tDetail("name")}
         </div>
-        <div className="text-sm font-semibold text-foreground">
+        <div className="text-body font-semibold text-foreground">
           {skill.name}
         </div>
       </div>
 
       <div className="space-y-1">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
           {tDetail("description")}
         </div>
         {skill.description ? (
           <InfoPanelExpandableText
             content={skill.description}
             maxLines={3}
-            textClassName="text-sm text-foreground"
+            textClassName="text-body text-foreground"
           />
         ) : (
-          <div className="text-sm text-foreground">-</div>
+          <div className="text-body text-foreground">-</div>
         )}
       </div>
 
@@ -53,25 +53,25 @@ export default function SkillDetails({ skill }: SkillDetailsProps) {
       </InfoPanelField>
 
       <div className="space-y-1">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-          <Clock className="h-3 w-3 text-primary" />
+        <div className="flex items-center gap-1.5 text-meta font-medium uppercase tracking-wide text-muted-foreground">
+          <Clock className="h-3 w-3 text-link" />
           {tDetail("updated")}
         </div>
-        <div className="text-[13px] font-medium text-foreground">
+        <div className="text-control font-medium text-foreground">
           {formatRelativeTime(skill.updated_at)}
         </div>
       </div>
 
       {skill.source_url && (
         <div className="space-y-1">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
             {t("sourceUrl")}
           </div>
           <a
             href={skill.source_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1 text-xs text-primary hover:underline"
+            className="flex items-center gap-1 text-caption text-link hover:underline"
           >
             {skill.source_url} <ExternalLink className="h-3 w-3" />
           </a>

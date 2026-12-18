@@ -45,7 +45,7 @@ export function FileTabStrip({
             key={path}
             ref={isActive ? activeRef : undefined}
             className={cn(
-              "group flex h-7 shrink-0 items-center gap-1.5 rounded-md pl-2.5 pr-1 text-sm",
+              "group flex h-7 shrink-0 items-center gap-1.5 rounded-md pl-2.5 pr-1 text-body",
               isActive ? "bg-muted" : "hover:bg-muted/60"
             )}
           >

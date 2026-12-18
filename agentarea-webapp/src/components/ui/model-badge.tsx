@@ -61,7 +61,7 @@ export default function ModelBadge({
   return (
     <div
       className={cn(
-        "flex max-w-max items-center gap-1 rounded-md bg-gray-100",
+        "flex max-w-max items-center gap-1 rounded-md bg-muted",
         isSm ? "px-1.5 py-0.5" : "px-2 py-1",
         className
       )}
@@ -76,8 +76,8 @@ export default function ModelBadge({
         // where the half that identifies the model got the least room.
         <span
           className={cn(
-            "font-medium text-gray-700",
-            isSm ? "text-[10px]" : "text-xs"
+            "font-medium text-foreground",
+            isSm ? "text-meta" : "text-caption"
           )}
         >
           {getModelName()}

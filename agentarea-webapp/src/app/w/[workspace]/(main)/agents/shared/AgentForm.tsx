@@ -440,7 +440,7 @@ export default function AgentForm({
   const chatContent = (
     <>
       <InfoPanelHeader
-        className="border-b border-zinc-200 dark:border-zinc-700"
+        className="border-b border-border"
         label={t("testAgent")}
         title={agentName || t("newAgent")}
         right={
@@ -496,7 +496,7 @@ export default function AgentForm({
           >
             {formError && <FormError className="mb-4">{formError}</FormError>}
             {saved && (
-              <p className="mb-4 text-xs text-muted-foreground" role="status">
+              <p className="mb-4 text-caption text-muted-foreground" role="status">
                 {tCommon("saved")}
               </p>
             )}
@@ -615,7 +615,7 @@ export default function AgentForm({
               className={cn(!isResizing && slideClassName)}
             >
               {chatMounted && (
-                <div className="overflow-hidden h-full flex flex-col border-l border-zinc-200 dark:border-zinc-700">
+                <div className="overflow-hidden h-full flex flex-col border-l border-border">
                   {chatContent}
                 </div>
               )}

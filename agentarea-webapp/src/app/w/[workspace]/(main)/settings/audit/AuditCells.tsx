@@ -30,7 +30,7 @@ export function AuditAction({ action }: { action: string }) {
         iconScale={0.6}
         aria-hidden
       />
-      <span className="truncate text-[12.5px] font-medium">
+      <span className="truncate text-control font-medium">
         {t.has(verb) ? t(verb) : verb}
       </span>
     </span>
@@ -64,7 +64,7 @@ export function AuditActor({ event }: { event: AuditEvent }) {
         <EntityAvatar size={24} variant="soft" icon={glyph} aria-hidden />
       )}
       <span className="flex min-w-0 flex-col">
-        <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
+        <span className="flex min-w-0 items-center gap-2 text-control font-medium">
           {actor?.href ? (
             <Link
               href={actor.href}
@@ -79,7 +79,7 @@ export function AuditActor({ event }: { event: AuditEvent }) {
           {isMe && <BlueprintBadge>{t("you")}</BlueprintBadge>}
         </span>
         {secondary && (
-          <span className="truncate text-xs text-muted-foreground">
+          <span className="truncate text-caption text-muted-foreground">
             {secondary}
           </span>
         )}
@@ -113,13 +113,13 @@ export function AuditResource({ event }: { event: AuditEvent }) {
       />
       <span className="flex min-w-0 flex-col">
         <span
-          className="min-w-0 truncate text-[13px] font-medium"
+          className="min-w-0 truncate text-control font-medium"
           title={id ?? undefined}
         >
           {label}
         </span>
         {(showType || showId) && (
-          <span className="truncate text-xs text-muted-foreground">
+          <span className="truncate text-caption text-muted-foreground">
             {showType && typeLabel}
             {showType && showId && " · "}
             {showId && (

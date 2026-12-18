@@ -175,7 +175,7 @@ function MemberWorkChoice({
     : [];
 
   return (
-    <div className="flex flex-col gap-3 text-sm">
+    <div className="flex flex-col gap-3 text-body">
       {work === null ? (
         <p className="text-muted-foreground">{t("workUnavailable")}</p>
       ) : owned.length === 0 ? (
@@ -212,7 +212,7 @@ function MemberWorkChoice({
               <span className="font-medium text-foreground">
                 {value === "keep" ? t("workKeep") : t("workStop")}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-caption text-muted-foreground">
                 {value === "keep" ? t("workKeepHint") : t("workStopHint")}
               </span>
             </span>

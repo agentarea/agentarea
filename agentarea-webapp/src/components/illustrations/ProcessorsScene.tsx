@@ -58,7 +58,7 @@ export default function ProcessorsScene() {
     <Scene>
       <Stream
         x={36}
-        dot="fill-sky-500"
+        dot="fill-link"
         rows={[
           { y: 106, w: 84 },
           { y: 126, w: 62 },
@@ -86,7 +86,7 @@ export default function ProcessorsScene() {
         dur={D}
         at={0.2}
         gap={12}
-        accent="#a78bfa"
+        accent="hsl(var(--link))"
       />
 
       <Route
@@ -96,12 +96,12 @@ export default function ProcessorsScene() {
         from={0.42}
         to={0.56}
       >
-        <Parcel className="fill-violet-500" />
+        <Parcel className="fill-link" />
       </Route>
 
       <Stream
         x={404}
-        dot="fill-violet-500"
+        dot="fill-link"
         rows={[
           { y: 106, w: 72, at: 0.56 },
           { y: 126, w: 88 },

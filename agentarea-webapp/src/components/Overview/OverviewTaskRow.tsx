@@ -41,16 +41,16 @@ export function OverviewTaskRow({
           )
         }
         end={
-          <span className="flex items-center gap-3 text-[11.5px] text-muted-foreground">
+          <span className="flex items-center gap-3 text-caption text-muted-foreground">
             <span className="whitespace-nowrap">{timeText}</span>
             <span className="w-[46px] text-right tabular-nums">{costText}</span>
           </span>
         }
       >
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12.5px] font-medium">{title}</div>
+          <div className="truncate text-control font-medium">{title}</div>
           {sub != null && (
-            <div className="mt-px truncate text-[11px] text-muted-foreground">
+            <div className="mt-px truncate text-meta text-muted-foreground">
               {sub}
             </div>
           )}

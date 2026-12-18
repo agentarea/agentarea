@@ -41,7 +41,7 @@ function Cell({ x, y, mine }: { x: number; y: number; mine?: boolean }) {
         x={x + 18}
         y={y + 17}
         size={12}
-        className={mine ? "text-primary" : undefined}
+        className={mine ? "text-link" : undefined}
       />
       <Bar x={x + 30} y={y + 14} w={52} tone="strong" />
       <Bar x={x + 12} y={y + 32} w={70} tone="faint" />
@@ -65,7 +65,7 @@ export default function RegistriesScene() {
         y={150}
         size={44}
         icon={Library}
-        iconClassName="text-amber-500"
+        iconClassName="text-status-attention"
       />
       <Route
         d="M132 74 C 200 74, 240 96, 300 100"

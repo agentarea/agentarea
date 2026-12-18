@@ -52,7 +52,7 @@ export default function ProviderSpecsView({
               <span className="truncate font-medium">{value}</span>
               {row.is_first_party && <FirstPartyBadge />}
             </div>
-            <div className="truncate text-[11px] text-muted-foreground">
+            <div className="truncate text-meta text-muted-foreground">
               {row.provider_key}
             </div>
           </div>
@@ -75,7 +75,7 @@ export default function ProviderSpecsView({
       header: tProviders("table.models"),
       accessor: "models",
       render: (models: ProviderSpecWithModelsResponse["models"]) => (
-        <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+        <span className="whitespace-nowrap text-caption tabular-nums text-muted-foreground">
           {tProviders("table.modelCount", { count: models?.length ?? 0 })}
         </span>
       ),

@@ -49,7 +49,7 @@ export default function TriggerCard({ trigger }: TriggerCardProps) {
       }
     >
       {trigger.agent_name && (
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
           <AgentAvatar
             agent={{
               id: trigger.agent_id || trigger.agent_name,

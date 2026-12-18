@@ -83,7 +83,7 @@ export default function ModelsScene() {
         y={98}
         size={30}
         icon={Sparkles}
-        iconClassName="text-violet-500"
+        iconClassName="text-link"
       />
       <Bar x={86} y={92} w={72} h={6} tone="strong" />
       {Array.from({ length: 7 }, (_, i) => (
@@ -132,7 +132,7 @@ export default function ModelsScene() {
       >
         <Parcel icon={Cpu} />
       </Route>
-      <Tile x={514} y={110} size={48} icon={Bot} iconClassName="text-primary" />
+      <Tile x={514} y={110} size={48} icon={Bot} iconClassName="text-link" />
       <Done x={536} y={88} r={7} dur={D} at={0.55} />
     </Scene>
   );

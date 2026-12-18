@@ -18,7 +18,7 @@ export default function StreamLastEvent({
   return (
     <span className="flex min-w-0 items-center gap-2">
       {summary && (
-        <span className="min-w-0 truncate text-[13px] text-foreground/80">
+        <span className="min-w-0 truncate text-compact text-foreground/80">
           {summary}
         </span>
       )}

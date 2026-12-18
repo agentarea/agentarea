@@ -70,7 +70,7 @@ export default async function FolderAppPage({ params, searchParams }: Props) {
         <div className="flex flex-1 items-center justify-center p-6">
           <div className="max-w-lg rounded-lg border border-border bg-muted/20 p-6 text-center">
             <h2 className="font-semibold">{t("needsInput")}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-body text-muted-foreground">
               {t("needsInputDescription")}
             </p>
           </div>
@@ -82,7 +82,7 @@ export default async function FolderAppPage({ params, searchParams }: Props) {
             className="max-w-lg rounded-lg border border-destructive/40 bg-destructive/5 p-6 text-center"
           >
             <h2 className="font-semibold">{t("resourceError")}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-body text-muted-foreground">
               {resource.error}
             </p>
           </div>

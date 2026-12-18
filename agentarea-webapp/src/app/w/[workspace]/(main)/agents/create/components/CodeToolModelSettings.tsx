@@ -99,7 +99,7 @@ function KindModelSelect({
             type="button"
             variant="link"
             size="xs"
-            className="h-auto p-0 text-xs"
+            className="h-auto p-0 text-caption"
             onClick={load}
           >
             {tCommon("retry")}

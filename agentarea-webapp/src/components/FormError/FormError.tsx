@@ -71,7 +71,7 @@ export default function FormError({
         "relative flex gap-3 border-destructive/30 bg-destructive/5",
         // Dark `--destructive` is a dim 30%-lightness red — barely visible on the
         // near-black bg. Use bright red utilities in dark for real contrast.
-        "dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300",
+        "dark:border-status-danger/40 dark:bg-status-danger/10 dark:text-status-danger",
         overflowing && "pr-10",
         className
       )}
@@ -86,7 +86,7 @@ export default function FormError({
         <p
           ref={measureRef}
           aria-hidden="true"
-          className="pointer-events-none invisible absolute inset-x-0 top-0 break-words text-xs leading-4"
+          className="pointer-events-none invisible absolute inset-x-0 top-0 break-words text-caption"
         >
           {children}
         </p>
@@ -97,7 +97,7 @@ export default function FormError({
         >
           <p
             className={cn(
-              "break-words text-xs leading-4 text-destructive dark:text-red-300",
+              "break-words text-caption text-status-danger dark:text-status-danger",
               overflowing && !expanded && "line-clamp-2"
             )}
           >
@@ -114,7 +114,7 @@ export default function FormError({
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           aria-label={expanded ? "Collapse error" : "Expand error"}
-          className="absolute right-2 top-2.5 grid h-6 w-6 place-items-center rounded-md text-destructive/70 transition-colors hover:bg-destructive/10 hover:text-destructive dark:text-red-300/70 dark:hover:bg-red-500/15 dark:hover:text-red-200"
+          className="absolute right-2 top-2.5 grid h-6 w-6 place-items-center rounded-md text-status-danger transition-colors hover:bg-destructive/10 hover:text-status-danger dark:text-status-danger dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
         >
           <ChevronDown
             className={cn(

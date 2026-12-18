@@ -77,12 +77,12 @@ export function SettingsSidebarContent() {
           <SidebarMenuItem>
             <SidebarMenuButton asChild size="lg" tooltip={t("backToApp")}>
               <Link href="/workplace" className="flex items-center gap-2">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-800">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-muted">
                   <ArrowLeft className="size-4" />
                 </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
+                <div className="grid flex-1 text-left text-body">
                   <span className="truncate font-semibold">{t("title")}</span>
-                  <span className="truncate text-[10px] text-muted-foreground">
+                  <span className="truncate text-meta text-muted-foreground">
                     {t("backToApp")}
                   </span>
                 </div>

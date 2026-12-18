@@ -20,27 +20,27 @@ export default function ErrorPage() {
           className="bg-background border border-border"
         >
           <div className="text-center px-4 py-6">
-            <h2 className="mb-4 text-xl font-bold">Authentication Error</h2>
+            <h2 className="mb-4 text-page-title font-bold">Authentication Error</h2>
 
             {error && (
               <div className="mb-4 rounded-md border p-4 bg-muted/50 text-left">
-                <p className="font-semibold text-sm">{error}</p>
+                <p className="font-semibold text-body">{error}</p>
                 {errorDescription && (
-                  <p className="mt-2 text-xs text-muted-foreground">
+                  <p className="mt-2 text-caption text-muted-foreground">
                     {errorDescription}
                   </p>
                 )}
               </div>
             )}
 
-            <p className="mb-8 text-sm text-muted-foreground">
+            <p className="mb-8 text-body text-muted-foreground">
               Something went wrong during authentication. Please try again.
             </p>
 
             <div className="space-y-3">
               <Button
                 onClick={() => router.push("/auth/login")}
-                className="w-full bg-[#2252b3] hover:bg-[#1a3f8a] text-white h-[40px] rounded-[4px]"
+                className="w-full bg-primary hover:bg-primary-hover text-primary-foreground h-[40px] rounded-[4px]"
               >
                 Try Again
               </Button>

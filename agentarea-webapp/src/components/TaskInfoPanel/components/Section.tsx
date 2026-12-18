@@ -32,7 +32,7 @@ export default function Section({
           headerClassName
         )}
       >
-        <h4 className="text-xs font-normal uppercase tracking-wide text-muted-foreground">
+        <h4 className="text-caption font-normal uppercase tracking-wide text-muted-foreground">
           {title}
         </h4>
         {action}

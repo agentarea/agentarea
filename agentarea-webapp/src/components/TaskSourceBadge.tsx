@@ -141,7 +141,7 @@ export function TaskSourceBadge({
           name, a chat title — is a different question, and trigger names are
           sentences of their own ("PR opened → SEO review"), so they live in
           the tooltip. */}
-      <span className="max-w-[140px] truncate text-xs text-foreground">
+      <span className="max-w-[140px] truncate text-caption text-foreground">
         {label}
       </span>
     </span>

@@ -74,7 +74,7 @@ export function NavUser() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              className="!h-auto gap-2.5 py-1.5 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground transition-colors duration-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="!h-auto gap-2.5 py-1.5 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground transition-colors duration-200 hover:bg-muted"
             >
               <PersonAvatar
                 id={user.id}
@@ -83,10 +83,10 @@ export function NavUser() {
                 size={28}
               />
               <div className="grid flex-1 text-left leading-tight">
-                <span className="truncate text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
+                <span className="truncate text-compact font-semibold text-foreground">
                   {user.name}
                 </span>
-                <span className="truncate text-[11px] text-muted-foreground">
+                <span className="truncate text-meta text-muted-foreground">
                   {user.email}
                 </span>
               </div>
@@ -100,16 +100,16 @@ export function NavUser() {
             sideOffset={4}
           >
             <DropdownMenuLabel className="p-0 font-normal">
-              <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+              <div className="flex items-center gap-2 px-1 py-1.5 text-left text-body">
                 <PersonAvatar
                   id={user.id}
                   name={user.name}
                   src={user.avatar}
                   size={32}
                 />
-                <div className="grid flex-1 text-left text-sm leading-tight">
+                <div className="grid flex-1 text-left text-body">
                   <span className="truncate font-medium">{user.name}</span>
-                  <span className="truncate text-xs">{user.email}</span>
+                  <span className="truncate text-caption">{user.email}</span>
                 </div>
               </div>
             </DropdownMenuLabel>
@@ -136,9 +136,9 @@ export function NavUser() {
                     {balanceAmount ? (
                       <span
                         className={cn(
-                          "ml-auto text-xs tabular-nums",
+                          "ml-auto text-caption tabular-nums",
                           balanceExhausted
-                            ? "text-red-600 dark:text-red-400"
+                            ? "text-status-danger"
                             : "text-muted-foreground"
                         )}
                       >
@@ -157,7 +157,7 @@ export function NavUser() {
               {t("logout")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <div className="px-2 py-1 text-[10px] text-muted-foreground">
+            <div className="px-2 py-1 text-meta text-muted-foreground">
               AgentArea v{APP_VERSION}
             </div>
           </DropdownMenuContent>

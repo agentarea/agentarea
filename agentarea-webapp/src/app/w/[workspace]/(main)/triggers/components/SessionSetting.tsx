@@ -68,7 +68,7 @@ export function SessionSetting({
           <FormLabel htmlFor={`${id}-continue`} icon={MessagesSquare}>
             {t("continue")}
           </FormLabel>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             {value.continue ? t("continueHint") : t("eachEventHint")}
           </p>
         </div>

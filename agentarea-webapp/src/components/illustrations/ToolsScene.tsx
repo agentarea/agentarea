@@ -18,10 +18,10 @@ const D = 7;
 
 /** Each tool the connection reports, and the policy pill it gets. */
 const TOOLS = [
-  { y: 84, w: 82, pill: "fill-emerald-500", at: 0.24 },
-  { y: 112, w: 64, pill: "fill-emerald-500", at: 0.32 },
-  { y: 140, w: 90, pill: "fill-amber-500", at: 0.4 },
-  { y: 168, w: 70, pill: "fill-emerald-500", at: 0.48 },
+  { y: 84, w: 82, pill: "fill-status-success", at: 0.24 },
+  { y: 112, w: 64, pill: "fill-status-success", at: 0.32 },
+  { y: 140, w: 90, pill: "fill-status-attention", at: 0.4 },
+  { y: 168, w: 70, pill: "fill-status-success", at: 0.48 },
 ] as const;
 
 /** A connection is asked what it can do, and its tools fill the list one by one. */
@@ -33,7 +33,7 @@ export default function ToolsScene() {
         y={110}
         size={56}
         icon={Server}
-        iconClassName="text-emerald-600"
+        iconClassName="text-status-success"
       />
       <Appear at={0} until={0.5} dur={D}>
         <circle cx="152" cy="86" r="9" className="fill-background" />

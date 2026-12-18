@@ -126,7 +126,7 @@ export default function AddPeopleField({
             <div className="min-w-[220px] max-w-md flex-1">
               <Input
                 id="folder-access-add"
-                className="h-8 text-[13px]"
+                className="h-8 text-compact"
                 autoComplete="off"
                 placeholder={t("addPlaceholder")}
                 value={query}
@@ -160,12 +160,12 @@ export default function AddPeopleField({
                       onSelect={() => choose(person)}
                     >
                       <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-[13px]">
+                        <span className="truncate text-compact">
                           {personLabel(person)}
                         </span>
                         {person.email &&
                           person.email !== personLabel(person) && (
-                            <span className="truncate text-xs text-muted-foreground">
+                            <span className="truncate text-caption text-muted-foreground">
                               {person.email}
                             </span>
                           )}
@@ -179,14 +179,14 @@ export default function AddPeopleField({
         </Popover>
         <Select value={role} onValueChange={(next) => setRole(next as Role)}>
           <SelectTrigger
-            className="h-8 w-[140px] shrink-0 text-[13px]"
+            className="h-8 w-[140px] shrink-0 text-compact"
             aria-label={t("roleLabel")}
           >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {ROLES.map((value) => (
-              <SelectItem key={value} value={value} className="text-[13px]">
+              <SelectItem key={value} value={value} className="text-compact">
                 {t(`role.${value}`)}
               </SelectItem>
             ))}
@@ -209,7 +209,7 @@ export default function AddPeopleField({
         </p>
       )}
       {feedback?.kind === "invited" && (
-        <p className="text-xs text-muted-foreground" role="status">
+        <p className="text-caption text-muted-foreground" role="status">
           {feedback.text}
         </p>
       )}

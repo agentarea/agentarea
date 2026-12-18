@@ -56,7 +56,7 @@ export function SiteLink({
       rel={rel ?? (url ? "noopener noreferrer" : undefined)}
       referrerPolicy={url ? "no-referrer" : undefined}
       className={cn(
-        "inline-flex max-w-full items-baseline gap-1.5 text-sky-700 underline decoration-sky-700/35 underline-offset-2 hover:decoration-sky-700 dark:text-sky-400 dark:decoration-sky-400/40 dark:hover:decoration-sky-400",
+        "inline-flex max-w-full items-baseline gap-1.5 text-link underline decoration-link/35 underline-offset-2 hover:decoration-link",
         className
       )}
       {...props}

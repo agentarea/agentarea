@@ -135,7 +135,7 @@ export function ConnectionsToolsTab({
               selected={false}
               onToggle={() => onConfigure(server)}
               end={
-                <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
+                <span className="inline-flex shrink-0 items-center gap-1 text-caption text-muted-foreground group-hover:text-foreground">
                   {t("configureMcp")}
                   <ArrowRight className="h-3 w-3" />
                 </span>

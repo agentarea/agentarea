@@ -109,15 +109,15 @@ export default function NetworkConnectionPanel({
   return (
     <aside
       aria-label={t("panel")}
-      className="z-10 flex max-h-[45%] w-full shrink-0 flex-col overflow-hidden border-t border-border bg-white dark:bg-zinc-800 md:absolute md:inset-y-0 md:right-0 md:max-h-none md:w-80 md:border-l md:border-t-0 md:shadow-lg xl:w-96"
+      className="z-10 flex max-h-[45%] w-full shrink-0 flex-col overflow-hidden border-t border-border bg-card md:absolute md:inset-y-0 md:right-0 md:max-h-none md:w-80 md:border-l md:border-t-0 md:shadow-lg xl:w-96"
     >
       <header className="flex shrink-0 items-start gap-3 border-b border-border px-4 py-4">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground/75">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
           <EntityIcon kind={kinds[node.type]} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-semibold">{node.label}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="break-words text-body font-semibold">{node.label}</p>
+          <p className="mt-1 text-caption text-muted-foreground">
             {common(`types.${node.type}`)}
           </p>
         </div>
@@ -134,7 +134,7 @@ export default function NetworkConnectionPanel({
         {issues.length > 0 && (
           <ul className="space-y-1.5">
             {issues.map((issue) => (
-              <li key={issue} className="text-xs">
+              <li key={issue} className="text-caption">
                 <StatusIndicator kind="attention" size="sm">
                   {issue}
                 </StatusIndicator>
@@ -146,14 +146,14 @@ export default function NetworkConnectionPanel({
           <button
             type="button"
             onClick={() => onFocus(node.id)}
-            className="flex w-full items-center justify-between rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
+            className="flex w-full items-center justify-between rounded-md border border-border px-3 py-2 text-caption font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
           >
             {t("showPath")}
             <ArrowUpRight className="h-3.5 w-3.5" />
           </button>
         )}
         {node.type !== "agent" && node.type !== "trigger" && (
-          <div className="flex items-center gap-2 rounded-md bg-muted/50 p-3 text-xs">
+          <div className="flex items-center gap-2 rounded-md bg-muted/50 p-3 text-caption">
             <ScopeIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
             <div>
               <p className="font-medium">{t(`scope.${scope}`)}</p>
@@ -167,7 +167,7 @@ export default function NetworkConnectionPanel({
         {node.type === "agent" && (
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-2 text-xs font-semibold">
+              <p className="flex items-center gap-2 text-caption font-semibold">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {t("policyTitle")}
               </p>
@@ -183,7 +183,7 @@ export default function NetworkConnectionPanel({
             </div>
             {state === "loading" && (
               <div
-                className="flex items-center gap-2 py-2 text-xs text-muted-foreground"
+                className="flex items-center gap-2 py-2 text-caption text-muted-foreground"
                 role="status"
               >
                 <LoadingSpinner />
@@ -193,16 +193,16 @@ export default function NetworkConnectionPanel({
             {state === "error" && (
               <div
                 role="alert"
-                className="rounded-md border border-border p-3 text-xs"
+                className="rounded-md border border-border p-3 text-caption"
               >
                 <p>{t("unavailable")}</p>
                 {error && (
-                  <p className="mt-1 break-words text-destructive">{error}</p>
+                  <p className="mt-1 break-words text-status-danger">{error}</p>
                 )}
                 <button
                   type="button"
                   onClick={() => setAttempt((value) => value + 1)}
-                  className="mt-2 rounded text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-primary"
+                  className="mt-2 rounded text-link underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   {t("retry")}
                 </button>
@@ -215,7 +215,7 @@ export default function NetworkConnectionPanel({
                     <RuleList
                       title={t("denied")}
                       items={denied}
-                      tone="text-red-600 dark:text-red-400"
+                      tone="text-status-danger"
                     />
                     <RuleList
                       title={t("allowlist")}
@@ -230,15 +230,15 @@ export default function NetworkConnectionPanel({
                     {/* Ordering only changes an outcome when two kinds of rule
                         can disagree, so it is said only then. */}
                     {buckets > 1 && (
-                      <p className="text-[11px] leading-4 text-muted-foreground">
+                      <p className="text-meta text-muted-foreground">
                         {t("precedence")}
                       </p>
                     )}
                   </>
                 ) : (
-                  <p className="text-[11px] leading-4">{t("noRestrictions")}</p>
+                  <p className="text-meta">{t("noRestrictions")}</p>
                 )}
-                <p className="text-[11px] leading-4 text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   {t("previewNote", {
                     count: policy.source_policy_ids?.length ?? 0,
                   })}
@@ -247,7 +247,7 @@ export default function NetworkConnectionPanel({
             )}
             <Link
               href="/policies"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+              className="inline-flex items-center gap-1.5 text-caption font-medium text-link hover:underline"
             >
               {t("openPolicies")}
               <ExternalLink className="h-3 w-3" />
@@ -256,8 +256,8 @@ export default function NetworkConnectionPanel({
         )}
         <section className="space-y-3">
           <div>
-            <p className="text-xs font-semibold">{t("connections")}</p>
-            <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
+            <p className="text-caption font-semibold">{t("connections")}</p>
+            <p className="mt-1 text-meta text-muted-foreground">
               {t("configuredOnly")}
             </p>
           </div>
@@ -274,13 +274,13 @@ export default function NetworkConnectionPanel({
             },
           ].map(({ key, items, Icon }) => (
             <div key={key}>
-              <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+              <p className="mb-1.5 flex items-center gap-1.5 text-meta font-medium text-muted-foreground">
                 <Icon className="h-3.5 w-3.5" />
                 {t(key)}
                 <span className="ml-auto tabular-nums">{items.length}</span>
               </p>
               {items.length === 0 ? (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   {t("noConnections")}
                 </p>
               ) : (
@@ -297,17 +297,17 @@ export default function NetworkConnectionPanel({
                         className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium">
+                        <span className="block truncate text-caption font-medium">
                           {other.label}
                         </span>
-                        <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                        <span className="mt-0.5 block text-meta text-muted-foreground">
                           {common.has(`relations.${edge.relation}`)
                             ? common(`relations.${edge.relation}`)
                             : edge.relation}
                         </span>
                       </span>
                       {other.type !== "agent" && other.type !== "trigger" && (
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-meta text-muted-foreground">
                           {t(`scope.${getNetworkScope(other)}`)}
                         </span>
                       )}
@@ -340,12 +340,12 @@ function RuleList({
   if (!items.length) return null;
   return (
     <div>
-      <p className={`text-[11px] font-semibold ${tone}`}>{title}</p>
+      <p className={`text-meta font-semibold ${tone}`}>{title}</p>
       <ul className="mt-1.5 flex flex-wrap gap-1">
         {items.map((item) => (
           <li
             key={item}
-            className={`max-w-full break-all rounded border border-border bg-muted/30 px-1.5 py-1 font-mono text-[10px] ${tone}`}
+            className={`max-w-full break-all rounded border border-border bg-muted/30 px-1.5 py-1 font-mono text-meta ${tone}`}
           >
             {item}
           </li>

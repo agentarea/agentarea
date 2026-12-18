@@ -6,8 +6,8 @@ import { Bar, Glyph, Lifted, Loop, Scene, useScene } from "./kit";
 const D = 5;
 
 const ITEMS: { icon: LucideIcon; x: number; tint: string; at: number }[] = [
-  { icon: Bot, x: 246, tint: "text-primary", at: 0.05 },
-  { icon: Sparkles, x: 292, tint: "text-primary", at: 0.25 },
+  { icon: Bot, x: 246, tint: "text-link", at: 0.05 },
+  { icon: Sparkles, x: 292, tint: "text-link", at: 0.25 },
   { icon: Server, x: 338, tint: "text-muted-foreground", at: 0.45 },
 ];
 

@@ -31,7 +31,7 @@ export default async function AgentsList({
       </div>
     ),
     description: (value: string) => (
-      <span className="block truncate text-xs text-muted-foreground">
+      <span className="block truncate text-caption text-muted-foreground">
         {value || "-"}
       </span>
     ),
@@ -47,19 +47,19 @@ export default async function AgentsList({
           {value}
         </StatusIndicator>
       ) : (
-        <span className="text-xs text-muted-foreground">—</span>
+        <span className="text-caption text-muted-foreground">—</span>
       ),
     tools: (_value: unknown, item: AgentWithToolIcons) => {
       const toolIcons = item.tool_icons ?? [];
 
       if (toolIcons.length === 0) {
-        return <span className="text-xs text-muted-foreground">-</span>;
+        return <span className="text-caption text-muted-foreground">-</span>;
       }
 
       return (
         <div className="flex items-center gap-2">
           <AgentToolIcons maxDisplay={3} tools={toolIcons} />
-          <span className="text-xs text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             {toolIcons.length}
           </span>
         </div>

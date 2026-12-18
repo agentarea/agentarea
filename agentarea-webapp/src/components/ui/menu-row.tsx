@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  */
 export function MenuSectionLabel({ children }: { children: ReactNode }) {
   return (
-    <p className="px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+    <p className="px-2 pb-1 pt-1.5 text-meta font-semibold uppercase tracking-wide text-muted-foreground">
       {children}
     </p>
   );
@@ -44,15 +44,15 @@ export function MenuRow({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-[12.5px] disabled:cursor-not-allowed disabled:opacity-50",
-        selected ? "text-primary" : "text-foreground/80 enabled:hover:bg-muted"
+        "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-compact disabled:cursor-not-allowed disabled:opacity-50",
+        selected ? "text-link" : "text-muted-foreground enabled:hover:bg-muted"
       )}
     >
       {icon != null && (
         <span
           className={cn(
             "flex shrink-0 items-center",
-            selected ? "text-primary" : "text-muted-foreground"
+            selected ? "text-link" : "text-muted-foreground"
           )}
         >
           {icon}

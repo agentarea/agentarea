@@ -13,11 +13,11 @@ export default function InfoPanelShell({
   return (
     <div
       className={cn(
-        "h-full overflow-auto border-l border-zinc-200 dark:border-zinc-700",
+        "h-full overflow-auto border-l border-border",
         className
       )}
     >
-      <div className="min-h-full bg-white dark:bg-zinc-800">{children}</div>
+      <div className="min-h-full bg-card">{children}</div>
     </div>
   );
 }

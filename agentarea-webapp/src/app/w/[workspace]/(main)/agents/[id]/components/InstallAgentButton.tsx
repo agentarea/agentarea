@@ -40,7 +40,7 @@ export function InstallAgentButton({ agentRef }: { agentRef: string }) {
       >
         Add to workspace
       </StartAgentButton>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className="text-caption text-status-danger">{error}</p>}
     </div>
   );
 }

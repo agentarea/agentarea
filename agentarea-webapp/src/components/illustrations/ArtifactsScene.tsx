@@ -46,7 +46,7 @@ export default function ArtifactsScene() {
           y={76}
           size={28}
           icon={Boxes}
-          iconClassName="text-sky-500"
+          iconClassName="text-link"
         />
         <Bar x={94} y={73} w={60} h={6} tone="strong" />
         {WORK.map((y, i) => (
@@ -90,7 +90,7 @@ export default function ArtifactsScene() {
             x={340}
             y={y}
             size={11}
-            className="text-primary"
+            className="text-link"
           />
           <Bar x={358} y={y - 6} w={w} tone="strong" />
           <Bar x={358} y={y + 3} w={40} />

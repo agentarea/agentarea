@@ -284,7 +284,7 @@ export function SkillPickerPanel({
               </MenuSectionLabel>
             </div>
             {search.catalogFailed ? (
-              <p role="alert" className="px-5 py-2 text-xs text-destructive">
+              <p role="alert" className="px-5 py-2 text-caption text-status-danger">
                 {t("catalogSearchFailed")}
               </p>
             ) : null}
@@ -309,7 +309,7 @@ export function SkillPickerPanel({
                       <span
                         role="alert"
                         title={state.message}
-                        className="text-destructive"
+                        className="text-status-danger"
                       >
                         {state.message}
                       </span>

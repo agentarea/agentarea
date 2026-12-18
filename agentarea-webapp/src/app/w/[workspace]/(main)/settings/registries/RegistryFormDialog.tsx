@@ -215,7 +215,7 @@ export default function RegistryFormDialog({
             <div className="space-y-2">
               <FormLabel icon={FolderGit2}>{t("sourceType")}</FormLabel>
               {isEdit ? (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-body text-muted-foreground">
                   {t(`sourceTypes.${sourceType}`)}
                 </p>
               ) : (
@@ -374,7 +374,7 @@ export default function RegistryFormDialog({
                   </Select>
                 )}
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {lockedToMirror ? t("modeLocked") : t("modeHint")}
               </p>
             </div>
@@ -407,7 +407,7 @@ export default function RegistryFormDialog({
                   disabled={isSubmitting}
                 />
               </Suspense>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {t("credentialsHint")}
               </p>
             </div>

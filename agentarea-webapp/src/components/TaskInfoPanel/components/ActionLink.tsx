@@ -22,7 +22,7 @@ export default function ActionLink({
   newTab = false,
 }: ActionLinkProps) {
   const baseClassName = cn(
-    "inline-flex w-full items-center justify-between rounded-md border border-border/70 bg-background px-3 py-1.5 text-[13px] text-foreground hover:bg-muted/70 transition-colors",
+    "inline-flex w-full items-center justify-between rounded-md border border-border/70 bg-background px-3 py-1.5 text-compact text-foreground hover:bg-muted/70 transition-colors",
     className
   );
 

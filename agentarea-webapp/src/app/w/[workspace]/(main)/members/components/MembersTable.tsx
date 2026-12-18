@@ -59,7 +59,7 @@ function MemberCell({
         <EntityAvatar
           size={28}
           variant="soft"
-          color="#71717a"
+          color="hsl(var(--muted-foreground))"
           icon={<User strokeWidth={1.8} />}
         />
       ) : (
@@ -75,8 +75,8 @@ function MemberCell({
           <span
             className={
               anonymous
-                ? "truncate font-mono text-xs font-medium"
-                : "truncate text-[13px] font-medium"
+                ? "truncate font-mono text-caption font-medium"
+                : "truncate text-control font-medium"
             }
             title={member.user_id}
           >
@@ -85,7 +85,7 @@ function MemberCell({
           {isSelf && <BlueprintBadge>{t("you")}</BlueprintBadge>}
         </span>
         {(secondary || anonymous) && (
-          <span className="truncate text-xs text-muted-foreground">
+          <span className="truncate text-caption text-muted-foreground">
             {secondary ?? t("noProfileDetails")}
           </span>
         )}
@@ -169,7 +169,7 @@ export function MembersTable({
       accessor: "scope",
       headerClassName: "w-[170px] max-md:hidden",
       cellClassName:
-        "max-md:hidden whitespace-nowrap text-xs text-muted-foreground",
+        "max-md:hidden whitespace-nowrap text-caption text-muted-foreground",
       render: (_, member) =>
         member?.access === "selected" ? t("scopeSelected") : t("scopeWhole"),
     },
@@ -208,7 +208,7 @@ export function MembersTable({
   return (
     <>
       {removalPending && (
-        <p className="mb-3 text-xs text-muted-foreground" role="status">
+        <p className="mb-3 text-caption text-muted-foreground" role="status">
           {t("removalInProgressText", { member: removalPending.label })}
         </p>
       )}

@@ -36,13 +36,13 @@ interface TasksListProps {
 function CreatedAgo({ iso }: { iso: string }) {
   const locale = useLocale();
   const label = relativeTime(iso, new Date(), locale);
-  if (!label) return <span className="text-xs text-muted-foreground">—</span>;
+  if (!label) return <span className="text-caption text-muted-foreground">—</span>;
   return (
     <time
       dateTime={iso}
       title={new Date(iso).toLocaleString(locale)}
       suppressHydrationWarning
-      className="text-xs text-muted-foreground"
+      className="text-caption text-muted-foreground"
     >
       {label}
     </time>
@@ -82,7 +82,7 @@ export default function TasksList({
       rowLink: true,
       render: (value: string) => (
         <p
-          className="line-clamp-1 break-words text-[13px] leading-5 text-foreground"
+          className="line-clamp-1 break-words text-compact text-foreground"
           title={value || undefined}
         >
           {value || t("noDescription")}
@@ -100,7 +100,7 @@ export default function TasksList({
               <AgentLink
                 agent={{ id: row.agent_id, name: value || "Unknown Agent" }}
                 size="xs"
-                nameClassName="text-xs font-normal"
+                nameClassName="text-caption font-normal"
               />
             ),
           },
@@ -133,7 +133,7 @@ export default function TasksList({
             cellClassName: "hidden w-[140px] max-w-[140px] md:table-cell",
             render: (value: string | null | undefined) => (
               <span
-                className="block truncate text-xs text-foreground"
+                className="block truncate text-caption text-foreground"
                 title={value ?? undefined}
               >
                 {value || "—"}
@@ -150,7 +150,7 @@ export default function TasksList({
       render: (value: string | number | null | undefined) => {
         const num = value != null ? Number(value) : null;
         return (
-          <div className="font-mono text-xs tabular-nums text-muted-foreground">
+          <div className="font-mono text-caption tabular-nums text-muted-foreground">
             {num != null && !isNaN(num) ? (
               <TaskCostDisplay amount={num} />
             ) : (

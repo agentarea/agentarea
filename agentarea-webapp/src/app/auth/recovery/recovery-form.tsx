@@ -12,11 +12,11 @@ interface RecoveryFormProps {
 
 const RecoveryFooter = () => (
   <div className="ory-elements">
-    <div className="text-[0.75rem] text-muted-foreground pt-2 px-0 pb-2">
+    <div className="text-caption text-muted-foreground pt-2 px-0 pb-2">
       Already have an account?{" "}
       <Link
         href="/auth/login"
-        className="text-[#2252b3] font-medium hover:underline"
+        className="text-link font-medium hover:underline"
       >
         Sign in
       </Link>

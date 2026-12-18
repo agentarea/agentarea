@@ -70,7 +70,7 @@ export default function ClientOverview({
   }`;
 
   return (
-    <div className="font-inter md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
+    <div className="font-sans md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
       <OverviewHero
         mark={
           <EntityAvatar
@@ -87,7 +87,7 @@ export default function ClientOverview({
           runner && (
             <StatusIndicator
               kind={status.kind}
-              className="whitespace-nowrap text-[13px] font-medium"
+              className="whitespace-nowrap text-control font-medium"
             >
               {statusLabel}
             </StatusIndicator>

@@ -57,7 +57,7 @@ export function SectionEditAction({
       <Button
         variant="ghost"
         size="xs"
-        className="px-2 font-medium text-primary hover:text-primary"
+        className="px-2 font-medium text-link hover:text-link"
         onClick={onSave}
         isLoading={busy}
         disabled={busy}

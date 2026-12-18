@@ -126,7 +126,7 @@ export default function OpenAPIConnectionSettings({
   const canEdit = connection.can_edit ?? false;
 
   return (
-    <div className="h-full overflow-y-auto bg-muted/20 px-4 py-5 font-inter">
+    <div className="h-full overflow-y-auto bg-muted/20 px-4 py-5 font-sans">
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-4">
         {oauthError && (
           <FormError>{t("oauthError", { reason: oauthError })}</FormError>

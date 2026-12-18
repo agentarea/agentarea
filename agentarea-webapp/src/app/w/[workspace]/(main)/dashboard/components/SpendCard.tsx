@@ -55,17 +55,12 @@ export function SpendCard({
         className={cn("flex items-start gap-3.5", compact ? "mt-1" : "mt-1.5")}
       >
         <div>
-          <div
-            className={cn(
-              "font-semibold leading-[0.95] tracking-[-0.03em] tabular-nums",
-              compact ? "text-[24px]" : "text-[27px]"
-            )}
-          >
+          <div className="text-page-title tracking-[-0.03em] tabular-nums">
             {fmt(spend.mtd_usd)}
           </div>
           <div
             className={cn(
-              "flex items-center gap-2 text-[12.5px] text-muted-foreground",
+              "flex items-center gap-2 text-compact text-muted-foreground",
               compact ? "mt-1" : "mt-1.5"
             )}
           >
@@ -77,29 +72,29 @@ export function SpendCard({
             <span>{t("vsPrevDay")}</span>
           </div>
           {spend.projected_eom_usd !== null && (
-            <div className="mt-1 text-[12.5px] tabular-nums text-muted-foreground">
+            <div className="mt-1 text-compact tabular-nums text-muted-foreground">
               {t("projectedEom", { amount: fmt(spend.projected_eom_usd) })}
             </div>
           )}
           {spend.mtd_estimate_usd && Number(spend.mtd_estimate_usd) > 0 && (
-            <div className="mt-1 text-[11.5px] tabular-nums text-muted-foreground">
+            <div className="mt-1 text-caption tabular-nums text-muted-foreground">
               {t("estimatePart", { amount: fmt(spend.mtd_estimate_usd) })}
             </div>
           )}
         </div>
 
         <div className={cn("ml-auto text-right", compact ? "pt-0" : "pt-0.5")}>
-          <div className="text-[11.5px] text-muted-foreground">
+          <div className="text-caption text-muted-foreground">
             {t("today")}
           </div>
-          <div className="mt-0.5 text-[15px] font-semibold tabular-nums">
+          <div className="mt-0.5 text-body font-semibold tabular-nums">
             {fmt(spend.today_usd)}
           </div>
           {hasCap && (
             <>
               <div
                 className={cn(
-                  "text-[11.5px] tabular-nums",
+                  "text-caption tabular-nums",
                   compact ? "mt-1.5" : "mt-2",
                   capTone(pct)
                 )}
@@ -138,7 +133,7 @@ export function SpendCard({
 
       {topAgents.length > 0 && (
         <div className="mt-3">
-          <div className="text-[11.5px] text-muted-foreground">
+          <div className="text-caption text-muted-foreground">
             {t("topAgents")}
           </div>
           <div className="mt-1.5">

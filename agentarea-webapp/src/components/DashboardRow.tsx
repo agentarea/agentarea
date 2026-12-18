@@ -41,18 +41,18 @@ export function DashboardRow({
         className="px-10 py-3"
         start={<span className="flex">{status}</span>}
       >
-        <div className="flex w-full min-w-0 items-center gap-3 text-[12px] text-muted-foreground">
+        <div className="flex w-full min-w-0 items-center gap-3 text-caption text-muted-foreground">
           <span className="flex min-w-0 flex-1 items-center gap-2">
             <span
               className={cn(
-                "min-w-0 truncate text-[13px] font-medium text-foreground",
+                "min-w-0 truncate text-control font-medium text-foreground",
                 detail && "max-w-[70%] shrink-0"
               )}
             >
               {title}
             </span>
             {count != null && count > 1 && (
-              <span className="shrink-0 rounded-full bg-muted px-[7px] text-[11.5px] leading-[17px] tabular-nums">
+              <span className="shrink-0 rounded-full bg-muted px-[7px] text-caption tabular-nums">
                 ×{count}
               </span>
             )}

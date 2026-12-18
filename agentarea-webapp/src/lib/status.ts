@@ -34,13 +34,13 @@ export const STATUS_KIND_COLOR: Record<StatusKind, string> = {
   draft: MUTED,
   queued: MUTED,
   scheduled: MUTED,
-  running: "var(--status-info)",
-  attention: "var(--status-attention)",
+  running: "hsl(var(--status-info))",
+  attention: "hsl(var(--status-attention))",
   paused: MUTED,
-  active: "var(--status-success)",
+  active: "hsl(var(--status-success))",
   off: MUTED,
-  done: "hsl(var(--primary))",
-  failed: "var(--status-danger)",
+  done: "hsl(var(--status-info))",
+  failed: "hsl(var(--status-danger))",
   cancelled: MUTED,
 };
 

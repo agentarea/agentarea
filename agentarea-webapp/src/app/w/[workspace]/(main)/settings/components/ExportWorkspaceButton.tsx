@@ -45,7 +45,7 @@ export default function ExportWorkspaceButton() {
         {t("export")}
       </Button>
       {error && (
-        <p role="alert" className="max-w-sm text-xs text-destructive">
+        <p role="alert" className="max-w-sm text-caption text-status-danger">
           {error}
         </p>
       )}

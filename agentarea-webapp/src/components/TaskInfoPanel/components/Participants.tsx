@@ -214,7 +214,7 @@ export default function Participants({
     }));
 
   return (
-    <Section title={t("participants")} contentClassName="space-y-0.5 text-xs">
+    <Section title={t("participants")} contentClassName="space-y-0.5 text-caption">
       {started && <ParticipantRow participant={started} />}
       <ParticipantRow participant={agent} />
       {subtasks.map((subtask, index) => (

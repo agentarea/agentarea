@@ -61,13 +61,13 @@ export function ConsentForm({
           <ConsentLabel section="workspaces">{tl("heading")}</ConsentLabel>
           {link ? (
             <div className="card-item space-y-1 px-3 py-2.5">
-              <p className="text-foreground text-sm font-medium">
+              <p className="text-foreground text-body font-medium">
                 {tl("folder", {
                   folder: link.folder,
                   workspace: link.workspace,
                 })}
               </p>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground text-caption">
                 {tl("grants", {
                   files: tl(
                     `role.${link.role === "editor" ? "editor" : "viewer"}`
@@ -90,7 +90,7 @@ export function ConsentForm({
             {t("workspaceHeading")}
           </ConsentLabel>
           {workspaces.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-muted-foreground text-body">
               {t("workspaceNone")}
             </p>
           ) : (
@@ -103,10 +103,10 @@ export function ConsentForm({
                     <label
                       htmlFor={id}
                       data-checked={on}
-                      className="card-item hover:bg-muted/40 data-[checked=true]:border-primary/40 data-[checked=true]:bg-primary/[0.03] dark:data-[checked=true]:border-zinc-500 flex cursor-pointer items-center gap-3 px-3 py-2.5"
+                      className="card-item hover:bg-muted/40 data-[checked=true]:border-primary/40 data-[checked=true]:bg-primary/[0.03] dark:data-[checked=true]:border-input flex cursor-pointer items-center gap-3 px-3 py-2.5"
                     >
                       <WorkspaceIcon workspace={workspace} size={24} />
-                      <span className="text-foreground min-w-0 flex-1 truncate text-sm font-medium">
+                      <span className="text-foreground min-w-0 flex-1 truncate text-body font-medium">
                         {workspace.name}
                       </span>
                       <Checkbox
@@ -144,7 +144,7 @@ export function ConsentForm({
           name="action"
           value="accept"
           disabled={pending || !canAllow || nonePicked}
-          className="order-2 h-10 w-full rounded-md bg-[#2252b3] text-sm font-medium text-white shadow-sm hover:bg-[#1a3f8a]"
+          className="order-2 h-10 w-full rounded-md bg-primary text-control font-medium text-primary-foreground shadow-sm hover:bg-primary-hover"
         >
           {t("allow")}
         </Button>
@@ -154,7 +154,7 @@ export function ConsentForm({
           value="reject"
           variant="outline"
           disabled={pending}
-          className="order-1 h-10 w-full rounded-md text-sm font-medium"
+          className="order-1 h-10 w-full rounded-md text-control font-medium"
         >
           {t("deny")}
         </Button>

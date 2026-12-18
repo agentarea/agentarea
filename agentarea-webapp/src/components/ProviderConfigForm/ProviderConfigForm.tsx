@@ -643,7 +643,7 @@ export default function ProviderConfigForm({
                   emptyMessage={
                     <div className="flex h-full flex-col items-center justify-center gap-1">
                       <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/20 dark:bg-primary-foreground/20">
-                        <Bot className="h-5 w-5 text-primary dark:text-primary-foreground" />
+                        <Bot className="h-5 w-5 text-link" />
                       </div>
                       <span className="text-muted-foreground">
                         {t("noProvidersFound")}

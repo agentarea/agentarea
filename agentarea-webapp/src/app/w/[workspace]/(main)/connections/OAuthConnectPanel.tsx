@@ -231,8 +231,8 @@ export function OAuthConnectPanel({
           title={t("checkingTitle")}
         />
         <div className="min-w-0">
-          <p className="text-sm font-medium">{t("checkingTitle")}</p>
-          <p className="text-xs text-muted-foreground">{t("checkingDetail")}</p>
+          <p className="text-body font-medium">{t("checkingTitle")}</p>
+          <p className="text-caption text-muted-foreground">{t("checkingDetail")}</p>
         </div>
       </Row>
     );
@@ -249,8 +249,8 @@ export function OAuthConnectPanel({
           title={state.reason}
         />
         <div className="min-w-0">
-          <p className="text-sm font-medium">{t("unsupportedTitle")}</p>
-          <p className="text-xs text-muted-foreground">{state.reason}</p>
+          <p className="text-body font-medium">{t("unsupportedTitle")}</p>
+          <p className="text-caption text-muted-foreground">{state.reason}</p>
         </div>
       </Row>
     );
@@ -328,12 +328,12 @@ export function OAuthConnectPanel({
             />
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">
+            <p className="text-body font-medium">
               {state.connected
                 ? t("authorizedTitle")
                 : (title ?? t("readyTitle"))}
             </p>
-            <p className="text-xs text-muted-foreground">{detail}</p>
+            <p className="text-caption text-muted-foreground">{detail}</p>
           </div>
           {!bare && button}
         </Row>
@@ -385,7 +385,7 @@ export function OAuthConnectPanel({
           title={state.reason}
         />
         <div className="min-w-0">
-          <p className="text-sm font-medium">
+          <p className="text-body font-medium">
             {state.replacesOwnApp
               ? t("replaceOwnAppTitle")
               : state.optional
@@ -394,7 +394,7 @@ export function OAuthConnectPanel({
                   ? t("needsAppTitleConnected")
                   : t("needsAppTitle")}
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             {state.replacesOwnApp
               ? t("replaceOwnAppDetail")
               : state.optional
@@ -405,7 +405,7 @@ export function OAuthConnectPanel({
       </div>
       {state.redirectUri && (
         <div className="space-y-1">
-          <p className="text-xs font-medium">{t("redirectUriLabel")}</p>
+          <p className="text-caption font-medium">{t("redirectUriLabel")}</p>
           <CopyableText text={state.redirectUri} />
         </div>
       )}
@@ -426,7 +426,7 @@ export function OAuthConnectPanel({
           {connectLabel}
         </Button>
         {!canAuthorize({ state, credentials }) && (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             {t("needsAppHint")}
           </span>
         )}
@@ -469,7 +469,7 @@ function Row({
 
 function ErrorLine({ message }: { message: string }) {
   return (
-    <p role="alert" className="text-xs text-destructive">
+    <p role="alert" className="text-caption text-status-danger">
       {message}
     </p>
   );

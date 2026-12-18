@@ -158,7 +158,7 @@ export function SlidesPreview({ zip }: { zip: JSZip }) {
   if (state.status === "failed") return <Failed error={state.error} />;
   return (
     <div className="space-y-3 p-4">
-      <p className="text-xs text-muted-foreground">
+      <p className="text-caption text-muted-foreground">
         {t("slidesTextOnly", { count: state.value.length })}
       </p>
       {state.value.map((paragraphs, index) => (
@@ -166,11 +166,11 @@ export function SlidesPreview({ zip }: { zip: JSZip }) {
           key={index}
           className="rounded-md border border-border bg-background p-4"
         >
-          <h3 className="mb-2 text-xs font-medium text-muted-foreground">
+          <h3 className="mb-2 text-caption font-medium text-muted-foreground">
             {t("slide", { number: index + 1 })}
           </h3>
           {paragraphs.length ? (
-            <div className="space-y-1 text-sm">
+            <div className="space-y-1 text-body">
               {paragraphs.map((text, line) => (
                 <p
                   key={line}
@@ -181,7 +181,7 @@ export function SlidesPreview({ zip }: { zip: JSZip }) {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">{t("slideNoText")}</p>
+            <p className="text-body text-muted-foreground">{t("slideNoText")}</p>
           )}
         </section>
       ))}
@@ -198,7 +198,7 @@ export function ArchivePreview({ zip }: { zip: JSZip }) {
     .sort((a, b) => a.localeCompare(b));
   return (
     <div className="space-y-2 p-4">
-      <p className="text-xs text-muted-foreground">
+      <p className="text-caption text-muted-foreground">
         {t("archiveEntries", { count: entries.length })}
       </p>
       <ul className="divide-y divide-border rounded-md border border-border bg-background">
@@ -207,7 +207,7 @@ export function ArchivePreview({ zip }: { zip: JSZip }) {
           return (
             <li
               key={name}
-              className="flex min-w-0 items-center gap-2 px-3 py-1.5 text-sm"
+              className="flex min-w-0 items-center gap-2 px-3 py-1.5 text-body"
             >
               <FileTypeIcon name={name} />
               <span className="min-w-0 truncate" title={name}>

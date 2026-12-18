@@ -393,7 +393,7 @@ export function ChatInputArea({
           onChange={onInputChange}
           placeholder={placeholder}
           disabled={isLoading || disabled}
-          className="min-h-[48px] max-h-48 resize-none rounded-none border-0 bg-transparent px-4 pb-2 pt-3 text-[15px] leading-6 text-foreground shadow-none transition-none placeholder:text-muted-foreground focus-visible:border-transparent dark:bg-transparent sm:min-h-[68px] sm:text-[13px] sm:leading-[21px]"
+          className="min-h-[48px] max-h-48 resize-none rounded-none border-0 bg-transparent px-4 pb-2 pt-3 text-body text-foreground shadow-none transition-none placeholder:text-muted-foreground focus-visible:border-transparent dark:bg-transparent sm:min-h-[68px] sm:text-compact"
           rows={rows}
           onKeyDown={onKeyDown}
         />
@@ -419,7 +419,7 @@ export function ChatInputArea({
           {runNotice ? (
             <p
               role="status"
-              className="px-1 text-[11px] leading-4 text-foreground"
+              className="px-1 text-meta text-foreground"
             >
               {runNotice}
             </p>
@@ -427,7 +427,7 @@ export function ChatInputArea({
           {selectedFiles.length > 0 && attachmentNotice ? (
             <p
               role="status"
-              className="px-1 text-[11px] leading-4 text-muted-foreground"
+              className="px-1 text-meta text-muted-foreground"
             >
               {attachmentNotice}
             </p>

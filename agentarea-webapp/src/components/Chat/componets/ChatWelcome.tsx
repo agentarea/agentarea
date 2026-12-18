@@ -44,14 +44,14 @@ export function ChatWelcome({
   // В нейтральном варианте возвращаем цветность иконке (требование 2),
   // но держим фон спокойным.
   const iconClass = cn(
-    variant === "accent" ? "text-primary opacity-80" : "text-primary",
+    variant === "accent" ? "text-link opacity-80" : "text-link",
     iconColorClassName
   );
 
   const titleBase =
     variant === "accent"
-      ? "text-xl sm:text-2xl font-light tracking-tight text-zinc-500 dark:text-zinc-400"
-      : "text-lg sm:text-xl font-light tracking-tight text-muted-foreground";
+      ? "text-page-title tracking-tight text-muted-foreground"
+      : "text-section-title sm:text-page-title tracking-tight text-muted-foreground";
 
   const sizeClass = size === "sm" ? "space-y-3" : "space-y-4";
   const iconWrapperSize = size === "sm" ? "p-1.5" : "p-2";
@@ -93,7 +93,7 @@ export function ChatWelcome({
         {subtitle ? (
           <p
             className={cn(
-              "text-xs sm:text-sm text-muted-foreground",
+              "text-caption sm:text-body text-muted-foreground",
               subtitleClassName
             )}
           >

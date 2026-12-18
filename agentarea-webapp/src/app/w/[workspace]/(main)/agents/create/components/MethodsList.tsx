@@ -47,7 +47,7 @@ function WorkspaceVerdictChip({ verdict }: { verdict: WorkspaceToolVerdict }) {
   return (
     <span
       className={cn(
-        "flex shrink-0 cursor-default items-center gap-1 rounded-full px-2 py-0.5 text-[10px]",
+        "flex shrink-0 cursor-default items-center gap-1 rounded-full px-2 py-0.5 text-meta",
         denied ? "bg-muted text-muted-foreground" : "bg-muted text-foreground"
       )}
       title={[
@@ -92,7 +92,7 @@ export const MethodsList: React.FC<MethodsListProps> = ({
 
   return (
     <div className={className}>
-      <p className="text-xs font-medium text-foreground">
+      <p className="text-caption font-medium text-foreground">
         {label ?? t("availableMethods")}
       </p>
       {showSelectAll && onSelectAll && (
@@ -105,7 +105,7 @@ export const MethodsList: React.FC<MethodsListProps> = ({
           />
           <label
             htmlFor={`${toolName}-select-all`}
-            className="cursor-pointer text-xs text-foreground"
+            className="cursor-pointer text-caption text-foreground"
           >
             {t("selectAll")}
           </label>
@@ -144,7 +144,7 @@ export const MethodsList: React.FC<MethodsListProps> = ({
               >
                 <span
                   className={cn(
-                    "block text-xs font-medium leading-4",
+                    "block text-caption font-medium",
                     isChecked
                       ? "text-foreground"
                       : "text-muted-foreground line-through"
@@ -153,7 +153,7 @@ export const MethodsList: React.FC<MethodsListProps> = ({
                   {method.display_name || method.name}
                 </span>
                 {method.description && (
-                  <span className="mt-0.5 block truncate text-[11px] leading-4 text-muted-foreground">
+                  <span className="mt-0.5 block truncate text-meta text-muted-foreground">
                     {method.description}
                   </span>
                 )}
@@ -166,10 +166,10 @@ export const MethodsList: React.FC<MethodsListProps> = ({
                   <button
                     type="button"
                     className={cn(
-                      "flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] transition-colors",
+                      "flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-meta transition-colors",
                       needsApproval
                         ? "bg-muted text-foreground"
-                        : "bg-muted/40 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                        : "bg-muted/40 text-muted-foreground hover:bg-primary/10 hover:text-link"
                     )}
                     onClick={() =>
                       onApprovalToggle(method.name, !needsApproval)

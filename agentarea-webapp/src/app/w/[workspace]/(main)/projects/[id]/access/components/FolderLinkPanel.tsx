@@ -86,7 +86,7 @@ export default function FolderLinkPanel({
             <CopyableText text={link.mcp_url} />
             <div className="flex flex-wrap items-end gap-3">
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">
+                <span className="text-caption text-muted-foreground">
                   {t("files")}
                 </span>
                 <Select
@@ -96,7 +96,7 @@ export default function FolderLinkPanel({
                   }
                   disabled={pending}
                 >
-                  <SelectTrigger className="h-8 w-[160px] text-[13px]">
+                  <SelectTrigger className="h-8 w-[160px] text-control">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -104,7 +104,7 @@ export default function FolderLinkPanel({
                       <SelectItem
                         key={role}
                         value={role}
-                        className="text-[13px]"
+                        className="text-compact"
                       >
                         {t(`role.${role}`)}
                       </SelectItem>
@@ -113,7 +113,7 @@ export default function FolderLinkPanel({
                 </Select>
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">
+                <span className="text-caption text-muted-foreground">
                   {t("apps")}
                 </span>
                 <Select
@@ -128,7 +128,7 @@ export default function FolderLinkPanel({
                   }
                   disabled={pending}
                 >
-                  <SelectTrigger className="h-8 w-[160px] text-[13px]">
+                  <SelectTrigger className="h-8 w-[160px] text-control">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -136,7 +136,7 @@ export default function FolderLinkPanel({
                       <SelectItem
                         key={choice}
                         value={choice}
-                        className="text-[13px]"
+                        className="text-compact"
                       >
                         {t(`appRole.${choice}`)}
                       </SelectItem>
@@ -145,7 +145,7 @@ export default function FolderLinkPanel({
                 </Select>
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">
+                <span className="text-caption text-muted-foreground">
                   {t("domain")}
                 </span>
                 <Input
@@ -158,7 +158,7 @@ export default function FolderLinkPanel({
                   }}
                   placeholder={t("domainPlaceholder")}
                   disabled={pending}
-                  className="h-8 w-[200px] text-[13px]"
+                  className="h-8 w-[200px] text-compact"
                 />
               </label>
               <Button

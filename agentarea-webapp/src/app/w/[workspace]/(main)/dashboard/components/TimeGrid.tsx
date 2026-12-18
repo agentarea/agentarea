@@ -79,13 +79,13 @@ function RunBlock({
       title={`${formats.time(run.fires_at)} ${name}`}
       aria-label={`${date} ${formats.time(run.fires_at)} ${name}`}
       className={cn(
-        "absolute z-[1] flex min-w-0 items-center gap-1.5 overflow-hidden rounded-[5px] border px-1.5 text-[11px] leading-none transition-colors",
+        "absolute z-[1] flex min-w-0 items-center gap-1.5 overflow-hidden rounded-[5px] border px-1.5 text-meta leading-none transition-colors",
         past
-          ? "border-zinc-200 bg-muted/60 text-muted-foreground hover:bg-muted dark:border-zinc-700"
+          ? "border-border bg-muted/60 text-muted-foreground hover:bg-muted"
           : "border-primary/30 bg-primary/10 text-foreground hover:bg-primary/15 dark:bg-primary/20 dark:hover:bg-primary/25"
       )}
     >
-      <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground">
+      <span className="shrink-0 font-mono text-meta text-muted-foreground">
         {formats.time(run.fires_at)}
       </span>
       <span className="min-w-0 flex-1 truncate font-medium">{run.title}</span>
@@ -115,7 +115,7 @@ function OverflowBlock({
       <PopoverTrigger
         style={laneStyle(overflow.minute, overflow.lane, overflow.lanes)}
         aria-label={label}
-        className="absolute z-[1] rounded-[5px] border border-dashed border-zinc-300 bg-background px-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted dark:border-zinc-600"
+        className="absolute z-[1] rounded-[5px] border border-dashed border-border bg-background px-1 text-meta font-medium text-muted-foreground transition-colors hover:bg-muted"
       >
         +{overflow.items.length}
       </PopoverTrigger>
@@ -173,7 +173,7 @@ export function TimeGrid({
               <span
                 key={h}
                 className={cn(
-                  "absolute right-2 font-mono text-[10.5px] tabular-nums text-muted-foreground",
+                  "absolute right-2 font-mono text-meta tabular-nums text-muted-foreground",
                   h > 0 && "-translate-y-1/2"
                 )}
                 style={{ top: h * HOUR_HEIGHT }}
@@ -183,12 +183,12 @@ export function TimeGrid({
             ))}
           </div>
 
-          <div className="relative flex-1 border-l border-zinc-200 dark:border-zinc-700">
+          <div className="relative flex-1 border-l border-border">
             {HOURS.map((h) => (
               <div
                 key={h}
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 border-t border-zinc-100 dark:border-zinc-800"
+                className="pointer-events-none absolute inset-x-0 border-t border-border"
                 style={{ top: h * HOUR_HEIGHT }}
               />
             ))}
@@ -223,7 +223,7 @@ export function TimeGrid({
 
       {note && (
         <div className="pointer-events-none absolute inset-x-0 top-3 z-[4] flex justify-center px-6">
-          <div className="pointer-events-auto rounded-md border border-zinc-200 bg-background/95 px-3 py-2 text-center text-[12.5px] text-muted-foreground shadow-sm dark:border-zinc-700">
+          <div className="pointer-events-auto rounded-md border border-border bg-background/95 px-3 py-2 text-center text-compact text-muted-foreground shadow-sm">
             {note}
           </div>
         </div>

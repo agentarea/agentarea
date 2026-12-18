@@ -44,7 +44,7 @@ export default async function ProvidersData({
 
     return (
       <div className="py-10 text-center">
-        <p className="text-red-500">
+        <p className="text-status-danger">
           {apiErrorMessage(failed, t("error.loadingData"))}
         </p>
       </div>
@@ -149,7 +149,7 @@ export default async function ProvidersData({
     <div className="space-y-8">
       {showsPlatformSection && (
         <div>
-          <h4 className="mb-3 text-xs uppercase text-muted-foreground">
+          <h4 className="mb-3 text-caption uppercase text-muted-foreground">
             {t("platformProviderConfigsSection")} (
             {filteredPlatformConfigs.length})
           </h4>
@@ -165,7 +165,7 @@ export default async function ProvidersData({
           {/* The Connected tab already names this list; a heading only earns
               its place to tell it apart from the platform section above. */}
           {showsPlatformSection && (
-            <h4 className="mb-3 text-xs uppercase text-muted-foreground">
+            <h4 className="mb-3 text-caption uppercase text-muted-foreground">
               {t("providerConfigsSection")} ({filteredOwnConfigs.length})
             </h4>
           )}

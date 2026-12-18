@@ -48,10 +48,10 @@ export function CheckboxList({
               }
             />
             <span className="min-w-0">
-              <span className="block font-mono text-xs">{item.label}</span>
+              <span className="block font-mono text-caption">{item.label}</span>
               {item.detail && (
                 <span
-                  className="block truncate text-xs text-muted-foreground"
+                  className="block truncate text-caption text-muted-foreground"
                   title={item.detail}
                 >
                   {item.detail}

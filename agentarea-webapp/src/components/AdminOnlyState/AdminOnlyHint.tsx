@@ -22,7 +22,7 @@ export default function AdminOnlyHint({
   const t = useTranslations("AdminOnly");
 
   return (
-    <p className={cn("text-xs text-muted-foreground", className)}>
+    <p className={cn("text-caption text-muted-foreground", className)}>
       {t(`hints.${action}`)}
     </p>
   );

@@ -98,7 +98,7 @@ export default function BaseInfo<T extends FieldValues = FieldValues>({
                 {errors.api_key && (
                   <p className="form-error">{String(errors.api_key.message)}</p>
                 )}
-                <p className="text-xs text-muted-foreground">
+                <p className="text-caption text-muted-foreground">
                   {t("apiKeyOptionalForCustomEndpoint")}
                 </p>
                 {!isEdit && onDiscoverModels && (
@@ -124,13 +124,13 @@ export default function BaseInfo<T extends FieldValues = FieldValues>({
                       {isDiscovering ? "Discovering..." : "Test & Discover"}
                     </Button>
                     {discoverySuccess && (
-                      <span className="flex items-center gap-1 text-xs text-green-600">
+                      <span className="flex items-center gap-1 text-caption text-status-success">
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Models discovered
                       </span>
                     )}
                     {discoveryError && (
-                      <span className="text-xs text-red-500">
+                      <span className="text-caption text-status-danger">
                         {discoveryError}
                       </span>
                     )}

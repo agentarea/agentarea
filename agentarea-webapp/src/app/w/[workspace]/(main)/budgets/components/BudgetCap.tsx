@@ -138,7 +138,7 @@ export function BudgetCap({
                 className="h-9 pr-12 tabular-nums"
               />
               {currency && (
-                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[12px] text-muted-foreground">
+                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-caption text-muted-foreground">
                   {currency}
                 </span>
               )}
@@ -163,11 +163,11 @@ export function BudgetCap({
             </Button>
           </div>
           {edit.error ? (
-            <StatusIndicator kind="failed" size="sm" className="text-[11.5px]">
+            <StatusIndicator kind="failed" size="sm" className="text-caption">
               {edit.error}
             </StatusIndicator>
           ) : (
-            <p className="text-[11.5px] text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {t("capEditHint")}
             </p>
           )}
@@ -177,8 +177,8 @@ export function BudgetCap({
           className={cn(
             "mt-2 font-semibold leading-none tracking-[-0.03em] tabular-nums",
             cap == null
-              ? "text-[15px] text-muted-foreground"
-              : "text-[28px] text-foreground"
+              ? "text-body text-muted-foreground"
+              : "text-page-title text-foreground"
           )}
         >
           {cap == null ? t("capNotSet") : fmt(cap)}
@@ -186,14 +186,14 @@ export function BudgetCap({
       )}
 
       {edit.mode === "view" && (
-        <p className="mt-2 text-[12.5px] text-muted-foreground">
+        <p className="mt-2 text-compact text-muted-foreground">
           {cap == null ? t("capNoCap") : t("capDesc")}
         </p>
       )}
 
       {usedPct != null && cap != null && (
         <div className="mt-5">
-          <div className="flex items-baseline justify-between text-[12px] tabular-nums">
+          <div className="flex items-baseline justify-between text-caption tabular-nums">
             <span className="font-medium text-foreground">
               {t("capUsed", { amount: fmt(mtdSpend), cap: fmt(cap) })}
             </span>
@@ -209,7 +209,7 @@ export function BudgetCap({
         <StatusIndicator
           kind={projectedPct >= 100 ? "failed" : "attention"}
           size="sm"
-          className="mt-3 text-[12px] text-foreground"
+          className="mt-3 text-caption text-foreground"
         >
           {projectedPct >= 100
             ? t("hintOverCap", { pct: projectedPct.toFixed(0) })
@@ -227,7 +227,7 @@ export function BudgetCap({
         <StatusIndicator
           kind={edit.notice.ok ? "done" : "failed"}
           size="sm"
-          className="mt-3 text-[11.5px]"
+          className="mt-3 text-caption"
         >
           {edit.notice.text}
         </StatusIndicator>

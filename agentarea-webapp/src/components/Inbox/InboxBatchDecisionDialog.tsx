@@ -71,7 +71,7 @@ export function InboxBatchDecisionDialog({
         <div className="space-y-1.5">
           <label
             htmlFor={commentId}
-            className="text-xs font-medium text-muted-foreground"
+            className="text-caption font-medium text-muted-foreground"
           >
             {t("commentLabel")}
           </label>
@@ -80,7 +80,7 @@ export function InboxBatchDecisionDialog({
             value={comment}
             onChange={(event) => setComment(event.target.value)}
             placeholder={t("commentPlaceholder")}
-            className="min-h-[56px] text-sm"
+            className="min-h-[56px] text-body"
           />
         </div>
         <DialogFooter className="gap-2">
@@ -128,11 +128,11 @@ function BatchDecisionRow({ task }: { task: InboxTask }) {
           agent={{ id: task.agent_id || agentName, name: agentName }}
           size="xs"
         />
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
+        <span className="min-w-0 flex-1 truncate text-control font-medium text-foreground">
           {task.description || t("row.untitled")}
         </span>
         {task.escalation_tool_name && (
-          <code className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11.5px] text-foreground/80">
+          <code className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-caption text-muted-foreground">
             {task.escalation_tool_name}
           </code>
         )}
