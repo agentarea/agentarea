@@ -37,24 +37,32 @@ your machines is not metered or billed.
 
 <Steps titleSize="h3">
   <Step title="Create a join token">
-    A join token admits any number of machines until it expires or you revoke
-    it. It is shown once.
+    A join token admits machines until it expires, you revoke it, or it has
+    admitted `max_uses` of them (no limit when unset). Every machine it admits
+    carries its `labels`; the workspace chooses machines by these. It is shown
+    once.
 
     ```bash
     curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/dataplanes/join-tokens" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" -H "Content-Type: application/json" \
-      -d '{"name": "office", "expires_at": "2027-01-31T00:00:00Z"}'
+      -d '{"name": "office", "labels": {"zone": "office"}, "max_uses": 3, "expires_at": "2027-01-31T00:00:00Z"}'
     ```
 
-    Or with the CLI: `agentarea dataplane-tokens create --data '{"name": "office"}'`.
-    Keep the `token` from the answer (`aadpj_...`).
+    Or with the CLI: `agentarea dataplane-tokens create --data '{"name": "office", "labels": {"zone": "office"}}'`.
+    Keep the `token` from the answer (`aadpj_...`). A workspace holds at most 50
+    machines that are not revoked (`AGENTAREA_DATAPLANE_MAX_MACHINES` on a
+    self-hosted AgentArea); a join past that is refused with `409`.
   </Step>
 
   <Step title="Run the machine">
     The machine starts MCP servers as sibling containers on a Docker network,
     and must sit on that network to reach them. On the first start it trades the
     join token for a key of its own and writes it to its state directory; later
-    starts use the key, so keep the state volume.
+    starts use the key, so keep the state volume. The machine reads the join
+    token from `AGENTAREA_DATAPLANE_JOIN_TOKEN` or from a file named by
+    `--join-file`, never from its command line, where `ps` and `docker inspect`
+    would show it. `--api` must be `https`, except for `localhost`; on a network
+    you trust, `--insecure` allows `http`.
 
     ```yaml
     # compose.yaml on the machine
@@ -64,12 +72,11 @@ your machines is not metered or billed.
         command:
           - dataplane
           - --api=https://api.example.com
-          - --join=${AGENTAREA_JOIN_TOKEN}
           - --name=office-1
-          - --label=zone=office
         user: "0"   # drives the Docker socket
         restart: unless-stopped
         environment:
+          AGENTAREA_DATAPLANE_JOIN_TOKEN: ${AGENTAREA_DATAPLANE_JOIN_TOKEN}
           AGENTAREA_MCP_BACKEND: docker
           AGENTAREA_MCP_NETWORK: agentarea-mcp
         volumes:
@@ -89,11 +96,12 @@ your machines is not metered or billed.
     docker network create agentarea-mcp
     docker run -d --name agentarea-dataplane --restart unless-stopped --user 0 \
       --network agentarea-mcp \
+      -e AGENTAREA_DATAPLANE_JOIN_TOKEN \
       -e AGENTAREA_MCP_BACKEND=docker -e AGENTAREA_MCP_NETWORK=agentarea-mcp \
       -v /var/run/docker.sock:/var/run/docker.sock \
       -v agentarea-dataplane:/var/lib/agentarea/dataplane \
       agentarea/agentarea-platform:<version> \
-      dataplane --api https://api.example.com --join "$AGENTAREA_JOIN_TOKEN" --name office-1
+      dataplane --api https://api.example.com --name office-1
     ```
 
     The `AGENTAREA_MCP_*` limits of the Docker backend (`AGENTAREA_MCP_MAX_CONTAINERS`,
@@ -108,7 +116,13 @@ your machines is not metered or billed.
       -H "Authorization: Bearer $AGENTAREA_TOKEN"
     ```
 
-    The machine is listed with `"connected": true`, its labels and version.
+    The machine is listed with `"connected": true`, its version, its `labels`
+    and its `reported_labels`: what it says of itself (`--label key=value` on
+    the machine). Reported labels are shown only; the workspace never selects a
+    machine by them, so a machine cannot place itself where it was not meant
+    to run. Change a machine's labels with
+    `PUT .../dataplanes/$DATAPLANE_ID/labels` and `{"labels": {"zone": "lab"}}`,
+    or `agentarea dataplanes set-labels`.
   </Step>
 
   <Step title="Run the workspace on its machines">
@@ -118,8 +132,8 @@ your machines is not metered or billed.
       -d '{"execution": "dataplanes", "selector": {"zone": "office"}}'
     ```
 
-    The selector is optional: with one, only machines whose labels match all of
-    it are used. Servers already running stay where they are until they stop;
+    The selector is optional: with one, only machines whose labels (the ones
+    admins set) match all of it are used. Servers already running stay where they are until they stop;
     each start after this lands on a machine. `{"execution": "platform"}` moves
     the workspace back.
   </Step>
@@ -180,12 +194,16 @@ pull as the platform does and are never given them.
 ## Revoke
 
 Revoke a machine and the control plane closes its socket as revoked; its key is
-refused from then on. The machine then removes every MCP server it started (the
-containers labelled `agentarea.io/dataplane-id=<its id>`), logs each one it
-removed and exits with an error instead of reconnecting. A machine that was
-offline when it was revoked does the same the next time it connects and its key
-is refused. With a restart policy such as `unless-stopped` the container keeps
-restarting and being refused, so remove it once the machine is revoked.
+refused as revoked from then on. The machine then removes every MCP server it
+started (the containers labelled `agentarea.io/dataplane-id=<its id>`), logs
+each one it removed and exits with an error instead of reconnecting. A machine
+that was offline when it was revoked does the same the next time it connects.
+With a restart policy such as `unless-stopped` the container keeps restarting
+and being refused, so remove it once the machine is revoked.
+
+Only that explicit revoke removes the servers. Any other refusal, such as a
+`401` from a proxy in front of AgentArea, is logged as an error; the machine
+keeps its servers and tries again every few minutes.
 
 ```bash
 curl -s -X DELETE "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/dataplanes/$DATAPLANE_ID" \
@@ -195,9 +213,10 @@ curl -s -X DELETE "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/dataplanes/$DATAPLANE
 Revoke the join token (`DELETE .../dataplanes/join-tokens/$TOKEN_ID`) to admit
 no new machines; machines that already joined keep their keys.
 
-When a machine disconnects, the servers it ran are started again elsewhere on
-their next call. When it connects again, it removes the servers it still runs
-that were moved away meanwhile.
+When a machine disconnects and does not connect again within 30 seconds, the
+servers it ran are started again elsewhere on their next call. A machine back
+within those 30 seconds keeps them. When it connects again later, it removes the
+servers it still runs that were moved away meanwhile.
 
 ## Limits
 

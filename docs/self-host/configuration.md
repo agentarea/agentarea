@@ -419,6 +419,12 @@ on all three.
 |---|---|---|---|
 | `AGENTAREA_DATAPLANE_MAX_MACHINES` | integer | `50` | Machines one workspace may have joined and not revoked. A join past it answers `409`; revoking a machine frees its place. |
 
+On the machine itself, `agentarea dataplane` reads:
+
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `AGENTAREA_DATAPLANE_JOIN_TOKEN` | string | unset | The join token the machine trades for its key on its first start; or a file named by `--join-file`, not both. A machine that already holds a key does not need it. |
+
 ### Event streams (not in `config.yaml`)
 
 Read by `EventStreamSettings` inside both the backend (webhook intake, the

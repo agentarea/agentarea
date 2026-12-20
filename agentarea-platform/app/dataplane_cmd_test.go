@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
 )
@@ -42,5 +45,58 @@ func TestARevokedMachineRemovesItsWorkloadsAndFails(t *testing.T) {
 	err := stopRevoked(domain.ErrRevoked, b, "dp-1", slog.New(slog.DiscardHandler))
 	if !errors.Is(err, domain.ErrRevoked) || !slices.Equal(b.deleted, []string{"i-1", "i-2"}) {
 		t.Fatalf("err %v deleted %v", err, b.deleted)
+	}
+}
+
+func TestAMachineSpeaksToTheControlPlaneOverTLSOnly(t *testing.T) {
+	for _, c := range []struct {
+		api      string
+		insecure bool
+		ok       bool
+	}{
+		{"https://api.example.com", false, true},
+		{"http://api.example.com", false, false},
+		{"http://api.example.com", true, true},
+		{"http://localhost:8000", false, true},
+		{"http://127.0.0.1:8000", false, true},
+		{"http://[::1]:8000", false, true},
+		{"ftp://api.example.com", true, false},
+		{"https://", false, false},
+	} {
+		_, err := dataplaneAPI(c.api, c.insecure)
+		if (err == nil) != c.ok {
+			t.Errorf("%s insecure=%v: %v", c.api, c.insecure, err)
+		}
+	}
+}
+
+func TestTheJoinTokenComesFromTheEnvironmentOrAFile(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "join")
+	if err := os.WriteFile(file, []byte("aadpj_from-file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := func(v string) *config.Loader {
+		return config.New(func(k string) (string, bool) {
+			if k == "AGENTAREA_DATAPLANE_JOIN_TOKEN" && v != "" {
+				return v, true
+			}
+			return "", false
+		})
+	}
+	if tok, err := dataplaneJoinToken(env("aadpj_from-env"), ""); err != nil || tok != "aadpj_from-env" {
+		t.Fatalf("env: %q %v", tok, err)
+	}
+	if tok, err := dataplaneJoinToken(env(""), file); err != nil || tok != "aadpj_from-file" {
+		t.Fatalf("file: %q %v", tok, err)
+	}
+	if tok, err := dataplaneJoinToken(env(""), ""); err != nil || tok != "" {
+		t.Fatalf("none: %q %v", tok, err)
+	}
+	if _, err := dataplaneJoinToken(env("aadpj_from-env"), file); !errors.Is(err, ErrUsage) {
+		t.Fatalf("two sources were accepted: %v", err)
+	}
+	if _, err := dataplaneJoinToken(env(""), filepath.Join(dir, "missing")); err == nil {
+		t.Fatal("a missing file was accepted")
 	}
 }
