@@ -22,9 +22,13 @@ const (
 	admin = "admin-1"
 )
 
-type fakeDB struct{ db.Database }
+type fakeDB struct {
+	db.Database
+	reads *int
+}
 
-func (fakeDB) Read(_ context.Context, ws scope.Workspace) (db.Session, func(), error) {
+func (f fakeDB) Read(_ context.Context, ws scope.Workspace) (db.Session, func(), error) {
+	*f.reads++
 	return db.NewSession(ws, nil), func() {}, nil
 }
 
@@ -286,6 +290,7 @@ func (l *fakeLinks) Disconnect(_ context.Context, id string) error {
 }
 
 type fixture struct {
+	reads int
 	svc   *Service
 	store *fakeStore
 	graph *fakeGraph
@@ -296,7 +301,7 @@ type fixture struct {
 func newFixture() *fixture {
 	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}},
 		now: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}
-	f.svc = New(Deps{DB: fakeDB{}, Store: f.store, Graph: f.graph, Links: f.links, MaxMachines: maxMachines, Now: func() time.Time { return f.now },
+	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, MaxMachines: maxMachines, Now: func() time.Time { return f.now },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return f
 }
@@ -634,5 +639,25 @@ func TestAWorkspaceHoldsAtMostItsCapOfLiveMachines(t *testing.T) {
 	}
 	if _, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "replacement"}); err != nil {
 		t.Fatalf("a revoked machine still counts against the cap: %v", err)
+	}
+}
+
+// Placement runs on every start of every workload, the platform's too: one
+// read of the workspace, whichever way it runs.
+func TestPlacementReadsTheWorkspaceOnce(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	j := f.join(t, "box-1", nil)
+	f.links.up[j.ID] = true
+	f.reads = 0
+	if p, err := f.svc.Placement(ctx, ws1); err != nil || p.OnMachines || f.reads != 1 {
+		t.Fatalf("platform: %+v %v, %d reads", p, err, f.reads)
+	}
+	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes}); err != nil {
+		t.Fatal(err)
+	}
+	f.reads = 0
+	if p, err := f.svc.Placement(ctx, ws1); err != nil || len(p.Connected) != 1 || f.reads != 1 {
+		t.Fatalf("machines: %+v %v, %d reads", p, err, f.reads)
 	}
 }

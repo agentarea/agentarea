@@ -110,7 +110,7 @@ func (f *fakeSecrets) value(_ context.Context, workspaceID, secretID string) (st
 func newRegistryFixture() (*fixture, *fakeSecrets) {
 	f := newFixture()
 	sec := newSecrets()
-	f.svc = New(Deps{DB: fakeDB{}, Store: f.store, Graph: f.graph, Links: f.links, Now: func() time.Time { return f.now },
+	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, Now: func() time.Time { return f.now },
 		Log:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Secrets:     func(ws scope.Workspace, _ ksecrets.Actor) SecretUse { return secretUse{f: sec, ws: ws.ID()} },
 		SecretValue: sec.value})

@@ -488,20 +488,16 @@ func (s *Service) Placement(ctx context.Context, workspaceID string) (api.Placem
 	if err != nil {
 		return api.Placement{}, err
 	}
-	st, err := s.settings(ctx, ws)
+	st, all, err := s.placementRead(ctx, ws)
 	if err != nil {
-		return api.Placement{}, fmt.Errorf("read the workspace's execution: %w", err)
+		return api.Placement{}, err
 	}
 	if st.Execution != domain.ExecutionDataplanes {
 		return api.Placement{}, nil
 	}
-	all, err := s.dataplanes(ctx, ws)
-	if err != nil {
-		return api.Placement{}, err
-	}
 	var ids []string
 	for _, d := range all {
-		if d.RevokedAt == nil && st.Selector.Matches(d.Labels) {
+		if st.Selector.Matches(d.Labels) {
 			ids = append(ids, d.ID)
 		}
 	}
@@ -520,6 +516,25 @@ func (s *Service) Placement(ctx context.Context, workspaceID string) (api.Placem
 		return api.Placement{}, err
 	}
 	return api.Placement{OnMachines: true, Connected: bound}, nil
+}
+
+// placementRead is the workspace's execution and, when it runs on its
+// machines, those not revoked: one read, as it runs on every start.
+func (s *Service) placementRead(ctx context.Context, ws scope.Workspace) (domain.Settings, []domain.Dataplane, error) {
+	ss, done, err := s.d.DB.Read(ctx, ws)
+	if err != nil {
+		return domain.Settings{}, nil, err
+	}
+	defer done()
+	st, err := s.d.Store.Settings(ctx, ss)
+	if err != nil {
+		return domain.Settings{}, nil, fmt.Errorf("read the workspace's execution: %w", err)
+	}
+	if st.Execution != domain.ExecutionDataplanes {
+		return st, nil, nil
+	}
+	all, err := s.d.Store.ListDataplanes(ctx, ss)
+	return st, all, err
 }
 
 // Usable is nil when workspaceID may send machineID a workload now.
