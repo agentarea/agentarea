@@ -149,18 +149,25 @@ func (r *Registry) hold(ctx context.Context, sess *session, lease string) error 
 		if err != nil {
 			return fmt.Errorf("renew the lease of data plane %s: %w", sess.machineID, err)
 		}
-		if !ok {
-			return fmt.Errorf("data plane %s: the lease was taken over or dropped", sess.machineID)
-		}
+		var alive error
 		if r.c.Alive != nil {
-			if err := r.c.Alive(ctx, sess.socket); err != nil {
-				return err
-			}
+			alive = r.c.Alive(ctx, sess.socket)
+		}
+		if !ok {
+			// A lease dropped by a revoke in another process ends the socket
+			// as revoked; one a newer socket took over ends it plainly.
+			return errors.Join(fmt.Errorf("data plane %s: the lease was taken over or dropped", sess.machineID), alive)
+		}
+		if alive != nil {
+			return alive
 		}
 	}
 }
 
 func (r *Registry) end(sess *session, lease string, cause error) {
+	if errors.Is(cause, domain.ErrKeyRefused) {
+		sess.revoke()
+	}
 	sess.close()
 	r.mu.Lock()
 	if r.sessions[sess.machineID] == sess {
@@ -181,6 +188,11 @@ func (r *Registry) end(sess *session, lease string, cause error) {
 	if !held && r.c.Lost != nil {
 		r.c.Lost(ctx, sess.machineID)
 	}
+}
+
+func (s *session) revoke() {
+	s.socket.revoke()
+	s.close()
 }
 
 func (s *session) close() {
@@ -208,11 +220,12 @@ func (r *Registry) Connected(ctx context.Context, ids []string) (map[string]bool
 	return r.c.Leases.Held(ctx, ids)
 }
 
-// Disconnect drops a machine's socket wherever it is held: the lease goes
-// at once, the holder notices at its next renewal.
+// Disconnect drops a revoked machine's socket wherever it is held, telling
+// the machine it is revoked: the lease goes at once, a holder in another
+// process notices at its next renewal.
 func (r *Registry) Disconnect(ctx context.Context, id string) error {
 	if s := r.local(id); s != nil {
-		s.close()
+		s.revoke()
 	}
 	return r.c.Leases.Drop(ctx, id)
 }

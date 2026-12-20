@@ -40,12 +40,28 @@ const (
 	streamWriteCap = 30 * time.Second
 )
 
+// RevokedStatus closes the socket of a machine the control plane revoked:
+// the machine removes its workloads and stops instead of reconnecting.
+const (
+	RevokedStatus websocket.StatusCode = 4001
+	RevokedReason                      = "data plane revoked"
+)
+
 // Socket is one accepted machine socket.
 type Socket struct {
 	MachineID   string
 	WorkspaceID string
 	Conn        net.Conn
 	HostToken   string
+	ws          *websocket.Conn
+}
+
+// revoke tells the machine it is revoked, then drops the socket.
+func (s Socket) revoke() {
+	if s.ws != nil {
+		_ = s.ws.Close(RevokedStatus, RevokedReason)
+	}
+	_ = s.Conn.Close()
 }
 
 // muxConfig is the yamux configuration of both ends.
@@ -60,19 +76,20 @@ func muxConfig(log *slog.Logger) *yamux.Config {
 
 // Accept upgrades an authenticated connect request and reads the machine's
 // hello. The listener's deadlines are cleared: the socket lives for hours.
-func Accept(w http.ResponseWriter, r *http.Request, log *slog.Logger) (net.Conn, domain.Hello, error) {
+// The caller names the machine on the Socket it returns.
+func Accept(w http.ResponseWriter, r *http.Request, log *slog.Logger) (Socket, domain.Hello, error) {
 	rc := http.NewResponseController(w)
 	for _, set := range []func(time.Time) error{rc.SetReadDeadline, rc.SetWriteDeadline} {
 		if err := set(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
 			http.Error(w, "the socket cannot be held", http.StatusInternalServerError)
-			return nil, domain.Hello{}, fmt.Errorf("clear the listener's deadlines: %w", err)
+			return Socket{}, domain.Hello{}, fmt.Errorf("clear the listener's deadlines: %w", err)
 		}
 	}
 	// A machine is no browser: it authenticates with its key, never a cookie.
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true, CompressionMode: websocket.CompressionDisabled})
 	if err != nil {
 		log.Warn("data plane socket upgrade failed", "error", err)
-		return nil, domain.Hello{}, err
+		return Socket{}, domain.Hello{}, err
 	}
 	c.SetReadLimit(maxHelloBytes)
 	hctx, cancel := context.WithTimeout(r.Context(), helloTimeout)
@@ -80,19 +97,20 @@ func Accept(w http.ResponseWriter, r *http.Request, log *slog.Logger) (net.Conn,
 	typ, raw, err := c.Read(hctx)
 	if err != nil {
 		_ = c.Close(websocket.StatusPolicyViolation, "no hello")
-		return nil, domain.Hello{}, fmt.Errorf("read the data plane's hello: %w", err)
+		return Socket{}, domain.Hello{}, fmt.Errorf("read the data plane's hello: %w", err)
 	}
 	var hello domain.Hello
 	if typ != websocket.MessageText || json.Unmarshal(raw, &hello) != nil {
 		_ = c.Close(websocket.StatusPolicyViolation, "the hello is not JSON")
-		return nil, domain.Hello{}, errors.New("the data plane's hello is not JSON")
+		return Socket{}, domain.Hello{}, errors.New("the data plane's hello is not JSON")
 	}
 	if err := validHello(hello); err != nil {
 		_ = c.Close(websocket.StatusPolicyViolation, err.Error())
-		return nil, domain.Hello{}, err
+		return Socket{}, domain.Hello{}, err
 	}
 	c.SetReadLimit(maxFrameBytes)
-	return websocket.NetConn(context.WithoutCancel(r.Context()), c, websocket.MessageBinary), hello, nil
+	return Socket{Conn: websocket.NetConn(context.WithoutCancel(r.Context()), c, websocket.MessageBinary), HostToken: hello.HostToken, ws: c},
+		hello, nil
 }
 
 func validHello(h domain.Hello) error {

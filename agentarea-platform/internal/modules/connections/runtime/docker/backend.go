@@ -337,6 +337,24 @@ func (b *Backend) ensureRuntimeAvailable(ctx context.Context, iso workload.Isola
 	return &RuntimeUnavailableError{Runtime: iso.Runtime, Available: available}
 }
 
+// CheckIsolation fails when the host's default tier needs a runtime the
+// daemon lacks, naming the way out: a host is told at start, not at the first
+// workload it cannot confine.
+func (b *Backend) CheckIsolation(ctx context.Context) error {
+	iso, err := workload.ResolveIsolation(b.cfg.IsolationTier)
+	if err != nil {
+		return err
+	}
+	err = b.ensureRuntimeAvailable(ctx, iso)
+	var unavailable *RuntimeUnavailableError
+	if errors.As(err, &unavailable) && iso.Runtime == workload.UntrustedRuntime {
+		return fmt.Errorf("%w. AGENTAREA_MCP_ISOLATION is %q, which runs every MCP server under gVisor: install gVisor and register "+
+			"its runsc runtime with Docker, or set AGENTAREA_MCP_ISOLATION=standard to run them under the default runtime with all "+
+			"capabilities dropped, no new privileges and a process limit, but without gVisor's kernel boundary", err, b.cfg.IsolationTier)
+	}
+	return err
+}
+
 // RuntimeUnavailableError is an isolation this daemon cannot provide.
 type RuntimeUnavailableError struct {
 	Runtime   string

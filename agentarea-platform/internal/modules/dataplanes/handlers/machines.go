@@ -130,17 +130,18 @@ func (m Machines) connect(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusServiceUnavailable, "data plane authentication failed")
 		return
 	}
-	conn, hello, err := tunnel.Accept(w, r, m.Log)
+	sock, hello, err := tunnel.Accept(w, r, m.Log)
 	if err != nil {
 		m.Log.WarnContext(r.Context(), "data plane socket not opened", "dataplane_id", d.ID, "error", err)
 		return
 	}
 	if err := m.Svc.Hello(r.Context(), d, hello); err != nil {
 		m.Log.WarnContext(r.Context(), "data plane hello not recorded; dropping its socket", "dataplane_id", d.ID, "error", err)
-		_ = conn.Close()
+		_ = sock.Conn.Close()
 		return
 	}
-	err = m.Registry.Serve(r.Context(), tunnel.Socket{MachineID: d.ID, WorkspaceID: d.WorkspaceID, Conn: conn, HostToken: hello.HostToken})
+	sock.MachineID, sock.WorkspaceID = d.ID, d.WorkspaceID
+	err = m.Registry.Serve(r.Context(), sock)
 	if err != nil && r.Context().Err() == nil {
 		m.Log.InfoContext(r.Context(), "data plane socket ended", "dataplane_id", d.ID, "cause", err.Error())
 	}

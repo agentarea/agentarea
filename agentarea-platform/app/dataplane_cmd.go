@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -16,6 +17,8 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/dataplane"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/docker"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/tunnel"
 )
@@ -23,6 +26,8 @@ import (
 const (
 	dataplaneStateDir = "/var/lib/agentarea/dataplane"
 	dataplaneJoinWait = 30 * time.Second
+	// dataplaneRevokeCleanup bounds removing a revoked machine's workloads.
+	dataplaneRevokeCleanup = 2 * time.Minute
 )
 
 type stringList []string
@@ -86,6 +91,11 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	if err != nil {
 		return err
 	}
+	if dk, ok := backend.(*docker.Backend); ok {
+		if err := dk.CheckIsolation(ctx); err != nil {
+			return err
+		}
+	}
 	secret := make([]byte, 32)
 	if _, err := rand.Read(secret); err != nil {
 		return fmt.Errorf("host token: %w", err)
@@ -101,5 +111,22 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	if ctx.Err() != nil {
 		return nil
 	}
+	if errors.Is(err, domain.ErrKeyRefused) {
+		return stopRevoked(err, backend, st.ID, log)
+	}
 	return err
+}
+
+// stopRevoked removes every workload a revoked machine created, then fails:
+// nothing of the workspace keeps running on it, and its supervisor sees it.
+func stopRevoked(cause error, backend workload.Backend, id string, log *slog.Logger) error {
+	ctx, cancel := context.WithTimeout(context.Background(), dataplaneRevokeCleanup)
+	defer cancel()
+	log.ErrorContext(ctx, "data plane revoked; removing its workloads", "cause", cause.Error())
+	removed, err := dataplane.RemoveOwned(ctx, backend, id, log)
+	log.InfoContext(ctx, "data plane revoked; workloads removed", "count", len(removed), "instances", removed)
+	if err != nil {
+		return fmt.Errorf("%w; removing its workloads: %w", cause, err)
+	}
+	return fmt.Errorf("%w; removed %d workloads", cause, len(removed))
 }

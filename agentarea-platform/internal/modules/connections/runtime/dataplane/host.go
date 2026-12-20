@@ -312,3 +312,29 @@ func waitListening(ctx context.Context, internalURL string, deadline time.Time) 
 		}
 	}
 }
+
+// RemoveOwned deletes every workload the data plane owner created on backend,
+// the ones its label marks, and names each it removed: a revoked machine
+// leaves nothing of the workspace running. A workload that would not go is in
+// the error; the rest are still removed.
+func RemoveOwned(ctx context.Context, backend workload.Backend, owner string, log *slog.Logger) ([]string, error) {
+	l, ok := backend.(workload.Lister)
+	if !ok {
+		return nil, errors.New("this backend cannot list its workloads, so none were removed")
+	}
+	ids, err := l.Instances(ctx, OwnerLabel, owner)
+	if err != nil {
+		return nil, fmt.Errorf("list the workloads of data plane %s: %w", owner, err)
+	}
+	var removed []string
+	var errs []error
+	for _, id := range ids {
+		if err := backend.Delete(ctx, id); err != nil {
+			errs = append(errs, fmt.Errorf("remove workload %s: %w", id, err))
+			continue
+		}
+		log.InfoContext(ctx, "removed a workload of the revoked data plane", "instance_id", id)
+		removed = append(removed, id)
+	}
+	return removed, errors.Join(errs...)
+}

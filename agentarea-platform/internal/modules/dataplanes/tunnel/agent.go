@@ -9,10 +9,12 @@ import (
 	"io/fs"
 	"log/slog"
 	"math/rand/v2"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -148,8 +150,8 @@ type ConnectConfig struct {
 }
 
 // Connect holds the socket until ctx ends, reconnecting with backoff. A key
-// the control plane refuses ends it with domain.ErrKeyRefused: a revoked
-// machine stops instead of knocking forever.
+// the control plane refuses, or a socket it closes as revoked, ends it with
+// domain.ErrKeyRefused: a revoked machine stops instead of knocking forever.
 func Connect(ctx context.Context, c ConnectConfig) error {
 	if c.RetryBase <= 0 {
 		c.RetryBase = time.Second
@@ -216,7 +218,7 @@ func connectOnce(ctx context.Context, c ConnectConfig) error {
 		return fmt.Errorf("send hello: %w", err)
 	}
 	ws.SetReadLimit(maxFrameBytes)
-	conn := websocket.NetConn(ctx, ws, websocket.MessageBinary)
+	conn := &readErr{Conn: websocket.NetConn(ctx, ws, websocket.MessageBinary)}
 	mux, err := yamux.Server(conn, muxConfig(c.Log))
 	if err != nil {
 		_ = conn.Close()
@@ -229,5 +231,34 @@ func connectOnce(ctx context.Context, c ConnectConfig) error {
 	defer stop()
 	err = srv.Serve(mux)
 	_ = mux.Close()
+	if websocket.CloseStatus(conn.err()) == RevokedStatus {
+		return fmt.Errorf("%w: %s closed the socket: %s", domain.ErrKeyRefused, c.API.Redacted(), RevokedReason)
+	}
 	return err
+}
+
+// readErr keeps the first error reading the socket: how the control plane
+// closed it.
+type readErr struct {
+	net.Conn
+	mu    sync.Mutex
+	first error
+}
+
+func (c *readErr) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if err != nil {
+		c.mu.Lock()
+		if c.first == nil {
+			c.first = err
+		}
+		c.mu.Unlock()
+	}
+	return n, err
+}
+
+func (c *readErr) err() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.first
 }

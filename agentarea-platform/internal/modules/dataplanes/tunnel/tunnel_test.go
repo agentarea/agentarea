@@ -3,6 +3,7 @@ package tunnel
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -89,6 +91,7 @@ type controlPlane struct {
 	srv      *httptest.Server
 	lost     chan string
 	accepted chan string
+	revoked  atomic.Bool
 }
 
 func newControlPlane(t *testing.T, leases Leases, keyOK func(string) bool) *controlPlane {
@@ -101,6 +104,12 @@ func newControlPlane(t *testing.T, leases Leases, keyOK func(string) bool) *cont
 		Leases: leases, Self: cp.srv.URL, Secret: secret, Forward: http.DefaultTransport,
 		LeaseTTL: 300 * time.Millisecond, Log: quiet(),
 		Lost: func(_ context.Context, id string) { cp.lost <- id },
+		Alive: func(context.Context, Socket) error {
+			if cp.revoked.Load() {
+				return fmt.Errorf("%w: revoked", domain.ErrKeyRefused)
+			}
+			return nil
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +122,7 @@ func newControlPlane(t *testing.T, leases Leases, keyOK func(string) bool) *cont
 			http.Error(w, "refused", http.StatusUnauthorized)
 			return
 		}
-		conn, hello, err := Accept(w, r, quiet())
+		sock, hello, err := Accept(w, r, quiet())
 		if err != nil {
 			return
 		}
@@ -121,7 +130,8 @@ func newControlPlane(t *testing.T, leases Leases, keyOK func(string) bool) *cont
 			t.Errorf("hello %+v", hello)
 		}
 		cp.accepted <- machineID
-		_ = reg.Serve(r.Context(), Socket{MachineID: machineID, Conn: conn, HostToken: hello.HostToken})
+		sock.MachineID = machineID
+		_ = reg.Serve(r.Context(), sock)
 	})
 	return cp
 }
@@ -288,6 +298,42 @@ func TestARefusedKeyStopsTheMachine(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("a refused key kept retrying")
 	}
+}
+
+func revokedStop(t *testing.T, done chan error) {
+	t.Helper()
+	select {
+	case err := <-done:
+		if !errors.Is(err, domain.ErrKeyRefused) || !strings.Contains(err.Error(), RevokedReason) {
+			t.Fatalf("err %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a revoked machine kept its socket or reconnected")
+	}
+}
+
+// The key still opens a socket here: only the close status stops the machine.
+func TestARevokedMachineIsToldSoAndStops(t *testing.T) {
+	cp := newControlPlane(t, newMemLeases(), func(string) bool { return true })
+	done := runAgent(t, context.Background(), cp.srv.URL, "key-1")
+	waitAccepted(t, cp)
+	if err := cp.reg.Disconnect(context.Background(), machineID); err != nil {
+		t.Fatal(err)
+	}
+	revokedStop(t, done)
+}
+
+func TestARevokeInAnotherProcessReachesTheMachine(t *testing.T) {
+	leases := newMemLeases()
+	holder := newControlPlane(t, leases, func(string) bool { return true })
+	other := newControlPlane(t, leases, func(string) bool { return true })
+	done := runAgent(t, context.Background(), holder.srv.URL, "key-1")
+	waitAccepted(t, holder)
+	holder.revoked.Store(true)
+	if err := other.reg.Disconnect(context.Background(), machineID); err != nil {
+		t.Fatal(err)
+	}
+	revokedStop(t, done)
 }
 
 func TestStateIsJoinedOnceThenReused(t *testing.T) {
