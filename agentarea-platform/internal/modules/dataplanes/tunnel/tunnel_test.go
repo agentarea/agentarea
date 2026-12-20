@@ -2,6 +2,7 @@ package tunnel
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +17,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
+	"github.com/hashicorp/yamux"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
 )
@@ -113,7 +117,7 @@ func newControlPlane(t *testing.T, leases Leases, keyOK func(string) bool) *cont
 	reg, err := NewRegistry(RegistryConfig{
 		Leases: leases, Self: cp.srv.URL, Secret: secret, Forward: http.DefaultTransport,
 		LeaseTTL: 300 * time.Millisecond, Log: quiet(),
-		Lost: func(_ context.Context, id string) { cp.lost <- id },
+		Lost:      func(_ context.Context, id string) { cp.lost <- id },
 		LostGrace: testGrace,
 		Alive: func(context.Context, Socket) error {
 			if cp.revoked.Load() {
@@ -480,5 +484,34 @@ func TestStateIsJoinedOnceThenReused(t *testing.T) {
 	other, _ := url.Parse("https://elsewhere.example")
 	if _, err := Enrol(context.Background(), EnrolConfig{API: other, StateDir: dir, JoinToken: "aadpj_t", HTTP: api.Client()}); err == nil {
 		t.Fatal("a state joined to one API was used against another")
+	}
+}
+
+// The control plane opens every stream; one a machine opens ends its socket
+// instead of queueing in a backlog nobody reads.
+func TestAStreamTheMachineOpensEndsItsSocket(t *testing.T) {
+	cp := newControlPlane(t, newMemLeases(), func(string) bool { return true })
+	ctx := t.Context()
+	header := http.Header{"Authorization": {"Bearer key-1"}}
+	ws, _, err := websocket.Dial(ctx, strings.Replace(cp.srv.URL, "http", "ws", 1)+ConnectPath, &websocket.DialOptions{HTTPHeader: header})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hello, _ := json.Marshal(domain.Hello{Name: "box-1", HostToken: hostToken})
+	if err := ws.Write(ctx, websocket.MessageText, hello); err != nil {
+		t.Fatal(err)
+	}
+	mux, err := yamux.Server(websocket.NetConn(ctx, ws, websocket.MessageBinary), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitAccepted(t, cp)
+	if _, err := mux.Open(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-mux.CloseChan():
+	case <-time.After(5 * time.Second):
+		t.Fatal("a stream the machine opened left its socket open")
 	}
 }

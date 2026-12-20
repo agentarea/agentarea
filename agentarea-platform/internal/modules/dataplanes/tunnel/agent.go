@@ -148,7 +148,7 @@ type ConnectConfig struct {
 	RetryCap  time.Duration
 	// RefusedRetry is the delay after a refusal that is not a revoke.
 	RefusedRetry time.Duration
-	Log       *slog.Logger
+	Log          *slog.Logger
 }
 
 // Connect holds the socket until ctx ends, reconnecting with backoff. Only

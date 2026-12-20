@@ -105,11 +105,14 @@ func (r *Registry) Serve(ctx context.Context, s Socket) error {
 		_ = s.Conn.Close()
 		return errors.New("this process holds no data plane sockets: it has no advertise URL")
 	}
-	mux, err := yamux.Client(s.Conn, muxConfig(r.c.Log))
+	cfg := muxConfig(r.c.Log)
+	cfg.AcceptBacklog = 1
+	mux, err := yamux.Client(s.Conn, cfg)
 	if err != nil {
 		_ = s.Conn.Close()
 		return fmt.Errorf("open the data plane's streams: %w", err)
 	}
+	go r.refuseStreams(mux, s.MachineID)
 	sess := &session{socket: s, machineID: s.MachineID, connID: uuid.NewString(), token: s.HostToken, mux: mux}
 	sess.transport = &http.Transport{
 		DialContext:         func(context.Context, string, string) (net.Conn, error) { return mux.Open() },
@@ -135,6 +138,18 @@ func (r *Registry) Serve(ctx context.Context, s Socket) error {
 	err = r.hold(ctx, sess, lease)
 	r.end(sess, lease, err)
 	return err
+}
+
+// refuseStreams ends the socket of a machine that opens a stream: only the
+// control plane opens them. It returns when the session closes.
+func (r *Registry) refuseStreams(mux *yamux.Session, machineID string) {
+	st, err := mux.Accept()
+	if err != nil {
+		return
+	}
+	_ = st.Close()
+	r.c.Log.Warn("a data plane opened a stream to the control plane; dropping its socket", "dataplane_id", machineID)
+	_ = mux.Close()
 }
 
 func (r *Registry) hold(ctx context.Context, sess *session, lease string) error {
