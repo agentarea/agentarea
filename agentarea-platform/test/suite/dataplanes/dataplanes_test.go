@@ -6,6 +6,7 @@
 package dataplanes
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -140,7 +141,7 @@ func TestAMachineCarriesItsTokensLabelsAndOnlyAdminsChangeThem(t *testing.T) {
 	created := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{
 		"name": "dev boxes", "labels": map[string]string{"env": "dev"}, "max_uses": 1,
 	}).Expect(http.StatusCreated).Object()
-	if created["labels"].(map[string]any)["env"] != "dev" || created["max_uses"] != float64(1) {
+	if created["labels"].(map[string]any)["env"] != "dev" || fmt.Sprint(created["max_uses"]) != "1" {
 		t.Fatalf("created %v", created)
 	}
 	joined := join(t, w, created["token"].(string), "box-1").Expect(http.StatusCreated).Object()
