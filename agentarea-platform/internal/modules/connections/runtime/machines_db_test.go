@@ -515,3 +515,29 @@ func TestAMachineThatCannotBeReachedIsPassedOverWithoutABackoff(t *testing.T) {
 		t.Fatalf("an unreachable machine held the workload back: %v", err)
 	}
 }
+
+// A deployment without data planes refuses a workspace that chose its
+// machines, and starts every other workspace's workloads on the platform.
+func TestWithoutDataPlanesAWorkspaceOnItsMachinesIsRefusedNotStartedOnThePlatform(t *testing.T) {
+	stranded := map[string]bool{}
+	g := newDBRig(t, func(d *Deps) {
+		d.Stranded = func(_ context.Context, ws string) (bool, error) { return stranded[ws], nil }
+	})
+	g.backend.statuses = []statusReply{{err: workload.ErrNotFound}, {status: "running", internalURL: listening(t)}}
+	stranded[g.ws] = true
+	_, err := g.admit(g.instance())
+	var none *NoDataplaneError
+	if !errors.As(err, &none) || !strings.Contains(err.Error(), "not enabled on this deployment") {
+		t.Fatalf("err %v", err)
+	}
+	if creates, _ := g.backend.counts(); creates != 0 {
+		t.Fatal("a workspace on its machines started on the platform")
+	}
+	stranded[g.ws] = false
+	if adm, err := g.admit(g.instance()); err != nil || adm.Remote {
+		t.Fatalf("a workspace on the platform: %+v %v", adm, err)
+	}
+	if creates, _ := g.backend.counts(); creates != 1 {
+		t.Fatalf("the platform created %d workloads", creates)
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,6 +41,7 @@ type Store interface {
 	Touch(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
 	Settings(ctx context.Context, s db.Session) (domain.Settings, error)
 	PutSettings(ctx context.Context, s db.Session, st domain.Settings, by string, now time.Time) error
+	WorkspacesOnMachines(ctx context.Context, q db.Querier) ([]string, error)
 	InsertRegistryCredential(ctx context.Context, s db.Session, c domain.RegistryCredential) error
 	ListRegistryCredentials(ctx context.Context, s db.Session) ([]domain.RegistryCredential, error)
 	RegistryCredentialFor(ctx context.Context, s db.Session, registry string) (domain.RegistryCredential, bool, error)
@@ -75,6 +77,9 @@ type Deps struct {
 	Links Links
 	// MaxMachines caps a workspace's live machines.
 	MaxMachines int
+	// Off: the deployment has no data planes; no join token is created and
+	// no workspace moves onto its machines.
+	Off bool
 	// Secrets binds the workspace's secret catalog to a caller; nil refuses
 	// registry credential writes.
 	Secrets func(ws scope.Workspace, actor ksecrets.Actor) SecretUse
@@ -133,6 +138,9 @@ func (s *Service) requireManage(ctx context.Context, c authn.Caller) error {
 func (s *Service) CreateJoinToken(ctx context.Context, c authn.Caller, req domain.NewJoinToken) (domain.JoinToken, string, error) {
 	if err := s.requireManage(ctx, c); err != nil {
 		return domain.JoinToken{}, "", err
+	}
+	if s.d.Off {
+		return domain.JoinToken{}, "", domain.ErrOff
 	}
 	name := strings.TrimSpace(req.Name)
 	now := s.d.Now().UTC()
@@ -335,6 +343,9 @@ func (s *Service) PutSettings(ctx context.Context, c authn.Caller, st domain.Set
 	if err := st.Validate(); err != nil {
 		return domain.Settings{}, err
 	}
+	if s.d.Off && st.Execution == domain.ExecutionDataplanes {
+		return domain.Settings{}, domain.ErrOff
+	}
 	if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, ss db.Session) error {
 		return s.d.Store.PutSettings(ctx, ss, st, c.UserID, s.d.Now().UTC())
 	}); err != nil {
@@ -535,6 +546,55 @@ func (s *Service) placementRead(ctx context.Context, ws scope.Workspace) (domain
 	}
 	all, err := s.d.Store.ListDataplanes(ctx, ss)
 	return st, all, err
+}
+
+// Stranded is, on a deployment without data planes, whether a workspace's
+// workloads run on its machines, which it then cannot start. The first call
+// reads the workspaces that chose their machines (db.Global: every
+// workspace's choice), a set that cannot grow while the deployment refuses
+// the choice; a workspace's execution is read again only when that set holds it.
+func (s *Service) Stranded() func(ctx context.Context, workspaceID string) (bool, error) {
+	var chose atomic.Pointer[map[string]bool]
+	return func(ctx context.Context, workspaceID string) (bool, error) {
+		set := chose.Load()
+		if set == nil {
+			read, err := s.workspacesOnMachines(ctx)
+			if err != nil {
+				return false, err
+			}
+			chose.Store(&read)
+			set = &read
+		}
+		if !(*set)[workspaceID] {
+			return false, nil
+		}
+		ws, err := scope.NewWorkspace(workspaceID, "")
+		if err != nil {
+			return false, err
+		}
+		st, err := s.settings(ctx, ws)
+		if err != nil {
+			return false, fmt.Errorf("read the workspace's execution: %w", err)
+		}
+		return st.Execution == domain.ExecutionDataplanes, nil
+	}
+}
+
+func (s *Service) workspacesOnMachines(ctx context.Context) (map[string]bool, error) {
+	q, done, err := s.d.DB.Global().Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	ids, err := s.d.Store.WorkspacesOnMachines(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("read the workspaces on their machines: %w", err)
+	}
+	set := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		set[id] = true
+	}
+	return set, nil
 }
 
 // Usable is nil when workspaceID may send machineID a workload now.

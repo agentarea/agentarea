@@ -52,6 +52,9 @@ type Deps struct {
 	Remote Remote
 	// Machines are the workspaces' own machines; nil runs every workload on Backend.
 	Machines *Machines
+	// Stranded, on a deployment without data planes (Machines nil), is
+	// whether a workspace chose its own machines; its workloads are refused.
+	Stranded func(ctx context.Context, workspaceID string) (bool, error)
 	Storage  StorageIssuer
 	// Validator is nil on backends without a dry run.
 	Validator Validator

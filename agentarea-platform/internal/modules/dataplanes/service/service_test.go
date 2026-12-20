@@ -24,7 +24,7 @@ const (
 
 type fakeDB struct {
 	db.Database
-	reads *int
+	reads, globalReads *int
 }
 
 func (f fakeDB) Read(_ context.Context, ws scope.Workspace) (db.Session, func(), error) {
@@ -36,11 +36,16 @@ func (fakeDB) Write(ctx context.Context, ws scope.Workspace, fn func(context.Con
 	return fn(ctx, db.NewTxSession(ws, nil))
 }
 
-func (fakeDB) Global() db.Global { return fakeGlobal{} }
+func (f fakeDB) Global() db.Global { return fakeGlobal{reads: f.globalReads} }
 
-type fakeGlobal struct{}
+type fakeGlobal struct{ reads *int }
 
-func (fakeGlobal) Read(context.Context) (db.Querier, func(), error) { return nil, func() {}, nil }
+func (g fakeGlobal) Read(context.Context) (db.Querier, func(), error) {
+	if g.reads != nil {
+		*g.reads++
+	}
+	return nil, func() {}, nil
+}
 
 func (fakeGlobal) Write(ctx context.Context, fn func(context.Context, db.Querier) error) error {
 	return fn(ctx, nil)
@@ -200,6 +205,16 @@ func (f *fakeStore) Settings(_ context.Context, s db.Session) (domain.Settings, 
 	return domain.DefaultSettings(), nil
 }
 
+func (f *fakeStore) WorkspacesOnMachines(context.Context, db.Querier) ([]string, error) {
+	var out []string
+	for ws, st := range f.settings {
+		if st.Execution == domain.ExecutionDataplanes {
+			out = append(out, ws)
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeStore) PutSettings(_ context.Context, s db.Session, st domain.Settings, _ string, _ time.Time) error {
 	if f.settings == nil {
 		f.settings = map[string]domain.Settings{}
@@ -290,18 +305,19 @@ func (l *fakeLinks) Disconnect(_ context.Context, id string) error {
 }
 
 type fixture struct {
-	reads int
-	svc   *Service
-	store *fakeStore
-	graph *fakeGraph
-	links *fakeLinks
-	now   time.Time
+	reads       int
+	globalReads int
+	svc         *Service
+	store       *fakeStore
+	graph       *fakeGraph
+	links       *fakeLinks
+	now         time.Time
 }
 
 func newFixture() *fixture {
 	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}},
 		now: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}
-	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, MaxMachines: maxMachines, Now: func() time.Time { return f.now },
+	f.svc = New(Deps{DB: fakeDB{reads: &f.reads, globalReads: &f.globalReads}, Store: f.store, Graph: f.graph, Links: f.links, MaxMachines: maxMachines, Now: func() time.Time { return f.now },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return f
 }
@@ -659,5 +675,58 @@ func TestPlacementReadsTheWorkspaceOnce(t *testing.T) {
 	f.reads = 0
 	if p, err := f.svc.Placement(ctx, ws1); err != nil || len(p.Connected) != 1 || f.reads != 1 {
 		t.Fatalf("machines: %+v %v, %d reads", p, err, f.reads)
+	}
+}
+
+// A deployment without data planes admits no machine and moves no workspace
+// onto its machines; a workspace may still go back to the platform.
+func TestWithoutDataPlanesNoTokenIsCreatedAndNoWorkspaceMovesOntoMachines(t *testing.T) {
+	f := newFixture()
+	f.svc.d.Off = true
+	ctx := context.Background()
+	if _, _, err := f.svc.CreateJoinToken(ctx, caller(t, "someone", ws1), domain.NewJoinToken{Name: "fleet"}); !errors.Is(err, authz.ErrDenied) {
+		t.Fatalf("a non-manager: %v", err)
+	}
+	if _, _, err := f.svc.CreateJoinToken(ctx, caller(t, admin, ws1), domain.NewJoinToken{Name: "fleet"}); !errors.Is(err, domain.ErrOff) {
+		t.Fatalf("join token: %v", err)
+	}
+	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes}); !errors.Is(err, domain.ErrOff) {
+		t.Fatalf("execution on machines: %v", err)
+	}
+	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionPlatform}); err != nil {
+		t.Fatalf("execution on the platform: %v", err)
+	}
+	if len(f.store.tokens) != 0 || f.store.settings[ws1].Execution != domain.ExecutionPlatform {
+		t.Fatalf("stored: %+v %+v", f.store.tokens, f.store.settings)
+	}
+}
+
+// Without data planes a workspace that chose its machines is stranded, and
+// no other workspace's start reads anything to learn it is not.
+func TestWithoutDataPlanesOnlyAWorkspaceOnItsMachinesIsStranded(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes}); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.d.Off = true
+	stranded := f.svc.Stranded()
+	f.reads = 0
+	for range 2 {
+		if on, err := stranded(ctx, ws2); err != nil || on || f.reads != 0 {
+			t.Fatalf("a workspace on the platform: %v %v, %d reads", on, err, f.reads)
+		}
+	}
+	if f.globalReads != 1 {
+		t.Fatalf("the workspaces on their machines were read %d times", f.globalReads)
+	}
+	if on, err := stranded(ctx, ws1); err != nil || !on {
+		t.Fatalf("a workspace on its machines: %v %v", on, err)
+	}
+	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionPlatform}); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := stranded(ctx, ws1); err != nil || on {
+		t.Fatalf("a workspace back on the platform: %v %v", on, err)
 	}
 }

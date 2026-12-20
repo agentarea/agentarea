@@ -16,14 +16,21 @@ func load(env map[string]string) (Config, error) {
 func TestForwardingBetweenProcessesHasItsOwnSecret(t *testing.T) {
 	secret := strings.Repeat("t", 32)
 	c, err := load(map[string]string{"AGENTAREA_MCP_TUNNEL_SECRET": secret, "AGENTAREA_MCP_GATEWAY_SECRET": strings.Repeat("g", 32)})
-	if err != nil || c.TunnelSecret != secret {
+	if err != nil || c.TunnelSecret != secret || !c.Enabled() {
 		t.Fatalf("%+v %v", c, err)
 	}
-	if _, err := load(map[string]string{"AGENTAREA_MCP_GATEWAY_SECRET": strings.Repeat("g", 32)}); err == nil ||
-		!strings.Contains(err.Error(), "AGENTAREA_MCP_TUNNEL_SECRET") {
-		t.Fatalf("the gateway secret stood in for the tunnel's: %v", err)
+	if c, err := load(map[string]string{"AGENTAREA_MCP_GATEWAY_SECRET": strings.Repeat("g", 32)}); err != nil || c.Enabled() {
+		t.Fatalf("the gateway secret stood in for the tunnel's: %+v %v", c, err)
 	}
 	if _, err := load(map[string]string{"AGENTAREA_MCP_TUNNEL_SECRET": "short"}); err == nil {
 		t.Fatal("a short tunnel secret was accepted")
+	}
+}
+
+// A deployment that never set the tunnel secret starts, without data planes.
+func TestWithoutATunnelSecretTheDeploymentHasNoDataPlanes(t *testing.T) {
+	c, err := load(map[string]string{})
+	if err != nil || c.Enabled() {
+		t.Fatalf("%+v %v", c, err)
 	}
 }

@@ -40,10 +40,18 @@ const ReasonDataplaneLost = "dataplane_lost"
 const noDataplaneRetry = 5 * time.Second
 
 // NoDataplaneError is a workspace that runs its workloads on its own machines
-// with none of them connected: the workload never falls back to the platform.
-type NoDataplaneError struct{ WorkspaceID string }
+// with none of them connected, or on a deployment without data planes: the
+// workload never falls back to the platform.
+type NoDataplaneError struct {
+	WorkspaceID string
+	// Off: the deployment has no data planes.
+	Off bool
+}
 
 func (e *NoDataplaneError) Error() string {
+	if e.Off {
+		return "this workspace runs its MCP servers on its own data planes, which are not enabled on this deployment"
+	}
 	return "no data plane of this workspace is connected"
 }
 
@@ -100,7 +108,7 @@ func (r *Runtime) reach(inst *instance, machineID string) error {
 // avoid is a machine that could not be reached on this call.
 func (r *Runtime) place(ctx context.Context, inst *instance, avoid string) error {
 	if r.d.Machines == nil {
-		return nil
+		return r.stranded(ctx, inst.WorkspaceID)
 	}
 	// The instance was loaded before its lock: read where it is bound now.
 	row, err := r.loadRow(ctx, inst.ID)
@@ -362,6 +370,22 @@ func (r *Runtime) boundTo(ctx context.Context, machineID string) ([]string, erro
 		return err
 	})
 	return out, err
+}
+
+// stranded refuses, on a deployment without data planes, a workspace that
+// chose its own machines.
+func (r *Runtime) stranded(ctx context.Context, workspaceID string) error {
+	if r.d.Stranded == nil {
+		return nil
+	}
+	on, err := r.d.Stranded(ctx, workspaceID)
+	if err != nil {
+		return fmt.Errorf("read where workspace %s runs workloads: %w", workspaceID, err)
+	}
+	if on {
+		return &NoDataplaneError{WorkspaceID: workspaceID, Off: true}
+	}
+	return nil
 }
 
 // refuseImportOnMachines: an npx/uvx server of a workspace on its own

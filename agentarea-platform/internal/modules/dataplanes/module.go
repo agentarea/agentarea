@@ -59,10 +59,12 @@ type Module struct {
 	lifecycle api.Lifecycle
 }
 
-// New constructs the module.
+// New constructs the module. Without a tunnel secret the deployment has no
+// data planes: the module needs only the database, mounts no machine route,
+// and serves its management API refusing to admit machines.
 func New(d Deps) (*Module, error) {
-	if d.DB == nil || d.Graph == nil || d.Redis == nil || d.Limiter == nil {
-		return nil, errors.New("dataplanes needs a database, the graph, Redis and a rate limiter")
+	if d.DB == nil {
+		return nil, errors.New("dataplanes needs a database")
 	}
 	if d.Config.MaxMachines < 1 {
 		return nil, errors.New("dataplanes needs a cap of at least one machine a workspace")
@@ -72,6 +74,17 @@ func New(d Deps) (*Module, error) {
 	}
 	d.Log = d.Log.With("module", "dataplanes")
 	m := &Module{d: d}
+	sd := service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, MaxMachines: d.Config.MaxMachines, Secrets: d.Secrets, SecretValue: d.SecretValue,
+		Now: d.Now, Log: d.Log}
+	if !d.Config.Enabled() {
+		d.Log.Info("data planes are off on this deployment: AGENTAREA_MCP_TUNNEL_SECRET is unset")
+		sd.Links, sd.Off = noSockets{}, true
+		m.svc = service.New(sd)
+		return m, nil
+	}
+	if d.Graph == nil || d.Redis == nil || d.Limiter == nil {
+		return nil, errors.New("data planes need the graph, Redis and a rate limiter")
+	}
 	reg, err := tunnel.NewRegistry(tunnel.RegistryConfig{
 		Leases: tunnel.RedisLeases{RDB: d.Redis}, Self: d.Config.TunnelURL, Secret: d.Config.TunnelSecret, Forward: d.Forward,
 		LeaseTTL: LeaseTTL, LostGrace: LeaseTTL, Log: d.Log,
@@ -83,9 +96,27 @@ func New(d Deps) (*Module, error) {
 		return nil, err
 	}
 	m.registry = reg
-	m.svc = service.New(service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, Links: reg, MaxMachines: d.Config.MaxMachines, Secrets: d.Secrets, SecretValue: d.SecretValue,
-		Now: d.Now, Log: d.Log})
+	sd.Links = reg
+	m.svc = service.New(sd)
 	return m, nil
+}
+
+// noSockets are the machine sockets of a deployment without data planes: none.
+type noSockets struct{}
+
+func (noSockets) Connected(context.Context, []string) (map[string]bool, error) {
+	return map[string]bool{}, nil
+}
+
+func (noSockets) Disconnect(context.Context, string) error { return nil }
+
+// Enabled is a deployment with data planes.
+func (m *Module) Enabled() bool { return m.registry != nil }
+
+// Stranded is, on a deployment without data planes, whether a workspace
+// chose its own machines (service.Service.Stranded).
+func (m *Module) Stranded() func(ctx context.Context, workspaceID string) (bool, error) {
+	return m.svc.Stranded()
 }
 
 // Name is the module's name in the role table.
@@ -129,8 +160,12 @@ func (m *Module) lost(ctx context.Context, id string) {
 }
 
 // MachineRoutes registers join, and where this process holds sockets,
-// connect and the forward, on a standard library mux (the mcp role's).
+// connect and the forward, on a standard library mux (the mcp role's); none
+// without data planes.
 func (m *Module) MachineRoutes(mux *http.ServeMux) {
+	if !m.Enabled() {
+		return
+	}
 	handlers.Machines{Svc: m.svc, Registry: m.registry, Limiter: m.d.Limiter, Log: m.d.Log}.Handle(handlers.MuxRoutes{M: mux})
 }
 
@@ -141,6 +176,9 @@ func (m *Module) Serve() serve.Module {
 		Errors: handlers.MapError,
 		Mount: func(rt serve.Routes) error {
 			handlers.Mount(rt.Mux.Chi(), rt.Errors, m.d.Workspace, handlers.New(m.svc))
+			if !m.Enabled() {
+				return nil
+			}
 			handlers.Machines{Svc: m.svc, Registry: m.registry, Limiter: m.d.Limiter, Log: m.d.Log}.Handle(handlers.ChiRoutes{R: rt.Mux.Chi()})
 			return nil
 		},

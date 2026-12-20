@@ -129,7 +129,9 @@ func newMCPRuntime(ctx context.Context, c mcpConfig, d mcpDeps) (*runtime.Runtim
 		return nil, nil, fmt.Errorf("MCP backend %q is not one of docker, kubernetes, dataplane", c.Runtime.Backend)
 	}
 	applyWorkloadHooks(&rd, d.Hooks)
-	if d.Machines != nil {
+	if d.Machines != nil && !d.Machines.Enabled() {
+		rd.Stranded = d.Machines.Stranded()
+	} else if d.Machines != nil {
 		rd.Workloads = d.Machines.Transport(rd.Workloads)
 		machines := rd.Workloads
 		rd.Machines = &runtime.Machines{Placement: d.Machines.Machines(), Backend: func(id string) (runtime.MachineBackend, error) {
@@ -221,13 +223,16 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 		return err
 	}
 	defer func() { err = errors.Join(err, exts.Close()) }()
-	graph, _, err := clusterauthz.Open(ctx, authzCfg, clusterauthz.Options{Log: log, Meter: otel.Meter(kobs.MeterScope)})
-	if err != nil {
-		return fmt.Errorf("authorization graph: %w", err)
+	dpDeps := dataplanes.Deps{DB: stores.DB, Config: dpCfg, SecretValue: registryCredentials(stores.DB, stores.Secrets), Log: log}
+	if dpCfg.Enabled() {
+		graph, _, err := clusterauthz.Open(ctx, authzCfg, clusterauthz.Options{Log: log, Meter: otel.Meter(kobs.MeterScope)})
+		if err != nil {
+			return fmt.Errorf("authorization graph: %w", err)
+		}
+		dpDeps.Graph, dpDeps.Redis, dpDeps.Limiter = graph, stores.Redis, clusterhttpx.NewRateLimiter(stores.Redis)
+		dpDeps.Forward = rb.outbound.Transport(knetguard.Internal)
 	}
-	dp, err := dataplanes.New(dataplanes.Deps{DB: stores.DB, Graph: graph, Redis: stores.Redis, Limiter: clusterhttpx.NewRateLimiter(stores.Redis), Config: dpCfg,
-		Forward:     rb.outbound.Transport(knetguard.Internal),
-		SecretValue: registryCredentials(stores.DB, stores.Secrets), Log: log})
+	dp, err := dataplanes.New(dpDeps)
 	if err != nil {
 		return fmt.Errorf("data planes: %w", err)
 	}

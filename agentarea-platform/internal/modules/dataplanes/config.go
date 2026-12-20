@@ -18,11 +18,15 @@ type Config struct {
 	// empty: the process holds no sockets and forwards to whoever does.
 	TunnelURL string
 	// TunnelSecret authenticates one control-plane process forwarding a
-	// machine's request to the process that holds its socket.
+	// machine's request to the process that holds its socket; empty: the
+	// deployment has no data planes.
 	TunnelSecret string
 	// MaxMachines caps the live machines of one workspace.
 	MaxMachines int
 }
+
+// Enabled is a deployment with data planes: one whose processes share a tunnel secret.
+func (c Config) Enabled() bool { return c.TunnelSecret != "" }
 
 // DefaultMaxMachines is a workspace's cap when AGENTAREA_DATAPLANE_MAX_MACHINES is unset.
 const DefaultMaxMachines = 50
@@ -43,7 +47,7 @@ func LoadConfig(l *config.Loader) Config {
 	if maxMachines < 1 {
 		l.Fail("AGENTAREA_DATAPLANE_MAX_MACHINES", fmt.Errorf("must be at least 1, got %d", maxMachines))
 	}
-	secret := l.RequiredEnv("AGENTAREA_MCP_TUNNEL_SECRET")
+	secret, _ := l.OptionalEnv("AGENTAREA_MCP_TUNNEL_SECRET")
 	if secret != "" && len(secret) < minTunnelSecret {
 		l.Fail("AGENTAREA_MCP_TUNNEL_SECRET", fmt.Errorf("must contain at least %d bytes", minTunnelSecret))
 	}

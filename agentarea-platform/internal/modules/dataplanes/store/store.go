@@ -122,6 +122,12 @@ func (Store) RevokeJoinToken(ctx context.Context, s db.Session, id string, now t
 	return n == 1, err
 }
 
+// WorkspacesOnMachines are the workspaces whose workloads run on their own
+// machines, of every workspace (db.Global).
+func (Store) WorkspacesOnMachines(ctx context.Context, q db.Querier) ([]string, error) {
+	return New(q).WorkspacesOnMachines(ctx)
+}
+
 // JoinTokenByHash finds a token of any workspace by its secret's hash: a
 // machine joining has no workspace yet (db.Global).
 func (Store) JoinTokenByHash(ctx context.Context, q db.Querier, hash string) (domain.JoinToken, bool, error) {

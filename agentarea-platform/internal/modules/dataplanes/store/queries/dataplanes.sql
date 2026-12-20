@@ -56,6 +56,9 @@ WHERE workspace_id = @workspace_id AND id = @id AND revoked_at IS NULL;
 -- name: GetSettings :one
 SELECT execution, selector FROM dataplane_settings WHERE workspace_id = $1;
 
+-- name: WorkspacesOnMachines :many
+SELECT workspace_id FROM dataplane_settings WHERE execution = 'dataplanes';
+
 -- name: PutSettings :exec
 INSERT INTO dataplane_settings (workspace_id, execution, selector, updated_by, updated_at)
 VALUES (@workspace_id, @execution, @selector, @updated_by, @updated_at)

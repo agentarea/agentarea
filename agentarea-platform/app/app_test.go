@@ -138,7 +138,6 @@ var serveVars = map[string]string{
 	"AGENTAREA_MCP_BACKEND": "docker", "AGENTAREA_MCP_GATEWAY_SECRET": "app-test-gateway-secret-0123456789abcdef",
 	"AGENTAREA_MCP_LEASE_TTL": "30s", "AGENTAREA_MCP_STARTUP_TIMEOUT": "60s",
 	"AGENTAREA_MCP_IDLE_TIMEOUT": "0", "AGENTAREA_MCP_SWEEP_INTERVAL": "30s",
-	"AGENTAREA_MCP_TUNNEL_SECRET": "app-test-tunnel-secret-0123456789abcdefgh",
 }
 
 func mapLookup(vars map[string]string) func(string) (string, bool) {

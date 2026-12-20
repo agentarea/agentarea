@@ -583,3 +583,27 @@ func (q *Queries) UseJoinToken(ctx context.Context, arg UseJoinTokenParams) (int
 	}
 	return result.RowsAffected(), nil
 }
+
+const workspacesOnMachines = `-- name: WorkspacesOnMachines :many
+SELECT workspace_id FROM dataplane_settings WHERE execution = 'dataplanes'
+`
+
+func (q *Queries) WorkspacesOnMachines(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, workspacesOnMachines)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var workspace_id string
+		if err := rows.Scan(&workspace_id); err != nil {
+			return nil, err
+		}
+		items = append(items, workspace_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

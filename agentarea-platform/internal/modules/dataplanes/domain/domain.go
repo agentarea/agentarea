@@ -52,6 +52,8 @@ var (
 	ErrRevoked = fmt.Errorf("%w: data plane revoked", ErrKeyRefused)
 	// ErrMachineLimit is a join into a workspace that has its maximum of live machines.
 	ErrMachineLimit = errors.New("the workspace has its maximum number of data planes; revoke one first")
+	// ErrOff is a deployment that has no data planes (no tunnel secret).
+	ErrOff = errors.New("data planes are not enabled on this deployment")
 	// ErrNotConnected is a machine with no live socket to the control plane.
 	ErrNotConnected = fmt.Errorf("%w: not connected", api.ErrUnavailable)
 )
