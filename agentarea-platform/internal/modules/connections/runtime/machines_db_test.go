@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -131,9 +130,12 @@ func (g *dbRig) admit(id uuid.UUID) (gateway.Admission, error) {
 
 func (g *dbRig) boundMachine(id uuid.UUID) string {
 	g.t.Helper()
-	var m sql.NullString
+	var m *string
 	g.scan(`SELECT dataplane_id::text FROM mcp_runtime_instances WHERE instance_id = $1`, []any{id}, &m)
-	return m.String
+	if m == nil {
+		return ""
+	}
+	return *m
 }
 
 func TestAWorkspaceOnThePlatformNeverReachesAMachine(t *testing.T) {
