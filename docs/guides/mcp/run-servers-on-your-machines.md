@@ -123,6 +123,36 @@ your machines is not metered or billed.
   </Step>
 </Steps>
 
+## Pull private images
+
+When a server's image is in a private registry, register a credential for that
+registry once. The password stays in a workspace secret; the credential names
+the secret, so create the secret first (Settings, Secrets) and use its id:
+
+```bash
+curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/dataplanes/registry-credentials" \
+  -H "Authorization: Bearer $AGENTAREA_TOKEN" -H "Content-Type: application/json" \
+  -d '{"registry": "ghcr.io", "username": "deploy-bot", "secret_id": "'"$SECRET_ID"'"}'
+```
+
+Or with the CLI: `agentarea dataplane-registries create`, `list` and `delete`.
+`registry` is the host as it appears in image names: `ghcr.io`,
+`registry.example.com:5000`, or `docker.io` for images with no host. Only
+workspace admins manage credentials, and the secret cannot be deleted while a
+credential uses it.
+
+Each time a server starts on one of your machines, AgentArea reads the secret
+and sends it with that start only. The machine pulls with it and keeps it
+nowhere: Docker gets it on the pull request (no `docker login`, nothing in
+`~/.docker/config.json`); on Kubernetes it is an image pull secret of that
+server alone, deleted with it. An image whose host has no credential is pulled
+anonymously. When the registry refuses the pull, the server fails with an error
+naming the registry, for example `registry ghcr.io refused the workspace's
+credential for image ghcr.io/acme/server:1`.
+
+Credentials are used only on your machines. Servers that run on the platform
+pull as the platform does and are never given them.
+
 ## Revoke
 
 Revoke a machine and its socket drops at once; its key is refused from then on,
@@ -147,5 +177,11 @@ that were moved away meanwhile.
   not imported into images first, as they are on the platform.
 - Servers that keep files in AgentArea storage reach it through the platform's
   internal address, which a machine outside your cluster cannot reach.
+- Isolation and egress on the machine are yours: the server runs under the
+  machine's runtime and isolation setting (`AGENTAREA_MCP_ISOLATION`), and its
+  traffic leaves through your network. AgentArea's egress rules for its own
+  hosts do not apply there.
+- A credentialed pull needs Docker with a local socket (`unix://`); Podman, or
+  a Docker engine reached over TCP, refuses a start that needs a credential.
 - Docker is the documented backend. A machine with `AGENTAREA_MCP_BACKEND=kubernetes`
   runs servers in its cluster's namespace instead.

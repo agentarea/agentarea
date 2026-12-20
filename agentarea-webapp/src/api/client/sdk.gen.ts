@@ -91,6 +91,9 @@ import type {
   CreateDataplaneJoinTokenV1DataplanesJoinTokensPostData,
   CreateDataplaneJoinTokenV1DataplanesJoinTokensPostErrors,
   CreateDataplaneJoinTokenV1DataplanesJoinTokensPostResponses,
+  CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostData,
+  CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostErrors,
+  CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponses,
   CreateEgressExitV1EgressExitsPostData,
   CreateEgressExitV1EgressExitsPostErrors,
   CreateEgressExitV1EgressExitsPostResponses,
@@ -193,6 +196,9 @@ import type {
   DeleteConnectionV1ConnectionsConnectionIdDeleteData,
   DeleteConnectionV1ConnectionsConnectionIdDeleteErrors,
   DeleteConnectionV1ConnectionsConnectionIdDeleteResponses,
+  DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteData,
+  DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteErrors,
+  DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses,
   DeleteEgressExitV1EgressExitsExitIdDeleteData,
   DeleteEgressExitV1EgressExitsExitIdDeleteErrors,
   DeleteEgressExitV1EgressExitsExitIdDeleteResponses,
@@ -601,6 +607,9 @@ import type {
   ListDataplaneJoinTokensV1DataplanesJoinTokensGetData,
   ListDataplaneJoinTokensV1DataplanesJoinTokensGetErrors,
   ListDataplaneJoinTokensV1DataplanesJoinTokensGetResponses,
+  ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetData,
+  ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetErrors,
+  ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponses,
   ListDataplanesV1DataplanesGetData,
   ListDataplanesV1DataplanesGetErrors,
   ListDataplanesV1DataplanesGetResponses,
@@ -13402,3 +13411,103 @@ export const revokeDataplaneV1DataplanesDataplaneIdDelete = <
     url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}",
     ...options,
   });
+
+/**
+ * List Dataplane Registry Credentials
+ *
+ * List the registry credentials the workspace's machines pull images with. Secret values are never shown.
+ */
+export const listDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet =
+  <ThrowOnError extends boolean = false>(
+    options?: Options<
+      ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponses,
+    ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetErrors,
+    ThrowOnError
+  > =>
+    (options?.client ?? client).get<
+      ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponses,
+      ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/dataplanes/registry-credentials",
+      ...options,
+    });
+
+/**
+ * Create Dataplane Registry Credential
+ *
+ * Register how the workspace's machines pull images from a registry: a username and a workspace secret holding the password or token, read when a workload starts.
+ */
+export const createDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponses,
+    CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).post<
+      CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponses,
+      CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/dataplanes/registry-credentials",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+
+/**
+ * Delete Dataplane Registry Credential
+ *
+ * Stop the workspace's machines pulling with this credential. Its secret stays.
+ */
+export const deleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses,
+    DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).delete<
+      DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses,
+      DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/dataplanes/registry-credentials/{credential_id}",
+      ...options,
+    });

@@ -5828,6 +5828,27 @@ export const zDataplaneExecution = z.object({
 });
 
 /**
+ * DataplaneRegistryCredentialCreate
+ */
+export const zDataplaneRegistryCredentialCreate = z.object({
+  registry: z.string().min(1).max(255),
+  secret_id: z.uuid(),
+  username: z.string().min(1).max(255),
+});
+
+/**
+ * DataplaneRegistryCredentialResponse
+ */
+export const zDataplaneRegistryCredentialResponse = z.object({
+  created_at: z.iso.datetime(),
+  created_by: z.string(),
+  id: z.uuid(),
+  registry: z.string(),
+  secret_id: z.uuid(),
+  username: z.string(),
+});
+
+/**
  * ConnectionToolConfig
  *
  * A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.
@@ -9615,3 +9636,31 @@ export const zRevokeDataplaneV1DataplanesDataplaneIdDeletePath = z.object({
  * Successful Response
  */
 export const zRevokeDataplaneV1DataplanesDataplaneIdDeleteResponse = z.void();
+
+/**
+ * Response List Dataplane Registry Credentials V1 Dataplanes Registry Credentials Get
+ *
+ * Successful Response
+ */
+export const zListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponse =
+  z.array(zDataplaneRegistryCredentialResponse);
+
+export const zCreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostBody =
+  zDataplaneRegistryCredentialCreate;
+
+/**
+ * Successful Response
+ */
+export const zCreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponse =
+  zDataplaneRegistryCredentialResponse;
+
+export const zDeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeletePath =
+  z.object({
+    credential_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zDeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponse =
+  z.void();

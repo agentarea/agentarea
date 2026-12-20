@@ -13939,6 +13939,58 @@ export type DataplaneExecution = {
 };
 
 /**
+ * DataplaneRegistryCredentialCreate
+ */
+export type DataplaneRegistryCredentialCreate = {
+  /**
+   * Registry
+   *
+   * The registry's host, with a port when it has one, as images name it: ghcr.io, registry.example.com:5000. docker.io for Docker Hub.
+   */
+  registry: string;
+  /**
+   * Secret Id
+   *
+   * The workspace secret holding the password or access token.
+   */
+  secret_id: string;
+  /**
+   * Username
+   */
+  username: string;
+};
+
+/**
+ * DataplaneRegistryCredentialResponse
+ */
+export type DataplaneRegistryCredentialResponse = {
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Created By
+   */
+  created_by: string;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Registry
+   */
+  registry: string;
+  /**
+   * Secret Id
+   */
+  secret_id: string;
+  /**
+   * Username
+   */
+  username: string;
+};
+
+/**
  * AgentCreateRequest
  *
  * ``AgentCreate`` plus the triggers created with the agent.
@@ -26586,3 +26638,100 @@ export type RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses = {
 
 export type RevokeDataplaneV1DataplanesDataplaneIdDeleteResponse =
   RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses[keyof RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses];
+
+export type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetData =
+  {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: "/v1/workspaces/{workspace}/dataplanes/registry-credentials";
+  };
+
+export type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetError =
+  ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetErrors[keyof ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetErrors];
+
+export type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponses =
+  {
+    /**
+     * Response List Dataplane Registry Credentials V1 Dataplanes Registry Credentials Get
+     *
+     * Successful Response
+     */
+    200: Array<DataplaneRegistryCredentialResponse>;
+  };
+
+export type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponse =
+  ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponses[keyof ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponses];
+
+export type CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostData =
+  {
+    body: DataplaneRegistryCredentialCreate;
+    path?: never;
+    query?: never;
+    url: "/v1/workspaces/{workspace}/dataplanes/registry-credentials";
+  };
+
+export type CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostError =
+  CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostErrors[keyof CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostErrors];
+
+export type CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponses =
+  {
+    /**
+     * Successful Response
+     */
+    201: DataplaneRegistryCredentialResponse;
+  };
+
+export type CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponse =
+  CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponses[keyof CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponses];
+
+export type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteData =
+  {
+    body?: never;
+    path: {
+      /**
+       * Credential Id
+       */
+      credential_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/dataplanes/registry-credentials/{credential_id}";
+  };
+
+export type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteError =
+  DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteErrors[keyof DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteErrors];
+
+export type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses =
+  {
+    /**
+     * Successful Response
+     */
+    204: void;
+  };
+
+export type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponse =
+  DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses[keyof DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses];

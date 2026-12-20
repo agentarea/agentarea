@@ -1983,6 +1983,34 @@ export const registry: CommandSpec[] = [
 		body: false,
 		summary: 'Revoke a join token',
 	},
+	{
+		noun: 'dataplane-registries',
+		verb: 'list',
+		fn: 'listDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet',
+		method: 'GET',
+		pathParams: [],
+		body: false,
+		summary: 'List the registry credentials the workspace machines pull with',
+	},
+	{
+		noun: 'dataplane-registries',
+		verb: 'create',
+		fn: 'createDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost',
+		method: 'POST',
+		pathParams: [],
+		body: true,
+		summary: 'Register a registry credential from a workspace secret',
+	},
+	{
+		noun: 'dataplane-registries',
+		verb: 'delete',
+		aliases: ['rm'],
+		fn: 'deleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete',
+		method: 'DELETE',
+		pathParams: ['credential_id'],
+		body: false,
+		summary: 'Delete a registry credential',
+	},
 
 	// network
 	{
