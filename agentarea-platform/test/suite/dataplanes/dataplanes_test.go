@@ -1,0 +1,95 @@
+//go:build suite
+
+// Package dataplanes pins a workspace's own machines (ADR-0075): join tokens,
+// the join that trades one for a machine key, the machines list and revoke,
+// and where the workspace runs its MCP servers.
+package dataplanes
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	h "github.com/agentarea/agentarea/agentarea-platform/test/suite/harness"
+)
+
+func TestMain(m *testing.M) { h.Main(m) }
+
+func join(t *testing.T, w *h.Workspace, token, name string) *h.Response {
+	t.Helper()
+	return w.Anonymous.Post(t, "/v1/dataplanes/join", map[string]any{
+		"token": token, "name": name, "labels": map[string]string{"zone": "office"}, "version": "suite", "backend": "docker",
+	})
+}
+
+func TestAJoinTokenAdmitsMachinesUntilItIsRevoked(t *testing.T) {
+	w := h.NewWorkspace(t)
+	created := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "office"}).Expect(http.StatusCreated).Object()
+	token, _ := created["token"].(string)
+	if !strings.HasPrefix(token, "aadpj_") || created["prefix"] == nil {
+		t.Fatalf("created %v", created)
+	}
+	listed := w.Owner.Get(t, w.Path("/dataplanes/join-tokens")).Expect(http.StatusOK).Array()
+	if len(listed) != 1 || listed[0].(map[string]any)["token"] != nil {
+		t.Fatalf("a listed token shows its secret or is missing: %v", listed)
+	}
+
+	first := join(t, w, token, "box-1").Expect(http.StatusCreated).Object()
+	join(t, w, token, "box-2").Expect(http.StatusCreated)
+	if key, _ := first["key"].(string); !strings.HasPrefix(key, "aadpk_") || first["workspace_id"] != w.ID {
+		t.Fatalf("joined %v", first)
+	}
+	machines := w.Owner.Get(t, w.Path("/dataplanes")).Expect(http.StatusOK).Array()
+	if len(machines) != 2 {
+		t.Fatalf("machines %v", machines)
+	}
+	for _, m := range machines {
+		if m.(map[string]any)["connected"] != false {
+			t.Fatalf("a machine with no socket is connected: %v", m)
+		}
+	}
+
+	w.Owner.Delete(t, w.Path("/dataplanes/join-tokens/"+created["id"].(string))).Expect(http.StatusNoContent)
+	join(t, w, token, "box-3").Expect(http.StatusUnauthorized)
+
+	w.Owner.Delete(t, w.Path("/dataplanes/"+first["id"].(string))).Expect(http.StatusNoContent)
+	// A revoked machine leaves the graph, so it is no longer listed.
+	left := w.Owner.Get(t, w.Path("/dataplanes")).Expect(http.StatusOK).Array()
+	if len(left) != 1 || left[0].(map[string]any)["name"] != "box-2" {
+		t.Fatalf("after revoke %v", left)
+	}
+	w.Owner.Delete(t, w.Path("/dataplanes/"+first["id"].(string))).Expect(http.StatusNotFound, http.StatusForbidden)
+}
+
+func TestAMachineKeyIsNotAJoinToken(t *testing.T) {
+	w := h.NewWorkspace(t)
+	created := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "office"}).Expect(http.StatusCreated).Object()
+	joined := join(t, w, created["token"].(string), "box").Expect(http.StatusCreated).Object()
+	join(t, w, joined["key"].(string), "again").Expect(http.StatusUnauthorized)
+	join(t, w, "aadpj_not-a-token-not-a-token-not-a-token", "box").Expect(http.StatusUnauthorized)
+}
+
+func TestOnlyWorkspaceAdminsManageMachines(t *testing.T) {
+	w := h.NewWorkspace(t)
+	for _, c := range []*h.Client{w.Member, w.Outsider} {
+		c.Get(t, w.Path("/dataplanes/join-tokens")).Expect(http.StatusForbidden, http.StatusNotFound)
+		c.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "x"}).Expect(http.StatusForbidden, http.StatusNotFound)
+		c.Put(t, w.Path("/dataplanes/execution"), map[string]any{"execution": "dataplanes"}).Expect(http.StatusForbidden, http.StatusNotFound)
+	}
+	w.Member.Get(t, w.Path("/dataplanes")).Expect(http.StatusForbidden)
+}
+
+func TestTheWorkspaceChoosesWhereItsMCPServersRun(t *testing.T) {
+	w := h.NewWorkspace(t)
+	got := w.Owner.Get(t, w.Path("/dataplanes/execution")).Expect(http.StatusOK).Object()
+	if got["execution"] != "platform" {
+		t.Fatalf("default %v", got)
+	}
+	put := w.Owner.Put(t, w.Path("/dataplanes/execution"), map[string]any{
+		"execution": "dataplanes", "selector": map[string]string{"zone": "office"},
+	}).Expect(http.StatusOK).Object()
+	if put["execution"] != "dataplanes" || put["selector"].(map[string]any)["zone"] != "office" {
+		t.Fatalf("put %v", put)
+	}
+	w.Owner.Put(t, w.Path("/dataplanes/execution"), map[string]any{"execution": "elsewhere"}).Expect(http.StatusBadRequest, http.StatusUnprocessableEntity)
+}
