@@ -113,6 +113,8 @@ spec:
                 secretKeyRef:
                   name: {{ include "agentarea.mcpGatewaySecretName" . }}
                   key: {{ include "agentarea.mcpTunnelSecretKey" . }}
+                  # Unset: this deployment has no workspace data planes.
+                  optional: true
             {{- if .Values.global.mcpOAuthApps.existingSecret }}
             {{- include "agentarea.mcpOAuthApps.env" . | nindent 12 }}
             {{- end }}

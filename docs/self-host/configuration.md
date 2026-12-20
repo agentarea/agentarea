@@ -321,7 +321,7 @@ are not rendered into environment variables.
 | `AGENTAREA_MCP_GATEWAY_SECRET` | required, at least 32 characters; `global.runtimeCredentials` `mcp-gateway-token`. Shared with the API and worker: the gateway and the manager's instance, monitoring and container inspection routes reject requests without it | none |
 | `AGENTAREA_MCP_PACKAGE_REPO` | `mcpManager.packageImages.repository` | `""` |
 | `AGENTAREA_MCP_IMPORT_TIMEOUT` | `mcpManager.packageImages.importTimeout` | `15m` |
-| `AGENTAREA_MCP_TUNNEL_SECRET` | required, at least 32 characters; `global.runtimeCredentials` `mcp-tunnel-token`. Shared with the API and worker: a process forwarding a request for a workspace's own machine to the process that holds its socket sends it, and only it opens the forward. Separate from `AGENTAREA_MCP_GATEWAY_SECRET`, so nothing that holds the gateway secret can run workloads on customers' machines | none |
+| `AGENTAREA_MCP_TUNNEL_SECRET` | optional, at least 32 characters when set; `global.runtimeCredentials` `mcp-tunnel-token`. Turns on workspaces' own machines (see Workspace machines below); unset, the deployment has none. Shared with the API and worker: a process forwarding a request for a workspace's own machine to the process that holds its socket sends it, and only it opens the forward. Separate from `AGENTAREA_MCP_GATEWAY_SECRET`, so nothing that holds the gateway secret can run workloads on customers' machines | none |
 | `AGENTAREA_MCP_TUNNEL_URL` | the pod's own address, `http://$(POD_IP):8000`. Where this process holds the sockets of workspaces' own machines and where the other processes forward a machine's requests to it; unset holds none. In Compose it is the `app` service | set |
 | `DOCKER_CONFIG` | `mcpManager.packageImages.registrySecret` | not set; `/etc/agentarea/mcp-registry` when a registry Secret is configured |
 
@@ -412,9 +412,19 @@ Read by `SecretManagerSettings` in the platform. On Kubernetes, set these throug
 ### Workspace machines (not in `config.yaml`)
 
 A workspace's own machines run its MCP servers ([Run MCP servers on your
-machines](/guides/mcp/run-servers-on-your-machines)). The backend, the worker and
-the MCP Manager read the cap; set it through each one's `extraEnv`, the same value
-on all three.
+machines](/guides/mcp/run-servers-on-your-machines)). A deployment has them only
+when `AGENTAREA_MCP_TUNNEL_SECRET` is set, the same value on the backend, the
+worker and the MCP Manager. To turn them on, add a random value of at least 32
+characters as the `mcp-tunnel-token` key of the runtime credentials Secret
+(`global.runtimeCredentials.existingSecret`) and restart the three; in Compose,
+set it in `.env`. Without it no machine can join or connect (`404`), creating a
+join token or choosing `dataplanes` execution answers `409` "data planes are not
+enabled on this deployment", and a workspace that already chose its machines
+fails its MCP server starts with the same reason; none of its servers run on the
+platform.
+
+The backend, the worker and the MCP Manager read the cap; set it through each
+one's `extraEnv`, the same value on all three.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|

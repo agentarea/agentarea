@@ -25,6 +25,10 @@ your machines is not metered or billed.
 
 ## Prerequisites
 
+- A deployment with data planes turned on: `AGENTAREA_MCP_TUNNEL_SECRET` set
+  ([Configuration](/self-host/configuration), Workspace machines).
+  Without it, creating a join token answers `409` "data planes are not enabled
+  on this deployment".
 - Admin of the workspace: only admins create join tokens, see machines and
   change where the workspace runs.
 - A Linux host with Docker, which can open outbound HTTPS to your AgentArea API.
