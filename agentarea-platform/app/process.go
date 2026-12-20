@@ -24,9 +24,12 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	knetguard "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
 	kobs "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/obs"
+	kscope "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/insights"
 	runsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
@@ -41,6 +44,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/events"
+	clusterhttpx "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
 )
 
@@ -97,8 +101,9 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 		health, healthAddr = &processHealth{}, cfg.Addr
 	}
 	var mcpCfg mcpConfig
+	var dpCfg dataplanes.Config
 	if callsTools {
-		mcpCfg = loadMCPConfig(l)
+		mcpCfg, dpCfg = loadMCPConfig(l), dataplanes.LoadConfig(l)
 	}
 	var pollCfg polling.Config
 	var replyCfg replies.Config
@@ -186,11 +191,23 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 	if health != nil {
 		g.Add(health.listener(healthAddr, log))
 	}
+	e := newEdge(profile.Gate, authz.Admins{})
 	if callsTools {
+		if d.Dataplanes, err = dataplanes.New(dataplanes.Deps{DB: profile.DB, Graph: profile.Graph, Redis: profile.Redis,
+			Limiter: clusterhttpx.NewRateLimiter(profile.Redis), Config: dpCfg,
+			Forward: outbound.Transport(knetguard.Internal), Workspace: e.Workspace,
+			Secrets: func(ws kscope.Workspace, actor ksecrets.Actor) dataplanes.SecretUse {
+				return d.secretCatalog(nil, ws, actor)
+			},
+			SecretValue: registryCredentials(profile.DB, profile.Secrets), Log: log}); err != nil {
+			return fmt.Errorf("data planes: %w", err)
+		}
 		var sampler ext.RuntimeSampler
-		if d.MCPRuntime, sampler, err = newMCPRuntime(ctx, mcpCfg, mcpDeps{DB: profile.DB, Secrets: profile.Secrets, Outbound: outbound, Hooks: exts.WorkloadHooks, Log: log}); err != nil {
+		if d.MCPRuntime, sampler, err = newMCPRuntime(ctx, mcpCfg, mcpDeps{DB: profile.DB, Secrets: profile.Secrets, Outbound: outbound, Hooks: exts.WorkloadHooks,
+			Machines: d.Dataplanes, Log: log}); err != nil {
 			return fmt.Errorf("mcp runtime: %w", err)
 		}
+		d.Dataplanes.Attach(d.MCPRuntime)
 		if err := attachWorkloads(ctx, exts.WorkloadHooks, ext.Workloads{Redis: profile.Redis, Backend: mcpCfg.Runtime.Backend, Runtime: sampler}); err != nil {
 			return err
 		}
@@ -200,7 +217,6 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 			return fmt.Errorf("mcp manager gateway: %w", err)
 		}
 	}
-	e := newEdge(profile.Gate, authz.Admins{})
 	m := buildModules(e, d)
 
 	var missing []string

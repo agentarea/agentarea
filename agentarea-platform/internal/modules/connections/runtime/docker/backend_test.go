@@ -132,6 +132,31 @@ func TestCreateFailsClosedWithoutTheIsolationRuntime(t *testing.T) {
 	}
 }
 
+// A machine that cannot give its default tier fails at start, saying how to
+// run without gVisor, not at its first workload.
+func TestAHostWithoutGVisorIsToldToInstallItOrChooseStandard(t *testing.T) {
+	cfg := testConfig()
+	cfg.IsolationTier = workload.IsolationUntrusted
+	r := freshHost(t, func(args []string) (reply, bool) {
+		if args[0] == "info" {
+			return reply{stdout: `{"runc":{}}`}, true
+		}
+		return reply{}, false
+	})
+	b, _ := newTestBackend(t, cfg, r)
+	err := b.CheckIsolation(context.Background())
+	var unavailable *RuntimeUnavailableError
+	if !errors.As(err, &unavailable) || !strings.Contains(err.Error(), "AGENTAREA_MCP_ISOLATION=standard") ||
+		!strings.Contains(err.Error(), "gVisor") {
+		t.Fatalf("CheckIsolation() = %v", err)
+	}
+	cfg.IsolationTier = workload.IsolationStandard
+	b, _ = newTestBackend(t, cfg, r)
+	if err := b.CheckIsolation(context.Background()); err != nil {
+		t.Fatalf("the standard tier needs no extra runtime: %v", err)
+	}
+}
+
 func TestCreateClassifiesARuntimeRefusalWithoutEchoingIt(t *testing.T) {
 	r := freshHost(t, func(args []string) (reply, bool) {
 		if args[0] == "run" {
@@ -141,7 +166,8 @@ func TestCreateClassifiesARuntimeRefusalWithoutEchoingIt(t *testing.T) {
 	})
 	b, logged := newTestBackend(t, testConfig(), r)
 	_, err := b.Create(context.Background(), spec("i-1"))
-	if err == nil || !strings.Contains(err.Error(), "no credentials") || strings.Contains(err.Error(), "reg.example.com") {
+	var refused *workload.PullRefusedError
+	if !errors.As(err, &refused) || refused.Registry != "docker.io" || refused.Authenticated || strings.Contains(err.Error(), "reg.example.com") {
 		t.Fatalf("Create() error = %v", err)
 	}
 	if !strings.Contains(logged.String(), "reg.example.com") {

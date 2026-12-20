@@ -33,6 +33,10 @@ type ClientConfig struct {
 	BaseURL string
 	Token   string
 	Timeout time.Duration
+	// TransportAuthenticates: the transport attaches the host's credential
+	// itself (a workspace's machine, reached through its socket), so the
+	// client holds and sends none.
+	TransportAuthenticates bool
 }
 
 // LoadClientConfig reads AGENTAREA_MCP_DATAPLANE_URL and
@@ -71,7 +75,7 @@ func NewClient(cfg ClientConfig, transport http.RoundTripper) (*Client, error) {
 	if err != nil || base.Scheme == "" || base.Host == "" {
 		return nil, fmt.Errorf("data-plane URL %q is not an absolute URL", cfg.BaseURL)
 	}
-	if len(cfg.Token) < minTokenLength {
+	if !cfg.TransportAuthenticates && len(cfg.Token) < minTokenLength {
 		return nil, fmt.Errorf("data-plane token must be at least %d characters", minTokenLength)
 	}
 	if transport == nil {
@@ -81,7 +85,14 @@ func NewClient(cfg ClientConfig, transport http.RoundTripper) (*Client, error) {
 	if timeout <= 0 {
 		timeout = clientTimeout
 	}
-	return &Client{base: base, token: cfg.Token, http: &http.Client{Transport: transport, Timeout: timeout}}, nil
+	token := cfg.Token
+	if cfg.TransportAuthenticates {
+		token = ""
+	}
+	// A data plane's answer is final: following its redirect would carry the
+	// request, and through the machines' transport its credential, to any host.
+	return &Client{base: base, token: token, http: &http.Client{Transport: transport, Timeout: timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
 // InstanceProxyURL is the data plane's authenticated entry point for one
@@ -97,7 +108,9 @@ func (c *Client) Authorize(r *http.Request) bool {
 	if !c.IsInstanceURL(r.URL) {
 		return false
 	}
-	r.Header.Set("Authorization", "Bearer "+c.token)
+	if c.token != "" {
+		r.Header.Set("Authorization", "Bearer "+c.token)
+	}
 	return true
 }
 
@@ -109,17 +122,26 @@ func (c *Client) IsInstanceURL(u *url.URL) bool {
 	return strings.HasPrefix(u.Path, strings.TrimRight(c.base.Path, "/")+instancesPrefix)
 }
 
+// maxReason bounds what a data plane may tell a workload's caller.
+const maxReason = 512
+
 // ResponseError is a non-2xx answer of the data plane, with its status kept.
 type ResponseError struct {
 	Status int
 	Method string
 	Path   string
 	Body   string
+	// Reason is what the data plane classified the failure as, for the
+	// workload's caller; empty when it did not.
+	Reason string
 }
 
 func (e *ResponseError) Error() string {
 	return fmt.Sprintf("data plane %s %s returned %d: %s", e.Method, e.Path, e.Status, e.Body)
 }
+
+// FailureReason is the data plane's classified reason.
+func (e *ResponseError) FailureReason() string { return e.Reason }
 
 func statusOf(err error) int {
 	var re *ResponseError
@@ -142,7 +164,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	if err != nil {
 		return fmt.Errorf("building data-plane request: %w", err)
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -156,7 +180,14 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		return fmt.Errorf("reading data-plane response: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return &ResponseError{Status: resp.StatusCode, Method: method, Path: path, Body: strings.TrimSpace(string(payload))}
+		re := &ResponseError{Status: resp.StatusCode, Method: method, Path: path, Body: strings.TrimSpace(string(payload))}
+		var classified struct {
+			Reason string `json:"reason"`
+		}
+		if json.Unmarshal(payload, &classified) == nil {
+			re.Reason = classified.Reason[:min(len(classified.Reason), maxReason)]
+		}
+		return re
 	}
 	if out == nil || len(payload) == 0 {
 		return nil
@@ -199,6 +230,17 @@ func (c *Client) Status(ctx context.Context, instanceID string) (workload.Status
 		return workload.Status{}, err
 	}
 	return st, nil
+}
+
+// Instances lists the workloads the data plane owns, by instance id.
+func (c *Client) Instances(ctx context.Context) ([]string, error) {
+	var out struct {
+		Instances []string `json:"instances"`
+	}
+	if err := c.do(ctx, http.MethodGet, apiPrefix+"/instances", nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Instances, nil
 }
 
 // Reservation asks the data plane, whose configuration sizes a new workload.

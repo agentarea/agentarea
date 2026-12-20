@@ -19,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 // Remote is a backend whose workloads are reached through it (the data plane).
@@ -48,8 +49,13 @@ type Deps struct {
 	Secrets Secrets
 	Backend workload.Backend
 	// Remote is set when Backend is the data plane.
-	Remote  Remote
-	Storage StorageIssuer
+	Remote Remote
+	// Machines are the workspaces' own machines; nil runs every workload on Backend.
+	Machines *Machines
+	// Stranded, on a deployment without data planes (Machines nil), is
+	// whether a workspace chose its own machines; its workloads are refused.
+	Stranded func(ctx context.Context, workspaceID string) (bool, error)
+	Storage  StorageIssuer
 	// Validator is nil on backends without a dry run.
 	Validator Validator
 	// Packages builds the package importer over the runtime; nil leaves
@@ -177,11 +183,45 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 	var upstream string
 	err = r.withInstanceLock(startCtx, t.InstanceID, func(ctx context.Context) error {
 		defer func(began time.Time) { report.Total = time.Since(began) }(time.Now())
-		if err := r.markStarting(ctx, id); err != nil {
+		var err error
+		for avoid := ""; ; {
+			if err := r.place(ctx, inst, avoid); err != nil {
+				report.Fail(gateway.StepAdmission)
+				return err
+			}
+			// A workload that runs on its machine stays bound to it.
+			kept := onMachine(inst) && live(inst.State)
+			if err := r.markStarting(ctx, id); err != nil {
+				return err
+			}
+			upstream, err = r.ensureReady(ctx, inst, report)
+			if err == nil || !onMachine(inst) || !errors.Is(err, dataplanesapi.ErrUnavailable) {
+				break
+			}
+			// A machine whose socket's holder cannot be reached is not
+			// connected, though its lease has yet to expire: it reconnects to
+			// another process, so its workload waits for it; a new one starts
+			// on another machine.
+			if kept {
+				r.d.Log.WarnContext(ctx, "an MCP workload's data plane cannot be reached; it stays bound while the machine reconnects",
+					"instance_id", inst.ID, "dataplane_id", inst.DataplaneID, "error", err.Error())
+				err = &NoDataplaneError{WorkspaceID: inst.WorkspaceID, Reconnecting: true}
+				break
+			}
+			if avoid != "" {
+				break
+			}
+			avoid = inst.DataplaneID
+			r.d.Log.WarnContext(ctx, "an MCP workload's data plane cannot be reached; placing it on another", "instance_id", inst.ID,
+				"dataplane_id", avoid, "error", err.Error())
+			if err := r.release(ctx, inst.ID); err != nil {
+				return err
+			}
+		}
+		var reconnecting *NoDataplaneError
+		if errors.As(err, &reconnecting) && reconnecting.Reconnecting {
 			return err
 		}
-		var err error
-		upstream, err = r.ensureReady(ctx, inst, report)
 		if err != nil {
 			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failureMarkTimeout)
 			defer cancel()
@@ -202,8 +242,8 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 		return gateway.Admission{}, err
 	}
 	adm := gateway.Admission{Upstream: upstream, Lease: &lease{r: r, id: id, request: rid}}
-	if r.d.Remote != nil {
-		adm.Remote, adm.Authorize = true, r.d.Remote.Authorize
+	if remote := r.remoteOf(inst); remote != nil {
+		adm.Remote, adm.Authorize = true, remote.Authorize
 	}
 	return adm, nil
 }
@@ -263,7 +303,25 @@ func (e *retirementError) As(target any) bool {
 
 // Health reports the workload (GET /instances/{id}/health).
 func (r *Runtime) Health(ctx context.Context, instanceID string) (service.RuntimeHealth, error) {
-	st, err := r.d.Backend.Status(ctx, instanceID)
+	inst := &instance{ID: instanceID}
+	row, err := r.loadRow(ctx, instanceID)
+	switch {
+	case err == nil:
+		inst.WorkspaceID = row.WorkspaceID
+		if row.DataplaneID.Valid {
+			inst.DataplaneID = row.DataplaneID.UUID.String()
+		}
+	case !errors.Is(err, gateway.ErrInstanceNotFound):
+		return service.RuntimeHealth{}, err
+	}
+	reachable, err := r.resolve(ctx, inst)
+	if err != nil {
+		return service.RuntimeHealth{}, err
+	}
+	if !reachable {
+		return service.RuntimeHealth{}, service.ErrRuntimeNotRunning
+	}
+	st, err := r.backendOf(inst).Status(ctx, instanceID)
 	if errors.Is(err, workload.ErrNotFound) {
 		return service.RuntimeHealth{}, service.ErrRuntimeNotRunning
 	}
@@ -273,7 +331,7 @@ func (r *Runtime) Health(ctx context.Context, instanceID string) (service.Runtim
 	if !ready(st.Status) {
 		return service.RuntimeHealth{Healthy: false, Status: st.Status}, nil
 	}
-	if r.d.Remote != nil || st.InternalURL == "" {
+	if r.remoteOf(inst) != nil || st.InternalURL == "" {
 		return service.RuntimeHealth{Healthy: true, Status: st.Status}, nil
 	}
 	if err := waitListening(ctx, st.InternalURL, time.Now().Add(healthDialTimeout)); err != nil {
@@ -325,6 +383,9 @@ func plainNumbers(v any) any {
 func (r *Runtime) ImportPackage(ctx context.Context, instanceID string) (service.ImportedPackage, error) {
 	if r.packages == nil {
 		return service.ImportedPackage{}, errors.New("MCP package import is not configured")
+	}
+	if err := r.refuseImportOnMachines(ctx, instanceID); err != nil {
+		return service.ImportedPackage{}, err
 	}
 	return r.packages.Import(ctx, instanceID)
 }

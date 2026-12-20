@@ -52,6 +52,9 @@ type container struct {
 	isolation   workload.Isolation
 	memory      string
 	cpu         string
+	// pulled: the image was pulled with the workspace's credential, and the
+	// run must not pull it again without one.
+	pulled bool
 }
 
 func (c Config) fromSpec(spec workload.Spec) (container, error) {
@@ -108,6 +111,9 @@ func (c Config) runArgs(ct container) []string {
 		args = append(args, "--label", k+"="+ct.labels[k])
 	}
 	args = append(args, "--label", ownerLabel+"="+ct.serviceName)
+	if ct.pulled {
+		args = append(args, "--pull", "never")
+	}
 	args = append(args, isolationRunArgs(ct.isolation)...)
 	if memory := firstNonEmpty(ct.memory, c.DefaultMemory); memory != "" {
 		args = append(args, "--memory", memory)

@@ -17,6 +17,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 const (
@@ -45,7 +46,10 @@ type Backend struct {
 	log     *slog.Logger
 }
 
-var _ workload.Backend = (*Backend)(nil)
+var (
+	_ workload.Backend = (*Backend)(nil)
+	_ workload.Lister  = (*Backend)(nil)
+)
 
 // New connects to the execution cluster cfg names.
 func New(cfg Config, log *slog.Logger) (*Backend, error) {
@@ -133,7 +137,7 @@ func (b *Backend) Create(ctx context.Context, spec workload.Spec) (workload.Stat
 		return workload.Status{}, fmt.Errorf("check existing resources of %s: %w", name, err)
 	}
 	for _, create := range []func(context.Context, string, workload.Spec) error{
-		b.createConfigMap, b.createSecret, b.createDeployment, b.createService,
+		b.createConfigMap, b.createSecret, b.createPullSecret, b.createDeployment, b.createService,
 	} {
 		if err := create(ctx, name, spec); err != nil {
 			if cerr := b.cleanup(ctx, name); cerr != nil {
@@ -294,6 +298,22 @@ func (b *Backend) graphComplete(ctx context.Context, name string) (bool, error) 
 	return true, nil
 }
 
+// Instances lists the instances whose Deployment's pods carry label=value.
+func (b *Backend) Instances(ctx context.Context, label, value string) ([]string, error) {
+	selector := labels.SelectorFromSet(labels.Set{managedByLabel: managedByValue}).String()
+	deployments, err := b.client.AppsV1().Deployments(b.cfg.Namespace).List(ctx, metav1.ListOptions{LabelSelector: selector})
+	if err != nil {
+		return nil, fmt.Errorf("list deployments: %w", err)
+	}
+	var out []string
+	for _, d := range deployments.Items {
+		if id := d.Spec.Template.Annotations[instanceIDKey]; id != "" && d.Spec.Template.Labels[label] == value {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 // findName finds the instance's resource name by the instance id its
 // Deployment's pod template or its ConfigMap carries.
 func (b *Backend) findName(ctx context.Context, instanceID string) (string, error) {
@@ -349,6 +369,9 @@ func (b *Backend) startupCrash(ctx context.Context, d *appsv1.Deployment) (strin
 			// A run that passed the startup probe has started; lost readiness is not a crash.
 			if c.Name != serverContainerName || c.Ready || (c.Started != nil && *c.Started) {
 				continue
+			}
+			if refused := pullRefusedBy(pod, c, d.Name+"-pull"); refused != nil {
+				return refused.Error(), true, nil
 			}
 			if t := c.State.Terminated; t != nil {
 				return strings.TrimSpace(t.Message), true, nil
@@ -410,4 +433,25 @@ func commonLabels(name string) map[string]string {
 		managedByLabel:               managedByValue,
 		"agentarea.io/instance":      name,
 	}
+}
+
+// pullRefusedBy is a server container its registry would not let the node
+// pull: it never starts, so it is stopped now rather than at the startup
+// timeout. A pull that failed otherwise may still succeed and is left to retry.
+func pullRefusedBy(pod corev1.Pod, c corev1.ContainerStatus, pullSecret string) *workload.PullRefusedError {
+	w := c.State.Waiting
+	if w == nil || (w.Reason != "ErrImagePull" && w.Reason != "ImagePullBackOff") || !workload.PullRefusal(w.Message) {
+		return nil
+	}
+	image := c.Image
+	for _, ct := range pod.Spec.Containers {
+		if ct.Name == serverContainerName {
+			image = ct.Image
+		}
+	}
+	authenticated := false
+	for _, s := range pod.Spec.ImagePullSecrets {
+		authenticated = authenticated || s.Name == pullSecret
+	}
+	return &workload.PullRefusedError{Registry: dataplanesapi.RegistryHost(image), Image: image, Authenticated: authenticated}
 }

@@ -77,6 +77,7 @@ func NewHost(cfg HostConfig, backend workload.Backend, log *slog.Logger, extra f
 	})
 	r := authed{mux: mux, auth: h.authenticate}
 	r.Handle("POST /instances", http.HandlerFunc(h.create))
+	r.Handle("GET /instances", http.HandlerFunc(h.list))
 	r.Handle("GET /reservation", http.HandlerFunc(h.reservation))
 	r.Handle("GET /instances/{id}", http.HandlerFunc(h.get))
 	r.Handle("DELETE /instances/{id}", http.HandlerFunc(h.delete))
@@ -164,11 +165,36 @@ func (h *host) create(w http.ResponseWriter, r *http.Request) {
 	st, err := h.backend.Create(r.Context(), spec)
 	if err != nil {
 		h.log.Error("data plane failed to create instance", "instance_id", spec.InstanceID, "error", err)
-		writeError(w, http.StatusInternalServerError, err.Error())
+		body := map[string]string{"error": err.Error()}
+		var classified interface{ FailureReason() string }
+		if errors.As(err, &classified) {
+			body["reason"] = classified.FailureReason()
+		}
+		writeJSON(w, http.StatusInternalServerError, body)
 		return
 	}
 	h.log.Info("data plane created instance", "instance_id", spec.InstanceID, "image", spec.Image, "runtime_class", spec.RuntimeClass)
 	writeJSON(w, http.StatusCreated, st)
+}
+
+// list names the workloads this data plane owns, so a control plane that
+// lost track of one (a socket that dropped mid-start) can remove it.
+func (h *host) list(w http.ResponseWriter, r *http.Request) {
+	l, ok := h.backend.(workload.Lister)
+	if !ok {
+		writeError(w, http.StatusNotImplemented, "this backend cannot list its workloads")
+		return
+	}
+	ids, err := l.Instances(r.Context(), OwnerLabel, h.cfg.ID)
+	if err != nil {
+		h.log.Error("data plane failed to list its instances", "error", err)
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string][]string{"instances": ids})
 }
 
 func (h *host) reservation(w http.ResponseWriter, r *http.Request) {
@@ -285,4 +311,30 @@ func waitListening(ctx context.Context, internalURL string, deadline time.Time) 
 		case <-time.After(pollInterval):
 		}
 	}
+}
+
+// RemoveOwned deletes every workload the data plane owner created on backend,
+// the ones its label marks, and names each it removed: a revoked machine
+// leaves nothing of the workspace running. A workload that would not go is in
+// the error; the rest are still removed.
+func RemoveOwned(ctx context.Context, backend workload.Backend, owner string, log *slog.Logger) ([]string, error) {
+	l, ok := backend.(workload.Lister)
+	if !ok {
+		return nil, errors.New("this backend cannot list its workloads, so none were removed")
+	}
+	ids, err := l.Instances(ctx, OwnerLabel, owner)
+	if err != nil {
+		return nil, fmt.Errorf("list the workloads of data plane %s: %w", owner, err)
+	}
+	var removed []string
+	var errs []error
+	for _, id := range ids {
+		if err := backend.Delete(ctx, id); err != nil {
+			errs = append(errs, fmt.Errorf("remove workload %s: %w", id, err))
+			continue
+		}
+		log.InfoContext(ctx, "removed a workload of the revoked data plane", "instance_id", id)
+		removed = append(removed, id)
+	}
+	return removed, errors.Join(errs...)
 }

@@ -76,6 +76,11 @@ If release name contains chart name it will be used as a full name.
 {{- define "agentarea.mcpGatewaySecretKey" -}}
 {{- required "global.runtimeCredentials.keys.mcpGateway is required" .Values.global.runtimeCredentials.keys.mcpGateway -}}
 {{- end -}}
+{{/* Bearer one control-plane pod sends another when it forwards a request
+     for a workspace machine whose socket that pod holds (ADR-0075). */}}
+{{- define "agentarea.mcpTunnelSecretKey" -}}
+{{- required "global.runtimeCredentials.keys.mcpTunnel is required" .Values.global.runtimeCredentials.keys.mcpTunnel -}}
+{{- end -}}
 
 {{/*
 Provider-neutral sandbox runtime configuration of the sandbox control plane and
@@ -697,5 +702,23 @@ is false. Call as: include "agentarea.waitForMigrations" . | nindent N
   resources:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+A workspace's own machine joins and holds its socket at the MCP role, which
+runs its workloads (ADR-0075). Empty without the MCP role.
+*/}}
+{{- define "agentarea.backend.dataplanePaths" -}}
+{{- if .Values.mcpManager.enabled }}
+{{- range list "/v1/dataplanes/join" "/v1/dataplanes/connect" }}
+- path: {{ . }}
+  pathType: Exact
+  backend:
+    service:
+      name: {{ include "agentarea.fullname" $ }}-mcp-manager
+      port:
+        name: http
+{{- end }}
 {{- end }}
 {{- end }}

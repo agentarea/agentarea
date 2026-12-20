@@ -1,6 +1,8 @@
 -- name: LoadInstance :one
-SELECT c.id::text AS instance_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by
+SELECT c.id::text AS instance_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by,
+  r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
+LEFT JOIN mcp_runtime_instances r ON r.instance_id = c.id
 WHERE c.id = $1;
 
 -- name: MarkStarting :execrows
@@ -68,10 +70,28 @@ UPDATE mcp_runtime_instances SET state = @state, last_error = NULLIF(@last_error
 WHERE instance_id = @instance_id;
 
 -- name: LifecycleRow :one
-SELECT c.workspace_id, r.generation, r.state, r.updated_at
+SELECT c.workspace_id, r.generation, r.state, r.updated_at, r.dataplane_id
 FROM mcp_runtime_instances r
 JOIN connections c ON c.id = r.instance_id
 WHERE r.instance_id = $1;
 
 -- name: CountByState :many
 SELECT state, count(*)::bigint AS n FROM mcp_runtime_instances GROUP BY state;
+
+-- name: BindDataplane :exec
+INSERT INTO mcp_runtime_instances (instance_id, generation, state, last_used_at, updated_at, dataplane_id)
+VALUES (@instance_id, 0, 'dormant', now(), now(), @dataplane_id)
+ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id;
+
+-- name: UnbindDataplane :exec
+UPDATE mcp_runtime_instances SET dataplane_id = NULL WHERE instance_id = $1;
+
+-- name: DataplaneLoad :many
+SELECT dataplane_id::uuid AS dataplane_id, count(*)::bigint AS n FROM mcp_runtime_instances
+WHERE dataplane_id = ANY(@ids::uuid[]) GROUP BY dataplane_id;
+
+-- name: BoundTo :many
+SELECT instance_id FROM mcp_runtime_instances WHERE dataplane_id = $1;
+
+-- name: InstancesOfWorkspace :many
+SELECT id FROM connections WHERE id = ANY(@ids::uuid[]) AND workspace_id = @workspace_id;

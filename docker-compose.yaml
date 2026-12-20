@@ -52,6 +52,8 @@ x-platform-env: &platform-env
   AGENTAREA_MCP_MANAGER_URL: http://agentarea-mcp-manager:80
   AGENTAREA_MCP_STORAGE_URL: http://agentarea-mcp-manager:80
   AGENTAREA_MCP_GATEWAY_SECRET: ${AGENTAREA_MCP_GATEWAY_SECRET:?AGENTAREA_MCP_GATEWAY_SECRET is required; run scripts/gen-dev-secrets.sh}
+  # Workspaces' own machines (data planes); empty: this deployment has none.
+  AGENTAREA_MCP_TUNNEL_SECRET: ${AGENTAREA_MCP_TUNNEL_SECRET:-}
   AGENTAREA_MCP_OAUTH_APPS: ${AGENTAREA_MCP_OAUTH_APPS:-[]}
   # MCP workloads run on this host's Docker daemon, on the segregated MCP
   # network rather than the default one that carries the database and Redis.
@@ -111,6 +113,8 @@ services:
     environment:
       <<: *platform-env
       PORT: "8000"
+      # Workspaces' own machines (agentarea dataplane) hold their socket here.
+      AGENTAREA_MCP_TUNNEL_URL: http://app:8000
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     extra_hosts:

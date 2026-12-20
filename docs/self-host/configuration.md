@@ -42,7 +42,7 @@ Every variable AgentArea reads is `AGENTAREA_<DOMAIN>_<KEY>`, at most 40
 characters, with at most three segments after the domain. The domain comes from
 a closed list: `DB` `S3` `AUTH` `AUTHZ` `SECRET` `MCP` `SANDBOX` `TEMPORAL`
 `WORKER` `TASK` `TRIGGER` `CHANNEL` `EVENT` `CORS` `LOG` `REDIS` `KAFKA` `TOOL` `K8S`
-`API` `HTTP` `OTEL` `BILLING` `METRICS` `A2A` `SPEND` `ANALYTICS` `BUNDLE`. Domains are whole words; only
+`API` `HTTP` `OTEL` `BILLING` `METRICS` `A2A` `SPEND` `ANALYTICS` `BUNDLE` `DATAPLANE`. Domains are whole words; only
 established acronyms are abbreviated. A handful of
 app-level names carry no domain — `AGENTAREA_ENV`, `AGENTAREA_API_URL`,
 `AGENTAREA_APP_URL`, `AGENTAREA_EDITION`.
@@ -321,6 +321,8 @@ are not rendered into environment variables.
 | `AGENTAREA_MCP_GATEWAY_SECRET` | required, at least 32 characters; `global.runtimeCredentials` `mcp-gateway-token`. Shared with the API and worker: the gateway and the manager's instance, monitoring and container inspection routes reject requests without it | none |
 | `AGENTAREA_MCP_PACKAGE_REPO` | `mcpManager.packageImages.repository` | `""` |
 | `AGENTAREA_MCP_IMPORT_TIMEOUT` | `mcpManager.packageImages.importTimeout` | `15m` |
+| `AGENTAREA_MCP_TUNNEL_SECRET` | optional, at least 32 characters when set; `global.runtimeCredentials` `mcp-tunnel-token`. Turns on workspaces' own machines (see Workspace machines below); unset, the deployment has none. Shared with the API and worker: a process forwarding a request for a workspace's own machine to the process that holds its socket sends it, and only it opens the forward. Separate from `AGENTAREA_MCP_GATEWAY_SECRET`, so nothing that holds the gateway secret can run workloads on customers' machines | none |
+| `AGENTAREA_MCP_TUNNEL_URL` | the pod's own address, `http://$(POD_IP):8000`. Where this process holds the sockets of workspaces' own machines and where the other processes forward a machine's requests to it; unset holds none. In Compose it is the `app` service | set |
 | `DOCKER_CONFIG` | `mcpManager.packageImages.registrySecret` | not set; `/etc/agentarea/mcp-registry` when a registry Secret is configured |
 
 An empty `AGENTAREA_MCP_PACKAGE_REPO` uses the local Docker image store only when
@@ -406,6 +408,33 @@ Read by `SecretManagerSettings` in the platform. On Kubernetes, set these throug
 | `AGENTAREA_SECRET_ENDPOINT` | string | unset | Infisical host. Defaults to `https://app.infisical.com` when unset. |
 | `AGENTAREA_SECRET_CLIENT_ID` | string | unset | Infisical client ID. Required when type is `infisical`. |
 | `AGENTAREA_SECRET_CLIENT_SECRET` | string | unset | Infisical client secret. Required when type is `infisical`. |
+
+### Workspace machines (not in `config.yaml`)
+
+A workspace's own machines run its MCP servers ([Run MCP servers on your
+machines](/guides/mcp/run-servers-on-your-machines)). A deployment has them only
+when `AGENTAREA_MCP_TUNNEL_SECRET` is set, the same value on the backend, the
+worker and the MCP Manager. To turn them on, add a random value of at least 32
+characters as the `mcp-tunnel-token` key of the runtime credentials Secret
+(`global.runtimeCredentials.existingSecret`) and restart the three; in Compose,
+set it in `.env`. Without it no machine can join or connect (`404`), creating a
+join token or choosing `dataplanes` execution answers `409` "data planes are not
+enabled on this deployment", and a workspace that already chose its machines
+fails its MCP server starts with the same reason; none of its servers run on the
+platform.
+
+The backend, the worker and the MCP Manager read the cap; set it through each
+one's `extraEnv`, the same value on all three.
+
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `AGENTAREA_DATAPLANE_MAX_MACHINES` | integer | `50` | Machines one workspace may have joined and not revoked, seen within 30 days (or, never connected, joined within 24 hours). A join past it answers `409`; revoking a machine frees its place. |
+
+On the machine itself, `agentarea dataplane` reads:
+
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `AGENTAREA_DATAPLANE_JOIN_TOKEN` | string | unset | The join token the machine trades for its key on its first start; or a file named by `--join-file`, not both. A machine that already holds a key does not need it. |
 
 ### Event streams (not in `config.yaml`)
 

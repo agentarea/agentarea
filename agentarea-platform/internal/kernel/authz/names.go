@@ -11,6 +11,8 @@ const (
 	TypeRoleAssignment = "role_assignment"
 	TypeProject        = "project"
 	TypeResource       = "resource"
+	// TypeDataplane is a workspace's own machine (ADR-0075).
+	TypeDataplane = "dataplane"
 )
 
 // Relations of the packaged model.
@@ -45,6 +47,9 @@ const (
 	ConnectionsGet               = "connections_get"
 	ConnectionsToolsCallReadOnly = "connections_tools_call_read_only"
 	ConnectionsToolsCall         = "connections_tools_call"
+
+	// DataplanesManage is who may manage a workspace's own machines: an admin.
+	DataplanesManage = "dataplanes_manage"
 )
 
 // Wildcard subjects: every user, every agent.

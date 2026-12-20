@@ -105,6 +105,13 @@ spec:
                 secretKeyRef:
                   name: {{ include "agentarea.mcpGatewaySecretName" . }}
                   key: {{ include "agentarea.mcpGatewaySecretKey" . }}
+            - name: AGENTAREA_MCP_TUNNEL_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "agentarea.mcpGatewaySecretName" . }}
+                  key: {{ include "agentarea.mcpTunnelSecretKey" . }}
+                  # Unset: this deployment has no workspace data planes.
+                  optional: true
             {{- include "agentarea.sandboxRuntime.envs" . | nindent 12 }}
             {{- include "agentarea.mcpManager.envs" . | nindent 12 }}
             {{- include "agentarea.temporal.envs" . | nindent 12 }}
@@ -113,6 +120,15 @@ spec:
             - name: AGENTAREA_SHUTDOWN_TIMEOUT
               value: {{ printf "%ds" (add (int .Values.mcpManager.shutdownTimeout) 10) | quote }}
             {{- include "agentarea.mcpRuntime.podEnvs" . | nindent 12 }}
+            {{- include "agentarea.authz.envs" . | nindent 12 }}
+            {{- /* Workspaces' own machines hold their socket on one pod; the
+                   other pods reach it at this address (ADR-0075). */}}
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: AGENTAREA_MCP_TUNNEL_URL
+              value: "http://$(POD_IP):8000"
             {{- include "agentarea.telemetry.envs" (dict "root" . "image" .Values.global.image) | nindent 12 }}
             {{- if or .Values.mcpManager.envVars .Values.global.envVars }}
             {{- $mcpEnv := default dict .Values.mcpManager.envVars -}}

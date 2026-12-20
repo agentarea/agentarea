@@ -94,6 +94,7 @@ AGENTAREA_SANDBOX_CLEANUP_SECRET
 AGENTAREA_SANDBOX_FILE_SECRET
 AGENTAREA_SANDBOX_CONTROL_SECRET
 AGENTAREA_MCP_GATEWAY_SECRET
+AGENTAREA_MCP_TUNNEL_SECRET
 OPENFGA_AUTHN_PRESHARED_KEY'
 
 # $1 key, $2 path receiving the Kratos private JWKS.
@@ -102,7 +103,7 @@ secret_value_for() {
     AGENTAREA_AUTH_JWKS_B64) generate_jwks "$2" ;;
     # HMAC keys, not Ory cipher secrets, so no 32-character constraint. The
     # glob also covers sandbox secrets added later.
-    AGENTAREA_SANDBOX_*_SECRET | AGENTAREA_MCP_GATEWAY_SECRET) random_token 32 ;;
+    AGENTAREA_SANDBOX_*_SECRET | AGENTAREA_MCP_GATEWAY_SECRET | AGENTAREA_MCP_TUNNEL_SECRET) random_token 32 ;;
     *) random_secret_32 ;;
   esac
 }

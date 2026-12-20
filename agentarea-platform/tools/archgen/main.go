@@ -28,7 +28,7 @@ const mod = "github.com/agentarea/agentarea/agentarea-platform"
 // modules is the module table. Adding a module is one line here.
 func modules() []string {
 	return []string{
-		"agents", "catalog", "connections", "governance", "identity", "insights",
+		"agents", "catalog", "connections", "dataplanes", "governance", "identity", "insights",
 		"models", "projects", "runs", "sandbox", "streams", "wallet",
 	}
 }

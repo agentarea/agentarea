@@ -88,6 +88,12 @@ import type {
   CreateConnectionV1ConnectionsPostData,
   CreateConnectionV1ConnectionsPostErrors,
   CreateConnectionV1ConnectionsPostResponses,
+  CreateDataplaneJoinTokenV1DataplanesJoinTokensPostData,
+  CreateDataplaneJoinTokenV1DataplanesJoinTokensPostErrors,
+  CreateDataplaneJoinTokenV1DataplanesJoinTokensPostResponses,
+  CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostData,
+  CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostErrors,
+  CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponses,
   CreateEgressExitV1EgressExitsPostData,
   CreateEgressExitV1EgressExitsPostErrors,
   CreateEgressExitV1EgressExitsPostResponses,
@@ -190,6 +196,9 @@ import type {
   DeleteConnectionV1ConnectionsConnectionIdDeleteData,
   DeleteConnectionV1ConnectionsConnectionIdDeleteErrors,
   DeleteConnectionV1ConnectionsConnectionIdDeleteResponses,
+  DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteData,
+  DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteErrors,
+  DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses,
   DeleteEgressExitV1EgressExitsExitIdDeleteData,
   DeleteEgressExitV1EgressExitsExitIdDeleteErrors,
   DeleteEgressExitV1EgressExitsExitIdDeleteResponses,
@@ -363,6 +372,9 @@ import type {
   GetDashboardV1DashboardGetData,
   GetDashboardV1DashboardGetErrors,
   GetDashboardV1DashboardGetResponses,
+  GetDataplaneExecutionV1DataplanesExecutionGetData,
+  GetDataplaneExecutionV1DataplanesExecutionGetErrors,
+  GetDataplaneExecutionV1DataplanesExecutionGetResponses,
   GetEgressExitV1EgressExitsExitIdGetData,
   GetEgressExitV1EgressExitsExitIdGetErrors,
   GetEgressExitV1EgressExitsExitIdGetResponses,
@@ -592,6 +604,15 @@ import type {
   ListConnectionsV1ConnectionsGetData,
   ListConnectionsV1ConnectionsGetErrors,
   ListConnectionsV1ConnectionsGetResponses,
+  ListDataplaneJoinTokensV1DataplanesJoinTokensGetData,
+  ListDataplaneJoinTokensV1DataplanesJoinTokensGetErrors,
+  ListDataplaneJoinTokensV1DataplanesJoinTokensGetResponses,
+  ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetData,
+  ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetErrors,
+  ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponses,
+  ListDataplanesV1DataplanesGetData,
+  ListDataplanesV1DataplanesGetErrors,
+  ListDataplanesV1DataplanesGetResponses,
   ListEgressExitsV1EgressExitsGetData,
   ListEgressExitsV1EgressExitsGetErrors,
   ListEgressExitsV1EgressExitsGetResponses,
@@ -813,6 +834,12 @@ import type {
   ProxyInstanceV1McpInstanceIdMcpPostData,
   ProxyInstanceV1McpInstanceIdMcpPostErrors,
   ProxyInstanceV1McpInstanceIdMcpPostResponses,
+  PutDataplaneExecutionV1DataplanesExecutionPutData,
+  PutDataplaneExecutionV1DataplanesExecutionPutErrors,
+  PutDataplaneExecutionV1DataplanesExecutionPutResponses,
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutData,
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
   ReadAgentCardV1A2aAgentCardsPostData,
   ReadAgentCardV1A2aAgentCardsPostErrors,
   ReadAgentCardV1A2aAgentCardsPostResponses,
@@ -873,6 +900,12 @@ import type {
   RevokeApiKeyV1ApiKeysTokenIdDeleteData,
   RevokeApiKeyV1ApiKeysTokenIdDeleteErrors,
   RevokeApiKeyV1ApiKeysTokenIdDeleteResponses,
+  RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteData,
+  RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteErrors,
+  RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses,
+  RevokeDataplaneV1DataplanesDataplaneIdDeleteData,
+  RevokeDataplaneV1DataplanesDataplaneIdDeleteErrors,
+  RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses,
   RevokeFolderLinkV1ProjectsProjectIdLinkDeleteData,
   RevokeFolderLinkV1ProjectsProjectIdLinkDeleteErrors,
   RevokeFolderLinkV1ProjectsProjectIdLinkDeleteResponses,
@@ -13143,5 +13176,378 @@ export const removeConnectionFromClientV1ClientsClientIdConnectionsConnectionIdD
         },
       ],
       url: "/v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id}",
+      ...options,
+    });
+
+/**
+ * List Dataplanes
+ *
+ * List the workspace's own machines, each with whether it is connected.
+ */
+export const listDataplanesV1DataplanesGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<ListDataplanesV1DataplanesGetData, ThrowOnError>
+): RequestResult<
+  ListDataplanesV1DataplanesGetResponses,
+  ListDataplanesV1DataplanesGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListDataplanesV1DataplanesGetResponses,
+    ListDataplanesV1DataplanesGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/dataplanes",
+    ...options,
+  });
+
+/**
+ * List Dataplane Join Tokens
+ *
+ * List the workspace's join tokens, revoked ones too. Secrets are never shown again.
+ */
+export const listDataplaneJoinTokensV1DataplanesJoinTokensGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<
+    ListDataplaneJoinTokensV1DataplanesJoinTokensGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListDataplaneJoinTokensV1DataplanesJoinTokensGetResponses,
+  ListDataplaneJoinTokensV1DataplanesJoinTokensGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListDataplaneJoinTokensV1DataplanesJoinTokensGetResponses,
+    ListDataplaneJoinTokensV1DataplanesJoinTokensGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/dataplanes/join-tokens",
+    ...options,
+  });
+
+/**
+ * Create Dataplane Join Token
+ *
+ * Create a reusable token that admits machines into the workspace. The token is shown once.
+ */
+export const createDataplaneJoinTokenV1DataplanesJoinTokensPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    CreateDataplaneJoinTokenV1DataplanesJoinTokensPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  CreateDataplaneJoinTokenV1DataplanesJoinTokensPostResponses,
+  CreateDataplaneJoinTokenV1DataplanesJoinTokensPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateDataplaneJoinTokenV1DataplanesJoinTokensPostResponses,
+    CreateDataplaneJoinTokenV1DataplanesJoinTokensPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/dataplanes/join-tokens",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Revoke Dataplane Join Token
+ *
+ * Stop a join token admitting machines. Machines it admitted stay.
+ */
+export const revokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteData,
+    ThrowOnError
+  >
+): RequestResult<
+  RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses,
+  RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses,
+    RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/dataplanes/join-tokens/{token_id}",
+    ...options,
+  });
+
+/**
+ * Get Dataplane Execution
+ *
+ * Where the workspace's MCP workloads run.
+ */
+export const getDataplaneExecutionV1DataplanesExecutionGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<
+    GetDataplaneExecutionV1DataplanesExecutionGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  GetDataplaneExecutionV1DataplanesExecutionGetResponses,
+  GetDataplaneExecutionV1DataplanesExecutionGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    GetDataplaneExecutionV1DataplanesExecutionGetResponses,
+    GetDataplaneExecutionV1DataplanesExecutionGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/dataplanes/execution",
+    ...options,
+  });
+
+/**
+ * Put Dataplane Execution
+ *
+ * Choose where the workspace's MCP workloads run. Running workloads stay where they are until they stop.
+ */
+export const putDataplaneExecutionV1DataplanesExecutionPut = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    PutDataplaneExecutionV1DataplanesExecutionPutData,
+    ThrowOnError
+  >
+): RequestResult<
+  PutDataplaneExecutionV1DataplanesExecutionPutResponses,
+  PutDataplaneExecutionV1DataplanesExecutionPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    PutDataplaneExecutionV1DataplanesExecutionPutResponses,
+    PutDataplaneExecutionV1DataplanesExecutionPutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/dataplanes/execution",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Revoke Dataplane
+ *
+ * Revoke a machine: its key stops working and its socket is dropped.
+ */
+export const revokeDataplaneV1DataplanesDataplaneIdDelete = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    RevokeDataplaneV1DataplanesDataplaneIdDeleteData,
+    ThrowOnError
+  >
+): RequestResult<
+  RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses,
+  RevokeDataplaneV1DataplanesDataplaneIdDeleteErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses,
+    RevokeDataplaneV1DataplanesDataplaneIdDeleteErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}",
+    ...options,
+  });
+
+/**
+ * Put Dataplane Labels
+ *
+ * Set the labels placement selects a machine by. The machine's own report never changes them.
+ */
+export const putDataplaneLabelsV1DataplanesDataplaneIdLabelsPut = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutData,
+    ThrowOnError
+  >
+): RequestResult<
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
+    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * List Dataplane Registry Credentials
+ *
+ * List the registry credentials the workspace's machines pull images with. Secret values are never shown.
+ */
+export const listDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet =
+  <ThrowOnError extends boolean = false>(
+    options?: Options<
+      ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponses,
+    ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetErrors,
+    ThrowOnError
+  > =>
+    (options?.client ?? client).get<
+      ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponses,
+      ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/dataplanes/registry-credentials",
+      ...options,
+    });
+
+/**
+ * Create Dataplane Registry Credential
+ *
+ * Register how the workspace's machines pull images from a registry: a username and a workspace secret holding the password or token, read when a workload starts.
+ */
+export const createDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponses,
+    CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).post<
+      CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponses,
+      CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/dataplanes/registry-credentials",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+
+/**
+ * Delete Dataplane Registry Credential
+ *
+ * Stop the workspace's machines pulling with this credential. Its secret stays.
+ */
+export const deleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses,
+    DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).delete<
+      DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses,
+      DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/dataplanes/registry-credentials/{credential_id}",
       ...options,
     });

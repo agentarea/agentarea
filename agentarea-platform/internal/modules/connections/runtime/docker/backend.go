@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 // Backend is workload.Backend over a Docker or Podman CLI.
@@ -22,7 +23,10 @@ type Backend struct {
 	log *slog.Logger
 }
 
-var _ workload.Backend = (*Backend)(nil)
+var (
+	_ workload.Backend = (*Backend)(nil)
+	_ workload.Lister  = (*Backend)(nil)
+)
 
 // New runs workloads through the configured runtime binary.
 func New(cfg Config, log *slog.Logger) (*Backend, error) {
@@ -68,10 +72,19 @@ func (b *Backend) Create(ctx context.Context, spec workload.Spec) (workload.Stat
 	if occupied >= b.cfg.MaxContainers {
 		return workload.Status{}, fmt.Errorf("maximum container limit reached (%d)", b.cfg.MaxContainers)
 	}
+	if spec.PullAuth != nil {
+		if err := b.pullWithAuth(ctx, ct.image, *spec.PullAuth); err != nil {
+			return workload.Status{}, err
+		}
+		ct.pulled = true
+	}
 	stdout, stderr, err := b.run.Run(ctx, b.cfg.runArgs(ct)...)
 	if err != nil {
 		b.log.ErrorContext(ctx, "container runtime refused the MCP workload",
 			"container", ct.name, "error", err, "output", strings.TrimSpace(string(stderr)))
+		if workload.PullRefusal(string(stderr)) {
+			return workload.Status{}, &workload.PullRefusedError{Registry: dataplanesapi.RegistryHost(ct.image), Image: ct.image}
+		}
 		return workload.Status{}, fmt.Errorf("failed to create container: %s", runtimeRefusal(stderr))
 	}
 	b.log.InfoContext(ctx, "MCP container created", "container", ct.name, "instance_id", spec.InstanceID)
@@ -264,6 +277,22 @@ func (b *Backend) clearContainerName(ctx context.Context, name, owner string) er
 	return nil
 }
 
+// Instances lists the instances whose containers carry label=value, stopped ones too.
+func (b *Backend) Instances(ctx context.Context, label, value string) ([]string, error) {
+	stdout, stderr, err := b.run.Run(ctx, "ps", "-a",
+		"--filter", "label="+label+"="+value, "--filter", "label="+instanceLabel, "--format", `{{.Label "`+instanceLabel+`"}}`)
+	if err != nil {
+		return nil, fmt.Errorf("listing MCP containers: %w: %s", err, strings.TrimSpace(string(stderr)))
+	}
+	var out []string
+	for _, line := range strings.Split(string(stdout), "\n") {
+		if id := strings.TrimSpace(line); id != "" && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 // occupied counts the MCP containers that hold host resources: an exited or
 // dead container holds none, and counting it wedges the host for good.
 func (b *Backend) occupied(ctx context.Context) (int, error) {
@@ -308,6 +337,24 @@ func (b *Backend) ensureRuntimeAvailable(ctx context.Context, iso workload.Isola
 	return &RuntimeUnavailableError{Runtime: iso.Runtime, Available: available}
 }
 
+// CheckIsolation fails when the host's default tier needs a runtime the
+// daemon lacks, naming the way out: a host is told at start, not at the first
+// workload it cannot confine.
+func (b *Backend) CheckIsolation(ctx context.Context) error {
+	iso, err := workload.ResolveIsolation(b.cfg.IsolationTier)
+	if err != nil {
+		return err
+	}
+	err = b.ensureRuntimeAvailable(ctx, iso)
+	var unavailable *RuntimeUnavailableError
+	if errors.As(err, &unavailable) && iso.Runtime == workload.UntrustedRuntime {
+		return fmt.Errorf("%w. AGENTAREA_MCP_ISOLATION is %q, which runs every MCP server under gVisor: install gVisor and register "+
+			"its runsc runtime with Docker, or set AGENTAREA_MCP_ISOLATION=standard to run them under the default runtime with all "+
+			"capabilities dropped, no new privileges and a process limit, but without gVisor's kernel boundary", err, b.cfg.IsolationTier)
+	}
+	return err
+}
+
 // RuntimeUnavailableError is an isolation this daemon cannot provide.
 type RuntimeUnavailableError struct {
 	Runtime   string
@@ -339,10 +386,7 @@ func noSuchObject(stderr []byte) bool {
 func runtimeRefusal(output []byte) string {
 	lowered := strings.ToLower(string(output))
 	switch {
-	case strings.Contains(lowered, "pull access denied"),
-		strings.Contains(lowered, "requested access to the resource is denied"),
-		strings.Contains(lowered, "authentication required"),
-		strings.Contains(lowered, "unauthorized"):
+	case workload.PullRefusal(string(output)):
 		return "the image registry refused the pull; this host has no credentials for it"
 	case strings.Contains(lowered, "manifest unknown"),
 		strings.Contains(lowered, "not found"),

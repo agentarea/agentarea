@@ -90,6 +90,7 @@ global:
     existingSecret: "agentarea-runtime-credentials"
     keys:
       mcpGateway: "mcp-gateway-token"
+      mcpTunnel: "mcp-tunnel-token"
       sandboxFile: "sandbox-file-token"
       sandboxInspection: "sandbox-inspection-token"
       sandboxCleanup: "sandbox-cleanup-token"
