@@ -13773,6 +13773,172 @@ export type ProjectConnectionRef = {
 };
 
 /**
+ * DataplaneJoinTokenCreate
+ */
+export type DataplaneJoinTokenCreate = {
+  /**
+   * Expires At
+   *
+   * When the token stops admitting machines; null never.
+   */
+  expires_at?: string | null;
+  /**
+   * Name
+   */
+  name: string;
+};
+
+/**
+ * DataplaneJoinTokenResponse
+ */
+export type DataplaneJoinTokenResponse = {
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Created By
+   */
+  created_by: string;
+  /**
+   * Expires At
+   */
+  expires_at: string | null;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Prefix
+   *
+   * The token's first characters, to recognise it by.
+   */
+  prefix: string;
+  /**
+   * Revoked At
+   */
+  revoked_at: string | null;
+};
+
+/**
+ * DataplaneJoinTokenCreated
+ */
+export type DataplaneJoinTokenCreated = {
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Created By
+   */
+  created_by: string;
+  /**
+   * Expires At
+   */
+  expires_at: string | null;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Prefix
+   */
+  prefix: string;
+  /**
+   * Revoked At
+   */
+  revoked_at: string | null;
+  /**
+   * Token
+   *
+   * The join token. It is shown once.
+   */
+  token: string;
+};
+
+/**
+ * DataplaneResponse
+ */
+export type DataplaneResponse = {
+  /**
+   * Backend
+   *
+   * docker or kubernetes, as the machine reported.
+   */
+  backend: string;
+  /**
+   * Connected
+   *
+   * The machine holds a socket to the control plane now.
+   */
+  connected: boolean;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Join Token Id
+   */
+  join_token_id: string | null;
+  /**
+   * Labels
+   *
+   * The machine's labels, as it reported them.
+   */
+  labels: {
+    [key: string]: string;
+  };
+  /**
+   * Last Seen At
+   */
+  last_seen_at: string | null;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Revoked At
+   */
+  revoked_at: string | null;
+  /**
+   * Version
+   */
+  version: string;
+};
+
+/**
+ * DataplaneExecution
+ */
+export type DataplaneExecution = {
+  /**
+   * Execution
+   *
+   * platform runs the workspace's MCP workloads on the platform; dataplanes on the workspace's own machines only.
+   */
+  execution: "platform" | "dataplanes";
+  /**
+   * Selector
+   *
+   * With dataplanes: only machines carrying every one of these labels.
+   */
+  selector?: {
+    [key: string]: string;
+  };
+};
+
+/**
  * AgentCreateRequest
  *
  * ``AgentCreate`` plus the triggers created with the agent.
@@ -26215,3 +26381,208 @@ export type RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDe
 
 export type RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponse =
   RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponses[keyof RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponses];
+
+export type ListDataplanesV1DataplanesGetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/dataplanes";
+};
+
+export type ListDataplanesV1DataplanesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListDataplanesV1DataplanesGetError =
+  ListDataplanesV1DataplanesGetErrors[keyof ListDataplanesV1DataplanesGetErrors];
+
+export type ListDataplanesV1DataplanesGetResponses = {
+  /**
+   * Response List Dataplanes V1 Dataplanes Get
+   *
+   * Successful Response
+   */
+  200: Array<DataplaneResponse>;
+};
+
+export type ListDataplanesV1DataplanesGetResponse =
+  ListDataplanesV1DataplanesGetResponses[keyof ListDataplanesV1DataplanesGetResponses];
+
+export type ListDataplaneJoinTokensV1DataplanesJoinTokensGetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/dataplanes/join-tokens";
+};
+
+export type ListDataplaneJoinTokensV1DataplanesJoinTokensGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListDataplaneJoinTokensV1DataplanesJoinTokensGetError =
+  ListDataplaneJoinTokensV1DataplanesJoinTokensGetErrors[keyof ListDataplaneJoinTokensV1DataplanesJoinTokensGetErrors];
+
+export type ListDataplaneJoinTokensV1DataplanesJoinTokensGetResponses = {
+  /**
+   * Response List Dataplane Join Tokens V1 Dataplanes Join Tokens Get
+   *
+   * Successful Response
+   */
+  200: Array<DataplaneJoinTokenResponse>;
+};
+
+export type ListDataplaneJoinTokensV1DataplanesJoinTokensGetResponse =
+  ListDataplaneJoinTokensV1DataplanesJoinTokensGetResponses[keyof ListDataplaneJoinTokensV1DataplanesJoinTokensGetResponses];
+
+export type CreateDataplaneJoinTokenV1DataplanesJoinTokensPostData = {
+  body: DataplaneJoinTokenCreate;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/dataplanes/join-tokens";
+};
+
+export type CreateDataplaneJoinTokenV1DataplanesJoinTokensPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type CreateDataplaneJoinTokenV1DataplanesJoinTokensPostError =
+  CreateDataplaneJoinTokenV1DataplanesJoinTokensPostErrors[keyof CreateDataplaneJoinTokenV1DataplanesJoinTokensPostErrors];
+
+export type CreateDataplaneJoinTokenV1DataplanesJoinTokensPostResponses = {
+  /**
+   * Successful Response
+   */
+  201: DataplaneJoinTokenCreated;
+};
+
+export type CreateDataplaneJoinTokenV1DataplanesJoinTokensPostResponse =
+  CreateDataplaneJoinTokenV1DataplanesJoinTokensPostResponses[keyof CreateDataplaneJoinTokenV1DataplanesJoinTokensPostResponses];
+
+export type RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteData = {
+  body?: never;
+  path: {
+    /**
+     * Token Id
+     */
+    token_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/dataplanes/join-tokens/{token_id}";
+};
+
+export type RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteError =
+  RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteErrors[keyof RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteErrors];
+
+export type RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses =
+  {
+    /**
+     * Successful Response
+     */
+    204: void;
+  };
+
+export type RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponse =
+  RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses[keyof RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses];
+
+export type GetDataplaneExecutionV1DataplanesExecutionGetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/dataplanes/execution";
+};
+
+export type GetDataplaneExecutionV1DataplanesExecutionGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetDataplaneExecutionV1DataplanesExecutionGetError =
+  GetDataplaneExecutionV1DataplanesExecutionGetErrors[keyof GetDataplaneExecutionV1DataplanesExecutionGetErrors];
+
+export type GetDataplaneExecutionV1DataplanesExecutionGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: DataplaneExecution;
+};
+
+export type GetDataplaneExecutionV1DataplanesExecutionGetResponse =
+  GetDataplaneExecutionV1DataplanesExecutionGetResponses[keyof GetDataplaneExecutionV1DataplanesExecutionGetResponses];
+
+export type PutDataplaneExecutionV1DataplanesExecutionPutData = {
+  body: DataplaneExecution;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/dataplanes/execution";
+};
+
+export type PutDataplaneExecutionV1DataplanesExecutionPutErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type PutDataplaneExecutionV1DataplanesExecutionPutError =
+  PutDataplaneExecutionV1DataplanesExecutionPutErrors[keyof PutDataplaneExecutionV1DataplanesExecutionPutErrors];
+
+export type PutDataplaneExecutionV1DataplanesExecutionPutResponses = {
+  /**
+   * Successful Response
+   */
+  200: DataplaneExecution;
+};
+
+export type PutDataplaneExecutionV1DataplanesExecutionPutResponse =
+  PutDataplaneExecutionV1DataplanesExecutionPutResponses[keyof PutDataplaneExecutionV1DataplanesExecutionPutResponses];
+
+export type RevokeDataplaneV1DataplanesDataplaneIdDeleteData = {
+  body?: never;
+  path: {
+    /**
+     * Dataplane Id
+     */
+    dataplane_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}";
+};
+
+export type RevokeDataplaneV1DataplanesDataplaneIdDeleteErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type RevokeDataplaneV1DataplanesDataplaneIdDeleteError =
+  RevokeDataplaneV1DataplanesDataplaneIdDeleteErrors[keyof RevokeDataplaneV1DataplanesDataplaneIdDeleteErrors];
+
+export type RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type RevokeDataplaneV1DataplanesDataplaneIdDeleteResponse =
+  RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses[keyof RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses];

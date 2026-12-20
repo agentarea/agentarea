@@ -5769,6 +5769,65 @@ export const zProjectResponse = z.object({
 });
 
 /**
+ * DataplaneJoinTokenCreate
+ */
+export const zDataplaneJoinTokenCreate = z.object({
+  expires_at: z.iso.datetime().nullish(),
+  name: z.string().min(1).max(255),
+});
+
+/**
+ * DataplaneJoinTokenResponse
+ */
+export const zDataplaneJoinTokenResponse = z.object({
+  created_at: z.iso.datetime(),
+  created_by: z.string(),
+  expires_at: z.iso.datetime().nullable(),
+  id: z.uuid(),
+  name: z.string(),
+  prefix: z.string(),
+  revoked_at: z.iso.datetime().nullable(),
+});
+
+/**
+ * DataplaneJoinTokenCreated
+ */
+export const zDataplaneJoinTokenCreated = z.object({
+  created_at: z.iso.datetime(),
+  created_by: z.string(),
+  expires_at: z.iso.datetime().nullable(),
+  id: z.uuid(),
+  name: z.string(),
+  prefix: z.string(),
+  revoked_at: z.iso.datetime().nullable(),
+  token: z.string(),
+});
+
+/**
+ * DataplaneResponse
+ */
+export const zDataplaneResponse = z.object({
+  backend: z.string(),
+  connected: z.boolean(),
+  created_at: z.iso.datetime(),
+  id: z.uuid(),
+  join_token_id: z.uuid().nullable(),
+  labels: z.record(z.string(), z.string()),
+  last_seen_at: z.iso.datetime().nullable(),
+  name: z.string(),
+  revoked_at: z.iso.datetime().nullable(),
+  version: z.string(),
+});
+
+/**
+ * DataplaneExecution
+ */
+export const zDataplaneExecution = z.object({
+  execution: z.enum(["platform", "dataplanes"]),
+  selector: z.record(z.string(), z.string()).optional(),
+});
+
+/**
  * ConnectionToolConfig
  *
  * A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.
@@ -9496,3 +9555,63 @@ export const zRemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionId
  */
 export const zRemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponse =
   z.void();
+
+/**
+ * Response List Dataplanes V1 Dataplanes Get
+ *
+ * Successful Response
+ */
+export const zListDataplanesV1DataplanesGetResponse =
+  z.array(zDataplaneResponse);
+
+/**
+ * Response List Dataplane Join Tokens V1 Dataplanes Join Tokens Get
+ *
+ * Successful Response
+ */
+export const zListDataplaneJoinTokensV1DataplanesJoinTokensGetResponse =
+  z.array(zDataplaneJoinTokenResponse);
+
+export const zCreateDataplaneJoinTokenV1DataplanesJoinTokensPostBody =
+  zDataplaneJoinTokenCreate;
+
+/**
+ * Successful Response
+ */
+export const zCreateDataplaneJoinTokenV1DataplanesJoinTokensPostResponse =
+  zDataplaneJoinTokenCreated;
+
+export const zRevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeletePath =
+  z.object({
+    token_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zRevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponse =
+  z.void();
+
+/**
+ * Successful Response
+ */
+export const zGetDataplaneExecutionV1DataplanesExecutionGetResponse =
+  zDataplaneExecution;
+
+export const zPutDataplaneExecutionV1DataplanesExecutionPutBody =
+  zDataplaneExecution;
+
+/**
+ * Successful Response
+ */
+export const zPutDataplaneExecutionV1DataplanesExecutionPutResponse =
+  zDataplaneExecution;
+
+export const zRevokeDataplaneV1DataplanesDataplaneIdDeletePath = z.object({
+  dataplane_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zRevokeDataplaneV1DataplanesDataplaneIdDeleteResponse = z.void();
