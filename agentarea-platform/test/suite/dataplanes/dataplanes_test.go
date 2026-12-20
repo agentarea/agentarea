@@ -9,12 +9,56 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	h "github.com/agentarea/agentarea/agentarea-platform/test/suite/harness"
 )
 
 func TestMain(m *testing.M) { h.Main(m) }
+
+// deployment is whether the stack has data planes (AGENTAREA_MCP_TUNNEL_SECRET
+// set): without them no join route is mounted.
+var deployment struct {
+	once sync.Once
+	on   bool
+}
+
+func dataplanesOn(t *testing.T, w *h.Workspace) bool {
+	t.Helper()
+	deployment.once.Do(func() {
+		deployment.on = w.Anonymous.Post(t, "/v1/dataplanes/join", map[string]any{}).Status != http.StatusNotFound
+	})
+	return deployment.on
+}
+
+// withDataplanes skips a test of machines on a stack without data planes,
+// which TestADeploymentWithoutDataPlanesAdmitsNoMachine pins.
+func withDataplanes(t *testing.T, w *h.Workspace) {
+	t.Helper()
+	if !dataplanesOn(t, w) {
+		t.Skip("this deployment has no data planes (AGENTAREA_MCP_TUNNEL_SECRET unset)")
+	}
+}
+
+func TestADeploymentWithoutDataPlanesAdmitsNoMachine(t *testing.T) {
+	w := h.NewWorkspace(t)
+	if dataplanesOn(t, w) {
+		t.Skip("this deployment has data planes")
+	}
+	off := h.Problem(http.StatusConflict, "http_error", "data planes are not enabled on this deployment")
+	w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "office"}).Match(off)
+	w.Owner.Put(t, w.Path("/dataplanes/execution"), map[string]any{"execution": "dataplanes"}).Match(off)
+	w.Owner.Put(t, w.Path("/dataplanes/execution"), map[string]any{"execution": "platform"}).Expect(http.StatusOK)
+	if got := w.Owner.Get(t, w.Path("/dataplanes/execution")).Expect(http.StatusOK).Object(); got["execution"] != "platform" {
+		t.Fatalf("execution %v", got)
+	}
+	if left := w.Owner.Get(t, w.Path("/dataplanes/join-tokens")).Expect(http.StatusOK).Array(); len(left) != 0 {
+		t.Fatalf("tokens %v", left)
+	}
+	join(t, w, "aadpj_not-a-token-not-a-token-not-a-token", "box").Expect(http.StatusNotFound)
+	w.Anonymous.Get(t, "/v1/dataplanes/connect").Expect(http.StatusNotFound)
+}
 
 func join(t *testing.T, w *h.Workspace, token, name string) *h.Response {
 	t.Helper()
@@ -25,6 +69,7 @@ func join(t *testing.T, w *h.Workspace, token, name string) *h.Response {
 
 func TestAJoinTokenAdmitsMachinesUntilItIsRevoked(t *testing.T) {
 	w := h.NewWorkspace(t)
+	withDataplanes(t, w)
 	created := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "office"}).Expect(http.StatusCreated).Object()
 	token, _ := created["token"].(string)
 	if !strings.HasPrefix(token, "aadpj_") || created["prefix"] == nil {
@@ -64,6 +109,7 @@ func TestAJoinTokenAdmitsMachinesUntilItIsRevoked(t *testing.T) {
 
 func TestAMachineKeyIsNotAJoinToken(t *testing.T) {
 	w := h.NewWorkspace(t)
+	withDataplanes(t, w)
 	created := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "office"}).Expect(http.StatusCreated).Object()
 	joined := join(t, w, created["token"].(string), "box").Expect(http.StatusCreated).Object()
 	join(t, w, joined["key"].(string), "again").Expect(http.StatusUnauthorized)
@@ -82,6 +128,7 @@ func TestOnlyWorkspaceAdminsManageMachines(t *testing.T) {
 
 func TestTheWorkspaceChoosesWhereItsMCPServersRun(t *testing.T) {
 	w := h.NewWorkspace(t)
+	withDataplanes(t, w)
 	got := w.Owner.Get(t, w.Path("/dataplanes/execution")).Expect(http.StatusOK).Object()
 	if got["execution"] != "platform" {
 		t.Fatalf("default %v", got)
@@ -138,6 +185,7 @@ func TestOnlyWorkspaceAdminsManageRegistryCredentials(t *testing.T) {
 
 func TestAMachineCarriesItsTokensLabelsAndOnlyAdminsChangeThem(t *testing.T) {
 	w := h.NewWorkspace(t)
+	withDataplanes(t, w)
 	created := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{
 		"name": "dev boxes", "labels": map[string]string{"env": "dev"}, "max_uses": 1,
 	}).Expect(http.StatusCreated).Object()
