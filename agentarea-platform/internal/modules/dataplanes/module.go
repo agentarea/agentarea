@@ -33,9 +33,6 @@ type Deps struct {
 	// Limiter counts machines' joins.
 	Limiter httpx.RateLimiter
 	Config  Config
-	// Secret authenticates one control-plane process to another
-	// (AGENTAREA_MCP_GATEWAY_SECRET).
-	Secret string
 	// Forward reaches other control-plane processes.
 	Forward http.RoundTripper
 	// Workspace admits the caller into /v1/workspaces/{workspace}.
@@ -76,7 +73,7 @@ func New(d Deps) (*Module, error) {
 	d.Log = d.Log.With("module", "dataplanes")
 	m := &Module{d: d}
 	reg, err := tunnel.NewRegistry(tunnel.RegistryConfig{
-		Leases: tunnel.RedisLeases{RDB: d.Redis}, Self: d.Config.TunnelURL, Secret: d.Secret, Forward: d.Forward,
+		Leases: tunnel.RedisLeases{RDB: d.Redis}, Self: d.Config.TunnelURL, Secret: d.Config.TunnelSecret, Forward: d.Forward,
 		LeaseTTL: LeaseTTL, LostGrace: LeaseTTL, Log: d.Log,
 		Alive:     func(ctx context.Context, s tunnel.Socket) error { return m.svc.Alive(ctx, s.WorkspaceID, s.MachineID) },
 		Connected: m.connected,

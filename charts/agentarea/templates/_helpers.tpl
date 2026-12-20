@@ -76,6 +76,11 @@ If release name contains chart name it will be used as a full name.
 {{- define "agentarea.mcpGatewaySecretKey" -}}
 {{- required "global.runtimeCredentials.keys.mcpGateway is required" .Values.global.runtimeCredentials.keys.mcpGateway -}}
 {{- end -}}
+{{/* Bearer one control-plane pod sends another when it forwards a request
+     for a workspace machine whose socket that pod holds (ADR-0075). */}}
+{{- define "agentarea.mcpTunnelSecretKey" -}}
+{{- required "global.runtimeCredentials.keys.mcpTunnel is required" .Values.global.runtimeCredentials.keys.mcpTunnel -}}
+{{- end -}}
 
 {{/*
 Provider-neutral sandbox runtime configuration of the sandbox control plane and

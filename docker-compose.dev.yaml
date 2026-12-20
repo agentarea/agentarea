@@ -65,6 +65,7 @@ x-platform-env: &platform-env
   AGENTAREA_MCP_MANAGER_URL: http://mcp-manager:80
   AGENTAREA_MCP_STORAGE_URL: http://mcp-manager:80
   AGENTAREA_MCP_GATEWAY_SECRET: ${AGENTAREA_MCP_GATEWAY_SECRET:?AGENTAREA_MCP_GATEWAY_SECRET is required; run scripts/gen-dev-secrets.sh}
+  AGENTAREA_MCP_TUNNEL_SECRET: ${AGENTAREA_MCP_TUNNEL_SECRET:?AGENTAREA_MCP_TUNNEL_SECRET is required; run scripts/gen-dev-secrets.sh}
   # Where MCP servers and agent sandboxes run.
   #
   #   docker      (default) — on this host's Docker daemon, i.e. beside the

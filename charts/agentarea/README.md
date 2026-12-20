@@ -97,6 +97,7 @@ The following table lists configurable parameters of the chart and their default
 | global.secrets.applicationExistingSecret | bool | `false` |  |
 | global.runtimeCredentials.existingSecret | string | `"agentarea-runtime-credentials"` |  |
 | global.runtimeCredentials.keys.mcpGateway | string | `"mcp-gateway-token"` |  |
+| global.runtimeCredentials.keys.mcpTunnel | string | `"mcp-tunnel-token"` |  |
 | global.runtimeCredentials.keys.sandboxFile | string | `"sandbox-file-token"` |  |
 | global.runtimeCredentials.keys.sandboxInspection | string | `"sandbox-inspection-token"` |  |
 | global.runtimeCredentials.keys.sandboxCleanup | string | `"sandbox-cleanup-token"` |  |

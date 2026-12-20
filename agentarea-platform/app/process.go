@@ -195,7 +195,7 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 	if callsTools {
 		if d.Dataplanes, err = dataplanes.New(dataplanes.Deps{DB: profile.DB, Graph: profile.Graph, Redis: profile.Redis,
 			Limiter: clusterhttpx.NewRateLimiter(profile.Redis), Config: dpCfg,
-			Secret: mcpCfg.Runtime.GatewaySecret, Forward: outbound.Transport(knetguard.Internal), Workspace: e.Workspace,
+			Forward: outbound.Transport(knetguard.Internal), Workspace: e.Workspace,
 			Secrets: func(ws kscope.Workspace, actor ksecrets.Actor) dataplanes.SecretUse {
 				return d.secretCatalog(nil, ws, actor)
 			},

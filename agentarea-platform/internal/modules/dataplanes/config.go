@@ -17,6 +17,9 @@ type Config struct {
 	// processes forward requests for the machines whose sockets it holds;
 	// empty: the process holds no sockets and forwards to whoever does.
 	TunnelURL string
+	// TunnelSecret authenticates one control-plane process forwarding a
+	// machine's request to the process that holds its socket.
+	TunnelSecret string
 	// MaxMachines caps the live machines of one workspace.
 	MaxMachines int
 }
@@ -24,7 +27,11 @@ type Config struct {
 // DefaultMaxMachines is a workspace's cap when AGENTAREA_DATAPLANE_MAX_MACHINES is unset.
 const DefaultMaxMachines = 50
 
-// LoadConfig reads AGENTAREA_MCP_TUNNEL_URL and AGENTAREA_DATAPLANE_MAX_MACHINES.
+// minTunnelSecret is the shortest tunnel secret, in bytes.
+const minTunnelSecret = 32
+
+// LoadConfig reads AGENTAREA_MCP_TUNNEL_URL, AGENTAREA_MCP_TUNNEL_SECRET and
+// AGENTAREA_DATAPLANE_MAX_MACHINES.
 func LoadConfig(l *config.Loader) Config {
 	raw, _ := l.OptionalEnv("AGENTAREA_MCP_TUNNEL_URL")
 	if raw != "" {
@@ -36,5 +43,9 @@ func LoadConfig(l *config.Loader) Config {
 	if maxMachines < 1 {
 		l.Fail("AGENTAREA_DATAPLANE_MAX_MACHINES", fmt.Errorf("must be at least 1, got %d", maxMachines))
 	}
-	return Config{TunnelURL: raw, MaxMachines: maxMachines}
+	secret := l.RequiredEnv("AGENTAREA_MCP_TUNNEL_SECRET")
+	if secret != "" && len(secret) < minTunnelSecret {
+		l.Fail("AGENTAREA_MCP_TUNNEL_SECRET", fmt.Errorf("must contain at least %d bytes", minTunnelSecret))
+	}
+	return Config{TunnelURL: raw, TunnelSecret: secret, MaxMachines: maxMachines}
 }

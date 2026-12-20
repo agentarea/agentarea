@@ -37,15 +37,18 @@ contracts = {
         "AGENTAREA_SANDBOX_INSPECT_SECRET": "sandbox-inspection-token",
         "AGENTAREA_SANDBOX_FILE_SECRET": "sandbox-file-token",
         "AGENTAREA_MCP_GATEWAY_SECRET": "mcp-gateway-token",
+        "AGENTAREA_MCP_TUNNEL_SECRET": "mcp-tunnel-token",
     },
     "worker": {
         "AGENTAREA_SANDBOX_FILE_SECRET": "sandbox-file-token",
         "AGENTAREA_MCP_GATEWAY_SECRET": "mcp-gateway-token",
+        "AGENTAREA_MCP_TUNNEL_SECRET": "mcp-tunnel-token",
     },
     "backend": {
         "AGENTAREA_SANDBOX_INSPECT_SECRET": "sandbox-inspection-token",
         "AGENTAREA_SANDBOX_FILE_SECRET": "sandbox-file-token",
         "AGENTAREA_MCP_GATEWAY_SECRET": "mcp-gateway-token",
+        "AGENTAREA_MCP_TUNNEL_SECRET": "mcp-tunnel-token",
     },
 }
 
