@@ -142,6 +142,8 @@ services:
     environment:
       <<: *platform-env
       PORT: "8000"
+      # Workspaces' own machines (agentarea dataplane) hold their socket here.
+      AGENTAREA_MCP_TUNNEL_URL: http://app:8000
       # Hot reload restarts the process on every save: stop well inside air's
       # kill_delay so the next binary finds :8000 free. Open SSE streams would
       # otherwise hold the default 30s.

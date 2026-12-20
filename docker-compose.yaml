@@ -111,6 +111,8 @@ services:
     environment:
       <<: *platform-env
       PORT: "8000"
+      # Workspaces' own machines (agentarea dataplane) hold their socket here.
+      AGENTAREA_MCP_TUNNEL_URL: http://app:8000
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     extra_hosts:

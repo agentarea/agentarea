@@ -321,6 +321,7 @@ are not rendered into environment variables.
 | `AGENTAREA_MCP_GATEWAY_SECRET` | required, at least 32 characters; `global.runtimeCredentials` `mcp-gateway-token`. Shared with the API and worker: the gateway and the manager's instance, monitoring and container inspection routes reject requests without it | none |
 | `AGENTAREA_MCP_PACKAGE_REPO` | `mcpManager.packageImages.repository` | `""` |
 | `AGENTAREA_MCP_IMPORT_TIMEOUT` | `mcpManager.packageImages.importTimeout` | `15m` |
+| `AGENTAREA_MCP_TUNNEL_URL` | the pod's own address, `http://$(POD_IP):8000`. Where this process holds the sockets of workspaces' own machines and where the other processes forward a machine's requests to it; unset holds none. In Compose it is the `app` service | set |
 | `DOCKER_CONFIG` | `mcpManager.packageImages.registrySecret` | not set; `/etc/agentarea/mcp-registry` when a registry Secret is configured |
 
 An empty `AGENTAREA_MCP_PACKAGE_REPO` uses the local Docker image store only when

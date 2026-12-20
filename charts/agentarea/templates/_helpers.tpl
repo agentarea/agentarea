@@ -699,3 +699,21 @@ is false. Call as: include "agentarea.waitForMigrations" . | nindent N
   {{- end }}
 {{- end }}
 {{- end }}
+
+{{/*
+A workspace's own machine joins and holds its socket at the MCP role, which
+runs its workloads (ADR-0075). Empty without the MCP role.
+*/}}
+{{- define "agentarea.backend.dataplanePaths" -}}
+{{- if .Values.mcpManager.enabled }}
+{{- range list "/v1/dataplanes/join" "/v1/dataplanes/connect" }}
+- path: {{ . }}
+  pathType: Exact
+  backend:
+    service:
+      name: {{ include "agentarea.fullname" $ }}-mcp-manager
+      port:
+        name: http
+{{- end }}
+{{- end }}
+{{- end }}

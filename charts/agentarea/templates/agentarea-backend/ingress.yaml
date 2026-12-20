@@ -33,6 +33,7 @@ spec:
     - host: {{ .Values.ingress.hosts.backend.host | quote }}
       http:
         paths:
+          {{- include "agentarea.backend.dataplanePaths" $ | nindent 10 }}
           {{- range .Values.ingress.hosts.backend.paths }}
           - path: {{ .path }}
             pathType: {{ .pathType | default "Prefix" }}
@@ -45,6 +46,7 @@ spec:
     {{- else }}
     - http:
         paths:
+          {{- include "agentarea.backend.dataplanePaths" $ | nindent 10 }}
           {{- range .Values.ingress.hosts.backend.paths }}
           - path: {{ .path }}
             pathType: {{ .pathType | default "Prefix" }}
