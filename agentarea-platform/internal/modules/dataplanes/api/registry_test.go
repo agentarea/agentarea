@@ -27,7 +27,7 @@ func TestRegistryHostOfAnImage(t *testing.T) {
 	}
 }
 
-const hex64 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+const hex64 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" // pragma: allowlist secret
 
 func TestARegisteredRegistryIsNormalisedLikeAnImageHost(t *testing.T) {
 	for in, want := range map[string]string{

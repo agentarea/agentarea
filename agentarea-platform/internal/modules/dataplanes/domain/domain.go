@@ -193,7 +193,7 @@ func NewSecret(kind string) (secret, prefix, hash string, err error) {
 	if _, err := rand.Read(b); err != nil {
 		return "", "", "", fmt.Errorf("generate a data plane secret: %w", err)
 	}
-	secret = kind + hex.EncodeToString(b)
+	secret = kind + hex.EncodeToString(b) // pragma: allowlist secret
 	return secret, secret[:len(kind)+prefixLength], HashSecret(secret), nil
 }
 

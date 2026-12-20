@@ -147,11 +147,11 @@ func TestARegistryCredentialReferencesAUsableSecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Registry != "ghcr.io" || got.Username != "bot" || got.SecretID != "s-1" || got.CreatedBy != admin {
+	if got.Registry != "ghcr.io" || got.Username != "bot" || got.SecretID != "s-1" || got.CreatedBy != admin { // pragma: allowlist secret
 		t.Fatalf("stored %+v", got)
 	}
 	refs := sec.refs[RegistrySecretConsumer+"/"+got.ID]
-	if len(refs) != 1 || refs[0].SecretID != "s-1" || refs[0].Field != RegistrySecretField {
+	if len(refs) != 1 || refs[0].SecretID != "s-1" || refs[0].Field != RegistrySecretField { // pragma: allowlist secret
 		t.Fatalf("references %v", sec.refs)
 	}
 	if _, err := f.svc.CreateRegistryCredential(ctx, c, "ghcr.io", "other", "s-1"); !errors.Is(err, domain.ErrRegistryCredentialExists) {
@@ -189,7 +189,7 @@ func TestPullAuthReadsTheSecretWhenTheWorkloadStarts(t *testing.T) {
 	}
 
 	auth, err := f.svc.PullAuth(ctx, ws1, "ghcr.io/acme/server:1")
-	if err != nil || auth == nil || auth.Registry != "ghcr.io" || auth.Username != "bot" || auth.Password != "tok-1" {
+	if err != nil || auth == nil || auth.Registry != "ghcr.io" || auth.Username != "bot" || auth.Password != "tok-1" { // pragma: allowlist secret
 		t.Fatalf("auth %v, %v", auth, err)
 	}
 	sec.values[ws1+"/s-1"] = "tok-2"

@@ -19,15 +19,15 @@ import (
 
 // A registry credential's reference to its secret (secret_references).
 const (
-	RegistrySecretConsumer = "dataplane_registry"
-	RegistrySecretField    = "password"
+	RegistrySecretConsumer = "dataplane_registry" // pragma: allowlist secret
+	RegistrySecretField    = "password"           // pragma: allowlist secret
 )
 
 // ErrNoSecrets is a registry credential write with no secret catalog wired.
 var ErrNoSecrets = errors.New("dataplanes: registry credential writes need the secret catalog")
 
 func (s *Service) secretUse(c authn.Caller) (SecretUse, error) {
-	if s.d.Secrets == nil {
+	if s.d.Secrets == nil { // pragma: allowlist secret
 		return nil, ErrNoSecrets
 	}
 	return s.d.Secrets(c.Workspace, ksecrets.Actor{UserID: c.UserID, GraphSubject: c.GraphSubject()}), nil
@@ -134,7 +134,7 @@ func (s *Service) PullAuth(ctx context.Context, workspaceID, image string) (*api
 	if !found {
 		return nil, nil
 	}
-	if s.d.SecretValue == nil {
+	if s.d.SecretValue == nil { // pragma: allowlist secret
 		return nil, fmt.Errorf("registry credential %s for %s: no secret resolver is configured", cred.ID, host)
 	}
 	password, err := s.d.SecretValue(ctx, workspaceID, cred.SecretID)

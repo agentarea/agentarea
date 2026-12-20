@@ -14,7 +14,7 @@ import (
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
-const pullSecret = "s3cret-token"
+const pullSecret = "s3cret-token" // pragma: allowlist secret
 
 func authedSpec(image string) workload.Spec {
 	s := testSpec()
@@ -44,7 +44,7 @@ func TestACredentialRidesAPullSecretOfTheWorkloadsOwn(t *testing.T) {
 			t.Fatal(err)
 		}
 		entry := cfgJSON.Auths[key]
-		if entry["username"] != "bot" || entry["password"] != pullSecret ||
+		if entry["username"] != "bot" || entry["password"] != pullSecret || // pragma: allowlist secret
 			entry["auth"] != base64.StdEncoding.EncodeToString([]byte("bot:"+pullSecret)) || len(cfgJSON.Auths) != 1 {
 			t.Fatalf("%s: auths %v", image, cfgJSON.Auths)
 		}

@@ -17,7 +17,7 @@ import (
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
-const pullSecret = "s3cret-token"
+const pullSecret = "s3cret-token" // pragma: allowlist secret
 
 // engine is a Docker Engine API on a unix socket that answers image pulls.
 type engine struct {
@@ -102,7 +102,7 @@ func TestACredentialedPullGoesThroughTheEngineAPIAndNowhereElse(t *testing.T) {
 		t.Fatalf("pulls %+v", e.pulls)
 	}
 	p := e.pulls[0]
-	if p.fromImage != "ghcr.io/acme/server" || p.tag != "1" || p.auth["username"] != "bot" || p.auth["password"] != pullSecret ||
+	if p.fromImage != "ghcr.io/acme/server" || p.tag != "1" || p.auth["username"] != "bot" || p.auth["password"] != pullSecret || // pragma: allowlist secret
 		p.auth["serveraddress"] != "ghcr.io" {
 		t.Fatalf("pulled %+v", p)
 	}

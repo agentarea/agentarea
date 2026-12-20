@@ -47,7 +47,7 @@ type Deps struct {
 }
 
 // SecretUse is the secret catalog a registry credential write needs.
-type SecretUse = service.SecretUse
+type SecretUse = service.SecretUse // pragma: allowlist secret
 
 // Module is dataplanes, constructed once per process.
 type Module struct {
@@ -127,7 +127,9 @@ func (m *Module) Machines() api.Machines { return m.svc }
 
 // Transport reaches a machine's host API (api.BaseURL) through its socket
 // and sends every other request to next.
-func (m *Module) Transport(next http.RoundTripper) http.RoundTripper { return m.registry.Transport(next) }
+func (m *Module) Transport(next http.RoundTripper) http.RoundTripper {
+	return m.registry.Transport(next)
+}
 
 // Attach is told when a machine connects and when it is lost; the MCP
 // runtime, built after the module, attaches before the process serves.
