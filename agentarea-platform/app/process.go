@@ -27,6 +27,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/insights"
 	runsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
@@ -97,8 +98,9 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 		health, healthAddr = &processHealth{}, cfg.Addr
 	}
 	var mcpCfg mcpConfig
+	var dpCfg dataplanes.Config
 	if callsTools {
-		mcpCfg = loadMCPConfig(l)
+		mcpCfg, dpCfg = loadMCPConfig(l), dataplanes.LoadConfig(l)
 	}
 	var pollCfg polling.Config
 	var replyCfg replies.Config
@@ -186,11 +188,18 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 	if health != nil {
 		g.Add(health.listener(healthAddr, log))
 	}
+	e := newEdge(profile.Gate, authz.Admins{})
 	if callsTools {
+		if d.Dataplanes, err = dataplanes.New(dataplanes.Deps{DB: profile.DB, Graph: profile.Graph, Redis: profile.Redis, Config: dpCfg,
+			Secret: mcpCfg.Runtime.GatewaySecret, Forward: outbound.Transport(knetguard.Internal), Workspace: e.Workspace, Log: log}); err != nil {
+			return fmt.Errorf("data planes: %w", err)
+		}
 		var sampler ext.RuntimeSampler
-		if d.MCPRuntime, sampler, err = newMCPRuntime(ctx, mcpCfg, mcpDeps{DB: profile.DB, Secrets: profile.Secrets, Outbound: outbound, Hooks: exts.WorkloadHooks, Log: log}); err != nil {
+		if d.MCPRuntime, sampler, err = newMCPRuntime(ctx, mcpCfg, mcpDeps{DB: profile.DB, Secrets: profile.Secrets, Outbound: outbound, Hooks: exts.WorkloadHooks,
+			Machines: d.Dataplanes, Log: log}); err != nil {
 			return fmt.Errorf("mcp runtime: %w", err)
 		}
+		d.Dataplanes.Attach(d.MCPRuntime)
 		if err := attachWorkloads(ctx, exts.WorkloadHooks, ext.Workloads{Redis: profile.Redis, Backend: mcpCfg.Runtime.Backend, Runtime: sampler}); err != nil {
 			return err
 		}
@@ -200,7 +209,6 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 			return fmt.Errorf("mcp manager gateway: %w", err)
 		}
 	}
-	e := newEdge(profile.Gate, authz.Admins{})
 	m := buildModules(e, d)
 
 	var missing []string

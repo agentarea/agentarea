@@ -35,8 +35,11 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/packages"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/plane"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster"
+	clusterauthz "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/durable"
 	clusterevents "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/netguard"
@@ -83,6 +86,8 @@ type mcpDeps struct {
 	Secrets  *secrets.Factory
 	Outbound *netguard.Outbound
 	Hooks    []ext.WorkloadHooks
+	// Machines are the workspaces' own machines; nil runs every workload on the backend.
+	Machines *dataplanes.Module
 	Log      *slog.Logger
 }
 
@@ -123,6 +128,13 @@ func newMCPRuntime(ctx context.Context, c mcpConfig, d mcpDeps) (*runtime.Runtim
 		return nil, nil, fmt.Errorf("MCP backend %q is not one of docker, kubernetes, dataplane", c.Runtime.Backend)
 	}
 	applyWorkloadHooks(&rd, d.Hooks)
+	if d.Machines != nil {
+		rd.Workloads = d.Machines.Transport(rd.Workloads)
+		machines := rd.Workloads
+		rd.Machines = &runtime.Machines{Placement: d.Machines.Machines(), Backend: func(id string) (runtime.MachineBackend, error) {
+			return dataplane.NewClient(dataplane.ClientConfig{BaseURL: dataplanesapi.BaseURL(id), TransportAuthenticates: true}, machines)
+		}}
+	}
 	rd.Packages = func(rt *runtime.Runtime) (runtime.Packages, error) {
 		o := packages.Options{Config: c.Packages, Workloads: rt, Backend: rd.Backend,
 			LocalImages: c.Runtime.Backend == runtime.BackendDocker,
@@ -185,6 +197,8 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	secretsCfg := ksecrets.LoadConfig(l)
 	spend := money.LoadSpendCurrency(l)
 	mc := loadMCPConfig(l)
+	dpCfg := dataplanes.LoadConfig(l)
+	authzCfg := authz.LoadConfig(l)
 	sc := plane.LoadConfig(l)
 	ec := kevents.LoadConfig(l)
 	durCfg := durable.LoadConfig(l)
@@ -206,16 +220,28 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 		return err
 	}
 	defer func() { err = errors.Join(err, exts.Close()) }()
-	rt, sampler, err := newMCPRuntime(ctx, mc, mcpDeps{DB: stores.DB, Secrets: stores.Secrets, Outbound: rb.outbound, Hooks: exts.WorkloadHooks, Log: log})
+	graph, _, err := clusterauthz.Open(ctx, authzCfg, clusterauthz.Options{Log: log, Meter: otel.Meter(kobs.MeterScope)})
+	if err != nil {
+		return fmt.Errorf("authorization graph: %w", err)
+	}
+	dp, err := dataplanes.New(dataplanes.Deps{DB: stores.DB, Graph: graph, Redis: stores.Redis, Config: dpCfg,
+		Secret: mc.Runtime.GatewaySecret, Forward: rb.outbound.Transport(knetguard.Internal), Log: log})
+	if err != nil {
+		return fmt.Errorf("data planes: %w", err)
+	}
+	rt, sampler, err := newMCPRuntime(ctx, mc, mcpDeps{DB: stores.DB, Secrets: stores.Secrets, Outbound: rb.outbound, Hooks: exts.WorkloadHooks,
+		Machines: dp, Log: log})
 	if err != nil {
 		return err
 	}
+	dp.Attach(rt)
 	gw, err := rt.ServedGateway()
 	if err != nil {
 		return err
 	}
 	mux := http.NewServeMux()
 	gw.Routes(mux)
+	dp.MachineRoutes(mux)
 	sb, err := openSandbox(ctx, sc, stores.Redis, sandboxBuiltin(mc.Runtime.Backend), rb.outbound, sandboxHooks(exts.WorkloadHooks), log.With("component", "sandbox"))
 	if err != nil {
 		return err
@@ -293,12 +319,12 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	return g.Run(ctx)
 }
 
-func (b *Build) runMCPHost(ctx context.Context, l *config.Loader) (err error) {
-	hc := dataplane.LoadHostConfig(l)
-	rc := runtime.Config{Backend: runtime.LoadBackend(l)}
+// loadHostBackend reads the backend a workload host runs its workloads on.
+func loadHostBackend(l *config.Loader) (string, docker.Config, kube.Config) {
+	backend := runtime.LoadBackend(l)
 	var dc docker.Config
 	var kc kube.Config
-	switch rc.Backend {
+	switch backend {
 	case runtime.BackendDocker:
 		dc = docker.LoadConfig(l)
 	case runtime.BackendKubernetes:
@@ -306,29 +332,44 @@ func (b *Build) runMCPHost(ctx context.Context, l *config.Loader) (err error) {
 	default:
 		l.Fail("AGENTAREA_MCP_BACKEND", errors.New("a data-plane host runs workloads itself: docker or kubernetes"))
 	}
+	return backend, dc, kc
+}
+
+// newHostBackend builds a workload host's backend and its sampler of the
+// workloads labelled owner.
+func newHostBackend(ctx context.Context, backend string, dc docker.Config, kc kube.Config, owner string, log *slog.Logger) (workload.Backend, ext.RuntimeSampler, error) {
+	if backend == runtime.BackendDocker {
+		dk, err := docker.New(dc, log.With("backend", "docker"))
+		if err != nil {
+			return nil, nil, fmt.Errorf("docker backend: %w", err)
+		}
+		return dk, dk.Sampler(owner), nil
+	}
+	kb, err := kube.New(kc, log.With("backend", "kubernetes"))
+	if err != nil {
+		return nil, nil, fmt.Errorf("kubernetes backend: %w", err)
+	}
+	if err := kb.EnsureNamespace(ctx); err != nil {
+		return nil, nil, fmt.Errorf("kubernetes backend: %w", err)
+	}
+	return kb, kb.Sampler(owner), nil
+}
+
+func (b *Build) runMCPHost(ctx context.Context, l *config.Loader) (err error) {
+	hc := dataplane.LoadHostConfig(l)
+	rc := runtime.Config{}
+	var dc docker.Config
+	var kc kube.Config
+	rc.Backend, dc, kc = loadHostBackend(l)
 	rb, err := b.bootstrap(ctx, l, "mcp-host")
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, rb.close()) }()
 	log := rb.log
-	var backend workload.Backend
-	var sampler ext.RuntimeSampler
-	if rc.Backend == runtime.BackendDocker {
-		dk, err := docker.New(dc, log.With("backend", "docker"))
-		if err != nil {
-			return fmt.Errorf("docker backend: %w", err)
-		}
-		backend, sampler = dk, dk.Sampler(hc.ID)
-	} else {
-		kb, err := kube.New(kc, log.With("backend", "kubernetes"))
-		if err != nil {
-			return fmt.Errorf("kubernetes backend: %w", err)
-		}
-		if err := kb.EnsureNamespace(ctx); err != nil {
-			return fmt.Errorf("kubernetes backend: %w", err)
-		}
-		backend, sampler = kb, kb.Sampler(hc.ID)
+	backend, sampler, err := newHostBackend(ctx, rc.Backend, dc, kc, hc.ID, log)
+	if err != nil {
+		return err
 	}
 	exts, err := b.resolveWorkloadHooks(ctx, rb.ext)
 	if err != nil {

@@ -26,6 +26,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections"
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity"
 	identityservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/service"
@@ -83,6 +84,8 @@ type coreDeps struct {
 	// MCPRuntime starts and retires MCP workloads in process; nil in a role
 	// that calls no MCP tool (events).
 	MCPRuntime *runtime.Runtime
+	// Dataplanes are the workspaces' own machines; nil in a role without the runtime.
+	Dataplanes *dataplanes.Module
 	// MCPGateway is where a role without the runtime (events) sends its tool calls: the MCP manager.
 	MCPGateway *managerGateway
 	// RunSettings, Telemetry and ToolMetrics are the run activities' settings and metrics.
@@ -124,6 +127,7 @@ type moduleSet struct {
 	runs        *runs.Module
 	streamsDeps streams.Deps
 	toolsets    *connections.Toolsets
+	dataplanes  *dataplanes.Module
 }
 
 func (d coreDeps) secretCatalog(audit ksecrets.Auditor, ws kscope.Workspace, actor ksecrets.Actor) *secrets.Catalog {
@@ -133,7 +137,7 @@ func (d coreDeps) secretCatalog(audit ksecrets.Auditor, ws kscope.Workspace, act
 // buildModules builds every core module once and passes each the others it
 // declared. It wires e's admin authority to identity's owners.
 func buildModules(e *edge, d coreDeps) *moduleSet {
-	m := &moduleSet{edge: e}
+	m := &moduleSet{edge: e, dataplanes: d.Dataplanes}
 	var artifacts, harness kblob.Store
 	var fileStoreHost string
 	if d.Blob != nil {
@@ -388,9 +392,13 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 
 // http is every core module's HTTP surface, mounted in this order, the edge first.
 func (m *moduleSet) http() []serve.Module {
-	return []serve.Module{m.edge.module(), m.identity.Serve(), m.connections.Serve(), m.projects.Serve(), m.agents.Serve(),
+	out := []serve.Module{m.edge.module(), m.identity.Serve(), m.connections.Serve(), m.projects.Serve(), m.agents.Serve(),
 		m.catalog.Serve(), m.sandbox.Serve(), m.models.Serve(), m.governance.Serve(), m.runsSurface.Serve(), m.runner.Serve(),
 		m.insights.Serve(), m.streams.Serve(), m.wallet.Serve()}
+	if m.dataplanes != nil {
+		out = append(out, m.dataplanes.Serve())
+	}
+	return out
 }
 
 // lateTriggers is streams' trigger count for agents, which is built first.
