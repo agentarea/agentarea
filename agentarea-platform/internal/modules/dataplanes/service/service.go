@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,7 +29,8 @@ type Store interface {
 	RevokeJoinToken(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
 	JoinTokenByHash(ctx context.Context, q db.Querier, hash string) (domain.JoinToken, bool, error)
 	UseJoinToken(ctx context.Context, s db.Session, id string) (bool, error)
-	LiveDataplanes(ctx context.Context, s db.Session) (int, error)
+	LockJoins(ctx context.Context, s db.Session) error
+	LiveDataplanes(ctx context.Context, s db.Session, now time.Time) (int, error)
 	SetLabels(ctx context.Context, s db.Session, id string, l map[string]string) (bool, error)
 	InsertDataplane(ctx context.Context, s db.Session, d domain.Dataplane, keyHash, keyPrefix string) error
 	ListDataplanes(ctx context.Context, s db.Session) ([]domain.Dataplane, error)
@@ -41,7 +41,6 @@ type Store interface {
 	Touch(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
 	Settings(ctx context.Context, s db.Session) (domain.Settings, error)
 	PutSettings(ctx context.Context, s db.Session, st domain.Settings, by string, now time.Time) error
-	WorkspacesOnMachines(ctx context.Context, q db.Querier) ([]string, error)
 	InsertRegistryCredential(ctx context.Context, s db.Session, c domain.RegistryCredential) error
 	ListRegistryCredentials(ctx context.Context, s db.Session) ([]domain.RegistryCredential, error)
 	RegistryCredentialFor(ctx context.Context, s db.Session, registry string) (domain.RegistryCredential, bool, error)
@@ -80,6 +79,9 @@ type Deps struct {
 	// Off: the deployment has no data planes; no join token is created and
 	// no workspace moves onto its machines.
 	Off bool
+	// Reconnect is how long after it was last seen alive a machine without a
+	// socket may still come back before it is lost.
+	Reconnect time.Duration
 	// Secrets binds the workspace's secret catalog to a caller; nil refuses
 	// registry credential writes.
 	Secrets func(ws scope.Workspace, actor ksecrets.Actor) SecretUse
@@ -383,6 +385,9 @@ func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Join
 	d := domain.Dataplane{ID: uuid.NewString(), WorkspaceID: t.WorkspaceID, JoinTokenID: t.ID, Name: strings.TrimSpace(req.Name),
 		Labels: t.Labels, ReportedLabels: req.Labels, Version: req.Version, Backend: req.Backend, CreatedAt: now}
 	if err := s.d.DB.Write(ctx, ws, func(ctx context.Context, ss db.Session) error {
+		if err := s.d.Store.LockJoins(ctx, ss); err != nil {
+			return err
+		}
 		used, err := s.d.Store.UseJoinToken(ctx, ss, t.ID)
 		if err != nil {
 			return err
@@ -391,7 +396,7 @@ func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Join
 			s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", "revoked or used up")
 			return domain.ErrJoinRefused
 		}
-		live, err := s.d.Store.LiveDataplanes(ctx, ss)
+		live, err := s.d.Store.LiveDataplanes(ctx, ss, now)
 		if err != nil {
 			return err
 		}
@@ -549,52 +554,18 @@ func (s *Service) placementRead(ctx context.Context, ws scope.Workspace) (domain
 }
 
 // Stranded is, on a deployment without data planes, whether a workspace's
-// workloads run on its machines, which it then cannot start. The first call
-// reads the workspaces that chose their machines (db.Global: every
-// workspace's choice), a set that cannot grow while the deployment refuses
-// the choice; a workspace's execution is read again only when that set holds it.
-func (s *Service) Stranded() func(ctx context.Context, workspaceID string) (bool, error) {
-	var chose atomic.Pointer[map[string]bool]
-	return func(ctx context.Context, workspaceID string) (bool, error) {
-		set := chose.Load()
-		if set == nil {
-			read, err := s.workspacesOnMachines(ctx)
-			if err != nil {
-				return false, err
-			}
-			chose.Store(&read)
-			set = &read
-		}
-		if !(*set)[workspaceID] {
-			return false, nil
-		}
-		ws, err := scope.NewWorkspace(workspaceID, "")
-		if err != nil {
-			return false, err
-		}
-		st, err := s.settings(ctx, ws)
-		if err != nil {
-			return false, fmt.Errorf("read the workspace's execution: %w", err)
-		}
-		return st.Execution == domain.ExecutionDataplanes, nil
-	}
-}
-
-func (s *Service) workspacesOnMachines(ctx context.Context) (map[string]bool, error) {
-	q, done, err := s.d.DB.Global().Read(ctx)
+// workloads run on its machines, which it then cannot start: one read of its
+// execution on every start.
+func (s *Service) Stranded(ctx context.Context, workspaceID string) (bool, error) {
+	ws, err := scope.NewWorkspace(workspaceID, "")
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	defer done()
-	ids, err := s.d.Store.WorkspacesOnMachines(ctx, q)
+	st, err := s.settings(ctx, ws)
 	if err != nil {
-		return nil, fmt.Errorf("read the workspaces on their machines: %w", err)
+		return false, fmt.Errorf("read the workspace's execution: %w", err)
 	}
-	set := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		set[id] = true
-	}
-	return set, nil
+	return st.Execution == domain.ExecutionDataplanes, nil
 }
 
 // Usable is nil when workspaceID may send machineID a workload now.
@@ -620,6 +591,9 @@ func (s *Service) Usable(ctx context.Context, workspaceID, machineID string) err
 		return fmt.Errorf("read data plane connections: %w", err)
 	}
 	if !connected[machineID] {
+		if d.LastSeenAt != nil && s.d.Now().Sub(*d.LastSeenAt) < s.d.Reconnect {
+			return fmt.Errorf("%w: %s", api.ErrReconnecting, machineID)
+		}
 		return fmt.Errorf("%w: %s", domain.ErrNotConnected, machineID)
 	}
 	ok, err := s.d.Graph.Check(ctx, workspaceSubject(workspaceID), authz.RelWorkspace, authz.TypeDataplane, machineID)

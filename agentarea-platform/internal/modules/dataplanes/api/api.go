@@ -6,6 +6,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 )
 
 // InternalSuffix names a machine's host API to the control plane: the host
@@ -19,6 +20,13 @@ func BaseURL(machineID string) string { return "http://" + machineID + "." + Int
 // ErrUnavailable is a machine the workspace cannot use now: not connected,
 // revoked, gone, or not the workspace's.
 var ErrUnavailable = errors.New("the data plane is not available")
+
+// ErrNotConnected is a machine with no live socket to the control plane.
+var ErrNotConnected = fmt.Errorf("%w: not connected", ErrUnavailable)
+
+// ErrReconnecting is a machine whose socket ended so recently that it may
+// still come back before it is lost: its workloads stay bound to it.
+var ErrReconnecting = fmt.Errorf("%w: reconnecting", ErrNotConnected)
 
 // Placement is where a workspace's workloads go.
 type Placement struct {
@@ -43,9 +51,10 @@ type Machines interface {
 	PullAuth(ctx context.Context, workspaceID, image string) (*RegistryAuth, error)
 }
 
-// Lifecycle is told when a machine's socket opens, and when it ends with no
-// process holding the machine; the MCP runtime implements it.
+// Lifecycle is told when a machine of workspaceID opens its socket, and
+// when it ends with no process holding the machine; the MCP runtime
+// implements it.
 type Lifecycle interface {
-	Connected(ctx context.Context, machineID string) error
+	Connected(ctx context.Context, workspaceID, machineID string) error
 	Lost(ctx context.Context, machineID string) error
 }

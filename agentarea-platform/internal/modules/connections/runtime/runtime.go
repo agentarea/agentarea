@@ -189,13 +189,26 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 				report.Fail(gateway.StepAdmission)
 				return err
 			}
+			// A workload that runs on its machine stays bound to it.
+			kept := onMachine(inst) && live(inst.State)
 			if err := r.markStarting(ctx, id); err != nil {
 				return err
 			}
 			upstream, err = r.ensureReady(ctx, inst, report)
+			if err == nil || !onMachine(inst) || !errors.Is(err, dataplanesapi.ErrUnavailable) {
+				break
+			}
 			// A machine whose socket's holder cannot be reached is not
-			// connected, though its lease has yet to expire: start on another.
-			if err == nil || avoid != "" || !onMachine(inst) || !errors.Is(err, dataplanesapi.ErrUnavailable) {
+			// connected, though its lease has yet to expire: it reconnects to
+			// another process, so its workload waits for it; a new one starts
+			// on another machine.
+			if kept {
+				r.d.Log.WarnContext(ctx, "an MCP workload's data plane cannot be reached; it stays bound while the machine reconnects",
+					"instance_id", inst.ID, "dataplane_id", inst.DataplaneID, "error", err.Error())
+				err = &NoDataplaneError{WorkspaceID: inst.WorkspaceID, Reconnecting: true}
+				break
+			}
+			if avoid != "" {
 				break
 			}
 			avoid = inst.DataplaneID
@@ -204,6 +217,10 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 			if err := r.release(ctx, inst.ID); err != nil {
 				return err
 			}
+		}
+		var reconnecting *NoDataplaneError
+		if errors.As(err, &reconnecting) && reconnecting.Reconnecting {
+			return err
 		}
 		if err != nil {
 			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failureMarkTimeout)

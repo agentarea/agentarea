@@ -122,12 +122,6 @@ func (Store) RevokeJoinToken(ctx context.Context, s db.Session, id string, now t
 	return n == 1, err
 }
 
-// WorkspacesOnMachines are the workspaces whose workloads run on their own
-// machines, of every workspace (db.Global).
-func (Store) WorkspacesOnMachines(ctx context.Context, q db.Querier) ([]string, error) {
-	return New(q).WorkspacesOnMachines(ctx)
-}
-
 // JoinTokenByHash finds a token of any workspace by its secret's hash: a
 // machine joining has no workspace yet (db.Global).
 func (Store) JoinTokenByHash(ctx context.Context, q db.Querier, hash string) (domain.JoinToken, bool, error) {
@@ -153,9 +147,17 @@ func (Store) UseJoinToken(ctx context.Context, s db.Session, id string) (bool, e
 	return n == 1, err
 }
 
-// LiveDataplanes counts the workspace's machines not revoked.
-func (Store) LiveDataplanes(ctx context.Context, s db.Session) (int, error) {
-	n, err := New(s.Q()).CountLiveDataplanes(ctx, wsID(s))
+// LockJoins holds the workspace's joins until the transaction ends: two at
+// once cannot both count a place under the cap.
+func (Store) LockJoins(ctx context.Context, s db.Session) error {
+	return New(s.Q()).LockJoins(ctx, wsID(s))
+}
+
+// LiveDataplanes counts the workspace's machines that hold a place under its
+// cap at now (domain.SeenWithin, domain.JoinedWithin).
+func (Store) LiveDataplanes(ctx context.Context, s db.Session, now time.Time) (int, error) {
+	n, err := New(s.Q()).CountLiveDataplanes(ctx, CountLiveDataplanesParams{WorkspaceID: wsID(s),
+		SeenSince: ts(now.Add(-domain.SeenWithin)), JoinedSince: ts(now.Add(-domain.JoinedWithin))})
 	return int(n), err
 }
 

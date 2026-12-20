@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,7 +25,7 @@ const (
 
 type fakeDB struct {
 	db.Database
-	reads, globalReads *int
+	reads *int
 }
 
 func (f fakeDB) Read(_ context.Context, ws scope.Workspace) (db.Session, func(), error) {
@@ -36,16 +37,11 @@ func (fakeDB) Write(ctx context.Context, ws scope.Workspace, fn func(context.Con
 	return fn(ctx, db.NewTxSession(ws, nil))
 }
 
-func (f fakeDB) Global() db.Global { return fakeGlobal{reads: f.globalReads} }
+func (fakeDB) Global() db.Global { return fakeGlobal{} }
 
-type fakeGlobal struct{ reads *int }
+type fakeGlobal struct{}
 
-func (g fakeGlobal) Read(context.Context) (db.Querier, func(), error) {
-	if g.reads != nil {
-		*g.reads++
-	}
-	return nil, func() {}, nil
-}
+func (fakeGlobal) Read(context.Context) (db.Querier, func(), error) { return nil, func() {}, nil }
 
 func (fakeGlobal) Write(ctx context.Context, fn func(context.Context, db.Querier) error) error {
 	return fn(ctx, nil)
@@ -114,10 +110,14 @@ func (f *fakeStore) UseJoinToken(_ context.Context, s db.Session, id string) (bo
 	return false, nil
 }
 
-func (f *fakeStore) LiveDataplanes(_ context.Context, s db.Session) (int, error) {
+func (*fakeStore) LockJoins(context.Context, db.Session) error { return nil }
+
+func (f *fakeStore) LiveDataplanes(_ context.Context, s db.Session, now time.Time) (int, error) {
 	n := 0
 	for _, r := range f.planes {
-		if r.d.WorkspaceID == s.Workspace().ID() && r.d.RevokedAt == nil {
+		seen := r.d.LastSeenAt != nil && !r.d.LastSeenAt.Before(now.Add(-domain.SeenWithin))
+		joined := r.d.LastSeenAt == nil && !r.d.CreatedAt.Before(now.Add(-domain.JoinedWithin))
+		if r.d.WorkspaceID == s.Workspace().ID() && r.d.RevokedAt == nil && (seen || joined) {
 			n++
 		}
 	}
@@ -205,16 +205,6 @@ func (f *fakeStore) Settings(_ context.Context, s db.Session) (domain.Settings, 
 	return domain.DefaultSettings(), nil
 }
 
-func (f *fakeStore) WorkspacesOnMachines(context.Context, db.Querier) ([]string, error) {
-	var out []string
-	for ws, st := range f.settings {
-		if st.Execution == domain.ExecutionDataplanes {
-			out = append(out, ws)
-		}
-	}
-	return out, nil
-}
-
 func (f *fakeStore) PutSettings(_ context.Context, s db.Session, st domain.Settings, _ string, _ time.Time) error {
 	if f.settings == nil {
 		f.settings = map[string]domain.Settings{}
@@ -225,6 +215,7 @@ func (f *fakeStore) PutSettings(_ context.Context, s db.Session, st domain.Setti
 
 // fakeGraph holds tuples; admins of a workspace manage it and its machines.
 type fakeGraph struct {
+	mu     sync.Mutex
 	tuples map[authz.Tuple]bool
 	admins map[string]string // user -> workspace
 	down   bool
@@ -235,6 +226,8 @@ func newGraph() *fakeGraph {
 }
 
 func (g *fakeGraph) Check(_ context.Context, subject, relation, objectType, objectID string) (bool, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	if g.down {
 		return false, &authz.UnavailableError{Op: "check", Err: errors.New("down")}
 	}
@@ -271,6 +264,8 @@ func (g *fakeGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]
 }
 
 func (g *fakeGraph) Write(_ context.Context, writes, deletes []authz.Tuple) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	if g.down {
 		return &authz.UnavailableError{Op: "write", Err: errors.New("down")}
 	}
@@ -305,19 +300,18 @@ func (l *fakeLinks) Disconnect(_ context.Context, id string) error {
 }
 
 type fixture struct {
-	reads       int
-	globalReads int
-	svc         *Service
-	store       *fakeStore
-	graph       *fakeGraph
-	links       *fakeLinks
-	now         time.Time
+	reads int
+	svc   *Service
+	store *fakeStore
+	graph *fakeGraph
+	links *fakeLinks
+	now   time.Time
 }
 
 func newFixture() *fixture {
 	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}},
 		now: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}
-	f.svc = New(Deps{DB: fakeDB{reads: &f.reads, globalReads: &f.globalReads}, Store: f.store, Graph: f.graph, Links: f.links, MaxMachines: maxMachines, Now: func() time.Time { return f.now },
+	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, MaxMachines: maxMachines, Reconnect: reconnect, Now: func() time.Time { return f.now },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return f
 }
@@ -332,6 +326,8 @@ func caller(t *testing.T, user, workspace string) authn.Caller {
 }
 
 const maxMachines = 8
+
+const reconnect = 40 * time.Second
 
 // join admits a machine with a token whose admins gave it labels.
 func (f *fixture) join(t *testing.T, name string, labels map[string]string) domain.Joined {
@@ -701,32 +697,51 @@ func TestWithoutDataPlanesNoTokenIsCreatedAndNoWorkspaceMovesOntoMachines(t *tes
 	}
 }
 
-// Without data planes a workspace that chose its machines is stranded, and
-// no other workspace's start reads anything to learn it is not.
-func TestWithoutDataPlanesOnlyAWorkspaceOnItsMachinesIsStranded(t *testing.T) {
+// Without data planes a workspace that chose its machines is stranded: each
+// start reads the workspace's execution once, so a change on any process
+// counts at the next start.
+func TestWithoutDataPlanesAWorkspaceOnItsMachinesIsStranded(t *testing.T) {
 	f := newFixture()
 	ctx := context.Background()
 	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes}); err != nil {
 		t.Fatal(err)
 	}
 	f.svc.d.Off = true
-	stranded := f.svc.Stranded()
 	f.reads = 0
-	for range 2 {
-		if on, err := stranded(ctx, ws2); err != nil || on || f.reads != 0 {
-			t.Fatalf("a workspace on the platform: %v %v, %d reads", on, err, f.reads)
-		}
+	if on, err := f.svc.Stranded(ctx, ws2); err != nil || on || f.reads != 1 {
+		t.Fatalf("a workspace on the platform: %v %v, %d reads", on, err, f.reads)
 	}
-	if f.globalReads != 1 {
-		t.Fatalf("the workspaces on their machines were read %d times", f.globalReads)
-	}
-	if on, err := stranded(ctx, ws1); err != nil || !on {
-		t.Fatalf("a workspace on its machines: %v %v", on, err)
+	if on, err := f.svc.Stranded(ctx, ws1); err != nil || !on || f.reads != 2 {
+		t.Fatalf("a workspace on its machines: %v %v, %d reads", on, err, f.reads)
 	}
 	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionPlatform}); err != nil {
 		t.Fatal(err)
 	}
-	if on, err := stranded(ctx, ws1); err != nil || on {
+	if on, err := f.svc.Stranded(ctx, ws1); err != nil || on {
 		t.Fatalf("a workspace back on the platform: %v %v", on, err)
+	}
+}
+
+// A machine whose socket ended within the grace is reconnecting: its
+// workloads wait for it. One not seen for longer is gone.
+func TestAMachineSeenWithinTheGraceIsReconnecting(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	j := f.join(t, "box-1", nil)
+	if err := f.svc.Usable(ctx, ws1, j.ID); !errors.Is(err, api.ErrNotConnected) || errors.Is(err, api.ErrReconnecting) {
+		t.Fatalf("a machine never connected: %v", err)
+	}
+	f.links.up[j.ID] = true
+	if err := f.svc.Alive(ctx, ws1, j.ID); err != nil {
+		t.Fatal(err)
+	}
+	delete(f.links.up, j.ID)
+	f.now = f.now.Add(reconnect - time.Second)
+	if err := f.svc.Usable(ctx, ws1, j.ID); !errors.Is(err, api.ErrReconnecting) {
+		t.Fatalf("within the grace: %v", err)
+	}
+	f.now = f.now.Add(2 * time.Second)
+	if err := f.svc.Usable(ctx, ws1, j.ID); !errors.Is(err, api.ErrNotConnected) || errors.Is(err, api.ErrReconnecting) {
+		t.Fatalf("past the grace: %v", err)
 	}
 }

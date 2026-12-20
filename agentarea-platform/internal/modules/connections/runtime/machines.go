@@ -40,15 +40,22 @@ const ReasonDataplaneLost = "dataplane_lost"
 const noDataplaneRetry = 5 * time.Second
 
 // NoDataplaneError is a workspace that runs its workloads on its own machines
-// with none of them connected, or on a deployment without data planes: the
-// workload never falls back to the platform.
+// with none of them connected, its workload's machine reconnecting, or on a
+// deployment without data planes: the workload never falls back to the
+// platform.
 type NoDataplaneError struct {
 	WorkspaceID string
 	// Off: the deployment has no data planes.
 	Off bool
+	// Reconnecting: the workload's machine lost its socket within the grace;
+	// the workload stays bound to it.
+	Reconnecting bool
 }
 
 func (e *NoDataplaneError) Error() string {
+	if e.Reconnecting {
+		return "the data plane running this MCP server is reconnecting"
+	}
 	if e.Off {
 		return "this workspace runs its MCP servers on its own data planes, which are not enabled on this deployment"
 	}
@@ -124,6 +131,9 @@ func (r *Runtime) place(ctx context.Context, inst *instance, avoid string) error
 			err := r.d.Machines.Placement.Usable(ctx, inst.WorkspaceID, inst.DataplaneID)
 			if err == nil {
 				return r.reach(inst, inst.DataplaneID)
+			}
+			if errors.Is(err, dataplanesapi.ErrReconnecting) {
+				return &NoDataplaneError{WorkspaceID: inst.WorkspaceID, Reconnecting: true}
 			}
 			if !errors.Is(err, dataplanesapi.ErrUnavailable) {
 				return fmt.Errorf("check data plane %s: %w", inst.DataplaneID, err)
@@ -300,9 +310,15 @@ func (r *Runtime) releaseLost(ctx context.Context, id, machineID string) error {
 	})
 }
 
-// Connected removes, from a machine that just connected, every workload the
-// control plane no longer binds to it: those it ran while it was away.
-func (r *Runtime) Connected(ctx context.Context, machineID string) error {
+// maxReportedWorkloads is the most workloads a connecting machine may
+// report: a larger list is not acted on.
+const maxReportedWorkloads = 1000
+
+// Connected removes, from a machine of workspaceID that just connected,
+// every workload the control plane no longer binds to it: those it ran while
+// it was away. Only a workload of the machine's workspace is checked under
+// its lock; any other the machine has no business running is removed as is.
+func (r *Runtime) Connected(ctx context.Context, workspaceID, machineID string) error {
 	b, err := r.d.Machines.Backend(machineID)
 	if err != nil {
 		return err
@@ -310,6 +326,9 @@ func (r *Runtime) Connected(ctx context.Context, machineID string) error {
 	running, err := b.Instances(ctx)
 	if err != nil {
 		return fmt.Errorf("list the workloads of data plane %s: %w", machineID, err)
+	}
+	if len(running) > maxReportedWorkloads {
+		return fmt.Errorf("data plane %s reports %d workloads, more than %d: not cleaned", machineID, len(running), maxReportedWorkloads)
 	}
 	bound, err := r.boundTo(ctx, machineID)
 	if err != nil {
@@ -319,31 +338,53 @@ func (r *Runtime) Connected(ctx context.Context, machineID string) error {
 	for _, id := range bound {
 		keep[id] = true
 	}
+	var ids []uuid.UUID
+	for _, id := range running {
+		if u, err := uuid.Parse(id); err == nil && !keep[id] {
+			ids = append(ids, u)
+		}
+	}
+	own := map[string]bool{}
+	if err := r.readQ(ctx, func(s *store.Queries) error {
+		found, err := s.InstancesOfWorkspace(ctx, store.InstancesOfWorkspaceParams{Ids: ids, WorkspaceID: workspaceID})
+		for _, id := range found {
+			own[id.String()] = true
+		}
+		return err
+	}); err != nil {
+		return fmt.Errorf("read the workloads of data plane %s: %w", machineID, err)
+	}
 	var errs []error
 	for _, id := range running {
 		if keep[id] {
 			continue
 		}
-		if err := r.removeUnbound(ctx, b, machineID, id); err != nil {
+		remove := r.removeFrom(b, machineID, id)
+		if own[id] {
+			err = r.removeUnbound(ctx, machineID, id, remove)
+		} else {
+			err = remove(ctx)
+		}
+		if err != nil {
 			errs = append(errs, fmt.Errorf("remove MCP workload %s from data plane %s: %w", id, machineID, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// removeUnbound removes a workload from a machine unless, under its lock,
-// the instance is bound to that machine again.
-func (r *Runtime) removeUnbound(ctx context.Context, b MachineBackend, machineID, id string) error {
-	remove := func(ctx context.Context) error {
+func (r *Runtime) removeFrom(b MachineBackend, machineID, id string) func(context.Context) error {
+	return func(ctx context.Context) error {
 		r.d.Log.InfoContext(ctx, "removing an MCP workload its data plane runs unbound", "instance_id", id, "dataplane_id", machineID)
 		if err := b.Delete(ctx, id); err != nil && !errors.Is(err, workload.ErrNotFound) {
 			return err
 		}
 		return nil
 	}
-	if _, err := uuid.Parse(id); err != nil {
-		return remove(ctx)
-	}
+}
+
+// removeUnbound removes a workload of the machine's workspace unless, under
+// its lock, the instance is bound to that machine again.
+func (r *Runtime) removeUnbound(ctx context.Context, machineID, id string, remove func(context.Context) error) error {
 	return r.withInstanceLock(ctx, id, func(ctx context.Context) error {
 		row, err := r.loadRow(ctx, id)
 		if err != nil && !errors.Is(err, gateway.ErrInstanceNotFound) {

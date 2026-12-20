@@ -157,6 +157,15 @@ func (r *Runtime) recordFailure(instanceID string, cause error, fallback string)
 	return &StartupFailureError{reason: reason, cause: cause, delay: d}
 }
 
+// failed records a failed start, which backs the next start off; a machine
+// that cannot be reached is no failure of the workload.
+func (r *Runtime) failed(inst *instance, err error, fallback string) error {
+	if onMachine(inst) && errors.Is(err, dataplanesapi.ErrUnavailable) {
+		return err
+	}
+	return r.recordFailure(inst.ID, err, fallback)
+}
+
 func (r *Runtime) clearFailure(instanceID string) {
 	r.mu.Lock()
 	delete(r.failures, instanceID)
@@ -221,12 +230,7 @@ func (r *Runtime) ensureReady(ctx context.Context, inst *instance, report *gatew
 		}
 		if err := r.create(ctx, inst); err != nil {
 			report.Fail(gateway.StepCreate)
-			failure := err
-			// A machine that cannot be reached is no failure of the workload.
-			if !onMachine(inst) || !errors.Is(err, dataplanesapi.ErrUnavailable) {
-				failure = r.recordFailure(inst.ID, err, "workload failed during startup")
-			}
-			return "", errors.Join(failure,
+			return "", errors.Join(r.failed(inst, err, "workload failed during startup"),
 				r.observeOperation(context.WithoutCancel(ctx), inst, opID, OperationCreation, OperationFailed),
 				r.observeBoundary(context.WithoutCancel(ctx), inst, opID, BoundaryCreationFailed))
 		}
@@ -247,7 +251,7 @@ func (r *Runtime) ensureReady(ctx context.Context, inst *instance, report *gatew
 		status, err = r.awaitRunning(ctx, inst)
 		report.Phase(gateway.StepRunning, began, err)
 		if err != nil {
-			return "", r.recordFailure(inst.ID, err, "workload did not become ready during startup")
+			return "", r.failed(inst, err, "workload did not become ready during startup")
 		}
 	}
 	if activating && r.remoteOf(inst) == nil && status.InternalURL != "" {

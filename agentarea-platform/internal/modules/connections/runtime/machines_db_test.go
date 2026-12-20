@@ -30,6 +30,8 @@ type fakeMachines struct {
 	auth      *dataplanesapi.RegistryAuth
 	authErr   error
 	asked     []string
+	// reconnecting lost their socket within the grace.
+	reconnecting []string
 }
 
 func (f *fakeMachines) PullAuth(_ context.Context, _ string, image string) (*dataplanesapi.RegistryAuth, error) {
@@ -56,6 +58,9 @@ func (f *fakeMachines) Usable(_ context.Context, _ string, id string) error {
 	defer f.mu.Unlock()
 	if f.down {
 		return errors.New("graph unreachable")
+	}
+	if slices.Contains(f.reconnecting, id) {
+		return fmt.Errorf("%w: %s", dataplanesapi.ErrReconnecting, id)
 	}
 	if !slices.Contains(f.connected, id) {
 		return fmt.Errorf("%w: %s", dataplanesapi.ErrUnavailable, id)
@@ -341,7 +346,7 @@ func TestAReconnectedMachineDropsTheWorkloadsNoLongerBoundToIt(t *testing.T) {
 	b, _ := fm.backend(m)
 	machine := b.(*fakeMachine)
 	machine.running = []string{id.String(), stale}
-	if err := g.r.Connected(context.Background(), m); err != nil {
+	if err := g.r.Connected(context.Background(), g.ws, m); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(machine.removed, []string{stale}) {
@@ -464,7 +469,7 @@ func TestAWorkloadBoundWhileItsMachineReconnectsIsKept(t *testing.T) {
 	}()
 	<-locked
 	reconciled := make(chan error, 1)
-	go func() { reconciled <- g.r.Connected(ctx, m) }()
+	go func() { reconciled <- g.r.Connected(ctx, g.ws, m) }()
 	time.Sleep(300 * time.Millisecond)
 	close(proceed)
 	if err := <-placed; err != nil {
@@ -539,5 +544,150 @@ func TestWithoutDataPlanesAWorkspaceOnItsMachinesIsRefusedNotStartedOnThePlatfor
 	}
 	if creates, _ := g.backend.counts(); creates != 1 {
 		t.Fatalf("the platform created %d workloads", creates)
+	}
+}
+
+// A call while the machine's socket is down within the grace leaves the
+// workload bound to it: the machine keeps it when it is back.
+func TestACallDuringASocketBlipLeavesTheWorkloadOnItsMachine(t *testing.T) {
+	m := uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, m)
+	fm.on = true
+	id := g.instance()
+	if _, err := g.admit(id); err != nil {
+		t.Fatal(err)
+	}
+	g.exec(`DELETE FROM mcp_runtime_request_leases WHERE instance_id = $1`, id)
+	fm.connected, fm.reconnecting = nil, []string{m}
+	_, err := g.admit(id)
+	var none *NoDataplaneError
+	if !errors.As(err, &none) || !none.Reconnecting || none.RetryDelay() <= 0 {
+		t.Fatalf("err %v", err)
+	}
+	if s, _ := g.state(id); !live(s) || g.boundMachine(id) != m {
+		t.Fatalf("during the blip: state %s bound %q", s, g.boundMachine(id))
+	}
+	if err := g.r.startBackoff(id.String()); err != nil {
+		t.Fatalf("a blip held the workload back: %v", err)
+	}
+	fm.connected, fm.reconnecting = []string{m}, nil
+	machine := fm.backends[m]
+	machine.running = []string{id.String()}
+	if err := g.r.Connected(context.Background(), g.ws, m); err != nil {
+		t.Fatal(err)
+	}
+	if len(machine.removed) != 0 {
+		t.Fatalf("the reconnected machine removed %v", machine.removed)
+	}
+	adm, err := g.admit(id)
+	if err != nil || !strings.HasPrefix(adm.Upstream, dataplanesapi.BaseURL(m)) {
+		t.Fatalf("after the blip: %+v %v", adm, err)
+	}
+	if creates, _ := machine.counts(); creates != 1 {
+		t.Fatalf("the workload was created %d times", creates)
+	}
+}
+
+// A workload bound to a machine whose socket's holder cannot be reached is
+// not moved: the machine reconnects to another process.
+func TestABoundWorkloadWhoseMachineCannotBeReachedStaysBound(t *testing.T) {
+	m, other := uuid.NewString(), uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, m, other)
+	fm.on = true
+	id := g.instance()
+	if _, err := g.admit(id); err != nil {
+		t.Fatal(err)
+	}
+	bound := g.boundMachine(id)
+	g.exec(`DELETE FROM mcp_runtime_request_leases WHERE instance_id = $1`, id)
+	fm.backends[bound].statuses = []statusReply{{err: fmt.Errorf("%w: its holder cannot be reached", dataplanesapi.ErrUnavailable)}}
+	fm.backends[bound].calls = 0
+	_, err := g.admit(id)
+	var none *NoDataplaneError
+	if !errors.As(err, &none) || !none.Reconnecting {
+		t.Fatalf("err %v", err)
+	}
+	if s, _ := g.state(id); !live(s) || g.boundMachine(id) != bound {
+		t.Fatalf("state %s bound %q", s, g.boundMachine(id))
+	}
+	if err := g.r.startBackoff(id.String()); err != nil {
+		t.Fatalf("an unreachable machine held the workload back: %v", err)
+	}
+}
+
+// A machine lost while a new workload starts on it is no failure of the
+// workload: it starts on another at once.
+func TestAMachineLostWhileTheWorkloadStartsIsPassedOverWithoutABackoff(t *testing.T) {
+	lost, other := uuid.NewString(), uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, lost, other)
+	fm.on = true
+	fm.backends[lost] = &fakeMachine{id: lost, fakeBackend: fakeBackend{statuses: []statusReply{
+		{err: workload.ErrNotFound}, {err: fmt.Errorf("%w: its socket ended", dataplanesapi.ErrUnavailable)},
+	}}}
+	id := g.instance()
+	adm, err := g.admit(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(adm.Upstream, dataplanesapi.BaseURL(other)) || g.boundMachine(id) != other {
+		t.Fatalf("placed at %s bound %q", adm.Upstream, g.boundMachine(id))
+	}
+	if err := g.r.startBackoff(id.String()); err != nil {
+		t.Fatalf("a lost machine held the workload back: %v", err)
+	}
+}
+
+// A reconnecting machine reports at most so many workloads; and one of
+// another workspace is removed from it without taking that workload's lock.
+func TestAReconnectedMachineIsCleanedWithoutTouchingOtherWorkspaces(t *testing.T) {
+	m := uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, m)
+	fm.on = true
+	own := g.instance()
+	if _, err := g.admit(own); err != nil {
+		t.Fatal(err)
+	}
+	stale := g.instance()
+	ws := g.ws
+	g.ws = uuid.NewString()
+	foreign := g.instance()
+	g.ws = ws
+	machine := fm.backends[m]
+	ctx := context.Background()
+
+	machine.running = make([]string, maxReportedWorkloads+1)
+	for i := range machine.running {
+		machine.running[i] = uuid.NewString()
+	}
+	if err := g.r.Connected(ctx, ws, m); err == nil || len(machine.removed) != 0 {
+		t.Fatalf("an oversized report was acted on: %v, removed %d", err, len(machine.removed))
+	}
+
+	machine.running = []string{own.String(), stale.String(), foreign.String(), "not-an-id"}
+	held, release := make(chan struct{}), make(chan struct{})
+	go func() {
+		_ = g.r.withInstanceLock(ctx, foreign.String(), func(context.Context) error {
+			close(held)
+			<-release
+			return nil
+		})
+	}()
+	<-held
+	defer close(release)
+	done := make(chan error, 1)
+	go func() { done <- g.r.Connected(ctx, ws, m) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("cleaning the machine waited on another workspace's workload")
+	}
+	slices.Sort(machine.removed)
+	want := []string{stale.String(), foreign.String(), "not-an-id"}
+	slices.Sort(want)
+	if !slices.Equal(machine.removed, want) {
+		t.Fatalf("removed %v, want %v", machine.removed, want)
 	}
 }

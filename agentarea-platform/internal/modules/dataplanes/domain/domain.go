@@ -25,6 +25,13 @@ const (
 	prefixLength  = 8
 )
 
+// A machine not revoked holds a place under its workspace's cap while it was
+// seen within SeenWithin, or, never connected, joined within JoinedWithin.
+const (
+	SeenWithin   = 30 * 24 * time.Hour
+	JoinedWithin = 24 * time.Hour
+)
+
 // Executions say where a workspace's workloads run.
 const (
 	ExecutionPlatform   = "platform"
@@ -55,7 +62,7 @@ var (
 	// ErrOff is a deployment that has no data planes (no tunnel secret).
 	ErrOff = errors.New("data planes are not enabled on this deployment")
 	// ErrNotConnected is a machine with no live socket to the control plane.
-	ErrNotConnected = fmt.Errorf("%w: not connected", api.ErrUnavailable)
+	ErrNotConnected = api.ErrNotConnected
 )
 
 // InvalidError is a request the service will not carry out, with its reason.

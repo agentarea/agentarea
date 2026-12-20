@@ -13,11 +13,19 @@ import (
 )
 
 const countLiveDataplanes = `-- name: CountLiveDataplanes :one
-SELECT count(*) FROM dataplanes WHERE workspace_id = $1 AND revoked_at IS NULL
+SELECT count(*) FROM dataplanes
+WHERE workspace_id = $1 AND revoked_at IS NULL
+  AND (last_seen_at >= $2 OR (last_seen_at IS NULL AND created_at >= $3))
 `
 
-func (q *Queries) CountLiveDataplanes(ctx context.Context, workspaceID string) (int64, error) {
-	row := q.db.QueryRow(ctx, countLiveDataplanes, workspaceID)
+type CountLiveDataplanesParams struct {
+	WorkspaceID string
+	SeenSince   pgtype.Timestamptz
+	JoinedSince pgtype.Timestamptz
+}
+
+func (q *Queries) CountLiveDataplanes(ctx context.Context, arg CountLiveDataplanesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countLiveDataplanes, arg.WorkspaceID, arg.SeenSince, arg.JoinedSince)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -408,6 +416,16 @@ func (q *Queries) ListRegistryCredentials(ctx context.Context, workspaceID strin
 	return items, nil
 }
 
+const lockJoins = `-- name: LockJoins :exec
+SELECT pg_advisory_xact_lock(1146112590, hashtext($1::text))
+`
+
+// 1146112590 ('DPJN') is the class of a workspace's join lock.
+func (q *Queries) LockJoins(ctx context.Context, workspaceID string) error {
+	_, err := q.db.Exec(ctx, lockJoins, workspaceID)
+	return err
+}
+
 const putSettings = `-- name: PutSettings :exec
 INSERT INTO dataplane_settings (workspace_id, execution, selector, updated_by, updated_at)
 VALUES ($1, $2, $3, $4, $5)
@@ -582,28 +600,4 @@ func (q *Queries) UseJoinToken(ctx context.Context, arg UseJoinTokenParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const workspacesOnMachines = `-- name: WorkspacesOnMachines :many
-SELECT workspace_id FROM dataplane_settings WHERE execution = 'dataplanes'
-`
-
-func (q *Queries) WorkspacesOnMachines(ctx context.Context) ([]string, error) {
-	rows, err := q.db.Query(ctx, workspacesOnMachines)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var workspace_id string
-		if err := rows.Scan(&workspace_id); err != nil {
-			return nil, err
-		}
-		items = append(items, workspace_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

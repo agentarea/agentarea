@@ -74,7 +74,7 @@ func New(d Deps) (*Module, error) {
 	}
 	d.Log = d.Log.With("module", "dataplanes")
 	m := &Module{d: d}
-	sd := service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, MaxMachines: d.Config.MaxMachines, Secrets: d.Secrets, SecretValue: d.SecretValue,
+	sd := service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, MaxMachines: d.Config.MaxMachines, Reconnect: LeaseTTL/3 + LeaseTTL, Secrets: d.Secrets, SecretValue: d.SecretValue,
 		Now: d.Now, Log: d.Log}
 	if !d.Config.Enabled() {
 		d.Log.Info("data planes are off on this deployment: AGENTAREA_MCP_TUNNEL_SECRET is unset")
@@ -115,8 +115,8 @@ func (m *Module) Enabled() bool { return m.registry != nil }
 
 // Stranded is, on a deployment without data planes, whether a workspace
 // chose its own machines (service.Service.Stranded).
-func (m *Module) Stranded() func(ctx context.Context, workspaceID string) (bool, error) {
-	return m.svc.Stranded()
+func (m *Module) Stranded(ctx context.Context, workspaceID string) (bool, error) {
+	return m.svc.Stranded(ctx, workspaceID)
 }
 
 // Name is the module's name in the role table.
@@ -143,10 +143,10 @@ func (m *Module) attached() api.Lifecycle {
 	return m.lifecycle
 }
 
-func (m *Module) connected(ctx context.Context, id string) {
+func (m *Module) connected(ctx context.Context, s tunnel.Socket) {
 	if l := m.attached(); l != nil {
-		if err := l.Connected(ctx, id); err != nil {
-			m.d.Log.ErrorContext(ctx, "could not reconcile a connected data plane", "dataplane_id", id, "error", err)
+		if err := l.Connected(ctx, s.WorkspaceID, s.MachineID); err != nil {
+			m.d.Log.ErrorContext(ctx, "could not reconcile a connected data plane", "dataplane_id", s.MachineID, "error", err)
 		}
 	}
 }

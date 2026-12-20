@@ -92,3 +92,6 @@ WHERE dataplane_id = ANY(@ids::uuid[]) GROUP BY dataplane_id;
 
 -- name: BoundTo :many
 SELECT instance_id FROM mcp_runtime_instances WHERE dataplane_id = $1;
+
+-- name: InstancesOfWorkspace :many
+SELECT id FROM connections WHERE id = ANY(@ids::uuid[]) AND workspace_id = @workspace_id;

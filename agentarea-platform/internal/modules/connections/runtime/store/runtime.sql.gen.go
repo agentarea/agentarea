@@ -245,6 +245,35 @@ func (q *Queries) InstanceState(ctx context.Context, instanceID uuid.UUID) (stri
 	return state, err
 }
 
+const instancesOfWorkspace = `-- name: InstancesOfWorkspace :many
+SELECT id FROM connections WHERE id = ANY($1::uuid[]) AND workspace_id = $2
+`
+
+type InstancesOfWorkspaceParams struct {
+	Ids         []uuid.UUID
+	WorkspaceID string
+}
+
+func (q *Queries) InstancesOfWorkspace(ctx context.Context, arg InstancesOfWorkspaceParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, instancesOfWorkspace, arg.Ids, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lifecycleRow = `-- name: LifecycleRow :one
 SELECT c.workspace_id, r.generation, r.state, r.updated_at, r.dataplane_id
 FROM mcp_runtime_instances r

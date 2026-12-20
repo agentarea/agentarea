@@ -130,7 +130,7 @@ func newMCPRuntime(ctx context.Context, c mcpConfig, d mcpDeps) (*runtime.Runtim
 	}
 	applyWorkloadHooks(&rd, d.Hooks)
 	if d.Machines != nil && !d.Machines.Enabled() {
-		rd.Stranded = d.Machines.Stranded()
+		rd.Stranded = d.Machines.Stranded
 	} else if d.Machines != nil {
 		rd.Workloads = d.Machines.Transport(rd.Workloads)
 		machines := rd.Workloads

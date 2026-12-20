@@ -18,8 +18,14 @@ FROM dataplane_join_tokens WHERE token_hash = $1;
 UPDATE dataplane_join_tokens SET uses = uses + 1
 WHERE workspace_id = @workspace_id AND id = @id AND revoked_at IS NULL AND (max_uses IS NULL OR uses < max_uses);
 
+-- name: LockJoins :exec
+-- 1146112590 ('DPJN') is the class of a workspace's join lock.
+SELECT pg_advisory_xact_lock(1146112590, hashtext(@workspace_id::text));
+
 -- name: CountLiveDataplanes :one
-SELECT count(*) FROM dataplanes WHERE workspace_id = $1 AND revoked_at IS NULL;
+SELECT count(*) FROM dataplanes
+WHERE workspace_id = @workspace_id AND revoked_at IS NULL
+  AND (last_seen_at >= @seen_since OR (last_seen_at IS NULL AND created_at >= @joined_since));
 
 -- name: InsertDataplane :exec
 INSERT INTO dataplanes (id, workspace_id, join_token_id, name, labels, reported_labels, key_hash, key_prefix, version, backend, created_at)
@@ -55,9 +61,6 @@ WHERE workspace_id = @workspace_id AND id = @id AND revoked_at IS NULL;
 
 -- name: GetSettings :one
 SELECT execution, selector FROM dataplane_settings WHERE workspace_id = $1;
-
--- name: WorkspacesOnMachines :many
-SELECT workspace_id FROM dataplane_settings WHERE execution = 'dataplanes';
 
 -- name: PutSettings :exec
 INSERT INTO dataplane_settings (workspace_id, execution, selector, updated_by, updated_at)

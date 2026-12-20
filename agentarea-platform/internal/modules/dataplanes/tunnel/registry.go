@@ -53,7 +53,7 @@ type RegistryConfig struct {
 	Alive func(ctx context.Context, s Socket) error
 	// Connected runs once a socket holds its lease; Lost once a socket ends
 	// and no process holds the machine.
-	Connected func(ctx context.Context, machineID string)
+	Connected func(ctx context.Context, s Socket)
 	Lost      func(ctx context.Context, machineID string)
 	Log       *slog.Logger
 }
@@ -133,7 +133,7 @@ func (r *Registry) Serve(ctx context.Context, s Socket) error {
 	}
 	r.c.Log.InfoContext(ctx, "data plane connected", "dataplane_id", s.MachineID, "conn_id", sess.connID)
 	if r.c.Connected != nil {
-		go r.c.Connected(context.WithoutCancel(ctx), s.MachineID)
+		go r.c.Connected(context.WithoutCancel(ctx), s)
 	}
 	err = r.hold(ctx, sess, lease)
 	r.end(sess, lease, err)
