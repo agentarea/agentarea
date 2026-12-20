@@ -44,7 +44,7 @@ func MapError(err error) (*httpx.Error, bool) {
 	case errors.Is(err, domain.ErrJoinTokenNotFound), errors.Is(err, domain.ErrDataplaneNotFound),
 		errors.Is(err, domain.ErrRegistryCredentialNotFound):
 		return httpx.HTTPError(http.StatusNotFound, err.Error()), true
-	case errors.Is(err, domain.ErrRegistryCredentialExists):
+	case errors.Is(err, domain.ErrRegistryCredentialExists), errors.Is(err, domain.ErrMachineLimit):
 		return httpx.HTTPError(http.StatusConflict, err.Error()), true
 	case service.IsRefused(err):
 		return httpx.HTTPError(http.StatusUnauthorized, "data plane credential refused"), true
@@ -64,9 +64,22 @@ func optUID(id string) *openapi_types.UUID {
 	return &u
 }
 
+func nonNil(l map[string]string) map[string]string {
+	if l == nil {
+		return map[string]string{}
+	}
+	return l
+}
+
 func tokenOut(t domain.JoinToken) gen.DataplaneJoinTokenResponse {
 	return gen.DataplaneJoinTokenResponse{Id: uid(t.ID), Name: t.Name, Prefix: t.Prefix, CreatedBy: t.CreatedBy,
-		CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt, RevokedAt: t.RevokedAt}
+		CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt, RevokedAt: t.RevokedAt, Labels: nonNil(t.Labels), MaxUses: t.MaxUses, Uses: t.Uses}
+}
+
+func machineOut(m service.Machine) gen.DataplaneResponse {
+	return gen.DataplaneResponse{Id: uid(m.ID), Name: m.Name, Labels: nonNil(m.Labels), ReportedLabels: nonNil(m.ReportedLabels),
+		Version: m.Version, Backend: m.Backend, Connected: m.Connected, CreatedAt: m.CreatedAt, LastSeenAt: m.LastSeenAt,
+		RevokedAt: m.RevokedAt, JoinTokenId: optUID(m.JoinTokenID)}
 }
 
 func executionOut(st domain.Settings) gen.DataplaneExecution {
@@ -90,14 +103,24 @@ func (s *Server) ListDataplanesV1DataplanesGet(ctx context.Context, _ gen.ListDa
 	}
 	out := make(gen.ListDataplanesV1DataplanesGet200JSONResponse, 0, len(all))
 	for _, m := range all {
-		labels := m.Labels
-		if labels == nil {
-			labels = map[string]string{}
-		}
-		out = append(out, gen.DataplaneResponse{Id: uid(m.ID), Name: m.Name, Labels: labels, Version: m.Version, Backend: m.Backend,
-			Connected: m.Connected, CreatedAt: m.CreatedAt, LastSeenAt: m.LastSeenAt, RevokedAt: m.RevokedAt, JoinTokenId: optUID(m.JoinTokenID)})
+		out = append(out, machineOut(m))
 	}
 	return out, nil
+}
+
+func (s *Server) PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut(ctx context.Context, req gen.PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutRequestObject) (gen.PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponseObject, error) {
+	c, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil {
+		return nil, errNoBody
+	}
+	m, err := s.svc.SetDataplaneLabels(ctx, c, req.DataplaneId.String(), req.Body.Labels)
+	if err != nil {
+		return nil, err
+	}
+	return gen.PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut200JSONResponse(machineOut(m)), nil
 }
 
 func (s *Server) RevokeDataplaneV1DataplanesDataplaneIdDelete(ctx context.Context, req gen.RevokeDataplaneV1DataplanesDataplaneIdDeleteRequestObject) (gen.RevokeDataplaneV1DataplanesDataplaneIdDeleteResponseObject, error) {
@@ -135,13 +158,18 @@ func (s *Server) CreateDataplaneJoinTokenV1DataplanesJoinTokensPost(ctx context.
 	if req.Body == nil {
 		return nil, errNoBody
 	}
-	t, secret, err := s.svc.CreateJoinToken(ctx, c, req.Body.Name, req.Body.ExpiresAt)
+	spec := domain.NewJoinToken{Name: req.Body.Name, ExpiresAt: req.Body.ExpiresAt, MaxUses: req.Body.MaxUses}
+	if req.Body.Labels != nil {
+		spec.Labels = *req.Body.Labels
+	}
+	t, secret, err := s.svc.CreateJoinToken(ctx, c, spec)
 	if err != nil {
 		return nil, err
 	}
 	o := tokenOut(t)
 	return gen.CreateDataplaneJoinTokenV1DataplanesJoinTokensPost201JSONResponse{Id: o.Id, Name: o.Name, Prefix: o.Prefix,
-		CreatedBy: o.CreatedBy, CreatedAt: o.CreatedAt, ExpiresAt: o.ExpiresAt, RevokedAt: o.RevokedAt, Token: secret}, nil
+		CreatedBy: o.CreatedBy, CreatedAt: o.CreatedAt, ExpiresAt: o.ExpiresAt, RevokedAt: o.RevokedAt, Labels: o.Labels,
+		MaxUses: o.MaxUses, Uses: o.Uses, Token: secret}, nil
 }
 
 func (s *Server) RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete(ctx context.Context, req gen.RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteRequestObject) (gen.RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponseObject, error) {

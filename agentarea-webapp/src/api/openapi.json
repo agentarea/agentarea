@@ -24074,6 +24074,27 @@
             "title": "Expires At",
             "description": "When the token stops admitting machines; null never."
           },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Labels every machine joined with the token carries; placement selects by them.",
+            "title": "Labels",
+            "type": "object"
+          },
+          "max_uses": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most machines the token admits; null: no limit but the workspace's.",
+            "title": "Max Uses"
+          },
           "name": {
             "maxLength": 255,
             "minLength": 1,
@@ -24115,6 +24136,25 @@
             "title": "Id",
             "type": "string"
           },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Labels every machine joined with the token carries.",
+            "title": "Labels",
+            "type": "object"
+          },
+          "max_uses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Uses"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -24135,6 +24175,11 @@
               }
             ],
             "title": "Revoked At"
+          },
+          "uses": {
+            "description": "The machines the token has admitted.",
+            "title": "Uses",
+            "type": "integer"
           }
         },
         "required": [
@@ -24144,7 +24189,10 @@
           "created_by",
           "created_at",
           "expires_at",
-          "revoked_at"
+          "revoked_at",
+          "labels",
+          "max_uses",
+          "uses"
         ],
         "title": "DataplaneJoinTokenResponse",
         "type": "object"
@@ -24177,6 +24225,25 @@
             "title": "Id",
             "type": "string"
           },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Labels every machine joined with the token carries.",
+            "title": "Labels",
+            "type": "object"
+          },
+          "max_uses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Uses"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -24201,6 +24268,11 @@
             "description": "The join token. It is shown once.",
             "title": "Token",
             "type": "string"
+          },
+          "uses": {
+            "description": "The machines the token has admitted.",
+            "title": "Uses",
+            "type": "integer"
           }
         },
         "required": [
@@ -24211,6 +24283,9 @@
           "created_at",
           "expires_at",
           "revoked_at",
+          "labels",
+          "max_uses",
+          "uses",
           "token"
         ],
         "title": "DataplaneJoinTokenCreated",
@@ -24254,7 +24329,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "The machine's labels, as it reported them.",
+            "description": "The labels placement selects the machine by, set by the workspace's admins: from its join token, or later.",
             "title": "Labels",
             "type": "object"
           },
@@ -24273,6 +24348,14 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "reported_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The labels the machine reports of itself. They select nothing.",
+            "title": "Reported Labels",
+            "type": "object"
           },
           "revoked_at": {
             "anyOf": [
@@ -24295,6 +24378,7 @@
           "id",
           "name",
           "labels",
+          "reported_labels",
           "version",
           "backend",
           "connected",
@@ -24304,6 +24388,23 @@
           "join_token_id"
         ],
         "title": "DataplaneResponse",
+        "type": "object"
+      },
+      "DataplaneLabels": {
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The labels placement selects the machine by; they replace its current ones.",
+            "title": "Labels",
+            "type": "object"
+          }
+        },
+        "required": [
+          "labels"
+        ],
+        "title": "DataplaneLabels",
         "type": "object"
       },
       "DataplaneExecution": {
@@ -49783,6 +49884,80 @@
           "protected",
           "dataplanes"
         ]
+      }
+    },
+    "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels": {
+      "put": {
+        "description": "Set the labels placement selects a machine by. The machine's own report never changes them.",
+        "operationId": "put_dataplane_labels_v1_dataplanes__dataplane_id__labels_put",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dataplane_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dataplane Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Dataplane Labels",
+        "tags": [
+          "v1",
+          "protected",
+          "dataplanes"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataplaneLabels"
+              }
+            }
+          },
+          "required": true
+        }
       }
     },
     "/v1/workspaces/{workspace}/dataplanes/registry-credentials": {

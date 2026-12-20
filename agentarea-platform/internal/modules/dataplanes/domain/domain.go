@@ -50,6 +50,8 @@ var (
 	// ErrRevoked is the key of a machine its workspace revoked: only this
 	// refusal makes a machine remove its workloads and stop.
 	ErrRevoked = fmt.Errorf("%w: data plane revoked", ErrKeyRefused)
+	// ErrMachineLimit is a join into a workspace that has its maximum of live machines.
+	ErrMachineLimit = errors.New("the workspace has its maximum number of data planes; revoke one first")
 	// ErrNotConnected is a machine with no live socket to the control plane.
 	ErrNotConnected = fmt.Errorf("%w: not connected", api.ErrUnavailable)
 )
@@ -59,8 +61,8 @@ type InvalidError struct{ Msg string }
 
 func (e *InvalidError) Error() string { return e.Msg }
 
-// JoinToken admits any number of machines into its workspace until it
-// expires or is revoked.
+// JoinToken admits machines into its workspace until it expires, is revoked
+// or has admitted MaxUses of them.
 type JoinToken struct {
 	ID          string
 	WorkspaceID string
@@ -70,6 +72,19 @@ type JoinToken struct {
 	CreatedAt   time.Time
 	ExpiresAt   *time.Time
 	RevokedAt   *time.Time
+	// Labels are given to every machine that joins with the token.
+	Labels map[string]string
+	// MaxUses caps the machines the token admits; nil: the workspace's cap only.
+	MaxUses *int
+	Uses    int
+}
+
+// NewJoinToken is what an admin asks for when creating a join token.
+type NewJoinToken struct {
+	Name      string
+	ExpiresAt *time.Time
+	Labels    map[string]string
+	MaxUses   *int
 }
 
 // Usable refuses a revoked or expired token.
@@ -89,12 +104,15 @@ type Dataplane struct {
 	WorkspaceID string
 	JoinTokenID string
 	Name        string
-	Labels      map[string]string
-	Version     string
-	Backend     string
-	CreatedAt   time.Time
-	LastSeenAt  *time.Time
-	RevokedAt   *time.Time
+	// Labels are set by the workspace's admins, and placement selects by them.
+	Labels map[string]string
+	// ReportedLabels are what the machine says of itself; they select nothing.
+	ReportedLabels map[string]string
+	Version        string
+	Backend        string
+	CreatedAt      time.Time
+	LastSeenAt     *time.Time
+	RevokedAt      *time.Time
 }
 
 // Selector narrows a workspace's machines by label; empty selects all.
@@ -297,4 +315,11 @@ type RegistryCredential struct {
 	SecretID    string
 	CreatedBy   string
 	CreatedAt   time.Time
+}
+
+// JoinThrottledError is a join refused for coming too often.
+type JoinThrottledError struct{ RetryAfter int }
+
+func (e *JoinThrottledError) Error() string {
+	return fmt.Sprintf("too many joins; retry in %d seconds", e.RetryAfter)
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
@@ -26,10 +27,12 @@ import (
 
 // Deps are what dataplanes needs from the kernel and app.
 type Deps struct {
-	DB     db.Database
-	Graph  service.Graph
-	Redis  redis.Cmdable
-	Config Config
+	DB    db.Database
+	Graph service.Graph
+	Redis redis.Cmdable
+	// Limiter counts machines' joins.
+	Limiter httpx.RateLimiter
+	Config  Config
 	// Secret authenticates one control-plane process to another
 	// (AGENTAREA_MCP_GATEWAY_SECRET).
 	Secret string
@@ -61,8 +64,11 @@ type Module struct {
 
 // New constructs the module.
 func New(d Deps) (*Module, error) {
-	if d.DB == nil || d.Graph == nil || d.Redis == nil {
-		return nil, errors.New("dataplanes needs a database, the graph and Redis")
+	if d.DB == nil || d.Graph == nil || d.Redis == nil || d.Limiter == nil {
+		return nil, errors.New("dataplanes needs a database, the graph, Redis and a rate limiter")
+	}
+	if d.Config.MaxMachines < 1 {
+		return nil, errors.New("dataplanes needs a cap of at least one machine a workspace")
 	}
 	if d.Log == nil {
 		d.Log = slog.Default()
@@ -80,7 +86,7 @@ func New(d Deps) (*Module, error) {
 		return nil, err
 	}
 	m.registry = reg
-	m.svc = service.New(service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, Links: reg, Secrets: d.Secrets, SecretValue: d.SecretValue,
+	m.svc = service.New(service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, Links: reg, MaxMachines: d.Config.MaxMachines, Secrets: d.Secrets, SecretValue: d.SecretValue,
 		Now: d.Now, Log: d.Log})
 	return m, nil
 }
@@ -128,7 +134,7 @@ func (m *Module) lost(ctx context.Context, id string) {
 // MachineRoutes registers join, and where this process holds sockets,
 // connect and the forward, on a standard library mux (the mcp role's).
 func (m *Module) MachineRoutes(mux *http.ServeMux) {
-	handlers.Machines{Svc: m.svc, Registry: m.registry, Log: m.d.Log}.Handle(handlers.MuxRoutes{M: mux})
+	handlers.Machines{Svc: m.svc, Registry: m.registry, Limiter: m.d.Limiter, Log: m.d.Log}.Handle(handlers.MuxRoutes{M: mux})
 }
 
 // Serve is the module's HTTP surface on the API.
@@ -138,7 +144,7 @@ func (m *Module) Serve() serve.Module {
 		Errors: handlers.MapError,
 		Mount: func(rt serve.Routes) error {
 			handlers.Mount(rt.Mux.Chi(), rt.Errors, m.d.Workspace, handlers.New(m.svc))
-			handlers.Machines{Svc: m.svc, Registry: m.registry, Log: m.d.Log}.Handle(handlers.ChiRoutes{R: rt.Mux.Chi()})
+			handlers.Machines{Svc: m.svc, Registry: m.registry, Limiter: m.d.Limiter, Log: m.d.Log}.Handle(handlers.ChiRoutes{R: rt.Mux.Chi()})
 			return nil
 		},
 	}

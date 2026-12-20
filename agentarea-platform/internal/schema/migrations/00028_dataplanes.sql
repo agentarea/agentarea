@@ -2,6 +2,8 @@
 -- number of machines; each trades it once for a key of its own and is a data plane of the
 -- workspace from then on. The workspace says whether its workloads run on the platform or on its
 -- data planes. A runtime instance started on a data plane names it until the workload stops.
+-- A machine's labels, which placement selects by, are set by the workspace's admins (from its
+-- join token, or later); reported_labels are what the machine says of itself and select nothing.
 -- A registry credential names a workspace secret its machines pull that registry's images with;
 -- the value is read when a workload starts and never copied here.
 
@@ -15,7 +17,11 @@ CREATE TABLE public.dataplane_join_tokens (
     created_by character varying(255) NOT NULL,
     created_at timestamp with time zone NOT NULL,
     expires_at timestamp with time zone,
-    revoked_at timestamp with time zone
+    revoked_at timestamp with time zone,
+    labels jsonb DEFAULT '{}'::jsonb NOT NULL,
+    max_uses integer,
+    uses integer DEFAULT 0 NOT NULL,
+    CONSTRAINT ck_dataplane_join_tokens_max_uses CHECK (max_uses IS NULL OR max_uses > 0)
 );
 CREATE INDEX ix_dataplane_join_tokens_workspace_id ON public.dataplane_join_tokens (workspace_id);
 
@@ -25,6 +31,7 @@ CREATE TABLE public.dataplanes (
     join_token_id uuid,
     name character varying(255) NOT NULL,
     labels jsonb DEFAULT '{}'::jsonb NOT NULL,
+    reported_labels jsonb DEFAULT '{}'::jsonb NOT NULL,
     key_hash character varying(64) NOT NULL UNIQUE,
     key_prefix character varying(32) NOT NULL,
     version character varying(64) DEFAULT ''::character varying NOT NULL,

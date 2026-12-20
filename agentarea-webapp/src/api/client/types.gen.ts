@@ -13783,6 +13783,20 @@ export type DataplaneJoinTokenCreate = {
    */
   expires_at?: string | null;
   /**
+   * Labels
+   *
+   * Labels every machine joined with the token carries; placement selects by them.
+   */
+  labels?: {
+    [key: string]: string;
+  };
+  /**
+   * Max Uses
+   *
+   * The most machines the token admits; null: no limit but the workspace's.
+   */
+  max_uses?: number | null;
+  /**
    * Name
    */
   name: string;
@@ -13809,6 +13823,18 @@ export type DataplaneJoinTokenResponse = {
    */
   id: string;
   /**
+   * Labels
+   *
+   * Labels every machine joined with the token carries.
+   */
+  labels: {
+    [key: string]: string;
+  };
+  /**
+   * Max Uses
+   */
+  max_uses: number | null;
+  /**
    * Name
    */
   name: string;
@@ -13822,6 +13848,12 @@ export type DataplaneJoinTokenResponse = {
    * Revoked At
    */
   revoked_at: string | null;
+  /**
+   * Uses
+   *
+   * The machines the token has admitted.
+   */
+  uses: number;
 };
 
 /**
@@ -13845,6 +13877,18 @@ export type DataplaneJoinTokenCreated = {
    */
   id: string;
   /**
+   * Labels
+   *
+   * Labels every machine joined with the token carries.
+   */
+  labels: {
+    [key: string]: string;
+  };
+  /**
+   * Max Uses
+   */
+  max_uses: number | null;
+  /**
    * Name
    */
   name: string;
@@ -13862,6 +13906,12 @@ export type DataplaneJoinTokenCreated = {
    * The join token. It is shown once.
    */
   token: string;
+  /**
+   * Uses
+   *
+   * The machines the token has admitted.
+   */
+  uses: number;
 };
 
 /**
@@ -13895,7 +13945,7 @@ export type DataplaneResponse = {
   /**
    * Labels
    *
-   * The machine's labels, as it reported them.
+   * The labels placement selects the machine by, set by the workspace's admins: from its join token, or later.
    */
   labels: {
     [key: string]: string;
@@ -13909,6 +13959,14 @@ export type DataplaneResponse = {
    */
   name: string;
   /**
+   * Reported Labels
+   *
+   * The labels the machine reports of itself. They select nothing.
+   */
+  reported_labels: {
+    [key: string]: string;
+  };
+  /**
    * Revoked At
    */
   revoked_at: string | null;
@@ -13916,6 +13974,20 @@ export type DataplaneResponse = {
    * Version
    */
   version: string;
+};
+
+/**
+ * DataplaneLabels
+ */
+export type DataplaneLabels = {
+  /**
+   * Labels
+   *
+   * The labels placement selects the machine by; they replace its current ones.
+   */
+  labels: {
+    [key: string]: string;
+  };
 };
 
 /**
@@ -26638,6 +26710,38 @@ export type RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses = {
 
 export type RevokeDataplaneV1DataplanesDataplaneIdDeleteResponse =
   RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses[keyof RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses];
+
+export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutData = {
+  body: DataplaneLabels;
+  path: {
+    /**
+     * Dataplane Id
+     */
+    dataplane_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels";
+};
+
+export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutError =
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors[keyof PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors];
+
+export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses = {
+  /**
+   * Successful Response
+   */
+  200: DataplaneResponse;
+};
+
+export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponse =
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses[keyof PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses];
 
 export type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetData =
   {

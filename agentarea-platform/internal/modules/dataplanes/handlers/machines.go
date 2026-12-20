@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -18,6 +19,15 @@ import (
 )
 
 const maxJoinBody = 64 << 10
+
+// Joins a minute from one address and with one token. A fleet that boots at
+// once is retried by its machines' restarts.
+const (
+	joinAddressScope = "dataplane-join-address"
+	joinTokenScope   = "dataplane-join-token"
+	joinAddressLimit = 30
+	joinTokenLimit   = 60
+)
 
 // Mount registers the management routes behind workspace, the edge's
 // admission into /v1/workspaces/{workspace}.
@@ -40,12 +50,14 @@ func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.H
 	base.Post(p+"/registry-credentials", w.CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost)
 	base.Delete(p+"/registry-credentials/{credential_id}", w.DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete)
 	base.Delete(p+"/{dataplane_id}", w.RevokeDataplaneV1DataplanesDataplaneIdDelete)
+	base.Put(p+"/{dataplane_id}/labels", w.PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut)
 }
 
 // Machines are the routes a machine calls and the forward between processes.
 type Machines struct {
 	Svc      *service.Service
 	Registry *tunnel.Registry
+	Limiter  httpx.RateLimiter
 	Log      *slog.Logger
 }
 
@@ -98,6 +110,10 @@ func (m Machines) join(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusBadRequest, "the join request is not a JSON object of at most 64 KiB")
 		return
 	}
+	if m.throttled(w, r, joinAddressScope, httpx.ClientIdentity(r), joinAddressLimit) ||
+		m.throttled(w, r, joinTokenScope, domain.HashSecret(req.Token), joinTokenLimit) {
+		return
+	}
 	joined, err := m.Svc.Join(r.Context(), req)
 	var invalid *domain.InvalidError
 	switch {
@@ -105,12 +121,32 @@ func (m Machines) join(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusCreated, joined)
 	case service.IsRefused(err):
 		problem(w, http.StatusUnauthorized, "join token refused")
+	case errors.Is(err, domain.ErrMachineLimit):
+		problem(w, http.StatusConflict, err.Error())
 	case errors.As(err, &invalid):
 		problem(w, http.StatusBadRequest, invalid.Msg)
 	default:
 		m.Log.ErrorContext(r.Context(), "data plane join failed", "error", err)
 		problem(w, http.StatusInternalServerError, "join failed")
 	}
+}
+
+// throttled answers a join over its limit, or one the limiter cannot count:
+// join is rare, so it waits for the limiter rather than going uncounted.
+func (m Machines) throttled(w http.ResponseWriter, r *http.Request, scope, identity string, limit int) bool {
+	allowed, retryAfter, err := m.Limiter.Take(r.Context(), scope, identity, limit)
+	switch {
+	case err != nil:
+		m.Log.ErrorContext(r.Context(), "could not count a data plane join; refusing it", "scope", scope, "error", err)
+		problem(w, http.StatusServiceUnavailable, "join is unavailable; retry shortly")
+		return true
+	case !allowed:
+		m.Log.WarnContext(r.Context(), "data plane join throttled", "scope", scope, "remote_addr", r.RemoteAddr)
+		w.Header().Set("Retry-After", strconv.Itoa(max(retryAfter, 1)))
+		problem(w, http.StatusTooManyRequests, "too many joins; retry later")
+		return true
+	}
+	return false
 }
 
 func (m Machines) connect(w http.ResponseWriter, r *http.Request) {

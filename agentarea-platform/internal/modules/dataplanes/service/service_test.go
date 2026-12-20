@@ -94,6 +94,37 @@ func (f *fakeStore) JoinTokenByHash(_ context.Context, _ db.Querier, hash string
 	return domain.JoinToken{}, false, nil
 }
 
+func (f *fakeStore) UseJoinToken(_ context.Context, s db.Session, id string) (bool, error) {
+	for i := range f.tokens {
+		t := &f.tokens[i].t
+		if t.ID == id && t.WorkspaceID == s.Workspace().ID() && t.RevokedAt == nil && (t.MaxUses == nil || t.Uses < *t.MaxUses) {
+			t.Uses++
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakeStore) LiveDataplanes(_ context.Context, s db.Session) (int, error) {
+	n := 0
+	for _, r := range f.planes {
+		if r.d.WorkspaceID == s.Workspace().ID() && r.d.RevokedAt == nil {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (f *fakeStore) SetLabels(_ context.Context, s db.Session, id string, l map[string]string) (bool, error) {
+	for i := range f.planes {
+		if f.planes[i].d.ID == id && f.planes[i].d.WorkspaceID == s.Workspace().ID() && f.planes[i].d.RevokedAt == nil {
+			f.planes[i].d.Labels = l
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (f *fakeStore) InsertDataplane(_ context.Context, s db.Session, d domain.Dataplane, keyHash, _ string) error {
 	d.WorkspaceID = s.Workspace().ID()
 	f.planes = append(f.planes, row{d: d, hash: keyHash})
@@ -103,7 +134,7 @@ func (f *fakeStore) InsertDataplane(_ context.Context, s db.Session, d domain.Da
 func (f *fakeStore) ListDataplanes(_ context.Context, s db.Session) ([]domain.Dataplane, error) {
 	var out []domain.Dataplane
 	for _, r := range f.planes {
-		if r.d.WorkspaceID == s.Workspace().ID() {
+		if r.d.WorkspaceID == s.Workspace().ID() && r.d.RevokedAt == nil {
 			out = append(out, r.d)
 		}
 	}
@@ -141,7 +172,7 @@ func (f *fakeStore) RevokeDataplane(_ context.Context, s db.Session, id string, 
 func (f *fakeStore) Seen(_ context.Context, s db.Session, id string, h domain.Hello, now time.Time) (bool, error) {
 	for i := range f.planes {
 		if f.planes[i].d.ID == id && f.planes[i].d.WorkspaceID == s.Workspace().ID() && f.planes[i].d.RevokedAt == nil {
-			f.planes[i].d.Labels, f.planes[i].d.LastSeenAt = h.Labels, &now
+			f.planes[i].d.ReportedLabels, f.planes[i].d.LastSeenAt = h.Labels, &now
 			return true, nil
 		}
 	}
@@ -265,7 +296,7 @@ type fixture struct {
 func newFixture() *fixture {
 	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}},
 		now: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}
-	f.svc = New(Deps{DB: fakeDB{}, Store: f.store, Graph: f.graph, Links: f.links, Now: func() time.Time { return f.now },
+	f.svc = New(Deps{DB: fakeDB{}, Store: f.store, Graph: f.graph, Links: f.links, MaxMachines: maxMachines, Now: func() time.Time { return f.now },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return f
 }
@@ -279,13 +310,16 @@ func caller(t *testing.T, user, workspace string) authn.Caller {
 	return authn.Caller{Principal: authn.Principal{UserID: user}, Workspace: ws}
 }
 
+const maxMachines = 8
+
+// join admits a machine with a token whose admins gave it labels.
 func (f *fixture) join(t *testing.T, name string, labels map[string]string) domain.Joined {
 	t.Helper()
-	_, secret, err := f.svc.CreateJoinToken(context.Background(), caller(t, admin, ws1), "fleet", nil)
+	_, secret, err := f.svc.CreateJoinToken(context.Background(), caller(t, admin, ws1), domain.NewJoinToken{Name: "fleet", Labels: labels})
 	if err != nil {
 		t.Fatal(err)
 	}
-	j, err := f.svc.Join(context.Background(), domain.JoinRequest{Token: secret, Name: name, Labels: labels})
+	j, err := f.svc.Join(context.Background(), domain.JoinRequest{Token: secret, Name: name})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,21 +329,21 @@ func (f *fixture) join(t *testing.T, name string, labels map[string]string) doma
 func TestOnlyAManagerHandlesJoinTokens(t *testing.T) {
 	f := newFixture()
 	ctx := context.Background()
-	if _, _, err := f.svc.CreateJoinToken(ctx, caller(t, "member-1", ws1), "fleet", nil); !errors.Is(err, authz.ErrDenied) {
+	if _, _, err := f.svc.CreateJoinToken(ctx, caller(t, "member-1", ws1), domain.NewJoinToken{Name: "fleet"}); !errors.Is(err, authz.ErrDenied) {
 		t.Fatalf("a member created a token: %v", err)
 	}
 	if _, err := f.svc.ListJoinTokens(ctx, caller(t, admin, ws2)); !errors.Is(err, authz.ErrDenied) {
 		t.Fatalf("an admin of another workspace listed tokens: %v", err)
 	}
 	f.graph.down = true
-	if _, _, err := f.svc.CreateJoinToken(ctx, caller(t, admin, ws1), "fleet", nil); err == nil || errors.Is(err, authz.ErrDenied) {
+	if _, _, err := f.svc.CreateJoinToken(ctx, caller(t, admin, ws1), domain.NewJoinToken{Name: "fleet"}); err == nil || errors.Is(err, authz.ErrDenied) {
 		t.Fatalf("an unreachable graph was not an error: %v", err)
 	}
 }
 
 func TestAJoinTokenIsShownOnceAndStoredByItsHash(t *testing.T) {
 	f := newFixture()
-	tok, secret, err := f.svc.CreateJoinToken(context.Background(), caller(t, admin, ws1), "fleet", nil)
+	tok, secret, err := f.svc.CreateJoinToken(context.Background(), caller(t, admin, ws1), domain.NewJoinToken{Name: "fleet"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +357,7 @@ func TestAJoinTokenAdmitsMachinesUntilRevokedOrExpired(t *testing.T) {
 	ctx := context.Background()
 	c := caller(t, admin, ws1)
 	expiry := f.now.Add(time.Hour)
-	tok, secret, err := f.svc.CreateJoinToken(ctx, c, "fleet", &expiry)
+	tok, secret, err := f.svc.CreateJoinToken(ctx, c, domain.NewJoinToken{Name: "fleet", ExpiresAt: &expiry})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,5 +536,103 @@ func TestSettingsRefuseASelectorOnThePlatform(t *testing.T) {
 	var invalid *domain.InvalidError
 	if !errors.As(err, &invalid) {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestPlacementSelectsByTheLabelsAdminsGaveNotThoseAMachineClaims(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	c := caller(t, admin, ws1)
+	_, secret, err := f.svc.CreateJoinToken(ctx, c, domain.NewJoinToken{Name: "dev boxes", Labels: map[string]string{"env": "dev"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "box-1", Labels: map[string]string{"env": "prod"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := f.svc.Authenticate(ctx, j.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Hello(ctx, d, domain.Hello{Name: "box-1", Labels: map[string]string{"env": "prod"}}); err != nil {
+		t.Fatal(err)
+	}
+	f.links.up[j.ID] = true
+	if _, err := f.svc.PutSettings(ctx, c, domain.Settings{Execution: domain.ExecutionDataplanes, Selector: domain.Selector{"env": "prod"}}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := f.svc.Placement(ctx, ws1)
+	if err != nil || len(p.Connected) != 0 {
+		t.Fatalf("a machine that calls itself prod was placed on: %+v %v", p, err)
+	}
+	machines, err := f.svc.ListDataplanes(ctx, c)
+	if err != nil || len(machines) != 1 || machines[0].Labels["env"] != "dev" || machines[0].ReportedLabels["env"] != "prod" {
+		t.Fatalf("labels %+v %v", machines, err)
+	}
+	if _, err := f.svc.SetDataplaneLabels(ctx, caller(t, "member-1", ws1), j.ID, map[string]string{"env": "prod"}); !errors.Is(err, domain.ErrDataplaneNotFound) {
+		t.Fatalf("a member set a machine's labels: %v", err)
+	}
+	if _, err := f.svc.SetDataplaneLabels(ctx, c, j.ID, map[string]string{"bad key!": "x"}); err == nil {
+		t.Fatal("an invalid label was set")
+	}
+	m, err := f.svc.SetDataplaneLabels(ctx, c, j.ID, map[string]string{"env": "prod"})
+	if err != nil || m.Labels["env"] != "prod" {
+		t.Fatalf("%+v %v", m, err)
+	}
+	p, err = f.svc.Placement(ctx, ws1)
+	if err != nil || len(p.Connected) != 1 || p.Connected[0] != j.ID {
+		t.Fatalf("the admin's label did not place: %+v %v", p, err)
+	}
+}
+
+func TestAJoinTokenAdmitsAtMostItsMaximum(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	two := 2
+	_, secret, err := f.svc.CreateJoinToken(ctx, caller(t, admin, ws1), domain.NewJoinToken{Name: "pair", MaxUses: &two})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"box-1", "box-2"} {
+		if _, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: name}); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if _, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "box-3"}); !errors.Is(err, domain.ErrJoinRefused) {
+		t.Fatalf("a token admitted past its maximum: %v", err)
+	}
+	zero := 0
+	if _, _, err := f.svc.CreateJoinToken(ctx, caller(t, admin, ws1), domain.NewJoinToken{Name: "none", MaxUses: &zero}); err == nil {
+		t.Fatal("a token admitting no machine was created")
+	}
+}
+
+func TestAWorkspaceHoldsAtMostItsCapOfLiveMachines(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	c := caller(t, admin, ws1)
+	_, secret, err := f.svc.CreateJoinToken(ctx, c, domain.NewJoinToken{Name: "fleet"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var first domain.Joined
+	for i := range maxMachines {
+		j, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "box"})
+		if err != nil {
+			t.Fatalf("machine %d: %v", i, err)
+		}
+		if i == 0 {
+			first = j
+		}
+	}
+	if _, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "one-too-many"}); !errors.Is(err, domain.ErrMachineLimit) {
+		t.Fatalf("the workspace went past its cap: %v", err)
+	}
+	if err := f.svc.RevokeDataplane(ctx, c, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "replacement"}); err != nil {
+		t.Fatalf("a revoked machine still counts against the cap: %v", err)
 	}
 }

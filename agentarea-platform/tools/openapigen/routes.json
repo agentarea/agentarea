@@ -1472,6 +1472,10 @@
   "router_file": "dataplanes"
  },
  {
+  "operation_id": "put_dataplane_labels_v1_dataplanes__dataplane_id__labels_put",
+  "router_file": "dataplanes"
+ },
+ {
   "operation_id": "list_dataplane_registry_credentials_v1_dataplanes_registry_credentials_get",
   "router_file": "dataplanes"
  },

@@ -42,7 +42,7 @@ Every variable AgentArea reads is `AGENTAREA_<DOMAIN>_<KEY>`, at most 40
 characters, with at most three segments after the domain. The domain comes from
 a closed list: `DB` `S3` `AUTH` `AUTHZ` `SECRET` `MCP` `SANDBOX` `TEMPORAL`
 `WORKER` `TASK` `TRIGGER` `CHANNEL` `EVENT` `CORS` `LOG` `REDIS` `KAFKA` `TOOL` `K8S`
-`API` `HTTP` `OTEL` `BILLING` `METRICS` `A2A` `SPEND` `ANALYTICS` `BUNDLE`. Domains are whole words; only
+`API` `HTTP` `OTEL` `BILLING` `METRICS` `A2A` `SPEND` `ANALYTICS` `BUNDLE` `DATAPLANE`. Domains are whole words; only
 established acronyms are abbreviated. A handful of
 app-level names carry no domain — `AGENTAREA_ENV`, `AGENTAREA_API_URL`,
 `AGENTAREA_APP_URL`, `AGENTAREA_EDITION`.
@@ -407,6 +407,17 @@ Read by `SecretManagerSettings` in the platform. On Kubernetes, set these throug
 | `AGENTAREA_SECRET_ENDPOINT` | string | unset | Infisical host. Defaults to `https://app.infisical.com` when unset. |
 | `AGENTAREA_SECRET_CLIENT_ID` | string | unset | Infisical client ID. Required when type is `infisical`. |
 | `AGENTAREA_SECRET_CLIENT_SECRET` | string | unset | Infisical client secret. Required when type is `infisical`. |
+
+### Workspace machines (not in `config.yaml`)
+
+A workspace's own machines run its MCP servers ([Run MCP servers on your
+machines](/guides/mcp/run-servers-on-your-machines)). The backend, the worker and
+the MCP Manager read the cap; set it through each one's `extraEnv`, the same value
+on all three.
+
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `AGENTAREA_DATAPLANE_MAX_MACHINES` | integer | `50` | Machines one workspace may have joined and not revoked. A join past it answers `409`; revoking a machine frees its place. |
 
 ### Event streams (not in `config.yaml`)
 

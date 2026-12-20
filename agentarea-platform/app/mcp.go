@@ -42,6 +42,7 @@ import (
 	clusterauthz "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/durable"
 	clusterevents "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/events"
+	clusterhttpx "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/netguard"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/secrets"
 )
@@ -224,7 +225,7 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	if err != nil {
 		return fmt.Errorf("authorization graph: %w", err)
 	}
-	dp, err := dataplanes.New(dataplanes.Deps{DB: stores.DB, Graph: graph, Redis: stores.Redis, Config: dpCfg,
+	dp, err := dataplanes.New(dataplanes.Deps{DB: stores.DB, Graph: graph, Redis: stores.Redis, Limiter: clusterhttpx.NewRateLimiter(stores.Redis), Config: dpCfg,
 		Secret: mc.Runtime.GatewaySecret, Forward: rb.outbound.Transport(knetguard.Internal),
 		SecretValue: registryCredentials(stores.DB, stores.Secrets), Log: log})
 	if err != nil {

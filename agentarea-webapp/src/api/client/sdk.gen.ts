@@ -837,6 +837,9 @@ import type {
   PutDataplaneExecutionV1DataplanesExecutionPutData,
   PutDataplaneExecutionV1DataplanesExecutionPutErrors,
   PutDataplaneExecutionV1DataplanesExecutionPutResponses,
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutData,
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
   ReadAgentCardV1A2aAgentCardsPostData,
   ReadAgentCardV1A2aAgentCardsPostErrors,
   ReadAgentCardV1A2aAgentCardsPostResponses,
@@ -13410,6 +13413,43 @@ export const revokeDataplaneV1DataplanesDataplaneIdDelete = <
     ],
     url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}",
     ...options,
+  });
+
+/**
+ * Put Dataplane Labels
+ *
+ * Set the labels placement selects a machine by. The machine's own report never changes them.
+ */
+export const putDataplaneLabelsV1DataplanesDataplaneIdLabelsPut = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutData,
+    ThrowOnError
+  >
+): RequestResult<
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
+  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
+    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 /**

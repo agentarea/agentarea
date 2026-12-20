@@ -50,7 +50,13 @@ type DataplaneExecutionExecution string
 type DataplaneJoinTokenCreate struct {
 	// ExpiresAt When the token stops admitting machines; null never.
 	ExpiresAt *time.Time `json:"expires_at"`
-	Name      string     `json:"name"`
+
+	// Labels Labels every machine joined with the token carries; placement selects by them.
+	Labels *map[string]string `json:"labels,omitempty"`
+
+	// MaxUses The most machines the token admits; null: no limit but the workspace's.
+	MaxUses *int   `json:"max_uses"`
+	Name    string `json:"name"`
 }
 
 // DataplaneJoinTokenCreated defines model for DataplaneJoinTokenCreated.
@@ -59,12 +65,19 @@ type DataplaneJoinTokenCreated struct {
 	CreatedBy string             `json:"created_by"`
 	ExpiresAt *time.Time         `json:"expires_at"`
 	Id        openapi_types.UUID `json:"id"`
-	Name      string             `json:"name"`
-	Prefix    string             `json:"prefix"`
-	RevokedAt *time.Time         `json:"revoked_at"`
+
+	// Labels Labels every machine joined with the token carries.
+	Labels    map[string]string `json:"labels"`
+	MaxUses   *int              `json:"max_uses"`
+	Name      string            `json:"name"`
+	Prefix    string            `json:"prefix"`
+	RevokedAt *time.Time        `json:"revoked_at"`
 
 	// Token The join token. It is shown once.
 	Token string `json:"token"`
+
+	// Uses The machines the token has admitted.
+	Uses int `json:"uses"`
 }
 
 // DataplaneJoinTokenResponse defines model for DataplaneJoinTokenResponse.
@@ -73,11 +86,24 @@ type DataplaneJoinTokenResponse struct {
 	CreatedBy string             `json:"created_by"`
 	ExpiresAt *time.Time         `json:"expires_at"`
 	Id        openapi_types.UUID `json:"id"`
-	Name      string             `json:"name"`
+
+	// Labels Labels every machine joined with the token carries.
+	Labels  map[string]string `json:"labels"`
+	MaxUses *int              `json:"max_uses"`
+	Name    string            `json:"name"`
 
 	// Prefix The token's first characters, to recognise it by.
 	Prefix    string     `json:"prefix"`
 	RevokedAt *time.Time `json:"revoked_at"`
+
+	// Uses The machines the token has admitted.
+	Uses int `json:"uses"`
+}
+
+// DataplaneLabels defines model for DataplaneLabels.
+type DataplaneLabels struct {
+	// Labels The labels placement selects the machine by; they replace its current ones.
+	Labels map[string]string `json:"labels"`
 }
 
 // DataplaneRegistryCredentialCreate defines model for DataplaneRegistryCredentialCreate.
@@ -111,12 +137,15 @@ type DataplaneResponse struct {
 	Id          openapi_types.UUID  `json:"id"`
 	JoinTokenId *openapi_types.UUID `json:"join_token_id"`
 
-	// Labels The machine's labels, as it reported them.
+	// Labels The labels placement selects the machine by, set by the workspace's admins: from its join token, or later.
 	Labels     map[string]string `json:"labels"`
 	LastSeenAt *time.Time        `json:"last_seen_at"`
 	Name       string            `json:"name"`
-	RevokedAt  *time.Time        `json:"revoked_at"`
-	Version    string            `json:"version"`
+
+	// ReportedLabels The labels the machine reports of itself. They select nothing.
+	ReportedLabels map[string]string `json:"reported_labels"`
+	RevokedAt      *time.Time        `json:"revoked_at"`
+	Version        string            `json:"version"`
 }
 
 // HTTPValidationError defines model for HTTPValidationError.
@@ -152,6 +181,9 @@ type CreateDataplaneJoinTokenV1DataplanesJoinTokensPostJSONRequestBody = Datapla
 
 // CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostJSONRequestBody defines body for CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost for application/json ContentType.
 type CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostJSONRequestBody = DataplaneRegistryCredentialCreate
+
+// PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutJSONRequestBody defines body for PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut for application/json ContentType.
+type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutJSONRequestBody = DataplaneLabels
 
 // AsValidationErrorLoc0 returns the union data inside the ValidationError_Loc_Item as a ValidationErrorLoc0
 func (t ValidationError_Loc_Item) AsValidationErrorLoc0() (ValidationErrorLoc0, error) {
@@ -247,6 +279,9 @@ type ServerInterface interface {
 	// RevokeDataplaneV1DataplanesDataplaneIdDelete Revoke Dataplane
 	// (DELETE /v1/workspaces/{workspace}/dataplanes/{dataplane_id})
 	RevokeDataplaneV1DataplanesDataplaneIdDelete(w http.ResponseWriter, r *http.Request, workspace string, dataplaneId openapi_types.UUID)
+	// PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut Put Dataplane Labels
+	// (PUT /v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels)
+	PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut(w http.ResponseWriter, r *http.Request, workspace string, dataplaneId openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -310,6 +345,12 @@ func (_ Unimplemented) DeleteDataplaneRegistryCredentialV1DataplanesRegistryCred
 // RevokeDataplaneV1DataplanesDataplaneIdDelete Revoke Dataplane
 // (DELETE /v1/workspaces/{workspace}/dataplanes/{dataplane_id})
 func (_ Unimplemented) RevokeDataplaneV1DataplanesDataplaneIdDelete(w http.ResponseWriter, r *http.Request, workspace string, dataplaneId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut Put Dataplane Labels
+// (PUT /v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels)
+func (_ Unimplemented) PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut(w http.ResponseWriter, r *http.Request, workspace string, dataplaneId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -609,6 +650,41 @@ func (siw *ServerInterfaceWrapper) RevokeDataplaneV1DataplanesDataplaneIdDelete(
 	handler.ServeHTTP(w, r)
 }
 
+// PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut operation middleware
+func (siw *ServerInterfaceWrapper) PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "dataplane_id" -------------
+	var dataplaneId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dataplane_id", chi.URLParam(r, "dataplane_id"), &dataplaneId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dataplane_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut(w, r, workspace, dataplaneId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -751,6 +827,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/dataplanes/{dataplane_id}", wrapper.RevokeDataplaneV1DataplanesDataplaneIdDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels", wrapper.PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut)
 	})
 
 	return r
@@ -1104,6 +1183,44 @@ func (response RevokeDataplaneV1DataplanesDataplaneIdDelete422JSONResponse) Visi
 	return err
 }
 
+type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutRequestObject struct {
+	Workspace   string             `json:"workspace"`
+	DataplaneId openapi_types.UUID `json:"dataplane_id"`
+	Body        *PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutJSONRequestBody
+}
+
+type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponseObject interface {
+	VisitPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponse(w http.ResponseWriter) error
+}
+
+type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut200JSONResponse DataplaneResponse
+
+func (response PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut200JSONResponse) VisitPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut422JSONResponse HTTPValidationError
+
+func (response PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut422JSONResponse) VisitPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListDataplanesV1DataplanesGet List Dataplanes
@@ -1136,6 +1253,9 @@ type StrictServerInterface interface {
 	// RevokeDataplaneV1DataplanesDataplaneIdDelete Revoke Dataplane
 	// (DELETE /v1/workspaces/{workspace}/dataplanes/{dataplane_id})
 	RevokeDataplaneV1DataplanesDataplaneIdDelete(ctx context.Context, request RevokeDataplaneV1DataplanesDataplaneIdDeleteRequestObject) (RevokeDataplaneV1DataplanesDataplaneIdDeleteResponseObject, error)
+	// PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut Put Dataplane Labels
+	// (PUT /v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels)
+	PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut(ctx context.Context, request PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutRequestObject) (PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -1454,6 +1574,40 @@ func (sh *strictHandler) RevokeDataplaneV1DataplanesDataplaneIdDelete(w http.Res
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeDataplaneV1DataplanesDataplaneIdDeleteResponseObject); ok {
 		if err := validResponse.VisitRevokeDataplaneV1DataplanesDataplaneIdDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut operation middleware
+func (sh *strictHandler) PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut(w http.ResponseWriter, r *http.Request, workspace string, dataplaneId openapi_types.UUID) {
+	var request PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutRequestObject
+
+	request.Workspace = workspace
+	request.DataplaneId = dataplaneId
+
+	var body PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut(ctx, request.(PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponseObject); ok {
+		if err := validResponse.VisitPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

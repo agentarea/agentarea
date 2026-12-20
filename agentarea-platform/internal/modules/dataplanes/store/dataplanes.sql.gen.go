@@ -12,8 +12,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countLiveDataplanes = `-- name: CountLiveDataplanes :one
+SELECT count(*) FROM dataplanes WHERE workspace_id = $1 AND revoked_at IS NULL
+`
+
+func (q *Queries) CountLiveDataplanes(ctx context.Context, workspaceID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countLiveDataplanes, workspaceID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const dataplaneByID = `-- name: DataplaneByID :one
-SELECT id, workspace_id, join_token_id, name, labels, version, backend, created_at, last_seen_at, revoked_at
+SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at
 FROM dataplanes WHERE workspace_id = $1 AND id = $2
 `
 
@@ -23,16 +34,17 @@ type DataplaneByIDParams struct {
 }
 
 type DataplaneByIDRow struct {
-	ID          uuid.UUID
-	WorkspaceID string
-	JoinTokenID uuid.NullUUID
-	Name        string
-	Labels      []byte
-	Version     string
-	Backend     string
-	CreatedAt   pgtype.Timestamptz
-	LastSeenAt  pgtype.Timestamptz
-	RevokedAt   pgtype.Timestamptz
+	ID             uuid.UUID
+	WorkspaceID    string
+	JoinTokenID    uuid.NullUUID
+	Name           string
+	Labels         []byte
+	ReportedLabels []byte
+	Version        string
+	Backend        string
+	CreatedAt      pgtype.Timestamptz
+	LastSeenAt     pgtype.Timestamptz
+	RevokedAt      pgtype.Timestamptz
 }
 
 func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (DataplaneByIDRow, error) {
@@ -44,6 +56,7 @@ func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (D
 		&i.JoinTokenID,
 		&i.Name,
 		&i.Labels,
+		&i.ReportedLabels,
 		&i.Version,
 		&i.Backend,
 		&i.CreatedAt,
@@ -54,21 +67,22 @@ func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (D
 }
 
 const dataplaneByKeyHash = `-- name: DataplaneByKeyHash :one
-SELECT id, workspace_id, join_token_id, name, labels, version, backend, created_at, last_seen_at, revoked_at
+SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at
 FROM dataplanes WHERE key_hash = $1
 `
 
 type DataplaneByKeyHashRow struct {
-	ID          uuid.UUID
-	WorkspaceID string
-	JoinTokenID uuid.NullUUID
-	Name        string
-	Labels      []byte
-	Version     string
-	Backend     string
-	CreatedAt   pgtype.Timestamptz
-	LastSeenAt  pgtype.Timestamptz
-	RevokedAt   pgtype.Timestamptz
+	ID             uuid.UUID
+	WorkspaceID    string
+	JoinTokenID    uuid.NullUUID
+	Name           string
+	Labels         []byte
+	ReportedLabels []byte
+	Version        string
+	Backend        string
+	CreatedAt      pgtype.Timestamptz
+	LastSeenAt     pgtype.Timestamptz
+	RevokedAt      pgtype.Timestamptz
 }
 
 func (q *Queries) DataplaneByKeyHash(ctx context.Context, keyHash string) (DataplaneByKeyHashRow, error) {
@@ -80,6 +94,7 @@ func (q *Queries) DataplaneByKeyHash(ctx context.Context, keyHash string) (Datap
 		&i.JoinTokenID,
 		&i.Name,
 		&i.Labels,
+		&i.ReportedLabels,
 		&i.Version,
 		&i.Backend,
 		&i.CreatedAt,
@@ -123,21 +138,22 @@ func (q *Queries) GetSettings(ctx context.Context, workspaceID string) (GetSetti
 }
 
 const insertDataplane = `-- name: InsertDataplane :exec
-INSERT INTO dataplanes (id, workspace_id, join_token_id, name, labels, key_hash, key_prefix, version, backend, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO dataplanes (id, workspace_id, join_token_id, name, labels, reported_labels, key_hash, key_prefix, version, backend, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 `
 
 type InsertDataplaneParams struct {
-	ID          uuid.UUID
-	WorkspaceID string
-	JoinTokenID uuid.NullUUID
-	Name        string
-	Labels      []byte
-	KeyHash     string
-	KeyPrefix   string
-	Version     string
-	Backend     string
-	CreatedAt   pgtype.Timestamptz
+	ID             uuid.UUID
+	WorkspaceID    string
+	JoinTokenID    uuid.NullUUID
+	Name           string
+	Labels         []byte
+	ReportedLabels []byte
+	KeyHash        string
+	KeyPrefix      string
+	Version        string
+	Backend        string
+	CreatedAt      pgtype.Timestamptz
 }
 
 func (q *Queries) InsertDataplane(ctx context.Context, arg InsertDataplaneParams) error {
@@ -147,6 +163,7 @@ func (q *Queries) InsertDataplane(ctx context.Context, arg InsertDataplaneParams
 		arg.JoinTokenID,
 		arg.Name,
 		arg.Labels,
+		arg.ReportedLabels,
 		arg.KeyHash,
 		arg.KeyPrefix,
 		arg.Version,
@@ -157,8 +174,8 @@ func (q *Queries) InsertDataplane(ctx context.Context, arg InsertDataplaneParams
 }
 
 const insertJoinToken = `-- name: InsertJoinToken :exec
-INSERT INTO dataplane_join_tokens (id, workspace_id, name, token_hash, token_prefix, created_by, created_at, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO dataplane_join_tokens (id, workspace_id, name, token_hash, token_prefix, created_by, created_at, expires_at, labels, max_uses)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type InsertJoinTokenParams struct {
@@ -170,6 +187,8 @@ type InsertJoinTokenParams struct {
 	CreatedBy   string
 	CreatedAt   pgtype.Timestamptz
 	ExpiresAt   pgtype.Timestamptz
+	Labels      []byte
+	MaxUses     pgtype.Int4
 }
 
 func (q *Queries) InsertJoinToken(ctx context.Context, arg InsertJoinTokenParams) error {
@@ -182,6 +201,8 @@ func (q *Queries) InsertJoinToken(ctx context.Context, arg InsertJoinTokenParams
 		arg.CreatedBy,
 		arg.CreatedAt,
 		arg.ExpiresAt,
+		arg.Labels,
+		arg.MaxUses,
 	)
 	return err
 }
@@ -215,7 +236,7 @@ func (q *Queries) InsertRegistryCredential(ctx context.Context, arg InsertRegist
 }
 
 const joinTokenByHash = `-- name: JoinTokenByHash :one
-SELECT id, workspace_id, name, token_prefix, created_by, created_at, expires_at, revoked_at
+SELECT id, workspace_id, name, token_prefix, created_by, created_at, expires_at, revoked_at, labels, max_uses, uses
 FROM dataplane_join_tokens WHERE token_hash = $1
 `
 
@@ -228,6 +249,9 @@ type JoinTokenByHashRow struct {
 	CreatedAt   pgtype.Timestamptz
 	ExpiresAt   pgtype.Timestamptz
 	RevokedAt   pgtype.Timestamptz
+	Labels      []byte
+	MaxUses     pgtype.Int4
+	Uses        int32
 }
 
 func (q *Queries) JoinTokenByHash(ctx context.Context, tokenHash string) (JoinTokenByHashRow, error) {
@@ -242,26 +266,30 @@ func (q *Queries) JoinTokenByHash(ctx context.Context, tokenHash string) (JoinTo
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.RevokedAt,
+		&i.Labels,
+		&i.MaxUses,
+		&i.Uses,
 	)
 	return i, err
 }
 
 const listDataplanes = `-- name: ListDataplanes :many
-SELECT id, workspace_id, join_token_id, name, labels, version, backend, created_at, last_seen_at, revoked_at
-FROM dataplanes WHERE workspace_id = $1 ORDER BY created_at, id
+SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at
+FROM dataplanes WHERE workspace_id = $1 AND revoked_at IS NULL ORDER BY created_at, id
 `
 
 type ListDataplanesRow struct {
-	ID          uuid.UUID
-	WorkspaceID string
-	JoinTokenID uuid.NullUUID
-	Name        string
-	Labels      []byte
-	Version     string
-	Backend     string
-	CreatedAt   pgtype.Timestamptz
-	LastSeenAt  pgtype.Timestamptz
-	RevokedAt   pgtype.Timestamptz
+	ID             uuid.UUID
+	WorkspaceID    string
+	JoinTokenID    uuid.NullUUID
+	Name           string
+	Labels         []byte
+	ReportedLabels []byte
+	Version        string
+	Backend        string
+	CreatedAt      pgtype.Timestamptz
+	LastSeenAt     pgtype.Timestamptz
+	RevokedAt      pgtype.Timestamptz
 }
 
 func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]ListDataplanesRow, error) {
@@ -279,6 +307,7 @@ func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]Lis
 			&i.JoinTokenID,
 			&i.Name,
 			&i.Labels,
+			&i.ReportedLabels,
 			&i.Version,
 			&i.Backend,
 			&i.CreatedAt,
@@ -296,7 +325,7 @@ func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]Lis
 }
 
 const listJoinTokens = `-- name: ListJoinTokens :many
-SELECT id, workspace_id, name, token_prefix, created_by, created_at, expires_at, revoked_at
+SELECT id, workspace_id, name, token_prefix, created_by, created_at, expires_at, revoked_at, labels, max_uses, uses
 FROM dataplane_join_tokens WHERE workspace_id = $1 ORDER BY created_at DESC, id
 `
 
@@ -309,6 +338,9 @@ type ListJoinTokensRow struct {
 	CreatedAt   pgtype.Timestamptz
 	ExpiresAt   pgtype.Timestamptz
 	RevokedAt   pgtype.Timestamptz
+	Labels      []byte
+	MaxUses     pgtype.Int4
+	Uses        int32
 }
 
 func (q *Queries) ListJoinTokens(ctx context.Context, workspaceID string) ([]ListJoinTokensRow, error) {
@@ -329,6 +361,9 @@ func (q *Queries) ListJoinTokens(ctx context.Context, workspaceID string) ([]Lis
 			&i.CreatedAt,
 			&i.ExpiresAt,
 			&i.RevokedAt,
+			&i.Labels,
+			&i.MaxUses,
+			&i.Uses,
 		); err != nil {
 			return nil, err
 		}
@@ -463,30 +498,49 @@ func (q *Queries) RevokeJoinToken(ctx context.Context, arg RevokeJoinTokenParams
 }
 
 const seenDataplane = `-- name: SeenDataplane :execrows
-UPDATE dataplanes SET name = $1, labels = $2, version = $3, backend = $4, last_seen_at = $5
+UPDATE dataplanes SET name = $1, reported_labels = $2, version = $3, backend = $4, last_seen_at = $5
 WHERE workspace_id = $6 AND id = $7 AND revoked_at IS NULL
 `
 
 type SeenDataplaneParams struct {
-	Name        string
-	Labels      []byte
-	Version     string
-	Backend     string
-	Now         pgtype.Timestamptz
-	WorkspaceID string
-	ID          uuid.UUID
+	Name           string
+	ReportedLabels []byte
+	Version        string
+	Backend        string
+	Now            pgtype.Timestamptz
+	WorkspaceID    string
+	ID             uuid.UUID
 }
 
 func (q *Queries) SeenDataplane(ctx context.Context, arg SeenDataplaneParams) (int64, error) {
 	result, err := q.db.Exec(ctx, seenDataplane,
 		arg.Name,
-		arg.Labels,
+		arg.ReportedLabels,
 		arg.Version,
 		arg.Backend,
 		arg.Now,
 		arg.WorkspaceID,
 		arg.ID,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setDataplaneLabels = `-- name: SetDataplaneLabels :execrows
+UPDATE dataplanes SET labels = $1
+WHERE workspace_id = $2 AND id = $3 AND revoked_at IS NULL
+`
+
+type SetDataplaneLabelsParams struct {
+	Labels      []byte
+	WorkspaceID string
+	ID          uuid.UUID
+}
+
+func (q *Queries) SetDataplaneLabels(ctx context.Context, arg SetDataplaneLabelsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setDataplaneLabels, arg.Labels, arg.WorkspaceID, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -506,6 +560,24 @@ type TouchDataplaneParams struct {
 
 func (q *Queries) TouchDataplane(ctx context.Context, arg TouchDataplaneParams) (int64, error) {
 	result, err := q.db.Exec(ctx, touchDataplane, arg.Now, arg.WorkspaceID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const useJoinToken = `-- name: UseJoinToken :execrows
+UPDATE dataplane_join_tokens SET uses = uses + 1
+WHERE workspace_id = $1 AND id = $2 AND revoked_at IS NULL AND (max_uses IS NULL OR uses < max_uses)
+`
+
+type UseJoinTokenParams struct {
+	WorkspaceID string
+	ID          uuid.UUID
+}
+
+func (q *Queries) UseJoinToken(ctx context.Context, arg UseJoinTokenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useJoinToken, arg.WorkspaceID, arg.ID)
 	if err != nil {
 		return 0, err
 	}

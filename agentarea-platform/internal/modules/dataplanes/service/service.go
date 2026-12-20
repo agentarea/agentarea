@@ -28,6 +28,9 @@ type Store interface {
 	ListJoinTokens(ctx context.Context, s db.Session) ([]domain.JoinToken, error)
 	RevokeJoinToken(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
 	JoinTokenByHash(ctx context.Context, q db.Querier, hash string) (domain.JoinToken, bool, error)
+	UseJoinToken(ctx context.Context, s db.Session, id string) (bool, error)
+	LiveDataplanes(ctx context.Context, s db.Session) (int, error)
+	SetLabels(ctx context.Context, s db.Session, id string, l map[string]string) (bool, error)
 	InsertDataplane(ctx context.Context, s db.Session, d domain.Dataplane, keyHash, keyPrefix string) error
 	ListDataplanes(ctx context.Context, s db.Session) ([]domain.Dataplane, error)
 	Dataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error)
@@ -70,6 +73,8 @@ type Deps struct {
 	Store Store
 	Graph Graph
 	Links Links
+	// MaxMachines caps a workspace's live machines.
+	MaxMachines int
 	// Secrets binds the workspace's secret catalog to a caller; nil refuses
 	// registry credential writes.
 	Secrets func(ws scope.Workspace, actor ksecrets.Actor) SecretUse
@@ -123,25 +128,34 @@ func (s *Service) requireManage(ctx context.Context, c authn.Caller) error {
 	return nil
 }
 
-// CreateJoinToken issues a reusable join token; its secret is returned once.
-func (s *Service) CreateJoinToken(ctx context.Context, c authn.Caller, name string, expiresAt *time.Time) (domain.JoinToken, string, error) {
+// CreateJoinToken issues a join token; its secret is returned once. Every
+// machine it admits carries its labels.
+func (s *Service) CreateJoinToken(ctx context.Context, c authn.Caller, req domain.NewJoinToken) (domain.JoinToken, string, error) {
 	if err := s.requireManage(ctx, c); err != nil {
 		return domain.JoinToken{}, "", err
 	}
-	name = strings.TrimSpace(name)
+	name := strings.TrimSpace(req.Name)
 	now := s.d.Now().UTC()
 	switch {
 	case name == "" || len(name) > 255:
 		return domain.JoinToken{}, "", &domain.InvalidError{Msg: "a join token needs a name of at most 255 characters"}
-	case expiresAt != nil && !expiresAt.After(now):
+	case req.ExpiresAt != nil && !req.ExpiresAt.After(now):
 		return domain.JoinToken{}, "", &domain.InvalidError{Msg: "a join token's expiry must be in the future"}
+	case req.MaxUses != nil && *req.MaxUses < 1:
+		return domain.JoinToken{}, "", &domain.InvalidError{Msg: "a join token admits at least one machine"}
+	}
+	if err := domain.ValidateLabels(req.Labels); err != nil {
+		return domain.JoinToken{}, "", err
 	}
 	secret, prefix, hash, err := domain.NewSecret(domain.JoinTokenKind)
 	if err != nil {
 		return domain.JoinToken{}, "", err
 	}
 	t := domain.JoinToken{ID: uuid.NewString(), WorkspaceID: c.Workspace.ID(), Name: name, Prefix: prefix,
-		CreatedBy: c.UserID, CreatedAt: now, ExpiresAt: expiresAt}
+		CreatedBy: c.UserID, CreatedAt: now, ExpiresAt: req.ExpiresAt, Labels: req.Labels, MaxUses: req.MaxUses}
+	if t.Labels == nil {
+		t.Labels = map[string]string{}
+	}
 	if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, ss db.Session) error {
 		return s.d.Store.InsertJoinToken(ctx, ss, t, hash)
 	}); err != nil {
@@ -249,6 +263,49 @@ func (s *Service) RevokeDataplane(ctx context.Context, c authn.Caller, id string
 	return nil
 }
 
+// SetDataplaneLabels replaces the labels placement selects a machine by.
+func (s *Service) SetDataplaneLabels(ctx context.Context, c authn.Caller, id string, labels map[string]string) (Machine, error) {
+	if _, err := uuid.Parse(id); err != nil {
+		return Machine{}, domain.ErrDataplaneNotFound
+	}
+	ok, err := s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, id)
+	if err != nil {
+		return Machine{}, err
+	}
+	if !ok {
+		return Machine{}, domain.ErrDataplaneNotFound
+	}
+	if err := domain.ValidateLabels(labels); err != nil {
+		return Machine{}, err
+	}
+	if labels == nil {
+		labels = map[string]string{}
+	}
+	var d domain.Dataplane
+	if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, ss db.Session) error {
+		found, err := s.d.Store.SetLabels(ctx, ss, id, labels)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return domain.ErrDataplaneNotFound
+		}
+		d, found, err = s.d.Store.Dataplane(ctx, ss, id)
+		if err == nil && !found {
+			return domain.ErrDataplaneNotFound
+		}
+		return err
+	}); err != nil {
+		return Machine{}, err
+	}
+	connected, err := s.d.Links.Connected(ctx, []string{id})
+	if err != nil {
+		return Machine{}, fmt.Errorf("read data plane connections: %w", err)
+	}
+	s.d.Log.InfoContext(ctx, "data plane labels set", "dataplane_id", id, "workspace_id", c.Workspace.ID(), "by", c.UserID)
+	return Machine{Dataplane: d, Connected: connected[id]}, nil
+}
+
 // Settings is where the workspace's workloads run.
 func (s *Service) Settings(ctx context.Context, c authn.Caller) (domain.Settings, error) {
 	if err := s.requireManage(ctx, c); err != nil {
@@ -313,14 +370,30 @@ func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Join
 		return domain.Joined{}, err
 	}
 	d := domain.Dataplane{ID: uuid.NewString(), WorkspaceID: t.WorkspaceID, JoinTokenID: t.ID, Name: strings.TrimSpace(req.Name),
-		Labels: req.Labels, Version: req.Version, Backend: req.Backend, CreatedAt: now}
+		Labels: t.Labels, ReportedLabels: req.Labels, Version: req.Version, Backend: req.Backend, CreatedAt: now}
 	if err := s.d.DB.Write(ctx, ws, func(ctx context.Context, ss db.Session) error {
+		used, err := s.d.Store.UseJoinToken(ctx, ss, t.ID)
+		if err != nil {
+			return err
+		}
+		if !used {
+			s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", "revoked or used up")
+			return domain.ErrJoinRefused
+		}
+		live, err := s.d.Store.LiveDataplanes(ctx, ss)
+		if err != nil {
+			return err
+		}
+		if live >= s.d.MaxMachines {
+			s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", "machine cap", "cap", s.d.MaxMachines)
+			return domain.ErrMachineLimit
+		}
 		if err := s.d.Store.InsertDataplane(ctx, ss, d, keyHash, keyPrefix); err != nil {
 			return err
 		}
 		// The binding is written before the row commits: a machine the graph
 		// does not bind is never stored.
-		_, err := authz.WriteIdempotent(ctx, s.d.Graph, boundTuple(t.WorkspaceID, d.ID))
+		_, err = authz.WriteIdempotent(ctx, s.d.Graph, boundTuple(t.WorkspaceID, d.ID))
 		return err
 	}); err != nil {
 		return domain.Joined{}, fmt.Errorf("register data plane: %w", err)

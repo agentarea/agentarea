@@ -134,3 +134,28 @@ func TestOnlyWorkspaceAdminsManageRegistryCredentials(t *testing.T) {
 	created := w.Owner.Post(t, w.Path("/dataplanes/registry-credentials"), body).Expect(http.StatusCreated).Object()
 	w.Member.Delete(t, w.Path("/dataplanes/registry-credentials/"+created["id"].(string))).Expect(http.StatusForbidden)
 }
+
+func TestAMachineCarriesItsTokensLabelsAndOnlyAdminsChangeThem(t *testing.T) {
+	w := h.NewWorkspace(t)
+	created := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{
+		"name": "dev boxes", "labels": map[string]string{"env": "dev"}, "max_uses": 1,
+	}).Expect(http.StatusCreated).Object()
+	if created["labels"].(map[string]any)["env"] != "dev" || created["max_uses"] != float64(1) {
+		t.Fatalf("created %v", created)
+	}
+	joined := join(t, w, created["token"].(string), "box-1").Expect(http.StatusCreated).Object()
+	join(t, w, created["token"].(string), "box-2").Expect(http.StatusUnauthorized)
+
+	machines := w.Owner.Get(t, w.Path("/dataplanes")).Expect(http.StatusOK).Array()
+	m := machines[0].(map[string]any)
+	if m["labels"].(map[string]any)["env"] != "dev" || m["labels"].(map[string]any)["zone"] != nil ||
+		m["reported_labels"].(map[string]any)["zone"] != "office" {
+		t.Fatalf("a machine's own labels became its placement labels: %v", m)
+	}
+	path := w.Path("/dataplanes/" + joined["id"].(string) + "/labels")
+	w.Member.Put(t, path, map[string]any{"labels": map[string]string{"env": "prod"}}).Expect(http.StatusNotFound, http.StatusForbidden)
+	set := w.Owner.Put(t, path, map[string]any{"labels": map[string]string{"env": "prod"}}).Expect(http.StatusOK).Object()
+	if set["labels"].(map[string]any)["env"] != "prod" {
+		t.Fatalf("set %v", set)
+	}
+}

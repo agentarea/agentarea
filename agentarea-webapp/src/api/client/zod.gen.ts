@@ -5773,6 +5773,8 @@ export const zProjectResponse = z.object({
  */
 export const zDataplaneJoinTokenCreate = z.object({
   expires_at: z.iso.datetime().nullish(),
+  labels: z.record(z.string(), z.string()).optional(),
+  max_uses: z.int().gte(1).nullish(),
   name: z.string().min(1).max(255),
 });
 
@@ -5784,9 +5786,12 @@ export const zDataplaneJoinTokenResponse = z.object({
   created_by: z.string(),
   expires_at: z.iso.datetime().nullable(),
   id: z.uuid(),
+  labels: z.record(z.string(), z.string()),
+  max_uses: z.int().nullable(),
   name: z.string(),
   prefix: z.string(),
   revoked_at: z.iso.datetime().nullable(),
+  uses: z.int(),
 });
 
 /**
@@ -5797,10 +5802,13 @@ export const zDataplaneJoinTokenCreated = z.object({
   created_by: z.string(),
   expires_at: z.iso.datetime().nullable(),
   id: z.uuid(),
+  labels: z.record(z.string(), z.string()),
+  max_uses: z.int().nullable(),
   name: z.string(),
   prefix: z.string(),
   revoked_at: z.iso.datetime().nullable(),
   token: z.string(),
+  uses: z.int(),
 });
 
 /**
@@ -5815,8 +5823,16 @@ export const zDataplaneResponse = z.object({
   labels: z.record(z.string(), z.string()),
   last_seen_at: z.iso.datetime().nullable(),
   name: z.string(),
+  reported_labels: z.record(z.string(), z.string()),
   revoked_at: z.iso.datetime().nullable(),
   version: z.string(),
+});
+
+/**
+ * DataplaneLabels
+ */
+export const zDataplaneLabels = z.object({
+  labels: z.record(z.string(), z.string()),
 });
 
 /**
@@ -9636,6 +9652,21 @@ export const zRevokeDataplaneV1DataplanesDataplaneIdDeletePath = z.object({
  * Successful Response
  */
 export const zRevokeDataplaneV1DataplanesDataplaneIdDeleteResponse = z.void();
+
+export const zPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutBody =
+  zDataplaneLabels;
+
+export const zPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutPath = z.object(
+  {
+    dataplane_id: z.uuid(),
+  }
+);
+
+/**
+ * Successful Response
+ */
+export const zPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponse =
+  zDataplaneResponse;
 
 /**
  * Response List Dataplane Registry Credentials V1 Dataplanes Registry Credentials Get

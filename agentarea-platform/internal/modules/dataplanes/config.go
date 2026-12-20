@@ -17,9 +17,14 @@ type Config struct {
 	// processes forward requests for the machines whose sockets it holds;
 	// empty: the process holds no sockets and forwards to whoever does.
 	TunnelURL string
+	// MaxMachines caps the live machines of one workspace.
+	MaxMachines int
 }
 
-// LoadConfig reads AGENTAREA_MCP_TUNNEL_URL.
+// DefaultMaxMachines is a workspace's cap when AGENTAREA_DATAPLANE_MAX_MACHINES is unset.
+const DefaultMaxMachines = 50
+
+// LoadConfig reads AGENTAREA_MCP_TUNNEL_URL and AGENTAREA_DATAPLANE_MAX_MACHINES.
 func LoadConfig(l *config.Loader) Config {
 	raw, _ := l.OptionalEnv("AGENTAREA_MCP_TUNNEL_URL")
 	if raw != "" {
@@ -27,5 +32,9 @@ func LoadConfig(l *config.Loader) Config {
 			l.Fail("AGENTAREA_MCP_TUNNEL_URL", fmt.Errorf("must be an absolute URL, got %q", raw))
 		}
 	}
-	return Config{TunnelURL: raw}
+	maxMachines := l.IntEnv("AGENTAREA_DATAPLANE_MAX_MACHINES", DefaultMaxMachines)
+	if maxMachines < 1 {
+		l.Fail("AGENTAREA_DATAPLANE_MAX_MACHINES", fmt.Errorf("must be at least 1, got %d", maxMachines))
+	}
+	return Config{TunnelURL: raw, MaxMachines: maxMachines}
 }

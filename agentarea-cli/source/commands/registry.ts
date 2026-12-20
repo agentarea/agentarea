@@ -1939,6 +1939,15 @@ export const registry: CommandSpec[] = [
 	},
 	{
 		noun: 'dataplanes',
+		verb: 'set-labels',
+		fn: 'putDataplaneLabelsV1DataplanesDataplaneIdLabelsPut',
+		method: 'PUT',
+		pathParams: ['dataplane_id'],
+		body: true,
+		summary: 'Set the labels placement selects a machine by',
+	},
+	{
+		noun: 'dataplanes',
 		verb: 'execution',
 		fn: 'getDataplaneExecutionV1DataplanesExecutionGet',
 		method: 'GET',
