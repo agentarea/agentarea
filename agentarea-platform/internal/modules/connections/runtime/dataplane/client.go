@@ -89,7 +89,10 @@ func NewClient(cfg ClientConfig, transport http.RoundTripper) (*Client, error) {
 	if cfg.TransportAuthenticates {
 		token = ""
 	}
-	return &Client{base: base, token: token, http: &http.Client{Transport: transport, Timeout: timeout}}, nil
+	// A data plane's answer is final: following its redirect would carry the
+	// request, and through the machines' transport its credential, to any host.
+	return &Client{base: base, token: token, http: &http.Client{Transport: transport, Timeout: timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
 // InstanceProxyURL is the data plane's authenticated entry point for one
