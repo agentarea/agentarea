@@ -28,6 +28,8 @@ your machines is not metered or billed.
 - Admin of the workspace: only admins create join tokens, see machines and
   change where the workspace runs.
 - A Linux host with Docker, which can open outbound HTTPS to your AgentArea API.
+- gVisor (`runsc`) registered as a Docker runtime, or `AGENTAREA_MCP_ISOLATION=standard`
+  on the machine. See [Isolation](#isolation).
 - The `agentarea/agentarea-platform` image of the same version as your
   AgentArea.
 
@@ -123,6 +125,28 @@ your machines is not metered or billed.
   </Step>
 </Steps>
 
+## Isolation
+
+By default the machine runs every MCP server under gVisor
+(`AGENTAREA_MCP_ISOLATION=untrusted`): the server's system calls go to gVisor's
+user-space kernel, not to the host's. That needs gVisor installed and its
+`runsc` runtime registered with Docker (`docker info` lists it under
+Runtimes). A machine without it refuses to start and says so:
+
+```
+container runtime "runsc" is not installed on this host (available: io.containerd.runc.v2, runc);
+refusing to start without the requested isolation. AGENTAREA_MCP_ISOLATION is "untrusted", which runs
+every MCP server under gVisor: install gVisor and register its runsc runtime with Docker, or set
+AGENTAREA_MCP_ISOLATION=standard ...
+```
+
+On a host where you do not want gVisor, set `AGENTAREA_MCP_ISOLATION=standard`
+in the machine's environment. Servers then run under Docker's default runtime
+(runc) with every Linux capability dropped, no new privileges and a process
+limit, but they share the host's kernel: a kernel exploit in a server reaches
+the host. Choose it for servers whose code you trust, or on a host that runs
+nothing else.
+
 ## Pull private images
 
 When a server's image is in a private registry, register a credential for that
@@ -155,8 +179,13 @@ pull as the platform does and are never given them.
 
 ## Revoke
 
-Revoke a machine and its socket drops at once; its key is refused from then on,
-and the process stops instead of retrying:
+Revoke a machine and the control plane closes its socket as revoked; its key is
+refused from then on. The machine then removes every MCP server it started (the
+containers labelled `agentarea.io/dataplane-id=<its id>`), logs each one it
+removed and exits with an error instead of reconnecting. A machine that was
+offline when it was revoked does the same the next time it connects and its key
+is refused. With a restart policy such as `unless-stopped` the container keeps
+restarting and being refused, so remove it once the machine is revoked.
 
 ```bash
 curl -s -X DELETE "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/dataplanes/$DATAPLANE_ID" \
@@ -178,9 +207,9 @@ that were moved away meanwhile.
 - Servers that keep files in AgentArea storage reach it through the platform's
   internal address, which a machine outside your cluster cannot reach.
 - Isolation and egress on the machine are yours: the server runs under the
-  machine's runtime and isolation setting (`AGENTAREA_MCP_ISOLATION`), and its
-  traffic leaves through your network. AgentArea's egress rules for its own
-  hosts do not apply there.
+  machine's isolation setting (see [Isolation](#isolation)), and its traffic
+  leaves through your network. AgentArea's egress rules for its own hosts do
+  not apply there.
 - A credentialed pull needs Docker with a local socket (`unix://`); Podman, or
   a Docker engine reached over TCP, refuses a start that needs a credential.
 - Docker is the documented backend. A machine with `AGENTAREA_MCP_BACKEND=kubernetes`
