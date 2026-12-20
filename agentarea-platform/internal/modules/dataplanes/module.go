@@ -71,7 +71,7 @@ func New(d Deps) (*Module, error) {
 	m := &Module{d: d}
 	reg, err := tunnel.NewRegistry(tunnel.RegistryConfig{
 		Leases: tunnel.RedisLeases{RDB: d.Redis}, Self: d.Config.TunnelURL, Secret: d.Secret, Forward: d.Forward,
-		LeaseTTL: LeaseTTL, Log: d.Log,
+		LeaseTTL: LeaseTTL, LostGrace: LeaseTTL, Log: d.Log,
 		Alive:     func(ctx context.Context, s tunnel.Socket) error { return m.svc.Alive(ctx, s.WorkspaceID, s.MachineID) },
 		Connected: m.connected,
 		Lost:      m.lost,

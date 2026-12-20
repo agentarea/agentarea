@@ -46,6 +46,9 @@ type RegistryConfig struct {
 	// Forward reaches other control-plane processes.
 	Forward  http.RoundTripper
 	LeaseTTL time.Duration
+	// LostGrace is how long a machine whose socket ended may take to come
+	// back before it is lost and its workloads are released.
+	LostGrace time.Duration
 	// Alive runs at every renewal; an error drops the socket (a revoked machine).
 	Alive func(ctx context.Context, s Socket) error
 	// Connected runs once a socket holds its lease; Lost once a socket ends
@@ -81,8 +84,8 @@ func NewRegistry(c RegistryConfig) (*Registry, error) {
 		return nil, errors.New("data plane registry needs leases, a forward transport and a logger")
 	case len(c.Secret) < minSecret:
 		return nil, fmt.Errorf("data plane registry needs an internal secret of at least %d bytes", minSecret)
-	case c.LeaseTTL <= 0:
-		return nil, errors.New("data plane lease TTL must be positive")
+	case c.LeaseTTL <= 0 || c.LostGrace <= 0:
+		return nil, errors.New("data plane lease TTL and lost grace must be positive")
 	}
 	if c.Self != "" {
 		if u, err := url.Parse(c.Self); err != nil || u.Scheme == "" || u.Host == "" {
@@ -137,6 +140,7 @@ func (r *Registry) Serve(ctx context.Context, s Socket) error {
 func (r *Registry) hold(ctx context.Context, sess *session, lease string) error {
 	t := time.NewTicker(r.c.LeaseTTL / 3)
 	defer t.Stop()
+	renewed := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
@@ -147,8 +151,14 @@ func (r *Registry) hold(ctx context.Context, sess *session, lease string) error 
 		}
 		ok, err := r.c.Leases.Renew(ctx, sess.machineID, lease, r.c.LeaseTTL)
 		if err != nil {
-			return fmt.Errorf("renew the lease of data plane %s: %w", sess.machineID, err)
+			// Until the lease would have expired, a failing store is retried.
+			if time.Since(renewed) >= r.c.LeaseTTL {
+				return fmt.Errorf("renew the lease of data plane %s for its whole life: %w", sess.machineID, err)
+			}
+			r.c.Log.WarnContext(ctx, "could not renew a data plane lease; retrying", "dataplane_id", sess.machineID, "error", err)
+			continue
 		}
+		renewed = time.Now()
 		var alive error
 		if r.c.Alive != nil {
 			alive = r.c.Alive(ctx, sess.socket)
@@ -158,14 +168,18 @@ func (r *Registry) hold(ctx context.Context, sess *session, lease string) error 
 			// as revoked; one a newer socket took over ends it plainly.
 			return errors.Join(fmt.Errorf("data plane %s: the lease was taken over or dropped", sess.machineID), alive)
 		}
-		if alive != nil {
+		if errors.Is(alive, domain.ErrKeyRefused) {
 			return alive
+		}
+		if alive != nil {
+			r.c.Log.WarnContext(ctx, "could not record that a data plane is alive; keeping its socket", "dataplane_id", sess.machineID, "error", alive)
 		}
 	}
 }
 
 func (r *Registry) end(sess *session, lease string, cause error) {
-	if errors.Is(cause, domain.ErrKeyRefused) {
+	revoked := errors.Is(cause, domain.ErrKeyRefused)
+	if revoked {
 		sess.revoke()
 	}
 	sess.close()
@@ -174,20 +188,41 @@ func (r *Registry) end(sess *session, lease string, cause error) {
 		delete(r.sessions, sess.machineID)
 	}
 	r.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), leaseCallTimeout)
 	defer cancel()
 	if err := r.c.Leases.Release(ctx, sess.machineID, lease); err != nil {
 		r.c.Log.Error("could not release a data plane lease", "dataplane_id", sess.machineID, "error", err)
 	}
 	r.c.Log.Info("data plane disconnected", "dataplane_id", sess.machineID, "conn_id", sess.connID, "cause", fmt.Sprint(cause))
-	_, held, err := r.c.Leases.Holder(ctx, sess.machineID)
-	if err != nil {
-		r.c.Log.Error("could not read a data plane lease after its socket ended", "dataplane_id", sess.machineID, "error", err)
+	if r.c.Lost == nil {
 		return
 	}
-	if !held && r.c.Lost != nil {
-		r.c.Lost(ctx, sess.machineID)
+	// A revoked machine is lost at once; any other gets the grace to come back.
+	grace := r.c.LostGrace
+	if revoked {
+		grace = 0
 	}
+	time.AfterFunc(grace, func() { r.lostUnlessBack(sess.machineID) })
+}
+
+// leaseCallTimeout bounds one call to the lease store outside a request.
+const leaseCallTimeout = 10 * time.Second
+
+// lostUnlessBack reports a machine lost unless a socket of it is held again,
+// here or in another process.
+func (r *Registry) lostUnlessBack(id string) {
+	ctx, cancel := context.WithTimeout(context.Background(), leaseCallTimeout)
+	_, held, err := r.c.Leases.Holder(ctx, id)
+	cancel()
+	if err != nil {
+		r.c.Log.Error("could not read a data plane lease after its socket ended; its workloads stay bound", "dataplane_id", id, "error", err)
+		return
+	}
+	if held {
+		r.c.Log.Info("data plane came back within the grace", "dataplane_id", id)
+		return
+	}
+	r.c.Lost(context.Background(), id)
 }
 
 func (s *session) revoke() {

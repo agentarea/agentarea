@@ -235,26 +235,36 @@ func (r *Runtime) Lost(ctx context.Context, machineID string) error {
 	}
 	var errs []error
 	for _, id := range ids {
-		err := r.withInstanceLock(ctx, id, func(ctx context.Context) error {
-			row, err := r.loadRow(ctx, id)
-			if err != nil {
-				return err
-			}
-			if !row.DataplaneID.Valid || row.DataplaneID.UUID.String() != machineID {
-				return nil
-			}
-			if err := r.d.Machines.Placement.Usable(ctx, row.WorkspaceID, machineID); err == nil {
-				return nil
-			} else if !errors.Is(err, dataplanesapi.ErrUnavailable) {
-				return err
-			}
-			return r.release(ctx, id)
-		})
+		err := r.releaseLost(ctx, id, machineID)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("release MCP instance %s: %w", id, err))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// lostInstanceTimeout bounds releasing one instance of a lost machine, so one
+// stuck instance holds up none of the others.
+const lostInstanceTimeout = 30 * time.Second
+
+func (r *Runtime) releaseLost(ctx context.Context, id, machineID string) error {
+	ctx, cancel := context.WithTimeout(ctx, lostInstanceTimeout)
+	defer cancel()
+	return r.withInstanceLock(ctx, id, func(ctx context.Context) error {
+		row, err := r.loadRow(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !row.DataplaneID.Valid || row.DataplaneID.UUID.String() != machineID {
+			return nil
+		}
+		if err := r.d.Machines.Placement.Usable(ctx, row.WorkspaceID, machineID); err == nil {
+			return nil
+		} else if !errors.Is(err, dataplanesapi.ErrUnavailable) {
+			return err
+		}
+		return r.release(ctx, id)
+	})
 }
 
 // Connected removes, from a machine that just connected, every workload the

@@ -30,6 +30,8 @@ const (
 type memLeases struct {
 	mu sync.Mutex
 	v  map[string]string
+	// failRenew fails that many renewals as an unreachable Redis would.
+	failRenew int
 }
 
 func newMemLeases() *memLeases { return &memLeases{v: map[string]string{}} }
@@ -44,6 +46,10 @@ func (m *memLeases) Acquire(_ context.Context, id, value string, _ time.Duration
 func (m *memLeases) Renew(_ context.Context, id, value string, _ time.Duration) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.failRenew > 0 {
+		m.failRenew--
+		return false, errors.New("redis unreachable")
+	}
 	return m.v[id] == value, nil
 }
 
@@ -92,7 +98,11 @@ type controlPlane struct {
 	lost     chan string
 	accepted chan string
 	revoked  atomic.Bool
+	// aliveFails fails that many alive checks as an unreachable database would.
+	aliveFails atomic.Int32
 }
+
+const testGrace = 600 * time.Millisecond
 
 func newControlPlane(t *testing.T, leases Leases, keyOK func(string) bool) *controlPlane {
 	t.Helper()
@@ -104,9 +114,13 @@ func newControlPlane(t *testing.T, leases Leases, keyOK func(string) bool) *cont
 		Leases: leases, Self: cp.srv.URL, Secret: secret, Forward: http.DefaultTransport,
 		LeaseTTL: 300 * time.Millisecond, Log: quiet(),
 		Lost: func(_ context.Context, id string) { cp.lost <- id },
+		LostGrace: testGrace,
 		Alive: func(context.Context, Socket) error {
 			if cp.revoked.Load() {
 				return fmt.Errorf("%w: revoked", domain.ErrKeyRefused)
+			}
+			if cp.aliveFails.Add(-1) >= 0 {
+				return errors.New("database unreachable")
 			}
 			return nil
 		},
@@ -262,7 +276,9 @@ func TestOtherHostsGoToTheNextTransport(t *testing.T) {
 	}
 }
 
-func TestALostLeaseDropsTheSocketAndTheMachineReconnects(t *testing.T) {
+// A socket that drops and comes back within the grace keeps the machine's
+// workloads: it is never reported lost.
+func TestAMachineThatReconnectsWithinTheGraceIsNotLost(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	leases := newMemLeases()
@@ -272,19 +288,69 @@ func TestALostLeaseDropsTheSocketAndTheMachineReconnects(t *testing.T) {
 	if err := leases.Drop(ctx, machineID); err != nil {
 		t.Fatal(err)
 	}
+	waitAccepted(t, cp)
 	select {
 	case id := <-cp.lost:
-		if id != machineID {
-			t.Fatalf("lost %q", id)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("a lost lease did not drop the socket")
+		t.Fatalf("%s reported lost though it reconnected within the grace", id)
+	case <-time.After(2 * testGrace):
 	}
-	waitAccepted(t, cp)
 	resp, _ := call(t, cp.reg.Transport(http.DefaultTransport), http.MethodGet, "/dataplane/v1/reservation", "")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("after reconnect %d", resp.StatusCode)
 	}
+}
+
+func TestAMachineGoneForTheGraceIsLost(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cp := newControlPlane(t, newMemLeases(), func(string) bool { return true })
+	runAgent(t, ctx, cp.srv.URL, "key-1")
+	waitAccepted(t, cp)
+	gone := time.Now()
+	cancel()
+	select {
+	case <-cp.lost:
+		if waited := time.Since(gone); waited < testGrace/2 {
+			t.Fatalf("lost after %s, before the grace", waited)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a machine gone past the grace was never lost")
+	}
+}
+
+// Redis or the database failing for less than the lease's life is no reason
+// to drop a machine's socket.
+func TestATransientFailureKeepsTheSocket(t *testing.T) {
+	leases := newMemLeases()
+	cp := newControlPlane(t, leases, func(string) bool { return true })
+	runAgent(t, t.Context(), cp.srv.URL, "key-1")
+	waitAccepted(t, cp)
+	leases.mu.Lock()
+	leases.failRenew = 1
+	leases.mu.Unlock()
+	cp.aliveFails.Store(2)
+	select {
+	case <-cp.accepted:
+		t.Fatal("the socket was dropped and reopened over a transient failure")
+	case <-time.After(1500 * time.Millisecond):
+	}
+}
+
+func TestRenewalsFailingForTheLeasesLifeEndTheSocket(t *testing.T) {
+	leases := newMemLeases()
+	cp := newControlPlane(t, leases, func(string) bool { return true })
+	runAgent(t, t.Context(), cp.srv.URL, "key-1")
+	waitAccepted(t, cp)
+	leases.mu.Lock()
+	leases.failRenew = 1 << 20
+	leases.mu.Unlock()
+	select {
+	case <-cp.accepted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a socket whose lease could not be renewed for its whole life was kept")
+	}
+	leases.mu.Lock()
+	leases.failRenew = 0
+	leases.mu.Unlock()
 }
 
 func TestARefusedKeyStopsTheMachine(t *testing.T) {
