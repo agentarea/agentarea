@@ -428,7 +428,7 @@ one's `extraEnv`, the same value on all three.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `AGENTAREA_DATAPLANE_MAX_MACHINES` | integer | `50` | Machines one workspace may have joined and not revoked. A join past it answers `409`; revoking a machine frees its place. |
+| `AGENTAREA_DATAPLANE_MAX_MACHINES` | integer | `50` | Machines one workspace may have joined and not revoked, seen within 30 days (or, never connected, joined within 24 hours). A join past it answers `409`; revoking a machine frees its place. |
 
 On the machine itself, `agentarea dataplane` reads:
 

@@ -55,14 +55,17 @@ your machines is not metered or billed.
     Or with the CLI: `agentarea dataplane-tokens create --data '{"name": "office", "labels": {"zone": "office"}}'`.
     Keep the `token` from the answer (`aadpj_...`). A workspace holds at most 50
     machines that are not revoked (`AGENTAREA_DATAPLANE_MAX_MACHINES` on a
-    self-hosted AgentArea); a join past that is refused with `409`.
+    self-hosted AgentArea); a join past that is refused with `409`. See
+    [Limits](#limits) for when a machine stops counting.
   </Step>
 
   <Step title="Run the machine">
     The machine starts MCP servers as sibling containers on a Docker network,
     and must sit on that network to reach them. On the first start it trades the
     join token for a key of its own and writes it to its state directory; later
-    starts use the key, so keep the state volume. The machine reads the join
+    starts use the key, so keep the state volume: a machine without it joins
+    again on every start, as a new machine, and uses one more of the token's
+    `max_uses` and of the workspace's places each time. The machine reads the join
     token from `AGENTAREA_DATAPLANE_JOIN_TOKEN` or from a file named by
     `--join-file`, never from its command line, where `ps` and `docker inspect`
     would show it. `--api` must be `https`, except for `localhost`; on a network
@@ -235,5 +238,8 @@ servers it still runs that were moved away meanwhile.
   not apply there.
 - A credentialed pull needs Docker with a local socket (`unix://`); Podman, or
   a Docker engine reached over TCP, refuses a start that needs a credential.
+- A machine holds a place under the workspace's cap until you revoke it, or
+  until it has not been seen for 30 days (24 hours when it joined and never
+  connected).
 - Docker is the documented backend. A machine with `AGENTAREA_MCP_BACKEND=kubernetes`
   runs servers in its cluster's namespace instead.
