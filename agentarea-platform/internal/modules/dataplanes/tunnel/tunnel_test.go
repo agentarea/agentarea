@@ -132,6 +132,10 @@ func newControlPlane(t *testing.T, leases Leases, keyOK func(string) bool) *cont
 	mux.Handle(ForwardPrefix, reg.ForwardHandler())
 	mux.HandleFunc("GET "+ConnectPath, func(w http.ResponseWriter, r *http.Request) {
 		key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if key == revokedKey {
+			RefuseRevoked(w)
+			return
+		}
 		if !keyOK(key) {
 			http.Error(w, "refused", http.StatusUnauthorized)
 			return
@@ -353,16 +357,49 @@ func TestRenewalsFailingForTheLeasesLifeEndTheSocket(t *testing.T) {
 	leases.mu.Unlock()
 }
 
-func TestARefusedKeyStopsTheMachine(t *testing.T) {
+const revokedKey = "revoked-key"
+
+func TestAKeyRefusedAsRevokedStopsTheMachine(t *testing.T) {
 	cp := newControlPlane(t, newMemLeases(), func(string) bool { return false })
-	done := runAgent(t, context.Background(), cp.srv.URL, "revoked")
+	done := runAgent(t, context.Background(), cp.srv.URL, revokedKey)
 	select {
 	case err := <-done:
-		if !errors.Is(err, domain.ErrKeyRefused) {
+		if !errors.Is(err, domain.ErrRevoked) {
 			t.Fatalf("err %v", err)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("a refused key kept retrying")
+		t.Fatal("a revoked key kept retrying")
+	}
+}
+
+// A bare 401 may be a proxy, a WAF or a restored database: the machine keeps
+// its workloads and keeps knocking, slowly.
+func TestABareRefusalKeepsTheMachineRetrying(t *testing.T) {
+	var knocks atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		knocks.Add(1)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	}))
+	t.Cleanup(srv.Close)
+	u, _ := url.Parse(srv.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- Connect(ctx, ConnectConfig{API: u, Key: "key-1", Handler: host(), Log: quiet(), RetryBase: 10 * time.Millisecond,
+			RefusedRetry: 200 * time.Millisecond, Hello: domain.Hello{Name: "box-1", HostToken: hostToken}})
+	}()
+	time.Sleep(700 * time.Millisecond)
+	select {
+	case err := <-done:
+		t.Fatalf("a bare refusal stopped the machine: %v", err)
+	default:
+	}
+	if n := knocks.Load(); n < 2 || n > 8 {
+		t.Fatalf("knocked %d times in 700ms: not the refused backoff", n)
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("err %v", err)
 	}
 }
 
@@ -370,7 +407,7 @@ func revokedStop(t *testing.T, done chan error) {
 	t.Helper()
 	select {
 	case err := <-done:
-		if !errors.Is(err, domain.ErrKeyRefused) || !strings.Contains(err.Error(), RevokedReason) {
+		if !errors.Is(err, domain.ErrRevoked) || !strings.Contains(err.Error(), RevokedReason) {
 			t.Fatalf("err %v", err)
 		}
 	case <-time.After(10 * time.Second):

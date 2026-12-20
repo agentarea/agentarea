@@ -366,20 +366,20 @@ func TestAKeyAuthenticatesItsMachineUntilRevoked(t *testing.T) {
 	if err != nil || d.ID != j.ID {
 		t.Fatalf("%+v %v", d, err)
 	}
-	if _, err := f.svc.Authenticate(ctx, "aadpj_"+j.Key[6:]); !errors.Is(err, domain.ErrKeyRefused) {
-		t.Fatalf("a join-token-shaped key authenticated: %v", err)
+	if _, err := f.svc.Authenticate(ctx, "aadpj_"+j.Key[6:]); !errors.Is(err, domain.ErrKeyRefused) || errors.Is(err, domain.ErrRevoked) {
+		t.Fatalf("a join-token-shaped key authenticated, or was called revoked: %v", err)
 	}
 	f.links.up[j.ID] = true
 	if err := f.svc.RevokeDataplane(ctx, caller(t, admin, ws1), j.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.Authenticate(ctx, j.Key); !errors.Is(err, domain.ErrKeyRefused) {
-		t.Fatalf("a revoked key authenticated: %v", err)
+	if _, err := f.svc.Authenticate(ctx, j.Key); !errors.Is(err, domain.ErrRevoked) {
+		t.Fatalf("a revoked key authenticated, or was not told it is revoked: %v", err)
 	}
 	if f.graph.tuples[boundTuple(ws1, j.ID)] || len(f.links.dropped) != 1 {
 		t.Fatalf("revoking left the binding or the socket: %v %v", f.graph.tuples, f.links.dropped)
 	}
-	if err := f.svc.Alive(ctx, ws1, j.ID); !errors.Is(err, domain.ErrKeyRefused) {
+	if err := f.svc.Alive(ctx, ws1, j.ID); !errors.Is(err, domain.ErrRevoked) {
 		t.Fatalf("a revoked machine stays alive: %v", err)
 	}
 }

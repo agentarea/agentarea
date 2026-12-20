@@ -39,8 +39,8 @@ func (m *machineWorkloads) Instances(_ context.Context, _, owner string) ([]stri
 
 func TestARevokedMachineRemovesItsWorkloadsAndFails(t *testing.T) {
 	b := &machineWorkloads{running: map[string][]string{"dp-1": {"i-1", "i-2"}, "dp-2": {"not-mine"}}}
-	err := stopRevoked(domain.ErrKeyRefused, b, "dp-1", slog.New(slog.DiscardHandler))
-	if !errors.Is(err, domain.ErrKeyRefused) || !slices.Equal(b.deleted, []string{"i-1", "i-2"}) {
+	err := stopRevoked(domain.ErrRevoked, b, "dp-1", slog.New(slog.DiscardHandler))
+	if !errors.Is(err, domain.ErrRevoked) || !slices.Equal(b.deleted, []string{"i-1", "i-2"}) {
 		t.Fatalf("err %v deleted %v", err, b.deleted)
 	}
 }

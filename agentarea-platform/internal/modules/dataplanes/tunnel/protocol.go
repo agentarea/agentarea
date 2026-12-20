@@ -47,6 +47,25 @@ const (
 	RevokedReason                      = "data plane revoked"
 )
 
+// revokedCode marks a refusal of a revoked key, so that a machine tells it
+// from a 401 a proxy or a restored database might answer.
+const revokedCode = "dataplane_revoked"
+
+// RefuseRevoked answers a connect with a revoked key.
+func RefuseRevoked(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusUnauthorized)
+	_ = json.NewEncoder(w).Encode(map[string]string{"code": revokedCode, "detail": RevokedReason})
+}
+
+// refusedAsRevoked reports whether a refused connect's body is RefuseRevoked's.
+func refusedAsRevoked(body io.Reader) bool {
+	var answer struct {
+		Code string `json:"code"`
+	}
+	return body != nil && json.NewDecoder(io.LimitReader(body, maxHelloBytes)).Decode(&answer) == nil && answer.Code == revokedCode
+}
+
 // Socket is one accepted machine socket.
 type Socket struct {
 	MachineID   string

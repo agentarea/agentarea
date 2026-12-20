@@ -121,6 +121,10 @@ func (m Machines) connect(w http.ResponseWriter, r *http.Request) {
 	}
 	d, err := m.Svc.Authenticate(r.Context(), key)
 	switch {
+	case errors.Is(err, domain.ErrRevoked):
+		m.Log.WarnContext(r.Context(), "refused the socket of a revoked data plane", "remote_addr", r.RemoteAddr)
+		tunnel.RefuseRevoked(w)
+		return
 	case service.IsRefused(err):
 		m.Log.WarnContext(r.Context(), "refused a data plane socket", "remote_addr", r.RemoteAddr)
 		problem(w, http.StatusUnauthorized, "data plane key refused")

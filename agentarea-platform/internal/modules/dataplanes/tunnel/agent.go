@@ -146,18 +146,24 @@ type ConnectConfig struct {
 	// RetryBase is the first reconnect delay; it doubles to RetryCap.
 	RetryBase time.Duration
 	RetryCap  time.Duration
+	// RefusedRetry is the delay after a refusal that is not a revoke.
+	RefusedRetry time.Duration
 	Log       *slog.Logger
 }
 
-// Connect holds the socket until ctx ends, reconnecting with backoff. A key
-// the control plane refuses, or a socket it closes as revoked, ends it with
-// domain.ErrKeyRefused: a revoked machine stops instead of knocking forever.
+// Connect holds the socket until ctx ends, reconnecting with backoff. Only
+// a revoke ends it, with domain.ErrRevoked: a socket closed as revoked, or a
+// connect refused as revoked. Any other refusal may be a proxy or a restored
+// database; the machine keeps its workloads and knocks again after RefusedRetry.
 func Connect(ctx context.Context, c ConnectConfig) error {
 	if c.RetryBase <= 0 {
 		c.RetryBase = time.Second
 	}
 	if c.RetryCap <= 0 {
 		c.RetryCap = 30 * time.Second
+	}
+	if c.RefusedRetry <= 0 {
+		c.RefusedRetry = 5 * time.Minute
 	}
 	delay := c.RetryBase
 	for {
@@ -166,13 +172,18 @@ func Connect(ctx context.Context, c ConnectConfig) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if errors.Is(err, domain.ErrKeyRefused) {
+		if errors.Is(err, domain.ErrRevoked) {
 			return err
 		}
 		if time.Since(began) > c.RetryCap {
 			delay = c.RetryBase
 		}
-		wait := delay/2 + rand.N(delay/2+1)
+		next := delay
+		if errors.Is(err, domain.ErrKeyRefused) {
+			next = c.RefusedRetry
+			c.Log.Error("the control plane refused this machine's key without revoking it; keeping its workloads", "error", err.Error())
+		}
+		wait := next/2 + rand.N(next/2+1)
 		c.Log.Warn("data plane socket ended; reconnecting", "error", fmt.Sprint(err), "in", wait.String())
 		select {
 		case <-ctx.Done():
@@ -199,11 +210,11 @@ func connectOnce(ctx context.Context, c ConnectConfig) error {
 	header.Set("Authorization", "Bearer "+c.Key)
 	ws, resp, err := websocket.Dial(ctx, socketURL(c.API), &websocket.DialOptions{HTTPClient: c.HTTP, HTTPHeader: header,
 		CompressionMode: websocket.CompressionDisabled})
-	if resp != nil && resp.Body != nil {
-		_ = resp.Body.Close()
-	}
 	if err != nil {
 		if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
+			if refusedAsRevoked(resp.Body) {
+				return fmt.Errorf("%w: %s refused the key", domain.ErrRevoked, c.API.Redacted())
+			}
 			return fmt.Errorf("%w by %s (%d)", domain.ErrKeyRefused, c.API.Redacted(), resp.StatusCode)
 		}
 		return fmt.Errorf("dial %s: %w", c.API.Redacted(), err)
@@ -232,7 +243,7 @@ func connectOnce(ctx context.Context, c ConnectConfig) error {
 	err = srv.Serve(mux)
 	_ = mux.Close()
 	if websocket.CloseStatus(conn.err()) == RevokedStatus {
-		return fmt.Errorf("%w: %s closed the socket: %s", domain.ErrKeyRefused, c.API.Redacted(), RevokedReason)
+		return fmt.Errorf("%w: %s closed the socket as revoked", domain.ErrRevoked, c.API.Redacted())
 	}
 	return err
 }

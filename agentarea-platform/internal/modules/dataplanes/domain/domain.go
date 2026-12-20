@@ -47,6 +47,9 @@ var (
 	ErrJoinRefused = errors.New("join token refused")
 	// ErrKeyRefused is any key that does not open a socket.
 	ErrKeyRefused = errors.New("data plane key refused")
+	// ErrRevoked is the key of a machine its workspace revoked: only this
+	// refusal makes a machine remove its workloads and stop.
+	ErrRevoked = fmt.Errorf("%w: data plane revoked", ErrKeyRefused)
 	// ErrNotConnected is a machine with no live socket to the control plane.
 	ErrNotConnected = fmt.Errorf("%w: not connected", api.ErrUnavailable)
 )

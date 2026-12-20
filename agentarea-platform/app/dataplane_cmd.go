@@ -111,7 +111,7 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	if ctx.Err() != nil {
 		return nil
 	}
-	if errors.Is(err, domain.ErrKeyRefused) {
+	if errors.Is(err, domain.ErrRevoked) {
 		return stopRevoked(err, backend, st.ID, log)
 	}
 	return err

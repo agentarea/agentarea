@@ -352,8 +352,9 @@ func (s *Service) joinToken(ctx context.Context, hash string) (domain.JoinToken,
 	return t, nil
 }
 
-// Authenticate finds the live machine a key belongs to; domain.ErrKeyRefused
-// for any key that opens no socket.
+// Authenticate finds the live machine a key belongs to: domain.ErrRevoked for
+// a revoked machine's key, domain.ErrKeyRefused for any other that opens no
+// socket.
 func (s *Service) Authenticate(ctx context.Context, key string) (domain.Dataplane, error) {
 	if !domain.IsSecret(key, domain.KeyKind) {
 		return domain.Dataplane{}, domain.ErrKeyRefused
@@ -367,8 +368,11 @@ func (s *Service) Authenticate(ctx context.Context, key string) (domain.Dataplan
 	if err != nil {
 		return domain.Dataplane{}, err
 	}
-	if !ok || d.RevokedAt != nil {
+	if !ok {
 		return domain.Dataplane{}, domain.ErrKeyRefused
+	}
+	if d.RevokedAt != nil {
+		return domain.Dataplane{}, domain.ErrRevoked
 	}
 	return d, nil
 }
@@ -388,8 +392,8 @@ func (s *Service) Hello(ctx context.Context, d domain.Dataplane, h domain.Hello)
 	})
 }
 
-// Alive records that a machine's socket still lives; domain.ErrKeyRefused
-// once it is revoked, which drops the socket.
+// Alive records that a machine's socket still lives; domain.ErrRevoked once
+// it is revoked, which closes the socket as revoked.
 func (s *Service) Alive(ctx context.Context, workspaceID, machineID string) error {
 	ws, err := scope.NewWorkspace(workspaceID, "")
 	if err != nil {
@@ -398,7 +402,7 @@ func (s *Service) Alive(ctx context.Context, workspaceID, machineID string) erro
 	return s.d.DB.Write(ctx, ws, func(ctx context.Context, ss db.Session) error {
 		ok, err := s.d.Store.Touch(ctx, ss, machineID, s.d.Now().UTC())
 		if err == nil && !ok {
-			return fmt.Errorf("%w: data plane %s is revoked", domain.ErrKeyRefused, machineID)
+			return fmt.Errorf("%w: %s", domain.ErrRevoked, machineID)
 		}
 		return err
 	})
