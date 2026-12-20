@@ -17,6 +17,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 const (
@@ -136,7 +137,7 @@ func (b *Backend) Create(ctx context.Context, spec workload.Spec) (workload.Stat
 		return workload.Status{}, fmt.Errorf("check existing resources of %s: %w", name, err)
 	}
 	for _, create := range []func(context.Context, string, workload.Spec) error{
-		b.createConfigMap, b.createSecret, b.createDeployment, b.createService,
+		b.createConfigMap, b.createSecret, b.createPullSecret, b.createDeployment, b.createService,
 	} {
 		if err := create(ctx, name, spec); err != nil {
 			if cerr := b.cleanup(ctx, name); cerr != nil {
@@ -369,6 +370,9 @@ func (b *Backend) startupCrash(ctx context.Context, d *appsv1.Deployment) (strin
 			if c.Name != serverContainerName || c.Ready || (c.Started != nil && *c.Started) {
 				continue
 			}
+			if refused := pullRefusedBy(pod, c, d.Name+"-pull"); refused != nil {
+				return refused.Error(), true, nil
+			}
 			if t := c.State.Terminated; t != nil {
 				return strings.TrimSpace(t.Message), true, nil
 			}
@@ -429,4 +433,25 @@ func commonLabels(name string) map[string]string {
 		managedByLabel:               managedByValue,
 		"agentarea.io/instance":      name,
 	}
+}
+
+// pullRefusedBy is a server container its registry would not let the node
+// pull: it never starts, so it is stopped now rather than at the startup
+// timeout. A pull that failed otherwise may still succeed and is left to retry.
+func pullRefusedBy(pod corev1.Pod, c corev1.ContainerStatus, pullSecret string) *workload.PullRefusedError {
+	w := c.State.Waiting
+	if w == nil || (w.Reason != "ErrImagePull" && w.Reason != "ImagePullBackOff") || !workload.PullRefusal(w.Message) {
+		return nil
+	}
+	image := c.Image
+	for _, ct := range pod.Spec.Containers {
+		if ct.Name == serverContainerName {
+			image = ct.Image
+		}
+	}
+	authenticated := false
+	for _, s := range pod.Spec.ImagePullSecrets {
+		authenticated = authenticated || s.Name == pullSecret
+	}
+	return &workload.PullRefusedError{Registry: dataplanesapi.RegistryHost(image), Image: image, Authenticated: authenticated}
 }

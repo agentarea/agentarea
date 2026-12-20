@@ -225,7 +225,8 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 		return fmt.Errorf("authorization graph: %w", err)
 	}
 	dp, err := dataplanes.New(dataplanes.Deps{DB: stores.DB, Graph: graph, Redis: stores.Redis, Config: dpCfg,
-		Secret: mc.Runtime.GatewaySecret, Forward: rb.outbound.Transport(knetguard.Internal), Log: log})
+		Secret: mc.Runtime.GatewaySecret, Forward: rb.outbound.Transport(knetguard.Internal),
+		SecretValue: registryCredentials(stores.DB, stores.Secrets), Log: log})
 	if err != nil {
 		return fmt.Errorf("data planes: %w", err)
 	}

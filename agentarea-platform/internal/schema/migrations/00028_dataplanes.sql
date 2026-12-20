@@ -2,6 +2,8 @@
 -- number of machines; each trades it once for a key of its own and is a data plane of the
 -- workspace from then on. The workspace says whether its workloads run on the platform or on its
 -- data planes. A runtime instance started on a data plane names it until the workload stops.
+-- A registry credential names a workspace secret its machines pull that registry's images with;
+-- the value is read when a workload starts and never copied here.
 
 -- +goose Up
 CREATE TABLE public.dataplane_join_tokens (
@@ -42,12 +44,24 @@ CREATE TABLE public.dataplane_settings (
     CONSTRAINT ck_dataplane_settings_execution CHECK (execution = ANY (ARRAY['platform'::character varying, 'dataplanes'::character varying]))
 );
 
+CREATE TABLE public.dataplane_registry_credentials (
+    id uuid PRIMARY KEY,
+    workspace_id character varying(255) NOT NULL,
+    registry character varying(255) NOT NULL,
+    username character varying(255) NOT NULL,
+    secret_id uuid NOT NULL REFERENCES public.encrypted_secrets(id) ON DELETE RESTRICT,
+    created_by character varying(255) NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT uq_dataplane_registry_credentials_registry UNIQUE (workspace_id, registry)
+);
+
 ALTER TABLE public.mcp_runtime_instances ADD COLUMN dataplane_id uuid;
 CREATE INDEX ix_mcp_runtime_instances_dataplane_id ON public.mcp_runtime_instances (dataplane_id) WHERE dataplane_id IS NOT NULL;
 
 -- +goose Down
 DROP INDEX public.ix_mcp_runtime_instances_dataplane_id;
 ALTER TABLE public.mcp_runtime_instances DROP COLUMN dataplane_id;
+DROP TABLE public.dataplane_registry_credentials;
 DROP TABLE public.dataplane_settings;
 DROP TABLE public.dataplanes;
 DROP TABLE public.dataplane_join_tokens;

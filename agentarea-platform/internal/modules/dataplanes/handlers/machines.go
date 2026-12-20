@@ -36,6 +36,9 @@ func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.H
 	base.Delete(p+"/join-tokens/{token_id}", w.RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete)
 	base.Get(p+"/execution", w.GetDataplaneExecutionV1DataplanesExecutionGet)
 	base.Put(p+"/execution", w.PutDataplaneExecutionV1DataplanesExecutionPut)
+	base.Get(p+"/registry-credentials", w.ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet)
+	base.Post(p+"/registry-credentials", w.CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost)
+	base.Delete(p+"/registry-credentials/{credential_id}", w.DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete)
 	base.Delete(p+"/{dataplane_id}", w.RevokeDataplaneV1DataplanesDataplaneIdDelete)
 }
 

@@ -80,6 +80,26 @@ type DataplaneJoinTokenResponse struct {
 	RevokedAt *time.Time `json:"revoked_at"`
 }
 
+// DataplaneRegistryCredentialCreate defines model for DataplaneRegistryCredentialCreate.
+type DataplaneRegistryCredentialCreate struct {
+	// Registry The registry's host, with a port when it has one, as images name it: ghcr.io, registry.example.com:5000. docker.io for Docker Hub.
+	Registry string `json:"registry"`
+
+	// SecretId The workspace secret holding the password or access token.
+	SecretId openapi_types.UUID `json:"secret_id"`
+	Username string             `json:"username"`
+}
+
+// DataplaneRegistryCredentialResponse defines model for DataplaneRegistryCredentialResponse.
+type DataplaneRegistryCredentialResponse struct {
+	CreatedAt time.Time          `json:"created_at"`
+	CreatedBy string             `json:"created_by"`
+	Id        openapi_types.UUID `json:"id"`
+	Registry  string             `json:"registry"`
+	SecretId  openapi_types.UUID `json:"secret_id"`
+	Username  string             `json:"username"`
+}
+
 // DataplaneResponse defines model for DataplaneResponse.
 type DataplaneResponse struct {
 	// Backend docker or kubernetes, as the machine reported.
@@ -129,6 +149,9 @@ type PutDataplaneExecutionV1DataplanesExecutionPutJSONRequestBody = DataplaneExe
 
 // CreateDataplaneJoinTokenV1DataplanesJoinTokensPostJSONRequestBody defines body for CreateDataplaneJoinTokenV1DataplanesJoinTokensPost for application/json ContentType.
 type CreateDataplaneJoinTokenV1DataplanesJoinTokensPostJSONRequestBody = DataplaneJoinTokenCreate
+
+// CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostJSONRequestBody defines body for CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost for application/json ContentType.
+type CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostJSONRequestBody = DataplaneRegistryCredentialCreate
 
 // AsValidationErrorLoc0 returns the union data inside the ValidationError_Loc_Item as a ValidationErrorLoc0
 func (t ValidationError_Loc_Item) AsValidationErrorLoc0() (ValidationErrorLoc0, error) {
@@ -212,6 +235,15 @@ type ServerInterface interface {
 	// RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete Revoke Dataplane Join Token
 	// (DELETE /v1/workspaces/{workspace}/dataplanes/join-tokens/{token_id})
 	RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete(w http.ResponseWriter, r *http.Request, workspace string, tokenId openapi_types.UUID)
+	// ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet List Dataplane Registry Credentials
+	// (GET /v1/workspaces/{workspace}/dataplanes/registry-credentials)
+	ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet(w http.ResponseWriter, r *http.Request, workspace string)
+	// CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost Create Dataplane Registry Credential
+	// (POST /v1/workspaces/{workspace}/dataplanes/registry-credentials)
+	CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost(w http.ResponseWriter, r *http.Request, workspace string)
+	// DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete Delete Dataplane Registry Credential
+	// (DELETE /v1/workspaces/{workspace}/dataplanes/registry-credentials/{credential_id})
+	DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete(w http.ResponseWriter, r *http.Request, workspace string, credentialId openapi_types.UUID)
 	// RevokeDataplaneV1DataplanesDataplaneIdDelete Revoke Dataplane
 	// (DELETE /v1/workspaces/{workspace}/dataplanes/{dataplane_id})
 	RevokeDataplaneV1DataplanesDataplaneIdDelete(w http.ResponseWriter, r *http.Request, workspace string, dataplaneId openapi_types.UUID)
@@ -254,6 +286,24 @@ func (_ Unimplemented) CreateDataplaneJoinTokenV1DataplanesJoinTokensPost(w http
 // RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete Revoke Dataplane Join Token
 // (DELETE /v1/workspaces/{workspace}/dataplanes/join-tokens/{token_id})
 func (_ Unimplemented) RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete(w http.ResponseWriter, r *http.Request, workspace string, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet List Dataplane Registry Credentials
+// (GET /v1/workspaces/{workspace}/dataplanes/registry-credentials)
+func (_ Unimplemented) ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet(w http.ResponseWriter, r *http.Request, workspace string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost Create Dataplane Registry Credential
+// (POST /v1/workspaces/{workspace}/dataplanes/registry-credentials)
+func (_ Unimplemented) CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost(w http.ResponseWriter, r *http.Request, workspace string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete Delete Dataplane Registry Credential
+// (DELETE /v1/workspaces/{workspace}/dataplanes/registry-credentials/{credential_id})
+func (_ Unimplemented) DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete(w http.ResponseWriter, r *http.Request, workspace string, credentialId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -437,6 +487,93 @@ func (siw *ServerInterfaceWrapper) RevokeDataplaneJoinTokenV1DataplanesJoinToken
 	handler.ServeHTTP(w, r)
 }
 
+// ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet operation middleware
+func (siw *ServerInterfaceWrapper) ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet(w, r, workspace)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost operation middleware
+func (siw *ServerInterfaceWrapper) CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost(w, r, workspace)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "credential_id" -------------
+	var credentialId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "credential_id", chi.URLParam(r, "credential_id"), &credentialId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "credential_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete(w, r, workspace, credentialId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RevokeDataplaneV1DataplanesDataplaneIdDelete operation middleware
 func (siw *ServerInterfaceWrapper) RevokeDataplaneV1DataplanesDataplaneIdDelete(w http.ResponseWriter, r *http.Request) {
 
@@ -602,6 +739,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/dataplanes/join-tokens/{token_id}", wrapper.RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/dataplanes/registry-credentials", wrapper.ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/dataplanes/registry-credentials", wrapper.CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/dataplanes/registry-credentials/{credential_id}", wrapper.DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/dataplanes/{dataplane_id}", wrapper.RevokeDataplaneV1DataplanesDataplaneIdDelete)
@@ -823,6 +969,110 @@ func (response RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete422JSO
 	return err
 }
 
+type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetRequestObject struct {
+	Workspace string `json:"workspace"`
+}
+
+type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponseObject interface {
+	VisitListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponse(w http.ResponseWriter) error
+}
+
+type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet200JSONResponse []DataplaneRegistryCredentialResponse
+
+func (response ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet200JSONResponse) VisitListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet422JSONResponse HTTPValidationError
+
+func (response ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet422JSONResponse) VisitListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostRequestObject struct {
+	Workspace string `json:"workspace"`
+	Body      *CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostJSONRequestBody
+}
+
+type CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponseObject interface {
+	VisitCreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponse(w http.ResponseWriter) error
+}
+
+type CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost201JSONResponse DataplaneRegistryCredentialResponse
+
+func (response CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost201JSONResponse) VisitCreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost422JSONResponse HTTPValidationError
+
+func (response CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost422JSONResponse) VisitCreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	CredentialId openapi_types.UUID `json:"credential_id"`
+}
+
+type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponseObject interface {
+	VisitDeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponse(w http.ResponseWriter) error
+}
+
+type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete204Response struct {
+}
+
+func (response DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete204Response) VisitDeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete422JSONResponse HTTPValidationError
+
+func (response DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete422JSONResponse) VisitDeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RevokeDataplaneV1DataplanesDataplaneIdDeleteRequestObject struct {
 	Workspace   string             `json:"workspace"`
 	DataplaneId openapi_types.UUID `json:"dataplane_id"`
@@ -874,6 +1124,15 @@ type StrictServerInterface interface {
 	// RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete Revoke Dataplane Join Token
 	// (DELETE /v1/workspaces/{workspace}/dataplanes/join-tokens/{token_id})
 	RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete(ctx context.Context, request RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteRequestObject) (RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponseObject, error)
+	// ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet List Dataplane Registry Credentials
+	// (GET /v1/workspaces/{workspace}/dataplanes/registry-credentials)
+	ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet(ctx context.Context, request ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetRequestObject) (ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponseObject, error)
+	// CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost Create Dataplane Registry Credential
+	// (POST /v1/workspaces/{workspace}/dataplanes/registry-credentials)
+	CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost(ctx context.Context, request CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostRequestObject) (CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponseObject, error)
+	// DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete Delete Dataplane Registry Credential
+	// (DELETE /v1/workspaces/{workspace}/dataplanes/registry-credentials/{credential_id})
+	DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete(ctx context.Context, request DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteRequestObject) (DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponseObject, error)
 	// RevokeDataplaneV1DataplanesDataplaneIdDelete Revoke Dataplane
 	// (DELETE /v1/workspaces/{workspace}/dataplanes/{dataplane_id})
 	RevokeDataplaneV1DataplanesDataplaneIdDelete(ctx context.Context, request RevokeDataplaneV1DataplanesDataplaneIdDeleteRequestObject) (RevokeDataplaneV1DataplanesDataplaneIdDeleteResponseObject, error)
@@ -1082,6 +1341,92 @@ func (sh *strictHandler) RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDe
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponseObject); ok {
 		if err := validResponse.VisitRevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet operation middleware
+func (sh *strictHandler) ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet(w http.ResponseWriter, r *http.Request, workspace string) {
+	var request ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetRequestObject
+
+	request.Workspace = workspace
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet(ctx, request.(ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponseObject); ok {
+		if err := validResponse.VisitListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost operation middleware
+func (sh *strictHandler) CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost(w http.ResponseWriter, r *http.Request, workspace string) {
+	var request CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostRequestObject
+
+	request.Workspace = workspace
+
+	var body CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost(ctx, request.(CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponseObject); ok {
+		if err := validResponse.VisitCreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete operation middleware
+func (sh *strictHandler) DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete(w http.ResponseWriter, r *http.Request, workspace string, credentialId openapi_types.UUID) {
+	var request DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteRequestObject
+
+	request.Workspace = workspace
+	request.CredentialId = credentialId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete(ctx, request.(DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponseObject); ok {
+		if err := validResponse.VisitDeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -14,6 +14,8 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/service"
@@ -35,9 +37,17 @@ type Deps struct {
 	Forward http.RoundTripper
 	// Workspace admits the caller into /v1/workspaces/{workspace}.
 	Workspace func(http.Handler) http.Handler
-	Now       func() time.Time
-	Log       *slog.Logger
+	// Secrets binds the workspace's secret catalog to the caller of a
+	// registry credential write; the roles that serve no management API leave it nil.
+	Secrets func(ws scope.Workspace, actor ksecrets.Actor) SecretUse
+	// SecretValue reads a registry credential's secret when a workload starts.
+	SecretValue func(ctx context.Context, workspaceID, secretID string) (string, error)
+	Now         func() time.Time
+	Log         *slog.Logger
 }
+
+// SecretUse is the secret catalog a registry credential write needs.
+type SecretUse = service.SecretUse
 
 // Module is dataplanes, constructed once per process.
 type Module struct {
@@ -70,7 +80,8 @@ func New(d Deps) (*Module, error) {
 		return nil, err
 	}
 	m.registry = reg
-	m.svc = service.New(service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, Links: reg, Now: d.Now, Log: d.Log})
+	m.svc = service.New(service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, Links: reg, Secrets: d.Secrets, SecretValue: d.SecretValue,
+		Now: d.Now, Log: d.Log})
 	return m, nil
 }
 

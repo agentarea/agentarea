@@ -7,6 +7,10 @@ package workload
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
+
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 // ErrNotFound is a workload the backend does not run.
@@ -59,6 +63,42 @@ type Spec struct {
 	// never reach a backend.
 	EgressExit     string `json:"-"`
 	EgressRequired bool   `json:"-"`
+	// PullAuth signs the pull of Image with the credential the workspace
+	// registered for its registry. Only a workload on the workspace's own
+	// machine carries one; the backend uses it for that pull and keeps it
+	// nowhere: not on disk, not in a runtime's config, not in a Status.
+	PullAuth *dataplanesapi.RegistryAuth `json:"pull_auth,omitempty"`
+}
+
+// PullRefusedError is a registry that would not let the host pull an image.
+type PullRefusedError struct {
+	Registry string
+	Image    string
+	// Authenticated: the pull carried the workspace's credential for Registry.
+	Authenticated bool
+}
+
+func (e *PullRefusedError) Error() string {
+	if e.Authenticated {
+		return fmt.Sprintf("registry %s refused the workspace's credential for image %s", e.Registry, e.Image)
+	}
+	return fmt.Sprintf("registry %s refused to let this host pull image %s without a credential", e.Registry, e.Image)
+}
+
+// FailureReason is what the caller of the workload is told.
+func (e *PullRefusedError) FailureReason() string { return e.Error() }
+
+// PullRefusal reports whether a runtime's or registry's text is a pull the
+// registry would not authorise, as opposed to one that failed otherwise.
+func PullRefusal(output string) bool {
+	lowered := strings.ToLower(output)
+	for _, hint := range []string{"pull access denied", "requested access to the resource is denied", "authentication required",
+		"unauthorized", "denied:", "403 forbidden"} {
+		if strings.Contains(lowered, hint) {
+			return true
+		}
+	}
+	return false
 }
 
 // Resources are the requests and limits of a workload.

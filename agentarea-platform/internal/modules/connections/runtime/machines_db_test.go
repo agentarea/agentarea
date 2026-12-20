@@ -26,6 +26,16 @@ type fakeMachines struct {
 	connected []string
 	down      bool
 	backends  map[string]*fakeMachine
+	auth      *dataplanesapi.RegistryAuth
+	authErr   error
+	asked     []string
+}
+
+func (f *fakeMachines) PullAuth(_ context.Context, _ string, image string) (*dataplanesapi.RegistryAuth, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked = append(f.asked, image)
+	return f.auth, f.authErr
 }
 
 func (f *fakeMachines) Placement(context.Context, string) (dataplanesapi.Placement, error) {
@@ -388,5 +398,44 @@ func TestHealthOfAWorkloadOnAMachineAsksTheMachine(t *testing.T) {
 	fm.connected = nil
 	if _, err := g.r.Health(context.Background(), id.String()); !errors.Is(err, service.ErrRuntimeNotRunning) {
 		t.Fatalf("an unreachable machine reported %v", err)
+	}
+}
+
+func TestAWorkloadOnAMachinePullsWithTheWorkspacesCredential(t *testing.T) {
+	m := uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, m)
+	fm.on = true
+	fm.auth = &dataplanesapi.RegistryAuth{Registry: "ghcr.io", Username: "bot", Password: "tok"}
+	if _, err := g.admit(g.instance()); err != nil {
+		t.Fatal(err)
+	}
+	specs := fm.backends[m].specs
+	if len(specs) != 1 || specs[0].PullAuth == nil || *specs[0].PullAuth != *fm.auth || len(fm.asked) != 1 || fm.asked[0] != specs[0].Image {
+		t.Fatalf("specs %+v asked %v", specs, fm.asked)
+	}
+}
+
+func TestAWorkloadOnThePlatformIsNeverSentAWorkspaceCredential(t *testing.T) {
+	g, fm, _, _ := newMachineRig(t, uuid.NewString())
+	fm.auth = &dataplanesapi.RegistryAuth{Registry: "ghcr.io", Username: "bot", Password: "tok"}
+	if _, err := g.admit(g.instance()); err != nil {
+		t.Fatal(err)
+	}
+	if len(g.backend.specs) != 1 || g.backend.specs[0].PullAuth != nil || len(fm.asked) != 0 {
+		t.Fatalf("specs %+v asked %v", g.backend.specs, fm.asked)
+	}
+}
+
+func TestACredentialThatCannotBeResolvedStartsNothing(t *testing.T) {
+	m := uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, m)
+	fm.on = true
+	down := errors.New("secret store down")
+	fm.authErr = down
+	if _, err := g.admit(g.instance()); !errors.Is(err, down) {
+		t.Fatalf("err %v", err)
+	}
+	if creates, _ := fm.backends[m].counts(); creates != 0 {
+		t.Fatal("the machine pulled anonymously after its credential failed")
 	}
 }

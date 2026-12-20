@@ -2,6 +2,8 @@ package kube
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -19,6 +21,40 @@ import (
 
 func (b *Backend) meta(name string) metav1.ObjectMeta {
 	return metav1.ObjectMeta{Name: resourceName(name), Namespace: b.cfg.Namespace, Labels: commonLabels(name)}
+}
+
+// pullSecretName is the Secret holding a workload's own registry credential.
+func pullSecretName(name string) string { return resourceName(name) + "-pull" }
+
+// dockerHubKey is the key kubelet finds Docker Hub's credential under.
+const dockerHubKey = "https://index.docker.io/v1/"
+
+// createPullSecret stores the workspace's registry credential for this
+// workload's pulls alone; cleanup deletes it with the workload.
+func (b *Backend) createPullSecret(ctx context.Context, name string, spec workload.Spec) error {
+	if spec.PullAuth == nil {
+		return nil
+	}
+	a := spec.PullAuth
+	key := a.Registry
+	if key == "docker.io" {
+		key = dockerHubKey
+	}
+	raw, err := json.Marshal(map[string]any{"auths": map[string]any{key: map[string]string{
+		"username": a.Username, "password": a.Password, "auth": base64.StdEncoding.EncodeToString([]byte(a.Username + ":" + a.Password)),
+	}}})
+	if err != nil {
+		return err
+	}
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: pullSecretName(name), Namespace: b.cfg.Namespace, Labels: commonLabels(name)},
+		Type:       corev1.SecretTypeDockerConfigJson,
+		Data:       map[string][]byte{corev1.DockerConfigJsonKey: raw},
+	}
+	if _, err := b.client.CoreV1().Secrets(b.cfg.Namespace).Create(ctx, secret, metav1.CreateOptions{}); err != nil {
+		return fmt.Errorf("create pull secret: %w", err)
+	}
+	return nil
 }
 
 func (b *Backend) createConfigMap(ctx context.Context, name string, spec workload.Spec) error {
@@ -222,6 +258,9 @@ func (b *Backend) deployment(name string, spec workload.Spec) (*appsv1.Deploymen
 	for _, s := range ip.ImagePullSecrets {
 		pod.ImagePullSecrets = append(pod.ImagePullSecrets, corev1.LocalObjectReference{Name: s})
 	}
+	if spec.PullAuth != nil {
+		pod.ImagePullSecrets = append(pod.ImagePullSecrets, corev1.LocalObjectReference{Name: pullSecretName(name)})
+	}
 	annotations := maps.Clone(ip.Annotations)
 	if annotations == nil {
 		annotations = map[string]string{}
@@ -290,6 +329,7 @@ func (b *Backend) cleanup(ctx context.Context, name string) error {
 		{"service", func() error { return b.client.CoreV1().Services(ns).Delete(ctx, rn, opts) }},
 		{"deployment", func() error { return b.client.AppsV1().Deployments(ns).Delete(ctx, rn, opts) }},
 		{"secret", func() error { return b.client.CoreV1().Secrets(ns).Delete(ctx, rn, opts) }},
+		{"pull secret", func() error { return b.client.CoreV1().Secrets(ns).Delete(ctx, pullSecretName(name), opts) }},
 		{"configmap", func() error { return b.client.CoreV1().ConfigMaps(ns).Delete(ctx, rn, opts) }},
 	}
 	var errs []error

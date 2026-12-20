@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
@@ -250,4 +251,64 @@ func (Store) PutSettings(ctx context.Context, s db.Session, st domain.Settings, 
 	}
 	return New(s.Q()).PutSettings(ctx, PutSettingsParams{WorkspaceID: wsID(s), Execution: st.Execution, Selector: raw,
 		UpdatedBy: by, UpdatedAt: ts(now)})
+}
+
+func credential(r DataplaneRegistryCredential) domain.RegistryCredential {
+	return domain.RegistryCredential{ID: r.ID.String(), WorkspaceID: r.WorkspaceID, Registry: r.Registry, Username: r.Username,
+		SecretID: r.SecretID.String(), CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt.Time}
+}
+
+// InsertRegistryCredential stores c under the session's workspace;
+// domain.ErrRegistryCredentialExists when it has one for the registry.
+func (Store) InsertRegistryCredential(ctx context.Context, s db.Session, c domain.RegistryCredential) error {
+	id, ok := parseID(c.ID)
+	if !ok {
+		return fmt.Errorf("registry credential id %q is not a uuid", c.ID)
+	}
+	secret, ok := parseID(c.SecretID)
+	if !ok {
+		return fmt.Errorf("secret id %q is not a uuid", c.SecretID)
+	}
+	err := New(s.Q()).InsertRegistryCredential(ctx, InsertRegistryCredentialParams{ID: id, WorkspaceID: wsID(s), Registry: c.Registry,
+		Username: c.Username, SecretID: secret, CreatedBy: c.CreatedBy, CreatedAt: ts(c.CreatedAt)})
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "uq_dataplane_registry_credentials_registry" {
+		return domain.ErrRegistryCredentialExists
+	}
+	return err
+}
+
+// ListRegistryCredentials is the workspace's credentials by registry.
+func (Store) ListRegistryCredentials(ctx context.Context, s db.Session) ([]domain.RegistryCredential, error) {
+	rows, err := New(s.Q()).ListRegistryCredentials(ctx, wsID(s))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.RegistryCredential, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, credential(r))
+	}
+	return out, nil
+}
+
+// RegistryCredentialFor is the workspace's credential for registry; false when it has none.
+func (Store) RegistryCredentialFor(ctx context.Context, s db.Session, registry string) (domain.RegistryCredential, bool, error) {
+	r, err := New(s.Q()).RegistryCredentialFor(ctx, RegistryCredentialForParams{WorkspaceID: wsID(s), Registry: registry})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.RegistryCredential{}, false, nil
+	}
+	if err != nil {
+		return domain.RegistryCredential{}, false, err
+	}
+	return credential(r), true, nil
+}
+
+// DeleteRegistryCredential removes one of the workspace's credentials; false when it has none by id.
+func (Store) DeleteRegistryCredential(ctx context.Context, s db.Session, id string) (bool, error) {
+	u, ok := parseID(id)
+	if !ok {
+		return false, nil
+	}
+	n, err := New(s.Q()).DeleteRegistryCredential(ctx, DeleteRegistryCredentialParams{WorkspaceID: wsID(s), ID: u})
+	return n == 1, err
 }

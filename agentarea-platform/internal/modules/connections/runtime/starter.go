@@ -272,6 +272,13 @@ func (r *Runtime) create(ctx context.Context, inst *instance) error {
 	if err != nil {
 		return err
 	}
+	if onMachine(inst) {
+		// The workspace's own credential goes to its own machine only; a
+		// platform workload pulls as the platform does.
+		if spec.PullAuth, err = r.d.Machines.Placement.PullAuth(ctx, inst.WorkspaceID, spec.Image); err != nil {
+			return fmt.Errorf("registry credential for %s: %w", spec.Image, err)
+		}
+	}
 	if _, err := r.backendOf(inst).Create(ctx, spec); err != nil {
 		r.d.Log.Error("MCP workload could not be created", "instance_id", inst.ID, "error", err)
 		return fmt.Errorf("create MCP workload: %w", err)

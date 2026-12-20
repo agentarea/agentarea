@@ -89,6 +89,23 @@ func (q *Queries) DataplaneByKeyHash(ctx context.Context, keyHash string) (Datap
 	return i, err
 }
 
+const deleteRegistryCredential = `-- name: DeleteRegistryCredential :execrows
+DELETE FROM dataplane_registry_credentials WHERE workspace_id = $1 AND id = $2
+`
+
+type DeleteRegistryCredentialParams struct {
+	WorkspaceID string
+	ID          uuid.UUID
+}
+
+func (q *Queries) DeleteRegistryCredential(ctx context.Context, arg DeleteRegistryCredentialParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRegistryCredential, arg.WorkspaceID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getSettings = `-- name: GetSettings :one
 SELECT execution, selector FROM dataplane_settings WHERE workspace_id = $1
 `
@@ -165,6 +182,34 @@ func (q *Queries) InsertJoinToken(ctx context.Context, arg InsertJoinTokenParams
 		arg.CreatedBy,
 		arg.CreatedAt,
 		arg.ExpiresAt,
+	)
+	return err
+}
+
+const insertRegistryCredential = `-- name: InsertRegistryCredential :exec
+INSERT INTO dataplane_registry_credentials (id, workspace_id, registry, username, secret_id, created_by, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type InsertRegistryCredentialParams struct {
+	ID          uuid.UUID
+	WorkspaceID string
+	Registry    string
+	Username    string
+	SecretID    uuid.UUID
+	CreatedBy   string
+	CreatedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) InsertRegistryCredential(ctx context.Context, arg InsertRegistryCredentialParams) error {
+	_, err := q.db.Exec(ctx, insertRegistryCredential,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.Registry,
+		arg.Username,
+		arg.SecretID,
+		arg.CreatedBy,
+		arg.CreatedAt,
 	)
 	return err
 }
@@ -295,6 +340,39 @@ func (q *Queries) ListJoinTokens(ctx context.Context, workspaceID string) ([]Lis
 	return items, nil
 }
 
+const listRegistryCredentials = `-- name: ListRegistryCredentials :many
+SELECT id, workspace_id, registry, username, secret_id, created_by, created_at
+FROM dataplane_registry_credentials WHERE workspace_id = $1 ORDER BY registry, id
+`
+
+func (q *Queries) ListRegistryCredentials(ctx context.Context, workspaceID string) ([]DataplaneRegistryCredential, error) {
+	rows, err := q.db.Query(ctx, listRegistryCredentials, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DataplaneRegistryCredential
+	for rows.Next() {
+		var i DataplaneRegistryCredential
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Registry,
+			&i.Username,
+			&i.SecretID,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const putSettings = `-- name: PutSettings :exec
 INSERT INTO dataplane_settings (workspace_id, execution, selector, updated_by, updated_at)
 VALUES ($1, $2, $3, $4, $5)
@@ -319,6 +397,31 @@ func (q *Queries) PutSettings(ctx context.Context, arg PutSettingsParams) error 
 		arg.UpdatedAt,
 	)
 	return err
+}
+
+const registryCredentialFor = `-- name: RegistryCredentialFor :one
+SELECT id, workspace_id, registry, username, secret_id, created_by, created_at
+FROM dataplane_registry_credentials WHERE workspace_id = $1 AND registry = $2
+`
+
+type RegistryCredentialForParams struct {
+	WorkspaceID string
+	Registry    string
+}
+
+func (q *Queries) RegistryCredentialFor(ctx context.Context, arg RegistryCredentialForParams) (DataplaneRegistryCredential, error) {
+	row := q.db.QueryRow(ctx, registryCredentialFor, arg.WorkspaceID, arg.Registry)
+	var i DataplaneRegistryCredential
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Registry,
+		&i.Username,
+		&i.SecretID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const revokeDataplane = `-- name: RevokeDataplane :execrows

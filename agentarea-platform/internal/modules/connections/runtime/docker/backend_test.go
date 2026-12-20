@@ -141,7 +141,8 @@ func TestCreateClassifiesARuntimeRefusalWithoutEchoingIt(t *testing.T) {
 	})
 	b, logged := newTestBackend(t, testConfig(), r)
 	_, err := b.Create(context.Background(), spec("i-1"))
-	if err == nil || !strings.Contains(err.Error(), "no credentials") || strings.Contains(err.Error(), "reg.example.com") {
+	var refused *workload.PullRefusedError
+	if !errors.As(err, &refused) || refused.Registry != "docker.io" || refused.Authenticated || strings.Contains(err.Error(), "reg.example.com") {
 		t.Fatalf("Create() error = %v", err)
 	}
 	if !strings.Contains(logged.String(), "reg.example.com") {

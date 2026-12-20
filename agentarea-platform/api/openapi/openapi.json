@@ -24331,6 +24331,77 @@
         ],
         "title": "DataplaneExecution",
         "type": "object"
+      },
+      "DataplaneRegistryCredentialCreate": {
+        "properties": {
+          "registry": {
+            "description": "The registry's host, with a port when it has one, as images name it: ghcr.io, registry.example.com:5000. docker.io for Docker Hub.",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Registry",
+            "type": "string"
+          },
+          "secret_id": {
+            "description": "The workspace secret holding the password or access token.",
+            "format": "uuid",
+            "title": "Secret Id",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "registry",
+          "username",
+          "secret_id"
+        ],
+        "title": "DataplaneRegistryCredentialCreate",
+        "type": "object"
+      },
+      "DataplaneRegistryCredentialResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "registry": {
+            "title": "Registry",
+            "type": "string"
+          },
+          "secret_id": {
+            "format": "uuid",
+            "title": "Secret Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "registry",
+          "username",
+          "secret_id",
+          "created_by",
+          "created_at"
+        ],
+        "title": "DataplaneRegistryCredentialResponse",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -49707,6 +49778,183 @@
           }
         ],
         "summary": "Revoke Dataplane",
+        "tags": [
+          "v1",
+          "protected",
+          "dataplanes"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/dataplanes/registry-credentials": {
+      "get": {
+        "description": "List the registry credentials the workspace's machines pull images with. Secret values are never shown.",
+        "operationId": "list_dataplane_registry_credentials_v1_dataplanes_registry_credentials_get",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DataplaneRegistryCredentialResponse"
+                  },
+                  "title": "Response List Dataplane Registry Credentials V1 Dataplanes Registry Credentials Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Dataplane Registry Credentials",
+        "tags": [
+          "v1",
+          "protected",
+          "dataplanes"
+        ]
+      },
+      "post": {
+        "description": "Register how the workspace's machines pull images from a registry: a username and a workspace secret holding the password or token, read when a workload starts.",
+        "operationId": "create_dataplane_registry_credential_v1_dataplanes_registry_credentials_post",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneRegistryCredentialResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Dataplane Registry Credential",
+        "tags": [
+          "v1",
+          "protected",
+          "dataplanes"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataplaneRegistryCredentialCreate"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/v1/workspaces/{workspace}/dataplanes/registry-credentials/{credential_id}": {
+      "delete": {
+        "description": "Stop the workspace's machines pulling with this credential. Its secret stays.",
+        "operationId": "delete_dataplane_registry_credential_v1_dataplanes_registry_credentials__credential_id__delete",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Dataplane Registry Credential",
         "tags": [
           "v1",
           "protected",

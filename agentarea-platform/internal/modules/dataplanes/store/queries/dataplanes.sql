@@ -50,3 +50,18 @@ INSERT INTO dataplane_settings (workspace_id, execution, selector, updated_by, u
 VALUES (@workspace_id, @execution, @selector, @updated_by, @updated_at)
 ON CONFLICT (workspace_id) DO UPDATE
 SET execution = EXCLUDED.execution, selector = EXCLUDED.selector, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
+
+-- name: InsertRegistryCredential :exec
+INSERT INTO dataplane_registry_credentials (id, workspace_id, registry, username, secret_id, created_by, created_at)
+VALUES (@id, @workspace_id, @registry, @username, @secret_id, @created_by, @created_at);
+
+-- name: ListRegistryCredentials :many
+SELECT id, workspace_id, registry, username, secret_id, created_by, created_at
+FROM dataplane_registry_credentials WHERE workspace_id = $1 ORDER BY registry, id;
+
+-- name: RegistryCredentialFor :one
+SELECT id, workspace_id, registry, username, secret_id, created_by, created_at
+FROM dataplane_registry_credentials WHERE workspace_id = @workspace_id AND registry = @registry;
+
+-- name: DeleteRegistryCredential :execrows
+DELETE FROM dataplane_registry_credentials WHERE workspace_id = @workspace_id AND id = @id;

@@ -56,6 +56,7 @@ type fakeStore struct {
 	tokens   []tokenRow
 	planes   []row
 	settings map[string]domain.Settings
+	creds    []domain.RegistryCredential
 }
 
 func (f *fakeStore) InsertJoinToken(_ context.Context, s db.Session, t domain.JoinToken, hash string) error {

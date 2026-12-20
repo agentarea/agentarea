@@ -3,3 +3,18 @@
 //   sqlc v1.30.0
 
 package store
+
+import (
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type DataplaneRegistryCredential struct {
+	ID          uuid.UUID
+	WorkspaceID string
+	Registry    string
+	Username    string
+	SecretID    uuid.UUID
+	CreatedBy   string
+	CreatedAt   pgtype.Timestamptz
+}

@@ -93,3 +93,44 @@ func TestTheWorkspaceChoosesWhereItsMCPServersRun(t *testing.T) {
 	}
 	w.Owner.Put(t, w.Path("/dataplanes/execution"), map[string]any{"execution": "elsewhere"}).Expect(http.StatusBadRequest, http.StatusUnprocessableEntity)
 }
+
+func TestARegistryCredentialNamesASecretAndNeverShowsIt(t *testing.T) {
+	w := h.NewWorkspace(t)
+	secret := w.Owner.Post(t, w.Path("/secrets"), map[string]any{"name": "ghcr-token", "value": "ghp_suite-secret-value"}).
+		Expect(http.StatusCreated).Object()
+	secretID := secret["id"].(string)
+	path := w.Path("/dataplanes/registry-credentials")
+
+	created := w.Owner.Post(t, path, map[string]any{"registry": "https://GHCR.io/", "username": "bot", "secret_id": secretID}).
+		Expect(http.StatusCreated).Match(map[string]any{
+		"id": h.AnyUUID, "registry": "ghcr.io", "username": "bot", "secret_id": secretID, "created_by": h.Any, "created_at": h.AnyTimestamp,
+	}).Object()
+	listed := w.Owner.Get(t, path).Expect(http.StatusOK)
+	if strings.Contains(string(listed.Body), "ghp_suite-secret-value") || len(listed.Array()) != 1 {
+		t.Fatalf("listed %s", listed.Body)
+	}
+	w.Owner.Post(t, path, map[string]any{"registry": "ghcr.io", "username": "other", "secret_id": secretID}).Expect(http.StatusConflict)
+	w.Owner.Post(t, path, map[string]any{"registry": "ghcr.io/acme", "username": "bot", "secret_id": secretID}).Expect(http.StatusBadRequest)
+	w.Owner.Post(t, path, map[string]any{"registry": "quay.io", "username": "bot", "secret_id": "00000000-0000-0000-0000-000000000000"}).
+		Expect(http.StatusBadRequest)
+
+	// The credential references its secret: the secret cannot go while it does.
+	w.Owner.Delete(t, w.Path("/secrets/"+secretID)).Expect(http.StatusConflict)
+
+	id := created["id"].(string)
+	w.Owner.Delete(t, path+"/"+id).Expect(http.StatusNoContent)
+	w.Owner.Delete(t, path+"/"+id).Expect(http.StatusNotFound)
+	w.Owner.Delete(t, w.Path("/secrets/"+secretID)).Expect(http.StatusNoContent)
+}
+
+func TestOnlyWorkspaceAdminsManageRegistryCredentials(t *testing.T) {
+	w := h.NewWorkspace(t)
+	secret := w.Owner.Post(t, w.Path("/secrets"), map[string]any{"name": "ghcr-token", "value": "x-secret-value"}).Expect(http.StatusCreated).Object()
+	body := map[string]any{"registry": "ghcr.io", "username": "bot", "secret_id": secret["id"]}
+	for _, c := range []*h.Client{w.Member, w.Outsider} {
+		c.Get(t, w.Path("/dataplanes/registry-credentials")).Expect(http.StatusForbidden, http.StatusNotFound)
+		c.Post(t, w.Path("/dataplanes/registry-credentials"), body).Expect(http.StatusForbidden, http.StatusNotFound)
+	}
+	created := w.Owner.Post(t, w.Path("/dataplanes/registry-credentials"), body).Expect(http.StatusCreated).Object()
+	w.Member.Delete(t, w.Path("/dataplanes/registry-credentials/"+created["id"].(string))).Expect(http.StatusForbidden)
+}

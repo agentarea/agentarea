@@ -1470,5 +1470,17 @@
  {
   "operation_id": "revoke_dataplane_v1_dataplanes__dataplane_id__delete",
   "router_file": "dataplanes"
+ },
+ {
+  "operation_id": "list_dataplane_registry_credentials_v1_dataplanes_registry_credentials_get",
+  "router_file": "dataplanes"
+ },
+ {
+  "operation_id": "create_dataplane_registry_credential_v1_dataplanes_registry_credentials_post",
+  "router_file": "dataplanes"
+ },
+ {
+  "operation_id": "delete_dataplane_registry_credential_v1_dataplanes_registry_credentials__credential_id__delete",
+  "router_file": "dataplanes"
  }
 ]

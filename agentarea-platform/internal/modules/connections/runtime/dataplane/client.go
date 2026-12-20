@@ -119,17 +119,26 @@ func (c *Client) IsInstanceURL(u *url.URL) bool {
 	return strings.HasPrefix(u.Path, strings.TrimRight(c.base.Path, "/")+instancesPrefix)
 }
 
+// maxReason bounds what a data plane may tell a workload's caller.
+const maxReason = 512
+
 // ResponseError is a non-2xx answer of the data plane, with its status kept.
 type ResponseError struct {
 	Status int
 	Method string
 	Path   string
 	Body   string
+	// Reason is what the data plane classified the failure as, for the
+	// workload's caller; empty when it did not.
+	Reason string
 }
 
 func (e *ResponseError) Error() string {
 	return fmt.Sprintf("data plane %s %s returned %d: %s", e.Method, e.Path, e.Status, e.Body)
 }
+
+// FailureReason is the data plane's classified reason.
+func (e *ResponseError) FailureReason() string { return e.Reason }
 
 func statusOf(err error) int {
 	var re *ResponseError
@@ -168,7 +177,14 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		return fmt.Errorf("reading data-plane response: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return &ResponseError{Status: resp.StatusCode, Method: method, Path: path, Body: strings.TrimSpace(string(payload))}
+		re := &ResponseError{Status: resp.StatusCode, Method: method, Path: path, Body: strings.TrimSpace(string(payload))}
+		var classified struct {
+			Reason string `json:"reason"`
+		}
+		if json.Unmarshal(payload, &classified) == nil {
+			re.Reason = classified.Reason[:min(len(classified.Reason), maxReason)]
+		}
+		return re
 	}
 	if out == nil || len(payload) == 0 {
 		return nil

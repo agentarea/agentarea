@@ -38,6 +38,10 @@ const InternalSuffix = api.InternalSuffix
 var (
 	ErrJoinTokenNotFound = errors.New("join token not found")
 	ErrDataplaneNotFound = errors.New("data plane not found")
+	// ErrRegistryCredentialNotFound is a registry credential the workspace has not.
+	ErrRegistryCredentialNotFound = errors.New("registry credential not found")
+	// ErrRegistryCredentialExists is a second credential for one registry.
+	ErrRegistryCredentialExists = errors.New("the workspace already has a credential for this registry")
 	// ErrJoinRefused is any join token that does not admit a machine; the
 	// reason is not told to the caller.
 	ErrJoinRefused = errors.New("join token refused")
@@ -277,4 +281,17 @@ func LeaseValue(holderURL, connID string) string { return holderURL + " " + conn
 func ParseLease(v string) (holderURL, connID string, ok bool) {
 	holderURL, connID, ok = strings.Cut(v, " ")
 	return holderURL, connID, ok && holderURL != "" && connID != ""
+}
+
+// RegistryCredential is how a workspace's machines pull images from one
+// registry: the user, and the workspace secret holding the password or token,
+// read when a workload starts.
+type RegistryCredential struct {
+	ID          string
+	WorkspaceID string
+	Registry    string
+	Username    string
+	SecretID    string
+	CreatedBy   string
+	CreatedAt   time.Time
 }

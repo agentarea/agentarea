@@ -41,8 +41,11 @@ func MapError(err error) (*httpx.Error, bool) {
 	switch {
 	case errors.As(err, &invalid):
 		return httpx.HTTPError(http.StatusBadRequest, invalid.Msg), true
-	case errors.Is(err, domain.ErrJoinTokenNotFound), errors.Is(err, domain.ErrDataplaneNotFound):
+	case errors.Is(err, domain.ErrJoinTokenNotFound), errors.Is(err, domain.ErrDataplaneNotFound),
+		errors.Is(err, domain.ErrRegistryCredentialNotFound):
 		return httpx.HTTPError(http.StatusNotFound, err.Error()), true
+	case errors.Is(err, domain.ErrRegistryCredentialExists):
+		return httpx.HTTPError(http.StatusConflict, err.Error()), true
 	case service.IsRefused(err):
 		return httpx.HTTPError(http.StatusUnauthorized, "data plane credential refused"), true
 	case errors.Is(err, authz.ErrDenied):
@@ -181,4 +184,51 @@ func (s *Server) PutDataplaneExecutionV1DataplanesExecutionPut(ctx context.Conte
 		return nil, err
 	}
 	return gen.PutDataplaneExecutionV1DataplanesExecutionPut200JSONResponse(executionOut(st)), nil
+}
+
+func credentialOut(c domain.RegistryCredential) gen.DataplaneRegistryCredentialResponse {
+	return gen.DataplaneRegistryCredentialResponse{Id: uid(c.ID), Registry: c.Registry, Username: c.Username, SecretId: uid(c.SecretID),
+		CreatedBy: c.CreatedBy, CreatedAt: c.CreatedAt}
+}
+
+func (s *Server) ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet(ctx context.Context, _ gen.ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetRequestObject) (gen.ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetResponseObject, error) {
+	c, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.svc.ListRegistryCredentials(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	out := make(gen.ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet200JSONResponse, 0, len(all))
+	for _, cred := range all {
+		out = append(out, credentialOut(cred))
+	}
+	return out, nil
+}
+
+func (s *Server) CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost(ctx context.Context, req gen.CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostRequestObject) (gen.CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPostResponseObject, error) {
+	c, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil {
+		return nil, errNoBody
+	}
+	cred, err := s.svc.CreateRegistryCredential(ctx, c, req.Body.Registry, req.Body.Username, req.Body.SecretId.String())
+	if err != nil {
+		return nil, err
+	}
+	return gen.CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost201JSONResponse(credentialOut(cred)), nil
+}
+
+func (s *Server) DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete(ctx context.Context, req gen.DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteRequestObject) (gen.DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponseObject, error) {
+	c, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.svc.DeleteRegistryCredential(ctx, c, req.CredentialId.String()); err != nil {
+		return nil, err
+	}
+	return gen.DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete204Response{}, nil
 }

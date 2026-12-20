@@ -27,6 +27,7 @@ connections,connections
 cost_entries,runs
 cost_settlement_claims,runs
 dataplane_join_tokens,dataplanes
+dataplane_registry_credentials,dataplanes
 dataplane_settings,dataplanes
 dataplanes,dataplanes
 egress_exits,governance

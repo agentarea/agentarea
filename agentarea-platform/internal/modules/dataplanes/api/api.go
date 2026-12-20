@@ -36,6 +36,11 @@ type Machines interface {
 	// ErrUnavailable (wrapped) when it may not, any other error when that
 	// could not be decided.
 	Usable(ctx context.Context, workspaceID, machineID string) error
+	// PullAuth is the credential the workspace registered for image's
+	// registry, resolved now; nil when it registered none, and the image is
+	// pulled anonymously. Only a workload on the workspace's own machine is
+	// sent one.
+	PullAuth(ctx context.Context, workspaceID, image string) (*RegistryAuth, error)
 }
 
 // Lifecycle is told when a machine's socket opens, and when it ends with no

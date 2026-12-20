@@ -17,6 +17,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
 )
@@ -36,6 +37,18 @@ type Store interface {
 	Touch(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
 	Settings(ctx context.Context, s db.Session) (domain.Settings, error)
 	PutSettings(ctx context.Context, s db.Session, st domain.Settings, by string, now time.Time) error
+	InsertRegistryCredential(ctx context.Context, s db.Session, c domain.RegistryCredential) error
+	ListRegistryCredentials(ctx context.Context, s db.Session) ([]domain.RegistryCredential, error)
+	RegistryCredentialFor(ctx context.Context, s db.Session, registry string) (domain.RegistryCredential, bool, error)
+	DeleteRegistryCredential(ctx context.Context, s db.Session, id string) (bool, error)
+}
+
+// SecretUse is the workspace's secret catalog bound to the caller: whether
+// it may wire a secret in, and the references that keep the secret from
+// being deleted while a credential names it.
+type SecretUse interface {
+	GetForUse(ctx context.Context, id string) (ksecrets.Secret, error)
+	StageReferences(ctx context.Context, s db.Session, consumerType, consumerID string, refs []ksecrets.Reference) error
 }
 
 // Links are the machines' sockets, in any process (tunnel.Registry).
@@ -57,8 +70,13 @@ type Deps struct {
 	Store Store
 	Graph Graph
 	Links Links
-	Now   func() time.Time
-	Log   *slog.Logger
+	// Secrets binds the workspace's secret catalog to a caller; nil refuses
+	// registry credential writes.
+	Secrets func(ws scope.Workspace, actor ksecrets.Actor) SecretUse
+	// SecretValue reads a workspace secret's value at the moment of use.
+	SecretValue func(ctx context.Context, workspaceID, secretID string) (string, error)
+	Now         func() time.Time
+	Log         *slog.Logger
 }
 
 // Service is dataplanes' behaviour.

@@ -24,6 +24,8 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	knetguard "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
 	kobs "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/obs"
+	kscope "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections"
@@ -191,7 +193,11 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 	e := newEdge(profile.Gate, authz.Admins{})
 	if callsTools {
 		if d.Dataplanes, err = dataplanes.New(dataplanes.Deps{DB: profile.DB, Graph: profile.Graph, Redis: profile.Redis, Config: dpCfg,
-			Secret: mcpCfg.Runtime.GatewaySecret, Forward: outbound.Transport(knetguard.Internal), Workspace: e.Workspace, Log: log}); err != nil {
+			Secret: mcpCfg.Runtime.GatewaySecret, Forward: outbound.Transport(knetguard.Internal), Workspace: e.Workspace,
+			Secrets: func(ws kscope.Workspace, actor ksecrets.Actor) dataplanes.SecretUse {
+				return d.secretCatalog(nil, ws, actor)
+			},
+			SecretValue: registryCredentials(profile.DB, profile.Secrets), Log: log}); err != nil {
 			return fmt.Errorf("data planes: %w", err)
 		}
 		var sampler ext.RuntimeSampler
