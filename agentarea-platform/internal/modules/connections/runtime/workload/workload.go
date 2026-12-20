@@ -32,6 +32,12 @@ type Backend interface {
 	Reservation(ctx context.Context) (Reservation, error)
 }
 
+// Lister lists, by instance id, the workloads a backend runs that carry
+// label=value.
+type Lister interface {
+	Instances(ctx context.Context, label, value string) ([]string, error)
+}
+
 // Spec is one MCP workload.
 type Spec struct {
 	Name          string            `json:"name"`

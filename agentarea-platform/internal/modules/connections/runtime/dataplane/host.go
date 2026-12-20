@@ -77,6 +77,7 @@ func NewHost(cfg HostConfig, backend workload.Backend, log *slog.Logger, extra f
 	})
 	r := authed{mux: mux, auth: h.authenticate}
 	r.Handle("POST /instances", http.HandlerFunc(h.create))
+	r.Handle("GET /instances", http.HandlerFunc(h.list))
 	r.Handle("GET /reservation", http.HandlerFunc(h.reservation))
 	r.Handle("GET /instances/{id}", http.HandlerFunc(h.get))
 	r.Handle("DELETE /instances/{id}", http.HandlerFunc(h.delete))
@@ -169,6 +170,26 @@ func (h *host) create(w http.ResponseWriter, r *http.Request) {
 	}
 	h.log.Info("data plane created instance", "instance_id", spec.InstanceID, "image", spec.Image, "runtime_class", spec.RuntimeClass)
 	writeJSON(w, http.StatusCreated, st)
+}
+
+// list names the workloads this data plane owns, so a control plane that
+// lost track of one (a socket that dropped mid-start) can remove it.
+func (h *host) list(w http.ResponseWriter, r *http.Request) {
+	l, ok := h.backend.(workload.Lister)
+	if !ok {
+		writeError(w, http.StatusNotImplemented, "this backend cannot list its workloads")
+		return
+	}
+	ids, err := l.Instances(r.Context(), OwnerLabel, h.cfg.ID)
+	if err != nil {
+		h.log.Error("data plane failed to list its instances", "error", err)
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string][]string{"instances": ids})
 }
 
 func (h *host) reservation(w http.ResponseWriter, r *http.Request) {

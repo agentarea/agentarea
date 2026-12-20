@@ -22,7 +22,10 @@ type Backend struct {
 	log *slog.Logger
 }
 
-var _ workload.Backend = (*Backend)(nil)
+var (
+	_ workload.Backend = (*Backend)(nil)
+	_ workload.Lister  = (*Backend)(nil)
+)
 
 // New runs workloads through the configured runtime binary.
 func New(cfg Config, log *slog.Logger) (*Backend, error) {
@@ -262,6 +265,22 @@ func (b *Backend) clearContainerName(ctx context.Context, name, owner string) er
 	}
 	b.log.InfoContext(ctx, "removed a stale container holding the name of a new workload", "container", name)
 	return nil
+}
+
+// Instances lists the instances whose containers carry label=value, stopped ones too.
+func (b *Backend) Instances(ctx context.Context, label, value string) ([]string, error) {
+	stdout, stderr, err := b.run.Run(ctx, "ps", "-a",
+		"--filter", "label="+label+"="+value, "--filter", "label="+instanceLabel, "--format", `{{.Label "`+instanceLabel+`"}}`)
+	if err != nil {
+		return nil, fmt.Errorf("listing MCP containers: %w: %s", err, strings.TrimSpace(string(stderr)))
+	}
+	var out []string
+	for _, line := range strings.Split(string(stdout), "\n") {
+		if id := strings.TrimSpace(line); id != "" && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 // occupied counts the MCP containers that hold host resources: an exited or

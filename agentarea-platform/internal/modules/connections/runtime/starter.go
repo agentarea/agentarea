@@ -198,7 +198,7 @@ func (r *Runtime) ensureReady(ctx context.Context, inst *instance, report *gatew
 	if t != "docker" && t != "command" && t != "kubernetes" {
 		return "", fmt.Errorf("MCP demand gateway supports container-backed instances only, got %q", t)
 	}
-	status, statusErr := r.d.Backend.Status(ctx, inst.ID)
+	status, statusErr := r.backendOf(inst).Status(ctx, inst.ID)
 	if statusErr != nil && !errors.Is(statusErr, workload.ErrNotFound) {
 		return "", fmt.Errorf("inspect MCP runtime status: %w", statusErr)
 	}
@@ -245,7 +245,7 @@ func (r *Runtime) ensureReady(ctx context.Context, inst *instance, report *gatew
 			return "", r.recordFailure(inst.ID, err, "workload did not become ready during startup")
 		}
 	}
-	if activating && r.d.Remote == nil && status.InternalURL != "" {
+	if activating && r.remoteOf(inst) == nil && status.InternalURL != "" {
 		began := time.Now()
 		err := r.awaitListening(ctx, inst, status.InternalURL, deadline)
 		report.Phase(gateway.StepListening, began, err)
@@ -272,7 +272,7 @@ func (r *Runtime) create(ctx context.Context, inst *instance) error {
 	if err != nil {
 		return err
 	}
-	if _, err := r.d.Backend.Create(ctx, spec); err != nil {
+	if _, err := r.backendOf(inst).Create(ctx, spec); err != nil {
 		r.d.Log.Error("MCP workload could not be created", "instance_id", inst.ID, "error", err)
 		return fmt.Errorf("create MCP workload: %w", err)
 	}
@@ -281,8 +281,8 @@ func (r *Runtime) create(ctx context.Context, inst *instance) error {
 }
 
 func (r *Runtime) upstreamURL(inst *instance, status workload.Status) (string, error) {
-	if r.d.Remote != nil {
-		return r.d.Remote.InstanceProxyURL(inst.ID), nil
+	if remote := r.remoteOf(inst); remote != nil {
+		return remote.InstanceProxyURL(inst.ID), nil
 	}
 	if status.InternalURL == "" {
 		return "", fmt.Errorf("MCP workload of instance %s reports no internal URL", inst.ID)
@@ -297,7 +297,7 @@ func (r *Runtime) awaitRunning(ctx context.Context, inst *instance) (workload.St
 	defer tick.Stop()
 	last := ""
 	for {
-		st, err := r.d.Backend.Status(ctx, inst.ID)
+		st, err := r.backendOf(inst).Status(ctx, inst.ID)
 		if err == nil {
 			last = st.Status
 			if ready(st.Status) {
@@ -343,7 +343,7 @@ func (r *Runtime) awaitListening(ctx context.Context, inst *instance, internalUR
 				return
 			case <-t.C:
 			}
-			st, err := r.d.Backend.Status(waitCtx, inst.ID)
+			st, err := r.backendOf(inst).Status(waitCtx, inst.ID)
 			if err == nil && stopped(st.Status) {
 				cancel(&stoppedError{status: st.Status, output: st.Message})
 				return
@@ -424,7 +424,12 @@ func (r *Runtime) delete(ctx context.Context, inst *instance, b Boundary) error 
 	if err := r.observeBoundary(ctx, inst, opID, b); err != nil {
 		return err
 	}
-	if err := r.d.Backend.Delete(ctx, inst.ID); err != nil && !errors.Is(err, workload.ErrNotFound) {
+	if inst.unreachable {
+		r.d.Log.WarnContext(ctx, "MCP workload's data plane is unreachable; it is removed when the machine connects again",
+			"instance_id", inst.ID, "dataplane_id", inst.DataplaneID)
+		return r.observeOperation(context.WithoutCancel(ctx), inst, opID, OperationDeletion, OperationCompleted)
+	}
+	if err := r.backendOf(inst).Delete(ctx, inst.ID); err != nil && !errors.Is(err, workload.ErrNotFound) {
 		return errors.Join(fmt.Errorf("delete MCP workload: %w", err),
 			r.observeOperation(context.WithoutCancel(ctx), inst, opID, OperationDeletion, OperationFailed))
 	}
@@ -432,10 +437,16 @@ func (r *Runtime) delete(ctx context.Context, inst *instance, b Boundary) error 
 }
 
 func (r *Runtime) observeOperation(ctx context.Context, inst *instance, opID string, k OperationKind, p OperationPhase) error {
+	if onMachine(inst) || inst.unreachable {
+		return nil
+	}
 	return r.observer.Operation(ctx, Operation{InstanceID: inst.ID, WorkspaceID: inst.WorkspaceID,
 		OperationID: opID, Kind: k, Phase: p, ObservedAt: time.Now().UTC()})
 }
 
 func (r *Runtime) observeBoundary(ctx context.Context, inst *instance, opID string, b Boundary) error {
+	if onMachine(inst) || inst.unreachable {
+		return nil
+	}
 	return r.observer.Boundary(ctx, BoundaryObservation{InstanceID: inst.ID, WorkspaceID: inst.WorkspaceID, OperationID: opID, Boundary: b})
 }

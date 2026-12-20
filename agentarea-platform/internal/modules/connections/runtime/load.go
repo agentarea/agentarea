@@ -23,6 +23,13 @@ type instance struct {
 	ID          string
 	WorkspaceID string
 	Spec        map[string]any
+	// DataplaneID is the machine its workload is bound to; State its lifecycle state.
+	DataplaneID string
+	State       string
+	// at is the machine it runs on once resolved; nil is the platform.
+	at *at
+	// unreachable: bound to a machine that cannot be reached now.
+	unreachable bool
 }
 
 // loaded is an instance as the gateway and the runtime need it.
@@ -104,7 +111,10 @@ func (r *Runtime) load(ctx context.Context, instanceID string) (loaded, error) {
 		if err != nil {
 			return loaded{}, err
 		}
-		out.container = &instance{ID: row.InstanceID, WorkspaceID: row.WorkspaceID, Spec: spec}
+		out.container = &instance{ID: row.InstanceID, WorkspaceID: row.WorkspaceID, Spec: spec, State: row.LifecycleState}
+		if row.DataplaneID.Valid {
+			out.container.DataplaneID = row.DataplaneID.UUID.String()
+		}
 	case "url":
 		u, err := urlServer(serverSpec, instanceSpec, deref(server.RemoteURL))
 		if err != nil {

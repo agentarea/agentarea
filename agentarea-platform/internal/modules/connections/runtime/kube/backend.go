@@ -45,7 +45,10 @@ type Backend struct {
 	log     *slog.Logger
 }
 
-var _ workload.Backend = (*Backend)(nil)
+var (
+	_ workload.Backend = (*Backend)(nil)
+	_ workload.Lister  = (*Backend)(nil)
+)
 
 // New connects to the execution cluster cfg names.
 func New(cfg Config, log *slog.Logger) (*Backend, error) {
@@ -292,6 +295,22 @@ func (b *Backend) graphComplete(ctx context.Context, name string) (bool, error) 
 		}
 	}
 	return true, nil
+}
+
+// Instances lists the instances whose Deployment's pods carry label=value.
+func (b *Backend) Instances(ctx context.Context, label, value string) ([]string, error) {
+	selector := labels.SelectorFromSet(labels.Set{managedByLabel: managedByValue}).String()
+	deployments, err := b.client.AppsV1().Deployments(b.cfg.Namespace).List(ctx, metav1.ListOptions{LabelSelector: selector})
+	if err != nil {
+		return nil, fmt.Errorf("list deployments: %w", err)
+	}
+	var out []string
+	for _, d := range deployments.Items {
+		if id := d.Spec.Template.Annotations[instanceIDKey]; id != "" && d.Spec.Template.Labels[label] == value {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 // findName finds the instance's resource name by the instance id its

@@ -74,7 +74,8 @@ func (r *Runtime) beforeCommit(ctx context.Context, q db.Querier, id uuid.UUID, 
 	}
 	change := LifecycleChange{InstanceID: id.String(), WorkspaceID: row.WorkspaceID, Generation: row.Generation,
 		State: row.State, Transition: t, Reason: reason, UpdatedAt: row.UpdatedAt.Time}
-	if r.d.Participant != nil {
+	// A workload on a workspace's own machine is not the platform's to meter.
+	if r.d.Participant != nil && !row.DataplaneID.Valid {
 		if err := r.d.Participant(ctx, q, change); err != nil {
 			return fmt.Errorf("MCP lifecycle %s participant for instance %s: %w", t, change.InstanceID, err)
 		}
@@ -163,7 +164,14 @@ func (r *Runtime) setState(ctx context.Context, id uuid.UUID, state string, t Tr
 		if err := store.New(q).SetState(ctx, store.SetStateParams{InstanceID: id, State: state, LastError: lastError}); err != nil {
 			return err
 		}
-		return r.beforeCommit(ctx, q, id, t, reason, lastError)
+		if err := r.beforeCommit(ctx, q, id, t, reason, lastError); err != nil {
+			return err
+		}
+		if state == "dormant" {
+			// The workload stopped: the binding to its machine ends with it.
+			return store.New(q).UnbindDataplane(ctx, id)
+		}
+		return nil
 	})
 }
 
@@ -209,6 +217,9 @@ func (r *Runtime) reapIfIdle(ctx context.Context, id uuid.UUID) (bool, error) {
 		if err != nil {
 			return err
 		}
+		if err := r.resolveForRemoval(ctx, inst); err != nil {
+			return err
+		}
 		if err := r.setState(ctx, id, "reaping", TransitionRetiring, ReasonIdle, ""); err != nil {
 			return err
 		}
@@ -248,6 +259,9 @@ func (r *Runtime) retireForDeletion(ctx context.Context, instanceID string) erro
 			return nil
 		}
 		inst := l.container
+		if err := r.resolveForRemoval(ctx, inst); err != nil {
+			return err
+		}
 		var active bool
 		if err := r.readQ(ctx, func(s *store.Queries) error {
 			var err error
@@ -284,4 +298,16 @@ func (r *Runtime) countByState(ctx context.Context) (map[string]int64, error) {
 		return err
 	})
 	return out, err
+}
+
+// resolveForRemoval finds where a workload about to be removed runs; one on a
+// machine that cannot be reached is marked so, and the machine removes it
+// when it connects again.
+func (r *Runtime) resolveForRemoval(ctx context.Context, inst *instance) error {
+	reachable, err := r.resolve(ctx, inst)
+	if err != nil {
+		return err
+	}
+	inst.unreachable = !reachable
+	return nil
 }

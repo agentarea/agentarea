@@ -39,6 +39,46 @@ func (q *Queries) BeginRetirement(ctx context.Context, instanceID uuid.UUID) err
 	return err
 }
 
+const bindDataplane = `-- name: BindDataplane :exec
+INSERT INTO mcp_runtime_instances (instance_id, generation, state, last_used_at, updated_at, dataplane_id)
+VALUES ($1, 0, 'dormant', now(), now(), $2)
+ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id
+`
+
+type BindDataplaneParams struct {
+	InstanceID  uuid.UUID
+	DataplaneID uuid.NullUUID
+}
+
+func (q *Queries) BindDataplane(ctx context.Context, arg BindDataplaneParams) error {
+	_, err := q.db.Exec(ctx, bindDataplane, arg.InstanceID, arg.DataplaneID)
+	return err
+}
+
+const boundTo = `-- name: BoundTo :many
+SELECT instance_id FROM mcp_runtime_instances WHERE dataplane_id = $1
+`
+
+func (q *Queries) BoundTo(ctx context.Context, dataplaneID uuid.NullUUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, boundTo, dataplaneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var instance_id uuid.UUID
+		if err := rows.Scan(&instance_id); err != nil {
+			return nil, err
+		}
+		items = append(items, instance_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countByState = `-- name: CountByState :many
 SELECT state, count(*)::bigint AS n FROM mcp_runtime_instances GROUP BY state
 `
@@ -58,6 +98,36 @@ func (q *Queries) CountByState(ctx context.Context) ([]CountByStateRow, error) {
 	for rows.Next() {
 		var i CountByStateRow
 		if err := rows.Scan(&i.State, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dataplaneLoad = `-- name: DataplaneLoad :many
+SELECT dataplane_id::uuid AS dataplane_id, count(*)::bigint AS n FROM mcp_runtime_instances
+WHERE dataplane_id = ANY($1::uuid[]) GROUP BY dataplane_id
+`
+
+type DataplaneLoadRow struct {
+	DataplaneID uuid.UUID
+	N           int64
+}
+
+func (q *Queries) DataplaneLoad(ctx context.Context, ids []uuid.UUID) ([]DataplaneLoadRow, error) {
+	rows, err := q.db.Query(ctx, dataplaneLoad, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DataplaneLoadRow
+	for rows.Next() {
+		var i DataplaneLoadRow
+		if err := rows.Scan(&i.DataplaneID, &i.N); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -176,7 +246,7 @@ func (q *Queries) InstanceState(ctx context.Context, instanceID uuid.UUID) (stri
 }
 
 const lifecycleRow = `-- name: LifecycleRow :one
-SELECT c.workspace_id, r.generation, r.state, r.updated_at
+SELECT c.workspace_id, r.generation, r.state, r.updated_at, r.dataplane_id
 FROM mcp_runtime_instances r
 JOIN connections c ON c.id = r.instance_id
 WHERE r.instance_id = $1
@@ -187,6 +257,7 @@ type LifecycleRowRow struct {
 	Generation  int64
 	State       string
 	UpdatedAt   pgtype.Timestamptz
+	DataplaneID uuid.NullUUID
 }
 
 func (q *Queries) LifecycleRow(ctx context.Context, instanceID uuid.UUID) (LifecycleRowRow, error) {
@@ -197,6 +268,7 @@ func (q *Queries) LifecycleRow(ctx context.Context, instanceID uuid.UUID) (Lifec
 		&i.Generation,
 		&i.State,
 		&i.UpdatedAt,
+		&i.DataplaneID,
 	)
 	return i, err
 }
@@ -213,20 +285,24 @@ func (q *Queries) LiveLeaseExists(ctx context.Context, instanceID uuid.UUID) (bo
 }
 
 const loadInstance = `-- name: LoadInstance :one
-SELECT c.id::text AS instance_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by
+SELECT c.id::text AS instance_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by,
+  r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
+LEFT JOIN mcp_runtime_instances r ON r.instance_id = c.id
 WHERE c.id = $1
 `
 
 type LoadInstanceRow struct {
-	InstanceID   string
-	Name         string
-	Transport    string
-	JsonSpec     []byte
-	ServerSpecID string
-	WorkspaceID  string
-	AuthConfigID uuid.NullUUID
-	ManagedBy    pgtype.Text
+	InstanceID     string
+	Name           string
+	Transport      string
+	JsonSpec       []byte
+	ServerSpecID   string
+	WorkspaceID    string
+	AuthConfigID   uuid.NullUUID
+	ManagedBy      pgtype.Text
+	DataplaneID    uuid.NullUUID
+	LifecycleState string
 }
 
 func (q *Queries) LoadInstance(ctx context.Context, id uuid.UUID) (LoadInstanceRow, error) {
@@ -241,6 +317,8 @@ func (q *Queries) LoadInstance(ctx context.Context, id uuid.UUID) (LoadInstanceR
 		&i.WorkspaceID,
 		&i.AuthConfigID,
 		&i.ManagedBy,
+		&i.DataplaneID,
+		&i.LifecycleState,
 	)
 	return i, err
 }
@@ -307,5 +385,14 @@ UPDATE mcp_runtime_instances SET last_used_at = now(), updated_at = now() WHERE 
 
 func (q *Queries) TouchUsed(ctx context.Context, instanceID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, touchUsed, instanceID)
+	return err
+}
+
+const unbindDataplane = `-- name: UnbindDataplane :exec
+UPDATE mcp_runtime_instances SET dataplane_id = NULL WHERE instance_id = $1
+`
+
+func (q *Queries) UnbindDataplane(ctx context.Context, instanceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, unbindDataplane, instanceID)
 	return err
 }

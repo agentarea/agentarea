@@ -33,6 +33,10 @@ type ClientConfig struct {
 	BaseURL string
 	Token   string
 	Timeout time.Duration
+	// TransportAuthenticates: the transport attaches the host's credential
+	// itself (a workspace's machine, reached through its socket), so the
+	// client holds and sends none.
+	TransportAuthenticates bool
 }
 
 // LoadClientConfig reads AGENTAREA_MCP_DATAPLANE_URL and
@@ -71,7 +75,7 @@ func NewClient(cfg ClientConfig, transport http.RoundTripper) (*Client, error) {
 	if err != nil || base.Scheme == "" || base.Host == "" {
 		return nil, fmt.Errorf("data-plane URL %q is not an absolute URL", cfg.BaseURL)
 	}
-	if len(cfg.Token) < minTokenLength {
+	if !cfg.TransportAuthenticates && len(cfg.Token) < minTokenLength {
 		return nil, fmt.Errorf("data-plane token must be at least %d characters", minTokenLength)
 	}
 	if transport == nil {
@@ -81,7 +85,11 @@ func NewClient(cfg ClientConfig, transport http.RoundTripper) (*Client, error) {
 	if timeout <= 0 {
 		timeout = clientTimeout
 	}
-	return &Client{base: base, token: cfg.Token, http: &http.Client{Transport: transport, Timeout: timeout}}, nil
+	token := cfg.Token
+	if cfg.TransportAuthenticates {
+		token = ""
+	}
+	return &Client{base: base, token: token, http: &http.Client{Transport: transport, Timeout: timeout}}, nil
 }
 
 // InstanceProxyURL is the data plane's authenticated entry point for one
@@ -97,7 +105,9 @@ func (c *Client) Authorize(r *http.Request) bool {
 	if !c.IsInstanceURL(r.URL) {
 		return false
 	}
-	r.Header.Set("Authorization", "Bearer "+c.token)
+	if c.token != "" {
+		r.Header.Set("Authorization", "Bearer "+c.token)
+	}
 	return true
 }
 
@@ -142,7 +152,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	if err != nil {
 		return fmt.Errorf("building data-plane request: %w", err)
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -199,6 +211,17 @@ func (c *Client) Status(ctx context.Context, instanceID string) (workload.Status
 		return workload.Status{}, err
 	}
 	return st, nil
+}
+
+// Instances lists the workloads the data plane owns, by instance id.
+func (c *Client) Instances(ctx context.Context) ([]string, error) {
+	var out struct {
+		Instances []string `json:"instances"`
+	}
+	if err := c.do(ctx, http.MethodGet, apiPrefix+"/instances", nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Instances, nil
 }
 
 // Reservation asks the data plane, whose configuration sizes a new workload.
