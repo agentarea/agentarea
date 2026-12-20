@@ -1,0 +1,253 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
+)
+
+// Store is the dataplanes repository.
+type Store struct{}
+
+func ts(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
+
+func optTS(t *time.Time) pgtype.Timestamptz {
+	if t == nil {
+		return pgtype.Timestamptz{}
+	}
+	return ts(*t)
+}
+
+func fromTS(t pgtype.Timestamptz) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	v := t.Time
+	return &v
+}
+
+func wsID(s db.Session) string { return s.Workspace().ID() }
+
+func parseID(id string) (uuid.UUID, bool) {
+	u, err := uuid.Parse(id)
+	return u, err == nil
+}
+
+func labels(raw []byte) (map[string]string, error) {
+	out := map[string]string{}
+	if len(raw) == 0 {
+		return out, nil
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("decode data plane labels: %w", err)
+	}
+	return out, nil
+}
+
+func encode(m map[string]string) ([]byte, error) {
+	if m == nil {
+		m = map[string]string{}
+	}
+	return json.Marshal(m)
+}
+
+func token(id uuid.UUID, ws, name, prefix, by string, created, expires, revoked pgtype.Timestamptz) domain.JoinToken {
+	return domain.JoinToken{ID: id.String(), WorkspaceID: ws, Name: name, Prefix: prefix, CreatedBy: by,
+		CreatedAt: created.Time, ExpiresAt: fromTS(expires), RevokedAt: fromTS(revoked)}
+}
+
+// InsertJoinToken stores t under the session's workspace, by its secret's hash.
+func (Store) InsertJoinToken(ctx context.Context, s db.Session, t domain.JoinToken, hash string) error {
+	id, ok := parseID(t.ID)
+	if !ok {
+		return fmt.Errorf("join token id %q is not a uuid", t.ID)
+	}
+	return New(s.Q()).InsertJoinToken(ctx, InsertJoinTokenParams{ID: id, WorkspaceID: wsID(s), Name: t.Name,
+		TokenHash: hash, TokenPrefix: t.Prefix, CreatedBy: t.CreatedBy, CreatedAt: ts(t.CreatedAt), ExpiresAt: optTS(t.ExpiresAt)})
+}
+
+// ListJoinTokens is the workspace's tokens, newest first, revoked ones too.
+func (Store) ListJoinTokens(ctx context.Context, s db.Session) ([]domain.JoinToken, error) {
+	rows, err := New(s.Q()).ListJoinTokens(ctx, wsID(s))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.JoinToken, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, token(r.ID, r.WorkspaceID, r.Name, r.TokenPrefix, r.CreatedBy, r.CreatedAt, r.ExpiresAt, r.RevokedAt))
+	}
+	return out, nil
+}
+
+// RevokeJoinToken revokes one of the workspace's tokens; false when it has none by id.
+func (Store) RevokeJoinToken(ctx context.Context, s db.Session, id string, now time.Time) (bool, error) {
+	u, ok := parseID(id)
+	if !ok {
+		return false, nil
+	}
+	n, err := New(s.Q()).RevokeJoinToken(ctx, RevokeJoinTokenParams{Now: ts(now), WorkspaceID: wsID(s), ID: u})
+	return n == 1, err
+}
+
+// JoinTokenByHash finds a token of any workspace by its secret's hash: a
+// machine joining has no workspace yet (db.Global).
+func (Store) JoinTokenByHash(ctx context.Context, q db.Querier, hash string) (domain.JoinToken, bool, error) {
+	r, err := New(q).JoinTokenByHash(ctx, hash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.JoinToken{}, false, nil
+	}
+	if err != nil {
+		return domain.JoinToken{}, false, err
+	}
+	return token(r.ID, r.WorkspaceID, r.Name, r.TokenPrefix, r.CreatedBy, r.CreatedAt, r.ExpiresAt, r.RevokedAt), true, nil
+}
+
+// InsertDataplane stores a joined machine under the session's workspace, by its key's hash.
+func (Store) InsertDataplane(ctx context.Context, s db.Session, d domain.Dataplane, keyHash, keyPrefix string) error {
+	id, ok := parseID(d.ID)
+	if !ok {
+		return fmt.Errorf("data plane id %q is not a uuid", d.ID)
+	}
+	var join uuid.NullUUID
+	if u, ok := parseID(d.JoinTokenID); ok {
+		join = uuid.NullUUID{UUID: u, Valid: true}
+	}
+	raw, err := encode(d.Labels)
+	if err != nil {
+		return err
+	}
+	return New(s.Q()).InsertDataplane(ctx, InsertDataplaneParams{ID: id, WorkspaceID: wsID(s), JoinTokenID: join, Name: d.Name,
+		Labels: raw, KeyHash: keyHash, KeyPrefix: keyPrefix, Version: d.Version, Backend: d.Backend, CreatedAt: ts(d.CreatedAt)})
+}
+
+func dataplane(id uuid.UUID, ws string, join uuid.NullUUID, name string, rawLabels []byte, version, backend string,
+	created, seen, revoked pgtype.Timestamptz) (domain.Dataplane, error) {
+	l, err := labels(rawLabels)
+	if err != nil {
+		return domain.Dataplane{}, err
+	}
+	d := domain.Dataplane{ID: id.String(), WorkspaceID: ws, Name: name, Labels: l, Version: version, Backend: backend,
+		CreatedAt: created.Time, LastSeenAt: fromTS(seen), RevokedAt: fromTS(revoked)}
+	if join.Valid {
+		d.JoinTokenID = join.UUID.String()
+	}
+	return d, nil
+}
+
+// ListDataplanes is every machine of the workspace, oldest first, revoked ones too.
+func (Store) ListDataplanes(ctx context.Context, s db.Session) ([]domain.Dataplane, error) {
+	rows, err := New(s.Q()).ListDataplanes(ctx, wsID(s))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Dataplane, 0, len(rows))
+	for _, r := range rows {
+		d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+// Dataplane is one machine of the workspace; false when it has none by id.
+func (Store) Dataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error) {
+	u, ok := parseID(id)
+	if !ok {
+		return domain.Dataplane{}, false, nil
+	}
+	r, err := New(s.Q()).DataplaneByID(ctx, DataplaneByIDParams{WorkspaceID: wsID(s), ID: u})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Dataplane{}, false, nil
+	}
+	if err != nil {
+		return domain.Dataplane{}, false, err
+	}
+	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt)
+	return d, err == nil, err
+}
+
+// DataplaneByKeyHash finds a machine of any workspace by its key's hash: a
+// socket names no workspace (db.Global).
+func (Store) DataplaneByKeyHash(ctx context.Context, q db.Querier, hash string) (domain.Dataplane, bool, error) {
+	r, err := New(q).DataplaneByKeyHash(ctx, hash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Dataplane{}, false, nil
+	}
+	if err != nil {
+		return domain.Dataplane{}, false, err
+	}
+	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt)
+	return d, err == nil, err
+}
+
+// RevokeDataplane revokes one of the workspace's machines; false when it has none by id.
+func (Store) RevokeDataplane(ctx context.Context, s db.Session, id string, now time.Time) (bool, error) {
+	u, ok := parseID(id)
+	if !ok {
+		return false, nil
+	}
+	n, err := New(s.Q()).RevokeDataplane(ctx, RevokeDataplaneParams{Now: ts(now), WorkspaceID: wsID(s), ID: u})
+	return n == 1, err
+}
+
+// Seen records what a machine said when its socket opened; false when it is revoked or gone.
+func (Store) Seen(ctx context.Context, s db.Session, id string, h domain.Hello, now time.Time) (bool, error) {
+	u, ok := parseID(id)
+	if !ok {
+		return false, nil
+	}
+	raw, err := encode(h.Labels)
+	if err != nil {
+		return false, err
+	}
+	n, err := New(s.Q()).SeenDataplane(ctx, SeenDataplaneParams{Name: h.Name, Labels: raw, Version: h.Version,
+		Backend: h.Backend, Now: ts(now), WorkspaceID: wsID(s), ID: u})
+	return n == 1, err
+}
+
+// Touch records that the machine's socket still lives; false when it is revoked or gone.
+func (Store) Touch(ctx context.Context, s db.Session, id string, now time.Time) (bool, error) {
+	u, ok := parseID(id)
+	if !ok {
+		return false, nil
+	}
+	n, err := New(s.Q()).TouchDataplane(ctx, TouchDataplaneParams{Now: ts(now), WorkspaceID: wsID(s), ID: u})
+	return n == 1, err
+}
+
+// Settings is where the workspace's workloads run; the default when it never chose.
+func (Store) Settings(ctx context.Context, s db.Session) (domain.Settings, error) {
+	r, err := New(s.Q()).GetSettings(ctx, wsID(s))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.DefaultSettings(), nil
+	}
+	if err != nil {
+		return domain.Settings{}, err
+	}
+	sel, err := labels(r.Selector)
+	if err != nil {
+		return domain.Settings{}, err
+	}
+	return domain.Settings{Execution: r.Execution, Selector: sel}, nil
+}
+
+// PutSettings records where the workspace's workloads run.
+func (Store) PutSettings(ctx context.Context, s db.Session, st domain.Settings, by string, now time.Time) error {
+	raw, err := encode(st.Selector)
+	if err != nil {
+		return err
+	}
+	return New(s.Q()).PutSettings(ctx, PutSettingsParams{WorkspaceID: wsID(s), Execution: st.Execution, Selector: raw,
+		UpdatedBy: by, UpdatedAt: ts(now)})
+}

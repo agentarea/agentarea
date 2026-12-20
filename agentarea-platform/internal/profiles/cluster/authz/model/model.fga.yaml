@@ -164,6 +164,9 @@ tuples:
   - user: project:ws1-root
     relation: project
     object: resource:conn_unshared
+  - user: Workspace:ws1
+    relation: workspace
+    object: dataplane:dp1
 
 tests:
   - name: role_assignment with full role grants all three bits on project
@@ -451,3 +454,33 @@ tests:
         object: resource:conn_personal
         assertions:
           connections_tools_call: false
+
+  - name: a workspace admin manages its workspace's data planes, a member does not
+    check:
+      - user: User:wsadmin
+        object: Workspace:ws1
+        assertions:
+          dataplanes_manage: true
+      - user: User:u1
+        object: Workspace:ws1
+        assertions:
+          dataplanes_manage: false
+      - user: User:wsadmin
+        object: dataplane:dp1
+        assertions:
+          can_manage: true
+      - user: User:u1
+        object: dataplane:dp1
+        assertions:
+          can_manage: false
+
+  - name: a data plane belongs to its own workspace only
+    check:
+      - user: Workspace:ws1
+        object: dataplane:dp1
+        assertions:
+          workspace: true
+      - user: Workspace:ws2
+        object: dataplane:dp1
+        assertions:
+          workspace: false

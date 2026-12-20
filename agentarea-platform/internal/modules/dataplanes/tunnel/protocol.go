@@ -1,0 +1,111 @@
+// Package tunnel carries the control plane's HTTP calls to a workspace's own
+// machine over the one socket the machine dials out (ADR-0075). The machine
+// opens no port: it holds a websocket to the control plane, streams are
+// multiplexed over it (yamux), the control plane opens one per HTTP request
+// and the machine serves each with its host API.
+package tunnel
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/hashicorp/yamux"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
+)
+
+// Paths the machine calls and the one control-plane processes call each other at.
+const (
+	JoinPath    = "/v1/dataplanes/join"
+	ConnectPath = "/v1/dataplanes/connect"
+	// ForwardPrefix is where the process holding a machine's socket takes a
+	// request for it from another process: ForwardPrefix + <id> + <path>.
+	ForwardPrefix = "/internal/dataplanes/"
+)
+
+const (
+	helloTimeout   = 10 * time.Second
+	maxHelloBytes  = 64 << 10
+	maxFrameBytes  = 4 << 20
+	minHostToken   = 32
+	keepAlive      = 15 * time.Second
+	streamWriteCap = 30 * time.Second
+)
+
+// Socket is one accepted machine socket.
+type Socket struct {
+	MachineID string
+	Conn      net.Conn
+	HostToken string
+}
+
+// muxConfig is the yamux configuration of both ends.
+func muxConfig(log *slog.Logger) *yamux.Config {
+	c := yamux.DefaultConfig()
+	c.KeepAliveInterval = keepAlive
+	c.ConnectionWriteTimeout = streamWriteCap
+	c.LogOutput = nil
+	c.Logger = slog.NewLogLogger(log.Handler(), slog.LevelWarn)
+	return c
+}
+
+// Accept upgrades an authenticated connect request and reads the machine's
+// hello. The listener's deadlines are cleared: the socket lives for hours.
+func Accept(w http.ResponseWriter, r *http.Request, log *slog.Logger) (net.Conn, domain.Hello, error) {
+	rc := http.NewResponseController(w)
+	for _, set := range []func(time.Time) error{rc.SetReadDeadline, rc.SetWriteDeadline} {
+		if err := set(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
+			http.Error(w, "the socket cannot be held", http.StatusInternalServerError)
+			return nil, domain.Hello{}, fmt.Errorf("clear the listener's deadlines: %w", err)
+		}
+	}
+	// A machine is no browser: it authenticates with its key, never a cookie.
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true, CompressionMode: websocket.CompressionDisabled})
+	if err != nil {
+		log.Warn("data plane socket upgrade failed", "error", err)
+		return nil, domain.Hello{}, err
+	}
+	c.SetReadLimit(maxHelloBytes)
+	hctx, cancel := context.WithTimeout(r.Context(), helloTimeout)
+	defer cancel()
+	typ, raw, err := c.Read(hctx)
+	if err != nil {
+		_ = c.Close(websocket.StatusPolicyViolation, "no hello")
+		return nil, domain.Hello{}, fmt.Errorf("read the data plane's hello: %w", err)
+	}
+	var hello domain.Hello
+	if typ != websocket.MessageText || json.Unmarshal(raw, &hello) != nil {
+		_ = c.Close(websocket.StatusPolicyViolation, "the hello is not JSON")
+		return nil, domain.Hello{}, errors.New("the data plane's hello is not JSON")
+	}
+	if err := validHello(hello); err != nil {
+		_ = c.Close(websocket.StatusPolicyViolation, err.Error())
+		return nil, domain.Hello{}, err
+	}
+	c.SetReadLimit(maxFrameBytes)
+	return websocket.NetConn(context.WithoutCancel(r.Context()), c, websocket.MessageBinary), hello, nil
+}
+
+func validHello(h domain.Hello) error {
+	switch {
+	case len(h.HostToken) < minHostToken:
+		return fmt.Errorf("the hello's host token must be at least %d characters", minHostToken)
+	case h.Name == "" || len(h.Name) > 255:
+		return errors.New("the hello must name the machine in at most 255 characters")
+	}
+	return domain.ValidateLabels(h.Labels)
+}
+
+// readError is a short reading of a refused HTTP answer.
+func readError(resp *http.Response) string {
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+	return string(b)
+}

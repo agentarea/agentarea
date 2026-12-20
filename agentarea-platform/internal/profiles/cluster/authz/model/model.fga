@@ -8,6 +8,9 @@ type Workspace
   relations
     define members: [User, Agent]
     define admin: [User]
+    # Who may manage the workspace's own machines (ADR-0075): join tokens, its
+    # data planes and whether its workloads run on them.
+    define dataplanes_manage: admin
 
 type role
   relations
@@ -79,3 +82,11 @@ type resource
     define connections_get: can_read or connections_get from shared_in
     define connections_tools_call_read_only: can_use_connection or connections_tools_call_read_only from shared_in
     define connections_tools_call: can_use_connection or connections_tools_call from shared_in
+
+# A machine a workspace runs its workloads on (ADR-0075). It belongs to one
+# workspace: placement sends a workspace's workload only to a data plane whose
+# workspace it is.
+type dataplane
+  relations
+    define workspace: [Workspace]
+    define can_manage: dataplanes_manage from workspace

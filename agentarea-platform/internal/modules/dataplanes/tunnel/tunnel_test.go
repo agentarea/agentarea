@@ -1,0 +1,335 @@
+package tunnel
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
+)
+
+const (
+	machineID = "6f1b0c1e-8a7b-4c55-9d43-2a3c1a0b9e11"
+	hostToken = "host-token-0123456789abcdef0123456789abcdef" // pragma: allowlist secret
+	secret    = "internal-secret-0123456789abcdef0123456789"  // pragma: allowlist secret
+)
+
+// memLeases is the Redis lease store in memory.
+type memLeases struct {
+	mu sync.Mutex
+	v  map[string]string
+}
+
+func newMemLeases() *memLeases { return &memLeases{v: map[string]string{}} }
+
+func (m *memLeases) Acquire(_ context.Context, id, value string, _ time.Duration) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.v[id] = value
+	return nil
+}
+
+func (m *memLeases) Renew(_ context.Context, id, value string, _ time.Duration) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.v[id] == value, nil
+}
+
+func (m *memLeases) Release(_ context.Context, id, value string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.v[id] == value {
+		delete(m.v, id)
+	}
+	return nil
+}
+
+func (m *memLeases) Holder(_ context.Context, id string) (string, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	v, ok := m.v[id]
+	return v, ok, nil
+}
+
+func (m *memLeases) Held(_ context.Context, ids []string) (map[string]bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]bool{}
+	for _, id := range ids {
+		if _, ok := m.v[id]; ok {
+			out[id] = true
+		}
+	}
+	return out, nil
+}
+
+func (m *memLeases) Drop(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.v, id)
+	return nil
+}
+
+func quiet() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+
+// controlPlane is one control-plane process: a registry and the listener
+// that accepts machine sockets and forwarded requests.
+type controlPlane struct {
+	reg      *Registry
+	srv      *httptest.Server
+	lost     chan string
+	accepted chan string
+}
+
+func newControlPlane(t *testing.T, leases Leases, keyOK func(string) bool) *controlPlane {
+	t.Helper()
+	cp := &controlPlane{lost: make(chan string, 8), accepted: make(chan string, 8)}
+	mux := http.NewServeMux()
+	cp.srv = httptest.NewServer(mux)
+	t.Cleanup(cp.srv.Close)
+	reg, err := NewRegistry(RegistryConfig{
+		Leases: leases, Self: cp.srv.URL, Secret: secret, Forward: http.DefaultTransport,
+		LeaseTTL: 300 * time.Millisecond, Log: quiet(),
+		Lost: func(_ context.Context, id string) { cp.lost <- id },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cp.reg = reg
+	mux.Handle(ForwardPrefix, reg.ForwardHandler())
+	mux.HandleFunc("GET "+ConnectPath, func(w http.ResponseWriter, r *http.Request) {
+		key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !keyOK(key) {
+			http.Error(w, "refused", http.StatusUnauthorized)
+			return
+		}
+		conn, hello, err := Accept(w, r, quiet())
+		if err != nil {
+			return
+		}
+		if hello.HostToken != hostToken || hello.Name != "box-1" {
+			t.Errorf("hello %+v", hello)
+		}
+		cp.accepted <- machineID
+		_ = reg.Serve(r.Context(), Socket{MachineID: machineID, Conn: conn, HostToken: hello.HostToken})
+	})
+	return cp
+}
+
+// host is the machine's host API as the tests see it: it echoes what it got.
+func host() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+hostToken {
+			http.Error(w, "no host token", http.StatusUnauthorized)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		w.Header().Set("X-Path", r.URL.Path)
+		_, _ = io.WriteString(w, r.Method+" "+r.URL.RequestURI()+" "+string(body))
+	})
+}
+
+func runAgent(t *testing.T, ctx context.Context, api string, key string) chan error {
+	t.Helper()
+	u, err := url.Parse(api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		done <- Connect(ctx, ConnectConfig{API: u, Key: key, Handler: host(), Log: quiet(), RetryBase: 20 * time.Millisecond,
+			Hello: domain.Hello{Name: "box-1", Labels: map[string]string{"region": "eu"}, HostToken: hostToken, Backend: "docker"}})
+	}()
+	return done
+}
+
+func waitAccepted(t *testing.T, cp *controlPlane) {
+	t.Helper()
+	select {
+	case <-cp.accepted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the machine's socket was not accepted")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		held, _ := cp.reg.Connected(context.Background(), []string{machineID})
+		if held[machineID] {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the lease was not taken")
+}
+
+func call(t *testing.T, rt http.RoundTripper, method, path, body string) (*http.Response, string) {
+	t.Helper()
+	req, err := http.NewRequest(method, "http://"+domain.InternalHost(machineID)+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := (&http.Client{Transport: rt, Timeout: 5 * time.Second}).Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, _ := io.ReadAll(resp.Body)
+	return resp, string(b)
+}
+
+func TestARequestReachesTheMachineThroughItsSocketWithTheHostToken(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cp := newControlPlane(t, newMemLeases(), func(k string) bool { return k == "key-1" })
+	done := runAgent(t, ctx, cp.srv.URL, "key-1")
+	waitAccepted(t, cp)
+	resp, body := call(t, cp.reg.Transport(http.DefaultTransport), http.MethodPost, "/dataplane/v1/instances?x=1", "spec")
+	if resp.StatusCode != http.StatusOK || body != "POST /dataplane/v1/instances?x=1 spec" {
+		t.Fatalf("%d %q", resp.StatusCode, body)
+	}
+	cancel()
+	if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatalf("agent: %v", err)
+	}
+}
+
+func TestAProcessWithoutTheSocketForwardsToTheHolder(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	leases := newMemLeases()
+	holder := newControlPlane(t, leases, func(k string) bool { return k == "key-1" })
+	other := newControlPlane(t, leases, func(string) bool { return false })
+	runAgent(t, ctx, holder.srv.URL, "key-1")
+	waitAccepted(t, holder)
+	resp, body := call(t, other.reg.Transport(http.DefaultTransport), http.MethodGet, "/dataplane/v1/instances/abc", "")
+	if resp.StatusCode != http.StatusOK || body != "GET /dataplane/v1/instances/abc " {
+		t.Fatalf("%d %q", resp.StatusCode, body)
+	}
+}
+
+func TestTheForwardEndpointRefusesAnyoneWithoutTheInternalSecret(t *testing.T) {
+	cp := newControlPlane(t, newMemLeases(), func(string) bool { return false })
+	resp, err := http.Get(cp.srv.URL + ForwardPrefix + machineID + "/dataplane/v1/reservation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("%d", resp.StatusCode)
+	}
+}
+
+func TestAMachineWithNoLeaseIsNotConnected(t *testing.T) {
+	cp := newControlPlane(t, newMemLeases(), func(string) bool { return false })
+	req, _ := http.NewRequest(http.MethodGet, "http://"+domain.InternalHost(machineID)+"/x", nil)
+	_, err := cp.reg.Transport(http.DefaultTransport).RoundTrip(req)
+	if !errors.Is(err, domain.ErrNotConnected) {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestOtherHostsGoToTheNextTransport(t *testing.T) {
+	cp := newControlPlane(t, newMemLeases(), func(string) bool { return false })
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "plain") }))
+	defer plain.Close()
+	resp, err := (&http.Client{Transport: cp.reg.Transport(http.DefaultTransport)}).Get(plain.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if string(b) != "plain" {
+		t.Fatalf("%q", b)
+	}
+}
+
+func TestALostLeaseDropsTheSocketAndTheMachineReconnects(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	leases := newMemLeases()
+	cp := newControlPlane(t, leases, func(k string) bool { return k == "key-1" })
+	runAgent(t, ctx, cp.srv.URL, "key-1")
+	waitAccepted(t, cp)
+	if err := leases.Drop(ctx, machineID); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case id := <-cp.lost:
+		if id != machineID {
+			t.Fatalf("lost %q", id)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a lost lease did not drop the socket")
+	}
+	waitAccepted(t, cp)
+	resp, _ := call(t, cp.reg.Transport(http.DefaultTransport), http.MethodGet, "/dataplane/v1/reservation", "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("after reconnect %d", resp.StatusCode)
+	}
+}
+
+func TestARefusedKeyStopsTheMachine(t *testing.T) {
+	cp := newControlPlane(t, newMemLeases(), func(string) bool { return false })
+	done := runAgent(t, context.Background(), cp.srv.URL, "revoked")
+	select {
+	case err := <-done:
+		if !errors.Is(err, domain.ErrKeyRefused) {
+			t.Fatalf("err %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a refused key kept retrying")
+	}
+}
+
+func TestStateIsJoinedOnceThenReused(t *testing.T) {
+	dir := t.TempDir()
+	joins := 0
+	key, _, _, err := domain.NewSecret(domain.KeyKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != JoinPath || r.Method != http.MethodPost {
+			http.NotFound(w, r)
+			return
+		}
+		joins++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":"`+machineID+`","workspace_id":"ws1","key":"`+key+`"}`)
+	}))
+	defer api.Close()
+	u, _ := url.Parse(api.URL)
+	for range 2 {
+		st, err := Enrol(context.Background(), EnrolConfig{API: u, StateDir: dir, JoinToken: "aadpj_t", HTTP: api.Client(),
+			Request: domain.JoinRequest{Name: "box-1"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.ID != machineID || st.Key != key {
+			t.Fatalf("state %+v", st)
+		}
+	}
+	if joins != 1 {
+		t.Fatalf("joined %d times", joins)
+	}
+	info, err := os.Stat(filepath.Join(dir, StateFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("state file mode %v", info.Mode().Perm())
+	}
+	other, _ := url.Parse("https://elsewhere.example")
+	if _, err := Enrol(context.Background(), EnrolConfig{API: other, StateDir: dir, JoinToken: "aadpj_t", HTTP: api.Client()}); err == nil {
+		t.Fatal("a state joined to one API was used against another")
+	}
+}

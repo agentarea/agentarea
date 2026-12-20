@@ -26,6 +26,9 @@ compound_mcps,connections
 connections,connections
 cost_entries,runs
 cost_settlement_claims,runs
+dataplane_join_tokens,dataplanes
+dataplane_settings,dataplanes
+dataplanes,dataplanes
 egress_exits,governance
 encrypted_secrets,governance
 event_outbox,kernel
