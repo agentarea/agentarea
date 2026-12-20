@@ -1629,6 +1629,7 @@
               }
              ]
             },
+            "dataplanes_manage": {},
             "members": {
              "directly_related_user_types": [
               {
@@ -1647,6 +1648,11 @@
           "relations": {
            "admin": {
             "this": {}
+           },
+           "dataplanes_manage": {
+            "computedUserset": {
+             "relation": "admin"
+            }
            },
            "members": {
             "this": {}
@@ -2489,6 +2495,40 @@
            }
           },
           "type": "resource"
+         },
+         {
+          "metadata": {
+           "module": "agentarea",
+           "relations": {
+            "can_manage": {},
+            "workspace": {
+             "directly_related_user_types": [
+              {
+               "type": "Workspace"
+              }
+             ]
+            }
+           },
+           "source_info": {
+            "file": "model.fga"
+           }
+          },
+          "relations": {
+           "can_manage": {
+            "tupleToUserset": {
+             "computedUserset": {
+              "relation": "dataplanes_manage"
+             },
+             "tupleset": {
+              "relation": "workspace"
+             }
+            }
+           },
+           "workspace": {
+            "this": {}
+           }
+          },
+          "type": "dataplane"
          }
         ]
        }

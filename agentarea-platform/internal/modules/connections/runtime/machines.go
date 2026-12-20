@@ -99,6 +99,15 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 	if r.d.Machines == nil {
 		return nil
 	}
+	// The instance was loaded before its lock: read where it is bound now.
+	row, err := r.loadRow(ctx, inst.ID)
+	if err != nil {
+		return err
+	}
+	inst.DataplaneID, inst.State, inst.at = "", row.LifecycleState, nil
+	if row.DataplaneID.Valid {
+		inst.DataplaneID = row.DataplaneID.UUID.String()
+	}
 	if inst.DataplaneID != "" {
 		if live(inst.State) {
 			err := r.d.Machines.Placement.Usable(ctx, inst.WorkspaceID, inst.DataplaneID)
