@@ -12,7 +12,7 @@ import (
 // Modules are the packages generated under api/openapi, one per module.
 func Modules() []string {
 	return []string{
-		"agents", "catalog", "connections", "governance", "identity", "insights",
+		"agents", "catalog", "connections", "dataplanes", "governance", "identity", "insights",
 		"models", "projects", "runs", "sandbox", "streams", "wallet",
 	}
 }
@@ -40,8 +40,9 @@ func routerModules() map[string]string {
 		"streams": "streams", "triggers": "streams", "webhooks": "streams", "stream_event_feed": "streams",
 		"policies": "governance", "governance": "governance", "audit": "governance",
 		"workspace_secrets": "governance", "egress_exits": "governance",
-		"wallet":    "wallet",
-		"dashboard": "insights", "network": "insights", "network_people": "insights",
+		"wallet":     "wallet",
+		"dataplanes": "dataplanes",
+		"dashboard":  "insights", "network": "insights", "network_people": "insights",
 		"analytics": "insights", "agent_overview": "insights",
 		// GET /, /health: no module owns them; insights serves platform status.
 		"main": "insights",

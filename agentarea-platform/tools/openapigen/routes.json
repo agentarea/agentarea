@@ -1442,5 +1442,33 @@
  {
   "operation_id": "delete_connection_v1_connections__connection_id__delete",
   "router_file": "openapi_connections"
+ },
+ {
+  "operation_id": "list_dataplanes_v1_dataplanes_get",
+  "router_file": "dataplanes"
+ },
+ {
+  "operation_id": "list_dataplane_join_tokens_v1_dataplanes_join_tokens_get",
+  "router_file": "dataplanes"
+ },
+ {
+  "operation_id": "create_dataplane_join_token_v1_dataplanes_join_tokens_post",
+  "router_file": "dataplanes"
+ },
+ {
+  "operation_id": "revoke_dataplane_join_token_v1_dataplanes_join_tokens__token_id__delete",
+  "router_file": "dataplanes"
+ },
+ {
+  "operation_id": "get_dataplane_execution_v1_dataplanes_execution_get",
+  "router_file": "dataplanes"
+ },
+ {
+  "operation_id": "put_dataplane_execution_v1_dataplanes_execution_put",
+  "router_file": "dataplanes"
+ },
+ {
+  "operation_id": "revoke_dataplane_v1_dataplanes__dataplane_id__delete",
+  "router_file": "dataplanes"
  }
 ]

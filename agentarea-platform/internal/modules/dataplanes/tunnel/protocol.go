@@ -42,9 +42,10 @@ const (
 
 // Socket is one accepted machine socket.
 type Socket struct {
-	MachineID string
-	Conn      net.Conn
-	HostToken string
+	MachineID   string
+	WorkspaceID string
+	Conn        net.Conn
+	HostToken   string
 }
 
 // muxConfig is the yamux configuration of both ends.

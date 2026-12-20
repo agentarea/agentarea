@@ -47,7 +47,7 @@ type RegistryConfig struct {
 	Forward  http.RoundTripper
 	LeaseTTL time.Duration
 	// Alive runs at every renewal; an error drops the socket (a revoked machine).
-	Alive func(ctx context.Context, machineID string) error
+	Alive func(ctx context.Context, s Socket) error
 	// Connected runs once a socket holds its lease; Lost once a socket ends
 	// and no process holds the machine.
 	Connected func(ctx context.Context, machineID string)
@@ -64,6 +64,7 @@ type Registry struct {
 }
 
 type session struct {
+	socket    Socket
 	machineID string
 	connID    string
 	token     string
@@ -106,7 +107,7 @@ func (r *Registry) Serve(ctx context.Context, s Socket) error {
 		_ = s.Conn.Close()
 		return fmt.Errorf("open the data plane's streams: %w", err)
 	}
-	sess := &session{machineID: s.MachineID, connID: uuid.NewString(), token: s.HostToken, mux: mux}
+	sess := &session{socket: s, machineID: s.MachineID, connID: uuid.NewString(), token: s.HostToken, mux: mux}
 	sess.transport = &http.Transport{
 		DialContext:         func(context.Context, string, string) (net.Conn, error) { return mux.Open() },
 		MaxIdleConnsPerHost: 64,
@@ -152,7 +153,7 @@ func (r *Registry) hold(ctx context.Context, sess *session, lease string) error 
 			return fmt.Errorf("data plane %s: the lease was taken over or dropped", sess.machineID)
 		}
 		if r.c.Alive != nil {
-			if err := r.c.Alive(ctx, sess.machineID); err != nil {
+			if err := r.c.Alive(ctx, sess.socket); err != nil {
 				return err
 			}
 		}

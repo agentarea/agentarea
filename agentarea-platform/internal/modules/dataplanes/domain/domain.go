@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 // Secret kinds: a join token is pasted into machines, a key is one machine's own.
@@ -29,9 +31,8 @@ const (
 	ExecutionDataplanes = "dataplanes"
 )
 
-// InternalSuffix names a machine's host to the control plane's transport:
-// <machine id>.<suffix> is reached through the machine's tunnel, never DNS.
-const InternalSuffix = "dataplanes.agentarea.internal"
+// InternalSuffix names a machine's host to the control plane's transport.
+const InternalSuffix = api.InternalSuffix
 
 // Errors the service and the edge share.
 var (
@@ -43,7 +44,7 @@ var (
 	// ErrKeyRefused is any key that does not open a socket.
 	ErrKeyRefused = errors.New("data plane key refused")
 	// ErrNotConnected is a machine with no live socket to the control plane.
-	ErrNotConnected = errors.New("the data plane is not connected")
+	ErrNotConnected = fmt.Errorf("%w: not connected", api.ErrUnavailable)
 )
 
 // InvalidError is a request the service will not carry out, with its reason.
