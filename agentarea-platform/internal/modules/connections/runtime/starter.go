@@ -221,7 +221,7 @@ func (r *Runtime) ensureReady(ctx context.Context, inst *instance, report *gatew
 		}
 		if err := r.create(ctx, inst); err != nil {
 			report.Fail(gateway.StepCreate)
-			var failure error = err
+			failure := err
 			// A machine that cannot be reached is no failure of the workload.
 			if !onMachine(inst) || !errors.Is(err, dataplanesapi.ErrUnavailable) {
 				failure = r.recordFailure(inst.ID, err, "workload failed during startup")
