@@ -16,6 +16,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 const (
@@ -220,7 +221,11 @@ func (r *Runtime) ensureReady(ctx context.Context, inst *instance, report *gatew
 		}
 		if err := r.create(ctx, inst); err != nil {
 			report.Fail(gateway.StepCreate)
-			failure := r.recordFailure(inst.ID, err, "workload failed during startup")
+			var failure error = err
+			// A machine that cannot be reached is no failure of the workload.
+			if !onMachine(inst) || !errors.Is(err, dataplanesapi.ErrUnavailable) {
+				failure = r.recordFailure(inst.ID, err, "workload failed during startup")
+			}
 			return "", errors.Join(failure,
 				r.observeOperation(context.WithoutCancel(ctx), inst, opID, OperationCreation, OperationFailed),
 				r.observeBoundary(context.WithoutCancel(ctx), inst, opID, BoundaryCreationFailed))

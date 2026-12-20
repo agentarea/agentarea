@@ -21,6 +21,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/hashicorp/yamux"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
 )
 
@@ -513,5 +514,22 @@ func TestAStreamTheMachineOpensEndsItsSocket(t *testing.T) {
 	case <-mux.CloseChan():
 	case <-time.After(5 * time.Second):
 		t.Fatal("a stream the machine opened left its socket open")
+	}
+}
+
+// A process that held a machine's socket and crashed leaves its lease for up
+// to a TTL: the machine is not connected, so its caller may place elsewhere.
+func TestAMachineHeldByADeadProcessIsNotConnected(t *testing.T) {
+	leases := newMemLeases()
+	cp := newControlPlane(t, leases, func(string) bool { return true })
+	dead := httptest.NewServer(http.NotFoundHandler())
+	deadURL := dead.URL
+	dead.Close()
+	machine := "5b0f3a52-8b8a-4b0e-9a65-0e7f1f0c2a11"
+	leases.v[machine] = domain.LeaseValue(deadURL, "conn-1")
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, api.BaseURL(machine)+"/dataplane/v1/instances", nil)
+	_, err := cp.reg.Transport(http.DefaultTransport).RoundTrip(req)
+	if !errors.Is(err, api.ErrUnavailable) {
+		t.Fatalf("a dead holder was not an unavailable machine: %v", err)
 	}
 }

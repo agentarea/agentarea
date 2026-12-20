@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -437,5 +438,80 @@ func TestACredentialThatCannotBeResolvedStartsNothing(t *testing.T) {
 	}
 	if creates, _ := fm.backends[m].counts(); creates != 0 {
 		t.Fatal("the machine pulled anonymously after its credential failed")
+	}
+}
+
+func TestAWorkloadBoundWhileItsMachineReconnectsIsKept(t *testing.T) {
+	m := uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, m)
+	fm.on = true
+	id := g.instance()
+	if _, err := g.admit(id); err != nil {
+		t.Fatal(err)
+	}
+	g.exec(`UPDATE mcp_runtime_instances SET dataplane_id = NULL WHERE instance_id = $1`, id)
+	b, _ := fm.backend(m)
+	machine := b.(*fakeMachine)
+	machine.running = []string{id.String()}
+	ctx := context.Background()
+	locked, proceed, placed := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	go func() {
+		placed <- g.r.withInstanceLock(ctx, id.String(), func(ctx context.Context) error {
+			close(locked)
+			<-proceed
+			return g.r.bind(ctx, id.String(), m)
+		})
+	}()
+	<-locked
+	reconciled := make(chan error, 1)
+	go func() { reconciled <- g.r.Connected(ctx, m) }()
+	time.Sleep(300 * time.Millisecond)
+	close(proceed)
+	if err := <-placed; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-reconciled; err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(machine.removed, id.String()) {
+		t.Fatal("a workload bound while its machine reconnected was removed")
+	}
+}
+
+func TestAWorkloadLeftBoundAfterItEndedIsRemovedFromItsMachineFirst(t *testing.T) {
+	m := uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, m)
+	fm.on = true
+	id := g.instance()
+	if _, err := g.admit(id); err != nil {
+		t.Fatal(err)
+	}
+	g.exec(`DELETE FROM mcp_runtime_request_leases WHERE instance_id = $1`, id)
+	g.exec(`UPDATE mcp_runtime_instances SET state = 'failed' WHERE instance_id = $1`, id)
+	if _, err := g.admit(id); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(fm.backends[m].removed, id.String()) {
+		t.Fatalf("the ended workload was left on its machine: removed %v", fm.backends[m].removed)
+	}
+}
+
+func TestAMachineThatCannotBeReachedIsPassedOverWithoutABackoff(t *testing.T) {
+	unreachable, other := uuid.NewString(), uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, unreachable, other)
+	fm.on = true
+	fm.backends[unreachable] = &fakeMachine{id: unreachable, fakeBackend: fakeBackend{
+		statuses: []statusReply{{err: fmt.Errorf("%w: its holder cannot be reached", dataplanesapi.ErrUnavailable)}},
+	}}
+	id := g.instance()
+	adm, err := g.admit(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(adm.Upstream, dataplanesapi.BaseURL(other)) || g.boundMachine(id) != other {
+		t.Fatalf("placed at %s bound %q", adm.Upstream, g.boundMachine(id))
+	}
+	if err := g.r.startBackoff(id.String()); err != nil {
+		t.Fatalf("an unreachable machine held the workload back: %v", err)
 	}
 }

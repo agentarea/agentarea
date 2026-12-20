@@ -19,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 // Remote is a backend whose workloads are reached through it (the data plane).
@@ -179,15 +180,28 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 	var upstream string
 	err = r.withInstanceLock(startCtx, t.InstanceID, func(ctx context.Context) error {
 		defer func(began time.Time) { report.Total = time.Since(began) }(time.Now())
-		if err := r.place(ctx, inst); err != nil {
-			report.Fail(gateway.StepAdmission)
-			return err
-		}
-		if err := r.markStarting(ctx, id); err != nil {
-			return err
-		}
 		var err error
-		upstream, err = r.ensureReady(ctx, inst, report)
+		for avoid := ""; ; {
+			if err := r.place(ctx, inst, avoid); err != nil {
+				report.Fail(gateway.StepAdmission)
+				return err
+			}
+			if err := r.markStarting(ctx, id); err != nil {
+				return err
+			}
+			upstream, err = r.ensureReady(ctx, inst, report)
+			// A machine whose socket's holder cannot be reached is not
+			// connected, though its lease has yet to expire: start on another.
+			if err == nil || avoid != "" || !onMachine(inst) || !errors.Is(err, dataplanesapi.ErrUnavailable) {
+				break
+			}
+			avoid = inst.DataplaneID
+			r.d.Log.WarnContext(ctx, "an MCP workload's data plane cannot be reached; placing it on another", "instance_id", inst.ID,
+				"dataplane_id", avoid, "error", err.Error())
+			if err := r.release(ctx, inst.ID); err != nil {
+				return err
+			}
+		}
 		if err != nil {
 			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failureMarkTimeout)
 			defer cancel()

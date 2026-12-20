@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
@@ -95,7 +97,8 @@ func (r *Runtime) reach(inst *instance, machineID string) error {
 // workload runs: on the machine it is bound to while its workload lives
 // there, else where its workspace runs workloads now. A workspace on its own
 // machines never falls back to the platform.
-func (r *Runtime) place(ctx context.Context, inst *instance) error {
+// avoid is a machine that could not be reached on this call.
+func (r *Runtime) place(ctx context.Context, inst *instance, avoid string) error {
 	if r.d.Machines == nil {
 		return nil
 	}
@@ -122,7 +125,7 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 			if err := r.release(ctx, inst.ID); err != nil {
 				return err
 			}
-		} else if err := r.unbind(ctx, inst.ID); err != nil {
+		} else if err := r.leave(ctx, inst); err != nil {
 			return err
 		}
 		inst.DataplaneID, inst.State = "", "dormant"
@@ -134,10 +137,11 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 	if !p.OnMachines || live(inst.State) {
 		return nil
 	}
-	if len(p.Connected) == 0 {
+	candidates := slices.DeleteFunc(slices.Clone(p.Connected), func(id string) bool { return id == avoid })
+	if len(candidates) == 0 {
 		return &NoDataplaneError{WorkspaceID: inst.WorkspaceID}
 	}
-	chosen, err := r.leastLoaded(ctx, p.Connected)
+	chosen, err := r.leastLoaded(ctx, candidates)
 	if err != nil {
 		return err
 	}
@@ -146,6 +150,27 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 	}
 	r.d.Log.InfoContext(ctx, "MCP workload placed on a data plane", "instance_id", inst.ID, "dataplane_id", chosen)
 	return r.reach(inst, chosen)
+}
+
+// leave unbinds an instance whose workload ended, removing the workload from
+// its machine first; a machine that cannot be reached removes it when it
+// connects again (Connected).
+func (r *Runtime) leave(ctx context.Context, inst *instance) error {
+	err := r.d.Machines.Placement.Usable(ctx, inst.WorkspaceID, inst.DataplaneID)
+	switch {
+	case err == nil:
+		b, err := r.d.Machines.Backend(inst.DataplaneID)
+		if err != nil {
+			return fmt.Errorf("reach data plane %s: %w", inst.DataplaneID, err)
+		}
+		err = b.Delete(ctx, inst.ID)
+		if err != nil && !errors.Is(err, workload.ErrNotFound) && !errors.Is(err, dataplanesapi.ErrUnavailable) {
+			return fmt.Errorf("remove MCP workload %s from data plane %s: %w", inst.ID, inst.DataplaneID, err)
+		}
+	case !errors.Is(err, dataplanesapi.ErrUnavailable):
+		return fmt.Errorf("check data plane %s: %w", inst.DataplaneID, err)
+	}
+	return r.unbind(ctx, inst.ID)
 }
 
 // resolve finds where a loaded instance's workload runs now, without placing
@@ -291,12 +316,36 @@ func (r *Runtime) Connected(ctx context.Context, machineID string) error {
 		if keep[id] {
 			continue
 		}
-		r.d.Log.InfoContext(ctx, "removing an MCP workload its data plane runs unbound", "instance_id", id, "dataplane_id", machineID)
-		if err := b.Delete(ctx, id); err != nil && !errors.Is(err, workload.ErrNotFound) {
+		if err := r.removeUnbound(ctx, b, machineID, id); err != nil {
 			errs = append(errs, fmt.Errorf("remove MCP workload %s from data plane %s: %w", id, machineID, err))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// removeUnbound removes a workload from a machine unless, under its lock,
+// the instance is bound to that machine again.
+func (r *Runtime) removeUnbound(ctx context.Context, b MachineBackend, machineID, id string) error {
+	remove := func(ctx context.Context) error {
+		r.d.Log.InfoContext(ctx, "removing an MCP workload its data plane runs unbound", "instance_id", id, "dataplane_id", machineID)
+		if err := b.Delete(ctx, id); err != nil && !errors.Is(err, workload.ErrNotFound) {
+			return err
+		}
+		return nil
+	}
+	if _, err := uuid.Parse(id); err != nil {
+		return remove(ctx)
+	}
+	return r.withInstanceLock(ctx, id, func(ctx context.Context) error {
+		row, err := r.loadRow(ctx, id)
+		if err != nil && !errors.Is(err, gateway.ErrInstanceNotFound) {
+			return err
+		}
+		if err == nil && row.DataplaneID.Valid && row.DataplaneID.UUID.String() == machineID {
+			return nil
+		}
+		return remove(ctx)
+	})
 }
 
 func (r *Runtime) boundTo(ctx context.Context, machineID string) ([]string, error) {

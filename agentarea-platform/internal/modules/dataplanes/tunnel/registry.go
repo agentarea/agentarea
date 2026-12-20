@@ -324,7 +324,13 @@ func (r *Registry) roundTrip(req *http.Request, id string) (*http.Response, erro
 	out.URL.RawQuery = req.URL.RawQuery
 	out.Host = ""
 	out.Header.Set("Authorization", "Bearer "+r.c.Secret)
-	return r.c.Forward.RoundTrip(out)
+	resp, err := r.c.Forward.RoundTrip(out)
+	// A holder that cannot be dialed crashed with its lease left to expire;
+	// the request was never sent, so the caller may go to another machine.
+	if op := (*net.OpError)(nil); errors.As(err, &op) && op.Op == "dial" {
+		return nil, fmt.Errorf("%w: %s is held at %s, which cannot be reached: %w", domain.ErrNotConnected, id, holder, err)
+	}
+	return resp, err
 }
 
 func closeBody(req *http.Request) {
