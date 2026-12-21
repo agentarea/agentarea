@@ -53,6 +53,7 @@ type agentRun struct {
 	// acceptanceRepairs is how many rejected results went back to the model; acceptanceChecks names each check's subtask.
 	acceptanceRepairs int
 	acceptanceChecks  int
+	acceptanceOver    bool
 
 	budgetLimit       money.Decimal
 	cost              money.Decimal

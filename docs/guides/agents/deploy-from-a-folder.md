@@ -553,11 +553,21 @@ with [`task`](#steps). See
 [save a task and run it again](/guides/triggers/save-a-task).
 
 `acceptance` is optional and names an agent of the bundle, by key, that checks
-every run of the task, and `repairs` (0 to 5, 2 when left out) says how many
-times the agent may be sent back to fix the result. The checker agent gets a
-read-only copy of the task's files and answers `{"pass": bool, "notes": "..."}`;
-failing notes go back to the executor, which continues, and after the repairs
-run out the task goes to a human.
+the result of every run of the task. `repairs` (0 to 5, 2 when left out) says
+how many times the result may go back to be fixed.
+
+- The checking agent gets the task, the reported result and a copy of the
+  task's files. Nothing it changes comes back. It ends its reply with
+  `{"pass": true or false, "notes": "..."}`.
+- Put what to check in its instructions or skills. The agent doing the task
+  knows from the start that there is a check, and gets the notes of a result
+  that did not pass.
+- When the repairs run out, or the check gives no verdict, the task is blocked
+  and waits in the inbox.
+- The check covers the run itself. Once someone writes into the finished or
+  stopped task, the answers to them are not checked.
+- The checking agent must run on the platform, not on a Codex or Claude Code
+  client. The agent doing the task may run on either.
 
 ## Projects
 

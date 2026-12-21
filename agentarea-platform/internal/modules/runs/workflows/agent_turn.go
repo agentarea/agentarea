@@ -193,7 +193,7 @@ func (r *agentRun) traditionalIteration(ctx workflow.Context) error {
 	if name == "" {
 		name = "AI Agent"
 	}
-	prompt := domain.SystemPrompt(name, r.instruction(), goalText, r.goal.SuccessCriteria, r.a2uiAvailable(), workflow.Now(ctx))
+	prompt := domain.SystemPrompt(name, r.instruction(), goalText, r.criteria(), r.a2uiAvailable(), workflow.Now(ctx))
 	switch {
 	case firstMessage:
 		r.messages = append(r.messages, Message{Role: "system", Content: prompt}, Message{Role: "user", Content: r.goal.Description})
