@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/domain"
@@ -450,5 +451,71 @@ func TestAResponsesLiteModelResolvesAndCallsTheLiteWay(t *testing.T) {
 	}
 	if !seen.carries("X-Openai-Internal-Codex-Responses-Lite: true") || !seen.carries(`"type":"additional_tools"`) {
 		t.Errorf("seen = %v", seen.seen)
+	}
+}
+
+// pricedSubscriptionModel is a ChatGPT model spec that declares API prices, as catalog specs do.
+func (e *chatGPTEnv) pricedSubscriptionModel(t *testing.T) string {
+	t.Helper()
+	in, out := money.MustParse("0.00001"), money.MustParse("0.00003")
+	priced := e.model
+	priced.InputCostPerToken, priced.OutputCostPerToken = &in, &out
+	e.cat.models[priced.ID] = priced
+	inst := domain.Instance{ID: uuid.NewString(), ProviderConfigID: e.config.ID, ModelSpecID: priced.ID.String(), Name: "priced",
+		IsActive: true, WorkspaceID: e.ws.ID(), Tags: []string{}}
+	e.st.instances[inst.ID] = inst
+	return inst.ID
+}
+
+func TestASubscriptionModelResolvesWithoutPricesItsSpecDeclares(t *testing.T) {
+	srv, _ := backend(t)
+	e := newChatGPTEnv(t, srv.URL)
+	m, err := e.svc.Model(context.Background(), e.principal(), e.pricedSubscriptionModel(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Prices != (api.ModelPrices{}) {
+		t.Errorf("a ChatGPT subscription call is the plan's quota, not money; resolved prices = %+v", m.Prices)
+	}
+}
+
+func TestASubscriptionCallCostsNoMoneyEvenWhenTheRunFrozePrices(t *testing.T) {
+	srv, _ := backend(t)
+	e := newChatGPTEnv(t, srv.URL)
+	e.store(t, "r0", time.Hour)
+	in, out := money.MustParse("0.00001"), money.MustParse("0.00003")
+	frozen := e.resolved()
+	frozen.Prices = api.ModelPrices{Input: &in, Output: &out}
+	reply, err := e.svc.Call(context.Background(), e.principal(), api.Call{Model: frozen, Messages: []api.Message{{Role: "user", Content: "hi"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reply.ProviderCostUSD.Sign() != 0 {
+		t.Errorf("cost = %s, want 0", reply.ProviderCostUSD)
+	}
+	if reply.Usage.Prompt != 2 || reply.Usage.Completion != 1 {
+		t.Errorf("the tokens still count: usage = %+v", reply.Usage)
+	}
+}
+
+func TestASubscriptionCallReportsThePlansQuota(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Content-Type", "text/event-stream")
+		rw.Header().Set("x-codex-primary-used-percent", "64")
+		rw.Header().Set("x-codex-primary-window-minutes", "300")
+		rw.Header().Set("x-codex-secondary-used-percent", "18.5")
+		_, _ = io.WriteString(rw, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"hi\"}\n\n"+
+			"data: {\"type\":\"response.completed\",\"response\":{\"usage\":{\"input_tokens\":2,\"output_tokens\":1}}}\n\n")
+	}))
+	t.Cleanup(srv.Close)
+	e := newChatGPTEnv(t, srv.URL)
+	e.store(t, "r0", time.Hour)
+	reply, err := e.svc.Call(context.Background(), e.principal(), api.Call{Model: e.resolved(), Messages: []api.Message{{Role: "user", Content: "hi"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := reply.Quota
+	if q == nil || q.Primary == nil || q.Primary.UsedPercent != 64 || *q.Primary.WindowMinutes != 300 || q.Secondary == nil || q.Secondary.UsedPercent != 18.5 {
+		t.Fatalf("quota = %+v", q)
 	}
 }

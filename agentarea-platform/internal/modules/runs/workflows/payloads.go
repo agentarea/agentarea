@@ -144,6 +144,8 @@ type LLMCallResult struct {
 	Usage           LLMUsage      `json:"usage"`
 	Interrupted     bool          `json:"interrupted"`
 	FinishReason    string        `json:"finish_reason"`
+	// Quota is the subscription plan's usage the provider reported; nil for a paid call.
+	Quota *api.PlanQuota `json:"quota,omitempty"`
 }
 
 type CompactMessagesRequest struct {

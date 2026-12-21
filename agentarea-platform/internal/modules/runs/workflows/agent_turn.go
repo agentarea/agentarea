@@ -437,13 +437,17 @@ func (r *agentRun) callLLM(ctx workflow.Context) (llmReply, error) {
 		answerChecked = true
 	}
 	role := firstNonEmpty(res.Role, "assistant")
-	r.emit(ctx, domain.EventLLMCompleted, map[string]any{
+	completed := map[string]any{
 		"iteration": r.iteration, "model_id": nullable(r.cfg.Agent.ModelID), "model_name": nullable(r.cfg.Model.ModelName),
 		"managed_by": nullable(res.ManagedBy), "cost": res.Cost.String(), "provider_cost_usd": res.ProviderCostUSD.String(),
 		"total_cost": r.cost.String(), "usage": map[string]any{"cost": res.Cost.String(), "usage": usageValue(res.Usage)},
 		"content": display, "thinking": res.Thinking, "tool_calls": toolCallsValue(res.ToolCalls), "role": role,
 		"finish_reason": nullable(res.FinishReason),
-	})
+	}
+	if res.Quota != nil {
+		completed["plan_quota"] = res.Quota
+	}
+	r.emit(ctx, domain.EventLLMCompleted, completed)
 	if err := r.publish(ctx); err != nil {
 		return llmReply{}, err
 	}

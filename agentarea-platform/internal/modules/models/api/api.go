@@ -159,6 +159,23 @@ type Reply struct {
 	Interrupted bool
 	// ChunkCount is how many deltas OnChunk received.
 	ChunkCount int
+	// Quota is the subscription plan's usage the provider reported with the call; nil for a paid API.
+	Quota *PlanQuota
+}
+
+// PlanQuota is how much of a subscription plan's usage windows the account has
+// spent, as the provider reports it (the Codex CLI's rate-limit snapshot).
+type PlanQuota struct {
+	Limit     string       `json:"limit"`
+	Primary   *QuotaWindow `json:"primary,omitempty"`
+	Secondary *QuotaWindow `json:"secondary,omitempty"`
+}
+
+// QuotaWindow is one usage window: the share spent, its length, and when it resets (Unix seconds).
+type QuotaWindow struct {
+	UsedPercent   float64 `json:"used_percent"`
+	WindowMinutes *int64  `json:"window_minutes,omitempty"`
+	ResetsAt      *int64  `json:"resets_at,omitempty"`
 }
 
 // Caller makes model calls (LLMModel over llm_execution_service's resolution).
