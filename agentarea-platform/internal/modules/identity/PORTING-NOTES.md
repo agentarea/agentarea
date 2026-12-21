@@ -125,7 +125,7 @@ store, Redis, config or audit writer there), so they are declared in
 
 Runner keys (`api_keys.client_id`) are gone (ADR-0076): a harness client runs on the
 workspace machine it is bound to (`clients.dataplane_id`), which authenticates with its
-machine key. Migration `00029_machine_harness.sql` deletes the keys and drops the column.
+machine key. Migration `00030_machine_harness.sql` deletes the keys and drops the column.
 
 ## An agent changes no membership (2026-11-15)
 
