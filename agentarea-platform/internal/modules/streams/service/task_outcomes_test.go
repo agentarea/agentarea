@@ -153,6 +153,25 @@ func TestARunOfFailuresIsAnnouncedWhenItStartsAndWhenTheTriggerGoesOff(t *testin
 	}
 }
 
+func TestAFailureNamesWhoRanTheTriggerByHand(t *testing.T) {
+	r := newOutcomeRig(t)
+	tr := r.cron(t, true, 3)
+	f, err := r.svc.Fire(r.ctx, r.ws, service.FireRequest{TriggerID: tr.ID, FiredBy: "u2", Actor: "u2"})
+	if err != nil || f.TaskID == "" {
+		t.Fatalf("%+v %v", f, err)
+	}
+	started := r.tasks.Requests[len(r.tasks.Requests)-1]
+	r.outcomes.put(runsapi.OutcomeTask{ID: f.TaskID, Owner: "u2", OriginType: "trigger", OriginID: tr.ID, Parameters: started.Parameters})
+	if err := r.svc.CountTaskOutcome(r.ctx, r.taskEvent(service.TaskFailed, f.TaskID, nil)); err != nil {
+		t.Fatal(err)
+	}
+	var by string
+	if err := r.db.Pool.QueryRow(r.ctx, `SELECT payload::jsonb->'data'->>'fired_by' FROM event_outbox
+		WHERE event_type = 'trigger.failing' AND aggregate_id = $1`, tr.ID).Scan(&by); err != nil || by != "u2" {
+		t.Fatalf("fired_by %q: %v", by, err)
+	}
+}
+
 func TestCompletedRunResetsTheCount(t *testing.T) {
 	r := newOutcomeRig(t)
 	tr := r.cron(t, true, 5)

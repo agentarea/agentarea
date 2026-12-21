@@ -19,7 +19,6 @@ import (
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/replies"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/service"
 )
 
 // Window is how long after a mail that an agent's trigger started failing its recipient gets no
@@ -31,6 +30,9 @@ const Window = 24 * time.Hour
 const ThrottlePrefix = "failure-mail"
 
 const maxReasonRunes = 1000
+
+// sendingHold outlasts one send (the mailer gives up after a minute).
+const sendingHold = 2 * time.Minute
 
 // Triggers reads the trigger an event names; domain.ErrNotFound when it is gone.
 type Triggers interface {
@@ -50,7 +52,8 @@ type TriggerFailures struct {
 	Agents   AgentNames
 	Slugs    identityapi.WorkspaceSlugs
 	Mail     identityapi.UserMail
-	Sent     events.Dedup
+	// Sent keeps what was mailed for Window.
+	Sent events.Dedup
 	// AppURL is the webapp's public base (AGENTAREA_APP_URL).
 	AppURL string
 	Log    *slog.Logger
@@ -58,13 +61,14 @@ type TriggerFailures struct {
 
 // Handle consumes trigger.failing and trigger.auto_disabled; an error redelivers the event.
 func (n *TriggerFailures) Handle(ctx context.Context, e events.IntegrationEvent) error {
-	if e.Type != service.TriggerFailing && e.Type != service.TriggerAutoDisabled {
+	off := e.Type == events.TriggerAutoDisabled
+	workspace, _ := e.Data["workspace_id"].(string)
+	if (!off && e.Type != events.TriggerFailing) || workspace == "" {
 		return nil
 	}
-	workspace, _ := e.Data["workspace_id"].(string)
 	ws, err := scope.NewWorkspace(workspace, "")
 	if err != nil {
-		return fmt.Errorf("%w: trigger event %s names no workspace", events.ErrUnprocessable, e.ID)
+		return fmt.Errorf("%w: trigger event %s: %w", events.ErrUnprocessable, e.ID, err)
 	}
 	t, err := n.Triggers.Trigger(ctx, ws, e.Subject)
 	if errors.Is(err, domain.ErrNotFound) {
@@ -73,43 +77,67 @@ func (n *TriggerFailures) Handle(ctx context.Context, e events.IntegrationEvent)
 	if err != nil {
 		return fmt.Errorf("read trigger %s: %w", e.Subject, err)
 	}
-	to := t.CreatedBy
+	if fixed := t.Consecutive == 0 || off && t.IsActive; fixed {
+		return nil
+	}
+	to, key := t.CreatedBy, "disabled:"+e.ID
 	if t.KeptBy != nil {
 		to = *t.KeptBy
 	}
+	if !off {
+		if by, _ := e.Data["fired_by"].(string); by == to {
+			return nil // they ran it by hand and see how it ended
+		}
+		key = "failing:" + ws.ID() + ":" + to + ":" + t.AgentID
+	}
 	log := n.Log.With("trigger_id", t.ID, "user_id", to, "event_id", e.ID)
-	readable, err := n.Graph.Check(ctx, authz.UserSubject(to), authz.CanRead, authz.TypeResource, t.AgentID)
+	for _, id := range []string{t.ID, t.AgentID} {
+		readable, err := n.Graph.Check(ctx, authz.UserSubject(to), authz.CanRead, authz.TypeResource, id)
+		if err != nil {
+			return fmt.Errorf("may %s read %s: %w", to, id, err)
+		}
+		if !readable {
+			log.InfoContext(ctx, "Whoever set up the failing trigger may no longer read it or its agent; not mailed", "resource_id", id)
+			return nil
+		}
+	}
+	return n.once(ctx, log, key, func() error {
+		mail, err := n.compose(ctx, ws, t, e)
+		if err != nil {
+			return err
+		}
+		return n.Mail.MailUser(ctx, to, mail)
+	})
+}
+
+// once sends the mail key names unless it was sent within Window. The claim only covers the send:
+// a process that dies in it leaves the event to be redelivered, not a mail counted as sent.
+func (n *TriggerFailures) once(ctx context.Context, log *slog.Logger, key string, send func() error) error {
+	if done, err := n.Sent.Contains(ctx, key); err != nil || done {
+		return err
+	}
+	first, err := n.Sent.Claim(ctx, "sending:"+key, sendingHold)
 	if err != nil {
-		return fmt.Errorf("may %s read agent %s: %w", to, t.AgentID, err)
-	}
-	if !readable {
-		log.InfoContext(ctx, "Whoever set up the failing trigger may not read its agent; not mailed", "agent_id", t.AgentID)
-		return nil
-	}
-	key := "failing:" + ws.ID() + ":" + to + ":" + t.AgentID
-	if e.Type == service.TriggerAutoDisabled {
-		key = "disabled:" + e.ID
-	}
-	first, err := n.Sent.Claim(ctx, key, Window)
-	if err != nil {
-		return fmt.Errorf("claim the failure mail: %w", err)
+		return fmt.Errorf("claim a failure mail: %w", err)
 	}
 	if !first {
-		return nil
+		return fmt.Errorf("failure mail %s is being sent", key)
 	}
-	mail, err := n.compose(ctx, ws, t, e)
-	if err == nil {
-		err = n.Mail.MailUser(ctx, to, mail)
-	}
-	if errors.Is(err, identityapi.ErrNoAddress) {
+	ending := context.WithoutCancel(ctx)
+	defer func() {
+		if err := n.Sent.Release(ending, "sending:"+key); err != nil {
+			log.ErrorContext(ctx, "The claim of a failure mail was not released", "error", err)
+		}
+	}()
+	switch err := send(); {
+	case errors.Is(err, identityapi.ErrNoAddress):
 		log.WarnContext(ctx, "Whoever set up the failing trigger has no email; not mailed")
 		return nil
+	case err != nil:
+		return fmt.Errorf("mail a failing trigger: %w", err)
 	}
-	if err != nil {
-		if rerr := n.Sent.Release(ctx, key); rerr != nil {
-			log.ErrorContext(ctx, "The claim of a failure mail that was not sent was not released", "error", rerr)
-		}
-		return fmt.Errorf("mail the failure of trigger %s to %s: %w", t.ID, to, err)
+	if err := n.Sent.Keep(ending, key); err != nil {
+		log.ErrorContext(ctx, "A failure mail that was sent was not recorded; another may follow", "error", err)
 	}
 	return nil
 }
@@ -130,7 +158,7 @@ func (n *TriggerFailures) compose(ctx context.Context, ws scope.Workspace, t dom
 	triggerPage := strings.TrimRight(n.AppURL, "/") + "/w/" + url.PathEscape(slug) + "/triggers/" + url.PathEscape(t.ID)
 	why := reason(e.Data)
 
-	if e.Type == service.TriggerAutoDisabled {
+	if e.Type == events.TriggerAutoDisabled {
 		return letter("“"+t.Name+"” is switched off",
 			agent+" failed “"+t.Name+"” "+fmt.Sprint(e.Data["consecutive_failures"])+" times in a row, so it no longer runs. Fix the cause and turn it back on.",
 			why, "Turn it back on", triggerPage), nil

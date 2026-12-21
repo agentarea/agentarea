@@ -8,7 +8,6 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/lifecycle"
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/notify"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/service"
 )
 
 // FailureMailDeps are what failure mail needs beyond the module's own deps.
@@ -41,7 +40,7 @@ func (m *Module) FailureMail(p FailureMailDeps) ([]lifecycle.Component, error) {
 		Triggers: m.svc, Graph: m.d.Graph, Agents: p.Agents, Slugs: m.d.Slugs,
 		Mail: p.Mail, Sent: p.Sent, AppURL: m.d.AppURL, Log: log,
 	}
-	topics := []string{events.DomainEventsTopic(service.TriggerFailing), events.DomainEventsTopic(service.TriggerAutoDisabled)}
+	topics := []string{events.DomainEventsTopic(events.TriggerFailing), events.DomainEventsTopic(events.TriggerAutoDisabled)}
 	return []lifecycle.Component{
 		eventGroup("triggers-failure-mail", m.d.Subscriber, topics, events.FailureMailGroup, h.Handle,
 			func(ctx context.Context, e events.IntegrationEvent) error {

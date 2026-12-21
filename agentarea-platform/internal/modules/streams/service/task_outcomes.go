@@ -100,6 +100,7 @@ func (s *Service) CountTaskOutcome(ctx context.Context, e events.IntegrationEven
 			return err
 		}
 		why := failure{taskID: taskID}
+		why.firedBy, _ = task.Parameters["fired_by"].(string)
 		if reason != nil {
 			why.reason = *reason
 		}

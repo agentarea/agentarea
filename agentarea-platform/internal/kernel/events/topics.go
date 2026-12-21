@@ -33,6 +33,13 @@ const (
 	SandboxesGroup = "sandboxes"
 )
 
+// Domain events of a trigger's run of failures: its first failure after a success, and its
+// switching off at the threshold.
+const (
+	TriggerFailing      = "trigger.failing"
+	TriggerAutoDisabled = "trigger.auto_disabled"
+)
+
 // BusRetention is how long a topic keeps its entries; DeadLetterRetention
 // how long dead letters wait for an operator.
 const (

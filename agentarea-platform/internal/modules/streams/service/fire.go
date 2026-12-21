@@ -470,7 +470,7 @@ func (f firer) write(ctx context.Context, status, reason, taskID string, took ti
 		if !tracked {
 			return nil
 		}
-		disabled, err = f.s.track(ctx, sess, t, status, firstOf(r.Actor, t.CreatedBy), failure{reason: reason, taskID: taskID}, now)
+		disabled, err = f.s.track(ctx, sess, t, status, firstOf(r.Actor, t.CreatedBy), failure{reason: reason, taskID: taskID, firedBy: r.FiredBy}, now)
 		return err
 	})
 	if err != nil {
@@ -493,15 +493,8 @@ func (s *Service) track(ctx context.Context, sess db.Session, t domain.Trigger, 
 	return s.countFailure(ctx, sess, t.ID, actor, why, now)
 }
 
-// Domain events of a trigger's run of failures (the outbox publishes them): its first failure
-// after a success, and its switching off at the threshold.
-const (
-	TriggerFailing      = "trigger.failing"
-	TriggerAutoDisabled = "trigger.auto_disabled"
-)
-
-// failure is why a firing or its task failed, and the task when one started.
-type failure struct{ reason, taskID string }
+// failure is why a firing or its task failed, the task when one started, and who ran it by hand.
+type failure struct{ reason, taskID, firedBy string }
 
 // countFailure is _count_failure: one more consecutive failure. The first of a run writes
 // trigger.failing; at the threshold the trigger is switched off (its open batches closed,
@@ -513,13 +506,14 @@ func (s *Service) countFailure(ctx context.Context, sess db.Session, triggerID, 
 	}
 	data := map[string]any{
 		"trigger_id": triggerID, "workspace_id": sess.Workspace().ID(), "consecutive_failures": count.Failures,
-		"error": why.reason, "task_id": why.taskID, "aggregate_id": triggerID, "aggregate_type": "trigger",
+		"error": why.reason, "task_id": why.taskID, "fired_by": why.firedBy,
+		"aggregate_id": triggerID, "aggregate_type": "trigger",
 	}
 	if count.Failures < count.Threshold {
 		if count.Failures > 1 {
 			return nil, nil
 		}
-		return nil, events.Publish(ctx, sess, actor, events.NewEnvelope(TriggerFailing, data))
+		return nil, events.Publish(ctx, sess, actor, events.NewEnvelope(events.TriggerFailing, data))
 	}
 	s.log.WarnContext(ctx, "Disabling trigger after consecutive failures, its failure threshold",
 		"trigger_id", triggerID, "failures", count.Failures)
@@ -537,7 +531,7 @@ func (s *Service) countFailure(ctx context.Context, sess db.Session, triggerID, 
 		}
 	}
 	data["disabled_at"], data["reason"] = naiveISO(now), "consecutive_failures_threshold_exceeded"
-	if err := events.Publish(ctx, sess, actor, events.NewEnvelope(TriggerAutoDisabled, data)); err != nil {
+	if err := events.Publish(ctx, sess, actor, events.NewEnvelope(events.TriggerAutoDisabled, data)); err != nil {
 		return nil, err
 	}
 	return &cur, nil
