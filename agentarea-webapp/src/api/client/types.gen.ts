@@ -677,6 +677,199 @@ export type AgentUpdate = {
 };
 
 /**
+ * AgentVersionSummary
+ *
+ * One saved version of an agent, without its state.
+ */
+export type AgentVersionSummary = {
+  /**
+   * Number
+   */
+  number: number;
+  /**
+   * Current
+   */
+  current: boolean;
+  /**
+   * Origin
+   *
+   * What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+   */
+  origin: "create" | "edit" | "skill" | "restore" | "migration";
+  /**
+   * Changes
+   *
+   * What differs from the version before.
+   */
+  changes: Array<
+    | "instruction"
+    | "model"
+    | "reasoning"
+    | "tools"
+    | "approvals"
+    | "skills"
+    | "behaviour"
+  >;
+  /**
+   * Restored From
+   */
+  restored_from?: number | null;
+  /**
+   * Created By
+   */
+  created_by: string;
+  /**
+   * Acting Agent Id
+   *
+   * The agent that made the change on the user's behalf.
+   */
+  acting_agent_id?: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+};
+
+/**
+ * AgentVersionSkill
+ *
+ * A skill an agent version had, and which version of the skill.
+ */
+export type AgentVersionSkill = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Version Id
+   */
+  version_id?: string | null;
+};
+
+/**
+ * AgentVersionMissing
+ *
+ * Something a version used that the workspace no longer has.
+ */
+export type AgentVersionMissing = {
+  /**
+   * Kind
+   */
+  kind: "model" | "client" | "connection" | "agent" | "tool" | "skill";
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+};
+
+/**
+ * AgentVersionDetail
+ *
+ * A version with everything a run on it acted on.
+ */
+export type AgentVersionDetail = {
+  /**
+   * Number
+   */
+  number: number;
+  /**
+   * Current
+   */
+  current: boolean;
+  /**
+   * Origin
+   *
+   * What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+   */
+  origin: "create" | "edit" | "skill" | "restore" | "migration";
+  /**
+   * Changes
+   *
+   * What differs from the version before.
+   */
+  changes: Array<
+    | "instruction"
+    | "model"
+    | "reasoning"
+    | "tools"
+    | "approvals"
+    | "skills"
+    | "behaviour"
+  >;
+  /**
+   * Restored From
+   */
+  restored_from?: number | null;
+  /**
+   * Created By
+   */
+  created_by: string;
+  /**
+   * Acting Agent Id
+   *
+   * The agent that made the change on the user's behalf.
+   */
+  acting_agent_id?: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Instruction
+   */
+  instruction?: string | null;
+  /**
+   * Model Id
+   */
+  model_id?: string | null;
+  /**
+   * Client Id
+   */
+  client_id?: string | null;
+  /**
+   * Agent Type
+   */
+  agent_type: string;
+  /**
+   * Planning
+   */
+  planning: boolean;
+  /**
+   * A2Ui Enabled
+   */
+  a2ui_enabled: boolean;
+  /**
+   * Reasoning Effort
+   */
+  reasoning_effort?: string | null;
+  /**
+   * Reasoning Max Tokens
+   */
+  reasoning_max_tokens?: number | null;
+  answer_check?: AnswerCheckPolicy | null;
+  /**
+   * Tools
+   */
+  tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig>;
+  /**
+   * Skills
+   */
+  skills: Array<AgentVersionSkill>;
+  /**
+   * Missing
+   */
+  missing: Array<AgentVersionMissing>;
+};
+
+/**
  * AnalyticsResponse
  */
 export type AnalyticsResponse = {
@@ -11208,6 +11401,12 @@ export type TaskResponse = {
    * Total Tokens
    */
   total_tokens?: number | null;
+  /**
+   * Agent Version
+   *
+   * Version of the agent the task last started on; null when it was not recorded.
+   */
+  agent_version?: number | null;
 };
 
 /**
@@ -11398,6 +11597,12 @@ export type TaskWithAgent = {
    * Total Tokens
    */
   total_tokens?: number | null;
+  /**
+   * Agent Version
+   *
+   * Version of the agent the task last started on; null when it was not recorded.
+   */
+  agent_version?: number | null;
 };
 
 /**
@@ -14418,6 +14623,105 @@ export type AgentUpdateWritable = {
 };
 
 /**
+ * AgentVersionDetail
+ *
+ * A version with everything a run on it acted on.
+ */
+export type AgentVersionDetailWritable = {
+  /**
+   * Number
+   */
+  number: number;
+  /**
+   * Current
+   */
+  current: boolean;
+  /**
+   * Origin
+   *
+   * What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+   */
+  origin: "create" | "edit" | "skill" | "restore" | "migration";
+  /**
+   * Changes
+   *
+   * What differs from the version before.
+   */
+  changes: Array<
+    | "instruction"
+    | "model"
+    | "reasoning"
+    | "tools"
+    | "approvals"
+    | "skills"
+    | "behaviour"
+  >;
+  /**
+   * Restored From
+   */
+  restored_from?: number | null;
+  /**
+   * Created By
+   */
+  created_by: string;
+  /**
+   * Acting Agent Id
+   *
+   * The agent that made the change on the user's behalf.
+   */
+  acting_agent_id?: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Instruction
+   */
+  instruction?: string | null;
+  /**
+   * Model Id
+   */
+  model_id?: string | null;
+  /**
+   * Client Id
+   */
+  client_id?: string | null;
+  /**
+   * Agent Type
+   */
+  agent_type: string;
+  /**
+   * Planning
+   */
+  planning: boolean;
+  /**
+   * A2Ui Enabled
+   */
+  a2ui_enabled: boolean;
+  /**
+   * Reasoning Effort
+   */
+  reasoning_effort?: string | null;
+  /**
+   * Reasoning Max Tokens
+   */
+  reasoning_max_tokens?: number | null;
+  answer_check?: AnswerCheckPolicy | null;
+  /**
+   * Tools
+   */
+  tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable>;
+  /**
+   * Skills
+   */
+  skills: Array<AgentVersionSkill>;
+  /**
+   * Missing
+   */
+  missing: Array<AgentVersionMissing>;
+};
+
+/**
  * ConnectionToolConfig
  *
  * A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.
@@ -15925,6 +16229,119 @@ export type RestoreAgentV1AgentsAgentIdRestorePostResponses = {
 
 export type RestoreAgentV1AgentsAgentIdRestorePostResponse =
   RestoreAgentV1AgentsAgentIdRestorePostResponses[keyof RestoreAgentV1AgentsAgentIdRestorePostResponses];
+
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetData = {
+  body?: never;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions";
+};
+
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetError =
+  ListAgentVersionsV1AgentsAgentIdVersionsGetErrors[keyof ListAgentVersionsV1AgentsAgentIdVersionsGetErrors];
+
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetResponses = {
+  /**
+   * Response List Agent Versions V1 Agents  Agent Id  Versions Get
+   *
+   * Successful Response
+   */
+  200: Array<AgentVersionSummary>;
+};
+
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetResponse =
+  ListAgentVersionsV1AgentsAgentIdVersionsGetResponses[keyof ListAgentVersionsV1AgentsAgentIdVersionsGetResponses];
+
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetData = {
+  body?: never;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Number
+     */
+    number: number;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}";
+};
+
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetError =
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors[keyof GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors];
+
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: AgentVersionDetail;
+};
+
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponse =
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses[keyof GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses];
+
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostData = {
+  body?: never;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Number
+     */
+    number: number;
+  };
+  query?: {
+    /**
+     * Skip Missing
+     */
+    skip_missing?: boolean;
+  };
+  url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}/restore";
+};
+
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostError =
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors[keyof RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors];
+
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: AgentResponse;
+  };
+
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponse =
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses[keyof RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses];
 
 export type ListAgentTasksV1AgentsAgentIdTasksGetData = {
   body?: never;

@@ -151,6 +151,54 @@ export const zAgentToolConfig = z.object({
 });
 
 /**
+ * AgentVersionSummary
+ *
+ * One saved version of an agent, without its state.
+ */
+export const zAgentVersionSummary = z.object({
+  number: z.int(),
+  current: z.boolean(),
+  origin: z.enum(["create", "edit", "skill", "restore", "migration"]),
+  changes: z.array(
+    z.enum([
+      "instruction",
+      "model",
+      "reasoning",
+      "tools",
+      "approvals",
+      "skills",
+      "behaviour",
+    ])
+  ),
+  restored_from: z.int().nullish(),
+  created_by: z.string(),
+  acting_agent_id: z.string().nullish(),
+  created_at: z.iso.datetime(),
+});
+
+/**
+ * AgentVersionSkill
+ *
+ * A skill an agent version had, and which version of the skill.
+ */
+export const zAgentVersionSkill = z.object({
+  id: z.string(),
+  name: z.string(),
+  version_id: z.string().nullish(),
+});
+
+/**
+ * AgentVersionMissing
+ *
+ * Something a version used that the workspace no longer has.
+ */
+export const zAgentVersionMissing = z.object({
+  kind: z.enum(["model", "client", "connection", "agent", "tool", "skill"]),
+  id: z.string(),
+  name: z.string(),
+});
+
+/**
  * AnalyticsResponse
  */
 export const zAnalyticsResponse = z.object({
@@ -1902,6 +1950,46 @@ export const zAgentUpdate = z.object({
   tools: z
     .array(z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig]))
     .nullish(),
+});
+
+/**
+ * AgentVersionDetail
+ *
+ * A version with everything a run on it acted on.
+ */
+export const zAgentVersionDetail = z.object({
+  number: z.int(),
+  current: z.boolean(),
+  origin: z.enum(["create", "edit", "skill", "restore", "migration"]),
+  changes: z.array(
+    z.enum([
+      "instruction",
+      "model",
+      "reasoning",
+      "tools",
+      "approvals",
+      "skills",
+      "behaviour",
+    ])
+  ),
+  restored_from: z.int().nullish(),
+  created_by: z.string(),
+  acting_agent_id: z.string().nullish(),
+  created_at: z.iso.datetime(),
+  instruction: z.string().nullish(),
+  model_id: z.string().nullish(),
+  client_id: z.string().nullish(),
+  agent_type: z.string(),
+  planning: z.boolean(),
+  a2ui_enabled: z.boolean(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  tools: z.array(
+    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig])
+  ),
+  skills: z.array(zAgentVersionSkill),
+  missing: z.array(zAgentVersionMissing),
 });
 
 /**
@@ -4204,6 +4292,7 @@ export const zTaskResponse = z.object({
   status: z.string(),
   total_cost: z.number().nullish(),
   total_tokens: z.int().nullish(),
+  agent_version: z.int().nullish(),
 });
 
 /**
@@ -4285,6 +4374,7 @@ export const zTaskWithAgent = z.object({
   status: z.string(),
   total_cost: z.number().nullish(),
   total_tokens: z.int().nullish(),
+  agent_version: z.int().nullish(),
 });
 
 /**
@@ -5993,6 +6083,46 @@ export const zAgentUpdateWritable = z.object({
     .nullish(),
 });
 
+/**
+ * AgentVersionDetail
+ *
+ * A version with everything a run on it acted on.
+ */
+export const zAgentVersionDetailWritable = z.object({
+  number: z.int(),
+  current: z.boolean(),
+  origin: z.enum(["create", "edit", "skill", "restore", "migration"]),
+  changes: z.array(
+    z.enum([
+      "instruction",
+      "model",
+      "reasoning",
+      "tools",
+      "approvals",
+      "skills",
+      "behaviour",
+    ])
+  ),
+  restored_from: z.int().nullish(),
+  created_by: z.string(),
+  acting_agent_id: z.string().nullish(),
+  created_at: z.iso.datetime(),
+  instruction: z.string().nullish(),
+  model_id: z.string().nullish(),
+  client_id: z.string().nullish(),
+  agent_type: z.string(),
+  planning: z.boolean(),
+  a2ui_enabled: z.boolean(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  tools: z.array(
+    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfigWritable])
+  ),
+  skills: z.array(zAgentVersionSkill),
+  missing: z.array(zAgentVersionMissing),
+});
+
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
   z.object({
     resource_path: z.string(),
@@ -6354,6 +6484,46 @@ export const zRestoreAgentV1AgentsAgentIdRestorePostPath = z.object({
  * Successful Response
  */
 export const zRestoreAgentV1AgentsAgentIdRestorePostResponse = zAgentResponse;
+
+export const zListAgentVersionsV1AgentsAgentIdVersionsGetPath = z.object({
+  agent_id: z.string(),
+});
+
+/**
+ * Response List Agent Versions V1 Agents  Agent Id  Versions Get
+ *
+ * Successful Response
+ */
+export const zListAgentVersionsV1AgentsAgentIdVersionsGetResponse =
+  z.array(zAgentVersionSummary);
+
+export const zGetAgentVersionV1AgentsAgentIdVersionsNumberGetPath = z.object({
+  agent_id: z.string(),
+  number: z.int().gte(1),
+});
+
+/**
+ * Successful Response
+ */
+export const zGetAgentVersionV1AgentsAgentIdVersionsNumberGetResponse =
+  zAgentVersionDetail;
+
+export const zRestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostPath =
+  z.object({
+    agent_id: z.string(),
+    number: z.int().gte(1),
+  });
+
+export const zRestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostQuery =
+  z.object({
+    skip_missing: z.boolean().optional().default(false),
+  });
+
+/**
+ * Successful Response
+ */
+export const zRestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponse =
+  zAgentResponse;
 
 export const zListAgentTasksV1AgentsAgentIdTasksGetPath = z.object({
   agent_id: z.uuid(),

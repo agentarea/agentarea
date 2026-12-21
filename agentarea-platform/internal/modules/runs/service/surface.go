@@ -131,6 +131,8 @@ type Task struct {
 	Metadata                            wirejson.Object
 	CreatedAt, UpdatedAt                time.Time
 	Provenance                          Provenance
+	// AgentVersion is the version of its agent the task last started on, nil when unrecorded.
+	AgentVersion *int32
 }
 
 func objectOf(raw string) wirejson.Object {
@@ -188,6 +190,9 @@ func taskOf(r store.SurfaceTaskRow) (Task, error) {
 			CausationID: store.TextPtr(r.CausationID), ParentTaskID: uuidPtr(r.ParentTaskID), Depth: int(r.Depth),
 			TaskDefinitionID: uuidPtr(r.TaskDefinitionID), SourceIdentity: store.TextPtr(r.SourceIdentity),
 		},
+	}
+	if r.AgentVersion.Valid {
+		t.AgentVersion = &r.AgentVersion.Int32
 	}
 	if r.CreatedAt.Valid {
 		t.CreatedAt = r.CreatedAt.Time.UTC()
@@ -499,7 +504,15 @@ func TaskResponseJSON(t Task, c authn.Caller) wirejson.Object {
 		{Key: "scheduled_at", Value: isoOrNil(t.ScheduledAt)},
 		{Key: "created_by", Value: t.CreatedBy},
 		{Key: "provenance", Value: provenanceJSON(t.Provenance)},
+		{Key: "agent_version", Value: versionOrNil(t.AgentVersion)},
 	}
+}
+
+func versionOrNil(v *int32) any {
+	if v == nil {
+		return nil
+	}
+	return int64(*v)
 }
 
 // TaskWithAgentJSON is TaskWithAgent in its field order.

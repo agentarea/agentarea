@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
@@ -36,7 +37,13 @@ func (d Definitions) Definition(ctx context.Context, ws scope.Workspace, agentID
 	if !ok {
 		return api.Definition{}, api.ErrNotFound
 	}
-	return definitionOf(a), nil
+	out := definitionOf(a)
+	err = d.Service.read(ctx, ws, func(sess db.Session) error {
+		var err error
+		out.Version, err = versions().Number(ctx, sess, id)
+		return err
+	})
+	return out, err
 }
 
 func definitionOf(a domain.Agent) api.Definition {

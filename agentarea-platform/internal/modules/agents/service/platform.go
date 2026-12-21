@@ -84,7 +84,7 @@ func (s *Service) ensurePlatform(ctx context.Context, c authn.Caller) (domain.Ag
 		ModelID: modelID, Tools: raw, AgentType: "stateless",
 	}
 	if err := s.write(ctx, ws, func(sess db.Session) error {
-		return s.insertAgent(ctx, sess, c, &a, nil, s.d.Now())
+		return s.insertAgent(ctx, sess, c, &a, nil, nil, s.d.Now())
 	}); err != nil {
 		// A concurrent first visit created it: theirs stands.
 		if existing, ok, lerr := s.load(ctx, ws, uuid.MustParse(a.ID), false); lerr == nil && ok {

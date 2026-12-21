@@ -90,7 +90,7 @@ const GROUPS: Group[] = [
     labelKey: "quality",
     entries: [
       { key: "evals", path: "evals", icon: FlaskConical, soon: true },
-      { key: "versions", path: "versions", icon: History, soon: true },
+      { key: "versions", path: "versions", icon: History },
     ],
   },
 ];

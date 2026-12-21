@@ -1003,6 +1003,58 @@
       "versions": "Versions",
       "soon": "soon"
     },
+    "versionsPage": {
+      "title": "Version {number}",
+      "list": "Agent versions",
+      "current": "current",
+      "created": "Agent created",
+      "historyStart": "Start of history",
+      "skillChanged": "A skill changed",
+      "restored": "Back to version {number}",
+      "fields": {
+        "instruction": "Instruction",
+        "model": "Model",
+        "reasoning": "Reasoning",
+        "tools": "Tools",
+        "approvals": "Approvals",
+        "skills": "Skills",
+        "behaviour": "Behaviour"
+      },
+      "kinds": {
+        "model": "Model",
+        "client": "Client",
+        "connection": "Connection",
+        "agent": "Agent",
+        "skill": "Skill",
+        "reasoning": "Reasoning"
+      },
+      "behaviours": {
+        "planning": "Makes a plan",
+        "a2ui": "Answers with an interface",
+        "answerCheck": "Checks the answer before sending",
+        "stateless": "Standard agent",
+        "stateful": "Remembers past tasks"
+      },
+      "unnamed": "{kind} {id}",
+      "againstPrevious": "What changed",
+      "againstCurrent": "Compared to current",
+      "sameLines": "{count, plural, one {# unchanged line} other {# unchanged lines}}",
+      "marks": {
+        "added": "Added:",
+        "removed": "Removed:",
+        "changed": "Changed:"
+      },
+      "noDifference": "No differences.",
+      "firstVersion": "This is the first version, there is nothing to compare it with.",
+      "sameAsCurrent": "This is the current version.",
+      "empty": "No versions yet",
+      "emptyHint": "The first one appears when the agent is saved.",
+      "restore": "Restore this version",
+      "restoreTitle": "Restore version {number}?",
+      "restoreDescription": "The agent becomes what it was in this version. The current one stays in the history. Policies, schedule and channels do not change, and running tasks finish as they started.",
+      "restoreMissing": "These no longer exist, the agent comes back without:",
+      "restoreFailed": "Could not restore the version"
+    },
     "lastTask": "Last run",
     "noTasksYet": "No tasks yet",
     "fromBundle": "Bundle · {name}",
@@ -2383,6 +2435,7 @@
     "taskId": "Task ID",
     "agent": "Agent",
     "executionId": "Execution ID",
+    "agentVersion": "Agent version",
     "parentTask": "Parent Task",
     "agentInfo": "Agent info",
     "failedToLoadAgent": "Failed to load agent details.",

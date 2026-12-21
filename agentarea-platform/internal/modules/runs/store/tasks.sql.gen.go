@@ -97,6 +97,31 @@ func (q *Queries) MergeTaskMetadata(ctx context.Context, arg MergeTaskMetadataPa
 	return result.RowsAffected(), nil
 }
 
+const setTaskAgentVersion = `-- name: SetTaskAgentVersion :execrows
+UPDATE tasks SET agent_version = $1, updated_at = $2::timestamp
+WHERE id = $3 AND workspace_id = $4
+`
+
+type SetTaskAgentVersionParams struct {
+	AgentVersion pgtype.Int4
+	Now          pgtype.Timestamp
+	ID           uuid.UUID
+	WorkspaceID  string
+}
+
+func (q *Queries) SetTaskAgentVersion(ctx context.Context, arg SetTaskAgentVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setTaskAgentVersion,
+		arg.AgentVersion,
+		arg.Now,
+		arg.ID,
+		arg.WorkspaceID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setTaskOutcome = `-- name: SetTaskOutcome :execrows
 UPDATE tasks SET
     status = $1::text,

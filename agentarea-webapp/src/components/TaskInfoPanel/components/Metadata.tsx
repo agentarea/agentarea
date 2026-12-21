@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { Activity, GitFork, Hash } from "lucide-react";
+import { Activity, GitFork, Hash, History } from "lucide-react";
 import { AgentIdentity } from "@/components/AgentIdentity";
 import {
   InfoPanelField,
@@ -39,6 +39,18 @@ export default function Metadata({ task }: MetadataProps) {
           />
         </InfoPanelValueBox>
       </InfoPanelField>
+
+      {task.agent_version != null && (
+        <InfoPanelField label={t("agentVersion")} icon={History}>
+          <InfoPanelValueBox
+            href={`/agents/${task.agent_id}/versions?v=${task.agent_version}`}
+            newTab
+            className="px-3 text-[13px]"
+          >
+            {task.agent_version}
+          </InfoPanelValueBox>
+        </InfoPanelField>
+      )}
 
       {task.execution_id && (
         <InfoPanelField label={t("executionId")} icon={Activity}>

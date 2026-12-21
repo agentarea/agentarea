@@ -28,6 +28,7 @@ func Mount(r chi.Router, errs *httpx.Errors, e Edge, s *Server) {
 	on(request{body: updateBody}).Patch(p+"/{agent_id}", w.UpdateAgentV1AgentsAgentIdPatch)
 	on(request{}).Delete(p+"/{agent_id}", w.DeleteAgentV1AgentsAgentIdDelete)
 	on(request{}).Post(p+"/{agent_id}/restore", w.RestoreAgentV1AgentsAgentIdRestorePost)
+	mountVersions(on, w)
 
 	c := httpx.WorkspacePrefix + "/skill-collections"
 	cid := []string{"collection_id"}

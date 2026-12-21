@@ -137,11 +137,18 @@ func TestOutcomeKeepsResultOrderAndMergesMetadata(t *testing.T) {
 	if _, err := r.MergeMetadata(ctx, s, task.ID, map[string]any{"agent_config_hash": "v2:x"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	if ok, err := r.SetAgentVersion(ctx, s, task.ID, 3, time.Now()); err != nil || !ok {
+		t.Fatalf("set agent version %v %v", ok, err)
+	}
 	var result, meta, status string
 	var completed *time.Time
-	if err := pool.QueryRow(ctx, `SELECT result::text, task_metadata::text, status, completed_at FROM tasks WHERE id = $1`, task.ID).
-		Scan(&result, &meta, &status, &completed); err != nil {
+	var version int
+	if err := pool.QueryRow(ctx, `SELECT result::text, task_metadata::text, status, completed_at, agent_version FROM tasks WHERE id = $1`, task.ID).
+		Scan(&result, &meta, &status, &completed, &version); err != nil {
 		t.Fatal(err)
+	}
+	if version != 3 {
+		t.Errorf("agent version %d", version)
 	}
 	if want := `{"response": "done", "validation_state": "passed", "total_cost": "0.5", "own_cost": "0.5"}`; result != want {
 		t.Fatalf("result %s\nwant   %s", result, want)

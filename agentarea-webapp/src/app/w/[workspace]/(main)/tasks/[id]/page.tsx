@@ -218,6 +218,7 @@ export default function TaskDetailsPage() {
                   agent_name: task.agent_name,
                   agent_description: task.agent_description,
                   created_at: task.created_at || "",
+                  agent_version: task.agent_version,
                   execution_id: task.execution_id || null,
                   result: task.result,
                   provenance: task.provenance,

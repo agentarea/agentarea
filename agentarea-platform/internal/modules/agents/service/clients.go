@@ -553,7 +553,7 @@ func (x *Clients) HarnessAgent(ctx context.Context, c authn.Caller, id uuid.UUID
 				ID: uuid.NewString(), Name: row.Name, Status: domain.StatusActive, ClientID: &client, HarnessClientID: &client,
 				Tools: []byte("[]"), A2UIEnabled: ptr(false), AgentType: "stateless",
 			}
-			return s.insertAgent(ctx, sess, c, &a, nil, s.d.Now())
+			return s.insertAgent(ctx, sess, c, &a, nil, nil, s.d.Now())
 		})
 	}); err != nil {
 		return View{}, err

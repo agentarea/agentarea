@@ -116,10 +116,12 @@ type Deps struct {
 type agentStore interface {
 	Insert(ctx context.Context, s db.Session, createdBy string, a domain.Agent, now time.Time) error
 	Get(ctx context.Context, s db.Session, id uuid.UUID) (domain.Agent, bool, error)
+	Lock(ctx context.Context, s db.Session, id uuid.UUID) (domain.Agent, bool, error)
 	BySlug(ctx context.Context, s db.Session, slug string) (domain.Agent, bool, error)
 	ByRegistryItem(ctx context.Context, s db.Session, item string) (domain.Agent, bool, error)
 	List(ctx context.Context, s db.Session) ([]domain.Agent, error)
 	Update(ctx context.Context, s db.Session, a domain.Agent, now time.Time) error
+	MoveStatus(ctx context.Context, s db.Session, id uuid.UUID, from, to string, now time.Time) error
 	Delete(ctx context.Context, s db.Session, id uuid.UUID) (bool, error)
 	Skills(ctx context.Context, s db.Session, id uuid.UUID) ([]domain.SkillRef, error)
 	SetSkills(ctx context.Context, s db.Session, id uuid.UUID, skills []uuid.UUID, now time.Time) error

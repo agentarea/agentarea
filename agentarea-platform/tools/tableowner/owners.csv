@@ -1,6 +1,7 @@
 table,owner
 agent_skills,agents
 agent_wallets,wallet
+agent_versions,agents
 agentarea_enterprise.resource_usage_claim_prunes,enterprise
 agentarea_enterprise.resource_usage_compactions,enterprise
 agentarea_enterprise.resource_usage_event_ids,enterprise

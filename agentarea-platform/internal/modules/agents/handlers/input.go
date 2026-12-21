@@ -30,11 +30,12 @@ func inputFrom(ctx context.Context) input {
 	return in
 }
 
-// request is one route's parameters: path UUIDs, then query, then body.
+// request is one route's parameters: path UUIDs, path numbers (from 1), then query, then body.
 type request struct {
-	pathUUIDs []string
-	query     func(q map[string][]string, in *input, errs *[]httpx.FieldError)
-	body      func(v any, in *input, errs *[]httpx.FieldError)
+	pathUUIDs   []string
+	pathNumbers []string
+	query       func(q map[string][]string, in *input, errs *[]httpx.FieldError)
+	body        func(v any, in *input, errs *[]httpx.FieldError)
 	// optionalBody admits a missing body.
 	optionalBody bool
 }
@@ -49,6 +50,11 @@ func (rq request) middleware(errs *httpx.Errors) func(http.Handler) http.Handler
 			}
 			for _, name := range rq.pathUUIDs {
 				if _, fe := httpx.ValidateUUID(chi.URLParam(r, name), "path", name); fe != nil {
+					fes = append(fes, *fe)
+				}
+			}
+			for _, name := range rq.pathNumbers {
+				if _, fe := httpx.ValidateInt(chi.URLParam(r, name), numberBounds(), "path", name); fe != nil {
 					fes = append(fes, *fe)
 				}
 			}

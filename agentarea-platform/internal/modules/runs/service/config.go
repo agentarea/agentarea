@@ -124,10 +124,14 @@ func (s *Service) ResolveRunConfig(ctx context.Context, p Principal, in ResolveI
 			if err == nil && !ok {
 				s.d.Log.WarnContext(ctx, "task vanished before its config hash could be recorded", "task_id", in.TaskID)
 			}
+			if err != nil || !ok || def.Version == 0 {
+				return err
+			}
+			_, err = s.store.SetAgentVersion(ctx, tx, in.TaskID, def.Version, s.now())
 			return err
 		})
 		if err != nil {
-			s.d.Log.WarnContext(ctx, "failed to record the config hash", "task_id", in.TaskID, "error", err)
+			return api.RunConfig{}, fmt.Errorf("record the agent version of task %s: %w", in.TaskID, err)
 		}
 	}
 	return cfg, nil

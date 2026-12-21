@@ -17,7 +17,7 @@ SELECT id, agent_id, description, COALESCE(parameters::text, '')::text AS parame
     COALESCE(result::text, '')::text AS result, error, started_at, completed_at, execution_id,
     COALESCE(task_metadata::text, '')::text AS task_metadata, created_by, created_at, updated_at,
     scheduled_at, origin_type, origin_id, correlation_id, causation_id, parent_task_id, depth,
-    task_definition_id, source_identity
+    task_definition_id, source_identity, agent_version
 FROM tasks
 WHERE workspace_id = $1 AND agent_id = $2
   AND ($3::text IS NULL OR status = $3::text)
@@ -57,6 +57,7 @@ type SurfaceAgentTasksRow struct {
 	Depth            int32
 	TaskDefinitionID uuid.NullUUID
 	SourceIdentity   pgtype.Text
+	AgentVersion     pgtype.Int4
 }
 
 func (q *Queries) SurfaceAgentTasks(ctx context.Context, arg SurfaceAgentTasksParams) ([]SurfaceAgentTasksRow, error) {
@@ -98,6 +99,7 @@ func (q *Queries) SurfaceAgentTasks(ctx context.Context, arg SurfaceAgentTasksPa
 			&i.Depth,
 			&i.TaskDefinitionID,
 			&i.SourceIdentity,
+			&i.AgentVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -181,7 +183,7 @@ SELECT id, agent_id, description, COALESCE(parameters::text, '')::text AS parame
     COALESCE(result::text, '')::text AS result, error, started_at, completed_at, execution_id,
     COALESCE(task_metadata::text, '')::text AS task_metadata, created_by, created_at, updated_at,
     scheduled_at, origin_type, origin_id, correlation_id, causation_id, parent_task_id, depth,
-    task_definition_id, source_identity
+    task_definition_id, source_identity, agent_version
 FROM tasks
 WHERE workspace_id = $1 AND status = ANY($2::text[])
   AND ($3::uuid IS NULL OR agent_id = $3::uuid)
@@ -223,6 +225,7 @@ type SurfaceInboxPageRow struct {
 	Depth            int32
 	TaskDefinitionID uuid.NullUUID
 	SourceIdentity   pgtype.Text
+	AgentVersion     pgtype.Int4
 }
 
 func (q *Queries) SurfaceInboxPage(ctx context.Context, arg SurfaceInboxPageParams) ([]SurfaceInboxPageRow, error) {
@@ -264,6 +267,7 @@ func (q *Queries) SurfaceInboxPage(ctx context.Context, arg SurfaceInboxPagePara
 			&i.Depth,
 			&i.TaskDefinitionID,
 			&i.SourceIdentity,
+			&i.AgentVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -280,7 +284,7 @@ SELECT id, agent_id, description, COALESCE(parameters::text, '')::text AS parame
     COALESCE(result::text, '')::text AS result, error, started_at, completed_at, execution_id,
     COALESCE(task_metadata::text, '')::text AS task_metadata, created_by, created_at, updated_at,
     scheduled_at, origin_type, origin_id, correlation_id, causation_id, parent_task_id, depth,
-    task_definition_id, source_identity
+    task_definition_id, source_identity, agent_version
 FROM tasks
 WHERE id = $1 AND workspace_id = $2
 `
@@ -314,6 +318,7 @@ type SurfaceTaskRow struct {
 	Depth            int32
 	TaskDefinitionID uuid.NullUUID
 	SourceIdentity   pgtype.Text
+	AgentVersion     pgtype.Int4
 }
 
 func (q *Queries) SurfaceTask(ctx context.Context, arg SurfaceTaskParams) (SurfaceTaskRow, error) {
@@ -343,6 +348,7 @@ func (q *Queries) SurfaceTask(ctx context.Context, arg SurfaceTaskParams) (Surfa
 		&i.Depth,
 		&i.TaskDefinitionID,
 		&i.SourceIdentity,
+		&i.AgentVersion,
 	)
 	return i, err
 }
@@ -411,7 +417,7 @@ SELECT id, agent_id, description, COALESCE(parameters::text, '')::text AS parame
     COALESCE(result::text, '')::text AS result, error, started_at, completed_at, execution_id,
     COALESCE(task_metadata::text, '')::text AS task_metadata, created_by, created_at, updated_at,
     scheduled_at, origin_type, origin_id, correlation_id, causation_id, parent_task_id, depth,
-    task_definition_id, source_identity
+    task_definition_id, source_identity, agent_version
 FROM tasks
 WHERE workspace_id = $1
   AND (cardinality($2::text[]) = 0 OR status = ANY($2::text[]))
@@ -461,6 +467,7 @@ type SurfaceTaskPageRow struct {
 	Depth            int32
 	TaskDefinitionID uuid.NullUUID
 	SourceIdentity   pgtype.Text
+	AgentVersion     pgtype.Int4
 }
 
 func (q *Queries) SurfaceTaskPage(ctx context.Context, arg SurfaceTaskPageParams) ([]SurfaceTaskPageRow, error) {
@@ -506,6 +513,7 @@ func (q *Queries) SurfaceTaskPage(ctx context.Context, arg SurfaceTaskPageParams
 			&i.Depth,
 			&i.TaskDefinitionID,
 			&i.SourceIdentity,
+			&i.AgentVersion,
 		); err != nil {
 			return nil, err
 		}

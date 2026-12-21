@@ -28,6 +28,10 @@ UPDATE tasks SET
     updated_at = sqlc.arg(now)::timestamp
 WHERE id = @id AND workspace_id = @workspace_id;
 
+-- name: SetTaskAgentVersion :execrows
+UPDATE tasks SET agent_version = @agent_version, updated_at = sqlc.arg(now)::timestamp
+WHERE id = @id AND workspace_id = @workspace_id;
+
 -- name: TaskProvenance :one
 SELECT id, agent_id, correlation_id, source_identity, project_id, task_metadata FROM tasks
 WHERE id = @id AND workspace_id = @workspace_id;
