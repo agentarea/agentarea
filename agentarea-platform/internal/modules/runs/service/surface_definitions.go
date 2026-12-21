@@ -35,9 +35,13 @@ func (s *Surface) StartDefinition(ctx context.Context, c authn.Caller, in api.De
 	taskID := uuid.NewString()
 	prov := provenanceOf(c)
 	prov.TaskDefinitionID = in.DefinitionID
+	meta := map[string]any{"created_via": in.CreatedVia}
+	if in.Acceptance != nil {
+		meta[api.AcceptanceMetadataKey] = in.Acceptance.Metadata()
+	}
 	spec := runSpec{
 		TaskID: taskID, AgentID: in.AgentID, Description: ask, Parameters: params,
-		UserID: c.UserID, Metadata: map[string]any{"created_via": in.CreatedVia}, Provenance: prov, Credential: c.Credential,
+		UserID: c.UserID, Metadata: meta, Provenance: prov, Credential: c.Credential,
 	}
 	if err := s.start(ctx, c.Workspace, spec); err != nil {
 		var r *Refusal

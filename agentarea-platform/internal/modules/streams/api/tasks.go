@@ -29,6 +29,15 @@ type StoredTask struct {
 type TaskDefinition struct {
 	Description string
 	Parameters  map[string]any
+	// Acceptance is the check of each run's result; nil for none.
+	Acceptance *TaskAcceptance
+}
+
+// TaskAcceptance is a saved task's check: the agent that reads the result and how many times the
+// executor may continue after a failed check.
+type TaskAcceptance struct {
+	AgentID string
+	Repairs int
 }
 
 // FiringTasks is what TriggerService.fire reads of tasks beside starting one.

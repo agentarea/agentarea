@@ -30,7 +30,7 @@ func (q *Queries) DeleteTaskDef(ctx context.Context, arg DeleteTaskDefParams) (i
 }
 
 const getTaskDef = `-- name: GetTaskDef :one
-SELECT id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters
+SELECT id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters, acceptance
 FROM task_definitions WHERE workspace_id = $1 AND id = $2
 `
 
@@ -52,13 +52,14 @@ func (q *Queries) GetTaskDef(ctx context.Context, arg GetTaskDefParams) (TaskDef
 		&i.Description,
 		&i.AgentID,
 		&i.Parameters,
+		&i.Acceptance,
 	)
 	return i, err
 }
 
 const insertTaskDef = `-- name: InsertTaskDef :exec
-INSERT INTO task_definitions (id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters)
-VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO task_definitions (id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters, acceptance)
+VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertTaskDefParams struct {
@@ -70,6 +71,7 @@ type InsertTaskDefParams struct {
 	Description string
 	AgentID     uuid.UUID
 	Parameters  []byte
+	Acceptance  []byte
 }
 
 func (q *Queries) InsertTaskDef(ctx context.Context, arg InsertTaskDefParams) error {
@@ -82,12 +84,13 @@ func (q *Queries) InsertTaskDef(ctx context.Context, arg InsertTaskDefParams) er
 		arg.Description,
 		arg.AgentID,
 		arg.Parameters,
+		arg.Acceptance,
 	)
 	return err
 }
 
 const listTaskDefs = `-- name: ListTaskDefs :many
-SELECT id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters
+SELECT id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters, acceptance
 FROM task_definitions
 WHERE workspace_id = $1 AND ($2::uuid IS NULL OR agent_id = $2::uuid)
 ORDER BY created_at DESC
@@ -119,6 +122,7 @@ func (q *Queries) ListTaskDefs(ctx context.Context, arg ListTaskDefsParams) ([]T
 			&i.Description,
 			&i.AgentID,
 			&i.Parameters,
+			&i.Acceptance,
 		); err != nil {
 			return nil, err
 		}
@@ -147,9 +151,9 @@ func (q *Queries) TaskDefAgentStatus(ctx context.Context, arg TaskDefAgentStatus
 }
 
 const updateTaskDef = `-- name: UpdateTaskDef :exec
-UPDATE task_definitions SET name = $1, description = $2, agent_id = $3, parameters = $4,
-    updated_at = $5
-WHERE workspace_id = $6 AND id = $7
+UPDATE task_definitions SET name = $1, description = $2, agent_id = $3, parameters = $4, acceptance = $5,
+    updated_at = $6
+WHERE workspace_id = $7 AND id = $8
 `
 
 type UpdateTaskDefParams struct {
@@ -157,6 +161,7 @@ type UpdateTaskDefParams struct {
 	Description string
 	AgentID     uuid.UUID
 	Parameters  []byte
+	Acceptance  []byte
 	Now         pgtype.Timestamp
 	WorkspaceID string
 	ID          uuid.UUID
@@ -168,6 +173,7 @@ func (q *Queries) UpdateTaskDef(ctx context.Context, arg UpdateTaskDefParams) er
 		arg.Description,
 		arg.AgentID,
 		arg.Parameters,
+		arg.Acceptance,
 		arg.Now,
 		arg.WorkspaceID,
 		arg.ID,

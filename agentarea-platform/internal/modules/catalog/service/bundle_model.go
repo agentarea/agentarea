@@ -107,8 +107,23 @@ type BundleOpenAPI struct {
 type BundleTask struct {
 	Key, Name, Agent, Prompt string
 	Parameters               wirejson.Object
-	RenamedFrom              *string
+	// Acceptance is the check of each run's result; nil for none.
+	Acceptance  *BundleAcceptance
+	RenamedFrom *string
 }
+
+// BundleAcceptance is a task's check: the agent (by key) that reads the result and how many times
+// the executor may continue after a failed check.
+type BundleAcceptance struct {
+	Agent   string
+	Repairs int
+}
+
+// BundleAcceptanceDefaultRepairs is the repairs of an acceptance that names none.
+const BundleAcceptanceDefaultRepairs = 2
+
+// BundleAcceptanceMaxRepairs bounds the repairs of an acceptance.
+const BundleAcceptanceMaxRepairs = 5
 
 // BundleProject is a project grouping the bundle's agents, connections and
 // skills, each by key.
@@ -1164,9 +1179,34 @@ func bundleTaskFrom(c *checker, v any, loc []any) (BundleTask, bool) {
 	if v, ok := f.get("parameters"); ok && v != nil {
 		out.Parameters, _ = c.anyDict(v, f.at("parameters"))
 	}
+	if v, ok := f.get("acceptance"); ok && v != nil {
+		out.Acceptance = c.acceptance(v, f.at("acceptance"))
+	}
 	out.RenamedFrom = c.renamedFrom(f)
-	c.extra(o, []string{"key", "name", "agent", "prompt", "parameters", "renamed_from"}, loc)
+	c.extra(o, []string{"key", "name", "agent", "prompt", "parameters", "acceptance", "renamed_from"}, loc)
 	return out, c.count() == before
+}
+
+// acceptance reads {agent, repairs}; repairs is BundleAcceptanceDefaultRepairs when left out.
+func (c *checker) acceptance(v any, loc []any) *BundleAcceptance {
+	o, ok := c.model(v, "BundleAcceptance", loc)
+	if !ok {
+		return nil
+	}
+	f := fields{o, loc}
+	before := c.count()
+	out := BundleAcceptance{Repairs: BundleAcceptanceDefaultRepairs}
+	out.Agent = c.requiredStr(f, "agent", 1, 0)
+	if rv, ok := f.get("repairs"); ok && rv != nil {
+		if n, ok := c.integer(rv, 0, BundleAcceptanceMaxRepairs, f.at("repairs")); ok {
+			out.Repairs = int(n)
+		}
+	}
+	c.extra(o, []string{"agent", "repairs"}, loc)
+	if c.count() > before {
+		return nil
+	}
+	return &out
 }
 
 func bundleProjectFrom(c *checker, v any, loc []any) (BundleProject, bool) {
@@ -1598,8 +1638,14 @@ func (o BundleOpenAPI) dump() wirejson.Object {
 }
 
 func (t BundleTask) dump() wirejson.Object {
-	return withRenamedFrom(wirejson.Object{{Key: "key", Value: t.Key}, {Key: "name", Value: t.Name}, {Key: "agent", Value: t.Agent},
-		{Key: "prompt", Value: t.Prompt}, {Key: "parameters", Value: nonNilObject(t.Parameters)}}, t.RenamedFrom)
+	out := wirejson.Object{{Key: "key", Value: t.Key}, {Key: "name", Value: t.Name}, {Key: "agent", Value: t.Agent},
+		{Key: "prompt", Value: t.Prompt}, {Key: "parameters", Value: nonNilObject(t.Parameters)}}
+	// Written only when set, so a task without one keeps its fingerprint.
+	if t.Acceptance != nil {
+		out = append(out, wirejson.Member{Key: "acceptance", Value: wirejson.Object{
+			{Key: "agent", Value: t.Acceptance.Agent}, {Key: "repairs", Value: int64(t.Acceptance.Repairs)}}})
+	}
+	return withRenamedFrom(out, t.RenamedFrom)
 }
 
 func (p BundleProject) dump() wirejson.Object {

@@ -127,7 +127,11 @@ func (f streamsFiringTasks) Definition(ctx context.Context, ws scope.Workspace, 
 	if json.Unmarshal(d.Parameters, &params) != nil || params == nil {
 		params = map[string]any{}
 	}
-	return streamsapi.TaskDefinition{Description: d.Description, Parameters: params}, true, nil
+	out := streamsapi.TaskDefinition{Description: d.Description, Parameters: params}
+	if d.Acceptance != nil {
+		out.Acceptance = &streamsapi.TaskAcceptance{AgentID: d.Acceptance.AgentID, Repairs: d.Acceptance.Repairs}
+	}
+	return out, true, nil
 }
 
 func (f streamsFiringTasks) Origin(ctx context.Context, ws scope.Workspace, taskID string) (streamsapi.TaskOrigin, bool, error) {

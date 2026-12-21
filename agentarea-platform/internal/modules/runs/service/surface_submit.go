@@ -181,14 +181,19 @@ func (s *Surface) Submit(ctx context.Context, ws scope.Workspace, req api.TaskRe
 		id = uuid.NewString()
 	}
 	meta := req.Metadata
+	if len(req.Attachments) > 0 || req.Acceptance != nil {
+		meta = map[string]any{}
+		for k, v := range req.Metadata {
+			meta[k] = v
+		}
+	}
+	if req.Acceptance != nil {
+		meta[api.AcceptanceMetadataKey] = req.Acceptance.Metadata()
+	}
 	if len(req.Attachments) > 0 {
 		added, err := s.attachFiles(ctx, ws, id, req.Attachments, false)
 		if err != nil {
 			return api.TaskSubmitted{}, err
-		}
-		meta = map[string]any{}
-		for k, v := range req.Metadata {
-			meta[k] = v
 		}
 		params["attachments"], meta["workspace_attachments"] = added, added
 	}

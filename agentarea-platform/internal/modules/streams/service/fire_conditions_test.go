@@ -12,7 +12,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
-
+	streamsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/store/storetest"
@@ -227,5 +227,35 @@ func TestATriggersOwnQuestionsDecideItAndTheirAnswersReachTheTask(t *testing.T) 
 	f, err = g.svc.Fire(g.ctx, g.ws, service.FireRequest{TriggerID: tr.ID, Data: map[string]any{"text": "a meme"}})
 	if err != nil || f.Outcome != service.OutcomeSkipped || f.Reason != "icp_fit=0.4, viral=0.3; pass rule (AND): 0 of 1 rules matched" {
 		t.Fatalf("unmet = %+v %v", f, err)
+	}
+}
+
+func TestASavedTasksAcceptanceGoesWithItsFiring(t *testing.T) {
+	g := newFireRig(t)
+	def, bare := uuid.NewString(), uuid.NewString()
+	g.firing.Definitions = map[string]streamsapi.TaskDefinition{
+		def:  {Description: "Write it", Acceptance: &streamsapi.TaskAcceptance{AgentID: "checker", Repairs: 1}},
+		bare: {Description: "Write it"},
+	}
+	for _, id := range []string{def, bare} {
+		n := cronNew(g.agent, true)
+		n.TaskDefinitionID, n.TaskParameters = &id, map[string]any{}
+		tr, err := g.svc.Create(g.ctx, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f, err := g.svc.Fire(g.ctx, g.ws, service.FireRequest{TriggerID: tr.ID, Data: map[string]any{}}); err != nil || f.Outcome != service.OutcomeReacted {
+			t.Fatalf("firing %+v %v", f, err)
+		}
+	}
+	reqs := g.tasks.Submitted()
+	if len(reqs) != 2 {
+		t.Fatalf("submitted %+v", reqs)
+	}
+	if got := reqs[0].Acceptance; got == nil || *got != (runsapi.Acceptance{AgentID: "checker", Repairs: 1}) {
+		t.Fatalf("acceptance = %+v", got)
+	}
+	if reqs[1].Acceptance != nil {
+		t.Fatalf("a saved task without a check gave its run %+v", reqs[1].Acceptance)
 	}
 }

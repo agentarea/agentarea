@@ -41,8 +41,12 @@ func (l *Lookup) TaskDefinition(ctx context.Context, ws scope.Workspace, id stri
 	if err != nil || !ok {
 		return api.TaskDef{}, false, err
 	}
+	acceptance, err := api.DecodeTaskAcceptance(row.Acceptance)
+	if err != nil {
+		return api.TaskDef{}, false, err
+	}
 	return api.TaskDef{
 		ID: row.ID.String(), Name: row.Name, Description: row.Description, AgentID: row.AgentID.String(),
-		Parameters: row.Parameters, CreatedBy: row.CreatedBy, UpdatedAt: row.UpdatedAt,
+		Parameters: row.Parameters, CreatedBy: row.CreatedBy, UpdatedAt: row.UpdatedAt, Acceptance: acceptance,
 	}, true, nil
 }

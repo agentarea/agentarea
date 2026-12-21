@@ -50,6 +50,9 @@ type agentRun struct {
 	validationState    string
 	validationRepairs  int
 	validationTerminal bool
+	// acceptanceRepairs is how many rejected results went back to the model; acceptanceChecks names each check's subtask.
+	acceptanceRepairs int
+	acceptanceChecks  int
 
 	budgetLimit       money.Decimal
 	cost              money.Decimal

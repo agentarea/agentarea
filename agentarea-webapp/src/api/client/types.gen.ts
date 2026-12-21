@@ -10773,11 +10773,37 @@ export type TaskCreate = {
 };
 
 /**
+ * TaskAcceptance
+ *
+ * A check on a run's result: another agent reads the task's files and answers pass or fail; failing notes go back to the executor.
+ */
+export type TaskAcceptance = {
+  /**
+   * Agent Id
+   *
+   * UUID of the agent that checks the result.
+   */
+  agent_id: string;
+  /**
+   * Repairs
+   *
+   * How many times the executor may continue after a failed check before the task goes to a human.
+   */
+  repairs?: number;
+};
+
+/**
  * TaskDefinitionCreate
  *
  * A saved task: the agent, what to ask it, and the parameters to ask with.
  */
 export type TaskDefinitionCreate = {
+  /**
+   * Acceptance
+   *
+   * Optional check of each run's result.
+   */
+  acceptance?: TaskAcceptance | null;
   /**
    * Agent Id
    *
@@ -10810,6 +10836,10 @@ export type TaskDefinitionCreate = {
  * TaskDefinitionResponse
  */
 export type TaskDefinitionResponse = {
+  /**
+   * Acceptance
+   */
+  acceptance?: TaskAcceptance | null;
   /**
    * Agent Id
    */
@@ -10868,6 +10898,12 @@ export type TaskDefinitionRun = {
  * Changes to a saved task; a field left out stays as it is.
  */
 export type TaskDefinitionUpdate = {
+  /**
+   * Acceptance
+   *
+   * Null removes the check.
+   */
+  acceptance?: TaskAcceptance | null;
   /**
    * Agent Id
    */

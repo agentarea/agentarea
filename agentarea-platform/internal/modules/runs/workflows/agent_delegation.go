@@ -411,7 +411,7 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 	if err := workflow.ExecuteChildWorkflow(r.childOptions(ctx, childID), api.WorkflowAgentExecution, child).Get(ctx, &res); err != nil {
 		return res, err
 	}
-	if handOver && res.Success {
+	if handOver && res.Success && files != nil {
 		delivered, err := r.deliverFiles(ctx, created.TaskID, base)
 		if err != nil {
 			return res, err

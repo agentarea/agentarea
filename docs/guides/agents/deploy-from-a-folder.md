@@ -542,6 +542,7 @@ file per task; the body is the prompt.
 name: weekly-report
 agent: lead
 parameters: {period: week}
+acceptance: {agent: reviewer, repairs: 2}
 ---
 Write the weekly pipeline report.
 ```
@@ -550,6 +551,13 @@ Write the weekly pipeline report.
 error. The deploy saves the task; it does not run it. A schedule can run it
 with [`task`](#steps). See
 [save a task and run it again](/guides/triggers/save-a-task).
+
+`acceptance` is optional and names an agent of the bundle, by key, that checks
+every run of the task, and `repairs` (0 to 5, 2 when left out) says how many
+times the agent may be sent back to fix the result. The checker agent gets a
+read-only copy of the task's files and answers `{"pass": bool, "notes": "..."}`;
+failing notes go back to the executor, which continues, and after the repairs
+run out the task goes to a human.
 
 ## Projects
 

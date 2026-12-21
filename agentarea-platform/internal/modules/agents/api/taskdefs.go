@@ -18,6 +18,27 @@ type TaskDef struct {
 	Parameters json.RawMessage
 	CreatedBy  string
 	UpdatedAt  time.Time
+	// Acceptance is the check of each run's result; nil when the task has none.
+	Acceptance *TaskAcceptance
+}
+
+// TaskAcceptance names the agent that checks a run's result and how many times the executor may
+// continue after a failed check.
+type TaskAcceptance struct {
+	AgentID string `json:"agent_id"`
+	Repairs int    `json:"repairs"`
+}
+
+// DecodeTaskAcceptance reads the stored acceptance; nil for none.
+func DecodeTaskAcceptance(raw []byte) (*TaskAcceptance, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
+	}
+	var a TaskAcceptance
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return nil, err
+	}
+	return &a, nil
 }
 
 // TaskDefs is what the platform MCP task_definitions toolset

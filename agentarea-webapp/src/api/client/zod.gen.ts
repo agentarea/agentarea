@@ -4185,11 +4185,22 @@ export const zTaskCost = z.object({
 });
 
 /**
+ * TaskAcceptance
+ *
+ * A check on a run's result: another agent reads the task's files and answers pass or fail; failing notes go back to the executor.
+ */
+export const zTaskAcceptance = z.object({
+  agent_id: z.uuid(),
+  repairs: z.int().gte(0).lte(5).optional().default(2),
+});
+
+/**
  * TaskDefinitionCreate
  *
  * A saved task: the agent, what to ask it, and the parameters to ask with.
  */
 export const zTaskDefinitionCreate = z.object({
+  acceptance: zTaskAcceptance.nullish(),
   agent_id: z.uuid(),
   description: z.string().min(1).max(20000),
   name: z.string().min(1).max(255),
@@ -4200,6 +4211,7 @@ export const zTaskDefinitionCreate = z.object({
  * TaskDefinitionResponse
  */
 export const zTaskDefinitionResponse = z.object({
+  acceptance: zTaskAcceptance.nullish(),
   agent_id: z.uuid(),
   created_at: z.iso.datetime(),
   created_by: z.string(),
@@ -4225,6 +4237,7 @@ export const zTaskDefinitionRun = z.object({
  * Changes to a saved task; a field left out stays as it is.
  */
 export const zTaskDefinitionUpdate = z.object({
+  acceptance: zTaskAcceptance.nullish(),
   agent_id: z.uuid().nullish(),
   description: z.string().min(1).max(20000).nullish(),
   name: z.string().min(1).max(255).nullish(),

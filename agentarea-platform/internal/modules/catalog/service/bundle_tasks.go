@@ -16,6 +16,15 @@ func (p BundleProject) renamedFrom() *string { return p.RenamedFrom }
 
 func taskDetail(t BundleTask) string { return fmt.Sprintf("runs agent '%s'", t.Agent) }
 
+// taskDeps are the agents t needs: the one that runs it and the one that checks its result.
+func taskDeps(t BundleTask) []entityRef {
+	deps := []entityRef{{KindAgent, t.Agent}}
+	if t.Acceptance != nil {
+		deps = append(deps, entityRef{KindAgent, t.Acceptance.Agent})
+	}
+	return deps
+}
+
 func projectDeps(b *Bundle, p BundleProject) []entityRef {
 	out := b.connectionDeps(p.Connections)
 	if p.Parent != nil {
@@ -95,7 +104,10 @@ func (a *bundleAnalyzer) analyzeTasks(ctx context.Context, b *Bundle, agentKeys 
 		if !agentKeys[t.Agent] {
 			*issues = append(*issues, blockIssue(t.Key, fmt.Sprintf("task '%s' references unknown agent '%s'", t.Key, t.Agent)))
 		}
-		status, err := a.plan(ctx, KindTask, t, []entityRef{{KindAgent, t.Agent}}, nil)
+		if t.Acceptance != nil && !agentKeys[t.Acceptance.Agent] {
+			*issues = append(*issues, blockIssue(t.Key, fmt.Sprintf("task '%s' names unknown acceptance agent '%s'", t.Key, t.Acceptance.Agent)))
+		}
+		status, err := a.plan(ctx, KindTask, t, taskDeps(t), nil)
 		if err != nil {
 			return err
 		}
@@ -138,9 +150,13 @@ func (a *bundleAnalyzer) analyzeProjects(ctx context.Context, b *Bundle, keys ma
 	return nil
 }
 
-func (in *bundleInstaller) taskSpec(t BundleTask, agentID string) catalogapi.BundleTaskSpec {
-	return catalogapi.BundleTaskSpec{Name: t.Name, Prompt: resolvePlaceholders(t.Prompt, in.values), AgentID: agentID,
+func (in *bundleInstaller) taskSpec(t BundleTask, agentID, acceptanceAgentID string) catalogapi.BundleTaskSpec {
+	spec := catalogapi.BundleTaskSpec{Name: t.Name, Prompt: resolvePlaceholders(t.Prompt, in.values), AgentID: agentID,
 		Parameters: plainObject(t.Parameters)}
+	if t.Acceptance != nil {
+		spec.Acceptance = &catalogapi.BundleTaskAcceptance{AgentID: acceptanceAgentID, Repairs: t.Acceptance.Repairs}
+	}
+	return spec
 }
 
 func (in *bundleInstaller) installTasks(ctx context.Context) error {
@@ -155,6 +171,15 @@ func (in *bundleInstaller) installTasks(ctx context.Context) error {
 			}
 			continue
 		}
+		var acceptanceAgentID string
+		if t.Acceptance != nil {
+			if acceptanceAgentID, ok = in.agentIDs[t.Acceptance.Agent]; !ok {
+				if err := in.addSkipped(KindTask, t.Key, t.Name, fmt.Sprintf("agent '%s' was not created", t.Acceptance.Agent)); err != nil {
+					return err
+				}
+				continue
+			}
+		}
 		detail := taskDetail(t)
 		fp, err := in.fingerprint(t)
 		if err != nil {
@@ -165,7 +190,7 @@ func (in *bundleInstaller) installTasks(ctx context.Context) error {
 			return err
 		}
 		if id != nil {
-			update, err := in.needsUpdate(KindTask, t, []entityRef{{KindAgent, t.Agent}})
+			update, err := in.needsUpdate(KindTask, t, taskDeps(t))
 			if err != nil {
 				return err
 			}
@@ -174,7 +199,7 @@ func (in *bundleInstaller) installTasks(ctx context.Context) error {
 				if err := in.authorizeUpdate(ctx, KindTask, t.Key, *id); err != nil {
 					return err
 				}
-				err := tk.UpdateTask(ctx, w.c, *id, in.taskSpec(t, agentID))
+				err := tk.UpdateTask(ctx, w.c, *id, in.taskSpec(t, agentID, acceptanceAgentID))
 				if errors.Is(err, catalogapi.ErrBundleEntityGone) {
 					return installError(fmt.Sprintf("task '%s' disappeared mid-update", t.Key))
 				}
@@ -197,7 +222,7 @@ func (in *bundleInstaller) installTasks(ctx context.Context) error {
 			in.add(reusedEntity(KindTask, t.Key, t.Name, *reused))
 			continue
 		}
-		made, err := tk.CreateTask(ctx, w.c, in.taskSpec(t, agentID))
+		made, err := tk.CreateTask(ctx, w.c, in.taskSpec(t, agentID, acceptanceAgentID))
 		if err != nil {
 			return refusedInstall(err)
 		}

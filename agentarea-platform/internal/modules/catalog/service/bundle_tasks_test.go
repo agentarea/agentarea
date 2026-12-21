@@ -40,6 +40,9 @@ func (f *fakeBundleTasks) CreateTask(_ context.Context, _ authn.Caller, s catalo
 	id := fmt.Sprintf("task-%d", f.n)
 	f.names[id] = s.Name
 	f.log.add("create task %s %s for %s prompt=%q params=%v", id, s.Name, s.AgentID, s.Prompt, s.Parameters)
+	if s.Acceptance != nil {
+		f.log.add("task %s acceptance %s repairs=%d", id, s.Acceptance.AgentID, s.Acceptance.Repairs)
+	}
 	return id, nil
 }
 func (f *fakeBundleTasks) UpdateTask(_ context.Context, _ authn.Caller, id string, s catalogapi.BundleTaskSpec) error {
@@ -325,5 +328,70 @@ func TestTaskScheduleInstallsAndSwitchesModeInPlace(t *testing.T) {
 	u := f.triggers.updates[len(f.triggers.updates)-1]
 	if !u.TaskDefinitionSet || u.TaskDefinitionID != nil || u.Text != "Write it yourself" || u.AgentID != "agent-1" {
 		t.Fatalf("update = %+v", u)
+	}
+}
+
+func TestTaskAcceptanceFromAFolder(t *testing.T) {
+	load := func(front string) (Bundle, error) {
+		b, _, err := LoadBundleFolder(StrPairs{
+			{EntryFile, "schema_version: 2\nname: ops\nagents:\n  include: agents/*.md\ntasks:\n  include: tasks/*.md\n"},
+			{"agents/writer.md", "---\nname: writer\nmodel: m\n---\nWrite."},
+			{"agents/checker.md", "---\nname: checker\nmodel: m\n---\nCheck."},
+			{"tasks/t.md", "---\nname: t\nagent: writer\n" + front + "---\nGo\n"},
+		})
+		return b, err
+	}
+	b, err := load("acceptance: {agent: checker, repairs: 3}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Tasks[0].Acceptance; got == nil || got.Agent != "checker" || got.Repairs != 3 {
+		t.Fatalf("acceptance = %+v", got)
+	}
+	if b, err = load("acceptance: {agent: checker}\n"); err != nil || b.Tasks[0].Acceptance.Repairs != 2 {
+		t.Fatalf("repairs default = %+v %v", b.Tasks[0].Acceptance, err)
+	}
+	if b, err = load(""); err != nil || b.Tasks[0].Acceptance != nil {
+		t.Fatalf("no acceptance = %+v %v", b.Tasks[0].Acceptance, err)
+	}
+	for _, front := range []string{"acceptance: {repairs: 1}\n", "acceptance: {agent: checker, repairs: 6}\n",
+		"acceptance: {agent: checker, repairs: -1}\n", "acceptance: {agent: checker, extra: 1}\n", "acceptance: checker\n"} {
+		if _, err := load(front); err == nil {
+			t.Errorf("%q was accepted", front)
+		}
+	}
+}
+
+func TestTaskAcceptanceNamesAnAgentOfTheBundle(t *testing.T) {
+	f := newDeployFixture(t)
+	bad := strings.Replace(tasksBundle, `prompt: "Write the weekly report",`, `prompt: "Write the weekly report", acceptance: {agent: ghost},`, 1)
+	p := analyzeWith(t, f, bad, nil)
+	found := false
+	for _, i := range p.Issues {
+		found = found || strings.Contains(i.Message, "task 'weekly-report' names unknown acceptance agent 'ghost'")
+	}
+	if !found {
+		t.Fatalf("issues = %+v", p.Issues)
+	}
+	good := strings.Replace(tasksBundle, `prompt: "Write the weekly report",`, `prompt: "Write the weekly report", acceptance: {agent: triage, repairs: 1},`, 1)
+	if p := analyzeWith(t, f, good, nil); len(p.Issues) != 0 {
+		t.Fatalf("issues = %+v", p.Issues)
+	}
+}
+
+func TestTaskAcceptanceIsWrittenOnInstall(t *testing.T) {
+	f := newDeployFixture(t)
+	b := mustParse(t, strings.Replace(tasksBundle, `prompt: "Write the weekly report",`, `prompt: "Write the weekly report", acceptance: {agent: triage, repairs: 1},`, 1))
+	if _, _, err := f.install(t, &b, nil); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range f.log.calls {
+		if strings.HasPrefix(c, "task task-1 acceptance") {
+			got = append(got, c)
+		}
+	}
+	if want := []string{"task task-1 acceptance agent-2 repairs=1"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("calls = %q", f.log.calls)
 	}
 }

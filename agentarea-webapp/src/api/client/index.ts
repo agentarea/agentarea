@@ -2333,6 +2333,7 @@ export type {
   SyncWorkspaceRegistryV1WorkspaceRegistriesRegistryIdSyncPostErrors,
   SyncWorkspaceRegistryV1WorkspaceRegistriesRegistryIdSyncPostResponse,
   SyncWorkspaceRegistryV1WorkspaceRegistriesRegistryIdSyncPostResponses,
+  TaskAcceptance,
   TaskArtifactItem,
   TaskCommandPayload,
   TaskCost,

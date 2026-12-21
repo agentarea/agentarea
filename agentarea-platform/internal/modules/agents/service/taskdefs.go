@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -11,6 +12,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/store"
 )
@@ -52,6 +54,8 @@ type TaskDefCreate struct {
 	Description string
 	AgentID     uuid.UUID
 	Parameters  []byte
+	// Acceptance is the check of each run's result; nil for none.
+	Acceptance *api.TaskAcceptance
 }
 
 // TaskDefPatch is TaskDefinitionUpdate: nil fields stay.
@@ -60,7 +64,16 @@ type TaskDefPatch struct {
 	Description *string
 	AgentID     *uuid.UUID
 	Parameters  []byte
+	// Acceptance replaces the check; ClearAcceptance removes it.
+	Acceptance      *api.TaskAcceptance
+	ClearAcceptance bool
 }
+
+// TaskAcceptanceMaxRepairs bounds how often the executor may continue after a failed check.
+const TaskAcceptanceMaxRepairs = 5
+
+// TaskAcceptanceDefaultRepairs is the repairs of an acceptance that names none.
+const TaskAcceptanceDefaultRepairs = 2
 
 func taskDefStore() store.TaskDefs { return store.TaskDefs{} }
 
@@ -92,6 +105,25 @@ func (x *TaskDefs) requireAgent(ctx context.Context, sess db.Session, agent uuid
 		return &TaskDefInvalidError{Msg: fmt.Sprintf("Agent %s is archived; restore it first", agent)}
 	}
 	return nil
+}
+
+// acceptanceJSON validates a task's acceptance (a UUID of an agent of the workspace, repairs 0 to
+// TaskAcceptanceMaxRepairs) and returns the JSON stored; nil for none.
+func (x *TaskDefs) acceptanceJSON(ctx context.Context, sess db.Session, a *api.TaskAcceptance) ([]byte, error) {
+	if a == nil {
+		return nil, nil
+	}
+	agent, err := uuid.Parse(a.AgentID)
+	if err != nil {
+		return nil, &TaskDefInvalidError{Msg: "acceptance.agent_id must be an agent id"}
+	}
+	if a.Repairs < 0 || a.Repairs > TaskAcceptanceMaxRepairs {
+		return nil, &TaskDefInvalidError{Msg: fmt.Sprintf("acceptance.repairs must be between 0 and %d", TaskAcceptanceMaxRepairs)}
+	}
+	if err := x.requireAgent(ctx, sess, agent); err != nil {
+		return nil, err
+	}
+	return json.Marshal(api.TaskAcceptance{AgentID: agent.String(), Repairs: a.Repairs})
 }
 
 // requireUnused is _require_unused.
@@ -127,7 +159,11 @@ func (x *TaskDefs) Create(ctx context.Context, c authn.Caller, in TaskDefCreate)
 		if err := x.requireAgent(ctx, sess, in.AgentID); err != nil {
 			return err
 		}
-		row := store.TaskDefRow{ID: id, Name: in.Name, Description: in.Description, AgentID: in.AgentID, Parameters: in.Parameters}
+		acceptance, err := x.acceptanceJSON(ctx, sess, in.Acceptance)
+		if err != nil {
+			return err
+		}
+		row := store.TaskDefRow{ID: id, Name: in.Name, Description: in.Description, AgentID: in.AgentID, Parameters: in.Parameters, Acceptance: acceptance}
 		if err := taskDefStore().Insert(ctx, sess, c.UserID, row, x.s.d.Now()); err != nil {
 			return err
 		}
@@ -165,7 +201,17 @@ func (x *TaskDefs) Update(ctx context.Context, c authn.Caller, id uuid.UUID, p T
 			return store.TaskDefRow{}, err
 		}
 	}
-	if p.Name == nil && p.Description == nil && p.AgentID == nil && p.Parameters == nil {
+	var acceptance []byte
+	if p.Acceptance != nil {
+		if err := x.s.read(ctx, c.Workspace, func(sess db.Session) error {
+			var err error
+			acceptance, err = x.acceptanceJSON(ctx, sess, p.Acceptance)
+			return err
+		}); err != nil {
+			return store.TaskDefRow{}, err
+		}
+	}
+	if p.Name == nil && p.Description == nil && p.AgentID == nil && p.Parameters == nil && p.Acceptance == nil && !p.ClearAcceptance {
 		return x.audited(ctx, c, "task_definition.update", id, func() (store.TaskDefRow, error) { return x.get(ctx, c.Workspace, id) })
 	}
 	return x.audited(ctx, c, "task_definition.update", id, func() (store.TaskDefRow, error) {
@@ -187,6 +233,12 @@ func (x *TaskDefs) Update(ctx context.Context, c authn.Caller, id uuid.UUID, p T
 			}
 			if p.Parameters != nil {
 				row.Parameters = p.Parameters
+			}
+			if p.Acceptance != nil {
+				row.Acceptance = acceptance
+			}
+			if p.ClearAcceptance {
+				row.Acceptance = nil
 			}
 			return taskDefStore().Update(ctx, sess, row, x.s.d.Now())
 		}); err != nil {
@@ -273,7 +325,12 @@ func (x *TaskDefs) Run(ctx context.Context, c authn.Caller, id uuid.UUID, parame
 	for _, m := range parameters {
 		merged.Set(m.Key, m.Value)
 	}
+	acceptance, err := api.DecodeTaskAcceptance(def.Acceptance)
+	if err != nil {
+		return nil, err
+	}
 	return x.p.Runner.Start(ctx, c, TaskDefRun{
 		DefinitionID: id.String(), AgentID: def.AgentID.String(), Description: def.Description, Parameters: merged, CreatedVia: createdVia,
+		Acceptance: acceptance,
 	})
 }
