@@ -22,7 +22,7 @@ import (
 var ErrTaskNotFound = errors.New("task not found in workspace")
 
 // Runs reads and writes a run's record (tasks, task_conversation_entries,
-// task_events, cost_entries) inside the session's workspace.
+// cost_entries) inside the session's workspace.
 type Runs struct{}
 
 // TaskRef is what a run's writes copy from its task row.
@@ -332,30 +332,6 @@ func (Runs) LatestFeed(ctx context.Context, s db.Session, taskID string, types [
 		out = append(out, e)
 	}
 	return out, nil
-}
-
-// InsertTaskEvent stores a workflow event in task_events once under its id.
-func (Runs) InsertTaskEvent(ctx context.Context, s db.Session, taskID string, e domain.StoredEvent, createdBy string, now time.Time) error {
-	id, err := parseUUID("event id", e.ID)
-	if err != nil {
-		return err
-	}
-	task, err := parseUUID("task id", taskID)
-	if err != nil {
-		return err
-	}
-	data, err := json.Marshal(domain.StorableMap(e.Data))
-	if err != nil {
-		return err
-	}
-	meta, err := json.Marshal(map[string]any{"source": "workflow", "created_at": now.UTC().Format("2006-01-02T15:04:05.999999+00:00")})
-	if err != nil {
-		return err
-	}
-	return New(s.Q()).InsertTaskEvent(ctx, InsertTaskEventParams{
-		ID: id, TaskID: task, EventType: e.Type, OccurredAt: tstz(e.Timestamp), Data: string(data),
-		EventMetadata: string(meta), WorkspaceID: s.Workspace().ID(), CreatedBy: createdBy,
-	})
 }
 
 // InsertCostLine stores a ledger line once per (event, category); true when it was new.

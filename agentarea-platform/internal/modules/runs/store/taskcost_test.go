@@ -10,6 +10,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 )
 
 func childTask(t *testing.T, s db.Session, parent string) string {
@@ -111,13 +112,14 @@ func TestTaskCostGroupsLinesByOwnTaskAndDirectSubtask(t *testing.T) {
 	}
 }
 
-func insertToolResult(t *testing.T, pool *pgxpool.Pool, s db.Session, task, tool, server, instance string, success bool) {
+func insertToolResult(t *testing.T, s db.Session, task TaskRef, seq int64, tool, server, instance string, success bool) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(), `
-		INSERT INTO task_events (id, task_id, event_type, data, workspace_id, created_by)
-		VALUES ($1, $2, 'tool.result', jsonb_build_object('tool_name', $3::text, 'server_name', NULLIF($4::text, ''),
-		    'server_instance_id', NULLIF($5::text, ''), 'success', $6::boolean), $7, 'user-1')`,
-		uuid.NewString(), task, tool, server, instance, success, s.Workspace().ID()); err != nil {
+	meta := map[string]any{"tool_name": tool, "success": success}
+	if server != "" {
+		meta["server_name"], meta["server_instance_id"] = server, instance
+	}
+	row := domain.Entry{Seq: seq, EventID: uuid.NewString(), Kind: domain.KindEvent, Name: domain.EventToolResult, Meta: meta}
+	if err := (Runs{}).InsertEntry(context.Background(), s, task, row, "user-1"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -126,15 +128,16 @@ func TestTaskToolCallsCountsEveryCallPerBranchFreeOrNot(t *testing.T) {
 	ctx := context.Background()
 	pool := openPool(t)
 	s := workspace(t, pool)
-	root := newTask(t, s).ID
+	task := newTask(t, s)
+	root := task.ID
 	child := childTask(t, s, root)
 	grandchild := childTask(t, s, child)
 	instance := uuid.NewString()
 
-	insertToolResult(t, pool, s, root, "shell", "", "", true)
-	insertToolResult(t, pool, s, root, "shell", "", "", false)
-	insertToolResult(t, pool, s, root, "search", "Search", instance, true)
-	insertToolResult(t, pool, s, grandchild, "fetch", "", "", true)
+	insertToolResult(t, s, task, 0, "shell", "", "", true)
+	insertToolResult(t, s, task, 1, "shell", "", "", false)
+	insertToolResult(t, s, task, 2, "search", "Search", instance, true)
+	insertToolResult(t, s, TaskRef{ID: grandchild}, 0, "fetch", "", "", true)
 
 	calls, err := Runs{}.TaskToolCalls(ctx, s, root)
 	if err != nil {

@@ -252,27 +252,6 @@ func TestSpendScopedByModelAndByTheLLMTool(t *testing.T) {
 	}
 }
 
-func TestTaskEventsOncePerID(t *testing.T) {
-	ctx := context.Background()
-	pool := openPool(t)
-	s := workspace(t, pool)
-	var r Runs
-	task := newTask(t, s)
-	e := domain.StoredEvent{ID: uuid.NewString(), Type: domain.EventLLMCompleted, Timestamp: time.Now(), Data: map[string]any{"cost": "0.1"}}
-	for range 2 {
-		if err := r.InsertTaskEvent(ctx, s, task.ID, e, "user-1", time.Now()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var n int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM task_events WHERE task_id = $1`, task.ID).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
-		t.Fatalf("%d task events, want 1", n)
-	}
-}
-
 func TestWindowAfterACompactionKeepsTheLatestPromptAndTheFirstMessage(t *testing.T) {
 	ctx := context.Background()
 	pool := openPool(t)
