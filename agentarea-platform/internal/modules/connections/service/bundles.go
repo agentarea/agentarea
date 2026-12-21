@@ -107,7 +107,24 @@ func created(v InstanceView, err error) (catalogapi.BundleMCPCreated, error) {
 }
 
 func instanceCreate(in catalogapi.BundleInstance) InstanceCreate {
-	return InstanceCreate{Name: in.Name, JSONSpec: in.JSONSpec, ContextSecret: in.ContextSecret, DataplaneID: in.DataplaneID}
+	return InstanceCreate{Name: in.Name, JSONSpec: in.JSONSpec, ContextSecret: in.ContextSecret, RunOn: in.RunOn, DataplaneID: in.DataplaneID}
+}
+
+// AnyMachine is "" when the caller may run a connection on any of the
+// workspace's machines, checked as a connection doing so is (ADR-0077).
+func (b BundleMCPs) AnyMachine(ctx context.Context, c authn.Caller) (string, error) {
+	s := b.S()
+	if s.d.Machines == nil {
+		return "runs on any machine, and machines are not enabled on this deployment", nil
+	}
+	err := s.d.Machines.ChooseAny(ctx, c)
+	switch {
+	case errors.Is(err, authz.ErrDenied):
+		return "runs on any of the workspace's machines, which you may not manage", nil
+	case errors.Is(err, dataplanesapi.ErrNotChoosable):
+		return "runs on any machine, and machines are not enabled on this deployment", nil
+	}
+	return "", err
 }
 
 // MachineNamed is the one machine of the workspace called name, checked as
@@ -177,7 +194,7 @@ func (b BundleMCPs) UpdateMCP(ctx context.Context, c authn.Caller, id string, u 
 		}
 	}
 	name := u.Instance.Name
-	p := InstancePatchIn{Name: &name, JSONSpec: u.Instance.JSONSpec, DataplaneID: u.Instance.DataplaneID, DataplaneIDSet: true}
+	p := InstancePatchIn{Name: &name, JSONSpec: u.Instance.JSONSpec, RunOn: u.Instance.RunOn, DataplaneID: u.Instance.DataplaneID, DataplaneIDSet: true}
 	if p.JSONSpec == nil {
 		p.JSONSpec = map[string]any{}
 	}

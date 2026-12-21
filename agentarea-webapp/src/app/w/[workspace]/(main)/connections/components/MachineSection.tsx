@@ -18,24 +18,30 @@ import {
 } from "@/components/ui/select";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { updateConnectionAction } from "../[id]/actions";
-import type { MachineChoices } from "../machine";
+import {
+  ANY_MACHINE,
+  placementPatch,
+  placementValue,
+  PLATFORM,
+  type MachineChoices,
+  type RunOn,
+} from "../machine";
 import { SectionEditAction } from "./SectionEditAction";
 
-// A select item cannot carry "", so AgentArea has a value of its own.
-const PLATFORM = "platform";
-
 /**
- * Where a container connection runs: on AgentArea, or on one of the
- * workspace's own machines. A section card of the connection page, edited in
- * place like its egress exit.
+ * Where a container connection runs: on AgentArea, on one of the
+ * workspace's own machines, or on any of them. A section card of the
+ * connection page, edited in place like its egress exit.
  */
 export function MachineSection({
   instanceId,
+  runOn,
   machineId,
   choices,
   readOnly = false,
 }: {
   instanceId: string;
+  runOn: RunOn | undefined;
   machineId: string | null;
   choices: MachineChoices;
   /** The caller may not change the connection: the machine is only shown. */
@@ -43,9 +49,7 @@ export function MachineSection({
 }) {
   const t = useTranslations("Machines.section");
   const tPicker = useTranslations("Machines.picker");
-  const [draft, setDraft] = useState<{ machineId: string | null } | null>(
-    null
-  );
+  const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
 
@@ -56,7 +60,7 @@ export function MachineSection({
     startSaving(async () => {
       if (!draft) return;
       const result = await updateConnectionAction(instanceId, {
-        mcp: { dataplane_id: draft.machineId },
+        mcp: placementPatch(draft),
       });
       if (result.error) {
         setError(apiErrorMessage(result, t("saveFailed")));
@@ -79,7 +83,11 @@ export function MachineSection({
               busy={saving}
               onOpen={() => {
                 setError(null);
-                setDraft({ machineId: current?.id ?? null });
+                setDraft(
+                  runOn === "machines" || current
+                    ? placementValue(runOn, machineId)
+                    : PLATFORM
+                );
               }}
               onCancel={() => setDraft(null)}
               onSave={save}
@@ -95,18 +103,13 @@ export function MachineSection({
           </div>
         ) : draft !== null ? (
           <>
-            <Select
-              value={draft.machineId ?? PLATFORM}
-              onValueChange={(next) =>
-                setDraft({ machineId: next === PLATFORM ? null : next })
-              }
-              disabled={saving}
-            >
+            <Select value={draft} onValueChange={setDraft} disabled={saving}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={PLATFORM}>{tPicker("platform")}</SelectItem>
+                <SelectItem value={ANY_MACHINE}>{tPicker("any")}</SelectItem>
                 {machines.map((machine) => (
                   <SelectItem key={machine.id} value={machine.id}>
                     {machine.name}
@@ -114,14 +117,17 @@ export function MachineSection({
                 ))}
               </SelectContent>
             </Select>
+            {draft === ANY_MACHINE && <p className="note">{t("anyHint")}</p>}
             <p className="note">{t("restartHint")}</p>
             {error && <FormError>{error}</FormError>}
           </>
         ) : (
           <p className="text-[12.5px]">
-            {!machineId
-              ? t("platform")
-              : (current?.name ?? t("unknown", { id: machineId }))}
+            {runOn === "machines"
+              ? t("any")
+              : !machineId
+                ? t("platform")
+                : (current?.name ?? t("unknown", { id: machineId }))}
           </p>
         )}
       </div>

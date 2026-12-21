@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/dataplane"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/docker"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/tunnel"
 )
@@ -92,13 +94,19 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 		return fmt.Errorf("host token: %w", err)
 	}
 	token := hex.EncodeToString(secret)
-	host, err := dataplane.NewHost(dataplane.HostConfig{ID: st.ID, Token: token}, backend, log, nil)
+	capacity := func(ctx context.Context) (dataplanesapi.Capacity, error) { return machineCapacity(ctx, backend) }
+	host, err := dataplane.NewHost(dataplane.HostConfig{ID: st.ID, Token: token, Capacity: capacity}, backend, log, nil)
 	if err != nil {
 		return err
 	}
+	hello := domain.Hello{Name: *name, Version: buildVersion(), Backend: backendKind, HostToken: token}
+	if c, err := capacity(ctx); err != nil {
+		log.WarnContext(ctx, "this machine cannot read its memory; connections that run on any machine will not choose it", "error", err)
+	} else {
+		hello.Capacity = &c
+	}
 	log.InfoContext(ctx, "data plane connecting", "api", apiURL.Redacted(), "backend", backendKind)
-	err = tunnel.Connect(ctx, tunnel.ConnectConfig{API: apiURL, Key: st.Key, Handler: host, Log: log,
-		Hello: domain.Hello{Name: *name, Version: buildVersion(), Backend: backendKind, HostToken: token}})
+	err = tunnel.Connect(ctx, tunnel.ConnectConfig{API: apiURL, Key: st.Key, Handler: host, Log: log, Hello: hello})
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -106,6 +114,17 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 		return stopRevoked(err, backend, st.ID, log)
 	}
 	return err
+}
+
+// machineCapacity is this machine's memory, as Linux reports it, its CPUs,
+// and the memory limit of a workload that sets none.
+func machineCapacity(ctx context.Context, backend workload.Backend) (dataplanesapi.Capacity, error) {
+	f, err := os.Open(dataplane.MemInfoPath)
+	if err != nil {
+		return dataplanesapi.Capacity{}, fmt.Errorf("read the machine's memory: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	return dataplane.HostCapacity(ctx, f, runtime.NumCPU(), backend)
 }
 
 // dataplaneAPI is the control plane's URL. The machine's key, its workloads'

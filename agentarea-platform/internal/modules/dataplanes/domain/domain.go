@@ -107,6 +107,10 @@ type Dataplane struct {
 	CreatedAt   time.Time
 	LastSeenAt  *time.Time
 	RevokedAt   *time.Time
+	// Capacity is what the machine last reported, at CapacityAt; nil when it
+	// reported none.
+	Capacity   *api.Capacity
+	CapacityAt *time.Time
 }
 
 // Hello is what a machine says when its socket opens: who it is as its own
@@ -116,6 +120,8 @@ type Hello struct {
 	Version   string `json:"version"`
 	Backend   string `json:"backend"`
 	HostToken string `json:"host_token"`
+	// Capacity is the machine's memory and CPUs; an older machine sends none.
+	Capacity *api.Capacity `json:"capacity,omitempty"`
 }
 
 // JoinRequest is what a machine sends with a join token.

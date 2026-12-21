@@ -22,8 +22,8 @@ import {
 } from "../../components/CustomHeadersEditor";
 import { CustomHeadersList } from "../../components/CustomHeadersList";
 import { EgressExitSection } from "../../components/EgressExitSection";
-import { MachineSection } from "../../components/MachineSection";
 import type { HeaderRow } from "../../components/HeaderRows";
+import { MachineSection } from "../../components/MachineSection";
 import { SectionEditAction } from "../../components/SectionEditAction";
 import {
   headersUpdateSpec,
@@ -272,14 +272,16 @@ export default function MCPInstanceSettings({
           </SectionCard>
         )}
 
-        {machines && showsMachine(machines, instance.dataplane_id) && (
-          <MachineSection
-            instanceId={instance.id}
-            machineId={instance.dataplane_id ?? null}
-            choices={machines}
-            readOnly={!canEdit}
-          />
-        )}
+        {machines &&
+          showsMachine(machines, instance.run_on, instance.dataplane_id) && (
+            <MachineSection
+              instanceId={instance.id}
+              runOn={instance.run_on}
+              machineId={instance.dataplane_id ?? null}
+              choices={machines}
+              readOnly={!canEdit}
+            />
+          )}
 
         {egressExits && (
           <EgressExitSection

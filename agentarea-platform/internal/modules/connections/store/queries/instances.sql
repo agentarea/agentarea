@@ -6,7 +6,7 @@
 -- name: ListInstances :many
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at, i.dataplane_id
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.workspace_id = @workspace_id OR c.managed_by = 'platform'
 ORDER BY c.created_at, c.id;
@@ -14,21 +14,21 @@ ORDER BY c.created_at, c.id;
 -- name: GetInstance :one
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at, i.dataplane_id
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.id = @id AND (c.workspace_id = @workspace_id OR c.managed_by = 'platform');
 
 -- name: GetInstancesByIDs :many
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at, i.dataplane_id
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.id = ANY(@ids::uuid[]) AND (c.workspace_id = @workspace_id OR c.managed_by = 'platform');
 
 -- name: LockInstance :one
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at, i.dataplane_id
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.id = @id AND (c.workspace_id = @workspace_id OR c.managed_by = 'platform')
 FOR UPDATE;
@@ -41,13 +41,13 @@ WITH c AS (
     RETURNING id, workspace_id, created_by, name, description, last_dispatch, auth_config_id, managed_by, cost,
               created_at, updated_at
 ), i AS (
-    INSERT INTO mcp_server_instances (id, server_spec_id, transport, json_spec, verification, network_scope, dataplane_id)
-    SELECT c.id, @server_spec_id::text, @transport::text, @json_spec::jsonb, @verification::jsonb, 'private', sqlc.narg('dataplane_id')::uuid FROM c
-    RETURNING id, server_spec_id, transport, json_spec, verification, tools, events, dataplane_id
+    INSERT INTO mcp_server_instances (id, server_spec_id, transport, json_spec, verification, network_scope, run_on, dataplane_id)
+    SELECT c.id, @server_spec_id::text, @transport::text, @json_spec::jsonb, @verification::jsonb, 'private', @run_on::text, sqlc.narg('dataplane_id')::uuid FROM c
+    RETURNING id, server_spec_id, transport, json_spec, verification, tools, events, run_on, dataplane_id
 )
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at, i.dataplane_id
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id
 FROM c JOIN i ON i.id = c.id;
 
 -- name: UpdateInstance :execrows
@@ -57,7 +57,7 @@ WITH c AS (
     WHERE connections.id = @id AND connections.workspace_id = @workspace_id AND connections.kind = 'mcp'
     RETURNING connections.id
 )
-UPDATE mcp_server_instances i SET json_spec = @json_spec, dataplane_id = sqlc.narg('dataplane_id')::uuid FROM c WHERE i.id = c.id;
+UPDATE mcp_server_instances i SET json_spec = @json_spec, run_on = @run_on::text, dataplane_id = sqlc.narg('dataplane_id')::uuid FROM c WHERE i.id = c.id;
 
 -- name: SetInstanceJSONSpec :execrows
 WITH c AS (

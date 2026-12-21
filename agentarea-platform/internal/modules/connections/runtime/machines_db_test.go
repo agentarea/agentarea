@@ -33,6 +33,21 @@ type fakeMachines struct {
 	reconnecting []string
 	// revoked are revoked, gone or not the workspace's.
 	revoked []string
+	// pick is the machine Pick answers, pickErr its refusal; needs the
+	// memory each Pick was asked for.
+	pick    string
+	pickErr error
+	needs   []int64
+}
+
+func (f *fakeMachines) Pick(_ context.Context, _ string, memoryBytes int64) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.needs = append(f.needs, memoryBytes)
+	if f.down {
+		return "", errors.New("graph unreachable")
+	}
+	return f.pick, f.pickErr
 }
 
 func (f *fakeMachines) PullAuth(_ context.Context, _ string, image string) (*dataplanesapi.RegistryAuth, error) {
@@ -136,16 +151,28 @@ func (g *dbRig) admit(id uuid.UUID) (gateway.Admission, error) {
 	return g.r.Admit(context.Background(), target, uuid.NewString(), &gateway.ColdStart{})
 }
 
-// runOn names machine m as the connection's machine; "" names none (ADR-0077).
+// runOn names machine m as the connection's machine; "" runs it on the
+// platform (ADR-0077).
 func (g *dbRig) runOn(id uuid.UUID, m string) {
 	g.t.Helper()
 	if m == "" {
-		g.exec(`UPDATE mcp_server_instances SET dataplane_id = NULL WHERE id = $1`, id)
+		g.exec(`UPDATE mcp_server_instances SET run_on = 'platform', dataplane_id = NULL WHERE id = $1`, id)
 		return
 	}
+	g.machineRow(m)
+	g.exec(`UPDATE mcp_server_instances SET run_on = 'machine', dataplane_id = $2 WHERE id = $1`, id, m)
+}
+
+// runOnAny runs the connection on any of the workspace's machines.
+func (g *dbRig) runOnAny(id uuid.UUID) {
+	g.t.Helper()
+	g.exec(`UPDATE mcp_server_instances SET run_on = 'machines', dataplane_id = NULL WHERE id = $1`, id)
+}
+
+func (g *dbRig) machineRow(m string) {
+	g.t.Helper()
 	g.exec(`INSERT INTO dataplanes (id, workspace_id, name, key_hash, key_prefix, created_at) VALUES ($1::uuid, $2, 'box', $1::text, 'aadpk_', now())
 		ON CONFLICT (id) DO NOTHING`, m, g.ws)
-	g.exec(`UPDATE mcp_server_instances SET dataplane_id = $2 WHERE id = $1`, id, m)
 }
 
 // instanceOn inserts a docker instance whose connection names machine m.

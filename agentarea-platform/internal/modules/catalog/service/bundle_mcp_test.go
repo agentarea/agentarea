@@ -32,7 +32,11 @@ type recordingMCPs struct {
 	machines map[string][]string
 	usable   map[string]bool
 	created  []catalogapi.BundleInstance
+	// anyProblem is AnyMachine's answer.
+	anyProblem string
 }
+
+func (r *recordingMCPs) AnyMachine(context.Context, authn.Caller) (string, error) { return r.anyProblem, nil }
 
 func (r *recordingMCPs) InstanceName(_ context.Context, _ authn.Caller, id string) (string, bool, error) {
 	name, ok := r.names[id]

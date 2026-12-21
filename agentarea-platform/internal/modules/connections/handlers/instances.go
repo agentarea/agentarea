@@ -75,6 +75,7 @@ func instanceJSON(v service.InstanceView) wirejson.Object {
 		{Key: "auth_config_id", Value: orNil(i.AuthConfigID)},
 		{Key: "managed_by", Value: orNil(i.ManagedBy)},
 		{Key: "cost", Value: anyOrNil(i.Cost)},
+		{Key: "run_on", Value: i.RunOn},
 		{Key: "dataplane_id", Value: orNil(i.DataplaneID)},
 		{Key: "personal", Value: v.Sharing.Personal},
 		{Key: "is_owner", Value: v.Sharing.IsOwner},

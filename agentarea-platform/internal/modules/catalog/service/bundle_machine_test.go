@@ -155,7 +155,7 @@ name: x
 connections:
   - {kind: mcp, key: gh, name: GitHub, existing: true, machine: contabo-vps}
 `)
-	if err == nil || !strings.Contains(err.Error(), "context_secret or machine") {
+	if err == nil || !strings.Contains(err.Error(), "context_secret, machine or run_on") {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -169,4 +169,88 @@ func TestAMachineSurvivesTheDumpAndOnlyWhenSet(t *testing.T) {
 	if _, ok := plain.MCPs[0].dump().Get("machine"); ok {
 		t.Fatalf("dump %v", plain.MCPs[0].dump())
 	}
+}
+
+const anyMachineBundle = `
+name: pool
+connections:
+  - kind: mcp
+    key: browser
+    name: Browser
+    json_spec: {type: docker, image: "ghcr.io/acme/browser:1"}
+    run_on: machines
+agents:
+  - {key: a, name: A, model: us-model, connections: [browser]}
+`
+
+func TestAnMCPOnAnyMachineIsInstalledSo(t *testing.T) {
+	f, mcps := machineFixture(t)
+	if p := analyzeMachine(t, f, anyMachineBundle, nil); len(blocks(p.Issues)) != 0 {
+		t.Fatalf("issues %+v", p.Issues)
+	}
+	b := mustParse(t, anyMachineBundle)
+	in := &bundleInstaller{w: f.w, approved: map[entityRef]bool{}}
+	if _, err := in.install(context.Background(), &b, wirejson.Object{}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(mcps.created) != 1 || mcps.created[0].RunOn == nil || *mcps.created[0].RunOn != "machines" || mcps.created[0].DataplaneID != nil {
+		t.Fatalf("created %+v", mcps.created)
+	}
+	if v, ok := b.MCPs[0].dump().Get("run_on"); !ok || v != "machines" {
+		t.Fatalf("dump %v", b.MCPs[0].dump())
+	}
+}
+
+func TestAnMCPOnAnyMachineBlocksWhenTheCallerMayNotOrItIsNoWorkload(t *testing.T) {
+	f, mcps := machineFixture(t)
+	mcps.anyProblem = "runs on any of the workspace's machines, which you may not manage"
+	p := analyzeMachine(t, f, anyMachineBundle, nil)
+	if !hasBlock(p, "mcp 'browser' runs on any of the workspace's machines, which you may not manage") || p.Installable {
+		t.Fatalf("issues %+v", p.Issues)
+	}
+	b := mustParse(t, anyMachineBundle)
+	in := &bundleInstaller{w: f.w, approved: map[entityRef]bool{}}
+	if _, err := in.install(context.Background(), &b, wirejson.Object{}, nil, nil); err == nil || len(mcps.created) != 0 {
+		t.Fatalf("installed: %v %+v", err, mcps.created)
+	}
+	f, _ = machineFixture(t)
+	src := strings.Replace(anyMachineBundle, `{type: docker, image: "ghcr.io/acme/browser:1"}`, `{type: url, url: "https://search.example/mcp"}`, 1)
+	if p := analyzeMachine(t, f, src, nil); !hasBlock(p, "mcp 'browser' run_on applies to docker and command MCPs only") {
+		t.Fatalf("issues %+v", p.Issues)
+	}
+}
+
+func TestRunOnParses(t *testing.T) {
+	for _, c := range []struct{ line, err string }{
+		{"run_on: machines\n    machine: contabo-vps", "takes run_on machines or a machine, not both"},
+		{"run_on: platform\n    machine: contabo-vps", "takes run_on platform or a machine, not both"},
+		{"run_on: machine", "run_on machine names its machine: machine: <name>"},
+		{"run_on: cloud", "run_on is platform, machine or machines"},
+	} {
+		src := strings.Replace(anyMachineBundle, "run_on: machines", c.line, 1)
+		if _, err := ParseBundle(src); err == nil || !strings.Contains(err.Error(), c.err) {
+			t.Errorf("%q: err %v, want %q", c.line, err, c.err)
+		}
+	}
+	for _, line := range []string{"run_on: platform", "run_on: machine\n    machine: contabo-vps"} {
+		if _, err := ParseBundle(strings.Replace(anyMachineBundle, "run_on: machines", line, 1)); err != nil {
+			t.Errorf("%q: %v", line, err)
+		}
+	}
+	if _, err := ParseBundle(`
+name: x
+connections:
+  - {kind: mcp, key: gh, name: GitHub, existing: true, run_on: machines}
+`); err == nil || !strings.Contains(err.Error(), "machine or run_on") {
+		t.Fatalf("existing: %v", err)
+	}
+}
+
+func hasBlock(p ImportPreview, msg string) bool {
+	for _, i := range blocks(p.Issues) {
+		if i.Message == msg {
+			return true
+		}
+	}
+	return false
 }

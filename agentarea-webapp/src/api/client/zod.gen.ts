@@ -1689,6 +1689,7 @@ export const zMcpServerCreate = z.object({
 export const zMcpServerInstanceCreate = z.object({
   auth_config_id: z.string().nullish(),
   context_secret: z.string().min(32).max(512).nullish(),
+  run_on: z.enum(["platform", "machine", "machines"]).nullish(),
   dataplane_id: z.uuid().nullish(),
   description: z.string().nullish(),
   json_spec: z.record(z.string(), z.unknown()),
@@ -1702,6 +1703,7 @@ export const zMcpServerInstanceCreate = z.object({
 export const zMcpServerInstanceCreateWithoutSpec = z.object({
   auth_config_id: z.string().nullish(),
   context_secret: z.string().min(32).max(512).nullish(),
+  run_on: z.enum(["platform", "machine", "machines"]).nullish(),
   dataplane_id: z.uuid().nullish(),
   description: z.string().nullish(),
   json_spec: z.record(z.string(), z.unknown()).optional(),
@@ -1724,6 +1726,7 @@ export const zMcpServerConnectionCreateRequest = z.object({
 export const zMcpServerInstanceUpdate = z.object({
   context_secret: z.string().min(32).max(512).nullish(),
   cost: z.record(z.string(), z.unknown()).nullish(),
+  run_on: z.enum(["platform", "machine", "machines"]).nullish(),
   dataplane_id: z.uuid().nullish(),
   description: z.string().nullish(),
   json_spec: z.record(z.string(), z.unknown()).optional(),
@@ -1787,6 +1790,7 @@ export const zMcpServerInstanceResponse = z.object({
   auth_config_id: z.union([z.uuid(), z.string()]).nullish(),
   cost: z.record(z.string(), z.unknown()).nullish(),
   created_at: z.iso.datetime(),
+  run_on: z.enum(["platform", "machine", "machines"]).optional(),
   dataplane_id: z.uuid().nullish(),
   description: z.string().nullable(),
   events: z.record(z.string(), z.unknown()).nullish(),

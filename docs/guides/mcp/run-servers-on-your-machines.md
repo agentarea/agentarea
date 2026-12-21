@@ -17,13 +17,19 @@ process. It dials **out** to the AgentArea API over a WebSocket and holds it
 open; AgentArea starts, calls and stops MCP servers through that socket. No
 port is opened on the machine.
 
-Where a server runs is a setting of its connection. A docker or command
-connection that names a machine runs on that machine and nowhere else; one that
-names none runs on AgentArea, even when the workspace has machines. When the
-named machine is not connected, revoked or not the workspace's, a call fails
-with an error that says so: AgentArea never falls back to running the server
-itself or on another machine. Compute on your machines is not metered or
-billed.
+Where a server runs is a setting of its connection (`run_on`), one of three:
+
+| `run_on` | Where the server runs |
+|---|---|
+| `platform` (the default) | On AgentArea, even when the workspace has machines |
+| `machine` | On the one machine the connection names (`dataplane_id`) and nowhere else |
+| `machines` | On whichever of the workspace's connected machines has the most free memory that covers the server's memory limit, picked each time the server starts |
+
+Only a docker or command connection runs on a machine. When its machine is not
+connected, revoked or not the workspace's, or, with `machines`, no connected
+machine has the memory for it, a call fails with an error that says so:
+AgentArea never falls back to running the server itself. Compute on your
+machines is not metered or billed.
 
 ## Prerequisites
 
@@ -119,6 +125,12 @@ billed.
     the same 512 MB and one CPU. A browser needs about 2 GB: run the machine with,
     for example, `-e AGENTAREA_MCP_MAX_MEMORY=4g -e AGENTAREA_MCP_MAX_CPU=2.0`. The machine logs `data plane connecting`
     and reconnects with backoff when the socket drops.
+
+    The machine reports its memory (total and available, from `/proc/meminfo`),
+    its CPUs and the default limit `AGENTAREA_MCP_MEMORY` when it connects, and
+    again about every 10 seconds while it is connected. A machine that cannot
+    read `/proc/meminfo` (one not running Linux) still runs the servers that
+    name it, but `run_on: machines` never picks it.
   </Step>
 
   <Step title="Check that it is connected">
@@ -131,28 +143,43 @@ billed.
     its version. Keep the `id`: a connection names the machine by it.
   </Step>
 
-  <Step title="Run a connection on the machine">
-    On the connection's page, set **Run on** to the machine, or send its id as
-    the connection's `dataplane_id`:
+  <Step title="Run a connection on your machines">
+    On the connection's page, set **Run on** to a machine, or to **Any of my
+    machines**. Through the API, send the machine's id as the connection's
+    `dataplane_id`, or `run_on: machines`:
 
     ```bash
     curl -s -X PATCH "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/$CONNECTION_ID" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" -H "Content-Type: application/json" \
       -d '{"mcp": {"dataplane_id": "'"$DATAPLANE_ID"'"}}'
+
+    curl -s -X PATCH "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/$CONNECTION_ID" \
+      -H "Authorization: Bearer $AGENTAREA_TOKEN" -H "Content-Type: application/json" \
+      -d '{"mcp": {"run_on": "machines"}}'
     ```
 
-    A new connection takes the same field: `mcp.dataplane_id` on
-    `POST .../connections/`, or `instance.dataplane_id` on
-    `POST .../connections/mcp/with-spec`. Only a docker or command server runs
-    on a machine; a URL server is refused with `422`. You need edit on the
-    connection, and the machine must be one of the workspace's that you manage
-    (a workspace admin); any other id is refused with `422` "Machine ... was
-    not found in this workspace".
+    A `dataplane_id` alone means `run_on: machine`. A new connection takes the
+    same fields: under `mcp` on `POST .../connections/`, or under `instance`
+    on `POST .../connections/mcp/with-spec`. A URL server is refused with
+    `422`, and so is a `dataplane_id` with `run_on` other than `machine`. You
+    need edit on the connection, and the right to manage the workspace's
+    machines (a workspace admin): a machine that is not one of the
+    workspace's, or that you may not manage, is refused with `422` "Machine
+    ... was not found in this workspace", and `run_on: machines` without that
+    right with `403`.
 
-    A change of machine stops the server if it is running; its next call
-    starts it on the new machine. `{"mcp": {"dataplane_id": null}}` moves it
-    back to AgentArea. A [bundle](/guides/agents/deploy-from-a-folder) names
-    the machine by its name: `machine: office-1` on an MCP connection.
+    With `run_on: machines`, each start goes to the connected machine with the
+    most free memory among those whose free memory covers the server's memory
+    limit (`json_spec.resources.limits.memory`, or the machine's default). The
+    server stays on that machine until it stops; its next start may go to
+    another. The machine's free memory counts the server's limit at once, so
+    servers starting together spread out.
+
+    A change of where the connection runs stops the server if it is running;
+    its next call starts it in the new place. `{"mcp": {"run_on": "platform"}}`
+    (or `"dataplane_id": null`) moves it back to AgentArea. In a
+    [bundle](/guides/agents/deploy-from-a-folder), an MCP connection names its
+    machine by name, `machine: office-1`, or says `run_on: machines`.
   </Step>
 </Steps>
 
@@ -231,12 +258,14 @@ Revoke the join token (`DELETE .../dataplanes/join-tokens/$TOKEN_ID`) to admit
 no new machines; machines that already joined keep their keys.
 
 When a machine disconnects and does not connect again within 30 seconds, the
-servers it ran are released, and each call to them fails with `the machine this
-MCP server runs on is not connected` until it is back; they never start on
-AgentArea or on another machine. A machine back within those 30 seconds keeps
-them. When it connects again later, it removes the servers it still runs that
-were stopped meanwhile. A connection whose machine is revoked fails each call
-until it names another machine, or none to run on AgentArea.
+servers it ran are released. A server whose connection names the machine fails
+each call with `the machine this MCP server runs on is not connected` until it
+is back; it never starts on AgentArea or on another machine. A server with
+`run_on: machines` starts on another connected machine with the memory for it,
+never on AgentArea. A machine back within those 30 seconds keeps its servers.
+When it connects again later, it removes the servers it still runs that were
+stopped meanwhile. A connection whose machine is revoked fails each call until
+it names another machine, or none to run on AgentArea.
 
 ## Limits
 

@@ -5,7 +5,9 @@ package dataplanes
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -88,7 +90,7 @@ func New(d Deps) (*Module, error) {
 	reg, err := tunnel.NewRegistry(tunnel.RegistryConfig{
 		Leases: tunnel.RedisLeases{RDB: d.Redis}, Self: d.Config.TunnelURL, Secret: d.Config.TunnelSecret, Forward: d.Forward,
 		LeaseTTL: LeaseTTL, LostGrace: LeaseTTL, Log: d.Log,
-		Alive:     func(ctx context.Context, s tunnel.Socket) error { return m.svc.Alive(ctx, s.WorkspaceID, s.MachineID) },
+		Alive:     m.alive,
 		Connected: m.connected,
 		Lost:      m.lost,
 	})
@@ -141,6 +143,49 @@ func (m *Module) attached() api.Lifecycle {
 	defer m.mu.Unlock()
 	return m.lifecycle
 }
+
+// capacityWait bounds asking a machine its capacity at a lease renewal.
+const capacityWait = 5 * time.Second
+
+// alive records, at a lease renewal, that a machine's socket lives and the
+// capacity it reports now.
+func (m *Module) alive(ctx context.Context, s tunnel.Socket) error {
+	return m.svc.Alive(ctx, s.WorkspaceID, s.MachineID, m.capacity(ctx, s.MachineID))
+}
+
+// capacity is what machine id reports of its memory now; nil when it did not
+// answer, or is a version that reports none.
+func (m *Module) capacity(ctx context.Context, id string) *api.Capacity {
+	ctx, cancel := context.WithTimeout(ctx, capacityWait)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, api.BaseURL(id)+api.CapacityPath, nil)
+	if err != nil {
+		m.d.Log.ErrorContext(ctx, "could not build a data plane capacity request", "dataplane_id", id, "error", err)
+		return nil
+	}
+	resp, err := m.registry.Transport(http.DefaultTransport).RoundTrip(req)
+	if err != nil {
+		m.d.Log.WarnContext(ctx, "a data plane did not report its capacity", "dataplane_id", id, "error", err)
+		return nil
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode == http.StatusNotFound {
+		m.d.Log.DebugContext(ctx, "a data plane of an older version reports no capacity", "dataplane_id", id)
+		return nil
+	}
+	var c api.Capacity
+	if resp.StatusCode != http.StatusOK {
+		m.d.Log.WarnContext(ctx, "a data plane refused to report its capacity", "dataplane_id", id, "status", resp.StatusCode)
+		return nil
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxCapacityBytes)).Decode(&c); err != nil || !c.Sane() {
+		m.d.Log.WarnContext(ctx, "a data plane reported an unreadable capacity", "dataplane_id", id, "error", err)
+		return nil
+	}
+	return &c
+}
+
+const maxCapacityBytes = 4 << 10
 
 func (m *Module) connected(ctx context.Context, s tunnel.Socket) {
 	if l := m.attached(); l != nil {

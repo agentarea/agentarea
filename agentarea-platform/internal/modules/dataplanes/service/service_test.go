@@ -183,16 +183,33 @@ func (f *fakeStore) Seen(_ context.Context, s db.Session, id string, h domain.He
 	for i := range f.planes {
 		if f.planes[i].d.ID == id && f.planes[i].d.WorkspaceID == s.Workspace().ID() && f.planes[i].d.RevokedAt == nil {
 			f.planes[i].d.LastSeenAt = &now
+			f.planes[i].d.Capacity, f.planes[i].d.CapacityAt = h.Capacity, &now
 			return true, nil
 		}
 	}
 	return false, nil
 }
 
-func (f *fakeStore) Touch(ctx context.Context, s db.Session, id string, now time.Time) (bool, error) {
+func (f *fakeStore) Touch(_ context.Context, _ db.Session, id string, c *api.Capacity, now time.Time) (bool, error) {
 	for i := range f.planes {
 		if f.planes[i].d.ID == id && f.planes[i].d.RevokedAt == nil {
 			f.planes[i].d.LastSeenAt = &now
+			if c != nil {
+				f.planes[i].d.Capacity, f.planes[i].d.CapacityAt = c, &now
+			}
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakeStore) Reserve(_ context.Context, s db.Session, id string, bytes int64) (bool, error) {
+	for i := range f.planes {
+		d := &f.planes[i].d
+		if d.ID == id && d.WorkspaceID == s.Workspace().ID() && d.RevokedAt == nil && d.Capacity != nil && d.Capacity.MemoryAvailableBytes >= bytes {
+			c := *d.Capacity
+			c.MemoryAvailableBytes -= bytes
+			d.Capacity = &c
 			return true, nil
 		}
 	}
@@ -416,7 +433,7 @@ func TestAKeyAuthenticatesItsMachineUntilRevoked(t *testing.T) {
 	if f.graph.tuples[boundTuple(ws1, j.ID)] || len(f.links.dropped) != 1 {
 		t.Fatalf("revoking left the binding or the socket: %v %v", f.graph.tuples, f.links.dropped)
 	}
-	if err := f.svc.Alive(ctx, ws1, j.ID); !errors.Is(err, domain.ErrRevoked) {
+	if err := f.svc.Alive(ctx, ws1, j.ID, nil); !errors.Is(err, domain.ErrRevoked) {
 		t.Fatalf("a revoked machine stays alive: %v", err)
 	}
 }
@@ -565,7 +582,7 @@ func TestAMachineSeenWithinTheGraceIsReconnecting(t *testing.T) {
 		t.Fatalf("a machine never connected: %v", err)
 	}
 	f.links.up[j.ID] = true
-	if err := f.svc.Alive(ctx, ws1, j.ID); err != nil {
+	if err := f.svc.Alive(ctx, ws1, j.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	delete(f.links.up, j.ID)

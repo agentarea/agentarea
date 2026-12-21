@@ -552,6 +552,16 @@ func (in *bundleInstaller) mcpWrite(ctx context.Context, m BundleMCP, keep any) 
 		}
 		out.instance.DataplaneID = &id
 	}
+	if m.RunOn != nil {
+		problem, err := w.anyMachine(ctx)
+		if err != nil {
+			return mcpWrite{}, err
+		}
+		if problem != "" {
+			return mcpWrite{}, invalidError(fmt.Sprintf("mcp '%s' %s", m.Key, problem))
+		}
+		out.instance.RunOn = m.RunOn
+	}
 	return out, nil
 }
 

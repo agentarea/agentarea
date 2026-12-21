@@ -33,8 +33,36 @@ var ErrNotConnected = fmt.Errorf("%w: not connected", ErrUnavailable)
 var ErrReconnecting = fmt.Errorf("%w: reconnecting", ErrNotConnected)
 
 // ErrNotChoosable is a machine a connection may not name: not the
-// workspace's, revoked, gone, or one the graph does not let the caller manage.
+// workspace's, revoked, gone, one that runs no MCP servers, or one the graph
+// does not let the caller manage.
 var ErrNotChoosable = errors.New("the workspace has no such machine")
+
+// ErrNoMachine is a workload that none of its workspace's machines can take
+// now; the wrapping error says why.
+var ErrNoMachine = errors.New("no machine of the workspace can take this MCP server")
+
+// RoleMCP is the role of a machine that runs MCP servers.
+const RoleMCP = "mcp"
+
+// CapacityPath is where a machine's host API reports its Capacity.
+const CapacityPath = "/dataplane/v1/capacity"
+
+// Capacity is a machine's memory and CPUs as it reports them, in its hello
+// and while it is connected.
+type Capacity struct {
+	MemoryTotalBytes     int64 `json:"memory_total_bytes"`
+	MemoryAvailableBytes int64 `json:"memory_available_bytes"`
+	// DefaultMemoryBytes is the memory limit of a workload that sets none.
+	DefaultMemoryBytes int64 `json:"default_memory_bytes"`
+	CPUs               int   `json:"cpus,omitempty"`
+}
+
+// Sane is a report placement can go by: some memory, none of it negative,
+// no more free than there is.
+func (c Capacity) Sane() bool {
+	return c.MemoryTotalBytes > 0 && c.MemoryAvailableBytes >= 0 && c.MemoryAvailableBytes <= c.MemoryTotalBytes &&
+		c.DefaultMemoryBytes >= 0 && c.CPUs >= 0
+}
 
 // Machines answers whether a workload may go to a machine.
 type Machines interface {
@@ -42,6 +70,13 @@ type Machines interface {
 	// ErrUnavailable (wrapped) when it may not, any other error when that
 	// could not be decided.
 	Usable(ctx context.Context, workspaceID, machineID string) error
+	// Pick is the machine of the workspace a workload that runs on any of
+	// them goes to: connected, running MCP servers, bound to the workspace in
+	// the graph, and with the most free memory of those whose free memory
+	// covers memoryBytes (0: each machine's default limit). Its free memory
+	// is lowered by the workload's until the machine reports again.
+	// ErrNoMachine (wrapped, saying why) when none fits.
+	Pick(ctx context.Context, workspaceID string, memoryBytes int64) (string, error)
 	// PullAuth is the credential the workspace registered for image's
 	// registry, resolved now; nil when it registered none, and the image is
 	// pulled anonymously. Only a workload on the workspace's own machine is
@@ -64,6 +99,10 @@ type Choices interface {
 	// lets c manage. ErrNotChoosable (wrapped) when not, any other error when
 	// that could not be decided.
 	Choose(ctx context.Context, c authn.Caller, machineID string) error
+	// ChooseAny is nil when c may run a connection on any of its
+	// workspace's machines: the graph lets c manage them. authz.ErrDenied
+	// (wrapped) when not, ErrNotChoosable on a deployment without them.
+	ChooseAny(ctx context.Context, c authn.Caller) error
 	// Named are the ids of ws's machines, not revoked, called name.
 	Named(ctx context.Context, ws scope.Workspace, name string) ([]string, error)
 	// Name is the name of ws's machine id, revoked or not; false when ws has none by id.

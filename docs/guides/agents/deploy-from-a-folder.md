@@ -9,7 +9,7 @@ related:
   - /guides/agents/attach-skills
   - /guides/triggers/schedule-an-agent
   - /guides/governance/set-a-budget
-last_updated: 2026-11-26
+last_updated: 2026-12-21
 ---
 
 A bundle folder is a directory with `agentarea.yaml` at its root. That file
@@ -211,11 +211,12 @@ change the object; changing its `name` does — see
 
     A docker or command server runs on AgentArea unless it names one of the
     workspace's [own machines](/guides/mcp/run-servers-on-your-machines) by its
-    name: `machine: office-1`. The plan blocks when the workspace has no
-    machine by that name, or several, or you may not use it (only workspace
-    admins may), and on a URL server. A redeploy that changes or drops
-    `machine` moves the server, which stops and starts there on its next call.
-    An export writes the machine's name.
+    name, `machine: office-1`, or runs on any of them, `run_on: machines`;
+    give one or the other. The plan blocks when the workspace has no machine
+    by that name, or several, or you may not use it (only workspace admins
+    may), and on a URL server. A redeploy that changes or drops `machine` or
+    `run_on` moves the server, which stops and starts there on its next call.
+    An export writes the machine's name, or `run_on: machines`.
 
     To give agents a server the workspace already has (one connected by
     hand, or through OAuth), name it and mark it `existing`:
@@ -230,7 +231,7 @@ change the object; changing its `name` does — see
 
     The deploy links that server and never creates, updates or deletes it:
     its credentials stay as they are. It takes no `catalog`, `json_spec`,
-    `bindings`, `context_secret` or `machine`. The plan shows it as `already_exists`, and
+    `bindings`, `context_secret`, `machine` or `run_on`. The plan shows it as `already_exists`, and
     blocks when the workspace has no server by that name, or several. The same
     `existing: true` works for an [OpenAPI connection](#openapi-connections).
   </Step>

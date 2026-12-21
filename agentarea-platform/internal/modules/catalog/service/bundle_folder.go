@@ -40,7 +40,7 @@ func agentFileFields() []string {
 }
 
 func mcpFileFields() []string {
-	return []string{"kind", "name", "display_name", "catalog", "json_spec", "bindings", "context_secret", "renamed_from", "existing", "machine"}
+	return []string{"kind", "name", "display_name", "catalog", "json_spec", "bindings", "context_secret", "renamed_from", "existing", "machine", "run_on"}
 }
 
 func policyFileFields() []string {

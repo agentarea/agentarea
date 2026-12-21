@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,12 +43,15 @@ const ReasonDataplaneLost = "dataplane_lost"
 const noDataplaneRetry = 5 * time.Second
 
 // NoDataplaneError is a connection whose machine cannot take its workload:
-// not connected, reconnecting, revoked or not its workspace's, or on a
-// deployment without data planes. The workload never falls back to the
-// platform or moves to another machine.
+// not connected, reconnecting, revoked or not its workspace's, none of its
+// workspace's machines fits it, or a deployment without data planes. The
+// workload never falls back to the platform or moves to another machine.
 type NoDataplaneError struct {
 	WorkspaceID string
 	MachineID   string
+	// Why: no machine of the workspace can take a connection that runs on
+	// any of them, and why.
+	Why string
 	// Off: the deployment has no data planes.
 	Off bool
 	// Reconnecting: the workload's machine lost its socket within the grace;
@@ -62,10 +68,12 @@ func (e *NoDataplaneError) Error() string {
 		return "the data plane running this MCP server is reconnecting"
 	case e.Off:
 		return "this MCP server runs on a machine of its workspace, and machines are not enabled on this deployment"
+	case e.Why != "":
+		return e.Why
 	case e.NotConnected:
 		return "the machine this MCP server runs on is not connected"
 	}
-	return "the machine this MCP server runs on is revoked or not this workspace's; choose another for it, or none to run it on AgentArea"
+	return "the machine this MCP server runs on is revoked, not this workspace's, or runs no MCP servers; choose another for it, or none to run it on AgentArea"
 }
 
 // FailureReason is what the caller is told.
@@ -114,11 +122,19 @@ func (r *Runtime) reach(inst *instance, machineID string) error {
 	return nil
 }
 
+// Where a connection runs (ADR-0077).
+const (
+	runOnPlatform = "platform"
+	runOnMachine  = "machine"
+	runOnMachines = "machines"
+)
+
 // place decides, under the instance's lock and before it starts, where its
 // workload runs: on the machine it is bound to while its workload lives
-// there, else on the machine its connection names, or the platform when it
-// names none (ADR-0077). A workload never falls back to the platform nor
-// moves to another machine.
+// there; else on the machine its connection names, on the one of its
+// workspace's machines placement picks, or on the platform (ADR-0077). A
+// workload never falls back to the platform, and one that names a machine
+// never moves to another.
 func (r *Runtime) place(ctx context.Context, inst *instance) error {
 	// The instance was loaded before its lock: read where it is bound now.
 	row, err := r.loadRow(ctx, inst.ID)
@@ -134,7 +150,7 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 		machine = row.MachineID.UUID.String()
 	}
 	if r.d.Machines == nil {
-		if machine != "" {
+		if row.RunOn != runOnPlatform {
 			return &NoDataplaneError{WorkspaceID: inst.WorkspaceID, MachineID: machine, Off: true}
 		}
 		return nil
@@ -161,17 +177,76 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 		}
 		inst.DataplaneID, inst.State = "", "dormant"
 	}
-	if machine == "" || live(inst.State) {
+	if live(inst.State) {
 		return nil
 	}
-	if err := r.d.Machines.Placement.Usable(ctx, inst.WorkspaceID, machine); err != nil {
-		return r.unusable(inst, machine, err)
+	switch row.RunOn {
+	case runOnMachine:
+		if err := r.d.Machines.Placement.Usable(ctx, inst.WorkspaceID, machine); err != nil {
+			return r.unusable(inst, machine, err)
+		}
+	case runOnMachines:
+		if machine, err = r.pick(ctx, inst); err != nil {
+			return err
+		}
+	default:
+		return nil
 	}
 	if err := r.bind(ctx, inst.ID, machine); err != nil {
 		return err
 	}
 	r.d.Log.InfoContext(ctx, "MCP workload placed on its connection's data plane", "instance_id", inst.ID, "dataplane_id", machine)
 	return r.reach(inst, machine)
+}
+
+// pick is the machine of its workspace placement gives a workload that runs
+// on any of them: the one with the most free memory that covers its limit.
+func (r *Runtime) pick(ctx context.Context, inst *instance) (string, error) {
+	need, err := memoryLimit(inst.Spec)
+	if err != nil {
+		return "", err
+	}
+	machine, err := r.d.Machines.Placement.Pick(ctx, inst.WorkspaceID, need)
+	switch {
+	case errors.Is(err, dataplanesapi.ErrNoMachine):
+		return "", &NoDataplaneError{WorkspaceID: inst.WorkspaceID, Why: err.Error()}
+	case err != nil:
+		return "", fmt.Errorf("pick a data plane: %w", err)
+	}
+	return machine, nil
+}
+
+// memoryLimit is the memory limit an instance's spec sets, in bytes; 0 when
+// it sets none. It reads the Docker syntax (a b/k/m/g suffix, binary) and the
+// Kubernetes binary one (Ki/Mi/Gi).
+func memoryLimit(js map[string]any) (int64, error) {
+	var spec workload.Spec
+	applyResourceLimits(&spec, js)
+	raw := strings.TrimSpace(spec.Resources.Limits.Memory)
+	if raw == "" {
+		return 0, nil
+	}
+	refused := &SpecRefusedError{Reason: fmt.Sprintf("memory limit %q is not a byte count", raw)}
+	value := strings.TrimSuffix(strings.ToLower(raw), "i")
+	if value == "" {
+		return 0, refused
+	}
+	shift := 0
+	switch value[len(value)-1] {
+	case 'b':
+		value = value[:len(value)-1]
+	case 'k':
+		value, shift = value[:len(value)-1], 10
+	case 'm':
+		value, shift = value[:len(value)-1], 20
+	case 'g':
+		value, shift = value[:len(value)-1], 30
+	}
+	n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+	if err != nil || n <= 0 || n > math.MaxInt64>>shift {
+		return 0, refused
+	}
+	return n << shift, nil
 }
 
 // unusable is the refusal of a machine the workspace may not send a

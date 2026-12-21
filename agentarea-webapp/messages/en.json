@@ -5134,11 +5134,14 @@
       "save": "Save",
       "saveFailed": "Couldn't change where this connection runs",
       "restartHint": "A running server stops; the next call starts it where you chose.",
+      "anyHint": "Starts on the connected machine with the most free memory for it, never on AgentArea. A running server stays where it started until it stops.",
       "platform": "AgentArea",
+      "any": "Any of my machines",
       "unknown": "A machine of this workspace ({id})"
     },
     "picker": {
-      "platform": "AgentArea"
+      "platform": "AgentArea",
+      "any": "Any of my machines"
     },
     "loadFailed": "Couldn't load the workspace's machines"
   },

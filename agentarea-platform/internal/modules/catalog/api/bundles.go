@@ -111,7 +111,9 @@ type BundleInstance struct {
 	Name          string
 	JSONSpec      map[string]any
 	ContextSecret *string
-	// DataplaneID is the machine it runs on; nil runs it on the platform.
+	// RunOn "machines" runs it on any of the workspace's machines; nil runs
+	// it on the machine DataplaneID names, or the platform when nil.
+	RunOn       *string
 	DataplaneID *string
 }
 
@@ -172,6 +174,9 @@ type BundleMCPs interface {
 	// caller may run an MCP server on; problem, read after "mcp 'key' ", when
 	// the workspace has none or several, or the caller may not use it.
 	MachineNamed(ctx context.Context, c authn.Caller, name string) (id, problem string, err error)
+	// AnyMachine is "" when the caller may run an MCP server on any of the
+	// workspace's machines; else the problem, read after "mcp 'key' ".
+	AnyMachine(ctx context.Context, c authn.Caller) (problem string, err error)
 }
 
 // BundleTrigger is a trigger as a deploy matches it.

@@ -39,7 +39,10 @@ type Store interface {
 	DataplaneByKeyHash(ctx context.Context, q db.Querier, hash string) (domain.Dataplane, bool, error)
 	RevokeDataplane(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
 	Seen(ctx context.Context, s db.Session, id string, h domain.Hello, now time.Time) (bool, error)
-	Touch(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
+	Touch(ctx context.Context, s db.Session, id string, c *api.Capacity, now time.Time) (bool, error)
+	// Reserve lowers a machine's free memory by bytes while it has that much
+	// free; false when it has not, or is revoked or gone.
+	Reserve(ctx context.Context, s db.Session, id string, bytes int64) (bool, error)
 	InsertRegistryCredential(ctx context.Context, s db.Session, c domain.RegistryCredential) error
 	ListRegistryCredentials(ctx context.Context, s db.Session) ([]domain.RegistryCredential, error)
 	RegistryCredentialFor(ctx context.Context, s db.Session, registry string) (domain.RegistryCredential, bool, error)
@@ -67,12 +70,25 @@ type Graph interface {
 	authz.Writer
 }
 
+// Roles are the roles a machine takes, as its hello says.
+type Roles interface {
+	Has(d domain.Dataplane, role string) bool
+}
+
+// everyMachineRunsMCP are the roles of machines whose hello names none: they
+// run MCP servers only.
+type everyMachineRunsMCP struct{}
+
+func (everyMachineRunsMCP) Has(_ domain.Dataplane, role string) bool { return role == api.RoleMCP }
+
 // Deps are the service's ports.
 type Deps struct {
 	DB    db.Database
 	Store Store
 	Graph Graph
 	Links Links
+	// Roles are the machines' roles; nil: every machine runs MCP servers.
+	Roles Roles
 	// MaxMachines caps a workspace's live machines.
 	MaxMachines int
 	// Off: the deployment has no data planes; no join token is created and
@@ -105,6 +121,9 @@ func New(d Deps) *Service {
 	}
 	if d.Log == nil {
 		d.Log = slog.Default()
+	}
+	if d.Roles == nil {
+		d.Roles = everyMachineRunsMCP{}
 	}
 	return &Service{d: d}
 }
@@ -384,6 +403,10 @@ func (s *Service) Hello(ctx context.Context, d domain.Dataplane, h domain.Hello)
 	if err != nil {
 		return err
 	}
+	if h.Capacity != nil && !h.Capacity.Sane() {
+		s.d.Log.WarnContext(ctx, "a data plane's hello reports an impossible capacity; keeping none", "dataplane_id", d.ID, "capacity", *h.Capacity)
+		h.Capacity = nil
+	}
 	return s.d.DB.Write(ctx, ws, func(ctx context.Context, ss db.Session) error {
 		ok, err := s.d.Store.Seen(ctx, ss, d.ID, h, s.d.Now().UTC())
 		if err == nil && !ok {
@@ -393,15 +416,16 @@ func (s *Service) Hello(ctx context.Context, d domain.Dataplane, h domain.Hello)
 	})
 }
 
-// Alive records that a machine's socket still lives; domain.ErrRevoked once
-// it is revoked, which closes the socket as revoked.
-func (s *Service) Alive(ctx context.Context, workspaceID, machineID string) error {
+// Alive records that a machine's socket still lives, with the capacity it
+// reports now (nil keeps the last); domain.ErrRevoked once it is revoked,
+// which closes the socket as revoked.
+func (s *Service) Alive(ctx context.Context, workspaceID, machineID string, c *api.Capacity) error {
 	ws, err := scope.NewWorkspace(workspaceID, "")
 	if err != nil {
 		return err
 	}
 	return s.d.DB.Write(ctx, ws, func(ctx context.Context, ss db.Session) error {
-		ok, err := s.d.Store.Touch(ctx, ss, machineID, s.d.Now().UTC())
+		ok, err := s.d.Store.Touch(ctx, ss, machineID, c, s.d.Now().UTC())
 		if err == nil && !ok {
 			return fmt.Errorf("%w: %s", domain.ErrRevoked, machineID)
 		}
@@ -439,6 +463,22 @@ func (s *Service) Choose(ctx context.Context, c authn.Caller, machineID string) 
 	}
 	if !found || d.RevokedAt != nil {
 		return fmt.Errorf("%w: %s is revoked or gone", api.ErrNotChoosable, machineID)
+	}
+	if !s.d.Roles.Has(d, api.RoleMCP) {
+		return fmt.Errorf("%w: %s runs no MCP servers", api.ErrNotChoosable, machineID)
+	}
+	return nil
+}
+
+// ChooseAny is nil when c may run a connection on any of its workspace's
+// machines (ADR-0077): the graph lets c manage them. Placement asks the
+// graph of each candidate machine on every start.
+func (s *Service) ChooseAny(ctx context.Context, c authn.Caller) error {
+	if s.d.Off {
+		return fmt.Errorf("%w: data planes are not enabled on this deployment", api.ErrNotChoosable)
+	}
+	if err := s.requireManage(ctx, c); err != nil {
+		return fmt.Errorf("run a connection on any of the workspace's machines: %w", err)
 	}
 	return nil
 }
@@ -481,6 +521,9 @@ func (s *Service) Usable(ctx context.Context, workspaceID, machineID string) err
 	}
 	if !found || d.RevokedAt != nil {
 		return fmt.Errorf("%w: data plane %s is revoked or gone", api.ErrUnavailable, machineID)
+	}
+	if !s.d.Roles.Has(d, api.RoleMCP) {
+		return fmt.Errorf("%w: data plane %s runs no MCP servers", api.ErrUnavailable, machineID)
 	}
 	connected, err := s.d.Links.Connected(ctx, []string{machineID})
 	if err != nil {

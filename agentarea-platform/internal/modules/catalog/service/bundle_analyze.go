@@ -413,6 +413,9 @@ type deployChecks interface {
 	// machine is the workspace's one machine called name the caller may run
 	// an MCP server on; problem when there is none, several, or it may not.
 	machine(ctx context.Context, name string) (id, problem string, err error)
+	// anyMachine is "" when the caller may run an MCP server on any of the
+	// workspace's machines; else the problem.
+	anyMachine(ctx context.Context) (problem string, err error)
 	// existing is the one connection of kind the workspace has under name; problem when it has none or several.
 	existing(ctx context.Context, kind EntityKind, name string) (id, problem string, err error)
 	// modelID is the model instance of one of kinds ref names: its id, or the
@@ -1199,26 +1202,35 @@ func (a *bundleAnalyzer) checkContextSecrets(ctx context.Context, b *Bundle, iss
 	return nil
 }
 
-// checkMachines blocks a machine the MCP service would refuse: on a server
-// that runs no workload of its own, or one the workspace has not exactly one
-// of, or the caller may not use.
+// checkMachines blocks a placement the MCP service would refuse: a machine
+// or any machine for a server that runs no workload of its own, a machine
+// the workspace has not exactly one of, or one the caller may not use.
 func (a *bundleAnalyzer) checkMachines(ctx context.Context, b *Bundle, issues *[]PreviewIssue) error {
 	for _, m := range b.MCPs {
-		if m.Machine == nil {
+		if m.Machine == nil && m.RunOn == nil {
 			continue
+		}
+		field := "machine"
+		if m.RunOn != nil {
+			field = "run_on"
 		}
 		transport, err := a.mcpTransport(ctx, m)
 		if err != nil {
 			return err
 		}
 		if transport != nil && transport != "docker" && transport != "command" {
-			*issues = append(*issues, blockIssue(m.Key, fmt.Sprintf("mcp '%s' machine applies to docker and command MCPs only", m.Key)))
+			*issues = append(*issues, blockIssue(m.Key, fmt.Sprintf("mcp '%s' %s applies to docker and command MCPs only", m.Key, field)))
 			continue
 		}
 		if a.checks == nil {
 			continue
 		}
-		_, problem, err := a.checks.machine(ctx, *m.Machine)
+		var problem string
+		if m.RunOn != nil {
+			problem, err = a.checks.anyMachine(ctx)
+		} else {
+			_, problem, err = a.checks.machine(ctx, *m.Machine)
+		}
 		if err != nil {
 			return err
 		}

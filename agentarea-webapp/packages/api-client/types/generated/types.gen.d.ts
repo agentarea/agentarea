@@ -5062,9 +5062,15 @@ export type McpServerInstanceCreate = {
      */
     context_secret?: string | null;
     /**
+     * Run On
+     *
+     * Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine, and none on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says.
+     */
+    run_on?: 'platform' | 'machine' | 'machines' | null;
+    /**
      * Dataplane Id
      *
-     * Docker and command servers only. The workspace's machine (data plane) the server runs on; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+     * Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
      */
     dataplane_id?: string | null;
     /**
@@ -5109,9 +5115,15 @@ export type McpServerInstanceCreateWithoutSpec = {
      */
     context_secret?: string | null;
     /**
+     * Run On
+     *
+     * Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine, and none on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says.
+     */
+    run_on?: 'platform' | 'machine' | 'machines' | null;
+    /**
      * Dataplane Id
      *
-     * Docker and command servers only. The workspace's machine (data plane) the server runs on; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+     * Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
      */
     dataplane_id?: string | null;
     /**
@@ -5147,6 +5159,12 @@ export type McpServerInstanceResponse = {
      * Created At
      */
     created_at: string;
+    /**
+     * Run On
+     *
+     * Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's machines has the most free memory that covers the server's memory limit when it starts).
+     */
+    run_on?: 'platform' | 'machine' | 'machines';
     /**
      * Dataplane Id
      *
@@ -5238,9 +5256,15 @@ export type McpServerInstanceUpdate = {
         [key: string]: unknown;
     } | null;
     /**
+     * Run On
+     *
+     * Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine and null on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says.
+     */
+    run_on?: 'platform' | 'machine' | 'machines' | null;
+    /**
      * Dataplane Id
      *
-     * Docker and command servers only. The workspace's machine (data plane) the server runs on; null moves it back to AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+     * Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null moves it back to AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
      */
     dataplane_id?: string | null;
     /**

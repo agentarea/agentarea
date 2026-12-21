@@ -45,7 +45,9 @@ type ExportMCP struct {
 	EnvVars        []string
 	ContextSigning bool
 	// Machine is the name of the machine it runs on; empty for the platform.
+	// RunOn "machines" runs it on any of the workspace's machines.
 	Machine string
+	RunOn   string
 }
 
 // ExportParam is a header or query parameter of an API connection; a secret
@@ -283,6 +285,9 @@ func exportMCPs(instances []ExportMCP, setup *exportSetup) ([]any, map[string]st
 		}
 		if inst.Machine != "" {
 			item = append(item, YAMLItem{"machine", inst.Machine})
+		}
+		if inst.RunOn == "machines" {
+			item = append(item, YAMLItem{"run_on", inst.RunOn})
 		}
 		out = append(out, item)
 		keys[inst.ID] = key

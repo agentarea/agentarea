@@ -145,6 +145,18 @@ func TestExportBundleNamesTheMachineAConnectionRunsOn(t *testing.T) {
 	}
 }
 
+func TestExportBundleSaysAConnectionRunsOnAnyMachine(t *testing.T) {
+	b, err := ExportBundle(ExportInput{WorkspaceSlug: "ws", MCPs: []ExportMCP{{ID: "1", Name: "Browser", RunOn: "machines",
+		Spec: YAMLMap{{"type", "docker"}, {"image", "ghcr.io/acme/browser:1"}}}}}, func(string, ...any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connections, _ := yamlGet(b, "connections")
+	if got := SafeDumpYAML(connections); !strings.Contains(got, "\n  run_on: machines\n") || strings.Contains(got, "machine:") {
+		t.Fatalf("got:\n%s", got)
+	}
+}
+
 func TestExportBundleErrors(t *testing.T) {
 	noop := func(string, ...any) {}
 	cases := []struct {

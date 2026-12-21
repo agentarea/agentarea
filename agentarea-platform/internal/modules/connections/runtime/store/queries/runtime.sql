@@ -1,6 +1,6 @@
 -- name: LoadInstance :one
 SELECT c.id::text AS instance_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by,
-  i.dataplane_id AS machine_id, r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
+  i.run_on, i.dataplane_id AS machine_id, r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 LEFT JOIN mcp_runtime_instances r ON r.instance_id = c.id
 WHERE c.id = $1;

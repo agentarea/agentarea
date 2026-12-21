@@ -32,11 +32,13 @@ INSERT INTO dataplanes (id, workspace_id, join_token_id, name, key_hash, key_pre
 VALUES (@id, @workspace_id, @join_token_id, @name, @key_hash, @key_prefix, @version, @backend, @created_at);
 
 -- name: ListDataplanes :many
-SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at,
+  memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE workspace_id = $1 AND revoked_at IS NULL ORDER BY created_at, id;
 
 -- name: DataplaneByID :one
-SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at,
+  memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE workspace_id = @workspace_id AND id = @id;
 
 -- name: DataplanesNamed :many
@@ -44,7 +46,8 @@ SELECT id FROM dataplanes
 WHERE workspace_id = @workspace_id AND name = @name AND revoked_at IS NULL ORDER BY created_at, id;
 
 -- name: DataplaneByKeyHash :one
-SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at,
+  memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE key_hash = $1;
 
 -- name: RevokeDataplane :execrows
@@ -52,12 +55,25 @@ UPDATE dataplanes SET revoked_at = COALESCE(revoked_at, @now)
 WHERE workspace_id = @workspace_id AND id = @id;
 
 -- name: SeenDataplane :execrows
-UPDATE dataplanes SET name = @name, version = @version, backend = @backend, last_seen_at = @now
+UPDATE dataplanes SET name = @name, version = @version, backend = @backend, last_seen_at = @now::timestamptz,
+  memory_total_bytes = sqlc.narg(memory_total_bytes), memory_available_bytes = sqlc.narg(memory_available_bytes),
+  default_memory_bytes = sqlc.narg(default_memory_bytes), cpus = sqlc.narg(cpus),
+  capacity_at = CASE WHEN sqlc.narg(memory_total_bytes)::bigint IS NULL THEN NULL ELSE @now::timestamptz END
 WHERE workspace_id = @workspace_id AND id = @id AND revoked_at IS NULL;
 
 -- name: TouchDataplane :execrows
 UPDATE dataplanes SET last_seen_at = @now
 WHERE workspace_id = @workspace_id AND id = @id AND revoked_at IS NULL;
+
+-- name: TouchDataplaneCapacity :execrows
+UPDATE dataplanes SET last_seen_at = @now, memory_total_bytes = @memory_total_bytes,
+  memory_available_bytes = @memory_available_bytes, default_memory_bytes = @default_memory_bytes,
+  cpus = sqlc.narg(cpus), capacity_at = @now
+WHERE workspace_id = @workspace_id AND id = @id AND revoked_at IS NULL;
+
+-- name: ReserveDataplaneMemory :execrows
+UPDATE dataplanes SET memory_available_bytes = memory_available_bytes - @bytes::bigint
+WHERE workspace_id = @workspace_id AND id = @id AND revoked_at IS NULL AND memory_available_bytes >= @bytes::bigint;
 
 -- name: InsertRegistryCredential :exec
 INSERT INTO dataplane_registry_credentials (id, workspace_id, registry, username, secret_id, created_by, created_at)

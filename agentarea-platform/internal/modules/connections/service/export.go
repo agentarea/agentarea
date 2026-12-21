@@ -35,6 +35,7 @@ func (s *Service) ExportInstances(ctx context.Context, c authn.Caller) ([]api.Ex
 			}
 			e.Spec = exportObject(transportSpec(spec, inst))
 			e.ContextSigning = inst.JSONSpec["context_signing"] == true
+			e.RunOn = inst.RunOn
 			if e.Machine, err = s.machineName(ctx, c, inst); err != nil {
 				return nil, err
 			}

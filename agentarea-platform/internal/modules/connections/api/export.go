@@ -18,8 +18,9 @@ type ExportInstance struct {
 	EnvVars        []string
 	ContextSigning bool
 	// Machine is the name of the machine the connection runs on; empty
-	// for the platform.
+	// for the platform. RunOn is where it runs (platform, machine, machines).
 	Machine string
+	RunOn   string
 }
 
 // ExportParam is a header or query parameter of an API connection: a secret

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
@@ -20,6 +21,20 @@ type fakeChoices struct {
 	down    error
 	asked   []string
 	names   map[string]string
+	// anyDenied: the caller may not run connections on any machine.
+	anyDenied bool
+	askedAny  int
+}
+
+func (f *fakeChoices) ChooseAny(context.Context, authn.Caller) error {
+	f.askedAny++
+	if f.down != nil {
+		return f.down
+	}
+	if f.anyDenied {
+		return fmt.Errorf("run a connection on any machine: %w", authz.ErrDenied)
+	}
+	return nil
 }
 
 func (f *fakeChoices) Choose(_ context.Context, _ authn.Caller, id string) error {
@@ -65,12 +80,21 @@ func machines(t *testing.T, f *instFixture) (*fakeChoices, string, string) {
 
 func (f *instFixture) storedMachine(t *testing.T, id string) *string {
 	t.Helper()
-	var m *string
-	if err := f.pool.QueryRow(context.Background(), `SELECT dataplane_id::text FROM mcp_server_instances WHERE id = $1`, id).Scan(&m); err != nil {
-		t.Fatal(err)
-	}
+	_, m := f.storedPlacement(t, id)
 	return m
 }
+
+func (f *instFixture) storedPlacement(t *testing.T, id string) (string, *string) {
+	t.Helper()
+	var runOn string
+	var m *string
+	if err := f.pool.QueryRow(context.Background(), `SELECT run_on, dataplane_id::text FROM mcp_server_instances WHERE id = $1`, id).Scan(&runOn, &m); err != nil {
+		t.Fatal(err)
+	}
+	return runOn, m
+}
+
+func ptr(s string) *string { return &s }
 
 func TestAConnectionNamesAMachineTheCallerMayUse(t *testing.T) {
 	f := newInstFixture(t)
@@ -216,4 +240,129 @@ func TestAnExportNamesTheConnectionsMachine(t *testing.T) {
 	if machineOf["browser"] != "box" || machineOf["plain"] != "" {
 		t.Fatalf("%v", machineOf)
 	}
+}
+
+func TestAConnectionRunsOnAnyMachineWhenItsCallerManagesThem(t *testing.T) {
+	f := newInstFixture(t)
+	ch, _, _ := machines(t, f)
+	v, err := f.svc.CreateInstance(context.Background(), f.c, InstanceCreate{Name: "browser", ServerSpecID: imageSpec(t, f, nil), RunOn: ptr("machines")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Instance.RunOn != "machines" || v.Instance.DataplaneID != nil || ch.askedAny != 1 {
+		t.Fatalf("view %s %v, asked %d", v.Instance.RunOn, v.Instance.DataplaneID, ch.askedAny)
+	}
+	if runOn, m := f.storedPlacement(t, v.Instance.ID); runOn != "machines" || m != nil {
+		t.Fatalf("stored %s %v", runOn, m)
+	}
+}
+
+func TestOnlyWhoManagesTheMachinesRunsAConnectionOnAnyOfThem(t *testing.T) {
+	f := newInstFixture(t)
+	ch, _, _ := machines(t, f)
+	ch.anyDenied = true
+	_, err := f.svc.CreateInstance(context.Background(), f.c, InstanceCreate{Name: "browser", ServerSpecID: imageSpec(t, f, nil), RunOn: ptr("machines")})
+	if !errors.Is(err, authz.ErrDenied) {
+		t.Fatalf("err %v", err)
+	}
+	if n := f.outbox(t, EventInstanceCreated); n != 0 {
+		t.Fatalf("created anyway: %d events", n)
+	}
+}
+
+func TestAPlacementIsRefusedWhenItsFieldsDisagree(t *testing.T) {
+	f := newInstFixture(t)
+	_, mine, _ := machines(t, f)
+	remote := map[string]any{"type": "url", "endpoint_url": "https://mcp.example.com/mcp"}
+	for _, c := range []struct {
+		in   InstanceCreate
+		want string
+	}{
+		{InstanceCreate{RunOn: ptr("machine")}, "run_on machine needs a dataplane_id"},
+		{InstanceCreate{RunOn: ptr("machines"), DataplaneID: &mine}, "dataplane_id goes with run_on machine only"},
+		{InstanceCreate{RunOn: ptr("platform"), DataplaneID: &mine}, "dataplane_id goes with run_on machine only"},
+		{InstanceCreate{RunOn: ptr("machines"), JSONSpec: remote}, "run_on machines applies to docker and command servers only"},
+	} {
+		in := c.in
+		in.Name = "browser"
+		if in.JSONSpec == nil {
+			in.ServerSpecID = imageSpec(t, f, nil)
+		}
+		_, err := f.svc.CreateInstance(context.Background(), f.c, in)
+		if got := refusal(t, err); got != c.want {
+			t.Errorf("%+v: refusal %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestWithoutDataPlanesNoConnectionRunsOnAnyMachine(t *testing.T) {
+	f := newInstFixture(t)
+	_, err := f.svc.CreateInstance(context.Background(), f.c, InstanceCreate{Name: "browser", ServerSpecID: imageSpec(t, f, nil), RunOn: ptr("machines")})
+	if got := refusal(t, err); got != "machines are not enabled on this deployment" {
+		t.Fatalf("refusal %q", got)
+	}
+}
+
+// Moving between one machine, any machine and the platform stops the
+// workload; a patch that keeps the placement neither asks nor stops it.
+func TestChangingWhereAConnectionRunsStopsItsWorkload(t *testing.T) {
+	f := newInstFixture(t)
+	ch, mine, _ := machines(t, f)
+	ctx := context.Background()
+	v, err := f.svc.CreateInstance(ctx, f.c, InstanceCreate{Name: "browser", ServerSpecID: imageSpec(t, f, nil), DataplaneID: &mine})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Instance.RunOn != "machine" {
+		t.Fatalf("a dataplane_id alone runs on run_on %q", v.Instance.RunOn)
+	}
+	id := uuid.MustParse(v.Instance.ID)
+	steps := []struct {
+		patch   InstancePatchIn
+		runOn   string
+		machine *string
+		retired int
+	}{
+		{InstancePatchIn{RunOn: ptr("machines")}, "machines", nil, 1},
+		{InstancePatchIn{RunOn: ptr("machines")}, "machines", nil, 1},
+		{InstancePatchIn{Name: ptr("renamed")}, "machines", nil, 1},
+		{InstancePatchIn{RunOn: ptr("machine"), DataplaneID: &mine, DataplaneIDSet: true}, "machine", &mine, 2},
+		{InstancePatchIn{DataplaneIDSet: true}, "platform", nil, 3},
+		{InstancePatchIn{RunOn: ptr("machines")}, "machines", nil, 4},
+		{InstancePatchIn{RunOn: ptr("platform")}, "platform", nil, 5},
+	}
+	for i, st := range steps {
+		if _, err := f.svc.UpdateInstance(ctx, f.c, id, st.patch); err != nil {
+			t.Fatalf("step %d: %v", i, err)
+		}
+		runOn, m := f.storedPlacement(t, v.Instance.ID)
+		if runOn != st.runOn || (m == nil) != (st.machine == nil) || (m != nil && *m != *st.machine) || len(f.runtime.retired) != st.retired {
+			t.Fatalf("step %d: stored %s %v, retired %d", i, runOn, m, len(f.runtime.retired))
+		}
+	}
+	if ch.askedAny != 2 {
+		t.Fatalf("asked about any machine %d times", ch.askedAny)
+	}
+}
+
+func TestAnExportSaysAConnectionRunsOnAnyMachine(t *testing.T) {
+	f := newInstFixture(t)
+	machines(t, f)
+	ctx := context.Background()
+	if _, err := f.svc.CreateInstance(ctx, f.c, InstanceCreate{Name: "pool", ServerSpecID: imageSpec(t, f, nil), RunOn: ptr("machines")}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.svc.ExportInstances(ctx, f.c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range got {
+		if e.Name == "pool" {
+			if e.RunOn != "machines" || e.Machine != "" {
+				t.Fatalf("%+v", e)
+			}
+			return
+		}
+	}
+	t.Fatalf("no pool in %+v", got)
 }

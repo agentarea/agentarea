@@ -32,7 +32,8 @@ func (q *Queries) CountLiveDataplanes(ctx context.Context, arg CountLiveDataplan
 }
 
 const dataplaneByID = `-- name: DataplaneByID :one
-SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at,
+  memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE workspace_id = $1 AND id = $2
 `
 
@@ -42,15 +43,20 @@ type DataplaneByIDParams struct {
 }
 
 type DataplaneByIDRow struct {
-	ID          uuid.UUID
-	WorkspaceID string
-	JoinTokenID uuid.NullUUID
-	Name        string
-	Version     string
-	Backend     string
-	CreatedAt   pgtype.Timestamptz
-	LastSeenAt  pgtype.Timestamptz
-	RevokedAt   pgtype.Timestamptz
+	ID                   uuid.UUID
+	WorkspaceID          string
+	JoinTokenID          uuid.NullUUID
+	Name                 string
+	Version              string
+	Backend              string
+	CreatedAt            pgtype.Timestamptz
+	LastSeenAt           pgtype.Timestamptz
+	RevokedAt            pgtype.Timestamptz
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	CapacityAt           pgtype.Timestamptz
 }
 
 func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (DataplaneByIDRow, error) {
@@ -66,25 +72,36 @@ func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (D
 		&i.CreatedAt,
 		&i.LastSeenAt,
 		&i.RevokedAt,
+		&i.MemoryTotalBytes,
+		&i.MemoryAvailableBytes,
+		&i.DefaultMemoryBytes,
+		&i.Cpus,
+		&i.CapacityAt,
 	)
 	return i, err
 }
 
 const dataplaneByKeyHash = `-- name: DataplaneByKeyHash :one
-SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at,
+  memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE key_hash = $1
 `
 
 type DataplaneByKeyHashRow struct {
-	ID          uuid.UUID
-	WorkspaceID string
-	JoinTokenID uuid.NullUUID
-	Name        string
-	Version     string
-	Backend     string
-	CreatedAt   pgtype.Timestamptz
-	LastSeenAt  pgtype.Timestamptz
-	RevokedAt   pgtype.Timestamptz
+	ID                   uuid.UUID
+	WorkspaceID          string
+	JoinTokenID          uuid.NullUUID
+	Name                 string
+	Version              string
+	Backend              string
+	CreatedAt            pgtype.Timestamptz
+	LastSeenAt           pgtype.Timestamptz
+	RevokedAt            pgtype.Timestamptz
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	CapacityAt           pgtype.Timestamptz
 }
 
 func (q *Queries) DataplaneByKeyHash(ctx context.Context, keyHash string) (DataplaneByKeyHashRow, error) {
@@ -100,6 +117,11 @@ func (q *Queries) DataplaneByKeyHash(ctx context.Context, keyHash string) (Datap
 		&i.CreatedAt,
 		&i.LastSeenAt,
 		&i.RevokedAt,
+		&i.MemoryTotalBytes,
+		&i.MemoryAvailableBytes,
+		&i.DefaultMemoryBytes,
+		&i.Cpus,
+		&i.CapacityAt,
 	)
 	return i, err
 }
@@ -280,20 +302,26 @@ func (q *Queries) JoinTokenByHash(ctx context.Context, tokenHash string) (JoinTo
 }
 
 const listDataplanes = `-- name: ListDataplanes :many
-SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at,
+  memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE workspace_id = $1 AND revoked_at IS NULL ORDER BY created_at, id
 `
 
 type ListDataplanesRow struct {
-	ID          uuid.UUID
-	WorkspaceID string
-	JoinTokenID uuid.NullUUID
-	Name        string
-	Version     string
-	Backend     string
-	CreatedAt   pgtype.Timestamptz
-	LastSeenAt  pgtype.Timestamptz
-	RevokedAt   pgtype.Timestamptz
+	ID                   uuid.UUID
+	WorkspaceID          string
+	JoinTokenID          uuid.NullUUID
+	Name                 string
+	Version              string
+	Backend              string
+	CreatedAt            pgtype.Timestamptz
+	LastSeenAt           pgtype.Timestamptz
+	RevokedAt            pgtype.Timestamptz
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	CapacityAt           pgtype.Timestamptz
 }
 
 func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]ListDataplanesRow, error) {
@@ -315,6 +343,11 @@ func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]Lis
 			&i.CreatedAt,
 			&i.LastSeenAt,
 			&i.RevokedAt,
+			&i.MemoryTotalBytes,
+			&i.MemoryAvailableBytes,
+			&i.DefaultMemoryBytes,
+			&i.Cpus,
+			&i.CapacityAt,
 		); err != nil {
 			return nil, err
 		}
@@ -443,6 +476,25 @@ func (q *Queries) RegistryCredentialFor(ctx context.Context, arg RegistryCredent
 	return i, err
 }
 
+const reserveDataplaneMemory = `-- name: ReserveDataplaneMemory :execrows
+UPDATE dataplanes SET memory_available_bytes = memory_available_bytes - $1::bigint
+WHERE workspace_id = $2 AND id = $3 AND revoked_at IS NULL AND memory_available_bytes >= $1::bigint
+`
+
+type ReserveDataplaneMemoryParams struct {
+	Bytes       int64
+	WorkspaceID string
+	ID          uuid.UUID
+}
+
+func (q *Queries) ReserveDataplaneMemory(ctx context.Context, arg ReserveDataplaneMemoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reserveDataplaneMemory, arg.Bytes, arg.WorkspaceID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const revokeDataplane = `-- name: RevokeDataplane :execrows
 UPDATE dataplanes SET revoked_at = COALESCE(revoked_at, $1)
 WHERE workspace_id = $2 AND id = $3
@@ -482,17 +534,24 @@ func (q *Queries) RevokeJoinToken(ctx context.Context, arg RevokeJoinTokenParams
 }
 
 const seenDataplane = `-- name: SeenDataplane :execrows
-UPDATE dataplanes SET name = $1, version = $2, backend = $3, last_seen_at = $4
-WHERE workspace_id = $5 AND id = $6 AND revoked_at IS NULL
+UPDATE dataplanes SET name = $1, version = $2, backend = $3, last_seen_at = $4::timestamptz,
+  memory_total_bytes = $5, memory_available_bytes = $6,
+  default_memory_bytes = $7, cpus = $8,
+  capacity_at = CASE WHEN $5::bigint IS NULL THEN NULL ELSE $4::timestamptz END
+WHERE workspace_id = $9 AND id = $10 AND revoked_at IS NULL
 `
 
 type SeenDataplaneParams struct {
-	Name        string
-	Version     string
-	Backend     string
-	Now         pgtype.Timestamptz
-	WorkspaceID string
-	ID          uuid.UUID
+	Name                 string
+	Version              string
+	Backend              string
+	Now                  pgtype.Timestamptz
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	WorkspaceID          string
+	ID                   uuid.UUID
 }
 
 func (q *Queries) SeenDataplane(ctx context.Context, arg SeenDataplaneParams) (int64, error) {
@@ -501,6 +560,10 @@ func (q *Queries) SeenDataplane(ctx context.Context, arg SeenDataplaneParams) (i
 		arg.Version,
 		arg.Backend,
 		arg.Now,
+		arg.MemoryTotalBytes,
+		arg.MemoryAvailableBytes,
+		arg.DefaultMemoryBytes,
+		arg.Cpus,
 		arg.WorkspaceID,
 		arg.ID,
 	)
@@ -523,6 +586,39 @@ type TouchDataplaneParams struct {
 
 func (q *Queries) TouchDataplane(ctx context.Context, arg TouchDataplaneParams) (int64, error) {
 	result, err := q.db.Exec(ctx, touchDataplane, arg.Now, arg.WorkspaceID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const touchDataplaneCapacity = `-- name: TouchDataplaneCapacity :execrows
+UPDATE dataplanes SET last_seen_at = $1, memory_total_bytes = $2,
+  memory_available_bytes = $3, default_memory_bytes = $4,
+  cpus = $5, capacity_at = $1
+WHERE workspace_id = $6 AND id = $7 AND revoked_at IS NULL
+`
+
+type TouchDataplaneCapacityParams struct {
+	Now                  pgtype.Timestamptz
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	WorkspaceID          string
+	ID                   uuid.UUID
+}
+
+func (q *Queries) TouchDataplaneCapacity(ctx context.Context, arg TouchDataplaneCapacityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, touchDataplaneCapacity,
+		arg.Now,
+		arg.MemoryTotalBytes,
+		arg.MemoryAvailableBytes,
+		arg.DefaultMemoryBytes,
+		arg.Cpus,
+		arg.WorkspaceID,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}

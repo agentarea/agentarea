@@ -637,6 +637,10 @@ func (w *workspace) machine(ctx context.Context, name string) (string, string, e
 	return w.b.d.MCPs.MachineNamed(ctx, w.c, name)
 }
 
+func (w *workspace) anyMachine(ctx context.Context) (string, error) {
+	return w.b.d.MCPs.AnyMachine(ctx, w.c)
+}
+
 func (w *workspace) secretProblem(ctx context.Context, name string) (string, error) {
 	problem, err := w.b.d.MCPs.SecretProblem(ctx, w.c, name)
 	if err != nil || problem == "" {

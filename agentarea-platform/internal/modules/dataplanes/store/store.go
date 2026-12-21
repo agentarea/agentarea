@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
 )
 
@@ -153,6 +155,17 @@ func dataplane(id uuid.UUID, ws string, join uuid.NullUUID, name, version, backe
 	return d
 }
 
+// withCapacity is d with the capacity its machine last reported, if any.
+func withCapacity(d domain.Dataplane, total, available, def pgtype.Int8, cpus pgtype.Int4, at pgtype.Timestamptz) domain.Dataplane {
+	if !total.Valid || !available.Valid || !def.Valid {
+		return d
+	}
+	d.Capacity = &api.Capacity{MemoryTotalBytes: total.Int64, MemoryAvailableBytes: available.Int64, DefaultMemoryBytes: def.Int64,
+		CPUs: int(cpus.Int32)}
+	d.CapacityAt = fromTS(at)
+	return d
+}
+
 // ListDataplanes is the workspace's machines not revoked, oldest first.
 func (Store) ListDataplanes(ctx context.Context, s db.Session) ([]domain.Dataplane, error) {
 	rows, err := New(s.Q()).ListDataplanes(ctx, wsID(s))
@@ -161,7 +174,8 @@ func (Store) ListDataplanes(ctx context.Context, s db.Session) ([]domain.Datapla
 	}
 	out := make([]domain.Dataplane, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt))
+		out = append(out, withCapacity(dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt),
+		r.MemoryTotalBytes, r.MemoryAvailableBytes, r.DefaultMemoryBytes, r.Cpus, r.CapacityAt))
 	}
 	return out, nil
 }
@@ -179,7 +193,8 @@ func (Store) Dataplane(ctx context.Context, s db.Session, id string) (domain.Dat
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
-	return dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt), true, nil
+	return withCapacity(dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt),
+		r.MemoryTotalBytes, r.MemoryAvailableBytes, r.DefaultMemoryBytes, r.Cpus, r.CapacityAt), true, nil
 }
 
 // Named are the ids of the workspace's machines, not revoked, called name, oldest first.
@@ -205,7 +220,8 @@ func (Store) DataplaneByKeyHash(ctx context.Context, q db.Querier, hash string) 
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
-	return dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt), true, nil
+	return withCapacity(dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt),
+		r.MemoryTotalBytes, r.MemoryAvailableBytes, r.DefaultMemoryBytes, r.Cpus, r.CapacityAt), true, nil
 }
 
 // RevokeDataplane revokes one of the workspace's machines; false when it has none by id.
@@ -224,18 +240,42 @@ func (Store) Seen(ctx context.Context, s db.Session, id string, h domain.Hello, 
 	if !ok {
 		return false, nil
 	}
-	n, err := New(s.Q()).SeenDataplane(ctx, SeenDataplaneParams{Name: h.Name, Version: h.Version,
-		Backend: h.Backend, Now: ts(now), WorkspaceID: wsID(s), ID: u})
+	p := SeenDataplaneParams{Name: h.Name, Version: h.Version, Backend: h.Backend, Now: ts(now), WorkspaceID: wsID(s), ID: u}
+	if c := h.Capacity; c != nil {
+		p.MemoryTotalBytes, p.MemoryAvailableBytes, p.DefaultMemoryBytes = int8Of(c.MemoryTotalBytes), int8Of(c.MemoryAvailableBytes), int8Of(c.DefaultMemoryBytes)
+		p.Cpus = pgtype.Int4{Int32: int32(min(c.CPUs, math.MaxInt32)), Valid: c.CPUs > 0}
+	}
+	n, err := New(s.Q()).SeenDataplane(ctx, p)
 	return n == 1, err
 }
 
-// Touch records that the machine's socket still lives; false when it is revoked or gone.
-func (Store) Touch(ctx context.Context, s db.Session, id string, now time.Time) (bool, error) {
+func int8Of(v int64) pgtype.Int8 { return pgtype.Int8{Int64: v, Valid: true} }
+
+// Touch records that the machine's socket still lives, and the capacity it
+// reports now unless c is nil; false when it is revoked or gone.
+func (Store) Touch(ctx context.Context, s db.Session, id string, c *api.Capacity, now time.Time) (bool, error) {
 	u, ok := parseID(id)
 	if !ok {
 		return false, nil
 	}
-	n, err := New(s.Q()).TouchDataplane(ctx, TouchDataplaneParams{Now: ts(now), WorkspaceID: wsID(s), ID: u})
+	if c == nil {
+		n, err := New(s.Q()).TouchDataplane(ctx, TouchDataplaneParams{Now: ts(now), WorkspaceID: wsID(s), ID: u})
+		return n == 1, err
+	}
+	n, err := New(s.Q()).TouchDataplaneCapacity(ctx, TouchDataplaneCapacityParams{Now: ts(now), MemoryTotalBytes: int8Of(c.MemoryTotalBytes),
+		MemoryAvailableBytes: int8Of(c.MemoryAvailableBytes), DefaultMemoryBytes: int8Of(c.DefaultMemoryBytes),
+		Cpus: pgtype.Int4{Int32: int32(min(c.CPUs, math.MaxInt32)), Valid: c.CPUs > 0}, WorkspaceID: wsID(s), ID: u})
+	return n == 1, err
+}
+
+// Reserve lowers a machine's free memory by bytes while it has that much
+// free; false when it has not, or is revoked or gone.
+func (Store) Reserve(ctx context.Context, s db.Session, id string, bytes int64) (bool, error) {
+	u, ok := parseID(id)
+	if !ok {
+		return false, nil
+	}
+	n, err := New(s.Q()).ReserveDataplaneMemory(ctx, ReserveDataplaneMemoryParams{Bytes: bytes, WorkspaceID: wsID(s), ID: u})
 	return n == 1, err
 }
 

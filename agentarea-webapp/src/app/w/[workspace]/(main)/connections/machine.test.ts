@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { DataplaneResponse } from "@/api/client/types.gen";
-import { showsMachine, toMachineOptions } from "./machine";
+import {
+  ANY_MACHINE,
+  placementPatch,
+  placementValue,
+  PLATFORM,
+  showsMachine,
+  toMachineOptions,
+} from "./machine";
 
 const machine = (id: string, revoked: string | null): DataplaneResponse => ({
   id,
@@ -17,19 +24,48 @@ const machine = (id: string, revoked: string | null): DataplaneResponse => ({
 describe("machine", () => {
   it("offers only machines that are not revoked", () => {
     expect(
-      toMachineOptions([machine("a", null), machine("b", "2026-12-21T01:00:00Z")])
+      toMachineOptions([
+        machine("a", null),
+        machine("b", "2026-12-21T01:00:00Z"),
+      ])
     ).toEqual([{ id: "a", name: "box-a" }]);
   });
 
-  it("shows where a connection runs once it names a machine or there is one to choose", () => {
+  it("shows where a connection runs once it runs on a machine or there is one to choose", () => {
     const none = { status: "ready" as const, machines: [] };
-    expect(showsMachine(none, null)).toBe(false);
-    expect(showsMachine(none, "a")).toBe(true);
-    expect(showsMachine({ status: "hidden" }, null)).toBe(false);
-    expect(showsMachine({ status: "hidden" }, "a")).toBe(true);
-    expect(showsMachine({ status: "error", message: "x" }, null)).toBe(true);
+    expect(showsMachine(none, "platform", null)).toBe(false);
+    expect(showsMachine(none, "machine", "a")).toBe(true);
+    expect(showsMachine(none, "machines", null)).toBe(true);
+    expect(showsMachine({ status: "hidden" }, "platform", null)).toBe(false);
+    expect(showsMachine({ status: "hidden" }, "machine", "a")).toBe(true);
     expect(
-      showsMachine({ status: "ready", machines: [{ id: "a", name: "box" }] }, null)
+      showsMachine({ status: "error", message: "x" }, "platform", null)
     ).toBe(true);
+    expect(
+      showsMachine(
+        { status: "ready", machines: [{ id: "a", name: "box" }] },
+        "platform",
+        null
+      )
+    ).toBe(true);
+  });
+
+  it("maps where a connection runs to the picker and back", () => {
+    expect(placementValue("platform", null)).toBe(PLATFORM);
+    expect(placementValue(undefined, null)).toBe(PLATFORM);
+    expect(placementValue("machines", null)).toBe(ANY_MACHINE);
+    expect(placementValue("machine", "a")).toBe("a");
+    expect(placementPatch(PLATFORM)).toEqual({
+      run_on: "platform",
+      dataplane_id: null,
+    });
+    expect(placementPatch(ANY_MACHINE)).toEqual({
+      run_on: "machines",
+      dataplane_id: null,
+    });
+    expect(placementPatch("a")).toEqual({
+      run_on: "machine",
+      dataplane_id: "a",
+    });
   });
 });
