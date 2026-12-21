@@ -209,10 +209,13 @@ func (k *Skills) setPackage(ctx context.Context, sess db.Session, userID string,
 	if reason == "migrate" {
 		by = SkillPlatformPrincipal
 	}
-	return true, skills().AddVersion(ctx, sess, domain.SkillVersion{
+	if err := skills().AddVersion(ctx, sess, domain.SkillVersion{
 		ID: uuid.NewString(), SkillID: id.String(), S3Path: s3Path, Digest: domain.SkillPackageDigestOf(&s3Path),
 		Reason: reason, CatalogVersion: catalogVersion, CreatedBy: by,
-	}, now)
+	}, now); err != nil {
+		return false, err
+	}
+	return true, k.s.skillMoved(ctx, sess, by, id)
 }
 
 // skillRefused is _move_body_or_refuse's refusal in a read.

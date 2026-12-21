@@ -152,6 +152,37 @@ export const restoreAgent = async (agentId: string) => {
   return withStatus(result);
 };
 
+/** Every saved version of the agent, newest first. */
+export const listAgentVersions = async (agentId: string) => {
+  const result = await sdk.listAgentVersionsV1AgentsAgentIdVersionsGet({
+    client: serverClient,
+    path: { agent_id: agentId },
+  });
+  return withStatus(result);
+};
+
+export const getAgentVersion = async (agentId: string, number: number) => {
+  const result = await sdk.getAgentVersionV1AgentsAgentIdVersionsNumberGet({
+    client: serverClient,
+    path: { agent_id: agentId, number },
+  });
+  return withStatus(result);
+};
+
+export const restoreAgentVersion = async (
+  agentId: string,
+  number: number,
+  skipMissing: boolean
+) => {
+  const result =
+    await sdk.restoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost({
+      client: serverClient,
+      path: { agent_id: agentId, number },
+      query: { skip_missing: skipMissing },
+    });
+  return withStatus(result);
+};
+
 export const installAgent = async (agentId: string) => {
   const result = await sdk.installAgentV1AgentsAgentIdInstallPost({
     client: serverClient,

@@ -202,7 +202,8 @@ func (Agents) Delete(ctx context.Context, s db.Session, id uuid.UUID) (bool, err
 	return n > 0, err
 }
 
-// Skills are the agent's skills of this workspace.
+// Skills are the agent's skills of this workspace, each at the version the
+// agent is held at, else at its newest.
 func (Agents) Skills(ctx context.Context, s db.Session, id uuid.UUID) ([]domain.SkillRef, error) {
 	rows, err := New(s.Q()).AgentSkillRows(ctx, AgentSkillRowsParams{AgentID: id, WorkspaceID: s.Workspace().ID()})
 	if err != nil {
@@ -210,16 +211,28 @@ func (Agents) Skills(ctx context.Context, s db.Session, id uuid.UUID) ([]domain.
 	}
 	out := make([]domain.SkillRef, len(rows))
 	for i, r := range rows {
-		out[i] = domain.SkillRef{ID: r.ID.String(), Name: r.Name, Description: fromText(r.Description),
+		ref := domain.SkillRef{ID: r.ID.String(), Name: r.Name, Description: fromText(r.Description),
 			SourceType: r.SourceType, Package: fromText(r.S3Path), RegistryItemID: fromNullUUID(r.RegistryItemID)}
+		if r.LatestID != "" {
+			ref.VersionID = &r.LatestID
+		}
+		if r.HeldID.Valid {
+			ref.VersionID, ref.Package = fromNullUUID(r.HeldID), fromText(r.HeldPath)
+		}
+		out[i] = ref
 	}
 	return out, nil
 }
 
-// SetSkills replaces the agent's skill links.
+// SetSkills makes the agent's skill links exactly skills; a link that stays
+// keeps the version it is held at.
 func (Agents) SetSkills(ctx context.Context, s db.Session, id uuid.UUID, skills []uuid.UUID, now time.Time) error {
 	q := New(s.Q())
-	if err := q.DeleteAgentSkills(ctx, id); err != nil {
+	keep := skills
+	if keep == nil {
+		keep = []uuid.UUID{}
+	}
+	if err := q.DeleteAgentSkills(ctx, DeleteAgentSkillsParams{AgentID: id, Keep: keep}); err != nil {
 		return err
 	}
 	for _, sk := range skills {

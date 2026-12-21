@@ -49,6 +49,8 @@ type SkillRef struct {
 	SourceType     string
 	Package        *string
 	RegistryItemID *string
+	// VersionID is the skill version the agent runs, nil when the skill recorded none.
+	VersionID *string
 }
 
 // ErrAgentNotFound is "Agent not found".

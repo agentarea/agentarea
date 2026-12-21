@@ -1288,6 +1288,358 @@
         "title": "AgentUpdate",
         "type": "object"
       },
+      "AgentVersionSummary": {
+        "description": "One saved version of an agent, without its state.",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "origin": {
+            "description": "What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).",
+            "enum": [
+              "create",
+              "edit",
+              "skill",
+              "restore",
+              "migration"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "changes": {
+            "description": "What differs from the version before.",
+            "items": {
+              "enum": [
+                "instruction",
+                "model",
+                "reasoning",
+                "tools",
+                "approvals",
+                "skills",
+                "behaviour"
+              ],
+              "type": "string"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "restored_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored From"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "acting_agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acting Agent Id",
+            "description": "The agent that made the change on the user's behalf."
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "current",
+          "origin",
+          "changes",
+          "created_by",
+          "created_at"
+        ],
+        "title": "AgentVersionSummary",
+        "type": "object"
+      },
+      "AgentVersionSkill": {
+        "description": "A skill an agent version had, and which version of the skill.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AgentVersionSkill",
+        "type": "object"
+      },
+      "AgentVersionMissing": {
+        "description": "Something a version used that the workspace no longer has.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "model",
+              "client",
+              "connection",
+              "agent",
+              "tool",
+              "skill"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "AgentVersionMissing",
+        "type": "object"
+      },
+      "AgentVersionDetail": {
+        "description": "A version with everything a run on it acted on.",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "origin": {
+            "description": "What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).",
+            "enum": [
+              "create",
+              "edit",
+              "skill",
+              "restore",
+              "migration"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "changes": {
+            "description": "What differs from the version before.",
+            "items": {
+              "enum": [
+                "instruction",
+                "model",
+                "reasoning",
+                "tools",
+                "approvals",
+                "skills",
+                "behaviour"
+              ],
+              "type": "string"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "restored_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored From"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "acting_agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acting Agent Id",
+            "description": "The agent that made the change on the user's behalf."
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "agent_type": {
+            "title": "Agent Type",
+            "type": "string"
+          },
+          "planning": {
+            "title": "Planning",
+            "type": "boolean"
+          },
+          "a2ui_enabled": {
+            "title": "A2Ui Enabled",
+            "type": "boolean"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Effort"
+          },
+          "reasoning_max_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Max Tokens"
+          },
+          "answer_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerCheckPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tools": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "agent": "#/components/schemas/AgentToolConfig",
+                  "code": "#/components/schemas/CodeToolConfig",
+                  "connection": "#/components/schemas/ConnectionToolConfig"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CodeToolConfig"
+                },
+                {
+                  "$ref": "#/components/schemas/AgentToolConfig"
+                },
+                {
+                  "$ref": "#/components/schemas/ConnectionToolConfig"
+                }
+              ]
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/AgentVersionSkill"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/AgentVersionMissing"
+            },
+            "title": "Missing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "number",
+          "current",
+          "origin",
+          "changes",
+          "created_by",
+          "created_at",
+          "agent_type",
+          "planning",
+          "a2ui_enabled",
+          "tools",
+          "skills",
+          "missing"
+        ],
+        "title": "AgentVersionDetail",
+        "type": "object"
+      },
       "AnalyticsResponse": {
         "properties": {
           "collector_url": {
@@ -19546,6 +19898,18 @@
               }
             ],
             "title": "Total Tokens"
+          },
+          "agent_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of the agent the task last started on; null when it was not recorded.",
+            "title": "Agent Version"
           }
         },
         "required": [
@@ -19918,6 +20282,18 @@
               }
             ],
             "title": "Total Tokens"
+          },
+          "agent_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of the agent the task last started on; null when it was not recorded.",
+            "title": "Agent Version"
           }
         },
         "required": [
@@ -27402,6 +27778,229 @@
           }
         ],
         "summary": "Restore Agent",
+        "tags": [
+          "v1",
+          "protected",
+          "agents"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/agents/{agent_id}/versions": {
+      "get": {
+        "description": "Every saved version of the agent, newest first; the first is what it runs now.",
+        "operationId": "list_agent_versions_v1_agents__agent_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AgentVersionSummary"
+                  },
+                  "title": "Response List Agent Versions V1 Agents  Agent Id  Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Agent Versions",
+        "tags": [
+          "v1",
+          "protected",
+          "agents"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}": {
+      "get": {
+        "description": "One version with everything a run on it acted on, and what restoring it would leave out.",
+        "operationId": "get_agent_version_v1_agents__agent_id__versions__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentVersionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Agent Version",
+        "tags": [
+          "v1",
+          "protected",
+          "agents"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}/restore": {
+      "post": {
+        "description": "Save the agent as this version had it, recorded as a new version.\n\nPolicies, triggers and channels are not part of a version and stay as they are.\nAnswers 409 `version_incomplete` when the version used something the workspace no\nlonger has; `skip_missing` restores it without that.",
+        "operationId": "restore_agent_version_v1_agents__agent_id__versions__number__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "skip_missing",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Skip Missing",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restore Agent Version",
         "tags": [
           "v1",
           "protected",

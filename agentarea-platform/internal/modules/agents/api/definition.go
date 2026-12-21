@@ -77,6 +77,8 @@ type Definition struct {
 	ClientID           string
 	RegistryItemID     string
 	Skills             []Skill
+	// Version is the number of the agent's newest version; 0 for a catalog agent, which has none.
+	Version int
 }
 
 // Definitions is what runs reads to resolve a run's agent: a tenant agent only.

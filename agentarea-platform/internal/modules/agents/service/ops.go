@@ -79,7 +79,7 @@ func (s *Service) Create(ctx context.Context, c authn.Caller, in Create) (View, 
 	now := s.d.Now()
 	err = retrySlug(func() error {
 		return s.write(ctx, ws, func(sess db.Session) error {
-			if err := s.insertAgent(ctx, sess, c, &a, skillIDs, now); err != nil {
+			if err := s.insertAgent(ctx, sess, c, &a, skillIDs, targets, now); err != nil {
 				return err
 			}
 			if err := s.syncLoans(ctx, a.ID, tools, nil); err != nil {
@@ -107,8 +107,9 @@ func (s *Service) Create(ctx context.Context, c authn.Caller, in Create) (View, 
 	return views[0], err
 }
 
-// insertAgent picks the slug and writes the row, its grants and skills.
-func (s *Service) insertAgent(ctx context.Context, sess db.Session, c authn.Caller, a *domain.Agent, skillIDs []uuid.UUID, now time.Time) error {
+// insertAgent picks the slug and writes the row, its grants, skills and first
+// version; approvals are the targets its tools are ticked for.
+func (s *Service) insertAgent(ctx context.Context, sess db.Session, c authn.Caller, a *domain.Agent, skillIDs []uuid.UUID, approvals []string, now time.Time) error {
 	ws := c.Workspace
 	slug, err := s.resolveSlug(ctx, sess, a.Name)
 	if err != nil {
@@ -128,6 +129,9 @@ func (s *Service) insertAgent(ctx context.Context, sess db.Session, c authn.Call
 		if err := s.store.SetSkills(ctx, sess, uuid.MustParse(a.ID), skillIDs, now); err != nil {
 			return err
 		}
+	}
+	if err := s.recordVersion(ctx, sess, uuid.MustParse(a.ID), &approvals, changeBy(c, domain.VersionCreate)); err != nil {
+		return err
 	}
 	s.audit(ctx, sess, c, "agent.create", "agent", a.ID)
 	return nil
@@ -402,11 +406,15 @@ func (s *Service) resolveNeeding(ctx context.Context, c authn.Caller, identifier
 
 // Update is update_agent after its route's edit check.
 func (s *Service) Update(ctx context.Context, c authn.Caller, identifier string, p Patch) (View, error) {
-	ws := c.Workspace
 	id, err := s.resolveNeeding(ctx, c, identifier, "edit")
 	if err != nil {
 		return View{}, err
 	}
+	return s.update(ctx, c, id, p, changeBy(c, domain.VersionEdit))
+}
+
+func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Patch, ch versionChange) (View, error) {
+	ws := c.Workspace
 	if p.Tools != nil {
 		if err := s.validateCodeNames(*p.Tools); err != nil {
 			return View{}, err
@@ -522,6 +530,23 @@ func (s *Service) Update(ctx context.Context, c authn.Caller, identifier string,
 		if err := s.store.Update(ctx, sess, a, now); err != nil {
 			return err
 		}
+		if p.SkillIDs != nil {
+			if err := s.store.SetSkills(ctx, sess, id, skillIDs, now); err != nil {
+				return err
+			}
+			for skill, version := range ch.heldSkills {
+				if err := versions().HoldSkill(ctx, sess, id, skill, version); err != nil {
+					return err
+				}
+			}
+		}
+		var approvals *[]string
+		if p.Tools != nil {
+			approvals = &targets
+		}
+		if err := s.recordVersion(ctx, sess, id, approvals, ch); err != nil {
+			return err
+		}
 		s.audit(ctx, sess, c, "agent.update", "agent", a.ID)
 		if p.Tools == nil {
 			return nil
@@ -535,11 +560,6 @@ func (s *Service) Update(ctx context.Context, c authn.Caller, identifier string,
 		return s.syncLoans(ctx, a.ID, stored, previous)
 	}); err != nil {
 		return View{}, err
-	}
-	if p.SkillIDs != nil {
-		if err := s.write(ctx, ws, func(sess db.Session) error { return s.store.SetSkills(ctx, sess, id, skillIDs, now) }); err != nil {
-			return View{}, err
-		}
 	}
 	return s.afterWrite(ctx, c, id)
 }

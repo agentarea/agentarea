@@ -43,6 +43,7 @@ interface TaskData {
   /** Set on a one-shot run booked for a later moment. */
   scheduled_at?: string;
   execution_id?: string;
+  agent_version?: number | null;
   agent_name?: string;
   agent_description?: string;
   result?: Record<string, unknown>;

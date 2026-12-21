@@ -224,6 +224,18 @@
   "router_file": "agents"
  },
  {
+  "operation_id": "list_agent_versions_v1_agents__agent_id__versions_get",
+  "router_file": "agents"
+ },
+ {
+  "operation_id": "get_agent_version_v1_agents__agent_id__versions__number__get",
+  "router_file": "agents"
+ },
+ {
+  "operation_id": "restore_agent_version_v1_agents__agent_id__versions__number__restore_post",
+  "router_file": "agents"
+ },
+ {
   "operation_id": "list_agent_tasks_v1_agents__agent_id__tasks__get",
   "router_file": "agents_tasks"
  },

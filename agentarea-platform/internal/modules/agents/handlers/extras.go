@@ -29,7 +29,7 @@ type Edge struct {
 
 func mapOthers(err error) (*httpx.Error, bool) {
 	for _, m := range []func(error) (*httpx.Error, bool){
-		mapCollectionError, mapSkillError, mapClientError, mapTaskDefError, mapA2AError, mapMiscError,
+		mapCollectionError, mapSkillError, mapClientError, mapTaskDefError, mapA2AError, mapMiscError, mapVersionError,
 	} {
 		if e, ok := m(err); ok {
 			return e, true

@@ -166,6 +166,17 @@ func (Runs) MergeMetadata(ctx context.Context, s db.Session, taskID string, patc
 	return n > 0, err
 }
 
+// SetAgentVersion records the agent version the task's run started on; false when the task is gone.
+func (Runs) SetAgentVersion(ctx context.Context, s db.Session, taskID string, version int, now time.Time) (bool, error) {
+	id, err := parseUUID("task id", taskID)
+	if err != nil {
+		return false, err
+	}
+	n, err := New(s.Q()).SetTaskAgentVersion(ctx, SetTaskAgentVersionParams{
+		AgentVersion: pgtype.Int4{Int32: int32(version), Valid: true}, Now: naive(now), ID: id, WorkspaceID: s.Workspace().ID()})
+	return n > 0, err
+}
+
 // Origin is what a delegated task copies from its parent; ErrTaskNotFound when gone.
 func (Runs) Origin(ctx context.Context, s db.Session, taskID string) (TaskOrigin, error) {
 	id, err := parseUUID("task id", taskID)

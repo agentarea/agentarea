@@ -719,7 +719,10 @@ type TaskProvenanceOriginType string
 
 // TaskResponse defines model for TaskResponse.
 type TaskResponse struct {
-	AgentId       openapi_types.UUID      `json:"agent_id"`
+	AgentId openapi_types.UUID `json:"agent_id"`
+
+	// AgentVersion Version of the agent the task last started on; null when it was not recorded.
+	AgentVersion  *int                    `json:"agent_version"`
 	CreatedAt     time.Time               `json:"created_at"`
 	CreatedBy     *string                 `json:"created_by"`
 	Description   string                  `json:"description"`
@@ -787,8 +790,11 @@ type TaskWebhookEvents string
 
 // TaskWithAgent Task response with agent information for global task listing.
 type TaskWithAgent struct {
-	AgentId            openapi_types.UUID      `json:"agent_id"`
-	AgentName          *string                 `json:"agent_name"`
+	AgentId   openapi_types.UUID `json:"agent_id"`
+	AgentName *string            `json:"agent_name"`
+
+	// AgentVersion Version of the agent the task last started on; null when it was not recorded.
+	AgentVersion       *int                    `json:"agent_version"`
 	CreatedAt          time.Time               `json:"created_at"`
 	CreatedBy          *string                 `json:"created_by"`
 	Description        string                  `json:"description"`

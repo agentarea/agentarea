@@ -474,3 +474,15 @@ func SkillTopoSort(members []SkillMemberDeps) ([]string, error) {
 	}
 	return out, nil
 }
+
+var gitCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// SkillRepoCommit is the commit a GitHub repository zipball was made from,
+// which GitHub writes as the archive's comment; nil when it names none.
+func SkillRepoCommit(repoZip []byte) *string {
+	zr, err := zip.NewReader(bytes.NewReader(repoZip), int64(len(repoZip)))
+	if err != nil || !gitCommit.MatchString(zr.Comment) {
+		return nil
+	}
+	return &zr.Comment
+}

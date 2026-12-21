@@ -44,16 +44,19 @@ WHERE workspace_id = @workspace_id AND id = @id;
 DELETE FROM agents WHERE workspace_id = @workspace_id AND id = @id;
 
 -- name: AgentSkillRows :many
-SELECT s.id, s.name, s.description, s.source_type, s.s3_path, s.registry_item_id
-FROM agent_skills a JOIN skills s ON s.id = a.skill_id
+SELECT s.id, s.name, s.description, s.source_type, s.registry_item_id,
+    s.s3_path, p.id AS held_id, p.s3_path AS held_path,
+    COALESCE((SELECT v.id::text FROM skill_versions v WHERE v.skill_id = s.id ORDER BY v.created_at DESC, v.id DESC LIMIT 1), '')::text AS latest_id
+FROM agent_skills a JOIN skills s ON s.id = a.skill_id LEFT JOIN skill_versions p ON p.id = a.skill_version_id
 WHERE a.agent_id = @agent_id AND s.workspace_id = @workspace_id
 ORDER BY s.created_at;
 
 -- name: DeleteAgentSkills :exec
-DELETE FROM agent_skills WHERE agent_id = @agent_id;
+DELETE FROM agent_skills WHERE agent_id = @agent_id AND skill_id <> ALL(@keep::uuid[]);
 
 -- name: InsertAgentSkill :exec
-INSERT INTO agent_skills (agent_id, skill_id, created_at) VALUES (@agent_id, @skill_id, @now);
+INSERT INTO agent_skills (agent_id, skill_id, created_at) VALUES (@agent_id, @skill_id, @now)
+ON CONFLICT (agent_id, skill_id) DO NOTHING;
 
 -- name: ClientsForAgents :many
 SELECT id, name, kind, default_model FROM clients WHERE workspace_id = @workspace_id AND id = ANY(@ids::uuid[]);

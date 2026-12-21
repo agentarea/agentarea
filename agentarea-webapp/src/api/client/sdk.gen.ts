@@ -325,6 +325,9 @@ import type {
   GetAgentV1AgentsAgentIdGetData,
   GetAgentV1AgentsAgentIdGetErrors,
   GetAgentV1AgentsAgentIdGetResponses,
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetData,
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors,
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses,
   GetAgentWellKnownCardV1AgentsAgentIdWellKnownAgentCardJsonGetData,
   GetAgentWellKnownCardV1AgentsAgentIdWellKnownAgentCardJsonGetErrors,
   GetAgentWellKnownCardV1AgentsAgentIdWellKnownAgentCardJsonGetResponses,
@@ -574,6 +577,9 @@ import type {
   ListAgentTasksV1AgentsAgentIdTasksGetData,
   ListAgentTasksV1AgentsAgentIdTasksGetErrors,
   ListAgentTasksV1AgentsAgentIdTasksGetResponses,
+  ListAgentVersionsV1AgentsAgentIdVersionsGetData,
+  ListAgentVersionsV1AgentsAgentIdVersionsGetErrors,
+  ListAgentVersionsV1AgentsAgentIdVersionsGetResponses,
   ListApiKeysV1ApiKeysGetData,
   ListApiKeysV1ApiKeysGetErrors,
   ListApiKeysV1ApiKeysGetResponses,
@@ -882,6 +888,9 @@ import type {
   RestoreAgentV1AgentsAgentIdRestorePostData,
   RestoreAgentV1AgentsAgentIdRestorePostErrors,
   RestoreAgentV1AgentsAgentIdRestorePostResponses,
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostData,
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors,
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses,
   RestoreWorkspaceFileV1FilesRestoreFilePathPostData,
   RestoreWorkspaceFileV1FilesRestoreFilePathPostErrors,
   RestoreWorkspaceFileV1FilesRestoreFilePathPostResponses,
@@ -2936,6 +2945,109 @@ export const restoreAgentV1AgentsAgentIdRestorePost = <
       },
     ],
     url: "/v1/workspaces/{workspace}/agents/{agent_id}/restore",
+    ...options,
+  });
+
+/**
+ * List Agent Versions
+ *
+ * Every saved version of the agent, newest first; the first is what it runs now.
+ */
+export const listAgentVersionsV1AgentsAgentIdVersionsGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ListAgentVersionsV1AgentsAgentIdVersionsGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListAgentVersionsV1AgentsAgentIdVersionsGetResponses,
+  ListAgentVersionsV1AgentsAgentIdVersionsGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListAgentVersionsV1AgentsAgentIdVersionsGetResponses,
+    ListAgentVersionsV1AgentsAgentIdVersionsGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions",
+    ...options,
+  });
+
+/**
+ * Get Agent Version
+ *
+ * One version with everything a run on it acted on, and what restoring it would leave out.
+ */
+export const getAgentVersionV1AgentsAgentIdVersionsNumberGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    GetAgentVersionV1AgentsAgentIdVersionsNumberGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses,
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses,
+    GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}",
+    ...options,
+  });
+
+/**
+ * Restore Agent Version
+ *
+ * Save the agent as this version had it, recorded as a new version.
+ *
+ * Policies, triggers and channels are not part of a version and stay as they are.
+ * Answers 409 `version_incomplete` when the version used something the workspace no
+ * longer has; `skip_missing` restores it without that.
+ */
+export const restoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostData,
+    ThrowOnError
+  >
+): RequestResult<
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses,
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses,
+    RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}/restore",
     ...options,
   });
 

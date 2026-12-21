@@ -13,8 +13,10 @@ import (
 )
 
 const agentSkillRows = `-- name: AgentSkillRows :many
-SELECT s.id, s.name, s.description, s.source_type, s.s3_path, s.registry_item_id
-FROM agent_skills a JOIN skills s ON s.id = a.skill_id
+SELECT s.id, s.name, s.description, s.source_type, s.registry_item_id,
+    s.s3_path, p.id AS held_id, p.s3_path AS held_path,
+    COALESCE((SELECT v.id::text FROM skill_versions v WHERE v.skill_id = s.id ORDER BY v.created_at DESC, v.id DESC LIMIT 1), '')::text AS latest_id
+FROM agent_skills a JOIN skills s ON s.id = a.skill_id LEFT JOIN skill_versions p ON p.id = a.skill_version_id
 WHERE a.agent_id = $1 AND s.workspace_id = $2
 ORDER BY s.created_at
 `
@@ -29,8 +31,11 @@ type AgentSkillRowsRow struct {
 	Name           string
 	Description    pgtype.Text
 	SourceType     string
-	S3Path         pgtype.Text
 	RegistryItemID uuid.NullUUID
+	S3Path         pgtype.Text
+	HeldID         uuid.NullUUID
+	HeldPath       pgtype.Text
+	LatestID       string
 }
 
 func (q *Queries) AgentSkillRows(ctx context.Context, arg AgentSkillRowsParams) ([]AgentSkillRowsRow, error) {
@@ -47,8 +52,11 @@ func (q *Queries) AgentSkillRows(ctx context.Context, arg AgentSkillRowsParams) 
 			&i.Name,
 			&i.Description,
 			&i.SourceType,
-			&i.S3Path,
 			&i.RegistryItemID,
+			&i.S3Path,
+			&i.HeldID,
+			&i.HeldPath,
+			&i.LatestID,
 		); err != nil {
 			return nil, err
 		}
@@ -135,11 +143,16 @@ func (q *Queries) DeleteAgent(ctx context.Context, arg DeleteAgentParams) (int64
 }
 
 const deleteAgentSkills = `-- name: DeleteAgentSkills :exec
-DELETE FROM agent_skills WHERE agent_id = $1
+DELETE FROM agent_skills WHERE agent_id = $1 AND skill_id <> ALL($2::uuid[])
 `
 
-func (q *Queries) DeleteAgentSkills(ctx context.Context, agentID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteAgentSkills, agentID)
+type DeleteAgentSkillsParams struct {
+	AgentID uuid.UUID
+	Keep    []uuid.UUID
+}
+
+func (q *Queries) DeleteAgentSkills(ctx context.Context, arg DeleteAgentSkillsParams) error {
+	_, err := q.db.Exec(ctx, deleteAgentSkills, arg.AgentID, arg.Keep)
 	return err
 }
 
@@ -383,6 +396,7 @@ func (q *Queries) InsertAgent(ctx context.Context, arg InsertAgentParams) error 
 
 const insertAgentSkill = `-- name: InsertAgentSkill :exec
 INSERT INTO agent_skills (agent_id, skill_id, created_at) VALUES ($1, $2, $3)
+ON CONFLICT (agent_id, skill_id) DO NOTHING
 `
 
 type InsertAgentSkillParams struct {
