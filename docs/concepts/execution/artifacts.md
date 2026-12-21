@@ -81,8 +81,9 @@ Two paths publish, and both go through the same repository:
   cloned repository, `inputs/` — stay task files. The sandbox manager reads
   each file from the live sandbox, spools it to a temporary file while hashing
   it, and refuses a body whose length differs from the size it was told.
-- **From a runner.** A file a runner produced outside any sandbox is uploaded
-  as the task's artifact at a path, through the same publication call.
+- **From a machine.** A file a harness turn produced on a workspace machine
+  is uploaded with the machine's key as the task's artifact at a path, through
+  the same publication call.
 
 ### What format an artifact is in
 
@@ -111,13 +112,13 @@ declaring a different type for it fails validation with
 
 A declaration belongs to the path, for the rest of the task. A file published
 later at that path without a type — changed by the same agent in a later turn,
-by the parent of the subtask that declared it, or uploaded by a runner — is
+by the parent of the subtask that declared it, or uploaded by a machine — is
 published with the type last declared for the path, so a new version never
 falls back to what the extension says while an older one keeps the declared
 type. Only a declaration carries over: a type that came from the extension is
 never inherited, and a new declaration replaces the old one from then on. A
 subtask publishes into the task it works for, so the type it declares is the
-type that task's artifact has. A runner's upload declares nothing; its file
+type that task's artifact has. A machine's upload declares nothing; its file
 takes the path's declared type, or the extension's.
 
 An application that shows a task's results reads `content_type` from the

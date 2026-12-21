@@ -126,7 +126,7 @@ change the object; changing its `name` does — see
     | `display_name`, `description` | Shown in the workspace; `display_name` defaults to `name` |
     | `model` | A model instance id, an instance name, or a model name that exactly one active chat instance of the workspace has. A literal or `${setup.<key>}` |
     | `reasoning_effort` or `reasoning_max_tokens` | A reasoning level the model lists, or a token budget. Not both |
-    | `client` | The id of a Codex or Claude Code client whose runner runs the agent's tasks |
+    | `client` | The id of a Codex or Claude Code client; the agent's tasks run on the machine the client is bound to ([Run a harness on your machine](/guides/agents/run-a-harness-on-your-machine)) |
     | `toolsets` | Built-in toolsets, such as `agentarea/shell`. An entry is a name, or a mapping of `name` and the toolset's settings |
     | `skills` | Keys of skills of this bundle the agent uses |
     | `connections` | Keys of connections of this bundle the agent calls: MCP servers and API connections alike |
