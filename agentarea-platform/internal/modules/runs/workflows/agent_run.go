@@ -54,6 +54,7 @@ type agentRun struct {
 	acceptanceRepairs int
 	acceptanceChecks  int
 	acceptanceOver    bool
+	acceptanceNotes   []string
 
 	budgetLimit       money.Decimal
 	cost              money.Decimal
