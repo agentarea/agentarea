@@ -6,10 +6,6 @@
 # Findings with an in-line fix were bumped directly instead of
 # being listed here (click, google.golang.org/grpc, brace-expansion,
 # @ai-sdk/provider-utils, protobufjs, qs, golang.org/x/crypto, joserfc,
-# pyasn1, follow-redirects). Everything below has no fix yet, or none its
-# consumers can take, so it is deferred rather than done as a drive-by.
-
-[[IgnoredVulns]]
-id = "GO-2026-5932"
-ignoreUntil = 2026-12-24
-reason = "golang.org/x/crypto/openpgp is flagged unmaintained and unsafe-by-design with no version fix. Indirect dependency of agentarea-platform (pulled in transitively; openpgp is not imported directly). Re-check at review for an upstream fix or for whatever pulls it in dropping the dependency."
+# pyasn1, follow-redirects). An entry goes below only when a finding has no
+# fix yet, or none its consumers can take; the scan fails on an entry that no
+# longer matches anything, so one is removed once its finding is gone.
