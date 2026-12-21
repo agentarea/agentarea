@@ -52,7 +52,8 @@ func TestARejectedResultGoesBackToTheExecutorWithTheNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(rows), `acceptance_failed`) || !strings.Contains(string(rows), "The total is missing VAT.") {
+	if !strings.Contains(string(rows), `acceptance_failed`) || !strings.Contains(string(rows), "The total is missing VAT.") ||
+		!strings.Contains(string(rows), "as binding as the task itself") {
 		t.Fatalf("the executor's conversation lacks the checker's notes: %s", rows)
 	}
 	if len(f.created) != 2 {

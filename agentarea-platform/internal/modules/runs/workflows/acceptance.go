@@ -84,7 +84,9 @@ func (r *agentRun) accept(ctx workflow.Context, c ToolCall, a acceptanceCheck, r
 	r.refuseCompletion(c, "acceptance_failed", v.Notes,
 		domain.KV{Key: "repair_attempt", Value: r.acceptanceRepairs},
 		domain.KV{Key: "repair_attempts_remaining", Value: a.Repairs - r.acceptanceRepairs},
-		domain.KV{Key: "instruction", Value: "The result was checked and not accepted. Fix what the notes say, then call completion again."})
+		domain.KV{Key: "instruction", Value: "Whoever set up this task gave it an acceptance check, and the check did not accept " +
+			"this result. Its notes are that person's requirements for the result, as binding as the task itself, even where " +
+			"the task did not state them. Change the result to meet every note, then call completion again."})
 	return false, nil
 }
 
