@@ -113,7 +113,11 @@ your machines is not metered or billed.
 
     The `AGENTAREA_MCP_*` limits of the Docker backend (`AGENTAREA_MCP_MAX_CONTAINERS`,
     `AGENTAREA_MCP_MEMORY`, `AGENTAREA_MCP_CPU` and their maximums) apply on the
-    machine as they do on the platform. The machine logs `data plane connecting`
+    machine as they do on the platform. A server gets 512 MB and one CPU unless
+    its spec asks for more (`json_spec.resources.limits`), and it may ask for at
+    most `AGENTAREA_MCP_MAX_MEMORY` and `AGENTAREA_MCP_MAX_CPU`, which default to
+    the same 512 MB and one CPU. A browser needs about 2 GB: run the machine with,
+    for example, `-e AGENTAREA_MCP_MAX_MEMORY=4g -e AGENTAREA_MCP_MAX_CPU=2.0`. The machine logs `data plane connecting`
     and reconnects with backoff when the socket drops.
   </Step>
 
@@ -227,6 +231,9 @@ servers it still runs that were moved away meanwhile.
 
 ## Limits
 
+- The first start of an image on a machine waits for its download. A start
+  that runs out of time leaves the download running; the next start uses the
+  image once it is there.
 - Servers given as an image run as they are. Servers given as an `npx` or
   `uvx` command run on the `mcp-base` image on the machine; their packages are
   not imported into images first, as they are on the platform.
