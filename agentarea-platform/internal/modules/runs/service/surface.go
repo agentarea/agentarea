@@ -16,6 +16,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/analytics"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
@@ -33,7 +34,9 @@ import (
 // SurfaceDeps are what the runs HTTP surface needs (api/v1/agents_tasks.py,
 // inbox.py, tool_call_approvals.py).
 type SurfaceDeps struct {
-	DB          db.Database
+	DB db.Database
+	// Blob holds the log bodies kept outside their rows.
+	Blob        blob.Store
 	Executor    durable.Executor
 	Broker      events.Broker
 	Agents      agentsapi.Lookup

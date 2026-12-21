@@ -27,9 +27,9 @@ type RecordInput struct {
 type RecordOutput struct{ Rows, Events int }
 
 // Record appends the run's log rows and, in the same transaction, the task's
-// status and result, the ledger lines and audit rows its event rows stand
-// for, and the legacy task_events rows; then publishes each event row and
-// each person's message to tasks.events and broadcasts the live signals.
+// status and result and the ledger lines and audit rows its event rows stand
+// for; then publishes each event row and each person's message to tasks.events
+// and broadcasts the live signals.
 // Every write is keyed by the workflow's ids, so a retry writes nothing twice.
 func (s *Service) Record(ctx context.Context, p Principal, in RecordInput) (RecordOutput, error) {
 	ws, err := workspace(p)
@@ -97,15 +97,6 @@ func (s *Service) Record(ctx context.Context, p Principal, in RecordInput) (Reco
 		for _, a := range audits {
 			a.Metadata = domain.StorableMap(a.Metadata)
 			if err := s.d.Audit.RecordOnce(ctx, tx, auditRecord(a)); err != nil {
-				return err
-			}
-		}
-		for _, e := range stored {
-			taskID, _ := e.Data["task_id"].(string)
-			if taskID == "" {
-				taskID = in.TaskID
-			}
-			if err := s.store.InsertTaskEvent(ctx, tx, taskID, e, p.UserID, now); err != nil {
 				return err
 			}
 		}

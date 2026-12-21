@@ -674,11 +674,9 @@ func (p PlatformRuns) Events(ctx context.Context, c authn.Caller, runID string, 
 			}
 		}
 	}
-	var bodies *feedBodies
-	if revealed {
-		if bodies, err = readBodies(ctx, q, c.Workspace, id, rows, true); err != nil {
-			return api.RunEventsPage{}, err
-		}
+	bodies, err := p.s.readBodies(ctx, q, c.Workspace, id, rows, revealed)
+	if err != nil {
+		return api.RunEventsPage{}, err
 	}
 	events := []any{}
 	for _, r := range rows {

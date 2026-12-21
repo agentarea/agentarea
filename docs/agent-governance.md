@@ -215,34 +215,22 @@ Events are stored in two places:
 1. **Redis** - Real-time SSE streaming to frontend
 2. **PostgreSQL** - Persistent storage for history
 
-```sql
--- Task events table
-CREATE TABLE task_events (
-    id UUID PRIMARY KEY,
-    task_id UUID REFERENCES tasks(id),
-    event_type VARCHAR NOT NULL,
-    event_data JSONB NOT NULL,
-    created_at TIMESTAMP DEFAULT NOW()
-);
-
--- Create index for efficient queries
-CREATE INDEX idx_task_events_task_id ON task_events(task_id);
-CREATE INDEX idx_task_events_type ON task_events(event_type);
-```
+The history is the task log, `task_conversation_entries`: a row of kind `event`
+per event, its type in `name` and its data in `meta`.
 
 ### Audit Queries
 
 ```sql
 -- Get all tool executions for a task
-SELECT * FROM task_events 
-WHERE task_id = 'task-123' 
-  AND event_type LIKE 'tool_call.%'
-ORDER BY created_at;
+SELECT * FROM task_conversation_entries
+WHERE task_id = '6f1c1f0e-0000-0000-0000-000000000000'
+  AND kind = 'event' AND name IN ('tool.call', 'tool.result')
+ORDER BY seq;
 
 -- Get approval history
-SELECT * FROM task_events
-WHERE event_type LIKE 'human_approval.%'
-  AND event_data->>'approver_id' IS NOT NULL;
+SELECT * FROM task_conversation_entries
+WHERE kind = 'event' AND name LIKE 'approval.%'
+ORDER BY created_at;
 ```
 
 ---

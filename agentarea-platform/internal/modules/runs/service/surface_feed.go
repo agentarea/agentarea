@@ -3,11 +3,14 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/google/uuid"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
@@ -29,7 +32,8 @@ type feedRow struct {
 	Iteration   any
 	ExecutionID *string
 	OccurredAt  *time.Time
-	HasBodyRef  bool
+	// BodyRef is the object a body kept outside its row is in, "" once read.
+	BodyRef string
 }
 
 func decodeJSON(raw string) (any, error) {
@@ -43,7 +47,7 @@ func feedRowOf(r store.SurfaceFeedAfterRow) (feedRow, error) {
 	out := feedRow{
 		Seq: int64(r.Seq), EventID: r.EventID.String(), Kind: r.Kind, Role: r.Role, Content: r.Content,
 		ToolCallID: r.ToolCallID.String, Name: r.Name.String, ExecutionID: store.TextPtr(r.ExecutionID),
-		OccurredAt: store.TimestamptzPtr(r.CreatedAt), HasBodyRef: r.BodyRef.Valid,
+		OccurredAt: store.TimestamptzPtr(r.CreatedAt), BodyRef: r.BodyRef.String,
 	}
 	var err error
 	if out.ToolCalls, err = decodeJSON(r.ToolCalls); err != nil {
@@ -63,21 +67,21 @@ func feedRowOf(r store.SurfaceFeedAfterRow) (feedRow, error) {
 	return out, nil
 }
 
-// feedBodies is FeedBodies: a run's full tool arguments and results by call id.
+// feedBodies are a run's full tool arguments and results by call id, nil for
+// a viewer without the task's authority.
 type feedBodies struct {
 	results   map[string]string
 	arguments map[string]any
-	revealed  bool
 }
 
 // bodiesOf is FeedBodies.of.
-func bodiesOf(rows []feedRow, revealed bool) *feedBodies {
-	b := &feedBodies{results: map[string]string{}, arguments: map[string]any{}, revealed: revealed}
+func bodiesOf(rows []feedRow) *feedBodies {
+	b := &feedBodies{results: map[string]string{}, arguments: map[string]any{}}
 	for _, r := range rows {
 		if r.Kind != "message" {
 			continue
 		}
-		if r.Role == "tool" && r.ToolCallID != "" && !r.HasBodyRef {
+		if r.Role == "tool" && r.ToolCallID != "" && r.BodyRef == "" {
 			b.results[r.ToolCallID] = r.Content
 		}
 		if r.Role != "assistant" {
@@ -136,7 +140,7 @@ func feedEvent(r feedRow, b *feedBodies) (string, wirejson.Object, bool, error) 
 			{Key: "content", Value: r.Content}, {Key: "attachments", Value: attachments},
 			{Key: "iteration", Value: r.Iteration}, {Key: "execution_id", Value: strOrNil(r.ExecutionID)},
 		}
-		if r.HasBodyRef {
+		if r.BodyRef != "" {
 			data = append(data, wirejson.Member{Key: "content_stored_separately", Value: true})
 		}
 		if sender, ok := r.Meta.Get("sender"); ok {
@@ -157,7 +161,7 @@ const nestedOmitted = "[nested value omitted from event log]"
 // run's messages) to a viewer with the task's authority, whole with its
 // secrets masked; a viewer without it reads the call's header.
 func toolBodies(name string, data wirejson.Object, b *feedBodies) wirejson.Object {
-	if b == nil || !b.revealed {
+	if b == nil {
 		out := make(wirejson.Object, 0, len(data))
 		for _, m := range data {
 			if !domain.ToolBody(m.Key) {
@@ -296,8 +300,39 @@ func feedEventJSON(taskID, agentID string, r feedRow, eventType string, data wir
 	}, nil
 }
 
-// readBodies is TaskFeedReader.bodies.
-func readBodies(ctx context.Context, q *store.Queries, ws scope.Workspace, taskID pgUUID, rows []feedRow, revealed bool) (*feedBodies, error) {
+// readStored reads the bodies kept outside their rows. A body whose object is
+// gone keeps its reference: the feed says it is stored apart and shows the rest.
+func (s *Surface) readStored(ctx context.Context, rows []feedRow) error {
+	for i, r := range rows {
+		if r.BodyRef == "" {
+			continue
+		}
+		if s.d.Blob == nil {
+			return fmt.Errorf("log row %d has its body in the object store and none is wired", r.Seq)
+		}
+		body, err := readText(ctx, s.d.Blob, r.BodyRef)
+		if errors.Is(err, blob.ErrNotFound) {
+			s.d.Log.ErrorContext(ctx, "a task log body is missing from the object store", "key", r.BodyRef, "seq", r.Seq, "error", err)
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("log body %s: %w", r.BodyRef, err)
+		}
+		rows[i].Content, rows[i].BodyRef = body, ""
+	}
+	return nil
+}
+
+// readBodies reads what the feed rows show from elsewhere: the messages kept
+// outside their rows and, for a viewer with the task's authority, the tool
+// calls' arguments and results.
+func (s *Surface) readBodies(ctx context.Context, q *store.Queries, ws scope.Workspace, taskID pgUUID, rows []feedRow, revealed bool) (*feedBodies, error) {
+	if err := s.readStored(ctx, rows); err != nil {
+		return nil, err
+	}
+	if !revealed {
+		return nil, nil
+	}
 	ids := []string{}
 	seen := map[string]bool{}
 	for _, r := range rows {
@@ -311,7 +346,7 @@ func readBodies(ctx context.Context, q *store.Queries, ws scope.Workspace, taskI
 		}
 	}
 	if len(ids) == 0 {
-		return &feedBodies{results: map[string]string{}, arguments: map[string]any{}}, nil
+		return bodiesOf(nil), nil
 	}
 	got, err := q.SurfaceFeedBodies(ctx, store.SurfaceFeedBodiesParams{TaskID: taskID, WorkspaceID: ws.ID(), CallIds: ids})
 	if err != nil {
@@ -323,7 +358,10 @@ func readBodies(ctx context.Context, q *store.Queries, ws scope.Workspace, taskI
 			return nil, err
 		}
 	}
-	return bodiesOf(body, revealed), nil
+	if err := s.readStored(ctx, body); err != nil {
+		return nil, err
+	}
+	return bodiesOf(body), nil
 }
 
 // EventsPage is get_task_events.
@@ -382,7 +420,7 @@ func (s *Surface) eventsPage(ctx context.Context, ws scope.Workspace, t Task, pa
 			return nil, err
 		}
 	}
-	bodies, err := readBodies(ctx, q, ws, id, rows, revealed)
+	bodies, err := s.readBodies(ctx, q, ws, id, rows, revealed)
 	if err != nil {
 		return nil, err
 	}

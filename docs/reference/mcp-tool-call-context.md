@@ -157,9 +157,9 @@ AgentArea reports a 401 or 403 to the agent as
 ## Progress
 
 The server sends standard `notifications/progress` on the call's response
-stream. The worker relays them as `tool.progress` task events: stored in
-`task_events` and put on the task's live stream, so they appear in the task
-SSE feed and its history.
+stream. The worker relays them as `tool.progress` task events on the task's
+live stream, so they appear in the task SSE feed while the call runs; the
+history does not keep them.
 
 ```json
 {"event_type": "tool.progress",

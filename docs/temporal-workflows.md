@@ -348,7 +348,7 @@ async def publish_workflow_events_activity(
     # 1. Store in database
     for event in request.events:
         await db.execute(
-            insert(task_events).values(
+            insert(task_conversation_entries).values(
                 task_id=request.task_id,
                 event_type=event.type,
                 event_data=event.data,

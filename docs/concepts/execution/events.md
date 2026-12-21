@@ -105,27 +105,28 @@ This is what SSE, A2A, and the CLI read.
 
 ```mermaid
 flowchart LR
-  W[Workflow] -->|publish_workflow_events| A[Activity]
-  A --> DB[(task_events)]
-  A -->|XADD after commit| S[Redis stream task.id]
-  DB -->|catch-up| F[iter_task_event_feed]
+  W[Workflow] -->|record| A[Activity]
+  A --> DB[(task log)]
+  A -->|after commit| S[tasks.events stream]
+  DB -->|catch-up| F[Feed]
   S -->|live tail| F
   F --> C[SSE / A2A / CLI]
 ```
 
-The workflow buffers events and hands them to `publish_workflow_events_activity`.
-That activity persists each event to `task_events`, then XADDs it to a per-task
-Redis stream using **the persisted row id** as the event id.
+The workflow hands its messages and events to the `record` activity. It appends
+them to the task log (`task_conversation_entries`) in one transaction with the
+task's status and spend, then publishes each event to the `tasks.events` stream.
 
-Readers use `iter_task_event_feed`: replay the full history from `task_events`
-in timestamp order, then tail the Redis stream from offset `0`, dropping
-anything already seen. The two sources overlap on purpose — an event committed
-during the snapshot read appears in both and is emitted once. That dedup is what
-makes the hand-off race-free, and it replaced a 0.25-second-per-connection
-database poll.
+A reader replays the log in `seq` order, then follows the stream and drops
+every `seq` it has already shown.
 
-Incremental `llm.call.chunk` events are the exception: they go to the stream
-only, never to `task_events`. Live token streaming is at-most-once by contract.
+A tool event on the stream is a header: the tool, whether it succeeded, how long
+it took. The arguments and the output live in the log and are read there, for a
+viewer who may act on the task. A body over 64 KiB is kept in object storage and
+read back the same way.
+
+Incremental `llm.call.chunk` events are the exception: they are broadcast live
+and never logged. Live token streaming is at-most-once by contract.
 
 ### Path two: the transactional outbox
 
@@ -185,7 +186,7 @@ table and a dedup set and removes the race entirely.
 
 ## Why not keep polling the database
 
-That was the original SSE implementation: a full `SELECT` against `task_events`
+That was the original SSE implementation: a full `SELECT` against the event table
 every 0.25 seconds, per open connection. Load is O(history × rate × viewers) and
 grows with the length of the transcript, so the longest and most interesting
 tasks are the most expensive to watch.
@@ -203,8 +204,7 @@ table, not bare pub/sub.
 
 ## Limits
 
-- **The live stream is a buffer, not history.** The per-task Redis stream is
-  capped at 4096 entries. Full history is `task_events`.
+- **The live stream is a buffer, not history.** Full history is the task log.
 - **Chunks are never persisted.** A client attaching after a model call finished
   sees the completed `llm.call.completed` part, not the token stream that
   produced it.

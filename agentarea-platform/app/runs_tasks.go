@@ -55,6 +55,9 @@ func newRunsSurface(e *edge, d coreDeps, p runsProviders) *runs.Surface {
 			return e.gate.EnterWorkspace(ctx, p, workspaceID)
 		}
 	}
+	if d.Blob != nil {
+		sd.Service.Blob = d.Blob.Artifacts()
+	}
 	if p.Models != nil {
 		sd.Service.Models = p.Models.Resolver()
 	}
