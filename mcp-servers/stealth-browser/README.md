@@ -26,9 +26,17 @@ GeoIP is off: its database is not baked in.
 
 ## Spec
 
-`docker_image_url` = the image, json_spec `{"type": "docker", "port": 8080}`,
+`docker_image_url` = the image, json_spec
+`{"type": "docker", "port": 8080, "resources": {"limits": {"memory": "2g", "cpu": "2.0"}}}`,
 plus `"egress": {"required": true}` to forbid starting on a platform host
 without an exit.
+
+The browser needs about 2 GB. At the hosts' default of 512 MB the kernel kills
+it as soon as it opens a page, and every tool answers "Target page, context or
+browser has been closed". The host must allow the request: on a workspace's own
+machine, `AGENTAREA_MCP_MAX_MEMORY` (and `AGENTAREA_MCP_MAX_CPU`) at least that
+high. The image is about 5 GB, so its first start on a machine waits for the
+download.
 
 ## Checks
 
