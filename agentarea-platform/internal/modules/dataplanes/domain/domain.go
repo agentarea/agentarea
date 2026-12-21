@@ -53,6 +53,8 @@ var (
 	ErrMachineLimit = errors.New("the workspace has its maximum number of data planes; revoke one first")
 	// ErrOff is a deployment that has no data planes (no tunnel secret).
 	ErrOff = errors.New("data planes are not enabled on this deployment")
+	// ErrOffHere is a workspace the deployment does not let have data planes.
+	ErrOffHere = errors.New("data planes are not enabled for this workspace")
 	// ErrNotConnected is a machine with no live socket to the control plane.
 	ErrNotConnected = api.ErrNotConnected
 )
