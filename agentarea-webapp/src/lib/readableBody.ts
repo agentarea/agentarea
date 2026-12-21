@@ -41,26 +41,54 @@ function decodeEntities(text: string): string {
   );
 }
 
-/** Applies `step` until the text stops changing: a removal can join what is left into a new tag. */
-function untilStable(text: string, step: (text: string) => string): string {
-  let prev: string;
-  let next = text;
-  do {
-    prev = next;
-    next = step(prev);
-  } while (next !== prev);
-  return next;
-}
+/** Tags whose end is a paragraph break. */
+const BLOCKS = new Set([
+  "p",
+  "div",
+  "li",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "blockquote",
+  "figure",
+]);
+
+/** Tags whose contents are not words. */
+const SKIPPED = new Set(["script", "style"]);
 
 /** The words of an HTML fragment, its paragraphs as blank lines. Shown as text, never as markup. */
 export function htmlToText(html: string): string {
-  const words = untilStable(html, (text) =>
-    text
-      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/(p|div|li|h[1-6]|blockquote|figure)>/gi, "\n\n")
-      .replace(/<[^>]*>/g, "")
-  ).replace(/</g, "");
+  let words = "";
+  let skipping: string | null = null;
+  let at = 0;
+  while (at < html.length) {
+    const open = html.indexOf("<", at);
+    const textEnd = open === -1 ? html.length : open;
+    if (!skipping) words += html.slice(at, textEnd);
+    if (open === -1) break;
+    const close = html.indexOf(">", open);
+    // An unclosed tag ends the fragment.
+    if (close === -1) break;
+    const tag = html
+      .slice(open + 1, close)
+      .trim()
+      .toLowerCase();
+    const ending = tag.startsWith("/");
+    const name = /^\/?\s*([a-z][a-z0-9]*)/.exec(tag)?.[1] ?? "";
+    if (skipping) {
+      if (ending && name === skipping) skipping = null;
+    } else if (!ending && SKIPPED.has(name)) {
+      skipping = name;
+    } else if (name === "br") {
+      words += "\n";
+    } else if (ending && BLOCKS.has(name)) {
+      words += "\n\n";
+    }
+    at = close + 1;
+  }
   return decodeEntities(words)
     .replace(/[ \t ]+/g, " ")
     .replace(/ *\n */g, "\n")
