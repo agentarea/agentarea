@@ -55,6 +55,9 @@ type container struct {
 	// pulled: the image was pulled with the workspace's credential, and the
 	// run must not pull it again without one.
 	pulled bool
+	// statePath is kept between runs: the container is created, and Restore
+	// starts it.
+	statePath string
 }
 
 func (c Config) fromSpec(spec workload.Spec) (container, error) {
@@ -67,13 +70,18 @@ func (c Config) fromSpec(spec workload.Spec) (container, error) {
 	if spec.Port < 1 || spec.Port > 65535 {
 		return container{}, fmt.Errorf("port %d is out of range", spec.Port)
 	}
+	if spec.StatePath != "" {
+		if err := workload.ValidateStatePath(spec.StatePath); err != nil {
+			return container{}, err
+		}
+	}
 	iso, err := workload.SpecIsolation(spec, c.IsolationTier)
 	if err != nil {
 		return container{}, err
 	}
 	labels := make(map[string]string, len(spec.Labels)+3)
 	for k, v := range spec.Labels {
-		if k != ownerLabel {
+		if k != ownerLabel && k != stateLabel {
 			labels[k] = v
 		}
 	}
@@ -97,13 +105,21 @@ func (c Config) fromSpec(spec workload.Spec) (container, error) {
 		isolation:   iso,
 		memory:      spec.Resources.Limits.Memory,
 		cpu:         spec.Resources.Limits.CPU,
+		statePath:   spec.StatePath,
 	}, nil
 }
 
 // runArgs renders a container into `run`. MCP containers publish no port and
 // carry no router labels: every request crosses the demand gateway.
 func (c Config) runArgs(ct container) []string {
-	args := []string{"run", "-d", "--name", ct.name, "--network", c.Network}
+	args := []string{"run", "-d"}
+	if ct.statePath != "" {
+		args = []string{"create"}
+	}
+	args = append(args, "--name", ct.name, "--network", c.Network)
+	if ct.statePath != "" {
+		args = append(args, "-v", ct.statePath, "--label", stateLabel+"="+ct.statePath)
+	}
 	for _, k := range slices.Sorted(maps.Keys(ct.environment)) {
 		args = append(args, "-e", k+"="+ct.environment[k])
 	}

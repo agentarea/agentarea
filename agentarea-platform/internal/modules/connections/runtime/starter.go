@@ -288,9 +288,19 @@ func (r *Runtime) create(ctx context.Context, inst *instance) error {
 			return fmt.Errorf("registry credential for %s: %w", spec.Image, err)
 		}
 	}
+	files, keeps, err := r.loadState(ctx, inst, spec)
+	if err != nil {
+		return err
+	}
 	if _, err := r.backendOf(inst).Create(ctx, spec); err != nil {
 		r.d.Log.Error("MCP workload could not be created", "instance_id", inst.ID, "error", err)
 		return fmt.Errorf("create MCP workload: %w", err)
+	}
+	if keeps != nil {
+		if err := keeps.Restore(ctx, inst.ID, files); err != nil {
+			r.d.Log.Error("MCP workload did not get its files", "instance_id", inst.ID, "error", err)
+			return r.cleanupFailedStart(inst, fmt.Errorf("restore MCP workload files: %w", err))
+		}
 	}
 	r.d.Log.Info("MCP workload created", "instance_id", inst.ID)
 	return nil
@@ -444,6 +454,11 @@ func (r *Runtime) delete(ctx context.Context, inst *instance, b Boundary) error 
 		r.d.Log.WarnContext(ctx, "MCP workload's data plane is unreachable; it is removed when the machine connects again",
 			"instance_id", inst.ID, "dataplane_id", inst.DataplaneID)
 		return r.observeOperation(context.WithoutCancel(ctx), inst, opID, OperationDeletion, OperationCompleted)
+	}
+	if b == BoundaryDeletion {
+		if err := r.saveState(ctx, inst); err != nil {
+			return errors.Join(err, r.observeOperation(context.WithoutCancel(ctx), inst, opID, OperationDeletion, OperationFailed))
+		}
 	}
 	if err := r.backendOf(inst).Delete(ctx, inst.ID); err != nil && !errors.Is(err, workload.ErrNotFound) {
 		return errors.Join(fmt.Errorf("delete MCP workload: %w", err),

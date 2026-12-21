@@ -183,6 +183,11 @@ func (r *Runtime) buildSpec(ctx context.Context, inst *instance) (workload.Spec,
 	if enabled {
 		mergeEnv(&spec, map[string]string{contextKeyEnv: ContextKey([]byte(r.d.Config.GatewaySecret), inst.ID)})
 	}
+	if r.d.State != nil {
+		if spec.StatePath, err = statePath(js); err != nil {
+			return workload.Spec{}, err
+		}
+	}
 	if r.d.SpecHook != nil && !onMachine(inst) {
 		if raw, ok := js["egress_exit"]; ok && raw != nil {
 			exit, isName := raw.(string)

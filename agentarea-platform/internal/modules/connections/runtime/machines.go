@@ -44,6 +44,10 @@ const ReasonDataplaneLost = "dataplane_lost"
 // runs elsewhere.
 const ReasonPlacementChanged = "placement_changed"
 
+// ReasonFilesReplaced is a workload stopped because the files it keeps
+// between runs were replaced.
+const ReasonFilesReplaced = "files_replaced"
+
 const noDataplaneRetry = 5 * time.Second
 
 // NoDataplaneError is a connection whose machine cannot take its workload:

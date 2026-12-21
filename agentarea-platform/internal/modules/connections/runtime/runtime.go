@@ -54,6 +54,9 @@ type Deps struct {
 	// data planes, which refuses a connection that names a machine.
 	Machines *Machines
 	Storage  StorageIssuer
+	// State keeps the files of servers whose spec declares a state path; nil
+	// in an edition that keeps none.
+	State StateStore
 	// Validator is nil on backends without a dry run.
 	Validator Validator
 	// Packages builds the package importer over the runtime; nil leaves
