@@ -136,8 +136,8 @@ func (Clients) OnDataplane(ctx context.Context, s db.Session, dataplaneID uuid.U
 	return out, nil
 }
 
-// UnbindDataplane unbinds every client of the workspace bound to a machine.
-func (Clients) UnbindDataplane(ctx context.Context, s db.Session, dataplaneID uuid.UUID, now time.Time) error {
+// UnbindDataplane unbinds every client of the workspace bound to a machine; the ids are the clients unbound.
+func (Clients) UnbindDataplane(ctx context.Context, s db.Session, dataplaneID uuid.UUID, now time.Time) ([]uuid.UUID, error) {
 	return New(s.Q()).UnbindDataplane(ctx, UnbindDataplaneParams{Now: naive(now), WorkspaceID: s.Workspace().ID(), DataplaneID: uuid.NullUUID{UUID: dataplaneID, Valid: true}})
 }
 

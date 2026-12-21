@@ -19,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
 )
@@ -77,6 +78,8 @@ type Deps struct {
 	Links Links
 	// Clients unbinds the harness clients of a machine its workspace revokes (agents).
 	Clients agentsapi.MachineClients
+	// Turns fails the turns those clients have in progress (runs).
+	Turns runsapi.ClientTurns
 	// MaxMachines caps a workspace's live machines.
 	MaxMachines int
 	// Off: the deployment has no data planes; no join token is created and
@@ -260,9 +263,10 @@ func (s *Service) RevokeDataplane(ctx context.Context, c authn.Caller, id string
 	if !ok {
 		return domain.ErrDataplaneNotFound
 	}
-	if s.d.Clients == nil {
-		return errors.New("revoking a data plane needs the clients it unbinds (agents)")
+	if s.d.Clients == nil || s.d.Turns == nil {
+		return errors.New("revoking a data plane needs the clients it unbinds (agents) and their turns (runs)")
 	}
+	var unbound []string
 	if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, ss db.Session) error {
 		found, err := s.d.Store.RevokeDataplane(ctx, ss, id, s.d.Now().UTC())
 		if err == nil && !found {
@@ -271,12 +275,18 @@ func (s *Service) RevokeDataplane(ctx context.Context, c authn.Caller, id string
 		if err != nil {
 			return err
 		}
-		return s.d.Clients.UnbindMachine(ctx, ss, id)
+		unbound, err = s.d.Clients.UnbindMachine(ctx, ss, id)
+		return err
 	}); err != nil {
 		return err
 	}
 	if _, err := authz.DeleteIdempotent(ctx, s.d.Graph, boundTuple(c.Workspace.ID(), id)); err != nil {
 		return fmt.Errorf("unbind data plane %s from its workspace: %w", id, err)
+	}
+	for _, client := range unbound {
+		if err := s.d.Turns.StopClientTurns(ctx, c.Workspace, client, "The machine this client's turns ran on was revoked."); err != nil {
+			return fmt.Errorf("stop the turns of client %s on revoked data plane %s: %w", client, id, err)
+		}
 	}
 	if err := s.d.Links.Disconnect(ctx, id); err != nil {
 		return fmt.Errorf("drop the socket of data plane %s: %w", id, err)
@@ -623,6 +633,9 @@ func (s *Service) Usable(ctx context.Context, workspaceID, machineID string) err
 
 // UseClients sets the clients a revoked machine unbinds; call it before serving.
 func (s *Service) UseClients(c agentsapi.MachineClients) { s.d.Clients = c }
+
+// UseTurns sets what fails the turns of the clients a revoked machine unbinds; call it before serving.
+func (s *Service) UseTurns(t runsapi.ClientTurns) { s.d.Turns = t }
 
 func machineOf(d domain.Dataplane) api.Machine {
 	return api.Machine{ID: d.ID, WorkspaceID: d.WorkspaceID, Revoked: d.RevokedAt != nil, Roles: d.Roles, Harnesses: d.Harnesses}

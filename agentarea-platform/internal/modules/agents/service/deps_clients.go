@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 // ClientMCPNames names the MCP server instances a workspace sees: its own and
@@ -46,4 +47,6 @@ type ClientPorts struct {
 	Connections ClientConnections
 	// Machines checks the machine a client is bound to; nil answers 501 for binding one.
 	Machines ClientMachines
+	// Turns fails the turns in progress of a client moved off its machine (runs); nil answers 501 for binding one.
+	Turns runsapi.ClientTurns
 }

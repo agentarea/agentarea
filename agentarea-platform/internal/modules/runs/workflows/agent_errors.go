@@ -124,7 +124,7 @@ func userFacingError(err error) string {
 	if m, _ := llmFailure(err)["message"].(string); m != "" {
 		return m
 	}
-	if t := appErrorType(err); t == ErrRunInputExceedsWindow || t == ErrDependencyUnavailable || t == ErrUnfinishedReply {
+	if t := appErrorType(err); t == ErrRunInputExceedsWindow || t == ErrDependencyUnavailable || t == ErrUnfinishedReply || t == runnerUnboundType {
 		return causeText(err)
 	}
 	activity := strings.ToLower(activityName(err))
@@ -179,6 +179,8 @@ func userFacingErrorType(err error) string {
 		return ErrDependencyUnavailable
 	case ErrUnfinishedReply:
 		return ErrUnfinishedReply
+	case runnerUnboundType:
+		return runnerUnboundType
 	}
 	if t, _ := llmFailure(err)["error_type"].(string); t != "" {
 		return t

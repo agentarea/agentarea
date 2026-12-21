@@ -14,6 +14,9 @@ const (
 	// SignalRemoteTaskUpdate wakes a RemoteDelegationWorkflow: the remote task it carries
 	// (RemoteTaskUpdate) changed, so it is read at once.
 	SignalRemoteTaskUpdate = "remote_task_update"
+	// SignalRunnerUnbound fails the turn in progress on a client's runner: the
+	// client no longer runs on the machine that held it (RunnerUnboundSignal).
+	SignalRunnerUnbound = "runner_unbound"
 
 	QueryPendingEscalation = "get_pending_escalations"
 	QueryCurrentState      = "get_current_state"
@@ -24,6 +27,11 @@ const (
 // RemoteTaskUpdate is the remote_task_update signal: the id of the remote task that changed.
 type RemoteTaskUpdate struct {
 	TaskID string `json:"task_id"`
+}
+
+// RunnerUnboundSignal is why the turn in progress fails, in words a person reads.
+type RunnerUnboundSignal struct {
+	Reason string `json:"reason"`
 }
 
 // Commands a workflow_command signal carries.

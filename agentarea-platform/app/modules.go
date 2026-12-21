@@ -261,8 +261,10 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 	})
 	m.runner = runs.NewRunnerSurface(runs.RunnerDeps{DB: d.DB, Machines: m.machineIdentities(), Clients: m.agents.RunnerClients(), Slugs: m.identity.WorkspaceSlugs(),
 		Broker: d.Broker, Redis: d.Redis, Files: harness, Artifacts: m.sandbox.TaskFiles(), Store: m.sandbox.TaskWorkspace(), FileStoreHost: fileStoreHost, Workers: d.Durable, Tokens: d.TurnTokens, Live: d.LiveTurns, Log: d.Log})
+	m.agents.UseClientTurns(m.runsSurface.ClientTurns())
 	if m.dataplanes != nil {
 		m.dataplanes.UseClients(m.agents.MachineClients())
+		m.dataplanes.UseTurns(m.runsSurface.ClientTurns())
 		if m.dataplanes.Hosts() {
 			if h := m.runner.Host(); h != nil {
 				m.dataplanes.Hold(h)

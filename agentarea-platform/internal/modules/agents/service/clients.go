@@ -568,6 +568,9 @@ func (x *Clients) HarnessAgent(ctx context.Context, c authn.Caller, id uuid.UUID
 // SetDataplane binds the client's harness turns to a machine of its workspace that runs harnesses, or
 // unbinds them with nil; after the edit check.
 func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID, dataplaneID *uuid.UUID) (ClientView, error) {
+	if x.p.Turns == nil {
+		return ClientView{}, &UnwiredError{Feature: "binding a client to a machine"}
+	}
 	if dataplaneID != nil {
 		if x.p.Machines == nil {
 			return ClientView{}, &UnwiredError{Feature: "binding a client to a machine"}
@@ -580,7 +583,7 @@ func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID
 			return ClientView{}, ErrClientMachineUnusable
 		}
 	}
-	var found bool
+	var found, left bool
 	if err := x.s.write(ctx, c.Workspace, func(sess db.Session) error {
 		row, ok, err := clientStore().Get(ctx, sess, id)
 		if err != nil || !ok {
@@ -589,6 +592,7 @@ func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID
 		if dataplaneID != nil && !domain.RunnerKind(row.Kind) {
 			return ErrClientNoRunner
 		}
+		left = row.DataplaneID != nil && (dataplaneID == nil || *dataplaneID != *row.DataplaneID)
 		found, err = clientStore().SetDataplane(ctx, sess, id, dataplaneID, x.s.d.Now())
 		return err
 	}); err != nil {
@@ -596,6 +600,11 @@ func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID
 	}
 	if !found {
 		return ClientView{}, ErrClientNotFound
+	}
+	if left {
+		if err := x.p.Turns.StopClientTurns(ctx, c.Workspace, id.String(), "The client was unbound from the machine its turns ran on."); err != nil {
+			return ClientView{}, fmt.Errorf("stop the turns of client %s: %w", id, err)
+		}
 	}
 	return x.one(ctx, c.Workspace, id)
 }

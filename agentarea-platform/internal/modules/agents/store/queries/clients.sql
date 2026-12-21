@@ -31,9 +31,10 @@ FROM clients
 WHERE workspace_id = @workspace_id AND dataplane_id = @dataplane_id
 ORDER BY created_at, id;
 
--- name: UnbindDataplane :exec
+-- name: UnbindDataplane :many
 UPDATE clients SET dataplane_id = NULL, updated_at = @now
-WHERE workspace_id = @workspace_id AND dataplane_id = @dataplane_id;
+WHERE workspace_id = @workspace_id AND dataplane_id = @dataplane_id
+RETURNING id;
 
 -- name: DeleteClient :execrows
 DELETE FROM clients WHERE workspace_id = @workspace_id AND id = @id;

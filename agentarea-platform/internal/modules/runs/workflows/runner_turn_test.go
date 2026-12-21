@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
@@ -128,5 +129,92 @@ func TestRunnerTurnFailureFailsTheRun(t *testing.T) {
 	}
 	if st := f.lastStatus(parentTask); st.Status != StatusFailed {
 		t.Fatalf("final status = %+v", st)
+	}
+}
+
+// unboundRun runs turns whose runner holds each until it is stopped, unless
+// reply answers it. runner_unbound is signalled once the first turn reaches
+// the runner, or after delay when delay is positive.
+func unboundRun(t *testing.T, delay time.Duration, reply func(n int) (RunnerTurnResult, error)) (*fakeRun, *fakeRunner, error) {
+	t.Helper()
+	f := newFakeRun()
+	f.cfg.Model.ContextWindow = 0
+	runner := &fakeRunner{reply: reply}
+	env := newEnv(t, f)
+	unbind := func() {
+		env.SignalWorkflow(api.SignalRunnerUnbound, api.RunnerUnboundSignal{Reason: "The machine this client's turns ran on was revoked."})
+	}
+	env.RegisterActivityWithOptions(func(ctx context.Context, req RunnerTurnRequest) (RunnerTurnResult, error) {
+		res, err := runner.run(ctx, req)
+		if err != nil || res.Status != "" {
+			return res, err
+		}
+		if delay <= 0 {
+			go unbind()
+		}
+		<-ctx.Done()
+		return RunnerTurnResult{}, ctx.Err()
+	}, activity.RegisterOptions{Name: api.ActivityRunRunnerTurn})
+	env.RegisterActivityWithOptions(runner.deliver, activity.RegisterOptions{Name: api.ActivityDeliverToRunner})
+	if delay > 0 {
+		env.RegisterDelayedCallback(unbind, delay)
+	}
+	req := request(nil)
+	req.WorkflowMetadata = map[string]any{runnerClientKey: "client-1"}
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+	if !env.IsWorkflowCompleted() {
+		t.Fatal("workflow did not complete")
+	}
+	return f, runner, env.GetWorkflowError()
+}
+
+func TestAnUnboundRunnerFailsTheTurnInProgressAtOnce(t *testing.T) {
+	f, runner, err := unboundRun(t, 0, func(int) (RunnerTurnResult, error) { return RunnerTurnResult{}, nil })
+	if appErrorType(err) != "RunnerUnbound" || !strings.Contains(err.Error(), "was revoked") {
+		t.Fatalf("workflow error = %v", err)
+	}
+	if len(runner.turns) != 1 {
+		t.Fatalf("the turn went to the runner %d times; an unbound client takes no other", len(runner.turns))
+	}
+	if st := f.lastStatus(parentTask); st.Status != StatusFailed {
+		t.Fatalf("final status = %+v", st)
+	}
+	if fault := failedFault(t, f); fault != FaultWorkspace {
+		t.Fatalf("fault = %v; revoking a machine is the workspace's doing", fault)
+	}
+	failed := f.eventData(parentTask, domain.EventTaskFailed)[0]
+	if failed["error"] != "The machine this client's turns ran on was revoked." || failed["error_type"] != "RunnerUnbound" {
+		t.Fatalf("task.failed = %+v", failed)
+	}
+}
+
+func TestAnUnboundRunnerFailsALostTurnInsteadOfAssigningItAgain(t *testing.T) {
+	f, runner, err := unboundRun(t, 2*time.Second, func(n int) (RunnerTurnResult, error) {
+		if n == 1 {
+			return RunnerTurnResult{}, temporal.NewApplicationError("runner went away", runnerLostType)
+		}
+		return RunnerTurnResult{Status: "completed", Response: "ran on another machine"}, nil
+	})
+	if appErrorType(err) != "RunnerUnbound" {
+		t.Fatalf("workflow error = %v", err)
+	}
+	if len(runner.turns) != 1 {
+		t.Fatalf("turns = %+v; the lost turn was assigned again", runner.turns)
+	}
+	if st := f.lastStatus(parentTask); st.Status != StatusFailed {
+		t.Fatalf("final status = %+v", st)
+	}
+}
+
+func TestRunnerUnboundBetweenTurnsFailsNothing(t *testing.T) {
+	r := &agentRun{}
+	r.onRunnerUnbound("revoked")
+	if r.runner.unbound != "" {
+		t.Fatalf("a run with no turn in progress took %q", r.runner.unbound)
+	}
+	r.runner.turnKey = "1.1"
+	r.onRunnerUnbound("revoked")
+	if r.runner.unbound != "revoked" {
+		t.Fatalf("the turn in progress kept running: %q", r.runner.unbound)
 	}
 }

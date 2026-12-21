@@ -495,9 +495,10 @@ func (q *Queries) SetClientPlatformToolset(ctx context.Context, arg SetClientPla
 	return err
 }
 
-const unbindDataplane = `-- name: UnbindDataplane :exec
+const unbindDataplane = `-- name: UnbindDataplane :many
 UPDATE clients SET dataplane_id = NULL, updated_at = $1
 WHERE workspace_id = $2 AND dataplane_id = $3
+RETURNING id
 `
 
 type UnbindDataplaneParams struct {
@@ -506,9 +507,24 @@ type UnbindDataplaneParams struct {
 	DataplaneID uuid.NullUUID
 }
 
-func (q *Queries) UnbindDataplane(ctx context.Context, arg UnbindDataplaneParams) error {
-	_, err := q.db.Exec(ctx, unbindDataplane, arg.Now, arg.WorkspaceID, arg.DataplaneID)
-	return err
+func (q *Queries) UnbindDataplane(ctx context.Context, arg UnbindDataplaneParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, unbindDataplane, arg.Now, arg.WorkspaceID, arg.DataplaneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateClient = `-- name: UpdateClient :exec

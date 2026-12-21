@@ -126,8 +126,10 @@ agentarea dataplane --setup-codex
 ## Revoke
 
 Revoke the machine with `DELETE .../dataplanes/$DATAPLANE_ID`. Its socket is closed, the clients bound to it are unbound, and
-their turns in progress fail as lost. Bind the clients to another machine to
-run them again.
+their turns in progress fail at once: the machine was revoked. They do not
+move to another machine. Unbinding a client, or binding it to another
+machine, fails its turns in progress the same way. Bind the clients to another
+machine and start the runs again.
 
 When the machine drops off without being revoked, a turn in progress waits
 for it: once it reconnects, the turn resumes.

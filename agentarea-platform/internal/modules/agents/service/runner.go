@@ -86,13 +86,21 @@ func (r RunnerClients) OnMachine(ctx context.Context, ws scope.Workspace, machin
 	return out, err
 }
 
-// UnbindMachine unbinds the clients of the session's workspace bound to the machine.
-func (r RunnerClients) UnbindMachine(ctx context.Context, s db.Session, machineID string) error {
+// UnbindMachine unbinds the clients of the session's workspace bound to the machine, and names them.
+func (r RunnerClients) UnbindMachine(ctx context.Context, s db.Session, machineID string) ([]string, error) {
 	id, err := uuid.Parse(machineID)
 	if err != nil {
-		return fmt.Errorf("machine id %q: %w", machineID, err)
+		return nil, fmt.Errorf("machine id %q: %w", machineID, err)
 	}
-	return clientStore().UnbindDataplane(ctx, s, id, r.K.s.d.Now())
+	ids, err := clientStore().UnbindDataplane(ctx, s, id, r.K.s.d.Now())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(ids))
+	for i, c := range ids {
+		out[i] = c.String()
+	}
+	return out, nil
 }
 
 // RecordHello is RunnerConnection._on_hello's write.

@@ -60,6 +60,7 @@ func (r *agentRun) registerHandlers(ctx workflow.Context) error {
 		resolve := workflow.GetSignalChannel(ctx, api.SignalResolveEscalation)
 		command := workflow.GetSignalChannel(ctx, api.SignalWorkflowCommand)
 		runner := workflow.GetSignalChannel(ctx, api.SignalRunnerTurnUpdate)
+		unbound := workflow.GetSignalChannel(ctx, api.SignalRunnerUnbound)
 		for {
 			sel := workflow.NewSelector(ctx)
 			sel.AddReceive(pause, func(c workflow.ReceiveChannel, _ bool) {
@@ -91,6 +92,11 @@ func (r *agentRun) registerHandlers(ctx workflow.Context) error {
 				var u RunnerTurnUpdate
 				c.Receive(ctx, &u)
 				r.onRunnerUpdate(u)
+			})
+			sel.AddReceive(unbound, func(c workflow.ReceiveChannel, _ bool) {
+				var s api.RunnerUnboundSignal
+				c.Receive(ctx, &s)
+				r.onRunnerUnbound(s.Reason)
 			})
 			sel.Select(ctx)
 		}

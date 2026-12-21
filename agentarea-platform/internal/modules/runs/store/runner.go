@@ -52,3 +52,9 @@ func (Runs) SetRunnerSession(ctx context.Context, s db.Session, taskID, sessionI
 	})
 	return n > 0, err
 }
+
+// UnfinishedRunnerTasks are the workflow ids of the session workspace's
+// unended tasks whose turns run on the client's runner.
+func (Runs) UnfinishedRunnerTasks(ctx context.Context, s db.Session, clientID string) ([]string, error) {
+	return New(s.Q()).UnfinishedRunnerTasks(ctx, UnfinishedRunnerTasksParams{WorkspaceID: s.Workspace().ID(), ClientID: clientID})
+}

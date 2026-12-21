@@ -22,7 +22,7 @@ func (r *agentRun) faultOfError(err error) string {
 		return r.faultOfModelCause(cause)
 	}
 	switch appErrorType(err) {
-	case ErrRunInputExceedsWindow, ErrSpendCapReached, ErrBudgetExceeded, ErrTokenBudgetExceeded, ErrToolCallLimitExceeded:
+	case ErrRunInputExceedsWindow, ErrSpendCapReached, ErrBudgetExceeded, ErrTokenBudgetExceeded, ErrToolCallLimitExceeded, runnerUnboundType:
 		return FaultWorkspace
 	case ErrUnfinishedReply, ErrLoopDetected:
 		return FaultAgent

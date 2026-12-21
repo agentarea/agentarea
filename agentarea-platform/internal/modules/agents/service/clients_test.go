@@ -103,6 +103,14 @@ func (f clientFakeMachines) Machine(_ context.Context, _ scope.Workspace, id str
 	return m, ok, nil
 }
 
+// clientFakeTurns records the clients whose turns in progress were stopped, and why.
+type clientFakeTurns struct{ stopped []string }
+
+func (f *clientFakeTurns) StopClientTurns(_ context.Context, _ scope.Workspace, clientID, reason string) error {
+	f.stopped = append(f.stopped, clientID+": "+reason)
+	return nil
+}
+
 type clientFakeConnections struct{ names map[string]string }
 
 func (f clientFakeConnections) MCPInstanceNames(_ context.Context, _ scope.Workspace, ids []string) (map[string]string, error) {
@@ -283,9 +291,14 @@ func TestClientsLifecycle(t *testing.T) {
 	for _, m := range []uuid.UUID{machine, revoked, mcpOnly} {
 		clientExec(t, d, c.Workspace, `INSERT INTO dataplanes (id, workspace_id, name, key_hash, key_prefix, created_at) VALUES ($1, $2, 'm', $3, 'p', now())`, m, c.Workspace.ID(), m.String())
 	}
-	xm := NewClients(s, ClientPorts{APIURL: "https://api.test/", MCPNames: clientFakeConnections{}, Connections: clientFakeConnections{}, Machines: clientFakeMachines{
-		machine.String(): {Harness: true}, revoked.String(): {Harness: true, Revoked: true}, mcpOnly.String(): {},
-	}})
+	machines := clientFakeMachines{machine.String(): {Harness: true}, revoked.String(): {Harness: true, Revoked: true}, mcpOnly.String(): {}}
+	if _, err := NewClients(s, ClientPorts{APIURL: "https://api.test/", MCPNames: clientFakeConnections{}, Connections: clientFakeConnections{},
+		Machines: machines}).SetDataplane(ctx, c, id, &machine); !errors.As(err, &unwired) {
+		t.Errorf("turns unwired: %v", err)
+	}
+	turns := &clientFakeTurns{}
+	xm := NewClients(s, ClientPorts{APIURL: "https://api.test/", MCPNames: clientFakeConnections{}, Connections: clientFakeConnections{},
+		Machines: machines, Turns: turns})
 	unknown := uuid.New()
 	for _, m := range []uuid.UUID{unknown, revoked, mcpOnly} {
 		if _, err := xm.SetDataplane(ctx, c, id, &m); !errors.Is(err, ErrClientMachineUnusable) {
@@ -309,16 +322,25 @@ func TestClientsLifecycle(t *testing.T) {
 	}); err != nil || len(bound) != 1 || bound[0].ID != id {
 		t.Fatalf("on the machine %+v %v", bound, err)
 	}
+	if _, err := xm.SetDataplane(ctx, c, id, &machine); err != nil || len(turns.stopped) != 0 {
+		t.Fatalf("binding to the machine it is on stopped turns: %v %v", turns.stopped, err)
+	}
 	if v, err := xm.SetDataplane(ctx, c, id, nil); err != nil || v.DataplaneID != nil {
 		t.Fatalf("unbound %+v %v", v.DataplaneID, err)
 	}
-	if _, err := xm.SetDataplane(ctx, c, id, &machine); err != nil {
-		t.Fatal(err)
+	if want := id.String() + ": The client was unbound from the machine its turns ran on."; len(turns.stopped) != 1 || turns.stopped[0] != want {
+		t.Fatalf("unbinding stopped %v, want %q", turns.stopped, want)
 	}
+	if _, err := xm.SetDataplane(ctx, c, id, &machine); err != nil || len(turns.stopped) != 1 {
+		t.Fatalf("binding an unbound client stopped turns: %v %v", turns.stopped, err)
+	}
+	var unbound []uuid.UUID
 	if err := s.write(ctx, c.Workspace, func(sess db.Session) error {
-		return clientStore().UnbindDataplane(ctx, sess, machine, time.Now())
-	}); err != nil {
-		t.Fatal(err)
+		var err error
+		unbound, err = clientStore().UnbindDataplane(ctx, sess, machine, time.Now())
+		return err
+	}); err != nil || len(unbound) != 1 || unbound[0] != id {
+		t.Fatalf("unbinding the machine named %v %v", unbound, err)
 	}
 	if v, err := x.Get(ctx, c, id); err != nil || v.DataplaneID != nil {
 		t.Fatalf("unbound with its machine %+v %v", v.DataplaneID, err)

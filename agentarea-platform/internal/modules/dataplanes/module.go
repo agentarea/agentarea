@@ -18,6 +18,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/service"
@@ -159,6 +160,9 @@ func (m *Module) Hold(h api.Holder) {
 
 // UseClients sets the harness clients a revoked machine unbinds (agents, built after the module).
 func (m *Module) UseClients(c agentsapi.MachineClients) { m.svc.UseClients(c) }
+
+// UseTurns sets what fails the turns of the clients a revoked machine unbinds (runs, built after the module).
+func (m *Module) UseTurns(t runsapi.ClientTurns) { m.svc.UseTurns(t) }
 
 // Hosts reports whether this process holds machines' sockets.
 func (m *Module) Hosts() bool { return m.registry != nil && m.registry.Hosts() }

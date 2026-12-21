@@ -50,5 +50,6 @@ type RunnerClients interface {
 
 // MachineClients unbinds the clients bound to a machine its workspace revokes, in the revoke's transaction.
 type MachineClients interface {
-	UnbindMachine(ctx context.Context, s db.Session, machineID string) error
+	// UnbindMachine returns the ids of the clients it unbound.
+	UnbindMachine(ctx context.Context, s db.Session, machineID string) ([]string, error)
 }

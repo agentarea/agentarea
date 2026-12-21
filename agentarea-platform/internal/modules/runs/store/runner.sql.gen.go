@@ -75,3 +75,37 @@ func (q *Queries) SetRunnerSession(ctx context.Context, arg SetRunnerSessionPara
 	}
 	return result.RowsAffected(), nil
 }
+
+const unfinishedRunnerTasks = `-- name: UnfinishedRunnerTasks :many
+SELECT execution_id::text AS execution_id
+FROM tasks
+WHERE workspace_id = $1
+  AND task_metadata::jsonb ->> 'runner_client_id' = $2::text
+  AND execution_id IS NOT NULL
+  AND status NOT IN ('blocked', 'completed', 'failed', 'cancelled')
+`
+
+type UnfinishedRunnerTasksParams struct {
+	WorkspaceID string
+	ClientID    string
+}
+
+func (q *Queries) UnfinishedRunnerTasks(ctx context.Context, arg UnfinishedRunnerTasksParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, unfinishedRunnerTasks, arg.WorkspaceID, arg.ClientID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var execution_id string
+		if err := rows.Scan(&execution_id); err != nil {
+			return nil, err
+		}
+		items = append(items, execution_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

@@ -21,6 +21,7 @@ import (
 const (
 	runnerClientKey     = "runner_client_id"
 	runnerLostType      = "RunnerLost"
+	runnerUnboundType   = "RunnerUnbound"
 	runnerResumeMessage = "You were paused. Continue from where you stopped."
 	runnerRetryMessage  = "Your last turn ended before it finished. Do it again from where you stopped."
 	runnerMaxAttempts   = 5
@@ -48,6 +49,8 @@ type runnerState struct {
 	openTools    []runnerTool
 	pausing      bool
 	retryMessage *string
+	// unbound is why the turn in progress fails: its client left the machine that held it.
+	unbound string
 }
 
 func (r *agentRun) adoptRunner() {
@@ -60,6 +63,13 @@ func (r *agentRun) adoptRunner() {
 		r.runner.clientID = s
 	} else {
 		r.runner.clientID = fmt.Sprint(v)
+	}
+}
+
+// onRunnerUnbound fails the turn in progress; between turns there is none to fail.
+func (r *agentRun) onRunnerUnbound(reason string) {
+	if r.runner.turnKey != "" {
+		r.runner.unbound = reason
 	}
 }
 
@@ -134,6 +144,7 @@ func (r *agentRun) endRunnerTurn(ctx workflow.Context, res RunnerTurnResult) err
 
 // runRunnerTurn is the turn's activity, scheduled again whenever its runner is lost.
 func (r *agentRun) runRunnerTurn(ctx workflow.Context, text string, actor *RunnerActor) (RunnerTurnResult, error) {
+	r.runner.unbound = ""
 	attempt := 0
 	for {
 		attempt++
@@ -151,13 +162,20 @@ func (r *agentRun) runRunnerTurn(ctx workflow.Context, text string, actor *Runne
 		actx, cancel := workflow.WithCancel(ctx)
 		fut := workflow.ExecuteActivity(activityCtx(actx, api.ActivityRunRunnerTurn, api.RunnerTaskQueue(r.runner.clientID), 0), api.ActivityRunRunnerTurn, req)
 		var loopErr error
-		for !fut.IsReady() {
-			if loopErr = workflow.Await(ctx, func() bool { return fut.IsReady() || r.runnerHasWork() }); loopErr != nil {
+		for !fut.IsReady() && r.runner.unbound == "" {
+			if loopErr = workflow.Await(ctx, func() bool { return fut.IsReady() || r.runnerHasWork() || r.runner.unbound != "" }); loopErr != nil {
 				break
 			}
 			if loopErr = r.serveRunnerTurn(ctx, true); loopErr != nil {
 				break
 			}
+		}
+		if loopErr == nil && !fut.IsReady() {
+			if err := r.serveRunnerTurn(ctx, false); err != nil {
+				return RunnerTurnResult{}, err
+			}
+			r.leaveRunnerTurn(ctx, cancel, fut, nil)
+			return RunnerTurnResult{}, r.failUnboundTurn(ctx)
 		}
 		if loopErr != nil {
 			r.leaveRunnerTurn(ctx, cancel, fut, loopErr)
@@ -198,6 +216,9 @@ func (r *agentRun) runRunnerTurn(ctx workflow.Context, text string, actor *Runne
 			if serr := workflow.Sleep(ctx, runnerRetryDelay); serr != nil {
 				return RunnerTurnResult{}, serr
 			}
+			if r.runner.unbound != "" {
+				return RunnerTurnResult{}, r.failUnboundTurn(ctx)
+			}
 			continue
 		}
 		if err := r.serveRunnerTurn(ctx, false); err != nil {
@@ -222,8 +243,11 @@ func (r *agentRun) runRunnerTurn(ctx workflow.Context, text string, actor *Runne
 			r.runner.turnKey = ""
 			return res, nil
 		}
-		if err := workflow.Await(ctx, func() bool { return !r.paused }); err != nil {
+		if err := workflow.Await(ctx, func() bool { return !r.paused || r.runner.unbound != "" }); err != nil {
 			return RunnerTurnResult{}, err
+		}
+		if r.runner.unbound != "" {
+			return RunnerTurnResult{}, r.failUnboundTurn(ctx)
 		}
 		text, actor = r.runnerResumedTurn(actor)
 	}
@@ -248,6 +272,20 @@ func (r *agentRun) leaveRunnerTurn(ctx workflow.Context, cancel workflow.CancelF
 	}
 	r.runner.turnKey = ""
 	r.runner.updates = nil
+}
+
+// failUnboundTurn closes what the turn left open and fails it; it is not assigned again.
+func (r *agentRun) failUnboundTurn(ctx workflow.Context) error {
+	reason := r.runner.unbound
+	r.runner.unbound = ""
+	r.runner.turnKey = ""
+	if err := r.closeOpenRunnerTools(ctx, reason); err != nil {
+		return err
+	}
+	if err := r.expireRunnerEscalations(ctx, reason); err != nil {
+		return err
+	}
+	return nonRetryable(reason, runnerUnboundType)
 }
 
 func runnerLost(err error) bool {

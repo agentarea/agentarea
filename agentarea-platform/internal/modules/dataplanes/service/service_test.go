@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -302,27 +303,40 @@ func (l *fakeLinks) Disconnect(_ context.Context, id string) error {
 }
 
 type fixture struct {
-	reads int
-	svc   *Service
+	reads   int
+	svc     *Service
 	store   *fakeStore
 	graph   *fakeGraph
 	clients *fakeClients
-	links *fakeLinks
-	now   time.Time
+	turns   *fakeTurns
+	links   *fakeLinks
+	now     time.Time
 }
 
-// fakeClients records the machines whose harness clients a revoke unbound.
-type fakeClients struct{ unbound []string }
+// fakeClients records the machines whose harness clients a revoke unbound;
+// each machine has the clients on.
+type fakeClients struct {
+	unbound []string
+	on      map[string][]string
+}
 
-func (c *fakeClients) UnbindMachine(_ context.Context, _ db.Session, machineID string) error {
+func (c *fakeClients) UnbindMachine(_ context.Context, _ db.Session, machineID string) ([]string, error) {
 	c.unbound = append(c.unbound, machineID)
+	return c.on[machineID], nil
+}
+
+// fakeTurns records the clients whose turns in progress were stopped, and why.
+type fakeTurns struct{ stopped []string }
+
+func (t *fakeTurns) StopClientTurns(_ context.Context, ws scope.Workspace, clientID, reason string) error {
+	t.stopped = append(t.stopped, ws.ID()+"/"+clientID+": "+reason)
 	return nil
 }
 
 func newFixture() *fixture {
-	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}}, clients: &fakeClients{},
+	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}}, clients: &fakeClients{}, turns: &fakeTurns{},
 		now: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}
-	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, Clients: f.clients, MaxMachines: maxMachines, Reconnect: reconnect, Now: func() time.Time { return f.now },
+	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, Clients: f.clients, Turns: f.turns, MaxMachines: maxMachines, Reconnect: reconnect, Now: func() time.Time { return f.now },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return f
 }
@@ -432,6 +446,7 @@ func TestAKeyAuthenticatesItsMachineUntilRevoked(t *testing.T) {
 		t.Fatalf("a join-token-shaped key authenticated, or was called revoked: %v", err)
 	}
 	f.links.up[j.ID] = true
+	f.clients.on = map[string][]string{j.ID: {"client-1", "client-2"}}
 	if err := f.svc.RevokeDataplane(ctx, caller(t, admin, ws1), j.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -446,6 +461,10 @@ func TestAKeyAuthenticatesItsMachineUntilRevoked(t *testing.T) {
 	}
 	if len(f.clients.unbound) != 1 || f.clients.unbound[0] != j.ID {
 		t.Fatalf("revoking left its harness clients bound: %v", f.clients.unbound)
+	}
+	reason := ": The machine this client's turns ran on was revoked."
+	if want := []string{ws1 + "/client-1" + reason, ws1 + "/client-2" + reason}; !slices.Equal(f.turns.stopped, want) {
+		t.Fatalf("revoking stopped %v, want %v", f.turns.stopped, want)
 	}
 }
 
