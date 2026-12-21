@@ -48,6 +48,8 @@ func MapError(err error) (*httpx.Error, bool) {
 		return httpx.HTTPError(http.StatusConflict, err.Error()), true
 	case errors.Is(err, domain.ErrOff):
 		return httpx.HTTPError(http.StatusConflict, domain.ErrOff.Error()), true
+	case errors.Is(err, domain.ErrOffHere):
+		return httpx.HTTPError(http.StatusConflict, domain.ErrOffHere.Error()), true
 	case service.IsRefused(err):
 		return httpx.HTTPError(http.StatusUnauthorized, "data plane credential refused"), true
 	case errors.Is(err, authz.ErrDenied):

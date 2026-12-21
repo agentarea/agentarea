@@ -562,6 +562,45 @@ func TestWithoutDataPlanesNoTokenIsCreatedAndNoMachineIsChosen(t *testing.T) {
 	}
 }
 
+// A deployment may let only some workspaces have machines: any other gets no
+// token, admits no machine and sends none a workload, one it had before too.
+func TestAWorkspaceNotOnTheListHasNoMachines(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	c := caller(t, admin, ws1)
+	_, secret, err := f.svc.CreateJoinToken(ctx, c, domain.NewJoinToken{Name: "fleet"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := f.machine(t, "box", 8*gib)
+	f.svc.d.Only = []string{ws1}
+	if err := errors.Join(f.svc.Choose(ctx, c, id), f.svc.ChooseAny(ctx, c), f.svc.Usable(ctx, ws1, id)); err != nil {
+		t.Fatalf("a listed workspace: %v", err)
+	}
+	f.svc.d.Only = []string{"another"}
+	if _, _, err := f.svc.CreateJoinToken(ctx, c, domain.NewJoinToken{Name: "fleet"}); !errors.Is(err, domain.ErrOffHere) {
+		t.Errorf("join token: %v", err)
+	}
+	if _, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "box-2"}); !errors.Is(err, domain.ErrJoinRefused) {
+		t.Errorf("join: %v", err)
+	}
+	if err := f.svc.Choose(ctx, c, id); !errors.Is(err, api.ErrNotChoosable) {
+		t.Errorf("choose: %v", err)
+	}
+	if err := f.svc.ChooseAny(ctx, c); !errors.Is(err, api.ErrNotChoosable) {
+		t.Errorf("choose any: %v", err)
+	}
+	if err := f.svc.Usable(ctx, ws1, id); !errors.Is(err, api.ErrUnavailable) {
+		t.Errorf("usable: %v", err)
+	}
+	if _, err := f.svc.Candidates(ctx, ws1); !errors.Is(err, api.ErrNoMachine) {
+		t.Errorf("candidates: %v", err)
+	}
+	if err := f.svc.Leave(ctx, c, id); err != nil {
+		t.Errorf("a connection cannot be moved back to the platform: %v", err)
+	}
+}
+
 // A machine whose socket ended within the grace is reconnecting: its
 // workloads wait for it. One not seen for longer is gone.
 func TestAMachineSeenWithinTheGraceIsReconnecting(t *testing.T) {

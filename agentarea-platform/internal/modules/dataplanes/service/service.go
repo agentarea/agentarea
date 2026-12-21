@@ -91,6 +91,9 @@ type Deps struct {
 	// Off: the deployment has no data planes; no join token is created and
 	// no connection names a machine.
 	Off bool
+	// Only are the ids of the workspaces that may have data planes; empty:
+	// every workspace may.
+	Only []string
 	// Reconnect is how long after it was last seen alive a machine without a
 	// socket may still come back before it is lost.
 	Reconnect time.Duration
@@ -128,6 +131,17 @@ func New(d Deps) *Service {
 	return &Service{d: d}
 }
 
+// off is why a workspace may have no data planes; nil when it may.
+func (s *Service) off(workspaceID string) error {
+	switch {
+	case s.d.Off:
+		return domain.ErrOff
+	case len(s.d.Only) > 0 && !slices.Contains(s.d.Only, workspaceID):
+		return domain.ErrOffHere
+	}
+	return nil
+}
+
 // Machine is a data plane as its managers see it.
 type Machine struct {
 	domain.Dataplane
@@ -161,8 +175,8 @@ func (s *Service) CreateJoinToken(ctx context.Context, c authn.Caller, req domai
 	if err := s.requireManage(ctx, c); err != nil {
 		return domain.JoinToken{}, "", err
 	}
-	if s.d.Off {
-		return domain.JoinToken{}, "", domain.ErrOff
+	if err := s.off(c.Workspace.ID()); err != nil {
+		return domain.JoinToken{}, "", err
 	}
 	name := strings.TrimSpace(req.Name)
 	now := s.d.Now().UTC()
@@ -305,6 +319,10 @@ func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Join
 		s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", err.Error())
 		return domain.Joined{}, domain.ErrJoinRefused
 	}
+	if err := s.off(t.WorkspaceID); err != nil {
+		s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", err.Error())
+		return domain.Joined{}, domain.ErrJoinRefused
+	}
 	ws, err := scope.NewWorkspace(t.WorkspaceID, "")
 	if err != nil {
 		return domain.Joined{}, err
@@ -437,8 +455,8 @@ func (s *Service) Alive(ctx context.Context, workspaceID, machineID string, c *a
 // (ADR-0077): the graph lets c manage the machine, and it is the
 // workspace's and not revoked. Placement asks the graph again on every start.
 func (s *Service) Choose(ctx context.Context, c authn.Caller, machineID string) error {
-	if s.d.Off {
-		return fmt.Errorf("%w: data planes are not enabled on this deployment", api.ErrNotChoosable)
+	if err := s.off(c.Workspace.ID()); err != nil {
+		return fmt.Errorf("%w: %w", api.ErrNotChoosable, err)
 	}
 	if _, err := uuid.Parse(machineID); err != nil {
 		return fmt.Errorf("%w: %q is not a machine id", api.ErrNotChoosable, machineID)
@@ -474,8 +492,8 @@ func (s *Service) Choose(ctx context.Context, c authn.Caller, machineID string) 
 // machines (ADR-0077): the graph lets c manage them. Placement asks the
 // graph of each candidate machine on every start.
 func (s *Service) ChooseAny(ctx context.Context, c authn.Caller) error {
-	if s.d.Off {
-		return fmt.Errorf("%w: data planes are not enabled on this deployment", api.ErrNotChoosable)
+	if err := s.off(c.Workspace.ID()); err != nil {
+		return fmt.Errorf("%w: %w", api.ErrNotChoosable, err)
 	}
 	if err := s.requireManage(ctx, c); err != nil {
 		return fmt.Errorf("run a connection on any of the workspace's machines: %w", err)
@@ -544,6 +562,9 @@ func (s *Service) Name(ctx context.Context, ws scope.Workspace, id string) (stri
 
 // Usable is nil when workspaceID may send machineID a workload now.
 func (s *Service) Usable(ctx context.Context, workspaceID, machineID string) error {
+	if err := s.off(workspaceID); err != nil {
+		return fmt.Errorf("%w: %w", api.ErrUnavailable, err)
+	}
 	ws, err := scope.NewWorkspace(workspaceID, "")
 	if err != nil {
 		return err

@@ -12,6 +12,9 @@ import (
 // Candidates are the machines a workload that runs on any of its
 // workspace's machines may go to (ADR-0077); see api.Machines.
 func (s *Service) Candidates(ctx context.Context, workspaceID string) ([]api.Candidate, error) {
+	if err := s.off(workspaceID); err != nil {
+		return nil, fmt.Errorf("%w: %w", api.ErrNoMachine, err)
+	}
 	ws, err := scope.NewWorkspace(workspaceID, "")
 	if err != nil {
 		return nil, err
