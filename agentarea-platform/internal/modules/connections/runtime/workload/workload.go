@@ -53,11 +53,13 @@ type Spec struct {
 	Command       []string          `json:"command,omitempty"`
 	Resources     Resources         `json:"resources,omitzero"`
 	WritablePaths []string          `json:"writable_paths,omitempty"`
-	RuntimeClass  string            `json:"runtime_class,omitempty"`
-	IsolationTier string            `json:"isolation_tier,omitempty"`
-	InstanceID    string            `json:"instance_id"`
-	WorkspaceID   string            `json:"workspace_id,omitempty"`
-	ServiceName   string            `json:"service_name"`
+	// StatePath is the directory kept between runs (Stateful); "" keeps none.
+	StatePath     string `json:"state_path,omitempty"`
+	RuntimeClass  string `json:"runtime_class,omitempty"`
+	IsolationTier string `json:"isolation_tier,omitempty"`
+	InstanceID    string `json:"instance_id"`
+	WorkspaceID   string `json:"workspace_id,omitempty"`
+	ServiceName   string `json:"service_name"`
 	// EgressExit is the exit the instance's json_spec names and
 	// EgressRequired whether its server requires one, for the spec hook; they
 	// never reach a backend.

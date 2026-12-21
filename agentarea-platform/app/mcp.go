@@ -128,7 +128,9 @@ func newMCPRuntime(ctx context.Context, c mcpConfig, d mcpDeps) (*runtime.Runtim
 	default:
 		return nil, nil, fmt.Errorf("MCP backend %q is not one of docker, kubernetes, dataplane", c.Runtime.Backend)
 	}
-	applyWorkloadHooks(&rd, d.Hooks)
+	if err := applyWorkloadHooks(&rd, d.Hooks); err != nil {
+		return nil, nil, err
+	}
 	if d.Machines != nil && d.Machines.Enabled() {
 		rd.Workloads = d.Machines.Transport(rd.Workloads)
 		machines := rd.Workloads
@@ -419,12 +421,18 @@ func (s storageInstances) Instance(ctx context.Context, instanceID string) (stor
 }
 
 // applyWorkloadHooks adapts every overlay's MCP attach points to the runtime's.
-func applyWorkloadHooks(rd *runtime.Deps, hooks []ext.WorkloadHooks) {
+func applyWorkloadHooks(rd *runtime.Deps, hooks []ext.WorkloadHooks) error {
 	var specHooks []func(context.Context, string, string, *ext.MCPWorkload) error
 	var participants []func(context.Context, ext.Querier, ext.MCPLifecycleChange) error
 	for _, h := range hooks {
 		if h.MCPWorkload != nil {
 			specHooks = append(specHooks, h.MCPWorkload)
+		}
+		if h.MCPState != nil {
+			if rd.State != nil {
+				return errors.New("workload hooks: two overlays keep MCP server files")
+			}
+			rd.State = h.MCPState
 		}
 		if h.MCPLifecycle != nil {
 			participants = append(participants, h.MCPLifecycle)
@@ -460,6 +468,7 @@ func applyWorkloadHooks(rd *runtime.Deps, hooks []ext.WorkloadHooks) {
 			return nil
 		}
 	}
+	return nil
 }
 
 type extRequests struct{ o ext.MCPRequestObserver }

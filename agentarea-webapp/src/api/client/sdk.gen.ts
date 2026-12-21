@@ -831,6 +831,12 @@ import type {
   ProxyInstanceV1McpInstanceIdMcpPostData,
   ProxyInstanceV1McpInstanceIdMcpPostErrors,
   ProxyInstanceV1McpInstanceIdMcpPostResponses,
+  PullConnectionFilesV1ConnectionsConnectionIdFilesGetData,
+  PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors,
+  PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses,
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutData,
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors,
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses,
   ReadAgentCardV1A2aAgentCardsPostData,
   ReadAgentCardV1A2aAgentCardsPostErrors,
   ReadAgentCardV1A2aAgentCardsPostResponses,
@@ -12445,6 +12451,77 @@ export const verifyConnectionV1ConnectionsConnectionIdVerifyPost = <
     ],
     url: "/v1/workspaces/{workspace}/connections/{connection_id}/verify",
     ...options,
+  });
+
+/**
+ * Pull Connection Files
+ *
+ * The files an MCP server keeps between runs, as a tar: those of its last finished run. They may hold logins, so it needs the right to edit the connection. 204 when there are none yet.
+ */
+export const pullConnectionFilesV1ConnectionsConnectionIdFilesGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    PullConnectionFilesV1ConnectionsConnectionIdFilesGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses,
+  PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses,
+    PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/files",
+    ...options,
+  });
+
+/**
+ * Push Connection Files
+ *
+ * Replace the files an MCP server starts with by the tar in the body. A running server is stopped first; 409 while it serves a call.
+ */
+export const pushConnectionFilesV1ConnectionsConnectionIdFilesPut = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    PushConnectionFilesV1ConnectionsConnectionIdFilesPutData,
+    ThrowOnError
+  >
+): RequestResult<
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses,
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses,
+    PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/files",
+    ...options,
+    headers: {
+      "Content-Type": "application/x-tar",
+      ...options.headers,
+    },
   });
 
 /**

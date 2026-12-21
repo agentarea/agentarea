@@ -777,6 +777,11 @@ func (s *Service) DeleteInstance(ctx context.Context, c authn.Caller, id uuid.UU
 	if err != nil {
 		return err
 	}
+	if rt, ok := s.d.Runtime.(RuntimeFiles); ok && domain.IsContainer(inst.Transport) {
+		if err := rt.DropState(ctx, inst.WorkspaceID, inst.ID); err != nil {
+			s.d.Log.Error("a deleted MCP server's files, sealed, stay in the store", "instance_id", inst.ID, "error", err)
+		}
+	}
 	for _, a := range owned {
 		if err := s.d.Catalog(c.Workspace, actor(c)).ClearReferences(ctx, "mcp_auth_config", a.ID); err != nil {
 			return err

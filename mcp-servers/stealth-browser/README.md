@@ -24,6 +24,16 @@ connection as a secret `HTTPS_PROXY`.
 WebRTC is blocked, so a page cannot learn the host's address around the proxy.
 GeoIP is off: its database is not baked in.
 
+## What it keeps
+
+The session a page opens in by default starts from `/state/launch.json` and is
+written back there every 30 seconds and at a stop: cookies and localStorage in Playwright's
+`storageState` format. `/state` lasts between runs where the platform keeps a
+server's files; elsewhere it is empty at every start. Ask for it with
+`"state": {"path": "/state"}` in the spec of a connection that runs on a
+workspace's own machine: a platform host refuses to start a server with it. Sessions opened with `create_session` are not kept;
+`save_context` writes one to a file under `/state`.
+
 ## Spec
 
 `docker_image_url` = the image, json_spec

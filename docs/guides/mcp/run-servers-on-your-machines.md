@@ -7,7 +7,7 @@ prerequisites:
 related:
   - /guides/mcp/add-a-hosted-server
   - /guides/mcp/connect-a-private-server
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 ---
 
 Do this when an MCP server should run on hardware you control: next to data
@@ -196,6 +196,41 @@ machines is not metered or billed.
     `run_on: platform`.
   </Step>
 </Steps>
+
+## Keep a server's files between runs
+
+A server is stopped when it is idle, and its next start gets a fresh
+container. On the enterprise edition a server on your machine can keep one
+directory, for example a browser's cookies and logins. Its spec names it:
+
+```json
+{"type": "docker", "port": 8080, "state": {"path": "/state"}}
+```
+
+AgentArea puts the files there before each start and takes them back when the
+server stops, encrypted in the deployment's object storage. They follow the
+connection, so with `run_on: machines` the next machine gets them too. The
+image must create the directory, owned by the user it runs as.
+
+Prepare the files on your computer and upload them, or download what the last
+finished run left:
+
+```bash
+agentarea mcp files push stealth-browser ./my-files
+agentarea mcp files pull stealth-browser ./backup
+```
+
+`push` replaces every file and stops a running server first; it is refused with
+`409` while the server answers a call. Both need edit on the connection. The
+files hold at most 40 MB; symbolic links are left out. When a run leaves more,
+the files of the run before it stay. Deleting the connection deletes them. On
+a personal connection only its owner can push or pull. When a machine goes
+offline, its servers' files are taken back once it returns, unless the server
+has started again elsewhere or its files were pushed meanwhile.
+
+A server that declares `state` runs only on a machine, whose agent must be of
+a version that keeps files; on AgentArea its start is refused. The open-source
+edition ignores `state` and keeps nothing.
 
 ## Isolation
 

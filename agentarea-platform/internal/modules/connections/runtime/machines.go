@@ -44,6 +44,10 @@ const ReasonDataplaneLost = "dataplane_lost"
 // runs elsewhere.
 const ReasonPlacementChanged = "placement_changed"
 
+// ReasonFilesReplaced is a workload stopped because the files it keeps
+// between runs were replaced.
+const ReasonFilesReplaced = "files_replaced"
+
 const noDataplaneRetry = 5 * time.Second
 
 // NoDataplaneError is a connection whose machine cannot take its workload:
@@ -400,6 +404,9 @@ func (r *Runtime) leave(ctx context.Context, inst *instance) error {
 		if err != nil {
 			return fmt.Errorf("reach data plane %s: %w", inst.DataplaneID, err)
 		}
+		if err := r.saveState(ctx, b, inst.WorkspaceID, inst.ID); err != nil {
+			return err
+		}
 		err = b.Delete(ctx, inst.ID)
 		if err != nil && !errors.Is(err, workload.ErrNotFound) && !errors.Is(err, dataplanesapi.ErrUnavailable) {
 			return fmt.Errorf("remove MCP workload %s from data plane %s: %w", inst.ID, inst.DataplaneID, err)
@@ -555,7 +562,13 @@ func (r *Runtime) Connected(ctx context.Context, workspaceID, machineID string) 
 		}
 		remove := r.removeFrom(b, machineID, id)
 		if own[id] {
-			err = r.removeUnbound(ctx, machineID, id, remove)
+			err = r.removeUnbound(ctx, machineID, id, func(ctx context.Context) error {
+				// It ran while the machine was away; nothing ran since if its files are still the kept ones.
+				if err := r.saveState(ctx, b, workspaceID, id); err != nil {
+					return err
+				}
+				return remove(ctx)
+			})
 		} else {
 			err = remove(ctx)
 		}

@@ -24,6 +24,12 @@ from schemathesis.core.errors import LoaderError
 
 from harness import API_URL, FuzzCaller, pin_workspace
 
+@schemathesis.serializer("application/x-tar")
+def _raw_body(_ctx, value) -> bytes:
+    """Send an archive route arbitrary bytes: it must refuse them, not fail."""
+    return value if isinstance(value, bytes) else bytes(str(value), "utf-8", "replace")
+
+
 # Minting a JWT and loading the schema both need the stack up, and both run at
 # import time — so @pytest.mark.integration on the test below cannot help: the
 # module fails to import before any marker is consulted, which aborts collection

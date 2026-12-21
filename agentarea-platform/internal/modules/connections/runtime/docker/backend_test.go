@@ -201,7 +201,7 @@ func TestStaleNamesakeIsRemoved(t *testing.T) {
 	if err := b.clearContainerName(context.Background(), "mcp-i-1", "i-1"); err != nil {
 		t.Fatal(err)
 	}
-	if !r.called("rm -f mcp-i-1") {
+	if !r.called("rm -f -v mcp-i-1") {
 		t.Fatalf("the corpse stayed:\n%s", r.joined())
 	}
 }

@@ -121,6 +121,18 @@ type Runtime interface {
 	ImportPackage(ctx context.Context, instanceID string) (ImportedPackage, error)
 }
 
+// RuntimeFiles is a Runtime that keeps the files an MCP server has between
+// runs. *domain.Invalid is an archive or a connection it refuses.
+type RuntimeFiles interface {
+	// PullState returns the tar of the last finished run's files, nil when none are kept.
+	PullState(ctx context.Context, instanceID string) ([]byte, error)
+	// PushState replaces them, stopping the server first; a
+	// *RuntimeRetirementError means nothing changed.
+	PushState(ctx context.Context, instanceID string, archive []byte) error
+	// DropState deletes them with their connection.
+	DropState(ctx context.Context, workspaceID, instanceID string) error
+}
+
 // RuntimeHealth is one workload's health report.
 type RuntimeHealth struct {
 	Healthy bool

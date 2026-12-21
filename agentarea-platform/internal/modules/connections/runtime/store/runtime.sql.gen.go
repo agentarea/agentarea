@@ -403,6 +403,20 @@ func (q *Queries) SetState(ctx context.Context, arg SetStateParams) error {
 	return err
 }
 
+const setStateRevision = `-- name: SetStateRevision :exec
+UPDATE mcp_runtime_instances SET state_revision = $1 WHERE instance_id = $2
+`
+
+type SetStateRevisionParams struct {
+	Revision   uuid.NullUUID
+	InstanceID uuid.UUID
+}
+
+func (q *Queries) SetStateRevision(ctx context.Context, arg SetStateRevisionParams) error {
+	_, err := q.db.Exec(ctx, setStateRevision, arg.Revision, arg.InstanceID)
+	return err
+}
+
 const stateForUpdate = `-- name: StateForUpdate :one
 SELECT state FROM mcp_runtime_instances WHERE instance_id = $1 FOR UPDATE
 `
@@ -412,6 +426,17 @@ func (q *Queries) StateForUpdate(ctx context.Context, instanceID uuid.UUID) (str
 	var state string
 	err := row.Scan(&state)
 	return state, err
+}
+
+const stateRevision = `-- name: StateRevision :one
+SELECT COALESCE(state_revision::text, '')::text FROM mcp_runtime_instances WHERE instance_id = $1
+`
+
+func (q *Queries) StateRevision(ctx context.Context, instanceID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, stateRevision, instanceID)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const touchUsed = `-- name: TouchUsed :exec

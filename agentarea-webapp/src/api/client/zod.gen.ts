@@ -9403,6 +9403,28 @@ export const zVerifyConnectionV1ConnectionsConnectionIdVerifyPostPath =
     connection_id: z.uuid(),
   });
 
+export const zPullConnectionFilesV1ConnectionsConnectionIdFilesGetPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+export const zPullConnectionFilesV1ConnectionsConnectionIdFilesGetResponse =
+  z.union([z.string(), z.void()]);
+
+export const zPushConnectionFilesV1ConnectionsConnectionIdFilesPutBody =
+  z.string();
+
+export const zPushConnectionFilesV1ConnectionsConnectionIdFilesPutPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zPushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse =
+  z.void();
+
 export const zProbeConnectionV1ConnectionsConnectionIdProbePostPath = z.object({
   connection_id: z.uuid(),
 });

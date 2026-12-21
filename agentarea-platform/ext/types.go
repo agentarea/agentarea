@@ -275,12 +275,27 @@ type WorkloadHooks struct {
 	// MCPOperations sees MCP workload creations, deletions and boundaries;
 	// an error on a started creation refuses the start.
 	MCPOperations MCPOperationObserver
+	// MCPState keeps the files an MCP server has between runs; at most one
+	// overlay sets it. Without it no server keeps any.
+	MCPState MCPStateStore
 	// Sandboxes sees an external sandbox provider's sessions.
 	Sandboxes SandboxObserver
 	// TaskPods sees the Kubernetes built-in sandbox's task pods.
 	TaskPods TaskPodObserver
 	// Artifacts sees every artifact publication.
 	Artifacts ArtifactObserver
+}
+
+// MCPStateStore keeps, per MCP instance, the tar of files its server has
+// between runs (json_spec.state). They hold logins: an implementation
+// encrypts them.
+type MCPStateStore interface {
+	// Load returns nil when nothing is kept yet.
+	Load(ctx context.Context, workspaceID, instanceID string) ([]byte, error)
+	Save(ctx context.Context, workspaceID, instanceID string, state []byte) error
+	// Delete drops what is kept, when the instance is deleted; keeping
+	// nothing is not an error.
+	Delete(ctx context.Context, workspaceID, instanceID string) error
 }
 
 // MCPWorkload is the part of an MCP workload a hook may change, and what

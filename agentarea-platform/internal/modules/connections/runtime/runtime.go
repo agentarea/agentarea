@@ -54,6 +54,9 @@ type Deps struct {
 	// data planes, which refuses a connection that names a machine.
 	Machines *Machines
 	Storage  StorageIssuer
+	// State keeps the files of servers whose spec declares a state path; nil
+	// in an edition that keeps none.
+	State StateStore
 	// Validator is nil on backends without a dry run.
 	Validator Validator
 	// Packages builds the package importer over the runtime; nil leaves
@@ -220,7 +223,7 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 		}
 		if err := r.markReadyAndBeginRequest(ctx, id, rid); err != nil {
 			report.Fail(gateway.StepAdmission)
-			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failureMarkTimeout)
+			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 			defer cancel()
 			return errors.Join(err, r.remove(fctx, inst), r.markFailed(fctx, id, err))
 		}
