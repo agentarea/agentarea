@@ -539,10 +539,13 @@ type MCPServerInstanceCreateWithoutSpec struct {
 	AuthConfigId *string `json:"auth_config_id"`
 
 	// ContextSecret URL instances only. Shared secret (at least 32 characters) AgentArea signs each tool call's context token with, so the server can trust which task, workspace and end user the call is for. Write-only: stored in the secret manager; the instance's json_spec shows context_signing: true instead.
-	ContextSecret *string                 `json:"context_secret"`
-	Description   *string                 `json:"description"`
-	JsonSpec      *map[string]interface{} `json:"json_spec,omitempty"`
-	Name          string                  `json:"name"`
+	ContextSecret *string `json:"context_secret"`
+
+	// DataplaneId Docker and command servers only. The workspace's machine (data plane) the server runs on; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+	DataplaneId *openapi_types.UUID     `json:"dataplane_id"`
+	Description *string                 `json:"description"`
+	JsonSpec    *map[string]interface{} `json:"json_spec,omitempty"`
+	Name        string                  `json:"name"`
 }
 
 // OAuthAuthorizeRequest Start a sign-in for one MCP instance or one catalog API.

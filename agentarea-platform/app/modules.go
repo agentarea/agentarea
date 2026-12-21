@@ -185,6 +185,9 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		if d.Redis != nil {
 			cd.RateLimit = clusterhttpx.NewRateLimiter(d.Redis)
 		}
+		if d.Dataplanes != nil && d.Dataplanes.Enabled() {
+			cd.Machines = d.Dataplanes.Choices()
+		}
 		return cd
 	}())
 	gd := governance.Deps{DB: d.DB, Workspace: e.Workspace, Admin: e.Admin, Log: d.Log, Owners: governance.OwnersFrom(secrets.ResolveOwnerNames),

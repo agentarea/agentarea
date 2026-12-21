@@ -23,6 +23,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpserver"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/store"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	walletapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/wallet/api"
@@ -83,6 +84,9 @@ type Deps struct {
 	// RateLimit limits anonymous OAuth client registration per address;
 	// required when the authorization-server routes are served.
 	RateLimit httpx.RateLimiter
+	// Machines is dataplanes' choice of the machine a connection runs on;
+	// nil where the deployment has no data planes.
+	Machines dataplanesapi.Choices
 }
 
 // Module is connections, constructed once per process; a role picks which of its
@@ -192,6 +196,7 @@ func (m *Module) build() {
 		HeldCalls:    m.heldCalls,
 		ClientCalls:  m.clientCalls,
 		EgressExits:  m.egressExits,
+		Machines:     d.Machines,
 		OAuthStore:   store.OAuthConnect{},
 		CatalogItems: items,
 	})

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -18,6 +19,7 @@ import (
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/store"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 )
 
@@ -30,6 +32,9 @@ type InstanceCreate struct {
 	JSONSpec      map[string]any
 	AuthConfigID  *string
 	ContextSecret *string
+	// DataplaneID is the machine the connection runs on; nil or empty runs
+	// it on the platform (ADR-0077).
+	DataplaneID *string
 }
 
 // InstancePatchIn is MCPServerInstanceUpdate: only the fields set change.
@@ -42,6 +47,9 @@ type InstancePatchIn struct {
 	ContextSecretSet bool
 	Cost             map[string]any
 	CostSet          bool
+	// DataplaneIDSet changes the machine to DataplaneID; nil clears it.
+	DataplaneID    *string
+	DataplaneIDSet bool
 }
 
 // autoSpec is _auto_create_spec_for_instance: the spec an instance created
@@ -102,6 +110,7 @@ type createPlan struct {
 	stored    map[string]any
 	secrets   map[string]string
 	refs      []ksecrets.Reference
+	machine   *uuid.UUID
 }
 
 // checkSpec runs create_instance's refusals in Python's order.
@@ -128,6 +137,10 @@ func (s *Service) checkSpec(ctx context.Context, c authn.Caller, spec catalogapi
 	}
 	if in.ContextSecret != nil && *in.ContextSecret != "" && t != domain.TransportURL {
 		return createPlan{}, domain.Refused("context_secret applies to URL instances only")
+	}
+	machine, err := s.machineChoice(ctx, c, t, in.DataplaneID)
+	if err != nil {
+		return createPlan{}, err
 	}
 	if err := s.egressExitRefusal(ctx, c, submitted, t); err != nil {
 		return createPlan{}, err
@@ -164,7 +177,33 @@ func (s *Service) checkSpec(ctx context.Context, c authn.Caller, spec catalogapi
 	if in.ContextSecret != nil && *in.ContextSecret != "" {
 		stored[domain.ContextSigningFlag] = true
 	}
-	return createPlan{spec: spec, transport: t, stored: stored, secrets: secrets, refs: refs}, nil
+	return createPlan{spec: spec, transport: t, stored: stored, secrets: secrets, refs: refs, machine: machine}, nil
+}
+
+// machineChoice is the machine a connection may name: a container server's,
+// on a deployment with data planes, one of its workspace's machines the
+// graph lets the caller use. Nil or empty is none: the platform.
+func (s *Service) machineChoice(ctx context.Context, c authn.Caller, transport string, id *string) (*uuid.UUID, error) {
+	if id == nil || *id == "" {
+		return nil, nil
+	}
+	if !domain.IsContainer(transport) {
+		return nil, domain.Refused("dataplane_id applies to docker and command servers only")
+	}
+	if s.d.Machines == nil {
+		return nil, domain.Refused("machines are not enabled on this deployment")
+	}
+	notFound := domain.Refused("Machine " + *id + " was not found in this workspace")
+	m, err := uuid.Parse(*id)
+	if err != nil {
+		return nil, notFound
+	}
+	if err := s.d.Machines.Choose(ctx, c, m.String()); errors.Is(err, dataplanesapi.ErrNotChoosable) {
+		return nil, notFound
+	} else if err != nil {
+		return nil, err
+	}
+	return &m, nil
 }
 
 // egressExitRefusal is _assert_may_bind_egress_exit: an instance leaves
@@ -285,7 +324,7 @@ func (s *Service) createInstance(ctx context.Context, c authn.Caller, in Instanc
 		}
 		inst, err := s.d.Instances.Insert(ctx, tx, store.InstanceNew{ID: id, CreatedBy: c.UserID, Name: in.Name,
 			Description: in.Description, ServerSpecID: spec.ID, Transport: plan.transport, JSONSpec: plan.stored,
-			AuthConfigID: authID, Now: s.d.Now()})
+			AuthConfigID: authID, DataplaneID: plan.machine, Now: s.d.Now()})
 		if err != nil {
 			return err
 		}
@@ -457,12 +496,22 @@ func (s *Service) UpdateInstance(ctx context.Context, c authn.Caller, id uuid.UU
 		}
 		upd, changed = &u, ch
 	}
-	if changed || p.ContextSecretSet {
+	// A change of machine moves the workload and its credentials: it is
+	// checked like the spec, and the workload stops so its next start
+	// places it anew.
+	moved := p.DataplaneIDSet && !sameMachine(p.DataplaneID, inst.DataplaneID)
+	var machine *uuid.UUID
+	if moved {
+		if machine, err = s.machineChoice(ctx, c, inst.Transport, p.DataplaneID); err != nil {
+			return InstanceView{}, err
+		}
+	}
+	if changed || moved || p.ContextSecretSet {
 		if err := s.requireCredentialOwner(ctx, c, inst.ID); err != nil {
 			return InstanceView{}, err
 		}
 	}
-	if changed && domain.IsContainer(inst.Transport) {
+	if (changed || moved) && domain.IsContainer(inst.Transport) {
 		if err := s.retire(ctx, inst.ID); err != nil {
 			return InstanceView{}, err
 		}
@@ -511,6 +560,16 @@ func (s *Service) UpdateInstance(ctx context.Context, c authn.Caller, id uuid.UU
 			}
 		}
 		patch := store.InstancePatch{Name: cur.Name, Description: cur.Description, JSONSpec: spec, Cost: cur.Cost, Now: s.d.Now()}
+		if cur.DataplaneID != nil {
+			m, err := uuid.Parse(*cur.DataplaneID)
+			if err != nil {
+				return fmt.Errorf("instance %s: machine %q: %w", cur.ID, *cur.DataplaneID, err)
+			}
+			patch.DataplaneID = &m
+		}
+		if moved {
+			patch.DataplaneID = machine
+		}
 		if p.Name != nil {
 			patch.Name = *p.Name
 		}
@@ -536,6 +595,17 @@ func (s *Service) UpdateInstance(ctx context.Context, c authn.Caller, id uuid.UU
 		return InstanceView{}, err
 	}
 	return s.InstanceViewOf(ctx, c, id, false)
+}
+
+func sameMachine(a, b *string) bool {
+	x, y := "", ""
+	if a != nil {
+		x = *a
+	}
+	if b != nil {
+		y = *b
+	}
+	return strings.EqualFold(x, y)
 }
 
 // DeleteInstance is delete_instance: the runtime is retired first, then the

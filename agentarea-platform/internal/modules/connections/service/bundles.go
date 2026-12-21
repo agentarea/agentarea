@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -14,6 +15,7 @@ import (
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 // BundleMCPs is what a bundle deploy reads and writes of MCP connections; S
@@ -105,7 +107,33 @@ func created(v InstanceView, err error) (catalogapi.BundleMCPCreated, error) {
 }
 
 func instanceCreate(in catalogapi.BundleInstance) InstanceCreate {
-	return InstanceCreate{Name: in.Name, JSONSpec: in.JSONSpec, ContextSecret: in.ContextSecret}
+	return InstanceCreate{Name: in.Name, JSONSpec: in.JSONSpec, ContextSecret: in.ContextSecret, DataplaneID: in.DataplaneID}
+}
+
+// MachineNamed is the one machine of the workspace called name, checked as
+// a connection naming it is (ADR-0077).
+func (b BundleMCPs) MachineNamed(ctx context.Context, c authn.Caller, name string) (string, string, error) {
+	s := b.S()
+	if s.d.Machines == nil {
+		return "", fmt.Sprintf("names machine '%s', and machines are not enabled on this deployment", name), nil
+	}
+	ids, err := s.d.Machines.Named(ctx, c.Workspace, name)
+	switch {
+	case err != nil:
+		return "", "", err
+	case len(ids) == 0:
+		return "", fmt.Sprintf("names no machine of this workspace called '%s'", name), nil
+	case len(ids) > 1:
+		return "", fmt.Sprintf("names %d machines called '%s' (%s); rename all but one in the workspace", len(ids), name, strings.Join(ids, ", ")), nil
+	}
+	err = s.d.Machines.Choose(ctx, c, ids[0])
+	if errors.Is(err, dataplanesapi.ErrNotChoosable) {
+		return "", fmt.Sprintf("names machine '%s', which you may not run MCP servers on", name), nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return ids[0], "", nil
 }
 
 func (b BundleMCPs) CreateFromSpec(ctx context.Context, c authn.Caller, specID string, in catalogapi.BundleInstance) (catalogapi.BundleMCPCreated, error) {
@@ -149,7 +177,7 @@ func (b BundleMCPs) UpdateMCP(ctx context.Context, c authn.Caller, id string, u 
 		}
 	}
 	name := u.Instance.Name
-	p := InstancePatchIn{Name: &name, JSONSpec: u.Instance.JSONSpec}
+	p := InstancePatchIn{Name: &name, JSONSpec: u.Instance.JSONSpec, DataplaneID: u.Instance.DataplaneID, DataplaneIDSet: true}
 	if p.JSONSpec == nil {
 		p.JSONSpec = map[string]any{}
 	}

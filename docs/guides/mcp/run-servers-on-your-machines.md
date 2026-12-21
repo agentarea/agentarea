@@ -1,27 +1,29 @@
 ---
 title: Run MCP servers on your own machines
 type: guide
-description: "Join your own Docker host to a workspace and run its MCP servers there: the machine dials out to AgentArea, nothing is opened in your network."
+description: "Join your own Docker host to a workspace and run chosen MCP servers there: the machine dials out to AgentArea, nothing is opened in your network."
 prerequisites:
   - /guides/mcp/add-a-hosted-server
 related:
   - /guides/mcp/add-a-hosted-server
   - /guides/mcp/connect-a-private-server
-last_updated: 2026-12-20
+last_updated: 2026-12-21
 ---
 
-Do this when a workspace's MCP servers should run on hardware you control: next
-to data that must not leave your network, on a host with a GPU, or under your
-own resource limits. Each machine runs one `agentarea dataplane` process. It
-dials **out** to the AgentArea API over a WebSocket and holds it open; AgentArea
-starts, calls and stops the workspace's MCP servers through that socket. No
+Do this when an MCP server should run on hardware you control: next to data
+that must not leave your network, on a host with a GPU, behind your own proxy,
+or under your own resource limits. Each machine runs one `agentarea dataplane`
+process. It dials **out** to the AgentArea API over a WebSocket and holds it
+open; AgentArea starts, calls and stops MCP servers through that socket. No
 port is opened on the machine.
 
-Once the workspace runs on its machines, every hosted MCP server of the
-workspace starts on one of its connected machines, the least loaded one. When
-none is connected, a call fails with `no data plane of this workspace is
-connected`: AgentArea never falls back to running the server itself. Compute on
-your machines is not metered or billed.
+Where a server runs is a setting of its connection. A docker or command
+connection that names a machine runs on that machine and nowhere else; one that
+names none runs on AgentArea, even when the workspace has machines. When the
+named machine is not connected, revoked or not the workspace's, a call fails
+with an error that says so: AgentArea never falls back to running the server
+itself or on another machine. Compute on your machines is not metered or
+billed.
 
 ## Prerequisites
 
@@ -30,7 +32,7 @@ your machines is not metered or billed.
   Without it, creating a join token answers `409` "data planes are not enabled
   on this deployment".
 - Admin of the workspace: only admins create join tokens, see machines and
-  change where the workspace runs.
+  name a machine on a connection.
 - A Linux host with Docker, which can open outbound HTTPS to your AgentArea API.
 - gVisor (`runsc`) registered as a Docker runtime, or `AGENTAREA_MCP_ISOLATION=standard`
   on the machine. See [Isolation](#isolation).
@@ -42,17 +44,15 @@ your machines is not metered or billed.
 <Steps titleSize="h3">
   <Step title="Create a join token">
     A join token admits machines until it expires, you revoke it, or it has
-    admitted `max_uses` of them (no limit when unset). Every machine it admits
-    carries its `labels`; the workspace chooses machines by these. It is shown
-    once.
+    admitted `max_uses` of them (no limit when unset). It is shown once.
 
     ```bash
     curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/dataplanes/join-tokens" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" -H "Content-Type: application/json" \
-      -d '{"name": "office", "labels": {"zone": "office"}, "max_uses": 3, "expires_at": "2027-01-31T00:00:00Z"}'
+      -d '{"name": "office", "max_uses": 3, "expires_at": "2027-01-31T00:00:00Z"}'
     ```
 
-    Or with the CLI: `agentarea dataplane-tokens create --data '{"name": "office", "labels": {"zone": "office"}}'`.
+    Or with the CLI: `agentarea dataplane-tokens create --data '{"name": "office"}'`.
     Keep the `token` from the answer (`aadpj_...`). A workspace holds at most 50
     machines that are not revoked (`AGENTAREA_DATAPLANE_MAX_MACHINES` on a
     self-hosted AgentArea); a join past that is refused with `409`. See
@@ -127,26 +127,32 @@ your machines is not metered or billed.
       -H "Authorization: Bearer $AGENTAREA_TOKEN"
     ```
 
-    The machine is listed with `"connected": true`, its version, its `labels`
-    and its `reported_labels`: what it says of itself (`--label key=value` on
-    the machine). Reported labels are shown only; the workspace never selects a
-    machine by them, so a machine cannot place itself where it was not meant
-    to run. Change a machine's labels with
-    `PUT .../dataplanes/$DATAPLANE_ID/labels` and `{"labels": {"zone": "lab"}}`,
-    or `agentarea dataplanes set-labels`.
+    The machine is listed with `"connected": true`, its `id`, its `name` and
+    its version. Keep the `id`: a connection names the machine by it.
   </Step>
 
-  <Step title="Run the workspace on its machines">
+  <Step title="Run a connection on the machine">
+    On the connection's page, set **Run on** to the machine, or send its id as
+    the connection's `dataplane_id`:
+
     ```bash
-    curl -s -X PUT "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/dataplanes/execution" \
+    curl -s -X PATCH "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/connections/$CONNECTION_ID" \
       -H "Authorization: Bearer $AGENTAREA_TOKEN" -H "Content-Type: application/json" \
-      -d '{"execution": "dataplanes", "selector": {"zone": "office"}}'
+      -d '{"mcp": {"dataplane_id": "'"$DATAPLANE_ID"'"}}'
     ```
 
-    The selector is optional: with one, only machines whose labels (the ones
-    admins set) match all of it are used. Servers already running stay where they are until they stop;
-    each start after this lands on a machine. `{"execution": "platform"}` moves
-    the workspace back.
+    A new connection takes the same field: `mcp.dataplane_id` on
+    `POST .../connections/`, or `instance.dataplane_id` on
+    `POST .../connections/mcp/with-spec`. Only a docker or command server runs
+    on a machine; a URL server is refused with `422`. You need edit on the
+    connection, and the machine must be one of the workspace's that you manage
+    (a workspace admin); any other id is refused with `422` "Machine ... was
+    not found in this workspace".
+
+    A change of machine stops the server if it is running; its next call
+    starts it on the new machine. `{"mcp": {"dataplane_id": null}}` moves it
+    back to AgentArea. A [bundle](/guides/agents/deploy-from-a-folder) names
+    the machine by its name: `machine: office-1` on an MCP connection.
   </Step>
 </Steps>
 
@@ -225,9 +231,12 @@ Revoke the join token (`DELETE .../dataplanes/join-tokens/$TOKEN_ID`) to admit
 no new machines; machines that already joined keep their keys.
 
 When a machine disconnects and does not connect again within 30 seconds, the
-servers it ran are started again elsewhere on their next call. A machine back
-within those 30 seconds keeps them. When it connects again later, it removes the
-servers it still runs that were moved away meanwhile.
+servers it ran are released, and each call to them fails with `the machine this
+MCP server runs on is not connected` until it is back; they never start on
+AgentArea or on another machine. A machine back within those 30 seconds keeps
+them. When it connects again later, it removes the servers it still runs that
+were stopped meanwhile. A connection whose machine is revoked fails each call
+until it names another machine, or none to run on AgentArea.
 
 ## Limits
 
@@ -235,8 +244,8 @@ servers it still runs that were moved away meanwhile.
   that runs out of time leaves the download running; the next start uses the
   image once it is there.
 - Servers given as an image run as they are. Servers given as an `npx` or
-  `uvx` command run on the `mcp-base` image on the machine; their packages are
-  not imported into images first, as they are on the platform.
+  `uvx` command that name a machine run on the `mcp-base` image there; their
+  packages are not imported into images first, as they are on the platform.
 - Servers that keep files in AgentArea storage reach it through the platform's
   internal address, which a machine outside your cluster cannot reach.
 - Isolation and egress on the machine are yours: the server runs under the

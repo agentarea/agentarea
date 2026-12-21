@@ -9013,6 +9013,19 @@
             "description": "URL instances only. Shared secret (at least 32 characters) AgentArea signs each tool call's context token with, so the server can trust which task, workspace and end user the call is for. Write-only: stored in the secret manager; the instance's json_spec shows context_signing: true instead.",
             "title": "Context Secret"
           },
+          "dataplane_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Docker and command servers only. The workspace's machine (data plane) the server runs on; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.",
+            "title": "Dataplane Id"
+          },
           "description": {
             "anyOf": [
               {
@@ -9080,6 +9093,19 @@
             "description": "URL instances only. Shared secret (at least 32 characters) AgentArea signs each tool call's context token with, so the server can trust which task, workspace and end user the call is for. Write-only: stored in the secret manager; the instance's json_spec shows context_signing: true instead.",
             "title": "Context Secret"
           },
+          "dataplane_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Docker and command servers only. The workspace's machine (data plane) the server runs on; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.",
+            "title": "Dataplane Id"
+          },
           "description": {
             "anyOf": [
               {
@@ -9140,6 +9166,19 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "dataplane_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The workspace's machine (data plane) the server runs on; null when it runs on AgentArea.",
+            "title": "Dataplane Id"
           },
           "description": {
             "anyOf": [
@@ -9288,6 +9327,19 @@
             ],
             "description": "What a call of this connection costs, set by a member on a connection the workspace pays for: a rate (per call or per unit), a field of the response, or free (wiki ADR-0038 \u00a72.3). It wins over the connector's declaration. Send null to go back to the connector's.",
             "title": "Cost"
+          },
+          "dataplane_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Docker and command servers only. The workspace's machine (data plane) the server runs on; null moves it back to AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.",
+            "title": "Dataplane Id"
           },
           "description": {
             "anyOf": [
@@ -24147,14 +24199,6 @@
             "title": "Expires At",
             "description": "When the token stops admitting machines; null never."
           },
-          "labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Labels every machine joined with the token carries; placement selects by them.",
-            "title": "Labels",
-            "type": "object"
-          },
           "max_uses": {
             "anyOf": [
               {
@@ -24209,14 +24253,6 @@
             "title": "Id",
             "type": "string"
           },
-          "labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Labels every machine joined with the token carries.",
-            "title": "Labels",
-            "type": "object"
-          },
           "max_uses": {
             "anyOf": [
               {
@@ -24263,7 +24299,6 @@
           "created_at",
           "expires_at",
           "revoked_at",
-          "labels",
           "max_uses",
           "uses"
         ],
@@ -24297,14 +24332,6 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
-          },
-          "labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Labels every machine joined with the token carries.",
-            "title": "Labels",
-            "type": "object"
           },
           "max_uses": {
             "anyOf": [
@@ -24356,7 +24383,6 @@
           "created_at",
           "expires_at",
           "revoked_at",
-          "labels",
           "max_uses",
           "uses",
           "token"
@@ -24398,14 +24424,6 @@
             ],
             "title": "Join Token Id"
           },
-          "labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The labels placement selects the machine by, set by the workspace's admins: from its join token, or later.",
-            "title": "Labels",
-            "type": "object"
-          },
           "last_seen_at": {
             "anyOf": [
               {
@@ -24421,14 +24439,6 @@
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "reported_labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The labels the machine reports of itself. They select nothing.",
-            "title": "Reported Labels",
-            "type": "object"
           },
           "revoked_at": {
             "anyOf": [
@@ -24450,8 +24460,6 @@
         "required": [
           "id",
           "name",
-          "labels",
-          "reported_labels",
           "version",
           "backend",
           "connected",
@@ -24461,49 +24469,6 @@
           "join_token_id"
         ],
         "title": "DataplaneResponse",
-        "type": "object"
-      },
-      "DataplaneLabels": {
-        "properties": {
-          "labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The labels placement selects the machine by; they replace its current ones.",
-            "title": "Labels",
-            "type": "object"
-          }
-        },
-        "required": [
-          "labels"
-        ],
-        "title": "DataplaneLabels",
-        "type": "object"
-      },
-      "DataplaneExecution": {
-        "properties": {
-          "execution": {
-            "description": "platform runs the workspace's MCP workloads on the platform; dataplanes on the workspace's own machines only.",
-            "enum": [
-              "platform",
-              "dataplanes"
-            ],
-            "title": "Execution",
-            "type": "string"
-          },
-          "selector": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "With dataplanes: only machines carrying every one of these labels.",
-            "title": "Selector",
-            "type": "object"
-          }
-        },
-        "required": [
-          "execution"
-        ],
-        "title": "DataplaneExecution",
         "type": "object"
       },
       "DataplaneRegistryCredentialCreate": {
@@ -49805,122 +49770,6 @@
         ]
       }
     },
-    "/v1/workspaces/{workspace}/dataplanes/execution": {
-      "get": {
-        "description": "Where the workspace's MCP workloads run.",
-        "operationId": "get_dataplane_execution_v1_dataplanes_execution_get",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataplaneExecution"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Dataplane Execution",
-        "tags": [
-          "v1",
-          "protected",
-          "dataplanes"
-        ]
-      },
-      "put": {
-        "description": "Choose where the workspace's MCP workloads run. Running workloads stay where they are until they stop.",
-        "operationId": "put_dataplane_execution_v1_dataplanes_execution_put",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DataplaneExecution"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataplaneExecution"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Put Dataplane Execution",
-        "tags": [
-          "v1",
-          "protected",
-          "dataplanes"
-        ]
-      }
-    },
     "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}": {
       "delete": {
         "description": "Revoke a machine: its key stops working and its socket is dropped.",
@@ -49976,80 +49825,6 @@
           "protected",
           "dataplanes"
         ]
-      }
-    },
-    "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels": {
-      "put": {
-        "description": "Set the labels placement selects a machine by. The machine's own report never changes them.",
-        "operationId": "put_dataplane_labels_v1_dataplanes__dataplane_id__labels_put",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "dataplane_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Dataplane Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataplaneResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Put Dataplane Labels",
-        "tags": [
-          "v1",
-          "protected",
-          "dataplanes"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DataplaneLabels"
-              }
-            }
-          },
-          "required": true
-        }
       }
     },
     "/v1/workspaces/{workspace}/dataplanes/registry-credentials": {

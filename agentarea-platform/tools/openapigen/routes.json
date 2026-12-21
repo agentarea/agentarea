@@ -1460,19 +1460,7 @@
   "router_file": "dataplanes"
  },
  {
-  "operation_id": "get_dataplane_execution_v1_dataplanes_execution_get",
-  "router_file": "dataplanes"
- },
- {
-  "operation_id": "put_dataplane_execution_v1_dataplanes_execution_put",
-  "router_file": "dataplanes"
- },
- {
   "operation_id": "revoke_dataplane_v1_dataplanes__dataplane_id__delete",
-  "router_file": "dataplanes"
- },
- {
-  "operation_id": "put_dataplane_labels_v1_dataplanes__dataplane_id__labels_put",
   "router_file": "dataplanes"
  },
  {

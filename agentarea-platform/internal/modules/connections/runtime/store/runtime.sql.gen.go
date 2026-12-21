@@ -108,36 +108,6 @@ func (q *Queries) CountByState(ctx context.Context) ([]CountByStateRow, error) {
 	return items, nil
 }
 
-const dataplaneLoad = `-- name: DataplaneLoad :many
-SELECT dataplane_id::uuid AS dataplane_id, count(*)::bigint AS n FROM mcp_runtime_instances
-WHERE dataplane_id = ANY($1::uuid[]) GROUP BY dataplane_id
-`
-
-type DataplaneLoadRow struct {
-	DataplaneID uuid.UUID
-	N           int64
-}
-
-func (q *Queries) DataplaneLoad(ctx context.Context, ids []uuid.UUID) ([]DataplaneLoadRow, error) {
-	rows, err := q.db.Query(ctx, dataplaneLoad, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []DataplaneLoadRow
-	for rows.Next() {
-		var i DataplaneLoadRow
-		if err := rows.Scan(&i.DataplaneID, &i.N); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const deleteExpiredLeases = `-- name: DeleteExpiredLeases :exec
 DELETE FROM mcp_runtime_request_leases WHERE expires_at <= now()
 `
@@ -315,7 +285,7 @@ func (q *Queries) LiveLeaseExists(ctx context.Context, instanceID uuid.UUID) (bo
 
 const loadInstance = `-- name: LoadInstance :one
 SELECT c.id::text AS instance_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by,
-  r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
+  i.dataplane_id AS machine_id, r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 LEFT JOIN mcp_runtime_instances r ON r.instance_id = c.id
 WHERE c.id = $1
@@ -330,6 +300,7 @@ type LoadInstanceRow struct {
 	WorkspaceID    string
 	AuthConfigID   uuid.NullUUID
 	ManagedBy      pgtype.Text
+	MachineID      uuid.NullUUID
 	DataplaneID    uuid.NullUUID
 	LifecycleState string
 }
@@ -346,6 +317,7 @@ func (q *Queries) LoadInstance(ctx context.Context, id uuid.UUID) (LoadInstanceR
 		&i.WorkspaceID,
 		&i.AuthConfigID,
 		&i.ManagedBy,
+		&i.MachineID,
 		&i.DataplaneID,
 		&i.LifecycleState,
 	)

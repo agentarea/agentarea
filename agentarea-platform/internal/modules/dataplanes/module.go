@@ -1,6 +1,6 @@
 // Package dataplanes is a workspace's own machines (ADR-0075): join tokens,
-// the machines they admit, the socket each machine holds to the control plane,
-// and the workspace's choice to run its MCP workloads there.
+// the machines they admit, the socket each machine holds to the control
+// plane, and which machine an MCP connection may name to run on (ADR-0077).
 package dataplanes
 
 import (
@@ -113,17 +113,14 @@ func (noSockets) Disconnect(context.Context, string) error { return nil }
 // Enabled is a deployment with data planes.
 func (m *Module) Enabled() bool { return m.registry != nil }
 
-// Stranded is, on a deployment without data planes, whether a workspace
-// chose its own machines (service.Service.Stranded).
-func (m *Module) Stranded(ctx context.Context, workspaceID string) (bool, error) {
-	return m.svc.Stranded(ctx, workspaceID)
-}
-
 // Name is the module's name in the role table.
 func (*Module) Name() string { return "dataplanes" }
 
-// Machines is where workspaces' workloads run.
+// Machines answers whether a workload may go to a machine.
 func (m *Module) Machines() api.Machines { return m.svc }
+
+// Choices is which machine a connection may name.
+func (m *Module) Choices() api.Choices { return m.svc }
 
 // Transport reaches a machine's host API (api.BaseURL) through its socket
 // and sends every other request to next.

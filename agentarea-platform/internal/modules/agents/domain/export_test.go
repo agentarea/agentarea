@@ -133,6 +133,18 @@ func TestExportBundleSecretReferenceAndContextSecret(t *testing.T) {
 	}
 }
 
+func TestExportBundleNamesTheMachineAConnectionRunsOn(t *testing.T) {
+	b, err := ExportBundle(ExportInput{WorkspaceSlug: "ws", MCPs: []ExportMCP{{ID: "1", Name: "Browser", Machine: "contabo-vps",
+		Spec: YAMLMap{{"type", "docker"}, {"image", "ghcr.io/acme/browser:1"}}}}}, func(string, ...any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connections, _ := yamlGet(b, "connections")
+	if got := SafeDumpYAML(connections); !strings.Contains(got, "\n  machine: contabo-vps\n") {
+		t.Fatalf("got:\n%s", got)
+	}
+}
+
 func TestExportBundleErrors(t *testing.T) {
 	noop := func(string, ...any) {}
 	cases := []struct {

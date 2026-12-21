@@ -50,11 +50,9 @@ type Deps struct {
 	Backend workload.Backend
 	// Remote is set when Backend is the data plane.
 	Remote Remote
-	// Machines are the workspaces' own machines; nil runs every workload on Backend.
+	// Machines are the workspaces' own machines; nil on a deployment without
+	// data planes, which refuses a connection that names a machine.
 	Machines *Machines
-	// Stranded, on a deployment without data planes (Machines nil), is
-	// whether a workspace chose its own machines; its workloads are refused.
-	Stranded func(ctx context.Context, workspaceID string) (bool, error)
 	Storage  StorageIssuer
 	// Validator is nil on backends without a dry run.
 	Validator Validator
@@ -183,44 +181,34 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 	var upstream string
 	err = r.withInstanceLock(startCtx, t.InstanceID, func(ctx context.Context) error {
 		defer func(began time.Time) { report.Total = time.Since(began) }(time.Now())
+		if err := r.place(ctx, inst); err != nil {
+			report.Fail(gateway.StepAdmission)
+			return err
+		}
+		// A workload that runs on its machine stays bound to it.
+		kept := onMachine(inst) && live(inst.State)
+		if err := r.markStarting(ctx, id); err != nil {
+			return err
+		}
 		var err error
-		for avoid := ""; ; {
-			if err := r.place(ctx, inst, avoid); err != nil {
-				report.Fail(gateway.StepAdmission)
-				return err
-			}
-			// A workload that runs on its machine stays bound to it.
-			kept := onMachine(inst) && live(inst.State)
-			if err := r.markStarting(ctx, id); err != nil {
-				return err
-			}
-			upstream, err = r.ensureReady(ctx, inst, report)
-			if err == nil || !onMachine(inst) || !errors.Is(err, dataplanesapi.ErrUnavailable) {
-				break
-			}
+		upstream, err = r.ensureReady(ctx, inst, report)
+		if err != nil && onMachine(inst) && errors.Is(err, dataplanesapi.ErrUnavailable) {
 			// A machine whose socket's holder cannot be reached is not
 			// connected, though its lease has yet to expire: it reconnects to
-			// another process, so its workload waits for it; a new one starts
-			// on another machine.
+			// another process, so its workload waits for it. One just placed
+			// there is released, and the next call places it there again.
+			machine := inst.DataplaneID
 			if kept {
 				r.d.Log.WarnContext(ctx, "an MCP workload's data plane cannot be reached; it stays bound while the machine reconnects",
-					"instance_id", inst.ID, "dataplane_id", inst.DataplaneID, "error", err.Error())
-				err = &NoDataplaneError{WorkspaceID: inst.WorkspaceID, Reconnecting: true}
-				break
+					"instance_id", inst.ID, "dataplane_id", machine, "error", err.Error())
+				return &NoDataplaneError{WorkspaceID: inst.WorkspaceID, MachineID: machine, Reconnecting: true}
 			}
-			if avoid != "" {
-				break
-			}
-			avoid = inst.DataplaneID
-			r.d.Log.WarnContext(ctx, "an MCP workload's data plane cannot be reached; placing it on another", "instance_id", inst.ID,
-				"dataplane_id", avoid, "error", err.Error())
+			r.d.Log.WarnContext(ctx, "an MCP workload's data plane cannot be reached; released until it can", "instance_id", inst.ID,
+				"dataplane_id", machine, "error", err.Error())
 			if err := r.release(ctx, inst.ID); err != nil {
 				return err
 			}
-		}
-		var reconnecting *NoDataplaneError
-		if errors.As(err, &reconnecting) && reconnecting.Reconnecting {
-			return err
+			return &NoDataplaneError{WorkspaceID: inst.WorkspaceID, MachineID: machine, NotConnected: true}
 		}
 		if err != nil {
 			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failureMarkTimeout)

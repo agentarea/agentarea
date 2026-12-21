@@ -209,6 +209,14 @@ change the object; changing its `name` does — see
     `python3`, `node`, `bunx` or `deno`; any other command shows as
     `unsupported` in the plan and its agents deploy without it.
 
+    A docker or command server runs on AgentArea unless it names one of the
+    workspace's [own machines](/guides/mcp/run-servers-on-your-machines) by its
+    name: `machine: office-1`. The plan blocks when the workspace has no
+    machine by that name, or several, or you may not use it (only workspace
+    admins may), and on a URL server. A redeploy that changes or drops
+    `machine` moves the server, which stops and starts there on its next call.
+    An export writes the machine's name.
+
     To give agents a server the workspace already has (one connected by
     hand, or through OAuth), name it and mark it `existing`:
 
@@ -222,7 +230,7 @@ change the object; changing its `name` does — see
 
     The deploy links that server and never creates, updates or deletes it:
     its credentials stay as they are. It takes no `catalog`, `json_spec`,
-    `bindings` or `context_secret`. The plan shows it as `already_exists`, and
+    `bindings`, `context_secret` or `machine`. The plan shows it as `already_exists`, and
     blocks when the workspace has no server by that name, or several. The same
     `existing: true` works for an [OpenAPI connection](#openapi-connections).
   </Step>

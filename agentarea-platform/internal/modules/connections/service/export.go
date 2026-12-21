@@ -11,6 +11,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 )
 
 var _ api.MCPExports = (*Service)(nil)
@@ -34,10 +35,32 @@ func (s *Service) ExportInstances(ctx context.Context, c authn.Caller) ([]api.Ex
 			}
 			e.Spec = exportObject(transportSpec(spec, inst))
 			e.ContextSigning = inst.JSONSpec["context_signing"] == true
+			if e.Machine, err = s.machineName(ctx, c, inst); err != nil {
+				return nil, err
+			}
 		}
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// machineName is the name of the machine inst runs on, which a bundle
+// names it by; empty for the platform.
+func (s *Service) machineName(ctx context.Context, c authn.Caller, inst domain.Instance) (string, error) {
+	if inst.DataplaneID == nil {
+		return "", nil
+	}
+	if s.d.Machines == nil {
+		return "", fmt.Errorf("connection %s runs on machine %s, and machines are not enabled on this deployment", inst.ID, *inst.DataplaneID)
+	}
+	name, ok, err := s.d.Machines.Name(ctx, c.Workspace, *inst.DataplaneID)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", fmt.Errorf("connection %s runs on machine %s, which is gone", inst.ID, *inst.DataplaneID)
+	}
+	return name, nil
 }
 
 // ExportOpenAPIs are the API connections the workspace sees, each with its

@@ -17,6 +17,9 @@ type ExportInstance struct {
 	// EnvVars is get_configured_env_vars.
 	EnvVars        []string
 	ContextSigning bool
+	// Machine is the name of the machine the connection runs on; empty
+	// for the platform.
+	Machine string
 }
 
 // ExportParam is a header or query parameter of an API connection: a secret

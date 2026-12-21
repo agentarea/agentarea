@@ -372,9 +372,6 @@ import type {
   GetDashboardV1DashboardGetData,
   GetDashboardV1DashboardGetErrors,
   GetDashboardV1DashboardGetResponses,
-  GetDataplaneExecutionV1DataplanesExecutionGetData,
-  GetDataplaneExecutionV1DataplanesExecutionGetErrors,
-  GetDataplaneExecutionV1DataplanesExecutionGetResponses,
   GetEgressExitV1EgressExitsExitIdGetData,
   GetEgressExitV1EgressExitsExitIdGetErrors,
   GetEgressExitV1EgressExitsExitIdGetResponses,
@@ -834,12 +831,6 @@ import type {
   ProxyInstanceV1McpInstanceIdMcpPostData,
   ProxyInstanceV1McpInstanceIdMcpPostErrors,
   ProxyInstanceV1McpInstanceIdMcpPostResponses,
-  PutDataplaneExecutionV1DataplanesExecutionPutData,
-  PutDataplaneExecutionV1DataplanesExecutionPutErrors,
-  PutDataplaneExecutionV1DataplanesExecutionPutResponses,
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutData,
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
   ReadAgentCardV1A2aAgentCardsPostData,
   ReadAgentCardV1A2aAgentCardsPostErrors,
   ReadAgentCardV1A2aAgentCardsPostResponses,
@@ -13313,76 +13304,6 @@ export const revokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete = <
   });
 
 /**
- * Get Dataplane Execution
- *
- * Where the workspace's MCP workloads run.
- */
-export const getDataplaneExecutionV1DataplanesExecutionGet = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<
-    GetDataplaneExecutionV1DataplanesExecutionGetData,
-    ThrowOnError
-  >
-): RequestResult<
-  GetDataplaneExecutionV1DataplanesExecutionGetResponses,
-  GetDataplaneExecutionV1DataplanesExecutionGetErrors,
-  ThrowOnError
-> =>
-  (options?.client ?? client).get<
-    GetDataplaneExecutionV1DataplanesExecutionGetResponses,
-    GetDataplaneExecutionV1DataplanesExecutionGetErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/dataplanes/execution",
-    ...options,
-  });
-
-/**
- * Put Dataplane Execution
- *
- * Choose where the workspace's MCP workloads run. Running workloads stay where they are until they stop.
- */
-export const putDataplaneExecutionV1DataplanesExecutionPut = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    PutDataplaneExecutionV1DataplanesExecutionPutData,
-    ThrowOnError
-  >
-): RequestResult<
-  PutDataplaneExecutionV1DataplanesExecutionPutResponses,
-  PutDataplaneExecutionV1DataplanesExecutionPutErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).put<
-    PutDataplaneExecutionV1DataplanesExecutionPutResponses,
-    PutDataplaneExecutionV1DataplanesExecutionPutErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/dataplanes/execution",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
  * Revoke Dataplane
  *
  * Revoke a machine: its key stops working and its socket is dropped.
@@ -13413,43 +13334,6 @@ export const revokeDataplaneV1DataplanesDataplaneIdDelete = <
     ],
     url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}",
     ...options,
-  });
-
-/**
- * Put Dataplane Labels
- *
- * Set the labels placement selects a machine by. The machine's own report never changes them.
- */
-export const putDataplaneLabelsV1DataplanesDataplaneIdLabelsPut = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutData,
-    ThrowOnError
-  >
-): RequestResult<
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).put<
-    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
-    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
   });
 
 /**

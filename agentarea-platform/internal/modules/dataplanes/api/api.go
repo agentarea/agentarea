@@ -1,12 +1,16 @@
-// Package api is what other modules may import from dataplanes: where a
-// workspace's workloads run and how its own machines are reached (ADR-0075).
-// Nothing else of dataplanes is importable.
+// Package api is what other modules may import from dataplanes: whether a
+// workload may go to a workspace's own machine, which machine a connection
+// may name, and how a machine is reached (ADR-0075, ADR-0077). Nothing else
+// of dataplanes is importable.
 package api
 
 import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 )
 
 // InternalSuffix names a machine's host API to the control plane: the host
@@ -28,18 +32,12 @@ var ErrNotConnected = fmt.Errorf("%w: not connected", ErrUnavailable)
 // still come back before it is lost: its workloads stay bound to it.
 var ErrReconnecting = fmt.Errorf("%w: reconnecting", ErrNotConnected)
 
-// Placement is where a workspace's workloads go.
-type Placement struct {
-	// OnMachines: the workspace runs its workloads on its own machines only.
-	OnMachines bool
-	// Connected are the machines the workspace may use now: connected,
-	// admitted by its selector and by the graph, oldest first.
-	Connected []string
-}
+// ErrNotChoosable is a machine a connection may not name: not the
+// workspace's, revoked, gone, or one the graph does not let the caller manage.
+var ErrNotChoosable = errors.New("the workspace has no such machine")
 
-// Machines answers where workloads run.
+// Machines answers whether a workload may go to a machine.
 type Machines interface {
-	Placement(ctx context.Context, workspaceID string) (Placement, error)
 	// Usable is nil when the workspace may send machineID a workload now;
 	// ErrUnavailable (wrapped) when it may not, any other error when that
 	// could not be decided.
@@ -57,4 +55,17 @@ type Machines interface {
 type Lifecycle interface {
 	Connected(ctx context.Context, workspaceID, machineID string) error
 	Lost(ctx context.Context, machineID string) error
+}
+
+// Choices is how an MCP connection names the machine it runs on (ADR-0077).
+type Choices interface {
+	// Choose is nil when c may name machineID for a workload of its
+	// workspace: a machine of that workspace, not revoked, which the graph
+	// lets c manage. ErrNotChoosable (wrapped) when not, any other error when
+	// that could not be decided.
+	Choose(ctx context.Context, c authn.Caller, machineID string) error
+	// Named are the ids of ws's machines, not revoked, called name.
+	Named(ctx context.Context, ws scope.Workspace, name string) ([]string, error)
+	// Name is the name of ws's machine id, revoked or not; false when ws has none by id.
+	Name(ctx context.Context, ws scope.Workspace, id string) (string, bool, error)
 }

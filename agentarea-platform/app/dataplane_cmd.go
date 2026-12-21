@@ -31,22 +31,13 @@ const (
 	dataplaneRevokeCleanup = 2 * time.Minute
 )
 
-type stringList []string
-
-func (s *stringList) String() string { return strings.Join(*s, ",") }
-
-func (s *stringList) Set(v string) error {
-	*s = append(*s, v)
-	return nil
-}
-
 // runDataplane is a workspace's own machine (ADR-0075). On its first start it
 // trades the join token for a key of its own, kept in the state directory;
 // then it holds a socket to the control plane and runs the MCP workloads the
 // control plane opens over it, on docker or Kubernetes (AGENTAREA_MCP_BACKEND).
 // It runs until stopped.
 func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
-	usage := fmt.Errorf("%w: dataplane --api url [--join-file path] [--insecure] [--name name] [--label k=v]... [--state-dir dir]", ErrUsage)
+	usage := fmt.Errorf("%w: dataplane --api url [--join-file path] [--insecure] [--name name] [--state-dir dir]", ErrUsage)
 	fs := flag.NewFlagSet("dataplane", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	api := fs.String("api", "", "the control plane's API URL")
@@ -54,18 +45,12 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	insecure := fs.Bool("insecure", false, "allow an http API URL on a host other than localhost")
 	name := fs.String("name", "", "the machine's name (default: the host name)")
 	stateDir := fs.String("state-dir", dataplaneStateDir, "where the machine keeps its key")
-	var labels stringList
-	fs.Var(&labels, "label", "a label the machine reports of itself, key=value; repeatable. Placement selects by the labels its admins set")
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *api == "" {
 		return usage
 	}
 	apiURL, err := dataplaneAPI(*api, *insecure)
 	if err != nil {
 		return err
-	}
-	parsed, err := domain.ParseLabels(labels)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrUsage, err)
 	}
 	if *name == "" {
 		if *name, err = os.Hostname(); err != nil {
@@ -85,7 +70,7 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	defer func() { err = errors.Join(err, rb.close()) }()
 	log := rb.log
 	st, err := tunnel.Enrol(ctx, tunnel.EnrolConfig{API: apiURL, StateDir: *stateDir, JoinToken: join,
-		Request: domain.JoinRequest{Name: *name, Labels: parsed, Version: buildVersion(), Backend: backendKind},
+		Request: domain.JoinRequest{Name: *name, Version: buildVersion(), Backend: backendKind},
 		HTTP:    &http.Client{Timeout: dataplaneJoinWait}})
 	if err != nil {
 		return err
@@ -113,7 +98,7 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	}
 	log.InfoContext(ctx, "data plane connecting", "api", apiURL.Redacted(), "backend", backendKind)
 	err = tunnel.Connect(ctx, tunnel.ConnectConfig{API: apiURL, Key: st.Key, Handler: host, Log: log,
-		Hello: domain.Hello{Name: *name, Labels: parsed, Version: buildVersion(), Backend: backendKind, HostToken: token}})
+		Hello: domain.Hello{Name: *name, Version: buildVersion(), Backend: backendKind, HostToken: token}})
 	if ctx.Err() != nil {
 		return nil
 	}

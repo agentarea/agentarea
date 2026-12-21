@@ -418,9 +418,9 @@ worker and the MCP Manager. To turn them on, add a random value of at least 32
 characters as the `mcp-tunnel-token` key of the runtime credentials Secret
 (`global.runtimeCredentials.existingSecret`) and restart the three; in Compose,
 set it in `.env`. Without it no machine can join or connect (`404`), creating a
-join token or choosing `dataplanes` execution answers `409` "data planes are not
-enabled on this deployment", and a workspace that already chose its machines
-fails its MCP server starts with the same reason; none of its servers run on the
+join token answers `409` "data planes are not enabled on this deployment",
+naming a machine on a connection is refused with `422`, and a connection that
+already names one fails its starts with the same reason; it never runs on the
 platform.
 
 The backend, the worker and the MCP Manager read the cap; set it through each

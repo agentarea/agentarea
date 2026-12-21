@@ -66,30 +66,15 @@ func optUID(id string) *openapi_types.UUID {
 	return &u
 }
 
-func nonNil(l map[string]string) map[string]string {
-	if l == nil {
-		return map[string]string{}
-	}
-	return l
-}
-
 func tokenOut(t domain.JoinToken) gen.DataplaneJoinTokenResponse {
 	return gen.DataplaneJoinTokenResponse{Id: uid(t.ID), Name: t.Name, Prefix: t.Prefix, CreatedBy: t.CreatedBy,
-		CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt, RevokedAt: t.RevokedAt, Labels: nonNil(t.Labels), MaxUses: t.MaxUses, Uses: t.Uses}
+		CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt, RevokedAt: t.RevokedAt, MaxUses: t.MaxUses, Uses: t.Uses}
 }
 
 func machineOut(m service.Machine) gen.DataplaneResponse {
-	return gen.DataplaneResponse{Id: uid(m.ID), Name: m.Name, Labels: nonNil(m.Labels), ReportedLabels: nonNil(m.ReportedLabels),
+	return gen.DataplaneResponse{Id: uid(m.ID), Name: m.Name,
 		Version: m.Version, Backend: m.Backend, Connected: m.Connected, CreatedAt: m.CreatedAt, LastSeenAt: m.LastSeenAt,
 		RevokedAt: m.RevokedAt, JoinTokenId: optUID(m.JoinTokenID)}
-}
-
-func executionOut(st domain.Settings) gen.DataplaneExecution {
-	sel := map[string]string(st.Selector)
-	if sel == nil {
-		sel = map[string]string{}
-	}
-	return gen.DataplaneExecution{Execution: gen.DataplaneExecutionExecution(st.Execution), Selector: &sel}
 }
 
 var errNoBody = &domain.InvalidError{Msg: "the request needs a JSON body"}
@@ -108,21 +93,6 @@ func (s *Server) ListDataplanesV1DataplanesGet(ctx context.Context, _ gen.ListDa
 		out = append(out, machineOut(m))
 	}
 	return out, nil
-}
-
-func (s *Server) PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut(ctx context.Context, req gen.PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutRequestObject) (gen.PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponseObject, error) {
-	c, err := caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if req.Body == nil {
-		return nil, errNoBody
-	}
-	m, err := s.svc.SetDataplaneLabels(ctx, c, req.DataplaneId.String(), req.Body.Labels)
-	if err != nil {
-		return nil, err
-	}
-	return gen.PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut200JSONResponse(machineOut(m)), nil
 }
 
 func (s *Server) RevokeDataplaneV1DataplanesDataplaneIdDelete(ctx context.Context, req gen.RevokeDataplaneV1DataplanesDataplaneIdDeleteRequestObject) (gen.RevokeDataplaneV1DataplanesDataplaneIdDeleteResponseObject, error) {
@@ -161,16 +131,13 @@ func (s *Server) CreateDataplaneJoinTokenV1DataplanesJoinTokensPost(ctx context.
 		return nil, errNoBody
 	}
 	spec := domain.NewJoinToken{Name: req.Body.Name, ExpiresAt: req.Body.ExpiresAt, MaxUses: req.Body.MaxUses}
-	if req.Body.Labels != nil {
-		spec.Labels = *req.Body.Labels
-	}
 	t, secret, err := s.svc.CreateJoinToken(ctx, c, spec)
 	if err != nil {
 		return nil, err
 	}
 	o := tokenOut(t)
 	return gen.CreateDataplaneJoinTokenV1DataplanesJoinTokensPost201JSONResponse{Id: o.Id, Name: o.Name, Prefix: o.Prefix,
-		CreatedBy: o.CreatedBy, CreatedAt: o.CreatedAt, ExpiresAt: o.ExpiresAt, RevokedAt: o.RevokedAt, Labels: o.Labels,
+		CreatedBy: o.CreatedBy, CreatedAt: o.CreatedAt, ExpiresAt: o.ExpiresAt, RevokedAt: o.RevokedAt,
 		MaxUses: o.MaxUses, Uses: o.Uses, Token: secret}, nil
 }
 
@@ -183,37 +150,6 @@ func (s *Server) RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete(ctx
 		return nil, err
 	}
 	return gen.RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete204Response{}, nil
-}
-
-func (s *Server) GetDataplaneExecutionV1DataplanesExecutionGet(ctx context.Context, _ gen.GetDataplaneExecutionV1DataplanesExecutionGetRequestObject) (gen.GetDataplaneExecutionV1DataplanesExecutionGetResponseObject, error) {
-	c, err := caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	st, err := s.svc.Settings(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	return gen.GetDataplaneExecutionV1DataplanesExecutionGet200JSONResponse(executionOut(st)), nil
-}
-
-func (s *Server) PutDataplaneExecutionV1DataplanesExecutionPut(ctx context.Context, req gen.PutDataplaneExecutionV1DataplanesExecutionPutRequestObject) (gen.PutDataplaneExecutionV1DataplanesExecutionPutResponseObject, error) {
-	c, err := caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if req.Body == nil {
-		return nil, errNoBody
-	}
-	st := domain.Settings{Execution: string(req.Body.Execution)}
-	if req.Body.Selector != nil {
-		st.Selector = *req.Body.Selector
-	}
-	st, err = s.svc.PutSettings(ctx, c, st)
-	if err != nil {
-		return nil, err
-	}
-	return gen.PutDataplaneExecutionV1DataplanesExecutionPut200JSONResponse(executionOut(st)), nil
 }
 
 func credentialOut(c domain.RegistryCredential) gen.DataplaneRegistryCredentialResponse {

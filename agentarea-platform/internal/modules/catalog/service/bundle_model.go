@@ -87,6 +87,9 @@ type BundleMCP struct {
 	// Existing names a connection the workspace already has, by Name: the
 	// deploy links it and never creates, updates or deletes it.
 	Existing bool
+	// Machine is the name of the workspace's machine the server runs on;
+	// nil runs it on the platform (ADR-0077).
+	Machine *string
 }
 
 // BundleOpenAPI is an OpenAPI connection the bundle creates: its spec at
@@ -745,13 +748,18 @@ func bundleMCPFrom(c *checker, v any, loc []any) (BundleMCP, bool) {
 	if v, ok := f.get("existing"); ok {
 		out.Existing, _ = c.boolean(v, f.at("existing"))
 	}
-	c.extra(o, []string{"key", "name", "catalog", "json_spec", "bindings", "context_secret", "renamed_from", "existing"}, loc)
+	if v, ok := f.get("machine"); ok {
+		if s, ok := c.optStr(v, BundleMaxNameLength, f.at("machine")); ok && s != nil && *s != "" {
+			out.Machine = s
+		}
+	}
+	c.extra(o, []string{"key", "name", "catalog", "json_spec", "bindings", "context_secret", "renamed_from", "existing", "machine"}, loc)
 	if c.count() > before {
 		return out, false
 	}
 	if out.Existing {
-		if out.Catalog != nil || out.JSONSpec != nil || len(out.Bindings) > 0 || out.ContextSecret != nil { // pragma: allowlist secret
-			c.valueError(fmt.Sprintf("mcp '%s' is an existing connection: it takes only its name, not catalog, json_spec, bindings or context_secret", out.Key), loc)
+		if out.Catalog != nil || out.JSONSpec != nil || len(out.Bindings) > 0 || out.ContextSecret != nil || out.Machine != nil { // pragma: allowlist secret
+			c.valueError(fmt.Sprintf("mcp '%s' is an existing connection: it takes only its name, not catalog, json_spec, bindings, context_secret or machine", out.Key), loc)
 			return out, false
 		}
 		return out, true
@@ -1529,6 +1537,9 @@ func (m BundleMCP) dump() wirejson.Object {
 		{Key: "context_secret", Value: optStrValue(m.ContextSecret)}}, m.RenamedFrom)
 	if m.Existing {
 		out = append(out, wirejson.Member{Key: "existing", Value: true})
+	}
+	if m.Machine != nil {
+		out = append(out, wirejson.Member{Key: "machine", Value: *m.Machine})
 	}
 	return out
 }

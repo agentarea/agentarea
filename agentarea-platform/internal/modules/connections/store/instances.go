@@ -27,7 +27,9 @@ type InstanceNew struct {
 	JSONSpec     map[string]any
 	AuthConfigID *uuid.UUID
 	Cost         map[string]any
-	Now          time.Time
+	// DataplaneID is the machine the connection runs on; nil the platform.
+	DataplaneID *uuid.UUID
+	Now         time.Time
 }
 
 // InstancePatch is the fields update writes, all replaced.
@@ -36,6 +38,7 @@ type InstancePatch struct {
 	Description *string
 	JSONSpec    map[string]any
 	Cost        map[string]any
+	DataplaneID *uuid.UUID
 	Now         time.Time
 }
 
@@ -85,7 +88,7 @@ func instanceFrom(r GetInstanceRow) (domain.Instance, error) {
 		Description: fromText(r.Description), ServerSpecID: r.ServerSpecID, Transport: r.Transport,
 		JSONSpec: spec, VerificationRaw: ver, LastDispatch: last, Events: events,
 		AuthConfigID: fromNullUUID(r.AuthConfigID), ManagedBy: fromText(r.ManagedBy), Cost: cost,
-		CreatedAt: fromTimestamp(r.CreatedAt), UpdatedAt: fromTimestamp(r.UpdatedAt),
+		CreatedAt: fromTimestamp(r.CreatedAt), UpdatedAt: fromTimestamp(r.UpdatedAt), DataplaneID: fromNullUUID(r.DataplaneID),
 	}
 	if l, ok := tools.([]any); ok {
 		i.Tools, i.ToolsSet = l, true
@@ -207,7 +210,7 @@ func (Instances) Insert(ctx context.Context, s db.Session, n InstanceNew) (domai
 		ID: n.ID, WorkspaceID: s.Workspace().ID(), CreatedBy: n.CreatedBy, Name: n.Name,
 		Description: text(n.Description), ServerSpecID: n.ServerSpecID, Transport: n.Transport,
 		JsonSpec: jsonObject(n.JSONSpec), Verification: verificationJSON(domain.DefaultVerification()),
-		AuthConfigID: nullUUID(n.AuthConfigID), Cost: cost, Now: naive(n.Now),
+		AuthConfigID: nullUUID(n.AuthConfigID), Cost: cost, DataplaneID: nullUUID(n.DataplaneID), Now: naive(n.Now),
 	})
 	if err != nil {
 		return domain.Instance{}, err
@@ -222,7 +225,7 @@ func (Instances) Update(ctx context.Context, s db.Session, id uuid.UUID, p Insta
 	}
 	n, err := New(s.Q()).UpdateInstance(ctx, UpdateInstanceParams{
 		ID: id, WorkspaceID: s.Workspace().ID(), Name: p.Name, Description: text(p.Description),
-		JsonSpec: jsonObject(p.JSONSpec), Cost: cost, Now: naive(p.Now),
+		JsonSpec: jsonObject(p.JSONSpec), Cost: cost, DataplaneID: nullUUID(p.DataplaneID), Now: naive(p.Now),
 	})
 	return n > 0, err
 }

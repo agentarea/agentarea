@@ -5128,6 +5128,20 @@
       "unknown": "An exit that is no longer listed ({id})"
     }
   },
+  "Machines": {
+    "section": {
+      "title": "Run on",
+      "save": "Save",
+      "saveFailed": "Couldn't change where this connection runs",
+      "restartHint": "A running server stops; the next call starts it where you chose.",
+      "platform": "AgentArea",
+      "unknown": "A machine of this workspace ({id})"
+    },
+    "picker": {
+      "platform": "AgentArea"
+    },
+    "loadFailed": "Couldn't load the workspace's machines"
+  },
   "CatalogFetchErrors": {
     "removedUpstream": "Removed upstream",
     "moved": "Moved or changed upstream",

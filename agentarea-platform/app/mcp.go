@@ -129,9 +129,7 @@ func newMCPRuntime(ctx context.Context, c mcpConfig, d mcpDeps) (*runtime.Runtim
 		return nil, nil, fmt.Errorf("MCP backend %q is not one of docker, kubernetes, dataplane", c.Runtime.Backend)
 	}
 	applyWorkloadHooks(&rd, d.Hooks)
-	if d.Machines != nil && !d.Machines.Enabled() {
-		rd.Stranded = d.Machines.Stranded
-	} else if d.Machines != nil {
+	if d.Machines != nil && d.Machines.Enabled() {
 		rd.Workloads = d.Machines.Transport(rd.Workloads)
 		machines := rd.Workloads
 		rd.Machines = &runtime.Machines{Placement: d.Machines.Machines(), Backend: func(id string) (runtime.MachineBackend, error) {

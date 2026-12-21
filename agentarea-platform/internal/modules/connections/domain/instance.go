@@ -79,8 +79,11 @@ type Instance struct {
 	AuthConfigID *string
 	ManagedBy    *string
 	Cost         map[string]any
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// DataplaneID is the machine the connection runs on; nil runs it on the
+	// platform (ADR-0077).
+	DataplaneID *string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // PlatformManaged reports a connection the deployment supplies.

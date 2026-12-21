@@ -1,6 +1,6 @@
 -- name: LoadInstance :one
 SELECT c.id::text AS instance_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by,
-  r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
+  i.dataplane_id AS machine_id, r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 LEFT JOIN mcp_runtime_instances r ON r.instance_id = c.id
 WHERE c.id = $1;
@@ -85,10 +85,6 @@ ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id;
 
 -- name: UnbindDataplane :exec
 UPDATE mcp_runtime_instances SET dataplane_id = NULL WHERE instance_id = $1;
-
--- name: DataplaneLoad :many
-SELECT dataplane_id::uuid AS dataplane_id, count(*)::bigint AS n FROM mcp_runtime_instances
-WHERE dataplane_id = ANY(@ids::uuid[]) GROUP BY dataplane_id;
 
 -- name: BoundTo :many
 SELECT instance_id FROM mcp_runtime_instances WHERE dataplane_id = $1;

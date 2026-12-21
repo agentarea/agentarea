@@ -44,6 +44,8 @@ type ExportMCP struct {
 	Spec           YAMLMap
 	EnvVars        []string
 	ContextSigning bool
+	// Machine is the name of the machine it runs on; empty for the platform.
+	Machine string
 }
 
 // ExportParam is a header or query parameter of an API connection; a secret
@@ -278,6 +280,9 @@ func exportMCPs(instances []ExportMCP, setup *exportSetup) ([]any, map[string]st
 		item := YAMLMap{{"kind", "mcp"}, {"key", key}, {"name", inst.Name}, {"json_spec", spec}, {"bindings", bindings}}
 		if specType == "url" && inst.ContextSigning {
 			item = append(item, YAMLItem{"context_secret", ref(key+"_context_secret", "context signing secret")})
+		}
+		if inst.Machine != "" {
+			item = append(item, YAMLItem{"machine", inst.Machine})
 		}
 		out = append(out, item)
 		keys[inst.ID] = key
