@@ -18,9 +18,10 @@ import (
 
 // Backend is workload.Backend over a Docker or Podman CLI.
 type Backend struct {
-	cfg Config
-	run Runner
-	log *slog.Logger
+	cfg   Config
+	run   Runner
+	log   *slog.Logger
+	pulls pulls
 }
 
 var (
@@ -72,12 +73,10 @@ func (b *Backend) Create(ctx context.Context, spec workload.Spec) (workload.Stat
 	if occupied >= b.cfg.MaxContainers {
 		return workload.Status{}, fmt.Errorf("maximum container limit reached (%d)", b.cfg.MaxContainers)
 	}
-	if spec.PullAuth != nil {
-		if err := b.pullWithAuth(ctx, ct.image, *spec.PullAuth); err != nil {
-			return workload.Status{}, err
-		}
-		ct.pulled = true
+	if err := b.ensureImage(ctx, ct.image, spec.PullAuth); err != nil {
+		return workload.Status{}, err
 	}
+	ct.pulled = spec.PullAuth != nil
 	stdout, stderr, err := b.run.Run(ctx, b.cfg.runArgs(ct)...)
 	if err != nil {
 		b.log.ErrorContext(ctx, "container runtime refused the MCP workload",

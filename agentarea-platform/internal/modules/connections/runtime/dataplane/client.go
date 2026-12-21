@@ -63,9 +63,10 @@ func LoadClientConfig(l *config.Loader) ClientConfig {
 
 // Client is a workload.Backend whose workloads run on a remote data plane.
 type Client struct {
-	base  *url.URL
-	token string
-	http  *http.Client
+	base    *url.URL
+	token   string
+	http    *http.Client
+	timeout time.Duration
 }
 
 // NewClient talks to the data plane through transport, which the caller
@@ -91,7 +92,7 @@ func NewClient(cfg ClientConfig, transport http.RoundTripper) (*Client, error) {
 	}
 	// A data plane's answer is final: following its redirect would carry the
 	// request, and through the machines' transport its credential, to any host.
-	return &Client{base: base, token: token, http: &http.Client{Transport: transport, Timeout: timeout,
+	return &Client{base: base, token: token, timeout: timeout, http: &http.Client{Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
@@ -151,7 +152,18 @@ func statusOf(err error) int {
 	return 0
 }
 
+// bounded cuts a call at the client's timeout.
+func (c *Client) bounded(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, c.timeout)
+}
+
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
+	return c.send(ctx, method, path, body, out)
+}
+
+func (c *Client) send(ctx context.Context, method, path string, body, out any) error {
 	var reader io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -200,10 +212,17 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 
 func instancePath(id string) string { return instancesPrefix + url.PathEscape(id) }
 
-// Create asks the data plane to start the workload.
+// Create asks the data plane to start the workload. It includes pulling the
+// image, minutes on a machine that has never seen it, so it runs on the
+// caller's deadline (the startup budget); without one, on the client's timeout.
 func (c *Client) Create(ctx context.Context, spec workload.Spec) (workload.Status, error) {
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = c.bounded(ctx)
+		defer cancel()
+	}
 	var st workload.Status
-	if err := c.do(ctx, http.MethodPost, apiPrefix+"/instances", spec, &st); err != nil {
+	if err := c.send(ctx, http.MethodPost, apiPrefix+"/instances", spec, &st); err != nil {
 		return workload.Status{}, err
 	}
 	return st, nil

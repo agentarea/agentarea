@@ -13,8 +13,8 @@ func spec(id string) workload.Spec {
 	return workload.Spec{Name: id, ServiceName: id, InstanceID: id, WorkspaceID: "ws-1", Image: "vendor/mcp:1.0", Port: 8080}
 }
 
-// freshHost answers like a host with no container under the name, room to
-// spare, and a run that succeeds.
+// freshHost answers like a host with no container under the name, the image
+// present, room to spare, and a run that succeeds.
 func freshHost(t *testing.T, extra func(args []string) (reply, bool)) *fakeRunner {
 	t.Helper()
 	return &fakeRunner{handle: func(args []string) reply {
@@ -28,6 +28,8 @@ func freshHost(t *testing.T, extra func(args []string) (reply, bool)) *fakeRunne
 			return absent()
 		case "ps":
 			return reply{}
+		case "image":
+			return reply{stdout: "sha256:1\n"}
 		case "run":
 			return reply{stdout: "Unable to find image\nabc123\n"}
 		case "info":
