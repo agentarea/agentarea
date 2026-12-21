@@ -81,12 +81,15 @@ func (r *agentRun) accept(ctx workflow.Context, c ToolCall, a acceptanceCheck, r
 		return false, nil
 	}
 	r.acceptanceRepairs++
-	r.refuseCompletion(c, "acceptance_failed", v.Notes,
+	r.refuseCompletion(c, "acceptance_failed", "The result was not accepted; the next message says why.",
 		domain.KV{Key: "repair_attempt", Value: r.acceptanceRepairs},
-		domain.KV{Key: "repair_attempts_remaining", Value: a.Repairs - r.acceptanceRepairs},
-		domain.KV{Key: "instruction", Value: "Whoever set up this task gave it an acceptance check, and the check did not accept " +
-			"this result. Its notes are that person's requirements for the result, as binding as the task itself, even where " +
-			"the task did not state them. Change the result to meet every note, then call completion again."})
+		domain.KV{Key: "repair_attempts_remaining", Value: a.Repairs - r.acceptanceRepairs})
+	// The notes come from the check the task's owner set, so they reach the model as the
+	// platform's message, not inside a tool result it is right to distrust.
+	r.messages = append(r.messages, platformNudge("Whoever set up this task checks each result before accepting it, "+
+		"and did not accept yours. Their requirements for this result:\n\n"+v.Notes+"\n\n"+
+		"They bind like the task itself, even where the task did not state them. Change the result to meet every one, "+
+		"then call completion again."))
 	return false, nil
 }
 
