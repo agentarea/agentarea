@@ -2767,6 +2767,8 @@ export type ClientResponse = {
     description: string | null;
     /**
      * Has Runner
+     *
+     * The client's kind is one a machine's harness role runs.
      */
     has_runner?: boolean;
     /**
@@ -2819,6 +2821,12 @@ export type ClientResponse = {
      * Workspace Id
      */
     workspace_id: string;
+    /**
+     * Dataplane Id
+     *
+     * The machine the client's turns run on; null when it is bound to none.
+     */
+    dataplane_id?: string | null;
 };
 /**
  * ClientUpdate
@@ -4691,41 +4699,6 @@ export type InvitationResponse = {
  * IssueSeverity
  */
 export type IssueSeverity = 'block' | 'warn';
-/**
- * IssuedRunnerKey
- */
-export type IssuedRunnerKey = {
-    /**
-     * Created At
-     */
-    created_at: string;
-    /**
-     * Created By
-     */
-    created_by: string;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Key
-     *
-     * The runner's key for `agentarea runner register`; shown once
-     */
-    key: string;
-    /**
-     * Last Used At
-     */
-    last_used_at: string | null;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Prefix
-     */
-    prefix: string;
-};
 /**
  * MCPAuthConfigCreateRequest
  */
@@ -8349,54 +8322,6 @@ export type RunExecutionConfig = {
      * Maximum LLM/model turns requested for this run.
      */
     max_model_turns: number;
-};
-/**
- * RunnerIdentity
- */
-export type RunnerIdentity = {
-    /**
-     * Client Id
-     */
-    client_id: string;
-    /**
-     * Kind
-     */
-    kind: string;
-    /**
-     * Workspace
-     */
-    workspace: string;
-};
-/**
- * RunnerKeyResponse
- *
- * A runner key of a client; the key itself is shown only when issued.
- */
-export type RunnerKeyResponse = {
-    /**
-     * Created At
-     */
-    created_at: string;
-    /**
-     * Created By
-     */
-    created_by: string;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Last Used At
-     */
-    last_used_at: string | null;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Prefix
-     */
-    prefix: string;
 };
 /**
  * RuntimeUsage
@@ -13451,6 +13376,18 @@ export type DataplaneResponse = {
      * Version
      */
     version: string;
+    /**
+     * Roles
+     *
+     * What the machine does, as it reported: mcp (it hosts MCP workloads), harness (it runs harness turns).
+     */
+    roles: Array<string>;
+    /**
+     * Harnesses
+     *
+     * The harnesses the machine can run turns with, as it reported: codex, claude, or an ACP command.
+     */
+    harnesses: Array<string>;
 };
 /**
  * DataplaneLabels
@@ -13533,6 +13470,17 @@ export type DataplaneRegistryCredentialResponse = {
      * Username
      */
     username: string;
+};
+/**
+ * ClientDataplane
+ */
+export type ClientDataplane = {
+    /**
+     * Dataplane Id
+     *
+     * The machine the client's turns run on; null unbinds the client.
+     */
+    dataplane_id: string | null;
 };
 /**
  * AgentCreateRequest
@@ -14536,19 +14484,6 @@ export type UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponses = {
     204: void;
 };
 export type UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponse = UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponses[keyof UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponses];
-export type RunnerWhoamiV1RunnerWhoamiGetData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/v1/runner/whoami';
-};
-export type RunnerWhoamiV1RunnerWhoamiGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: RunnerIdentity;
-};
-export type RunnerWhoamiV1RunnerWhoamiGetResponse = RunnerWhoamiV1RunnerWhoamiGetResponses[keyof RunnerWhoamiV1RunnerWhoamiGetResponses];
 export type ListWorkspacesV1WorkspacesGetData = {
     body?: never;
     path?: never;
@@ -16430,87 +16365,6 @@ export type RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsTool
     204: void;
 };
 export type RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponse = RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponses[keyof RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponses];
-export type ListRunnerKeysV1ClientsClientIdRunnerKeysGetData = {
-    body?: never;
-    path: {
-        /**
-         * Client Id
-         */
-        client_id: string;
-    };
-    query?: never;
-    url: '/v1/workspaces/{workspace}/clients/{client_id}/runner-keys';
-};
-export type ListRunnerKeysV1ClientsClientIdRunnerKeysGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-export type ListRunnerKeysV1ClientsClientIdRunnerKeysGetError = ListRunnerKeysV1ClientsClientIdRunnerKeysGetErrors[keyof ListRunnerKeysV1ClientsClientIdRunnerKeysGetErrors];
-export type ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponses = {
-    /**
-     * Response List Runner Keys V1 Clients  Client Id  Runner Keys Get
-     *
-     * Successful Response
-     */
-    200: Array<RunnerKeyResponse>;
-};
-export type ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponse = ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponses[keyof ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponses];
-export type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostData = {
-    body?: never;
-    path: {
-        /**
-         * Client Id
-         */
-        client_id: string;
-    };
-    query?: never;
-    url: '/v1/workspaces/{workspace}/clients/{client_id}/runner-keys';
-};
-export type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-export type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostError = IssueRunnerKeyV1ClientsClientIdRunnerKeysPostErrors[keyof IssueRunnerKeyV1ClientsClientIdRunnerKeysPostErrors];
-export type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponses = {
-    /**
-     * Successful Response
-     */
-    201: IssuedRunnerKey;
-};
-export type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponse = IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponses[keyof IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponses];
-export type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteData = {
-    body?: never;
-    path: {
-        /**
-         * Client Id
-         */
-        client_id: string;
-        /**
-         * Key Id
-         */
-        key_id: string;
-    };
-    query?: never;
-    url: '/v1/workspaces/{workspace}/clients/{client_id}/runner-keys/{key_id}';
-};
-export type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-export type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteError = RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteErrors[keyof RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteErrors];
-export type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponses = {
-    /**
-     * Successful Response
-     */
-    204: void;
-};
-export type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponse = RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponses[keyof RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponses];
 export type AddSkillToClientV1ClientsClientIdSkillsPostData = {
     body: AssociationBody;
     path: {
@@ -23692,3 +23546,28 @@ export type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCred
     204: void;
 };
 export type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponse = DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses[keyof DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses];
+export type PutClientDataplaneV1ClientsClientIdDataplanePutData = {
+    body: ClientDataplane;
+    path: {
+        /**
+         * Client Id
+         */
+        client_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/clients/{client_id}/dataplane';
+};
+export type PutClientDataplaneV1ClientsClientIdDataplanePutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type PutClientDataplaneV1ClientsClientIdDataplanePutError = PutClientDataplaneV1ClientsClientIdDataplanePutErrors[keyof PutClientDataplaneV1ClientsClientIdDataplanePutErrors];
+export type PutClientDataplaneV1ClientsClientIdDataplanePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClientResponse;
+};
+export type PutClientDataplaneV1ClientsClientIdDataplanePutResponse = PutClientDataplaneV1ClientsClientIdDataplanePutResponses[keyof PutClientDataplaneV1ClientsClientIdDataplanePutResponses];

@@ -3,8 +3,8 @@
 import { useTranslations } from "next-intl";
 import {
   Cpu,
-  KeyRound,
   Link2,
+  Server,
   SquareTerminal,
   Users,
   Wrench,
@@ -38,15 +38,19 @@ import { clientConnections } from "../clientConnections";
 /**
  * A harness's overview: the hero, what it serves, how a harness connects, and
  * for a Codex or Claude Code harness its runner and the agents that run on it.
- * `runner` is null for a harness without one; `keyCount` is null for someone
- * who may not edit the harness.
+ * `runner` is null for a harness without one; its `machine` is the bound
+ * machine's name, null when bound to one the viewer may not see, undefined when
+ * bound to none.
  */
 export default function ClientOverview({
   client,
   runner,
 }: {
   client: ClientResponse;
-  runner: { keyCount: number | null; agents: AgentResponse[] } | null;
+  runner: {
+    machine: string | null | undefined;
+    agents: AgentResponse[];
+  } | null;
 }) {
   const t = useTranslations("ClientsPage.overview");
   const tClients = useTranslations("ClientsPage");
@@ -196,13 +200,15 @@ export default function ClientOverview({
                   title={client.default_model || t("runner.noModel")}
                   sub={tRunner("model")}
                 />
-                {runner.keyCount !== null && (
-                  <FactRow
-                    tile={<SoftTile icon={<KeyRound />} />}
-                    title={t("runner.keyCount", { count: runner.keyCount })}
-                    sub={tRunner("keys.title")}
-                  />
-                )}
+                <FactRow
+                  tile={<SoftTile icon={<Server />} />}
+                  title={
+                    runner.machine === undefined
+                      ? t("runner.noMachine")
+                      : (runner.machine ?? tRunner("machine.bound"))
+                  }
+                  sub={t("runner.machine")}
+                />
               </SectionCard>
             )}
           </div>

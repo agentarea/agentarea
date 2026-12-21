@@ -2229,28 +2229,24 @@ export const updateClient = async (clientId: string, payload: ClientUpdate) => {
   return { data, error };
 };
 
-export const issueRunnerKey = async (clientId: string) => {
-  const result = await sdk.issueRunnerKeyV1ClientsClientIdRunnerKeysPost({
+/** Binds the client's turns to one of the workspace's machines; null unbinds it. */
+export const setClientDataplane = async (
+  clientId: string,
+  dataplaneId: string | null
+) => {
+  const result = await sdk.putClientDataplaneV1ClientsClientIdDataplanePut({
     client: serverClient,
     path: { client_id: clientId },
+    body: { dataplane_id: dataplaneId },
   });
   return withStatus(result);
 };
 
-export const listRunnerKeys = async (clientId: string) => {
-  const result = await sdk.listRunnerKeysV1ClientsClientIdRunnerKeysGet({
+/** The workspace's machines; only its admins may list them. */
+export const listDataplanes = async () => {
+  const result = await sdk.listDataplanesV1DataplanesGet({
     client: serverClient,
-    path: { client_id: clientId },
   });
-  return withStatus(result);
-};
-
-export const revokeRunnerKey = async (clientId: string, keyId: string) => {
-  const result =
-    await sdk.revokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete({
-      client: serverClient,
-      path: { client_id: clientId, key_id: keyId },
-    });
   return withStatus(result);
 };
 

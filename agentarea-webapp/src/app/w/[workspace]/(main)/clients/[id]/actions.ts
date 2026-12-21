@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { issueRunnerKey, revokeRunnerKey, updateClient } from "@/lib/api";
+import { setClientDataplane, updateClient } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { requestWorkspacePath } from "@/lib/workspace-request";
 
@@ -70,27 +70,15 @@ export async function setRunnerSandboxAction(
   return { error: null };
 }
 
-/** A new key for the client's runner; the key is in the result only, once. */
-export async function issueRunnerKeyAction(
-  clientId: string
-): Promise<{ error: string; key?: undefined } | { error: null; key: string }> {
-  const result = await issueRunnerKey(clientId);
-  if (!result.data) {
-    return {
-      error: apiErrorMessage(result, "The runner key could not be issued"),
-    };
-  }
-  return { error: null, key: result.data.key };
-}
-
-export async function revokeRunnerKeyAction(
+/** The machine the client's turns run on; null runs them on none. */
+export async function setClientMachineAction(
   clientId: string,
-  keyId: string
+  dataplaneId: string | null
 ): Promise<{ error: string | null }> {
-  const result = await revokeRunnerKey(clientId, keyId);
+  const result = await setClientDataplane(clientId, dataplaneId);
   if (result.error) {
     return {
-      error: apiErrorMessage(result, "The runner key could not be revoked"),
+      error: apiErrorMessage(result, "The machine could not be saved"),
     };
   }
   await revalidateClient(clientId);

@@ -1,29 +1,22 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { useFormatter, useNow, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
   Cpu,
   Globe,
-  KeyRound,
   Loader2,
-  Plus,
+  Server,
   ShieldCheck,
   SquareTerminal,
 } from "lucide-react";
-import type { ClientResponse, RunnerKeyResponse } from "@/api/client/types.gen";
+import type { ClientResponse, DataplaneResponse } from "@/api/client/types.gen";
 import FormError from "@/components/FormError";
 import {
-  CardField,
-  EmptyRow,
-  FactRow,
   SectionCard,
   SectionCardHead,
-  SoftTile,
 } from "@/components/Overview/OverviewCard";
-import { OneTimeSecretField } from "@/components/SuccessModal";
 import { Button } from "@/components/ui/button";
-import { CopyableText } from "@/components/ui/copyable-text";
 import {
   Select,
   SelectContent,
@@ -34,28 +27,25 @@ import {
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { getRunnerStatusPresentation } from "@/lib/status";
-import { useClientApiUrl } from "@/lib/use-client-api-url";
 import {
-  issueRunnerKeyAction,
-  revokeRunnerKeyAction,
   saveAllowDomainsAction,
+  setClientMachineAction,
   setRunnerModelAction,
   setRunnerSandboxAction,
 } from "../actions";
 
 /**
- * A Codex or Claude Code client's runner: whether it is connected, the keys
- * runners hold, the hosts and the model its turns use. `keys` is null for
- * someone who may not edit the client; they see the status and model only.
+ * A Codex or Claude Code client's runner: whether it is connected, the machine
+ * its turns run on, the hosts and the model they use. `machines` is null for
+ * someone who may not see the workspace's machines.
  */
 export function ClientRunner({
   client,
-  keys,
+  machines,
 }: {
   client: ClientResponse;
-  keys: RunnerKeyResponse[] | null;
+  machines: DataplaneResponse[] | null;
 }) {
   const t = useTranslations("ClientsPage.runner");
   const status = getRunnerStatusPresentation(client.online ?? false);
@@ -76,30 +66,20 @@ export function ClientRunner({
             />
             <p className="note px-[15px] py-3">{t("description")}</p>
           </SectionCard>
-          {keys !== null && (
-            <>
-              <RunnerKeys clientId={client.id} kind={client.kind} keys={keys} />
-              <RunnerSandbox client={client} />
-              <AllowDomains client={client} />
-            </>
-          )}
+          <RunnerMachine client={client} machines={machines} />
+          <RunnerSandbox client={client} />
+          <AllowDomains client={client} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <RunnerModel client={client} editable={keys !== null} />
+          <RunnerModel client={client} />
         </div>
       </div>
     </div>
   );
 }
 
-function RunnerModel({
-  client,
-  editable,
-}: {
-  client: ClientResponse;
-  editable: boolean;
-}) {
+function RunnerModel({ client }: { client: ClientResponse }) {
   const t = useTranslations("ClientsPage.runner");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -123,7 +103,7 @@ function RunnerModel({
           <Select
             value={client.default_model ?? undefined}
             onValueChange={save}
-            disabled={!editable || pending}
+            disabled={pending}
           >
             <SelectTrigger aria-label={t("model")}>
               <SelectValue />
@@ -214,141 +194,82 @@ function AllowDomains({ client }: { client: ClientResponse }) {
   );
 }
 
+const NO_MACHINE = "none";
+
 /**
- * The keys this client's runners hold. Issuing one shows, once, the command
- * that registers a runner with it; revoking one cuts that runner off.
+ * The workspace machine the client's turns run on, picked among the machines
+ * that run its CLI. Someone who may not list machines sees only whether it is
+ * bound.
  */
-function RunnerKeys({
-  clientId,
-  kind,
-  keys,
+function RunnerMachine({
+  client,
+  machines,
 }: {
-  clientId: string;
-  kind: string;
-  keys: RunnerKeyResponse[];
+  client: ClientResponse;
+  machines: DataplaneResponse[] | null;
 }) {
-  const t = useTranslations("ClientsPage.runner");
-  const format = useFormatter();
-  const now = useNow({ updateInterval: 60_000 });
-  const apiUrl = useClientApiUrl();
-  const router = useWorkspaceRouter();
-  const [key, setKey] = useState<string | null>(null);
+  const t = useTranslations("ClientsPage.runner.machine");
   const [error, setError] = useState<string | null>(null);
-  const [revoking, setRevoking] = useState<string | null>(null);
-  const [issuing, startIssue] = useTransition();
-  const [, startRevoke] = useTransition();
-  // The API's clock may run ahead of the browser's; a key is never issued "in 5 seconds".
-  const ago = (iso: string) =>
-    format.relativeTime(Math.min(Date.parse(iso), now.getTime()), now);
+  const [pending, startTransition] = useTransition();
+  const bound = client.dataplane_id ?? null;
+  const offered = (machines ?? []).filter(
+    (machine) =>
+      machine.id === bound ||
+      ((machine.roles ?? []).includes("harness") &&
+        (machine.harnesses ?? []).includes(client.kind))
+  );
 
-  const issue = () => {
+  const save = (value: string) => {
     setError(null);
-    startIssue(async () => {
-      const result = await issueRunnerKeyAction(clientId);
-      if (result.error !== null) {
-        setError(result.error);
-        return;
-      }
-      setKey(result.key);
-      router.refresh();
-    });
-  };
-
-  const revoke = (keyId: string) => {
-    setError(null);
-    setRevoking(keyId);
-    startRevoke(async () => {
-      const result = await revokeRunnerKeyAction(clientId, keyId);
-      setRevoking(null);
-      if (result.error !== null) {
-        setError(result.error);
-        return;
-      }
-      router.refresh();
+    startTransition(async () => {
+      const result = await setClientMachineAction(
+        client.id,
+        value === NO_MACHINE ? null : value
+      );
+      setError(result.error);
     });
   };
 
   return (
     <SectionCard>
       <SectionCardHead
-        icon={<KeyRound />}
-        title={t("keys.title")}
-        count={keys.length}
-        action={
-          <Button
-            variant="ghost"
-            size="xs"
-            className="text-muted-foreground"
-            onClick={issue}
-            disabled={issuing}
-          >
-            {issuing ? <Loader2 className="animate-spin" /> : <Plus />}
-            {t("connect.issue")}
-          </Button>
-        }
+        icon={<Server />}
+        title={t("title")}
+        action={pending ? <Loader2 className="size-4 animate-spin" /> : null}
       />
-      {error && (
-        <div className="border-b border-border/60 px-[15px] py-2.5">
-          <FormError>{error}</FormError>
-        </div>
-      )}
-      {key ? (
-        <CardField label={t("connect.title")}>
-          <div className="space-y-2">
-            <OneTimeSecretField
-              label={t("connect.register")}
-              icon={SquareTerminal}
-              value={`agentarea runner register --api-url ${apiUrl} --key ${key}`}
-              warning={t("connect.shownOnce")}
-            />
-            <p className="note">{t("connect.then")}</p>
-            <CopyableText
-              text={
-                kind === "acp"
-                  ? `agentarea runner acp --command "<your ACP command>"`
-                  : `agentarea runner ${kind}`
-              }
-            />
-            <Button size="sm" variant="outline" onClick={() => setKey(null)}>
-              {t("connect.done")}
-            </Button>
-          </div>
-        </CardField>
-      ) : (
-        <p className="note border-b border-border/60 px-[15px] py-3">
-          {t("connect.description")}
+      <div className="space-y-2 px-[15px] py-3">
+        {machines === null ? (
+          <p className="note">{bound ? t("bound") : t("unbound")}</p>
+        ) : (
+          <Select
+            value={bound ?? NO_MACHINE}
+            onValueChange={save}
+            disabled={pending}
+          >
+            <SelectTrigger aria-label={t("title")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_MACHINE}>{t("none")}</SelectItem>
+              {offered.map((machine) => (
+                <SelectItem key={machine.id} value={machine.id}>
+                  {machine.connected
+                    ? machine.name
+                    : `${machine.name} · ${t("offline")}`}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <p className="note">
+          {machines !== null && offered.length === 0
+            ? t("noneOffered")
+            : machines === null
+              ? t("hidden")
+              : t("description", { kind: client.kind })}
         </p>
-      )}
-      {keys.length === 0 ? (
-        <EmptyRow text={t("keys.empty")} />
-      ) : (
-        keys.map((runnerKey) => (
-          <FactRow
-            key={runnerKey.id}
-            tile={<SoftTile icon={<KeyRound />} />}
-            title={<span className="font-mono">{runnerKey.prefix}…</span>}
-            sub={[
-              t("keys.issued", { when: ago(runnerKey.created_at) }),
-              runnerKey.last_used_at
-                ? t("keys.used", { when: ago(runnerKey.last_used_at) })
-                : t("keys.neverUsed"),
-            ].join(" · ")}
-            trailing={
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={revoking !== null}
-                onClick={() => revoke(runnerKey.id)}
-              >
-                {revoking === runnerKey.id && (
-                  <Loader2 className="animate-spin" />
-                )}
-                {t("keys.revoke")}
-              </Button>
-            }
-          />
-        ))
-      )}
+        {error && <FormError>{error}</FormError>}
+      </div>
     </SectionCard>
   );
 }
