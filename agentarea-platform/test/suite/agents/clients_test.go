@@ -15,6 +15,7 @@ func client(id any, name, kind string, over map[string]any) map[string]any {
 		"models": nil, "default_model": nil, "allow_domains": []any{}, "sandbox": true,
 		"skills": []any{}, "mcp_instances": []any{}, "openapi_connections": []any{}, "platform_toolsets": []any{},
 		"mcp_endpoint_url": h.Pattern(`/mcp/clients/[0-9a-f-]{36}$`), "online": false, "has_runner": kind == "codex" || kind == "claude",
+		"dataplane_id": nil,
 	}
 	for k, v := range over {
 		c[k] = v
