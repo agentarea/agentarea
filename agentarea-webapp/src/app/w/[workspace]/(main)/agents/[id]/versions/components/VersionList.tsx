@@ -28,7 +28,9 @@ export default function VersionList({
       return t("restored", { number: version.restored_from });
     }
     if (version.origin === "skill") return t("skillChanged");
-    if (version.origin === "migration") return t("historyStart");
+    if (version.origin === "migration" && version.number === 1) {
+      return t("historyStart");
+    }
     if (version.changes.length === 0) return t("created");
     return version.changes.map((field) => t(`fields.${field}`)).join(", ");
   };

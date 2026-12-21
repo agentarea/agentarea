@@ -127,6 +127,18 @@ func (Agents) Get(ctx context.Context, s db.Session, id uuid.UUID) (domain.Agent
 	return agent(r), true, nil
 }
 
+// Lock is Get holding the row until the transaction ends.
+func (Agents) Lock(ctx context.Context, s db.Session, id uuid.UUID) (domain.Agent, bool, error) {
+	r, err := New(s.Q()).LockAgent(ctx, LockAgentParams{WorkspaceID: s.Workspace().ID(), ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Agent{}, false, nil
+	}
+	if err != nil {
+		return domain.Agent{}, false, err
+	}
+	return agent(GetAgentRow(r)), true, nil
+}
+
 // BySlug is get_by_slug.
 func (Agents) BySlug(ctx context.Context, s db.Session, slug string) (domain.Agent, bool, error) {
 	r, err := New(s.Q()).GetAgentBySlug(ctx, GetAgentBySlugParams{WorkspaceID: s.Workspace().ID(), Slug: slug})
@@ -178,7 +190,7 @@ func (Agents) ByHarnessClient(ctx context.Context, s db.Session, client uuid.UUI
 	return out, nil
 }
 
-// Update writes every mutable column of a.
+// Update writes every mutable column of a but its status.
 func (Agents) Update(ctx context.Context, s db.Session, a domain.Agent, now time.Time) error {
 	id, err := uuid.Parse(a.ID)
 	if err != nil {
@@ -192,8 +204,13 @@ func (Agents) Update(ctx context.Context, s db.Session, a domain.Agent, now time
 		Name: a.Name, Description: text(a.Description), Instruction: text(a.Instruction), ModelID: text(a.ModelID),
 		ClientID: client, Tools: a.Tools, Planning: pgBool(a.Planning), A2uiEnabled: pgBool(a.A2UIEnabled),
 		ReasoningEffort: text(a.ReasoningEffort), ReasoningMaxTokens: pgInt4(a.ReasoningMaxTokens), AnswerCheck: a.AnswerCheck,
-		AgentType: a.AgentType, Status: a.Status, Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: id,
+		AgentType: a.AgentType, Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: id,
 	})
+}
+
+// MoveStatus moves the agent from one status to another; from any other it stays.
+func (Agents) MoveStatus(ctx context.Context, s db.Session, id uuid.UUID, from, to string, now time.Time) error {
+	return New(s.Q()).MoveAgentStatus(ctx, MoveAgentStatusParams{ToStatus: to, Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: id, FromStatus: from})
 }
 
 // Delete removes the row for good.

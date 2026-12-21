@@ -16,6 +16,9 @@ const (
 	VersionEdit    = "edit"
 	VersionSkill   = "skill"
 	VersionRestore = "restore"
+	// VersionMigration is a state the history did not record when it was
+	// saved: from before versions, or by a release that keeps none.
+	VersionMigration = "migration"
 )
 
 // VersionSpec is what a run acts on, whole. Its fields are the names a

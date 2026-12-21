@@ -437,20 +437,8 @@ func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Pa
 	if !ok {
 		return View{}, domain.ErrAgentNotFound
 	}
-	if a.Status == domain.StatusArchived {
-		return View{}, &domain.ErrAgentArchivedError{ID: a.ID}
-	}
-	if p.ReasoningEffort.Set || p.ReasoningMaxTokens.Set {
-		effort, tokens := a.ReasoningEffort, a.ReasoningMaxTokens
-		if p.ReasoningEffort.Set {
-			effort = p.ReasoningEffort.Value
-		}
-		if p.ReasoningMaxTokens.Set {
-			tokens = p.ReasoningMaxTokens.Value
-		}
-		if truthy(effort) && tokens != nil && *tokens != 0 {
-			return View{}, domain.ErrReasoningConflict
-		}
+	if err := editable(a, p); err != nil {
+		return View{}, err
 	}
 	previous := toolsFromColumn(a.Tools)
 	var targets []string
@@ -473,55 +461,49 @@ func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Pa
 			return View{}, err
 		}
 	}
-	if p.Name != nil {
-		a.Name = *p.Name
-	}
-	if p.Description.Set {
-		a.Description = p.Description.Value
-	}
-	if p.Instruction.Set {
-		a.Instruction = p.Instruction.Value
-	}
 	if p.ModelID.Set {
-		if a.ModelID, err = s.validateModelID(ctx, ws, p.ModelID.Value); err != nil {
+		if p.ModelID.Value, err = s.validateModelID(ctx, ws, p.ModelID.Value); err != nil {
 			return View{}, err
 		}
 	}
 	if p.ClientID.Set {
-		if a.ClientID, err = s.validateClientID(ctx, ws, c, p.ClientID.Value); err != nil {
+		if p.ClientID.Value, err = s.validateClientID(ctx, ws, c, p.ClientID.Value); err != nil {
 			return View{}, err
 		}
 	}
 	var stored []domain.Tool
+	var column []byte
 	if p.Tools != nil {
 		targets, stored = liftApprovals(edited)
-		if a.Tools, err = StoredJSON(stored); err != nil {
+		if column, err = StoredJSON(stored); err != nil {
 			return View{}, err
 		}
 	}
-	if p.Planning.Set {
-		a.Planning = p.Planning.Value
-	}
-	if p.A2UIEnabled.Set {
-		a.A2UIEnabled = p.A2UIEnabled.Value
-	}
-	if p.ReasoningEffort.Set {
-		a.ReasoningEffort = p.ReasoningEffort.Value
-	}
-	if p.ReasoningMaxTokens.Set {
-		a.ReasoningMaxTokens = p.ReasoningMaxTokens.Value
-	}
-	if p.AnswerCheck.Set {
-		a.AnswerCheck = nil
-		if p.AnswerCheck.Value != nil {
-			a.AnswerCheck = *p.AnswerCheck.Value
-		}
-	}
-	if p.AgentType != nil {
-		a.AgentType = *p.AgentType
-	}
 	now := s.d.Now()
 	if err := s.write(ctx, ws, func(sess db.Session) error {
+		// Skills before the agent, the order a skill's own change locks them in.
+		if len(skillIDs) > 0 {
+			if err := skills().Hold(ctx, sess, skillIDs); err != nil {
+				return err
+			}
+		}
+		// The patch goes on the row as it is now, so an edit made meanwhile stays.
+		a, ok, err := s.store.Lock(ctx, sess, id)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.ErrAgentNotFound
+		}
+		if err := editable(a, p); err != nil {
+			return err
+		}
+		// What a release without versions saved is a version of its own, not part of this edit.
+		if err := s.recordVersion(ctx, sess, id, nil, versionChange{origin: domain.VersionMigration, userID: a.CreatedBy}); err != nil {
+			return err
+		}
+		previous := toolsFromColumn(a.Tools)
+		p.apply(&a, column)
 		if p.Tools != nil && s.d.Approvals != nil {
 			if err := s.d.Approvals.Release(ctx, sess, c, a.ID, untickedTargets(edited)); err != nil {
 				return err
@@ -564,6 +546,65 @@ func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Pa
 	return s.afterWrite(ctx, c, id)
 }
 
+// editable refuses an edit of an archived agent, and one that would leave it
+// two reasoning settings that exclude each other.
+func editable(a domain.Agent, p Patch) error {
+	if a.Status == domain.StatusArchived {
+		return &domain.ErrAgentArchivedError{ID: a.ID}
+	}
+	if !p.ReasoningEffort.Set && !p.ReasoningMaxTokens.Set {
+		return nil
+	}
+	p.apply(&a, nil)
+	if truthy(a.ReasoningEffort) && a.ReasoningMaxTokens != nil && *a.ReasoningMaxTokens != 0 {
+		return domain.ErrReasoningConflict
+	}
+	return nil
+}
+
+// apply puts the edit on a; tools is the column its tools are stored as.
+func (p Patch) apply(a *domain.Agent, tools []byte) {
+	if p.Name != nil {
+		a.Name = *p.Name
+	}
+	if p.Description.Set {
+		a.Description = p.Description.Value
+	}
+	if p.Instruction.Set {
+		a.Instruction = p.Instruction.Value
+	}
+	if p.ModelID.Set {
+		a.ModelID = p.ModelID.Value
+	}
+	if p.ClientID.Set {
+		a.ClientID = p.ClientID.Value
+	}
+	if p.Tools != nil {
+		a.Tools = tools
+	}
+	if p.Planning.Set {
+		a.Planning = p.Planning.Value
+	}
+	if p.A2UIEnabled.Set {
+		a.A2UIEnabled = p.A2UIEnabled.Value
+	}
+	if p.ReasoningEffort.Set {
+		a.ReasoningEffort = p.ReasoningEffort.Value
+	}
+	if p.ReasoningMaxTokens.Set {
+		a.ReasoningMaxTokens = p.ReasoningMaxTokens.Value
+	}
+	if p.AnswerCheck.Set {
+		a.AnswerCheck = nil
+		if p.AnswerCheck.Value != nil {
+			a.AnswerCheck = *p.AnswerCheck.Value
+		}
+	}
+	if p.AgentType != nil {
+		a.AgentType = *p.AgentType
+	}
+}
+
 func truthy(s *string) bool { return s != nil && *s != "" }
 
 func (s *Service) afterWrite(ctx context.Context, c authn.Caller, id uuid.UUID) (View, error) {
@@ -594,11 +635,8 @@ func (s *Service) setStatus(ctx context.Context, c authn.Caller, id uuid.UUID, f
 		return domain.ErrAgentNotFound
 	}
 	return s.write(ctx, c.Workspace, func(sess db.Session) error {
-		if a.Status == from {
-			a.Status = to
-			if err := s.store.Update(ctx, sess, a, s.d.Now()); err != nil {
-				return err
-			}
+		if err := s.store.MoveStatus(ctx, sess, id, from, to, s.d.Now()); err != nil {
+			return err
 		}
 		s.audit(ctx, sess, c, action, "agent", a.ID)
 		return nil

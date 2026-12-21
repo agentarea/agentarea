@@ -179,7 +179,7 @@ func (q *Queries) AgentVersionNumber(ctx context.Context, arg AgentVersionNumber
 const agentsWithSkill = `-- name: AgentsWithSkill :many
 SELECT g.id FROM agent_skills l JOIN agents g ON g.id = l.agent_id
 WHERE g.workspace_id = $1 AND l.skill_id = $2
-ORDER BY g.id FOR UPDATE OF g
+ORDER BY g.id FOR NO KEY UPDATE OF g
 `
 
 type AgentsWithSkillParams struct {

@@ -11,6 +11,11 @@ SELECT id, workspace_id, created_by, name, slug, status, description, instructio
     tools, planning, a2ui_enabled, reasoning_effort, reasoning_max_tokens, answer_check, agent_type, registry_item_id
 FROM agents WHERE workspace_id = @workspace_id AND id = @id;
 
+-- name: LockAgent :one
+SELECT id, workspace_id, created_by, name, slug, status, description, instruction, model_id, client_id, harness_client_id,
+    tools, planning, a2ui_enabled, reasoning_effort, reasoning_max_tokens, answer_check, agent_type, registry_item_id
+FROM agents WHERE workspace_id = @workspace_id AND id = @id FOR NO KEY UPDATE;
+
 -- name: GetAgentBySlug :one
 SELECT id, workspace_id, created_by, name, slug, status, description, instruction, model_id, client_id, harness_client_id,
     tools, planning, a2ui_enabled, reasoning_effort, reasoning_max_tokens, answer_check, agent_type, registry_item_id
@@ -37,8 +42,12 @@ ORDER BY created_at DESC;
 UPDATE agents SET name = @name, description = @description, instruction = @instruction, model_id = @model_id,
     client_id = @client_id, tools = @tools, planning = @planning, a2ui_enabled = @a2ui_enabled,
     reasoning_effort = @reasoning_effort, reasoning_max_tokens = @reasoning_max_tokens, answer_check = @answer_check,
-    agent_type = @agent_type, status = @status, updated_at = @now
+    agent_type = @agent_type, updated_at = @now
 WHERE workspace_id = @workspace_id AND id = @id;
+
+-- name: MoveAgentStatus :exec
+UPDATE agents SET status = @to_status, updated_at = @now
+WHERE workspace_id = @workspace_id AND id = @id AND status = @from_status;
 
 -- name: DeleteAgent :execrows
 DELETE FROM agents WHERE workspace_id = @workspace_id AND id = @id;

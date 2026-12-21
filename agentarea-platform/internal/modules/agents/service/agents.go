@@ -458,31 +458,33 @@ func toolModelProblem(m domain.ToolModel, inst modelsapi.InstanceName) string {
 	return ""
 }
 
+// runnerClient is the id of a client of the workspace that can run agents, false when it has none such.
+func (s *Service) runnerClient(ctx context.Context, ws scope.Workspace, id string) (uuid.UUID, bool, error) {
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return uuid.Nil, false, nil
+	}
+	var found bool
+	err = s.read(ctx, ws, func(sess db.Session) error {
+		m, err := s.store.Clients(ctx, sess, []uuid.UUID{u})
+		cl, ok := m[u.String()]
+		found = ok && domain.RunnerKind(cl.Kind)
+		return err
+	})
+	return u, found, err
+}
+
 func (s *Service) validateClientID(ctx context.Context, ws scope.Workspace, c authn.Caller, id *string) (*string, error) {
 	if id == nil {
 		return nil, nil
 	}
-	u, err := uuid.Parse(*id)
 	bad := &domain.InvalidError{Code: domain.CodeInvalidClientID, Detail: fmt.Sprintf(
 		"Client '%s' is no Codex or Claude Code client of this workspace", *id)}
-	if err != nil {
-		return nil, bad
-	}
-	var kind string
-	var found bool
-	err = s.read(ctx, ws, func(sess db.Session) error {
-		m, err := s.store.Clients(ctx, sess, []uuid.UUID{u})
-		if err != nil {
-			return err
-		}
-		cl, ok := m[u.String()]
-		kind, found = cl.Kind, ok
-		return nil
-	})
+	u, found, err := s.runnerClient(ctx, ws, *id)
 	if err != nil {
 		return nil, err
 	}
-	if !found || !domain.RunnerKind(kind) {
+	if !found {
 		return nil, bad
 	}
 	if err := s.Require(ctx, c, "use", u); err != nil {

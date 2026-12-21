@@ -567,6 +567,9 @@ func (k *Skills) Delete(ctx context.Context, c authn.Caller, id uuid.UUID) error
 func (k *Skills) delete(ctx context.Context, c authn.Caller, id uuid.UUID) (bool, error) {
 	var deleted bool
 	err := k.s.write(ctx, c.Workspace, func(sess db.Session) error {
+		if _, ok, err := skills().Lock(ctx, sess, id); err != nil || !ok {
+			return err
+		}
 		sk, ok, err := k.get(ctx, sess, id)
 		if err != nil || !ok {
 			return err

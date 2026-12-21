@@ -24,7 +24,7 @@ WHERE workspace_id = @workspace_id AND agent_id = @agent_id;
 -- name: AgentsWithSkill :many
 SELECT g.id FROM agent_skills l JOIN agents g ON g.id = l.agent_id
 WHERE g.workspace_id = @workspace_id AND l.skill_id = @skill_id
-ORDER BY g.id FOR UPDATE OF g;
+ORDER BY g.id FOR NO KEY UPDATE OF g;
 
 -- name: UnpinSkill :exec
 UPDATE agent_skills l SET skill_version_id = NULL

@@ -191,3 +191,120 @@ func TestRestoreNeverDropsAnApproval(t *testing.T) {
 		t.Errorf("held for approval after going back: %v", got)
 	}
 }
+
+// A version that offered every tool of a connection has no place for one
+// tool's tick, so what holds that tool now holds the connection.
+func TestRestoreHoldsAConnectionWhoseToolIsHeldNow(t *testing.T) {
+	_, _, s, c := clientSetup(t)
+	conn, other := uuid.NewString(), uuid.NewString()
+	raw, err := StoredJSON([]domain.Tool{{Type: domain.ToolConnection, Name: conn}, {Type: domain.ToolConnection, Name: other}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := VersionView{Version: domain.Version{Spec: domain.VersionSpec{Tools: raw, AgentType: "stateless"}}}
+	p, _, err := s.restorePatch(context.Background(), c.Workspace, domain.Agent{}, v, []string{"tool:conn:" + conn + ":delete"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := liftApprovals(*p.Tools); !reflect.DeepEqual(got, []string{"tool:conn:" + conn + ":*"}) {
+		t.Errorf("held after going back: %v", got)
+	}
+}
+
+func TestRestoreKeepsAClientTheCallerMayNotUse(t *testing.T) {
+	ctx := context.Background()
+	d, g, s, c := clientSetup(t)
+	x := NewClients(s, ClientPorts{APIURL: "https://api.test/"})
+	client, err := x.Create(ctx, c, "Codex", nil, "codex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientID := client.ID.String()
+	v, err := s.Create(ctx, c, Create{Name: "A", Instruction: "one", AgentType: "stateless", ClientID: &clientID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := v.Agent.ID
+	if _, err := s.Update(ctx, c, id, Patch{Instruction: versionText("two")}); err != nil {
+		t.Fatal(err)
+	}
+	g.mu.Lock()
+	g.deny[clientID] = true
+	g.mu.Unlock()
+	back, err := s.RestoreVersion(ctx, c, id, 1, false)
+	if err != nil || *back.Agent.Instruction != "one" || back.Agent.ClientID == nil || *back.Agent.ClientID != clientID {
+		t.Fatalf("%+v %v", back.Agent, err)
+	}
+
+	// With the version's client gone, what runs the agent now stays.
+	model := uuid.NewString()
+	clientExec(t, d, c.Workspace, "UPDATE agents SET client_id = NULL, model_id = $1 WHERE id = $2", model, id)
+	clientExec(t, d, c.Workspace, "DELETE FROM clients WHERE id = $1", clientID)
+	back, err = s.RestoreVersion(ctx, c, id, 1, true)
+	if err != nil || back.Agent.ModelID == nil || *back.Agent.ModelID != model {
+		t.Fatalf("%+v %v", back.Agent, err)
+	}
+}
+
+// A release without versions may still save agents while a new one rolls out.
+func TestAnEditRecordsWhatAnOlderReleaseSaved(t *testing.T) {
+	ctx := context.Background()
+	d, _, s, c := clientSetup(t)
+	v, err := s.Create(ctx, c, Create{Name: "A", Instruction: "one", AgentType: "stateless"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := v.Agent.ID
+	clientExec(t, d, c.Workspace, "UPDATE agents SET instruction = 'old release' WHERE id = $1", id)
+	if err := s.Archive(ctx, c, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Restore(ctx, c, id); err != nil {
+		t.Fatal(err)
+	}
+	planning := true
+	if _, err := s.Update(ctx, c, id, Patch{Planning: Set[bool]{Set: true, Value: &planning}}); err != nil {
+		t.Fatal(err)
+	}
+	want := []versionStep{{"create", []string{}}, {"migration", []string{"instruction"}}, {"edit", []string{"behaviour"}}}
+	if got := versionSteps(t, s, c, id); !reflect.DeepEqual(got, want) {
+		t.Fatalf("versions %+v, want %+v", got, want)
+	}
+
+	// An agent that release made has no versions: its state is the first.
+	clientExec(t, d, c.Workspace, "DELETE FROM agent_versions WHERE agent_id = $1", id)
+	if _, err := s.Update(ctx, c, id, Patch{Instruction: versionText("two")}); err != nil {
+		t.Fatal(err)
+	}
+	want = []versionStep{{"migration", []string{}}, {"edit", []string{"instruction"}}}
+	if got := versionSteps(t, s, c, id); !reflect.DeepEqual(got, want) {
+		t.Fatalf("versions %+v, want %+v", got, want)
+	}
+}
+
+func TestEditsOfDifferentFieldsAtOnceBothStay(t *testing.T) {
+	ctx := context.Background()
+	_, _, s, c := clientSetup(t)
+	v, err := s.Create(ctx, c, Create{Name: "A", Instruction: "one", AgentType: "stateless"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := v.Agent.ID
+	for i := range 10 {
+		text := versionText(uuid.NewString())
+		errs := make(chan error, 2)
+		go func() { _, err := s.Update(ctx, c, id, Patch{Instruction: text}); errs <- err }()
+		on := i%2 == 0
+		go func() {
+			_, err := s.Update(ctx, c, id, Patch{Planning: Set[bool]{Set: true, Value: &on}})
+			errs <- err
+		}()
+		if err := errors.Join(<-errs, <-errs); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Get(ctx, c, id)
+		if err != nil || *got.Agent.Instruction != *text.Value || *got.Agent.Planning != on {
+			t.Fatalf("round %d lost an edit: %+v %v", i, got.Agent, err)
+		}
+	}
+}

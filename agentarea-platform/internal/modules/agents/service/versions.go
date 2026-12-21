@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -57,6 +58,10 @@ func (s *Service) recordVersion(ctx context.Context, sess db.Session, id uuid.UU
 	targets := prev.Approvals
 	if approvals != nil {
 		targets = *approvals
+	} else if !has {
+		if targets, err = s.approvalTargets(ctx, sess.Workspace(), id); err != nil {
+			return err
+		}
 	}
 	v := domain.Version{Number: number + 1, Spec: domain.VersionSpecOf(a, targets), Changes: []string{}, Origin: ch.origin,
 		RestoredFrom: ch.restoredFrom, CreatedBy: ch.userID, ActingAgentID: ch.actingAgentID, CreatedAt: s.d.Now()}
@@ -198,9 +203,12 @@ func (s *Service) missingFrom(ctx context.Context, c authn.Caller, spec domain.V
 		}
 	}
 	if spec.ClientID != nil {
-		_, err := s.validateClientID(ctx, ws, c, spec.ClientID)
-		if err := note(err, Missing{Kind: "client", ID: *spec.ClientID}); err != nil {
+		_, ok, err := s.runnerClient(ctx, ws, *spec.ClientID)
+		if err != nil {
 			return nil, err
+		}
+		if !ok {
+			out = append(out, Missing{Kind: "client", ID: *spec.ClientID})
 		}
 	}
 	tools := toolsFromColumn(spec.Tools)
@@ -272,7 +280,14 @@ func (s *Service) RestoreVersion(ctx context.Context, c authn.Caller, identifier
 	if err != nil {
 		return View{}, err
 	}
-	p, held, err := s.restorePatch(ctx, c.Workspace, v, targets)
+	now, ok, err := s.load(ctx, c.Workspace, id, false)
+	if err != nil {
+		return View{}, err
+	}
+	if !ok {
+		return View{}, domain.ErrAgentNotFound
+	}
+	p, held, err := s.restorePatch(ctx, c.Workspace, now, v, targets)
 	if err != nil {
 		return View{}, err
 	}
@@ -289,9 +304,9 @@ func (s *Service) approvalTargets(ctx context.Context, ws scope.Workspace, id uu
 	return all[id.String()], err
 }
 
-// restorePatch is the edit that makes the agent what v was, without what v is
+// restorePatch is the edit that makes the agent, now a, what v was, without what v is
 // missing, and the version to hold each skill at: nil where v had the newest.
-func (s *Service) restorePatch(ctx context.Context, ws scope.Workspace, v VersionView, approvals []string) (Patch, map[uuid.UUID]*string, error) {
+func (s *Service) restorePatch(ctx context.Context, ws scope.Workspace, a domain.Agent, v VersionView, approvals []string) (Patch, map[uuid.UUID]*string, error) {
 	spec := v.Spec
 	missing := func(kind, id, name string) bool {
 		return slices.Contains(v.Missing, Missing{Kind: kind, ID: id, Name: name})
@@ -312,7 +327,16 @@ func (s *Service) restorePatch(ctx context.Context, ws scope.Workspace, v Versio
 			tools = append(tools, t)
 		}
 	}
-	tools = applyTargets(tools, append(slices.Clone(approvals), spec.Approvals...))
+	targets := append(slices.Clone(approvals), spec.Approvals...)
+	tools = applyTargets(tools, targets)
+	for i, t := range tools {
+		// A connection that offers every tool has no place for one tool's tick,
+		// so one held tool holds the connection.
+		one := func(target string) bool { return strings.HasPrefix(target, "tool:conn:"+t.Name+":") }
+		if t.Type == domain.ToolConnection && t.Settings.Allowed == nil && slices.ContainsFunc(targets, one) {
+			tools[i].Settings.RequiresUserConfirmation = ptr(true)
+		}
+	}
 	agentType := spec.AgentType
 	answerCheck := []byte(spec.AnswerCheck)
 	p := Patch{
@@ -325,11 +349,12 @@ func (s *Service) restorePatch(ctx context.Context, ws scope.Workspace, v Versio
 	if s := string(answerCheck); s != "" && s != "null" {
 		p.AnswerCheck.Value = &answerCheck
 	}
-	if spec.ModelID == nil || !missing("model", *spec.ModelID, "") {
+	// What runs the agent goes back whole or stays as it is now.
+	if !missing("model", str(spec.ModelID), "") && !missing("client", str(spec.ClientID), "") {
 		p.ModelID = Set[string]{Set: true, Value: spec.ModelID}
-	}
-	if spec.ClientID == nil || !missing("client", *spec.ClientID, "") {
-		p.ClientID = Set[string]{Set: true, Value: spec.ClientID}
+		if str(spec.ClientID) != str(a.ClientID) {
+			p.ClientID = Set[string]{Set: true, Value: spec.ClientID}
+		}
 	}
 	skillIDs := []string{}
 	held := map[uuid.UUID]*string{}

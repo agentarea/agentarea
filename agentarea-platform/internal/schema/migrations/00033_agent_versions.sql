@@ -6,6 +6,8 @@
 -- to one; null follows the skill, and the skill's next version clears it.
 
 -- +goose Up
+SET LOCAL lock_timeout = '5s';
+
 CREATE TABLE public.agent_versions (
     id uuid PRIMARY KEY,
     workspace_id character varying(255) NOT NULL,
@@ -22,9 +24,6 @@ CREATE TABLE public.agent_versions (
     CONSTRAINT ck_agent_versions_origin CHECK (origin = ANY (ARRAY['create'::character varying, 'edit'::character varying, 'skill'::character varying, 'restore'::character varying, 'migration'::character varying]))
 );
 CREATE INDEX ix_agent_versions_workspace_id ON public.agent_versions (workspace_id);
-
-ALTER TABLE public.agent_skills ADD COLUMN skill_version_id uuid REFERENCES public.skill_versions(id) ON DELETE SET NULL;
-ALTER TABLE public.tasks ADD COLUMN agent_version integer;
 
 INSERT INTO public.agent_versions (id, workspace_id, agent_id, number, spec, origin, created_by, created_at)
 SELECT gen_random_uuid(), a.workspace_id, a.id, 1,
@@ -46,7 +45,12 @@ SELECT gen_random_uuid(), a.workspace_id, a.id, 1,
     'migration', a.created_by, now()
 FROM public.agents a;
 
+-- Last, so tasks is locked for a moment and not for the whole backfill.
+ALTER TABLE public.agent_skills ADD COLUMN skill_version_id uuid REFERENCES public.skill_versions(id) ON DELETE SET NULL;
+ALTER TABLE public.tasks ADD COLUMN agent_version integer;
+
 -- +goose Down
+SET LOCAL lock_timeout = '5s';
 ALTER TABLE public.tasks DROP COLUMN agent_version;
 ALTER TABLE public.agent_skills DROP COLUMN skill_version_id;
 DROP TABLE public.agent_versions;
