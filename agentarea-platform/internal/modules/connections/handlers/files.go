@@ -18,7 +18,7 @@ func pullFiles(w http.ResponseWriter, r *http.Request, svc *service.Service) err
 	if err != nil {
 		return err
 	}
-	files, err := svc.PullFiles(r.Context(), c.Workspace, pathID(r, "connection_id"))
+	files, err := svc.PullFiles(r.Context(), c, pathID(r, "connection_id"))
 	if err != nil {
 		return err
 	}
@@ -47,7 +47,7 @@ func pushFiles(w http.ResponseWriter, r *http.Request, svc *service.Service) err
 	if err != nil {
 		return err
 	}
-	if err := svc.PushFiles(r.Context(), c.Workspace, pathID(r, "connection_id"), archive); err != nil {
+	if err := svc.PushFiles(r.Context(), c, pathID(r, "connection_id"), archive); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

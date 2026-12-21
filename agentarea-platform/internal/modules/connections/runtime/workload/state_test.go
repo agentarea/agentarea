@@ -85,3 +85,14 @@ func TestValidateStatePath(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeStateKeepsAHardLinksContent(t *testing.T) {
+	out, err := NormalizeState(archive(t, tar.Header{Name: "state/a", Typeflag: tar.TypeReg},
+		tar.Header{Name: "state/b", Typeflag: tar.TypeLink, Linkname: "state/a"}), "state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := bytes.Count(out, []byte("body")); n != 2 {
+		t.Errorf("%d files have the content, want 2", n)
+	}
+}

@@ -95,3 +95,9 @@ SELECT instance_id FROM mcp_runtime_instances WHERE dataplane_id = $1;
 
 -- name: InstancesOfWorkspace :many
 SELECT id FROM connections WHERE id = ANY(@ids::uuid[]) AND workspace_id = @workspace_id;
+
+-- name: StateRevision :one
+SELECT COALESCE(state_revision::text, '')::text FROM mcp_runtime_instances WHERE instance_id = $1;
+
+-- name: SetStateRevision :exec
+UPDATE mcp_runtime_instances SET state_revision = sqlc.narg(revision) WHERE instance_id = @instance_id;

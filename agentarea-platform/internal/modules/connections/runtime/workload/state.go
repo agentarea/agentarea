@@ -17,6 +17,12 @@ const MaxStateBytes = 40 << 20
 
 const maxStateFiles = 10000
 
+// Labels of a container that keeps files: where, and which run it is.
+const (
+	StatePathLabel     = "agentarea.io/state-path"
+	StateRevisionLabel = "agentarea.io/state-revision"
+)
+
 // ErrStateUnsupported is a host that cannot keep a workload's files.
 var ErrStateUnsupported = errors.New("this host cannot keep an MCP server's files between runs")
 
@@ -58,6 +64,7 @@ func NormalizeState(archive []byte, root string) ([]byte, error) {
 	var buf bytes.Buffer
 	out := tar.NewWriter(&buf)
 	var total int64
+	files := map[string][]byte{}
 	for n := 0; ; n++ {
 		h, err := in.Next()
 		if errors.Is(err, io.EOF) {
@@ -77,31 +84,52 @@ func NormalizeState(archive []byte, root string) ([]byte, error) {
 			continue
 		}
 		clean := &tar.Header{Name: name, ModTime: h.ModTime}
+		var body []byte
 		switch h.Typeflag {
 		case tar.TypeDir:
 			clean.Typeflag, clean.Name, clean.Mode = tar.TypeDir, name+"/", 0o777
 		case tar.TypeReg:
-			clean.Typeflag, clean.Size, clean.Mode = tar.TypeReg, h.Size, 0o666|h.Mode&0o111
+			if h.Size > MaxStateBytes {
+				return nil, tooLarge()
+			}
+			if body, err = io.ReadAll(in); err != nil {
+				return nil, &StateError{Reason: "not a readable tar archive"}
+			}
+			files[name] = body
+		case tar.TypeLink:
+			target, err := stateName(h.Linkname, root)
+			if err != nil {
+				return nil, err
+			}
+			var ok bool
+			if body, ok = files[target]; !ok {
+				return nil, &StateError{Reason: fmt.Sprintf("entry %q links to a file the archive does not hold", name)}
+			}
 		default:
 			// A browser's lock is a symlink or a socket: it means nothing in the next run.
 			continue
 		}
+		if clean.Typeflag != tar.TypeDir {
+			clean.Typeflag, clean.Size, clean.Mode = tar.TypeReg, int64(len(body)), 0o666|h.Mode&0o111
+		}
 		if total += clean.Size; total > MaxStateBytes {
-			return nil, &StateError{Reason: fmt.Sprintf("larger than %d MiB", MaxStateBytes>>20)}
+			return nil, tooLarge()
 		}
 		if err := out.WriteHeader(clean); err != nil {
 			return nil, fmt.Errorf("write state entry %q: %w", name, err)
 		}
-		if clean.Typeflag == tar.TypeReg {
-			if _, err := io.CopyN(out, in, clean.Size); err != nil {
-				return nil, &StateError{Reason: "not a readable tar archive"}
-			}
+		if _, err := out.Write(body); err != nil {
+			return nil, fmt.Errorf("write state entry %q: %w", name, err)
 		}
 	}
 	if err := out.Close(); err != nil {
 		return nil, fmt.Errorf("close state archive: %w", err)
 	}
 	return buf.Bytes(), nil
+}
+
+func tooLarge() error {
+	return &StateError{Reason: fmt.Sprintf("larger than %d MiB", MaxStateBytes>>20)}
 }
 
 func stateName(raw, root string) (string, error) {

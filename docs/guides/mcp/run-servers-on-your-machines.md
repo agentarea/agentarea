@@ -223,9 +223,10 @@ agentarea mcp files pull stealth-browser ./backup
 `push` replaces every file and stops a running server first; it is refused with
 `409` while the server answers a call. Both need edit on the connection. The
 files hold at most 40 MB; symbolic links are left out. When a run leaves more,
-the files of the run before it stay. Deleting the connection deletes them. A
-machine that goes offline and does not return within 30 seconds loses what
-its servers changed since they started.
+the files of the run before it stay. Deleting the connection deletes them. On
+a personal connection only its owner can push or pull. When a machine goes
+offline, its servers' files are taken back once it returns, unless the server
+has started again elsewhere or its files were pushed meanwhile.
 
 A server that declares `state` runs only on a machine, whose agent must be of
 a version that keeps files; on AgentArea its start is refused. The open-source

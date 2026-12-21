@@ -28,6 +28,8 @@ const (
 	stoppedWatchPoll   = time.Second
 	cleanupTimeout     = 30 * time.Second
 	failureMarkTimeout = 10 * time.Second
+	// removeTimeout covers stopping a workload and taking its files back.
+	removeTimeout = 90 * time.Second
 )
 
 var ansiEscapeRE = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
@@ -212,9 +214,17 @@ func (r *Runtime) ensureReady(ctx context.Context, inst *instance, report *gatew
 	if statusErr != nil && !errors.Is(statusErr, workload.ErrNotFound) {
 		return "", fmt.Errorf("inspect MCP runtime status: %w", statusErr)
 	}
-	if statusErr == nil && stopped(status.Status) {
+	replace := false
+	if statusErr == nil {
+		stale, err := r.staleState(ctx, inst, status)
+		if err != nil {
+			return "", err
+		}
+		replace = stale || stopped(status.Status)
+	}
+	if replace {
 		if err := r.delete(ctx, inst, BoundaryDeletion); err != nil {
-			return "", fmt.Errorf("remove stopped MCP workload: %w", err)
+			return "", fmt.Errorf("remove stopped or outdated MCP workload: %w", err)
 		}
 		statusErr = workload.ErrNotFound
 	}
@@ -292,12 +302,23 @@ func (r *Runtime) create(ctx context.Context, inst *instance) error {
 	if err != nil {
 		return err
 	}
+	revision := uuid.New()
+	if keeps != nil {
+		if spec.Labels == nil {
+			spec.Labels = map[string]string{}
+		}
+		spec.Labels[workload.StateRevisionLabel] = revision.String()
+	}
 	if _, err := r.backendOf(inst).Create(ctx, spec); err != nil {
 		r.d.Log.Error("MCP workload could not be created", "instance_id", inst.ID, "error", err)
 		return fmt.Errorf("create MCP workload: %w", err)
 	}
 	if keeps != nil {
-		if err := keeps.Restore(ctx, inst.ID, files); err != nil {
+		err := keeps.Restore(ctx, inst.ID, files)
+		if err == nil {
+			err = r.setStateRevision(ctx, inst.ID, revision)
+		}
+		if err != nil {
 			r.d.Log.Error("MCP workload did not get its files", "instance_id", inst.ID, "error", err)
 			return r.cleanupFailedStart(inst, fmt.Errorf("restore MCP workload files: %w", err))
 		}
@@ -456,7 +477,7 @@ func (r *Runtime) delete(ctx context.Context, inst *instance, b Boundary) error 
 		return r.observeOperation(context.WithoutCancel(ctx), inst, opID, OperationDeletion, OperationCompleted)
 	}
 	if b == BoundaryDeletion {
-		if err := r.saveState(ctx, inst); err != nil {
+		if err := r.saveState(ctx, r.backendOf(inst), inst.WorkspaceID, inst.ID); err != nil {
 			return errors.Join(err, r.observeOperation(context.WithoutCancel(ctx), inst, opID, OperationDeletion, OperationFailed))
 		}
 	}

@@ -14,9 +14,6 @@ import (
 // stopGrace is how long a server gets to write its files before it is killed.
 const stopGrace = "10"
 
-// stateLabel records the directory a container keeps between runs.
-const stateLabel = "agentarea.io/state-path"
-
 // maxArchive leaves room for tar's own blocks around the largest state.
 const maxArchive = workload.MaxStateBytes + 32<<20
 
@@ -45,7 +42,7 @@ func (b *Backend) stateful(ctx context.Context, instanceID string) (name, dir st
 	if err = info.ownedBy(instanceID); err != nil {
 		return "", "", inspected{}, err
 	}
-	return name, info.Config.Labels[stateLabel], info, nil
+	return name, info.Config.Labels[workload.StatePathLabel], info, nil
 }
 
 // Restore puts state into the created container's volume and starts it.

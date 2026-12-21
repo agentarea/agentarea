@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"path"
 
+	"github.com/google/uuid"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/store"
@@ -60,25 +63,33 @@ func (r *Runtime) loadState(ctx context.Context, inst *instance, spec workload.S
 	return files, b, nil
 }
 
-// saveState keeps a workload's files before it is removed. A failure keeps
-// the workload: removing it would lose them.
-func (r *Runtime) saveState(ctx context.Context, inst *instance) error {
-	if r.d.State == nil {
+// saveState keeps a workload's files before b removes it. Only the run that
+// last started with the kept files gives them back: a container that never
+// started, was replaced elsewhere, or is older than a push has nothing to
+// keep. A failure keeps the workload: removing it would lose them.
+func (r *Runtime) saveState(ctx context.Context, b workload.Backend, workspaceID, instanceID string) error {
+	sb, ok := b.(workload.Stateful)
+	if r.d.State == nil || !ok {
 		return nil
 	}
-	dir, err := statePath(inst.Spec)
-	if err != nil || dir == "" {
-		// A spec that no longer reads never started this workload with files.
-		return nil //nolint:nilerr // see above
+	current, err := r.stateRevision(ctx, instanceID)
+	if err != nil || current == "" {
+		return err
 	}
-	b, ok := r.backendOf(inst).(workload.Stateful)
-	if !ok {
+	st, err := b.Status(ctx, instanceID)
+	if errors.Is(err, workload.ErrNotFound) {
 		return nil
 	}
-	raw, err := b.Save(ctx, inst.ID)
-	// A workload started before its spec kept files, or by an agent that keeps
-	// none, never had any.
-	if errors.Is(err, workload.ErrNotFound) || errors.Is(err, workload.ErrStateUnsupported) || err == nil && raw == nil {
+	if err != nil {
+		return fmt.Errorf("inspect MCP instance %s before saving its files: %w", instanceID, err)
+	}
+	dir := st.Labels[workload.StatePathLabel]
+	if dir == "" || st.Labels[workload.StateRevisionLabel] != current {
+		r.d.Log.InfoContext(ctx, "an MCP workload is not the run whose files are kept; they are not taken from it", "instance_id", instanceID)
+		return nil
+	}
+	raw, err := sb.Save(ctx, instanceID)
+	if errors.Is(err, workload.ErrNotFound) || err == nil && raw == nil {
 		return nil
 	}
 	var files []byte
@@ -88,16 +99,64 @@ func (r *Runtime) saveState(ctx context.Context, inst *instance) error {
 	}
 	if refused := (*workload.StateError)(nil); errors.As(err, &refused) {
 		// Files that can never be kept must not hold the workload for good.
-		r.d.Log.ErrorContext(ctx, "an MCP server's files cannot be kept; those of its previous run stay", "instance_id", inst.ID, "error", err)
+		r.d.Log.ErrorContext(ctx, "an MCP server's files cannot be kept; those of its previous run stay", "instance_id", instanceID, "error", err)
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("save the files of MCP instance %s: %w", inst.ID, err)
+		return fmt.Errorf("save the files of MCP instance %s: %w", instanceID, err)
 	}
-	if err := r.d.State.Save(ctx, inst.WorkspaceID, inst.ID, files); err != nil {
-		return fmt.Errorf("keep the files of MCP instance %s: %w", inst.ID, err)
+	if err := r.d.State.Save(ctx, workspaceID, instanceID, files); err != nil {
+		return fmt.Errorf("keep the files of MCP instance %s: %w", instanceID, err)
 	}
 	return nil
+}
+
+func (r *Runtime) stateRevision(ctx context.Context, instanceID string) (string, error) {
+	id, err := parseID(instanceID)
+	if err != nil {
+		return "", err
+	}
+	var rev string
+	err = r.readQ(ctx, func(s *store.Queries) error {
+		rev, err = s.StateRevision(ctx, id)
+		if store.IsNoRows(err) {
+			return nil
+		}
+		return err
+	})
+	if err != nil {
+		return "", fmt.Errorf("read which run of MCP instance %s keeps its files: %w", instanceID, err)
+	}
+	return rev, nil
+}
+
+// setStateRevision makes revision the run whose files are kept; uuid.Nil: none.
+func (r *Runtime) setStateRevision(ctx context.Context, instanceID string, revision uuid.UUID) error {
+	id, err := parseID(instanceID)
+	if err != nil {
+		return err
+	}
+	if err := r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+		return store.New(q).SetStateRevision(ctx, store.SetStateRevisionParams{InstanceID: id,
+			Revision: uuid.NullUUID{UUID: revision, Valid: revision != uuid.Nil}})
+	}); err != nil {
+		return fmt.Errorf("record which run of MCP instance %s keeps its files: %w", instanceID, err)
+	}
+	return nil
+}
+
+// staleState is whether a workload that exists is not the run its files are
+// kept from, though its spec keeps some: it is replaced, not used.
+func (r *Runtime) staleState(ctx context.Context, inst *instance, st workload.Status) (bool, error) {
+	if r.d.State == nil {
+		return false, nil
+	}
+	dir, err := statePath(inst.Spec)
+	if err != nil || dir == "" {
+		return false, err
+	}
+	current, err := r.stateRevision(ctx, inst.ID)
+	return err == nil && (current == "" || st.Labels[workload.StateRevisionLabel] != current), err
 }
 
 // PullState returns the files kept for an instance, nil when there are none:
@@ -110,9 +169,9 @@ func (r *Runtime) PullState(ctx context.Context, instanceID string) ([]byte, err
 	return r.d.State.Load(ctx, inst.WorkspaceID, inst.ID)
 }
 
-// PushState replaces the files kept for an instance. Its workload is stopped
-// first, or its own files would replace these when it stops; one serving a
-// call is gateway.ErrInstanceBusy.
+// PushState replaces the files kept for an instance. A workload that runs is
+// no longer the one they are taken from, so it is stopped or, when that
+// fails, replaced on the next call. One serving a call is a conflict.
 func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []byte) error {
 	files, err := workload.NormalizeState(archive, "")
 	if refused := (*workload.StateError)(nil); errors.As(err, &refused) {
@@ -125,7 +184,7 @@ func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []by
 	if err != nil {
 		return err
 	}
-	return r.withInstanceLock(ctx, instanceID, func(ctx context.Context) error {
+	err = r.withInstanceLock(ctx, instanceID, func(ctx context.Context) error {
 		inst, err := r.keeper(ctx, instanceID)
 		if err != nil {
 			return err
@@ -138,27 +197,41 @@ func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []by
 			return err
 		}
 		if active {
-			return &retirementError{conflict: true, err: gateway.ErrInstanceBusy}
+			return gateway.ErrInstanceBusy
 		}
-		if live(inst.State) {
-			if err := r.resolveForRemoval(ctx, inst); err != nil {
-				return err
-			}
-			if err := r.retireNow(ctx, id, inst, ReasonFilesReplaced); err != nil {
-				return err
-			}
+		if err := r.d.State.Save(ctx, inst.WorkspaceID, inst.ID, files); err != nil {
+			return err
 		}
-		return r.d.State.Save(ctx, inst.WorkspaceID, inst.ID, files)
+		if err := r.setStateRevision(ctx, inst.ID, uuid.Nil); err != nil {
+			return err
+		}
+		if !live(inst.State) {
+			return nil
+		}
+		err = r.resolveForRemoval(ctx, inst)
+		if err == nil {
+			err = r.retireNow(ctx, id, inst, ReasonFilesReplaced)
+		}
+		if err != nil {
+			r.d.Log.WarnContext(ctx, "an MCP workload whose files were replaced did not stop; the next call replaces it", "instance_id", inst.ID, "error", err)
+		}
+		return nil
 	})
+	if errors.Is(err, gateway.ErrInstanceBusy) || errors.Is(err, gateway.ErrStartInProgress) {
+		return &retirementError{conflict: true, err: err}
+	}
+	return err
 }
 
-// DropState deletes the files kept for an instance about to be deleted,
-// whatever its spec says now.
+// DropState deletes the files kept for a deleted instance, under its lock: a
+// push that waited for it finds the instance gone.
 func (r *Runtime) DropState(ctx context.Context, workspaceID, instanceID string) error {
 	if r.d.State == nil {
 		return nil
 	}
-	return r.d.State.Delete(ctx, workspaceID, instanceID)
+	return r.withInstanceLock(ctx, instanceID, func(ctx context.Context) error {
+		return r.d.State.Delete(ctx, workspaceID, instanceID)
+	})
 }
 
 func (r *Runtime) keeper(ctx context.Context, instanceID string) (*instance, error) {

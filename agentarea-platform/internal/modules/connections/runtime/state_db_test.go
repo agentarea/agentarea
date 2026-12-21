@@ -13,6 +13,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 )
 
 type memState struct {
@@ -43,17 +44,43 @@ func (m *memState) Delete(_ context.Context, ws, id string) error {
 	return m.err
 }
 
-// statefulMachine is a machine whose agent keeps files.
+// statefulMachine is a machine whose agent keeps files: one container per
+// instance, created, then started with its files, then removed.
 type statefulMachine struct {
 	*fakeMachine
+	container  *workload.Status
 	restored   [][]byte
 	held       []byte
 	restoreErr error
 	saveErr    error
 }
 
+func (m *statefulMachine) Create(ctx context.Context, s workload.Spec) (workload.Status, error) {
+	labels := map[string]string{workload.StateRevisionLabel: s.Labels[workload.StateRevisionLabel]}
+	m.container = &workload.Status{Status: "running", Labels: labels}
+	if s.StatePath != "" {
+		m.container.Status, labels[workload.StatePathLabel] = "starting", s.StatePath
+	}
+	return m.fakeMachine.Create(ctx, s)
+}
+
+func (m *statefulMachine) Status(context.Context, string) (workload.Status, error) {
+	if m.container == nil {
+		return workload.Status{}, workload.ErrNotFound
+	}
+	return *m.container, nil
+}
+
+func (m *statefulMachine) Delete(ctx context.Context, id string) error {
+	m.container = nil
+	return m.fakeMachine.Delete(ctx, id)
+}
+
 func (m *statefulMachine) Restore(_ context.Context, _ string, state []byte) error {
 	m.restored = append(m.restored, state)
+	if m.restoreErr == nil {
+		m.container.Status = "running"
+	}
 	return m.restoreErr
 }
 
@@ -100,7 +127,6 @@ func newStateRig(t *testing.T) (*dbRig, *statefulMachine, *memState, uuid.UUID) 
 	g, fm, _, _ := newMachineRig(t, box)
 	g.r.d.State = kept
 	m := &statefulMachine{fakeMachine: &fakeMachine{id: box}, held: tarOf(t, "state/launch.json", "from the run")}
-	m.statuses = []statusReply{{err: workload.ErrNotFound}, {status: "running"}}
 	g.r.d.Machines = &Machines{Placement: fm, Backend: func(string) (MachineBackend, error) { return m, nil }}
 	id := g.instanceOn(box)
 	g.exec(`UPDATE mcp_server_instances SET json_spec = '{"image": "ghcr.io/acme/mcp:1", "state": {"path": "/state"}}' WHERE id = $1`, id)
@@ -170,6 +196,10 @@ func TestFilesAreNotReplacedDuringACall(t *testing.T) {
 	if err := g.r.PushState(context.Background(), id.String(), tarOf(t, "a", "b")); !errors.Is(err, gateway.ErrInstanceBusy) {
 		t.Errorf("err = %v, want ErrInstanceBusy", err)
 	}
+	var refused *service.RuntimeRetirementError
+	if err := g.r.PushState(context.Background(), id.String(), tarOf(t, "a", "b")); !errors.As(err, &refused) || !refused.Conflict {
+		t.Errorf("err = %v, want a conflict", err)
+	}
 	if len(kept.files) != 0 {
 		t.Error("files were kept during a call")
 	}
@@ -184,6 +214,105 @@ func TestAServerWhoseFilesCannotBeSavedIsNotRemoved(t *testing.T) {
 	}
 	if len(m.removed) != 0 {
 		t.Error("the server was removed with its files")
+	}
+	if _, err := g.admit(id); err == nil || len(m.removed) != 0 {
+		t.Errorf("the next call replaced the server without its files: %v, removed %d", err, len(m.removed))
+	}
+	m.saveErr = nil
+	g.serveOnce(id)
+	if bodyOf(t, m.restored[len(m.restored)-1], "launch.json") != "from the run" {
+		t.Error("the next run did not start with the files of the last")
+	}
+}
+
+func (g *dbRig) kept(id uuid.UUID) string {
+	g.t.Helper()
+	got, err := g.r.PullState(context.Background(), id.String())
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	return bodyOf(g.t, got, "launch.json")
+}
+
+func TestAContainerThatNeverStartedDoesNotReplaceTheFiles(t *testing.T) {
+	g, m, _, id := newStateRig(t)
+	ctx := context.Background()
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "pushed")); err != nil {
+		t.Fatal(err)
+	}
+	g.serveOnce(id)
+	// The process died between creating the next container and starting it.
+	m.container = &workload.Status{Status: "starting", Labels: map[string]string{
+		workload.StatePathLabel: "/state", workload.StateRevisionLabel: uuid.NewString()}}
+	m.held = tarOf(t, "state/launch.json", "half copied")
+	if err := g.r.Retire(ctx, id.String()); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.kept(id); got != "pushed" {
+		t.Errorf("kept %q", got)
+	}
+}
+
+func TestFilesPushedAfterAFailedStopStay(t *testing.T) {
+	g, m, _, id := newStateRig(t)
+	ctx := context.Background()
+	g.serveOnce(id)
+	m.saveErr = errors.New("disk failed")
+	if err := g.r.Retire(ctx, id.String()); err == nil {
+		t.Fatal("retired a server whose files were lost")
+	}
+	m.saveErr = nil
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "pushed")); err != nil {
+		t.Fatal(err)
+	}
+	g.serveOnce(id)
+	if got := bodyOf(t, m.restored[len(m.restored)-1], "launch.json"); got != "pushed" {
+		t.Errorf("the next run started with %q", got)
+	}
+}
+
+func TestAnOldContainerIsReplacedNotAdopted(t *testing.T) {
+	g, m, _, id := newStateRig(t)
+	g.serveOnce(id)
+	old := *m.container
+	if err := g.r.PushState(context.Background(), id.String(), tarOf(t, "launch.json", "pushed")); err != nil {
+		t.Fatal(err)
+	}
+	m.container = &old
+	g.serveOnce(id)
+	if m.creates != 2 || bodyOf(t, m.restored[1], "launch.json") != "pushed" {
+		t.Errorf("the old container served: %d creates", m.creates)
+	}
+}
+
+func TestAMachineThatWasAwayGivesItsFilesBack(t *testing.T) {
+	g, m, _, id := newStateRig(t)
+	ctx := context.Background()
+	g.serveOnce(id)
+	fm := g.r.d.Machines.Placement.(*fakeMachines)
+	fm.connected = nil
+	if err := g.r.Lost(ctx, m.id); err != nil {
+		t.Fatal(err)
+	}
+	if g.boundMachine(id) != "" {
+		t.Fatal("the lost machine still holds the workload")
+	}
+	fm.connected = []string{m.id}
+	m.running = []string{id.String()}
+	if err := g.r.Connected(ctx, g.ws, m.id); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.kept(id); got != "from the run" {
+		t.Errorf("kept %q", got)
+	}
+}
+
+func TestFilesTooLargeToKeepDoNotHoldTheServer(t *testing.T) {
+	g, m, _, id := newStateRig(t)
+	g.serveOnce(id)
+	m.saveErr = &workload.StateError{Reason: "larger than 40 MiB"}
+	if err := g.r.Retire(context.Background(), id.String()); err != nil || len(m.removed) != 1 {
+		t.Errorf("err = %v, removed %d", err, len(m.removed))
 	}
 }
 

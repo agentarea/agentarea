@@ -81,7 +81,7 @@ func (c Config) fromSpec(spec workload.Spec) (container, error) {
 	}
 	labels := make(map[string]string, len(spec.Labels)+3)
 	for k, v := range spec.Labels {
-		if k != ownerLabel && k != stateLabel {
+		if k != ownerLabel && k != workload.StatePathLabel {
 			labels[k] = v
 		}
 	}
@@ -118,7 +118,7 @@ func (c Config) runArgs(ct container) []string {
 	}
 	args = append(args, "--name", ct.name, "--network", c.Network)
 	if ct.statePath != "" {
-		args = append(args, "-v", ct.statePath, "--label", stateLabel+"="+ct.statePath)
+		args = append(args, "-v", ct.statePath, "--label", workload.StatePathLabel+"="+ct.statePath)
 	}
 	for _, k := range slices.Sorted(maps.Keys(ct.environment)) {
 		args = append(args, "-e", k+"="+ct.environment[k])

@@ -223,7 +223,7 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 		}
 		if err := r.markReadyAndBeginRequest(ctx, id, rid); err != nil {
 			report.Fail(gateway.StepAdmission)
-			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failureMarkTimeout)
+			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 			defer cancel()
 			return errors.Join(err, r.remove(fctx, inst), r.markFailed(fctx, id, err))
 		}

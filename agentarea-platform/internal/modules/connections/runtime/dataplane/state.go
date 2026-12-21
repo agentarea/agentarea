@@ -3,6 +3,7 @@ package dataplane
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,7 +17,7 @@ import (
 const (
 	// maxState bounds an archive on the wire: the largest state and tar's own blocks.
 	maxState     = workload.MaxStateBytes + 32<<20
-	stateTimeout = 3 * time.Minute
+	stateTimeout = time.Minute
 )
 
 var _ workload.Stateful = (*Client)(nil)
@@ -62,6 +63,10 @@ func (h *host) save(w http.ResponseWriter, r *http.Request) {
 	state, err := s.Save(r.Context(), id)
 	if err != nil {
 		h.log.Error("data plane failed to save an instance's files", "instance_id", id, "error", err)
+		if refused := (*workload.StateError)(nil); errors.As(err, &refused) {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error(), "reason": refused.Reason})
+			return
+		}
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -118,6 +123,14 @@ func (c *Client) state(ctx context.Context, method, path string, body []byte) ([
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		re := &ResponseError{Status: resp.StatusCode, Method: method, Path: path, Body: strings.TrimSpace(string(out[:min(len(out), maxReason)]))}
+		if resp.StatusCode == http.StatusUnprocessableEntity {
+			var refused struct {
+				Reason string `json:"reason"`
+			}
+			if json.Unmarshal(out, &refused) == nil && refused.Reason != "" {
+				return nil, &workload.StateError{Reason: refused.Reason[:min(len(refused.Reason), maxReason)]}
+			}
+		}
 		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusNotImplemented {
 			re.Reason = "this machine's agent cannot keep an MCP server's files; update it"
 			return nil, errors.Join(workload.ErrStateUnsupported, re)

@@ -27,16 +27,17 @@ GeoIP is off: its database is not baked in.
 ## What it keeps
 
 The session a page opens in by default starts from `/state/launch.json` and is
-written back there every 30 seconds: cookies and localStorage in Playwright's
+written back there every 30 seconds and at a stop: cookies and localStorage in Playwright's
 `storageState` format. `/state` lasts between runs where the platform keeps a
-server's files (`"state": {"path": "/state"}` in the spec); elsewhere it is
-empty at every start. Sessions opened with `create_session` are not kept;
+server's files; elsewhere it is empty at every start. Ask for it with
+`"state": {"path": "/state"}` in the spec of a connection that runs on a
+workspace's own machine: a platform host refuses to start a server with it. Sessions opened with `create_session` are not kept;
 `save_context` writes one to a file under `/state`.
 
 ## Spec
 
 `docker_image_url` = the image, json_spec
-`{"type": "docker", "port": 8080, "resources": {"limits": {"memory": "2g", "cpu": "2.0"}}, "state": {"path": "/state"}}`,
+`{"type": "docker", "port": 8080, "resources": {"limits": {"memory": "2g", "cpu": "2.0"}}}`,
 plus `"egress": {"required": true}` to forbid starting on a platform host
 without an exit.
 

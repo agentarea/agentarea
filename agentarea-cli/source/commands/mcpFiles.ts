@@ -16,6 +16,8 @@ const USAGE = `Usage:
   agentarea mcp files pull <connection> <dir>   download the files of its last finished run
 <connection> is a connection's name or id.`;
 
+const PAGE = 100;
+
 type Named = {id: string; name: string};
 
 /** The connection `wanted` names by id or by an exact, unambiguous name. */
@@ -45,14 +47,21 @@ function describe(error: unknown): string {
 }
 
 async function findConnection(wanted: string): Promise<Named> {
-	const {data, error} = await listConnectionsV1ConnectionsGet({
-		query: {kind: 'mcp'},
-	});
-	if (error ?? !data) {
-		throw new Error(`Listing connections failed: ${describe(error)}`);
-	}
+	const rows: Named[] = [];
+	for (;;) {
+		// eslint-disable-next-line no-await-in-loop
+		const {data, error} = await listConnectionsV1ConnectionsGet({
+			query: {kind: 'mcp', limit: PAGE, offset: rows.length},
+		});
+		if (error ?? !data) {
+			throw new Error(`Listing connections failed: ${describe(error)}`);
+		}
 
-	return pickConnection(data as unknown as Named[], wanted);
+		rows.push(...data.items);
+		if (data.items.length === 0 || rows.length >= data.total) {
+			return pickConnection(rows, wanted);
+		}
+	}
 }
 
 async function push(target: Named, dir: string): Promise<void> {
