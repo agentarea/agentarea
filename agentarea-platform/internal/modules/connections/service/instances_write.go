@@ -729,6 +729,12 @@ func (s *Service) DeleteInstance(ctx context.Context, c authn.Caller, id uuid.UU
 		if err := s.retire(ctx, inst.ID); err != nil {
 			return err
 		}
+		// They may hold logins: a connection is not deleted without them.
+		if rt, ok := s.d.Runtime.(RuntimeFiles); ok {
+			if err := rt.DropState(ctx, inst.WorkspaceID, inst.ID); err != nil {
+				return fmt.Errorf("delete the files of MCP server %s: %w", inst.ID, err)
+			}
+		}
 	}
 	var owned []domain.AuthConfig
 	err = s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, tx db.Session) error {

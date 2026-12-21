@@ -25862,6 +25862,74 @@ export type VerifyConnectionV1ConnectionsConnectionIdVerifyPostResponses = {
   200: unknown;
 };
 
+export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetData = {
+  body?: never;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/files";
+};
+
+export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetError =
+  PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors[keyof PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors];
+
+export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: Blob | File;
+  /**
+   * No files are kept yet
+   */
+  204: void;
+};
+
+export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponse =
+  PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses[keyof PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses];
+
+export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutData = {
+  body: Blob | File;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/files";
+};
+
+export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutError =
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors[keyof PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors];
+
+export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse =
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses[keyof PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses];
+
 export type ProbeConnectionV1ConnectionsConnectionIdProbePostData = {
   body?: never;
   path: {

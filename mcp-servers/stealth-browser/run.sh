@@ -45,4 +45,4 @@ ln -sfn /opt/browser-home/.cache/camoufox "$HOME/.cache/camoufox"
 export MOZ_DISABLE_CONTENT_SANDBOX=1 MOZ_DISABLE_GMP_SANDBOX=1 MOZ_DISABLE_RDD_SANDBOX=1 \
   MOZ_DISABLE_SOCKET_PROCESS_SANDBOX=1 MOZ_DISABLE_UTILITY_SANDBOX=1
 
-exec /opt/mcp-base/venv/bin/python -m mcp_base node "$dir/node_modules/camoufox-mcp/dist/index.js"
+exec /opt/mcp-base/venv/bin/python -m mcp_base node "$dir/start.mjs" "$dir/node_modules/camoufox-mcp/dist"

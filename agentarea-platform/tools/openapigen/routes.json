@@ -648,6 +648,14 @@
   "router_file": "mcp_server_instances"
  },
  {
+  "operation_id": "pull_connection_files_v1_connections__connection_id__files_get",
+  "router_file": "mcp_server_instances"
+ },
+ {
+  "operation_id": "push_connection_files_v1_connections__connection_id__files_put",
+  "router_file": "mcp_server_instances"
+ },
+ {
   "operation_id": "list_mcp_servers_v1_mcp_servers__get",
   "router_file": "mcp_servers_specifications"
  },

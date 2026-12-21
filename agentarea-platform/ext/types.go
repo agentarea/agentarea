@@ -293,6 +293,9 @@ type MCPStateStore interface {
 	// Load returns nil when nothing is kept yet.
 	Load(ctx context.Context, workspaceID, instanceID string) ([]byte, error)
 	Save(ctx context.Context, workspaceID, instanceID string, state []byte) error
+	// Delete drops what is kept, when the instance is deleted; keeping
+	// nothing is not an error.
+	Delete(ctx context.Context, workspaceID, instanceID string) error
 }
 
 // MCPWorkload is the part of an MCP workload a hook may change, and what

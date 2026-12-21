@@ -36,6 +36,13 @@ func (m *memState) Save(_ context.Context, ws, id string, state []byte) error {
 	return m.err
 }
 
+func (m *memState) Delete(_ context.Context, ws, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.files, ws+"/"+id)
+	return m.err
+}
+
 // statefulMachine is a machine whose agent keeps files.
 type statefulMachine struct {
 	*fakeMachine

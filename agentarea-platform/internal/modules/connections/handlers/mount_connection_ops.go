@@ -52,6 +52,10 @@ func mountConnectionOps(g group) {
 	route(base, request{pathUUIDs: id, body: sharingBody}, http.MethodPut, one+"/sharing", setSharing, view)
 	route(admin, request{pathUUIDs: id}, http.MethodGet, one+"/environment", connectionEnvironment, mcp("environment"))
 	route(admin, request{pathUUIDs: id}, http.MethodGet, one+"/oauth-links", connectionOAuthLinks, mcp("oauth-links"))
+	if ports.Runtime {
+		route(base, request{pathUUIDs: id}, http.MethodGet, one+"/files", pullFiles, edit, sends, mcp("files"))
+		route(base, request{pathUUIDs: id}, http.MethodPut, one+"/files", pushFiles, edit, sends, mcp("files"))
+	}
 	if ports.Consumers {
 		route(base, request{pathUUIDs: id}, http.MethodGet, one+"/consumers", connectionConsumers, view)
 	}

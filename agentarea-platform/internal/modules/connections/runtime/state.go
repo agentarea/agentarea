@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"path"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 )
 
 // StateStore keeps, per instance, the files its server has between runs.
@@ -16,10 +18,13 @@ type StateStore interface {
 	// Load returns nil when nothing is kept yet.
 	Load(ctx context.Context, workspaceID, instanceID string) ([]byte, error)
 	Save(ctx context.Context, workspaceID, instanceID string, state []byte) error
+	Delete(ctx context.Context, workspaceID, instanceID string) error
 }
 
 // ErrNoState is a connection whose server keeps no files.
-var ErrNoState = errors.New("this MCP server keeps no files: its spec declares no state path, or this deployment keeps none")
+var ErrNoState error = &domain.Invalid{Msg: "this MCP server keeps no files: its spec declares no state path, or this deployment keeps none"}
+
+var _ service.RuntimeFiles = (*Runtime)(nil)
 
 // statePath reads json_spec.state: only {"path": "/dir"} is one.
 func statePath(js map[string]any) (string, error) {
@@ -110,6 +115,9 @@ func (r *Runtime) PullState(ctx context.Context, instanceID string) ([]byte, err
 // call is gateway.ErrInstanceBusy.
 func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []byte) error {
 	files, err := workload.NormalizeState(archive, "")
+	if refused := (*workload.StateError)(nil); errors.As(err, &refused) {
+		return &domain.Invalid{Msg: refused.Error()}
+	}
 	if err != nil {
 		return err
 	}
@@ -130,7 +138,7 @@ func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []by
 			return err
 		}
 		if active {
-			return gateway.ErrInstanceBusy
+			return &retirementError{conflict: true, err: gateway.ErrInstanceBusy}
 		}
 		if live(inst.State) {
 			if err := r.resolveForRemoval(ctx, inst); err != nil {
@@ -142,6 +150,15 @@ func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []by
 		}
 		return r.d.State.Save(ctx, inst.WorkspaceID, inst.ID, files)
 	})
+}
+
+// DropState deletes the files kept for an instance about to be deleted,
+// whatever its spec says now.
+func (r *Runtime) DropState(ctx context.Context, workspaceID, instanceID string) error {
+	if r.d.State == nil {
+		return nil
+	}
+	return r.d.State.Delete(ctx, workspaceID, instanceID)
 }
 
 func (r *Runtime) keeper(ctx context.Context, instanceID string) (*instance, error) {
