@@ -18772,10 +18772,47 @@
         "title": "TaskCreate",
         "type": "object"
       },
+      "TaskAcceptance": {
+        "additionalProperties": false,
+        "description": "A check on a run's result: another agent reads the task's files and answers pass or fail; failing notes go back to the executor.",
+        "properties": {
+          "agent_id": {
+            "description": "UUID of the agent that checks the result.",
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "repairs": {
+            "default": 2,
+            "description": "How many times the executor may continue after a failed check before the task goes to a human.",
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Repairs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agent_id"
+        ],
+        "title": "TaskAcceptance",
+        "type": "object"
+      },
       "TaskDefinitionCreate": {
         "additionalProperties": false,
         "description": "A saved task: the agent, what to ask it, and the parameters to ask with.",
         "properties": {
+          "acceptance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAcceptance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional check of each run's result.",
+            "title": "Acceptance"
+          },
           "agent_id": {
             "description": "UUID of the agent that runs the task.",
             "format": "uuid",
@@ -18813,6 +18850,17 @@
       },
       "TaskDefinitionResponse": {
         "properties": {
+          "acceptance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAcceptance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptance"
+          },
           "agent_id": {
             "format": "uuid",
             "title": "Agent Id",
@@ -18889,6 +18937,18 @@
         "additionalProperties": false,
         "description": "Changes to a saved task; a field left out stays as it is.",
         "properties": {
+          "acceptance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAcceptance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null removes the check.",
+            "title": "Acceptance"
+          },
           "agent_id": {
             "anyOf": [
               {

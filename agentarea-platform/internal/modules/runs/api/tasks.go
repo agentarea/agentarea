@@ -58,6 +58,23 @@ type TaskRequest struct {
 	// Attachments are workspace files the task receives as inputs/attachments/<Name>; a
 	// follow-up routed into a running task adds them there and names them in its message.
 	Attachments []TaskAttachment
+	// Acceptance is the check of the run's result; nil for none.
+	Acceptance *Acceptance
+}
+
+// AcceptanceMetadataKey is the task metadata key a run's acceptance check is stored under.
+const AcceptanceMetadataKey = "acceptance"
+
+// Acceptance names the agent that checks a run's result and how many times the executor may
+// continue after a failed check.
+type Acceptance struct {
+	AgentID string
+	Repairs int
+}
+
+// Metadata is the acceptance as task metadata carries it.
+func (a Acceptance) Metadata() map[string]any {
+	return map[string]any{"agent_id": a.AgentID, "repairs": a.Repairs}
 }
 
 // TaskAttachment is a file of the workspace's files (Key) a task receives, with the digest and

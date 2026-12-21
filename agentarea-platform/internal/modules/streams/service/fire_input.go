@@ -11,6 +11,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	streamsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 )
 
@@ -167,6 +168,8 @@ func resolveTaskQuery(t domain.Trigger, triggerData map[string]any, def *TaskDef
 type TaskDefinitionText struct {
 	Description string
 	Parameters  map[string]any
+	// Acceptance is the check of each run's result; nil for none.
+	Acceptance *streamsapi.TaskAcceptance
 }
 
 // taskInput is TriggerTaskInput: the ask, the message, and the input file a large event needs.

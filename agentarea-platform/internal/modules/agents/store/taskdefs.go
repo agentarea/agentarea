@@ -24,12 +24,14 @@ type TaskDefRow struct {
 	Description string
 	AgentID     uuid.UUID
 	Parameters  []byte
+	// Acceptance is the stored JSON, nil when the definition has none.
+	Acceptance []byte
 }
 
 func taskDefRow(r TaskDefinition) TaskDefRow {
 	return TaskDefRow{
 		ID: r.ID, CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time, CreatedBy: r.CreatedBy,
-		Name: r.Name, Description: r.Description, AgentID: r.AgentID, Parameters: r.Parameters,
+		Name: r.Name, Description: r.Description, AgentID: r.AgentID, Parameters: r.Parameters, Acceptance: r.Acceptance,
 	}
 }
 
@@ -37,7 +39,7 @@ func taskDefRow(r TaskDefinition) TaskDefRow {
 func (TaskDefs) Insert(ctx context.Context, s db.Session, createdBy string, d TaskDefRow, now time.Time) error {
 	return New(s.Q()).InsertTaskDef(ctx, InsertTaskDefParams{
 		ID: d.ID, Now: naive(now), WorkspaceID: s.Workspace().ID(), CreatedBy: createdBy, Name: d.Name,
-		Description: d.Description, AgentID: d.AgentID, Parameters: d.Parameters,
+		Description: d.Description, AgentID: d.AgentID, Parameters: d.Parameters, Acceptance: d.Acceptance,
 	})
 }
 
@@ -73,7 +75,7 @@ func (TaskDefs) List(ctx context.Context, s db.Session, agent *uuid.UUID, limit 
 // Update writes the mutable columns of d.
 func (TaskDefs) Update(ctx context.Context, s db.Session, d TaskDefRow, now time.Time) error {
 	return New(s.Q()).UpdateTaskDef(ctx, UpdateTaskDefParams{
-		Name: d.Name, Description: d.Description, AgentID: d.AgentID, Parameters: d.Parameters,
+		Name: d.Name, Description: d.Description, AgentID: d.AgentID, Parameters: d.Parameters, Acceptance: d.Acceptance,
 		Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: d.ID,
 	})
 }

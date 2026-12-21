@@ -117,6 +117,12 @@ func (r *agentRun) handleCompletion(ctx workflow.Context, c ToolCall, answerChec
 		r.validationFeedback(c, validation)
 		return nil
 	}
+	if a, ok := r.acceptance(); ok && outcome == "completed" && workflow.GetVersion(ctx, versionAcceptanceCheck, workflow.DefaultVersion, 1) == 1 {
+		accepted, err := r.accept(ctx, c, a, text, paths)
+		if err != nil || !accepted {
+			return err
+		}
+	}
 	blockedTurn := outcome == "blocked" && r.endsTurnBlocked(ctx)
 	if (outcome == "completed" || blockedTurn) && !answerChecked {
 		spent := r.tokensUsed

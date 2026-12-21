@@ -326,6 +326,15 @@ type BundleOpenAPIs interface {
 type BundleTaskSpec struct {
 	Name, Prompt, AgentID string
 	Parameters            map[string]any
+	// Acceptance is the check of each run's result; nil for none.
+	Acceptance *BundleTaskAcceptance
+}
+
+// BundleTaskAcceptance is a task's check: the agent that reads the result and how many times the
+// executor may continue after a failed check.
+type BundleTaskAcceptance struct {
+	AgentID string
+	Repairs int
 }
 
 // BundleTaskRef is a saved task of the workspace and the agent it runs.

@@ -60,7 +60,7 @@ func openAPIFields() []string {
 }
 
 func taskFields() []string {
-	return []string{"name", "display_name", "agent", "parameters", "renamed_from"}
+	return []string{"name", "display_name", "agent", "parameters", "acceptance", "renamed_from"}
 }
 
 func projectFields() []string {

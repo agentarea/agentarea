@@ -18,8 +18,12 @@ func (t lateTaskDefRunner) Start(ctx context.Context, c authn.Caller, run agents
 	for _, m := range run.Parameters {
 		params[m.Key] = m.Value
 	}
-	return t.m.runsSurface.DefinitionRuns().StartDefinition(ctx, c, runsapi.DefinitionRun{
+	in := runsapi.DefinitionRun{
 		DefinitionID: run.DefinitionID, AgentID: run.AgentID, Description: run.Description,
 		Parameters: params, CreatedVia: run.CreatedVia,
-	})
+	}
+	if run.Acceptance != nil {
+		in.Acceptance = &runsapi.Acceptance{AgentID: run.Acceptance.AgentID, Repairs: run.Acceptance.Repairs}
+	}
+	return t.m.runsSurface.DefinitionRuns().StartDefinition(ctx, c, in)
 }

@@ -168,6 +168,8 @@ type ContinuedState struct {
 	ValidationState      string                         `json:"validation_state"`
 	ValidationRepairs    int                            `json:"validation_repair_attempts"`
 	ValidationTerminal   bool                           `json:"validation_terminal"`
+	AcceptanceRepairs    int                            `json:"acceptance_repairs,omitempty"`
+	AcceptanceChecks     int                            `json:"acceptance_checks,omitempty"`
 	PendingEvents        []Event                        `json:"pending_events"`
 	BudgetWarningSent    bool                           `json:"budget_warning_sent"`
 	Currency             string                         `json:"currency"`

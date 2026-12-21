@@ -204,7 +204,7 @@ func (f firer) fire(ctx context.Context) (Firing, error) {
 			ex, err := f.record(ctx, ExecFailed, reason, "", 0)
 			return Firing{Outcome: OutcomeError, Reason: reason, Execution: ex}, err
 		}
-		def = &TaskDefinitionText{Description: d.Description, Parameters: d.Parameters}
+		def = &TaskDefinitionText{Description: d.Description, Parameters: d.Parameters, Acceptance: d.Acceptance}
 	}
 	if r.TaskID != "" {
 		if done, firing, err := f.retried(ctx, def); done || err != nil {
@@ -355,11 +355,15 @@ func (f firer) submit(ctx context.Context, def *TaskDefinitionText, answers map[
 	if t.TaskDefinitionID != nil {
 		prov.TaskDefinitionID = *t.TaskDefinitionID
 	}
-	sub, err := f.s.d.Tasks.Submit(ctx, f.ws, runsapi.TaskRequest{
+	req := runsapi.TaskRequest{
 		TaskID: taskID, AgentID: t.AgentID, Description: in.message,
 		UserID: firstOf(r.FiredBy, r.Caller, t.CreatedBy), Parameters: params, Provenance: prov, Claim: r.Claim,
 		Attachments: files,
-	})
+	}
+	if def != nil && def.Acceptance != nil {
+		req.Acceptance = &runsapi.Acceptance{AgentID: def.Acceptance.AgentID, Repairs: def.Acceptance.Repairs}
+	}
+	sub, err := f.s.d.Tasks.Submit(ctx, f.ws, req)
 	if err != nil {
 		return Firing{}, err
 	}

@@ -23,13 +23,17 @@ type TaskDefsToolset struct {
 
 var _ api.TaskDefs = TaskDefsToolset{}
 
-func taskDefOut(d store.TaskDefRow) api.TaskDef {
+func taskDefOut(d store.TaskDefRow) (api.TaskDef, error) {
 	params := json.RawMessage(d.Parameters)
 	if len(params) == 0 || string(params) == "null" {
 		params = json.RawMessage("{}")
 	}
+	acceptance, err := api.DecodeTaskAcceptance(d.Acceptance)
+	if err != nil {
+		return api.TaskDef{}, err
+	}
 	return api.TaskDef{ID: d.ID.String(), Name: d.Name, Description: d.Description, AgentID: d.AgentID.String(),
-		Parameters: params, CreatedBy: d.CreatedBy, UpdatedAt: d.UpdatedAt}
+		Parameters: params, CreatedBy: d.CreatedBy, UpdatedAt: d.UpdatedAt, Acceptance: acceptance}, nil
 }
 
 func taskDefNotFound(err error) error {
@@ -55,7 +59,9 @@ func (t TaskDefsToolset) List(ctx context.Context, c authn.Caller, agentID *stri
 	}
 	out := make([]api.TaskDef, len(rows))
 	for i, d := range rows {
-		out[i] = taskDefOut(d)
+		if out[i], err = taskDefOut(d); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -69,7 +75,7 @@ func (t TaskDefsToolset) Get(ctx context.Context, c authn.Caller, definitionID s
 	if err != nil {
 		return api.TaskDef{}, taskDefNotFound(err)
 	}
-	return taskDefOut(d), nil
+	return taskDefOut(d)
 }
 
 func (t TaskDefsToolset) Create(ctx context.Context, c authn.Caller, doc json.RawMessage) (api.TaskDef, error) {
@@ -82,7 +88,7 @@ func (t TaskDefsToolset) Create(ctx context.Context, c authn.Caller, doc json.Ra
 	if err != nil {
 		return api.TaskDef{}, err
 	}
-	return taskDefOut(d), nil
+	return taskDefOut(d)
 }
 
 func (t TaskDefsToolset) Run(ctx context.Context, c authn.Caller, definitionID string, parameters json.RawMessage) (any, error) {

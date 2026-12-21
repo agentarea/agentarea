@@ -17,6 +17,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
@@ -454,6 +455,60 @@ func TestStartDefinitionStoresProvenanceAndMergedParameters(t *testing.T) {
 	}
 	if _, err := s.StartDefinition(ctx, c, api.DefinitionRun{DefinitionID: defID, AgentID: uuid.NewString()}); err == nil {
 		t.Fatal("an unknown agent must refuse")
+	}
+}
+
+func TestStartDefinitionCarriesTheAcceptanceInMetadata(t *testing.T) {
+	s, p, _, _, _, ctx := createSurface(t)
+	c, _ := authn.CallerFrom(ctx)
+	checker := uuid.NewString()
+	start := func(acceptance *api.Acceptance) wirejson.Object {
+		body, err := s.StartDefinition(ctx, c, api.DefinitionRun{
+			DefinitionID: uuid.NewString(), AgentID: p.AgentID, Description: "from def", CreatedVia: "api", Acceptance: acceptance,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := body.Get("id")
+		tk, ok, err := s.loadTask(ctx, c.Workspace, id.(string))
+		if err != nil || !ok {
+			t.Fatalf("load %v %v", ok, err)
+		}
+		return tk.Metadata
+	}
+	got, ok := start(&api.Acceptance{AgentID: checker, Repairs: 3}).Get(api.AcceptanceMetadataKey)
+	if !ok {
+		t.Fatal("the run carries no acceptance")
+	}
+	raw, err := wirejson.Marshal(got, wirejson.Dumps)
+	if err != nil || string(raw) != `{"agent_id": "`+checker+`", "repairs": 3}` {
+		t.Fatalf("acceptance = %s, %v", raw, err)
+	}
+	if _, ok := start(nil).Get(api.AcceptanceMetadataKey); ok {
+		t.Fatal("a definition without acceptance gave its run one")
+	}
+}
+
+func TestSubmitCarriesTheAcceptanceInMetadata(t *testing.T) {
+	s, p, _, _, _, ctx := createSurface(t)
+	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
+	checker := uuid.NewString()
+	out, err := s.Submit(ctx, ws, api.TaskRequest{AgentID: p.AgentID, Description: "hi", UserID: p.UserID,
+		Metadata: map[string]any{"created_via": "trigger"}, Acceptance: &api.Acceptance{AgentID: checker, Repairs: 0}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, ok, err := s.loadTask(ctx, ws, out.TaskID)
+	if err != nil || !ok {
+		t.Fatalf("load %v %v", ok, err)
+	}
+	got, _ := tk.Metadata.Get(api.AcceptanceMetadataKey)
+	raw, err := wirejson.Marshal(got, wirejson.Dumps)
+	if err != nil || string(raw) != `{"agent_id": "`+checker+`", "repairs": 0}` {
+		t.Fatalf("acceptance = %s, %v", raw, err)
+	}
+	if v, _ := tk.Metadata.Get("created_via"); v != "trigger" {
+		t.Fatalf("created_via %v", v)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 )
 
@@ -27,6 +28,13 @@ func taskRefusal(err error) error {
 		return &catalogapi.BundleRefusal{Msg: inUse.Error()}
 	}
 	return err
+}
+
+func taskAcceptance(a *catalogapi.BundleTaskAcceptance) *api.TaskAcceptance {
+	if a == nil {
+		return nil
+	}
+	return &api.TaskAcceptance{AgentID: a.AgentID, Repairs: a.Repairs}
 }
 
 func taskParameters(p map[string]any) ([]byte, error) {
@@ -61,7 +69,8 @@ func (b BundleTasks) CreateTask(ctx context.Context, c authn.Caller, spec catalo
 	if err != nil {
 		return "", err
 	}
-	row, err := b.X.Create(ctx, c, TaskDefCreate{Name: spec.Name, Description: spec.Prompt, AgentID: agent, Parameters: params})
+	row, err := b.X.Create(ctx, c, TaskDefCreate{Name: spec.Name, Description: spec.Prompt, AgentID: agent, Parameters: params,
+		Acceptance: taskAcceptance(spec.Acceptance)})
 	if err != nil {
 		return "", taskRefusal(err)
 	}
@@ -87,7 +96,8 @@ func (b BundleTasks) UpdateTask(ctx context.Context, c authn.Caller, id string, 
 	if err != nil {
 		return err
 	}
-	_, err = b.X.Update(ctx, c, u, TaskDefPatch{Name: &spec.Name, Description: &spec.Prompt, AgentID: &agent, Parameters: params})
+	_, err = b.X.Update(ctx, c, u, TaskDefPatch{Name: &spec.Name, Description: &spec.Prompt, AgentID: &agent, Parameters: params,
+		Acceptance: taskAcceptance(spec.Acceptance), ClearAcceptance: spec.Acceptance == nil})
 	var nf *TaskDefNotFoundError
 	if errors.As(err, &nf) {
 		return catalogapi.ErrBundleEntityGone

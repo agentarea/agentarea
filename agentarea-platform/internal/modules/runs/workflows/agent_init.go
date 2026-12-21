@@ -370,6 +370,8 @@ func (r *agentRun) restore(ctx workflow.Context, req AgentRunRequest, s *Continu
 	r.validationState = s.ValidationState
 	r.validationRepairs = s.ValidationRepairs
 	r.validationTerminal = s.ValidationTerminal
+	r.acceptanceRepairs = s.AcceptanceRepairs
+	r.acceptanceChecks = s.AcceptanceChecks
 	r.pending = s.PendingEvents
 	r.budgetWarningSent = s.BudgetWarningSent
 	r.currency = s.Currency

@@ -362,6 +362,7 @@ func TestTaskDefinitionsToolset(t *testing.T) {
 		{"task_definitions_list", `{"limit":0}`, "", "limit must be between 1 and 1000", true},
 		{"task_definitions_get", `{"definition_id":"d9"}`, "get d9", "Task definition d9 not found", true},
 		{"task_definitions_create", `{"name":"Daily","agent_id":"a1","description":"do it"}`, `create {"agent_id":"a1","description":"do it","name":"Daily","parameters":{}}`, `"updated_at":"2026-11-01T09:00:00Z"`, false},
+		{"task_definitions_create", `{"name":"Daily","agent_id":"a1","description":"do it","acceptance":{"agent_id":"a2","repairs":1}}`, `create {"acceptance":{"agent_id":"a2","repairs":1},"agent_id":"a1","description":"do it","name":"Daily","parameters":{}}`, `"updated_at":"2026-11-01T09:00:00Z"`, false},
 		{"task_definitions_run", `{"definition_id":"d1","parameters":{"x":2}}`, `run d1 {"x":2}`, `{"run_id":"r1","scheduled_at":null,"status":"pending"}`, false},
 	})
 }

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 	gen "github.com/agentarea/agentarea/agentarea-platform/api/openapi/agents"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/store"
@@ -106,6 +108,72 @@ func taskDefAgentID(o wirejson.Object, nullable bool, errs *[]httpx.FieldError) 
 	return &u, set
 }
 
+// taskDefAcceptance is a TaskAcceptance field: agent_id a UUID, repairs an integer from 0 to
+// service.TaskAcceptanceMaxRepairs that is service.TaskAcceptanceDefaultRepairs when left out. The agent
+// is checked against the workspace by the service. A null value is set and nil.
+func taskDefAcceptance(o wirejson.Object, errs *[]httpx.FieldError) (a *api.TaskAcceptance, set, ok bool) {
+	v, present := o.Get("acceptance")
+	if !present {
+		return nil, false, true
+	}
+	if v == nil {
+		return nil, true, true
+	}
+	ao, isObj := v.(wirejson.Object)
+	if !isObj {
+		*errs = append(*errs, httpx.ModelAttributesType("body", "acceptance"))
+		return nil, true, false
+	}
+	out := api.TaskAcceptance{Repairs: service.TaskAcceptanceDefaultRepairs}
+	valid := true
+	av, has := ao.Get("agent_id")
+	switch s, isStr := av.(string); {
+	case !has:
+		*errs = append(*errs, httpx.Missing("body", "acceptance", "agent_id"))
+		valid = false
+	case !isStr:
+		*errs = append(*errs, httpx.FieldError{Type: "uuid_type", Loc: []any{"body", "acceptance", "agent_id"}, Msg: "UUID input should be a string, bytes or UUID object"})
+		valid = false
+	default:
+		id, fe := httpx.ValidateUUID(s, "body", "acceptance", "agent_id")
+		if fe != nil {
+			*errs = append(*errs, *fe)
+			valid = false
+		}
+		out.AgentID = id
+	}
+	if rv, has := ao.Get("repairs"); has {
+		n, isNum := rv.(json.Number)
+		i, err := n.Int64()
+		switch {
+		case !isNum:
+			*errs = append(*errs, httpx.IntType("body", "acceptance", "repairs"))
+			valid = false
+		case err != nil:
+			*errs = append(*errs, httpx.IntParsing("body", "acceptance", "repairs"))
+			valid = false
+		case i < 0:
+			*errs = append(*errs, httpx.GreaterThanEqual(0, "body", "acceptance", "repairs"))
+			valid = false
+		case i > service.TaskAcceptanceMaxRepairs:
+			*errs = append(*errs, httpx.LessThanEqual(service.TaskAcceptanceMaxRepairs, "body", "acceptance", "repairs"))
+			valid = false
+		default:
+			out.Repairs = int(i)
+		}
+	}
+	for _, m := range ao {
+		if m.Key != "agent_id" && m.Key != "repairs" {
+			*errs = append(*errs, httpx.ExtraForbidden("body", "acceptance", m.Key))
+			valid = false
+		}
+	}
+	if !valid {
+		return nil, true, false
+	}
+	return &out, true, true
+}
+
 func taskDefStored(p wirejson.Object) ([]byte, error) {
 	return wirejson.Marshal(p, wirejson.Dumps)
 }
@@ -142,7 +210,10 @@ func taskDefCreateBody(v any, in *input, errs *[]httpx.FieldError) {
 		}
 		ti.create.Parameters = raw
 	}
-	extraForbidden(o, []string{"name", "description", "agent_id", "parameters"}, errs)
+	if a, _, ok := taskDefAcceptance(o, errs); ok {
+		ti.create.Acceptance = a
+	}
+	extraForbidden(o, []string{"name", "description", "agent_id", "parameters", "acceptance"}, errs)
 	in.area = ti
 }
 
@@ -162,8 +233,11 @@ func taskDefUpdateBody(v any, in *input, errs *[]httpx.FieldError) {
 	if !clientNotNull(o, "agent_id", errs) {
 		ti.patch.AgentID, _ = taskDefAgentID(o, false, errs)
 	}
+	if a, set, ok := taskDefAcceptance(o, errs); ok {
+		ti.patch.Acceptance, ti.patch.ClearAcceptance = a, set && a == nil
+	}
 	if clientNotNull(o, "parameters", errs) {
-		extraForbidden(o, []string{"name", "description", "agent_id", "parameters"}, errs)
+		extraForbidden(o, []string{"name", "description", "agent_id", "parameters", "acceptance"}, errs)
 		in.area = ti
 		return
 	}
@@ -174,7 +248,7 @@ func taskDefUpdateBody(v any, in *input, errs *[]httpx.FieldError) {
 		}
 		ti.patch.Parameters = raw
 	}
-	extraForbidden(o, []string{"name", "description", "agent_id", "parameters"}, errs)
+	extraForbidden(o, []string{"name", "description", "agent_id", "parameters", "acceptance"}, errs)
 	in.area = ti
 }
 
@@ -207,11 +281,19 @@ func taskDefJSON(d store.TaskDefRow) (wirejson.Object, error) {
 			params = v
 		}
 	}
-	return wirejson.Object{
+	out := wirejson.Object{
 		{Key: "id", Value: d.ID.String()}, {Key: "name", Value: d.Name}, {Key: "description", Value: d.Description},
 		{Key: "agent_id", Value: d.AgentID.String()}, {Key: "parameters", Value: params}, {Key: "created_by", Value: d.CreatedBy},
 		{Key: "created_at", Value: domain.TaskDefISOZ(d.CreatedAt)}, {Key: "updated_at", Value: domain.TaskDefISOZ(d.UpdatedAt)},
-	}, nil
+	}
+	a, err := api.DecodeTaskAcceptance(d.Acceptance)
+	if err != nil {
+		return nil, err
+	}
+	if a != nil {
+		out = append(out, wirejson.Member{Key: "acceptance", Value: wirejson.Object{{Key: "agent_id", Value: a.AgentID}, {Key: "repairs", Value: int64(a.Repairs)}}})
+	}
+	return out, nil
 }
 
 func taskDefResponse(status int, d store.TaskDefRow, err error) (response, error) {

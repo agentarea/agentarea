@@ -1026,8 +1026,20 @@ type SkillVersionResponse struct {
 // SkillVersionResponseReason defines model for SkillVersionResponse.Reason.
 type SkillVersionResponseReason string
 
+// TaskAcceptance A check on a run's result: another agent reads the task's files and answers pass or fail; failing notes go back to the executor.
+type TaskAcceptance struct {
+	// AgentId UUID of the agent that checks the result.
+	AgentId openapi_types.UUID `json:"agent_id"`
+
+	// Repairs How many times the executor may continue after a failed check before the task goes to a human.
+	Repairs *int `json:"repairs,omitempty"`
+}
+
 // TaskDefinitionCreate A saved task: the agent, what to ask it, and the parameters to ask with.
 type TaskDefinitionCreate struct {
+	// Acceptance Optional check of each run's result.
+	Acceptance *TaskAcceptance `json:"acceptance"`
+
 	// AgentId UUID of the agent that runs the task.
 	AgentId openapi_types.UUID `json:"agent_id"`
 
@@ -1043,6 +1055,7 @@ type TaskDefinitionCreate struct {
 
 // TaskDefinitionResponse defines model for TaskDefinitionResponse.
 type TaskDefinitionResponse struct {
+	Acceptance  *TaskAcceptance        `json:"acceptance"`
 	AgentId     openapi_types.UUID     `json:"agent_id"`
 	CreatedAt   time.Time              `json:"created_at"`
 	CreatedBy   string                 `json:"created_by"`
@@ -1061,6 +1074,8 @@ type TaskDefinitionRun struct {
 
 // TaskDefinitionUpdate Changes to a saved task; a field left out stays as it is.
 type TaskDefinitionUpdate struct {
+	// Acceptance Null removes the check.
+	Acceptance  *TaskAcceptance         `json:"acceptance"`
 	AgentId     *openapi_types.UUID     `json:"agent_id"`
 	Description *string                 `json:"description"`
 	Name        *string                 `json:"name"`
