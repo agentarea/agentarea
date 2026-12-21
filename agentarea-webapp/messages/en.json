@@ -4744,7 +4744,8 @@
       "noMatchTitle": "No matching tasks",
       "noMatchDescription": "Nothing matches “{query}”.",
       "emptyTitle": "No tasks yet",
-      "emptyDescription": "Tasks come with the catalog's bundles, and none has one yet."
+      "emptyDescription": "Tasks come with the catalog's bundles, and none has one yet.",
+      "modelFor": "A model for {agent}"
     }
   },
   "BundleInstall": {

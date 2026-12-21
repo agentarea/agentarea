@@ -137,9 +137,7 @@ describe("taskReadiness", () => {
   it("is installed when the bundle's name is already taken by an install", () => {
     const p = preview({
       installable: false,
-      issues: [
-        { severity: "block", message: "exists", code: "bundle_exists" },
-      ],
+      issues: [{ severity: "block", message: "exists", code: "bundle_exists" }],
       existing_install: {
         id: "inst-1",
         name: "invoice-extraction",
@@ -157,11 +155,23 @@ describe("taskReadiness", () => {
       setup: [
         { key: "token", label: "Bot token", type: "secret", required: true },
       ],
-      issues: [{ severity: "block", message: "unknown toolset(s): x" }],
+      issues: [
+        { severity: "block", message: "unknown toolset(s): x" },
+        {
+          severity: "block",
+          message:
+            "agent 'extractor': model needs setup field(s) model, which have no value",
+          entity_key: "extractor",
+        },
+      ],
     });
     expect(taskReadiness(p, initialEdit(p, []))).toEqual({
       kind: "setup",
-      missing: ["Bot token", "Invoice extractor", "unknown toolset(s): x"],
+      missing: [
+        { kind: "setup", label: "Bot token" },
+        { kind: "model", agent: "Invoice extractor" },
+        { kind: "issue", message: "unknown toolset(s): x" },
+      ],
     });
   });
 });
@@ -171,8 +181,20 @@ describe("installedTaskId", () => {
     const result: InstallResult = {
       bundle_name: "invoice-extraction",
       entities: [
-        { kind: "agent", key: "extractor", name: "x", action: "created", id: "a1" },
-        { kind: "task", key: "try_demo_invoice", name: "t", action: "created", id: "t1" },
+        {
+          kind: "agent",
+          key: "extractor",
+          name: "x",
+          action: "created",
+          id: "a1",
+        },
+        {
+          kind: "task",
+          key: "try_demo_invoice",
+          name: "t",
+          action: "created",
+          id: "t1",
+        },
         { kind: "task", key: "skipped", name: "s", action: "skipped" },
       ],
     };

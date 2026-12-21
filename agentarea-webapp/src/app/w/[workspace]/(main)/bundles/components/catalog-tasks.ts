@@ -4,10 +4,7 @@
 //
 // Pure: shared by the explore Server Component and the run dialog.
 
-import type {
-  ImportPreview,
-  InstallResult,
-} from "@/api/client/types.gen";
+import type { ImportPreview, InstallResult } from "@/api/client/types.gen";
 import {
   agentsWithoutModel,
   existingInstall,
@@ -115,6 +112,12 @@ export function filterTasks(
   });
 }
 
+/** One thing a person has to fill in before the task can start. */
+export type TaskGap =
+  | { kind: "setup"; label: string }
+  | { kind: "model"; agent: string }
+  | { kind: "issue"; message: string };
+
 /**
  * Whether the task can start on one click in this workspace.
  *
@@ -126,19 +129,30 @@ export function filterTasks(
 export type TaskReadiness =
   | { kind: "installed" }
   | { kind: "ready" }
-  | { kind: "setup"; missing: string[] };
+  | { kind: "setup"; missing: TaskGap[] };
 
 export function taskReadiness(
   preview: ImportPreview,
   edit: BundleEdit
 ): TaskReadiness {
   if (existingInstall(preview, edit)) return { kind: "installed" };
-  const missing = [
-    ...missingRequiredSetup(preview, edit).map((f) => f.label || f.key),
-    ...agentsWithoutModel(preview, edit).map((a) => a.name || a.key),
+  const modelless = agentsWithoutModel(preview, edit);
+  const noModel = new Set(modelless.map((a) => a.key));
+  const missing: TaskGap[] = [
+    ...missingRequiredSetup(preview, edit).map(
+      (f): TaskGap => ({ kind: "setup", label: f.label || f.key })
+    ),
+    ...modelless.map(
+      (a): TaskGap => ({ kind: "model", agent: a.name || a.key })
+    ),
+    // An agent already listed for its model is not listed again for the
+    // analyzer's finding about that same model.
     ...openIssues(preview, edit)
-      .filter((i) => i.severity === "block")
-      .map((i) => i.message),
+      .filter(
+        (i) =>
+          i.severity === "block" && !(i.entity_key && noModel.has(i.entity_key))
+      )
+      .map((i): TaskGap => ({ kind: "issue", message: i.message })),
   ];
   return missing.length ? { kind: "setup", missing } : { kind: "ready" };
 }
