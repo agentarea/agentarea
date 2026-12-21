@@ -119,11 +119,12 @@ type ToolConfigSettings struct {
 	AuthSecretName      string   `json:"auth_secret_name"`
 }
 
-// ResolvedModel, ModelPrices and ProviderProfile are owned by models.
+// ResolvedModel, ModelPrices, ProviderProfile and PlanQuota are owned by models.
 type (
 	ResolvedModel   = modelsapi.ResolvedModel
 	ModelPrices     = modelsapi.ModelPrices
 	ProviderProfile = modelsapi.ProviderProfile
+	PlanQuota       = modelsapi.PlanQuota
 )
 
 // Policy is the run's effective governance policy (governance EffectivePolicy).

@@ -415,7 +415,7 @@ func (a *Activities) CallLLM(ctx context.Context, req LLMCallRequest) (LLMCallRe
 	return LLMCallResult{
 		Role: "assistant", Content: out.Content, Thinking: out.Thinking, ToolCalls: fromToolCalls(out.ToolCalls),
 		Cost: out.Cost, ProviderCostUSD: out.ProviderCostUSD, Currency: out.Currency, ManagedBy: out.ManagedBy,
-		Usage: usageOf(out.Usage, &billing), Interrupted: out.Interrupted, FinishReason: out.FinishReason,
+		Usage: usageOf(out.Usage, &billing), Interrupted: out.Interrupted, FinishReason: out.FinishReason, Quota: out.Quota,
 	}, nil
 }
 
