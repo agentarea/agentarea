@@ -9,16 +9,6 @@ import {
 import {configManager} from './utils/config.js';
 import {logger} from './utils/logger.js';
 import {connectClient} from './commands/connect.js';
-import {
-	defaultRunnerRoot,
-	loadRunnerConfig,
-	ACP_COMMANDS,
-	CODEX_REQUIREMENTS_FILE,
-	isRunnerHarness,
-	registerRunner,
-	runRunner,
-	setupCodexRequirements,
-} from './commands/runner.js';
 import {loadAccessToken, runLogin, runLogout} from './commands/login.js';
 import {
 	printOperationList,
@@ -93,93 +83,6 @@ export async function handleCliCommand(
 		configManager.set('workspace', slug);
 		console.error(`Workspace-scoped commands now run in "${slug}".`);
 		await flushAndExit(0);
-	}
-
-	// A runner holds its client's runner key, never a person's session.
-	if (command === 'runner') {
-		const rawFlags = options.rawFlags ?? {};
-		const root =
-			typeof rawFlags['root'] === 'string'
-				? rawFlags['root']
-				: defaultRunnerRoot();
-		if (subcommand === 'register') {
-			const key =
-				typeof rawFlags['key'] === 'string' ? rawFlags['key'] : undefined;
-			if (!key) {
-				console.error(
-					'Usage: agentarea runner register --api-url <url> --key <key> [--root <dir>]',
-				);
-				return false;
-			}
-
-			const config = await registerRunner(apiUrl, key, root);
-			console.error(
-				`Registered as the ${config.kind} runner of client ${config.client_id} in ${config.workspace}; key stored in ${root}`,
-			);
-			await flushAndExit(0);
-		}
-
-		if (subcommand === 'setup') {
-			const result = setupCodexRequirements();
-			console.error(
-				result === 'already'
-					? `${CODEX_REQUIREMENTS_FILE} already turns on Codex's managed network proxy`
-					: `Turned on Codex's managed network proxy in ${CODEX_REQUIREMENTS_FILE}`,
-			);
-			await flushAndExit(0);
-		}
-
-		if (rawFlags['sandbox'] !== undefined) {
-			console.error(
-				"--sandbox is gone: whether a runner's turns run sandboxed is the client's setting, on its Runner tab.",
-			);
-			return false;
-		}
-
-		if (!isRunnerHarness(subcommand)) {
-			console.error(
-				`Usage: agentarea runner codex|claude|${Object.keys(ACP_COMMANDS).join(
-					'|',
-				)}|acp [--root <dir>] [--login-from <dir>] [--allow-domain <host,...>] [--capacity <turns>] [--command "<acp command>"] [--pass-env <NAME,...>]\n       agentarea runner setup`,
-			);
-			return false;
-		}
-
-		const config = loadRunnerConfig(root);
-		if (config.kind !== subcommand) {
-			console.error(
-				`This runner is registered for a ${config.kind} client; run \`agentarea runner ${config.kind}\`.`,
-			);
-			return false;
-		}
-
-		const loginFrom =
-			typeof rawFlags['loginFrom'] === 'string'
-				? rawFlags['loginFrom']
-				: subcommand === 'codex'
-				? `${process.env['HOME']}/.codex`
-				: undefined;
-		return runRunner({
-			config,
-			harness: subcommand,
-			root,
-			loginFrom,
-			allowDomains: ([] as unknown[])
-				.concat(rawFlags['allowDomain'] ?? [])
-				.flatMap(value => String(value).split(','))
-				.map(host => host.trim())
-				.filter(Boolean),
-			capacity:
-				rawFlags['capacity'] === undefined ? 2 : Number(rawFlags['capacity']),
-			...(typeof rawFlags['command'] === 'string'
-				? {command: rawFlags['command'].trim().split(/\s+/)}
-				: {}),
-			passEnv: ([] as unknown[])
-				.concat(rawFlags['passEnv'] ?? [])
-				.flatMap(value => String(value).split(','))
-				.map(name => name.trim())
-				.filter(Boolean),
-		});
 	}
 
 	// Load token from CLI flag, environment, or the stored OAuth session
