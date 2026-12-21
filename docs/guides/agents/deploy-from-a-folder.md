@@ -214,9 +214,14 @@ change the object; changing its `name` does — see
     name, `machine: office-1`, or runs on any of them, `run_on: machines`;
     give one or the other. The plan blocks when the workspace has no machine
     by that name, or several, or you may not use it (only workspace admins
-    may), and on a URL server. A redeploy that changes or drops `machine` or
-    `run_on` moves the server, which stops and starts there on its next call.
-    An export writes the machine's name, or `run_on: machines`.
+    may), and on a URL server. A redeploy that changes `machine` or `run_on`
+    moves the server, which stops and starts there on its next call; the plan
+    shows it as an update. A redeploy that gives neither leaves the server
+    where it runs, so `run_on: platform` is how a bundle moves one back to
+    AgentArea. An export writes the machine's name, `run_on: machines`, or,
+    for a machine no bundle can find by its name (revoked, or sharing its name
+    with another), `run_on: machine` without one, which the plan refuses until
+    you name the machine.
 
     To give agents a server the workspace already has (one connected by
     hand, or through OAuth), name it and mark it `existing`:

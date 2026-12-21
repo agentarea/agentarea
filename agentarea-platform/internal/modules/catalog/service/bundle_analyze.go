@@ -1207,7 +1207,7 @@ func (a *bundleAnalyzer) checkContextSecrets(ctx context.Context, b *Bundle, iss
 // the workspace has not exactly one of, or one the caller may not use.
 func (a *bundleAnalyzer) checkMachines(ctx context.Context, b *Bundle, issues *[]PreviewIssue) error {
 	for _, m := range b.MCPs {
-		if m.Machine == nil && m.RunOn == nil {
+		if m.Machine == nil && (m.RunOn == nil || *m.RunOn == "platform") {
 			continue
 		}
 		field := "machine"

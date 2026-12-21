@@ -71,10 +71,6 @@ UPDATE dataplanes SET last_seen_at = @now, memory_total_bytes = @memory_total_by
   cpus = sqlc.narg(cpus), capacity_at = @now
 WHERE workspace_id = @workspace_id AND id = @id AND revoked_at IS NULL;
 
--- name: ReserveDataplaneMemory :execrows
-UPDATE dataplanes SET memory_available_bytes = memory_available_bytes - @bytes::bigint
-WHERE workspace_id = @workspace_id AND id = @id AND revoked_at IS NULL AND memory_available_bytes >= @bytes::bigint;
-
 -- name: InsertRegistryCredential :exec
 INSERT INTO dataplane_registry_credentials (id, workspace_id, registry, username, secret_id, created_by, created_at)
 VALUES (@id, @workspace_id, @registry, @username, @secret_id, @created_by, @created_at);

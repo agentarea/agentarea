@@ -116,7 +116,9 @@ func TestAMachineOnAServerWithoutAWorkloadBlocks(t *testing.T) {
 	}
 }
 
-func TestARedeployMovesAnMCPToAnotherMachineOrThePlatform(t *testing.T) {
+// A redeploy moves an MCP to the machine or the run_on it names; one that
+// names neither leaves it where it runs. Each is a planned update.
+func TestARedeployMovesAnMCPOnlyWhereItSays(t *testing.T) {
 	f, mcps := machineFixture(t)
 	first := mustParse(t, machineBundle)
 	in := &bundleInstaller{w: f.w, approved: map[entityRef]bool{}}
@@ -129,11 +131,13 @@ func TestARedeployMovesAnMCPToAnotherMachineOrThePlatform(t *testing.T) {
 		t.Fatalf("the same machine: %+v", p.Entities)
 	}
 	for _, c := range []struct {
-		src  string
-		want *string
+		src            string
+		machine, runOn *string
 	}{
-		{strings.Replace(machineBundle, "machine: contabo-vps", "machine: spare", 1), strp("dp-2")},
-		{strings.Replace(machineBundle, "    machine: contabo-vps\n", "", 1), nil},
+		{strings.Replace(machineBundle, "machine: contabo-vps", "machine: spare", 1), strp("dp-2"), nil},
+		{strings.Replace(machineBundle, "    machine: contabo-vps\n", "", 1), nil, nil},
+		{strings.Replace(machineBundle, "machine: contabo-vps", "run_on: platform", 1), nil, strp("platform")},
+		{strings.Replace(machineBundle, "machine: contabo-vps", "run_on: machines", 1), nil, strp("machines")},
 	} {
 		p, _, err := redeployMCP(t, f, c.src, wirejson.Object{}, prior)
 		if err != nil {
@@ -142,9 +146,11 @@ func TestARedeployMovesAnMCPToAnotherMachineOrThePlatform(t *testing.T) {
 		if p.Entities[0].Status != StatusWillUpdate {
 			t.Fatalf("plan %+v", p.Entities)
 		}
-		got := mcps.updates["mcp-1"].Instance.DataplaneID
-		if (got == nil) != (c.want == nil) || (got != nil && *got != *c.want) {
-			t.Fatalf("machine %v, want %v", got, c.want)
+		got := mcps.updates["mcp-1"].Instance
+		for _, f := range []struct{ got, want *string }{{got.DataplaneID, c.machine}, {got.RunOn, c.runOn}} {
+			if (f.got == nil) != (f.want == nil) || (f.got != nil && *f.got != *f.want) {
+				t.Fatalf("%s: update %+v", c.src, got)
+			}
 		}
 	}
 }
@@ -232,9 +238,17 @@ func TestRunOnParses(t *testing.T) {
 			t.Errorf("%q: err %v, want %q", c.line, err, c.err)
 		}
 	}
-	for _, line := range []string{"run_on: platform", "run_on: machine\n    machine: contabo-vps"} {
-		if _, err := ParseBundle(strings.Replace(anyMachineBundle, "run_on: machines", line, 1)); err != nil {
+	for line, want := range map[string]string{"run_on: platform": "platform", "run_on: machine\n    machine: contabo-vps": ""} {
+		b, err := ParseBundle(strings.Replace(anyMachineBundle, "run_on: machines", line, 1))
+		if err != nil {
 			t.Errorf("%q: %v", line, err)
+			continue
+		}
+		if got := b.MCPs[0].RunOn; (got == nil) != (want == "") || (got != nil && *got != want) {
+			t.Errorf("%q: run_on %v", line, got)
+		}
+		if v, ok := b.MCPs[0].dump().Get("run_on"); (want == "") == ok || (ok && v != want) {
+			t.Errorf("%q: dump %v", line, b.MCPs[0].dump())
 		}
 	}
 	if _, err := ParseBundle(`

@@ -194,7 +194,9 @@ func (b BundleMCPs) UpdateMCP(ctx context.Context, c authn.Caller, id string, u 
 		}
 	}
 	name := u.Instance.Name
-	p := InstancePatchIn{Name: &name, JSONSpec: u.Instance.JSONSpec, RunOn: u.Instance.RunOn, DataplaneID: u.Instance.DataplaneID, DataplaneIDSet: true}
+	// A redeploy that says nothing of where the connection runs keeps it there.
+	p := InstancePatchIn{Name: &name, JSONSpec: u.Instance.JSONSpec, RunOn: u.Instance.RunOn, DataplaneID: u.Instance.DataplaneID,
+		DataplaneIDSet: u.Instance.DataplaneID != nil}
 	if p.JSONSpec == nil {
 		p.JSONSpec = map[string]any{}
 	}

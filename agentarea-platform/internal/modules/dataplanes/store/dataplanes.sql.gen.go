@@ -476,25 +476,6 @@ func (q *Queries) RegistryCredentialFor(ctx context.Context, arg RegistryCredent
 	return i, err
 }
 
-const reserveDataplaneMemory = `-- name: ReserveDataplaneMemory :execrows
-UPDATE dataplanes SET memory_available_bytes = memory_available_bytes - $1::bigint
-WHERE workspace_id = $2 AND id = $3 AND revoked_at IS NULL AND memory_available_bytes >= $1::bigint
-`
-
-type ReserveDataplaneMemoryParams struct {
-	Bytes       int64
-	WorkspaceID string
-	ID          uuid.UUID
-}
-
-func (q *Queries) ReserveDataplaneMemory(ctx context.Context, arg ReserveDataplaneMemoryParams) (int64, error) {
-	result, err := q.db.Exec(ctx, reserveDataplaneMemory, arg.Bytes, arg.WorkspaceID, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const revokeDataplane = `-- name: RevokeDataplane :execrows
 UPDATE dataplanes SET revoked_at = COALESCE(revoked_at, $1)
 WHERE workspace_id = $2 AND id = $3

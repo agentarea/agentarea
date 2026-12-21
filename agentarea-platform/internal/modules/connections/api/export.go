@@ -18,7 +18,9 @@ type ExportInstance struct {
 	EnvVars        []string
 	ContextSigning bool
 	// Machine is the name of the machine the connection runs on; empty
-	// for the platform. RunOn is where it runs (platform, machine, machines).
+	// for the platform, and for a machine a bundle cannot find by its name
+	// (revoked, gone, sharing its name, or a deployment without data planes
+	// now). RunOn is where it runs (platform, machine, machines).
 	Machine string
 	RunOn   string
 }

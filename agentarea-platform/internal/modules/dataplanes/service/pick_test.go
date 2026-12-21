@@ -3,8 +3,10 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
@@ -24,10 +26,11 @@ func (f *fixture) machine(t *testing.T, name string, free int64) string {
 }
 
 func (f *fixture) report(id string, c *api.Capacity) {
+	at := f.now
 	for i := range f.store.planes {
 		if f.store.planes[i].d.ID == id {
 			f.store.planes[i].d.Capacity = c
-			f.store.planes[i].d.CapacityAt = &f.now
+			f.store.planes[i].d.CapacityAt = &at
 		}
 	}
 }
@@ -50,45 +53,28 @@ func noMachine(t *testing.T, err error, want string) {
 	}
 }
 
-func TestPickTakesTheMachineWithTheMostFreeMemoryThatFits(t *testing.T) {
-	f := newFixture()
-	f.machine(t, "small", 2*gib)
-	big := f.machine(t, "big", 6*gib)
-	f.machine(t, "middle", 4*gib)
-	got, err := f.svc.Pick(context.Background(), ws1, gib)
-	if err != nil || got != big {
-		t.Fatalf("picked %q, %v; want %s", got, err, big)
+func ids(cands []api.Candidate) []string {
+	var out []string
+	for _, c := range cands {
+		out = append(out, c.ID)
 	}
-	if free := f.free(t, big); free != 5*gib {
-		t.Fatalf("free after the pick %d, want %d", free, 5*gib)
+	return out
+}
+
+func TestCandidatesAreTheConnectedMachinesWithTheirReports(t *testing.T) {
+	f := newFixture()
+	a := f.machine(t, "a", 2*gib)
+	b := f.machine(t, "b", 6*gib)
+	got, err := f.svc.Candidates(context.Background(), ws1)
+	if err != nil || !slices.Equal(ids(got), []string{a, b}) {
+		t.Fatalf("candidates %v, %v; want %s and %s", ids(got), err, a, b)
+	}
+	if got[1].Name != "b" || got[1].Capacity.MemoryAvailableBytes != 6*gib || got[1].Capacity.DefaultMemoryBytes != gib/2 {
+		t.Fatalf("candidate %+v", got[1])
 	}
 }
 
-func TestPickSkipsAMachineWhoseFreeMemoryDoesNotCoverTheLimit(t *testing.T) {
-	f := newFixture()
-	f.machine(t, "small", gib)
-	fits := f.machine(t, "fits", 3*gib)
-	got, err := f.svc.Pick(context.Background(), ws1, 2*gib)
-	if err != nil || got != fits {
-		t.Fatalf("picked %q, %v; want %s", got, err, fits)
-	}
-}
-
-func TestPickSizesAWorkloadWithoutALimitByEachMachinesDefault(t *testing.T) {
-	f := newFixture()
-	tight := f.machine(t, "tight", 3*gib)
-	f.report(tight, &api.Capacity{MemoryTotalBytes: 8 * gib, MemoryAvailableBytes: 3 * gib, DefaultMemoryBytes: 4 * gib})
-	roomy := f.machine(t, "roomy", 2*gib)
-	got, err := f.svc.Pick(context.Background(), ws1, 0)
-	if err != nil || got != roomy {
-		t.Fatalf("picked %q, %v; want %s", got, err, roomy)
-	}
-	if free := f.free(t, roomy); free != 2*gib-gib/2 {
-		t.Fatalf("free after the pick %d", free)
-	}
-}
-
-func TestPickSkipsOfflineRevokedAndUnboundMachines(t *testing.T) {
+func TestCandidatesSkipOfflineRevokedAndUnboundMachines(t *testing.T) {
 	f := newFixture()
 	offline := f.machine(t, "offline", 8*gib)
 	f.links.up[offline] = false
@@ -100,53 +86,62 @@ func TestPickSkipsOfflineRevokedAndUnboundMachines(t *testing.T) {
 	unbound := f.machine(t, "unbound", 8*gib)
 	delete(f.graph.tuples, boundTuple(ws1, unbound))
 	online := f.machine(t, "online", gib)
-	got, err := f.svc.Pick(context.Background(), ws1, gib/2)
-	if err != nil || got != online {
-		t.Fatalf("picked %q, %v; want %s", got, err, online)
+	got, err := f.svc.Candidates(context.Background(), ws1)
+	if err != nil || !slices.Equal(ids(got), []string{online}) {
+		t.Fatalf("candidates %v, %v; want %s", ids(got), err, online)
 	}
 }
 
-func TestPickSkipsAMachineThatRunsNoMCPServers(t *testing.T) {
+func TestCandidatesSkipAMachineThatRunsNoMCPServers(t *testing.T) {
 	f := newFixture()
 	harness := f.machine(t, "harness", 8*gib)
 	mcp := f.machine(t, "mcp", gib)
 	f.svc.d.Roles = rolesOf{harness: {"harness"}}
-	got, err := f.svc.Pick(context.Background(), ws1, gib/2)
-	if err != nil || got != mcp {
-		t.Fatalf("picked %q, %v; want %s", got, err, mcp)
+	got, err := f.svc.Candidates(context.Background(), ws1)
+	if err != nil || !slices.Equal(ids(got), []string{mcp}) {
+		t.Fatalf("candidates %v, %v; want %s", ids(got), err, mcp)
 	}
 }
 
-func TestPickNeverFallsBackWhenNoMachineFits(t *testing.T) {
+// A machine whose capacity pull keeps failing keeps its last report, which
+// placement stops going by after about three lease renewals.
+func TestCandidatesSkipAMachineWhoseReportIsStale(t *testing.T) {
 	f := newFixture()
-	f.machine(t, "small", 2*gib)
-	_, err := f.svc.Pick(context.Background(), ws1, 4*gib)
-	noMachine(t, err, "no connected machine has 4.0 GiB free; the most is 2.0 GiB, on small")
+	old := f.machine(t, "old", 8*gib)
+	f.now = f.now.Add(capacityFresh + time.Second)
+	fresh := f.machine(t, "fresh", gib)
+	got, err := f.svc.Candidates(context.Background(), ws1)
+	if err != nil || !slices.Equal(ids(got), []string{fresh}) {
+		t.Fatalf("candidates %v, %v; want %s, not %s", ids(got), err, fresh, old)
+	}
+	f.now = f.now.Add(capacityFresh + time.Second)
+	_, err = f.svc.Candidates(context.Background(), ws1)
+	noMachine(t, err, "have not reported their memory for over 30s")
 }
 
-func TestPickWithNoMachineConnectedSaysSo(t *testing.T) {
+func TestCandidatesWithNoMachineConnectedSaySo(t *testing.T) {
 	f := newFixture()
 	id := f.machine(t, "away", 8*gib)
 	f.links.up[id] = false
-	_, err := f.svc.Pick(context.Background(), ws1, gib)
+	_, err := f.svc.Candidates(context.Background(), ws1)
 	noMachine(t, err, "none of the workspace's machines that run MCP servers is connected")
-	_, err = newFixture().svc.Pick(context.Background(), ws1, gib)
+	_, err = newFixture().svc.Candidates(context.Background(), ws1)
 	noMachine(t, err, "none of the workspace's machines that run MCP servers is connected")
 }
 
-func TestPickSkipsAMachineThatReportsNoMemory(t *testing.T) {
+func TestCandidatesSkipAMachineThatReportsNoMemory(t *testing.T) {
 	f := newFixture()
 	old := f.machine(t, "old", 0)
 	f.report(old, nil)
-	_, err := f.svc.Pick(context.Background(), ws1, gib)
+	_, err := f.svc.Candidates(context.Background(), ws1)
 	noMachine(t, err, "report no memory")
 }
 
-func TestPickIsUndecidedWhenTheGraphIsDown(t *testing.T) {
+func TestCandidatesAreUndecidedWhenTheGraphIsDown(t *testing.T) {
 	f := newFixture()
 	f.machine(t, "box", 8*gib)
 	f.graph.down = true
-	_, err := f.svc.Pick(context.Background(), ws1, gib)
+	_, err := f.svc.Candidates(context.Background(), ws1)
 	if err == nil || errors.Is(err, api.ErrNoMachine) {
 		t.Fatalf("err %v, want the graph's", err)
 	}
@@ -179,6 +174,37 @@ func TestOnlyWhoManagesTheMachinesRunsAConnectionOnAnyOfThem(t *testing.T) {
 	f.svc.d.Off, f.graph.down = true, false
 	if err := f.svc.ChooseAny(context.Background(), caller(t, admin, ws1)); !errors.Is(err, api.ErrNotChoosable) {
 		t.Fatalf("off: %v", err)
+	}
+}
+
+// Who may not put a connection on a machine may not take it off either; a
+// revoked machine keeps nothing there.
+func TestOnlyWhoManagesAMachineMovesAConnectionOffIt(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	id := f.machine(t, "box", 8*gib)
+	for _, from := range []string{id, ""} {
+		if err := f.svc.Leave(ctx, caller(t, admin, ws1), from); err != nil {
+			t.Fatalf("admin off %q: %v", from, err)
+		}
+		if err := f.svc.Leave(ctx, caller(t, "member-1", ws1), from); !errors.Is(err, authz.ErrDenied) {
+			t.Fatalf("member off %q: %v", from, err)
+		}
+	}
+	f.svc.d.Off = true
+	if err := f.svc.Leave(ctx, caller(t, "member-1", ws1), id); !errors.Is(err, authz.ErrDenied) {
+		t.Fatalf("member off a machine of a deployment without data planes now: %v", err)
+	}
+	f.svc.d.Off, f.graph.down = false, true
+	if err := f.svc.Leave(ctx, caller(t, admin, ws1), id); err == nil || errors.Is(err, authz.ErrDenied) {
+		t.Fatalf("graph down: %v", err)
+	}
+	f.graph.down = false
+	if err := f.svc.RevokeDataplane(ctx, caller(t, admin, ws1), id); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Leave(ctx, caller(t, "member-1", ws1), id); err != nil {
+		t.Fatalf("member off a revoked machine: %v", err)
 	}
 }
 

@@ -40,6 +40,10 @@ type MachineBackend interface {
 // ReasonDataplaneLost is a workload released because its machine went away.
 const ReasonDataplaneLost = "dataplane_lost"
 
+// ReasonPlacementChanged is a workload stopped because its connection now
+// runs elsewhere.
+const ReasonPlacementChanged = "placement_changed"
+
 const noDataplaneRetry = 5 * time.Second
 
 // NoDataplaneError is a connection whose machine cannot take its workload:
@@ -130,11 +134,11 @@ const (
 )
 
 // place decides, under the instance's lock and before it starts, where its
-// workload runs: on the machine it is bound to while its workload lives
-// there; else on the machine its connection names, on the one of its
-// workspace's machines placement picks, or on the platform (ADR-0077). A
-// workload never falls back to the platform, and one that names a machine
-// never moves to another.
+// workload runs: where it runs now while that is where its connection says;
+// else on the machine its connection names, on the one of its workspace's
+// machines placement picks, or on the platform (ADR-0077). A workload never
+// falls back to the platform, and one that names a machine never moves to
+// another.
 func (r *Runtime) place(ctx context.Context, inst *instance) error {
 	// The instance was loaded before its lock: read where it is bound now.
 	row, err := r.loadRow(ctx, inst.ID)
@@ -154,6 +158,11 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 			return &NoDataplaneError{WorkspaceID: inst.WorkspaceID, MachineID: machine, Off: true}
 		}
 		return nil
+	}
+	if live(inst.State) && !stays(row.RunOn, inst.DataplaneID, machine) {
+		if err := r.moveOff(ctx, inst); err != nil {
+			return err
+		}
 	}
 	if inst.DataplaneID != "" {
 		if live(inst.State) {
@@ -180,10 +189,17 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 	if live(inst.State) {
 		return nil
 	}
+	var need int64
 	switch row.RunOn {
 	case runOnMachine:
 		if err := r.d.Machines.Placement.Usable(ctx, inst.WorkspaceID, machine); err != nil {
 			return r.unusable(inst, machine, err)
+		}
+		if need, err = memoryLimit(inst.Spec); err != nil {
+			return err
+		}
+		if err := r.bind(ctx, inst.ID, machine, need); err != nil {
+			return err
 		}
 	case runOnMachines:
 		if machine, err = r.pick(ctx, inst); err != nil {
@@ -192,33 +208,142 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 	default:
 		return nil
 	}
-	if err := r.bind(ctx, inst.ID, machine); err != nil {
-		return err
-	}
 	r.d.Log.InfoContext(ctx, "MCP workload placed on its connection's data plane", "instance_id", inst.ID, "dataplane_id", machine)
 	return r.reach(inst, machine)
 }
 
-// pick is the machine of its workspace placement gives a workload that runs
-// on any of them: the one with the most free memory that covers its limit.
+// stays is whether a live workload bound to machine bound ("": the
+// platform) runs where its connection says: run on runOn, naming machine.
+func stays(runOn, bound, named string) bool {
+	switch runOn {
+	case runOnMachine:
+		return bound == named
+	case runOnMachines:
+		return bound != ""
+	}
+	return bound == ""
+}
+
+// moveOff stops a live workload that runs where its connection no longer
+// says. The connection's service stops it before it changes the placement;
+// this stops one an admission started in between. One with a live lease
+// keeps serving until its leases end, and the first admission after them
+// moves it.
+func (r *Runtime) moveOff(ctx context.Context, inst *instance) error {
+	id, err := parseID(inst.ID)
+	if err != nil {
+		return err
+	}
+	var active bool
+	if err := r.readQ(ctx, func(s *store.Queries) error {
+		active, err = s.LiveLeaseExists(ctx, id)
+		return err
+	}); err != nil {
+		return err
+	}
+	if active {
+		r.d.Log.InfoContext(ctx, "an MCP workload runs where its connection no longer says; it moves once its calls end",
+			"instance_id", inst.ID, "dataplane_id", inst.DataplaneID)
+		return nil
+	}
+	if err := r.resolveForRemoval(ctx, inst); err != nil {
+		return err
+	}
+	r.d.Log.InfoContext(ctx, "stopping an MCP workload that runs where its connection no longer says", "instance_id", inst.ID,
+		"dataplane_id", inst.DataplaneID)
+	if err := r.retireNow(ctx, id, inst, ReasonPlacementChanged); err != nil {
+		return err
+	}
+	inst.DataplaneID, inst.State, inst.at, inst.unreachable = "", "dormant", nil, false
+	return nil
+}
+
+// pickAttempts bounds placing again when starts at the same moment took the
+// memory of the machine picked first.
+const pickAttempts = 3
+
+// pick binds a workload that runs on any of its workspace's machines to the
+// one with the most free memory that covers its limit (ADR-0077). Free
+// memory counts what the control plane committed to the machine's
+// workloads, which its last report may not show yet. Starts at the same
+// moment may each fit alone: each checks after it binds that the machine's
+// commitments stay within its memory, and one that finds them over unbinds
+// and picks again.
 func (r *Runtime) pick(ctx context.Context, inst *instance) (string, error) {
-	need, err := memoryLimit(inst.Spec)
+	limit, err := memoryLimit(inst.Spec)
 	if err != nil {
 		return "", err
 	}
-	machine, err := r.d.Machines.Placement.Pick(ctx, inst.WorkspaceID, need)
-	switch {
-	case errors.Is(err, dataplanesapi.ErrNoMachine):
-		return "", &NoDataplaneError{WorkspaceID: inst.WorkspaceID, Why: err.Error()}
-	case err != nil:
-		return "", fmt.Errorf("pick a data plane: %w", err)
+	cands, err := r.d.Machines.Placement.Candidates(ctx, inst.WorkspaceID)
+	if err != nil {
+		return "", r.noMachine(inst, err)
 	}
-	return machine, nil
+	for range pickAttempts {
+		committed, err := r.committed(ctx, cands)
+		if err != nil {
+			return "", err
+		}
+		c, need, err := dataplanesapi.Fittest(cands, limit, committed)
+		if err != nil {
+			return "", r.noMachine(inst, err)
+		}
+		if err := r.bind(ctx, inst.ID, c.ID, need); err != nil {
+			return "", err
+		}
+		after, err := r.committed(ctx, []dataplanesapi.Candidate{c})
+		if err != nil {
+			return "", err
+		}
+		if after[c.ID] <= c.Capacity.MemoryTotalBytes {
+			return c.ID, nil
+		}
+		r.d.Log.InfoContext(ctx, "starts at the same moment took a data plane's memory; placing again", "instance_id", inst.ID, "dataplane_id", c.ID)
+		if err := r.unbind(ctx, inst.ID); err != nil {
+			return "", err
+		}
+	}
+	return "", &NoDataplaneError{WorkspaceID: inst.WorkspaceID,
+		Why: "other MCP servers starting now took the free memory of the workspace's machines; try again"}
+}
+
+func (r *Runtime) noMachine(inst *instance, err error) error {
+	if errors.Is(err, dataplanesapi.ErrNoMachine) {
+		return &NoDataplaneError{WorkspaceID: inst.WorkspaceID, Why: err.Error()}
+	}
+	return fmt.Errorf("pick a data plane: %w", err)
+}
+
+// committed is the memory the control plane committed to each candidate's
+// workloads: what each was bound with, or the machine's default limit.
+func (r *Runtime) committed(ctx context.Context, cands []dataplanesapi.Candidate) (map[string]int64, error) {
+	ids := make([]uuid.UUID, 0, len(cands))
+	defaults := make(map[string]int64, len(cands))
+	for _, c := range cands {
+		u, err := uuid.Parse(c.ID)
+		if err != nil {
+			return nil, fmt.Errorf("data plane id %q: %w", c.ID, err)
+		}
+		ids = append(ids, u)
+		defaults[c.ID] = c.Capacity.DefaultMemoryBytes
+	}
+	out := make(map[string]int64, len(cands))
+	err := r.readQ(ctx, func(s *store.Queries) error {
+		rows, err := s.Committed(ctx, ids)
+		for _, row := range rows {
+			id := row.DataplaneID.UUID.String()
+			out[id] = row.Bytes + row.Unsized*defaults[id]
+		}
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the memory committed to data planes: %w", err)
+	}
+	return out, nil
 }
 
 // memoryLimit is the memory limit an instance's spec sets, in bytes; 0 when
 // it sets none. It reads the Docker syntax (a b/k/m/g suffix, binary) and the
-// Kubernetes binary one (Ki/Mi/Gi).
+// Kubernetes binary one (Ki/Mi/Gi), a fraction included.
 func memoryLimit(js map[string]any) (int64, error) {
 	var spec workload.Spec
 	applyResourceLimits(&spec, js)
@@ -242,11 +367,12 @@ func memoryLimit(js map[string]any) (int64, error) {
 	case 'g':
 		value, shift = value[:len(value)-1], 30
 	}
-	n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
-	if err != nil || n <= 0 || n > math.MaxInt64>>shift {
+	n, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+	bytes := n * float64(int64(1)<<shift)
+	if err != nil || math.IsNaN(bytes) || bytes < 1 || bytes > math.MaxInt64/2 {
 		return 0, refused
 	}
-	return n << shift, nil
+	return int64(math.Ceil(bytes)), nil
 }
 
 // unusable is the refusal of a machine the workspace may not send a
@@ -300,7 +426,9 @@ func (r *Runtime) resolve(ctx context.Context, inst *instance) (bool, error) {
 	return true, r.reach(inst, inst.DataplaneID)
 }
 
-func (r *Runtime) bind(ctx context.Context, instanceID, machineID string) error {
+// bind binds an instance to machineID with the memory placement committed
+// to it there; 0: the machine's default limit.
+func (r *Runtime) bind(ctx context.Context, instanceID, machineID string, memoryBytes int64) error {
 	id, err := parseID(instanceID)
 	if err != nil {
 		return err
@@ -310,7 +438,8 @@ func (r *Runtime) bind(ctx context.Context, instanceID, machineID string) error 
 		return fmt.Errorf("data plane id %q: %w", machineID, err)
 	}
 	return r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
-		return store.New(q).BindDataplane(ctx, store.BindDataplaneParams{InstanceID: id, DataplaneID: uuid.NullUUID{UUID: m, Valid: true}})
+		return store.New(q).BindDataplane(ctx, store.BindDataplaneParams{InstanceID: id, DataplaneID: uuid.NullUUID{UUID: m, Valid: true},
+			MemoryBytes: memoryBytes})
 	})
 }
 

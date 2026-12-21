@@ -45,21 +45,25 @@ func (s *Service) ExportInstances(ctx context.Context, c authn.Caller) ([]api.Ex
 	return out, nil
 }
 
-// machineName is the name of the machine inst runs on, which a bundle
-// names it by; empty for the platform.
+// machineName is the name a bundle finds the machine inst runs on by:
+// empty for the platform, and for a machine no bundle can find by its name
+// (revoked, gone, sharing its name with another of the workspace's machines,
+// or on a deployment without data planes now). An export of such a machine
+// says run_on machine without one, which an import refuses until it names one.
 func (s *Service) machineName(ctx context.Context, c authn.Caller, inst domain.Instance) (string, error) {
-	if inst.DataplaneID == nil {
+	if inst.DataplaneID == nil || s.d.Machines == nil {
 		return "", nil
 	}
-	if s.d.Machines == nil {
-		return "", fmt.Errorf("connection %s runs on machine %s, and machines are not enabled on this deployment", inst.ID, *inst.DataplaneID)
-	}
 	name, ok, err := s.d.Machines.Name(ctx, c.Workspace, *inst.DataplaneID)
+	if err != nil || !ok {
+		return "", err
+	}
+	ids, err := s.d.Machines.Named(ctx, c.Workspace, name)
 	if err != nil {
 		return "", err
 	}
-	if !ok {
-		return "", fmt.Errorf("connection %s runs on machine %s, which is gone", inst.ID, *inst.DataplaneID)
+	if len(ids) != 1 || ids[0] != *inst.DataplaneID {
+		return "", nil
 	}
 	return name, nil
 }

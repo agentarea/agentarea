@@ -203,19 +203,6 @@ func (f *fakeStore) Touch(_ context.Context, _ db.Session, id string, c *api.Cap
 	return false, nil
 }
 
-func (f *fakeStore) Reserve(_ context.Context, s db.Session, id string, bytes int64) (bool, error) {
-	for i := range f.planes {
-		d := &f.planes[i].d
-		if d.ID == id && d.WorkspaceID == s.Workspace().ID() && d.RevokedAt == nil && d.Capacity != nil && d.Capacity.MemoryAvailableBytes >= bytes {
-			c := *d.Capacity
-			c.MemoryAvailableBytes -= bytes
-			d.Capacity = &c
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 // fakeGraph holds tuples; admins of a workspace manage it and its machines.
 type fakeGraph struct {
 	mu     sync.Mutex
@@ -314,7 +301,8 @@ type fixture struct {
 func newFixture() *fixture {
 	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}},
 		now: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}
-	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, MaxMachines: maxMachines, Reconnect: reconnect, Now: func() time.Time { return f.now },
+	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, MaxMachines: maxMachines, Reconnect: reconnect, CapacityFresh: capacityFresh,
+		Now: func() time.Time { return f.now },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return f
 }
@@ -331,6 +319,8 @@ func caller(t *testing.T, user, workspace string) authn.Caller {
 const maxMachines = 8
 
 const reconnect = 40 * time.Second
+
+const capacityFresh = 30 * time.Second
 
 // join admits a machine into ws1.
 func (f *fixture) join(t *testing.T, name string) domain.Joined {

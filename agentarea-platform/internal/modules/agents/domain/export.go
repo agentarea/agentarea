@@ -44,7 +44,8 @@ type ExportMCP struct {
 	Spec           YAMLMap
 	EnvVars        []string
 	ContextSigning bool
-	// Machine is the name of the machine it runs on; empty for the platform.
+	// Machine is the name of the machine it runs on; empty for the platform
+	// and for a machine a bundle cannot name, which RunOn "machine" marks.
 	// RunOn "machines" runs it on any of the workspace's machines.
 	Machine string
 	RunOn   string
@@ -114,7 +115,7 @@ func ExportBundle(in ExportInput, warn ExportWarn) (YAMLMap, error) {
 		return nil, err
 	}
 	setup := &exportSetup{}
-	connections, mcpKeys, builtin, err := exportMCPs(in.MCPs, setup)
+	connections, mcpKeys, builtin, err := exportMCPs(in.MCPs, setup, warn)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +199,7 @@ func exportPyStr(v any) string {
 	return fmt.Sprint(v)
 }
 
-func exportMCPs(instances []ExportMCP, setup *exportSetup) ([]any, map[string]string, map[string]bool, error) {
+func exportMCPs(instances []ExportMCP, setup *exportSetup, warn ExportWarn) ([]any, map[string]string, map[string]bool, error) {
 	var out []any
 	keys := map[string]string{}
 	builtin := map[string]bool{}
@@ -283,10 +284,16 @@ func exportMCPs(instances []ExportMCP, setup *exportSetup) ([]any, map[string]st
 		if specType == "url" && inst.ContextSigning {
 			item = append(item, YAMLItem{"context_secret", ref(key+"_context_secret", "context signing secret")})
 		}
-		if inst.Machine != "" {
+		switch {
+		case inst.Machine != "":
 			item = append(item, YAMLItem{"machine", inst.Machine})
-		}
-		if inst.RunOn == "machines" {
+		case inst.RunOn == "machine":
+			// A machine a bundle cannot name: an import refuses run_on
+			// machine without one until it names one.
+			warn("MCP connection '%s' runs on a machine a bundle cannot name (revoked, gone or sharing its name); "+
+				"it is exported as run_on: machine without one", inst.Name)
+			item = append(item, YAMLItem{"run_on", inst.RunOn})
+		case inst.RunOn == "machines":
 			item = append(item, YAMLItem{"run_on", inst.RunOn})
 		}
 		out = append(out, item)

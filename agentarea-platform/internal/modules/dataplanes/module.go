@@ -76,7 +76,7 @@ func New(d Deps) (*Module, error) {
 	}
 	d.Log = d.Log.With("module", "dataplanes")
 	m := &Module{d: d}
-	sd := service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, MaxMachines: d.Config.MaxMachines, Reconnect: LeaseTTL/3 + LeaseTTL, Secrets: d.Secrets, SecretValue: d.SecretValue,
+	sd := service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, MaxMachines: d.Config.MaxMachines, Reconnect: LeaseTTL/3 + LeaseTTL, CapacityFresh: LeaseTTL, Secrets: d.Secrets, SecretValue: d.SecretValue,
 		Now: d.Now, Log: d.Log}
 	if !d.Config.Enabled() {
 		d.Log.Info("data planes are off on this deployment: AGENTAREA_MCP_TUNNEL_SECRET is unset")

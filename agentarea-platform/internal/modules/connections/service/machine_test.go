@@ -12,6 +12,8 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
@@ -24,6 +26,21 @@ type fakeChoices struct {
 	// anyDenied: the caller may not run connections on any machine.
 	anyDenied bool
 	askedAny  int
+	// left are the machines a move was asked off ("": any of them);
+	// leaveDenied those the caller may not move a connection off.
+	left        []string
+	leaveDenied map[string]bool
+}
+
+func (f *fakeChoices) Leave(_ context.Context, _ authn.Caller, id string) error {
+	f.left = append(f.left, id)
+	if f.down != nil {
+		return f.down
+	}
+	if f.leaveDenied[id] {
+		return fmt.Errorf("move a connection off %q: %w", id, authz.ErrDenied)
+	}
+	return nil
 }
 
 func (f *fakeChoices) ChooseAny(context.Context, authn.Caller) error {
@@ -340,8 +357,65 @@ func TestChangingWhereAConnectionRunsStopsItsWorkload(t *testing.T) {
 			t.Fatalf("step %d: stored %s %v, retired %d", i, runOn, m, len(f.runtime.retired))
 		}
 	}
-	if ch.askedAny != 2 {
-		t.Fatalf("asked about any machine %d times", ch.askedAny)
+	if ch.askedAny != 2 || !slices.Equal(ch.left, []string{mine, "", mine, ""}) {
+		t.Fatalf("asked about any machine %d times, left %q", ch.askedAny, ch.left)
+	}
+}
+
+// Who may not put a connection on a machine may not take it off either: to
+// the platform, another machine, or any of them.
+func TestACallerWhoMayNotManageWhereAConnectionRunsCannotMoveItOff(t *testing.T) {
+	f := newInstFixture(t)
+	ch, mine, _ := machines(t, f)
+	ctx := context.Background()
+	v, err := f.svc.CreateInstance(ctx, f.c, InstanceCreate{Name: "browser", ServerSpecID: imageSpec(t, f, nil), DataplaneID: &mine})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse(v.Instance.ID)
+	ch.leaveDenied = map[string]bool{mine: true, "": true}
+	for _, p := range []InstancePatchIn{{DataplaneIDSet: true}, {RunOn: ptr("machines")}} {
+		if _, err := f.svc.UpdateInstance(ctx, f.c, id, p); !errors.Is(err, authz.ErrDenied) {
+			t.Fatalf("patch %+v: %v", p, err)
+		}
+	}
+	if runOn, m := f.storedPlacement(t, v.Instance.ID); runOn != "machine" || m == nil || *m != mine || len(f.runtime.retired) != 0 {
+		t.Fatalf("moved: %s %v, retired %d", runOn, m, len(f.runtime.retired))
+	}
+	ch.leaveDenied = map[string]bool{"": true}
+	if _, err := f.svc.UpdateInstance(ctx, f.c, id, InstancePatchIn{RunOn: ptr("machines")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.UpdateInstance(ctx, f.c, id, InstancePatchIn{RunOn: ptr("platform")}); !errors.Is(err, authz.ErrDenied) {
+		t.Fatalf("off any machine: %v", err)
+	}
+	if runOn, _ := f.storedPlacement(t, v.Instance.ID); runOn != "machines" {
+		t.Fatalf("moved off any machine: %s", runOn)
+	}
+}
+
+// A deployment without data planes now still asks the graph before a
+// connection moves off the workspace's machines.
+func TestWithoutDataPlanesOnlyWhoManagesTheMachinesMovesAConnectionOff(t *testing.T) {
+	f := newInstFixture(t)
+	machines(t, f)
+	ctx := context.Background()
+	v, err := f.svc.CreateInstance(ctx, f.c, InstanceCreate{Name: "pool", ServerSpecID: imageSpec(t, f, nil), RunOn: ptr("machines")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.svc.d.Machines = nil
+	f.graph.denied = map[string]bool{f.c.Workspace.ID(): true}
+	id := uuid.MustParse(v.Instance.ID)
+	if _, err := f.svc.UpdateInstance(ctx, f.c, id, InstancePatchIn{RunOn: ptr("platform")}); !errors.Is(err, authz.ErrDenied) {
+		t.Fatalf("denied: %v", err)
+	}
+	f.graph.denied = nil
+	if _, err := f.svc.UpdateInstance(ctx, f.c, id, InstancePatchIn{RunOn: ptr("platform")}); err != nil {
+		t.Fatal(err)
+	}
+	if runOn, _ := f.storedPlacement(t, v.Instance.ID); runOn != "platform" {
+		t.Fatalf("stored %s", runOn)
 	}
 }
 
@@ -365,4 +439,76 @@ func TestAnExportSaysAConnectionRunsOnAnyMachine(t *testing.T) {
 		}
 	}
 	t.Fatalf("no pool in %+v", got)
+}
+
+// A redeploy that says nothing of where a connection runs keeps it there;
+// only an explicit run_on or machine moves it.
+func TestARedeployWithoutAPlacementKeepsTheConnectionsMachine(t *testing.T) {
+	f := newInstFixture(t)
+	_, mine, _ := machines(t, f)
+	ctx := context.Background()
+	b := BundleMCPs{S: func() *Service { return f.svc }}
+	v, err := f.svc.CreateInstance(ctx, f.c, InstanceCreate{Name: "browser", ServerSpecID: imageSpec(t, f, nil), DataplaneID: &mine})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		in      catalogapi.BundleInstance
+		runOn   string
+		machine *string
+	}{
+		{catalogapi.BundleInstance{Name: "browser"}, "machine", &mine},
+		{catalogapi.BundleInstance{Name: "browser", RunOn: ptr("machines")}, "machines", nil},
+		{catalogapi.BundleInstance{Name: "browser"}, "machines", nil},
+		{catalogapi.BundleInstance{Name: "browser", DataplaneID: &mine}, "machine", &mine},
+		{catalogapi.BundleInstance{Name: "browser", RunOn: ptr("platform")}, "platform", nil},
+	} {
+		if err := b.UpdateMCP(ctx, f.c, v.Instance.ID, catalogapi.BundleMCPUpdate{Instance: c.in}); err != nil {
+			t.Fatal(err)
+		}
+		runOn, m := f.storedPlacement(t, v.Instance.ID)
+		if runOn != c.runOn || (m == nil) != (c.machine == nil) || (m != nil && *m != *c.machine) {
+			t.Fatalf("%+v: stored %s %v", c.in, runOn, m)
+		}
+	}
+}
+
+// An export names a connection's machine only by a name a bundle can find
+// it by again; a machine it cannot name exports as run_on machine alone, and
+// a deployment without data planes now exports without failing.
+func TestAnExportNamesNoMachineABundleCannotFind(t *testing.T) {
+	f := newInstFixture(t)
+	ch, mine, _ := machines(t, f)
+	ctx := context.Background()
+	if _, err := f.svc.CreateInstance(ctx, f.c, InstanceCreate{Name: "browser", ServerSpecID: imageSpec(t, f, nil), DataplaneID: &mine}); err != nil {
+		t.Fatal(err)
+	}
+	exported := func() api.ExportInstance {
+		t.Helper()
+		got, err := f.svc.ExportInstances(ctx, f.c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range got {
+			if e.Name == "browser" {
+				return e
+			}
+		}
+		t.Fatalf("no browser in %+v", got)
+		return api.ExportInstance{}
+	}
+	twin := uuid.NewString()
+	ch.names[twin] = "box"
+	if e := exported(); e.Machine != "" || e.RunOn != "machine" {
+		t.Fatalf("a name two machines share: %+v", e)
+	}
+	delete(ch.names, twin)
+	delete(ch.names, mine)
+	if e := exported(); e.Machine != "" || e.RunOn != "machine" {
+		t.Fatalf("a machine gone: %+v", e)
+	}
+	f.svc.d.Machines = nil
+	if e := exported(); e.Machine != "" || e.RunOn != "machine" {
+		t.Fatalf("without data planes: %+v", e)
+	}
 }

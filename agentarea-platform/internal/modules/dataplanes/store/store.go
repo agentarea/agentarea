@@ -175,7 +175,7 @@ func (Store) ListDataplanes(ctx context.Context, s db.Session) ([]domain.Datapla
 	out := make([]domain.Dataplane, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, withCapacity(dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt),
-		r.MemoryTotalBytes, r.MemoryAvailableBytes, r.DefaultMemoryBytes, r.Cpus, r.CapacityAt))
+			r.MemoryTotalBytes, r.MemoryAvailableBytes, r.DefaultMemoryBytes, r.Cpus, r.CapacityAt))
 	}
 	return out, nil
 }
@@ -265,17 +265,6 @@ func (Store) Touch(ctx context.Context, s db.Session, id string, c *api.Capacity
 	n, err := New(s.Q()).TouchDataplaneCapacity(ctx, TouchDataplaneCapacityParams{Now: ts(now), MemoryTotalBytes: int8Of(c.MemoryTotalBytes),
 		MemoryAvailableBytes: int8Of(c.MemoryAvailableBytes), DefaultMemoryBytes: int8Of(c.DefaultMemoryBytes),
 		Cpus: pgtype.Int4{Int32: int32(min(c.CPUs, math.MaxInt32)), Valid: c.CPUs > 0}, WorkspaceID: wsID(s), ID: u})
-	return n == 1, err
-}
-
-// Reserve lowers a machine's free memory by bytes while it has that much
-// free; false when it has not, or is revoked or gone.
-func (Store) Reserve(ctx context.Context, s db.Session, id string, bytes int64) (bool, error) {
-	u, ok := parseID(id)
-	if !ok {
-		return false, nil
-	}
-	n, err := New(s.Q()).ReserveDataplaneMemory(ctx, ReserveDataplaneMemoryParams{Bytes: bytes, WorkspaceID: wsID(s), ID: u})
 	return n == 1, err
 }
 

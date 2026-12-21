@@ -254,6 +254,34 @@ func (s *Service) placementChoice(ctx context.Context, c authn.Caller, transport
 	return placement{runOn: runOn}, nil
 }
 
+// leaveChoice is whether c may move a connection off where it runs: off a
+// machine, or any of the workspace's machines, the graph must let c manage
+// them, as it must to put the connection there. Without data planes now, it
+// takes managing the workspace's machines.
+func (s *Service) leaveChoice(ctx context.Context, c authn.Caller, inst domain.Instance) error {
+	from := ""
+	switch inst.RunOn {
+	case domain.RunOnMachine:
+		if inst.DataplaneID != nil {
+			from = *inst.DataplaneID
+		}
+	case domain.RunOnMachines:
+	default:
+		return nil
+	}
+	if s.d.Machines != nil {
+		return s.d.Machines.Leave(ctx, c, from)
+	}
+	ok, err := s.d.Graph.Check(ctx, c.GraphSubject(), authz.DataplanesManage, authz.TypeWorkspace, c.Workspace.ID())
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("move a connection off the workspace's machines: %w", authz.ErrDenied)
+	}
+	return nil
+}
+
 // machineChoice is the machine a connection may name: a container server's,
 // on a deployment with data planes, one of its workspace's machines the
 // graph lets the caller use.
@@ -577,6 +605,9 @@ func (s *Service) UpdateInstance(ctx context.Context, c authn.Caller, id uuid.UU
 	moved := runOn != inst.RunOn || !sameMachine(machineID, inst.DataplaneID)
 	var place placement
 	if moved {
+		if err := s.leaveChoice(ctx, c, inst); err != nil {
+			return InstanceView{}, err
+		}
 		if place, err = s.placementChoice(ctx, c, inst.Transport, runOn, machineID); err != nil {
 			return InstanceView{}, err
 		}

@@ -40,9 +40,6 @@ type Store interface {
 	RevokeDataplane(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
 	Seen(ctx context.Context, s db.Session, id string, h domain.Hello, now time.Time) (bool, error)
 	Touch(ctx context.Context, s db.Session, id string, c *api.Capacity, now time.Time) (bool, error)
-	// Reserve lowers a machine's free memory by bytes while it has that much
-	// free; false when it has not, or is revoked or gone.
-	Reserve(ctx context.Context, s db.Session, id string, bytes int64) (bool, error)
 	InsertRegistryCredential(ctx context.Context, s db.Session, c domain.RegistryCredential) error
 	ListRegistryCredentials(ctx context.Context, s db.Session) ([]domain.RegistryCredential, error)
 	RegistryCredentialFor(ctx context.Context, s db.Session, registry string) (domain.RegistryCredential, bool, error)
@@ -97,6 +94,9 @@ type Deps struct {
 	// Reconnect is how long after it was last seen alive a machine without a
 	// socket may still come back before it is lost.
 	Reconnect time.Duration
+	// CapacityFresh is how old a machine's capacity report may be for
+	// placement to go by it.
+	CapacityFresh time.Duration
 	// Secrets binds the workspace's secret catalog to a caller; nil refuses
 	// registry credential writes.
 	Secrets func(ws scope.Workspace, actor ksecrets.Actor) SecretUse
@@ -479,6 +479,44 @@ func (s *Service) ChooseAny(ctx context.Context, c authn.Caller) error {
 	}
 	if err := s.requireManage(ctx, c); err != nil {
 		return fmt.Errorf("run a connection on any of the workspace's machines: %w", err)
+	}
+	return nil
+}
+
+// Leave is nil when c may move a connection off machineID, or, "", off any
+// of its workspace's machines (ADR-0077): who may not put a connection
+// there may not take it away either. It asks the graph whether or not the
+// deployment runs data planes now.
+func (s *Service) Leave(ctx context.Context, c authn.Caller, machineID string) error {
+	if machineID == "" {
+		if err := s.requireManage(ctx, c); err != nil {
+			return fmt.Errorf("move a connection off the workspace's machines: %w", err)
+		}
+		return nil
+	}
+	if _, err := uuid.Parse(machineID); err != nil {
+		return nil
+	}
+	ss, done, err := s.d.DB.Read(ctx, c.Workspace)
+	if err != nil {
+		return err
+	}
+	d, found, err := s.d.Store.Dataplane(ctx, ss, machineID)
+	done()
+	if err != nil {
+		return err
+	}
+	if !found || d.RevokedAt != nil {
+		return nil
+	}
+	ok, err := s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, machineID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		s.d.Log.WarnContext(ctx, "a connection may not leave a data plane the caller may not manage",
+			"subject", c.GraphSubject(), "workspace_id", c.Workspace.ID(), "dataplane_id", machineID)
+		return fmt.Errorf("move a connection off machine %s: %w", machineID, authz.ErrDenied)
 	}
 	return nil
 }

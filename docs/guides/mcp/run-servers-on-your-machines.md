@@ -126,11 +126,14 @@ machines is not metered or billed.
     for example, `-e AGENTAREA_MCP_MAX_MEMORY=4g -e AGENTAREA_MCP_MAX_CPU=2.0`. The machine logs `data plane connecting`
     and reconnects with backoff when the socket drops.
 
-    The machine reports its memory (total and available, from `/proc/meminfo`),
-    its CPUs and the default limit `AGENTAREA_MCP_MEMORY` when it connects, and
-    again about every 10 seconds while it is connected. A machine that cannot
-    read `/proc/meminfo` (one not running Linux) still runs the servers that
-    name it, but `run_on: machines` never picks it.
+    The machine reports its memory (total and available, from the host's
+    `/proc/meminfo`), its CPUs and the default limit `AGENTAREA_MCP_MEMORY` when
+    it connects, and again about every 10 seconds while it is connected. With
+    `AGENTAREA_MCP_BACKEND=kubernetes` that is the memory of the node the
+    `agentarea dataplane` process runs on, not of the cluster. A machine that
+    cannot read `/proc/meminfo`, such as a macOS host, still runs the servers
+    that name it, but `run_on: machines` never picks it; neither does it pick
+    a machine that has not reported for 30 seconds.
   </Step>
 
   <Step title="Check that it is connected">
@@ -166,20 +169,31 @@ machines is not metered or billed.
     machines (a workspace admin): a machine that is not one of the
     workspace's, or that you may not manage, is refused with `422` "Machine
     ... was not found in this workspace", and `run_on: machines` without that
-    right with `403`.
+    right with `403`. Moving a connection off a machine, to AgentArea or
+    elsewhere, takes the same right over that machine, and moving it off
+    `run_on: machines` the right to manage the workspace's machines; without
+    it the change is refused with `403`. A machine that is revoked holds
+    nothing back.
 
     With `run_on: machines`, each start goes to the connected machine with the
     most free memory among those whose free memory covers the server's memory
     limit (`json_spec.resources.limits.memory`, or the machine's default). The
     server stays on that machine until it stops; its next start may go to
-    another. The machine's free memory counts the server's limit at once, so
-    servers starting together spread out.
+    another. A machine's free memory is the smaller of what it last reported
+    available and its total less the limits of the servers AgentArea has
+    already placed there, so servers starting together never take more than
+    the machine has.
 
     A change of where the connection runs stops the server if it is running;
-    its next call starts it in the new place. `{"mcp": {"run_on": "platform"}}`
-    (or `"dataplane_id": null`) moves it back to AgentArea. In a
+    its next call starts it in the new place. A server still answering a call
+    when the change lands moves once its calls end. `{"mcp": {"run_on":
+    "platform"}}` (or `"dataplane_id": null`) moves it back to AgentArea. When
+    the machine it ran on is offline at that moment, the server and its
+    environment stay on that machine until it connects again, which then
+    removes them, or until you revoke it. In a
     [bundle](/guides/agents/deploy-from-a-folder), an MCP connection names its
-    machine by name, `machine: office-1`, or says `run_on: machines`.
+    machine by name, `machine: office-1`, or says `run_on: machines` or
+    `run_on: platform`.
   </Step>
 </Steps>
 

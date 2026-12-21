@@ -111,8 +111,10 @@ type BundleInstance struct {
 	Name          string
 	JSONSpec      map[string]any
 	ContextSecret *string
-	// RunOn "machines" runs it on any of the workspace's machines; nil runs
-	// it on the machine DataplaneID names, or the platform when nil.
+	// RunOn "machines" runs it on any of the workspace's machines and
+	// "platform" on the platform; nil runs it on the machine DataplaneID
+	// names. Neither set: a new connection runs on the platform, an updated
+	// one where it runs now.
 	RunOn       *string
 	DataplaneID *string
 }

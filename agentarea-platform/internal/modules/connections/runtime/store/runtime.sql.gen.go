@@ -40,18 +40,19 @@ func (q *Queries) BeginRetirement(ctx context.Context, instanceID uuid.UUID) err
 }
 
 const bindDataplane = `-- name: BindDataplane :exec
-INSERT INTO mcp_runtime_instances (instance_id, generation, state, last_used_at, updated_at, dataplane_id)
-VALUES ($1, 0, 'dormant', now(), now(), $2)
-ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id
+INSERT INTO mcp_runtime_instances (instance_id, generation, state, last_used_at, updated_at, dataplane_id, memory_bytes)
+VALUES ($1, 0, 'dormant', now(), now(), $2, NULLIF($3::bigint, 0))
+ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id, memory_bytes = EXCLUDED.memory_bytes
 `
 
 type BindDataplaneParams struct {
 	InstanceID  uuid.UUID
 	DataplaneID uuid.NullUUID
+	MemoryBytes int64
 }
 
 func (q *Queries) BindDataplane(ctx context.Context, arg BindDataplaneParams) error {
-	_, err := q.db.Exec(ctx, bindDataplane, arg.InstanceID, arg.DataplaneID)
+	_, err := q.db.Exec(ctx, bindDataplane, arg.InstanceID, arg.DataplaneID, arg.MemoryBytes)
 	return err
 }
 
@@ -72,6 +73,37 @@ func (q *Queries) BoundTo(ctx context.Context, dataplaneID uuid.NullUUID) ([]uui
 			return nil, err
 		}
 		items = append(items, instance_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const committed = `-- name: Committed :many
+SELECT dataplane_id, COALESCE(SUM(memory_bytes), 0)::bigint AS bytes, COUNT(*) FILTER (WHERE memory_bytes IS NULL)::bigint AS unsized
+FROM mcp_runtime_instances WHERE dataplane_id = ANY($1::uuid[]) GROUP BY dataplane_id
+`
+
+type CommittedRow struct {
+	DataplaneID uuid.NullUUID
+	Bytes       int64
+	Unsized     int64
+}
+
+func (q *Queries) Committed(ctx context.Context, ids []uuid.UUID) ([]CommittedRow, error) {
+	rows, err := q.db.Query(ctx, committed, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CommittedRow
+	for rows.Next() {
+		var i CommittedRow
+		if err := rows.Scan(&i.DataplaneID, &i.Bytes, &i.Unsized); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -392,7 +424,7 @@ func (q *Queries) TouchUsed(ctx context.Context, instanceID uuid.UUID) error {
 }
 
 const unbindDataplane = `-- name: UnbindDataplane :exec
-UPDATE mcp_runtime_instances SET dataplane_id = NULL WHERE instance_id = $1
+UPDATE mcp_runtime_instances SET dataplane_id = NULL, memory_bytes = NULL WHERE instance_id = $1
 `
 
 func (q *Queries) UnbindDataplane(ctx context.Context, instanceID uuid.UUID) error {

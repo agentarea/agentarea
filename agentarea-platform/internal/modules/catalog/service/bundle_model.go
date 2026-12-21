@@ -88,8 +88,9 @@ type BundleMCP struct {
 	// deploy links it and never creates, updates or deletes it.
 	Existing bool
 	// Machine is the name of the workspace's machine the server runs on;
-	// RunOn "machines" runs it on any of them; neither runs it on the
-	// platform (ADR-0077).
+	// RunOn "machines" runs it on any of them and "platform" on the
+	// platform. Neither runs a new server on the platform and leaves a
+	// redeployed one where it runs (ADR-0077).
 	Machine *string
 	RunOn   *string
 }
@@ -762,9 +763,9 @@ func bundleMCPFrom(c *checker, v any, loc []any) (BundleMCP, bool) {
 				c.valueError(fmt.Sprintf("mcp '%s' takes run_on %s or a machine, not both", out.Key, *s), f.at("run_on"))
 			case *s == "machine" && out.Machine == nil:
 				c.valueError(fmt.Sprintf("mcp '%s' run_on machine names its machine: machine: <name>", out.Key), f.at("run_on"))
-			case *s == "machines":
+			case *s == "machines", *s == "platform":
 				out.RunOn = s
-			case *s != "platform" && *s != "machine":
+			case *s != "machine":
 				c.valueError(fmt.Sprintf("mcp '%s' run_on is platform, machine or machines", out.Key), f.at("run_on"))
 			}
 		}
@@ -774,7 +775,7 @@ func bundleMCPFrom(c *checker, v any, loc []any) (BundleMCP, bool) {
 		return out, false
 	}
 	if out.Existing {
-		if out.Catalog != nil || out.JSONSpec != nil || len(out.Bindings) > 0 || out.ContextSecret != nil || out.Machine != nil || out.RunOn != nil {  // pragma: allowlist secret
+		if out.Catalog != nil || out.JSONSpec != nil || len(out.Bindings) > 0 || out.ContextSecret != nil || out.Machine != nil || out.RunOn != nil { // pragma: allowlist secret
 			c.valueError(fmt.Sprintf("mcp '%s' is an existing connection: it takes only its name, not catalog, json_spec, bindings, context_secret, machine or run_on", out.Key), loc)
 			return out, false
 		}

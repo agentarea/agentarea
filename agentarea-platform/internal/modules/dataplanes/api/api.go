@@ -70,13 +70,12 @@ type Machines interface {
 	// ErrUnavailable (wrapped) when it may not, any other error when that
 	// could not be decided.
 	Usable(ctx context.Context, workspaceID, machineID string) error
-	// Pick is the machine of the workspace a workload that runs on any of
-	// them goes to: connected, running MCP servers, bound to the workspace in
-	// the graph, and with the most free memory of those whose free memory
-	// covers memoryBytes (0: each machine's default limit). Its free memory
-	// is lowered by the workload's until the machine reports again.
-	// ErrNoMachine (wrapped, saying why) when none fits.
-	Pick(ctx context.Context, workspaceID string, memoryBytes int64) (string, error)
+	// Candidates are the workspace's machines a workload that runs on any
+	// of them may go to now: connected, running MCP servers, bound to the
+	// workspace in the graph, and with a recent capacity report. Fittest
+	// chooses among them. ErrNoMachine (wrapped, saying why) when there are
+	// none.
+	Candidates(ctx context.Context, workspaceID string) ([]Candidate, error)
 	// PullAuth is the credential the workspace registered for image's
 	// registry, resolved now; nil when it registered none, and the image is
 	// pulled anonymously. Only a workload on the workspace's own machine is
@@ -103,6 +102,12 @@ type Choices interface {
 	// workspace's machines: the graph lets c manage them. authz.ErrDenied
 	// (wrapped) when not, ErrNotChoosable on a deployment without them.
 	ChooseAny(ctx context.Context, c authn.Caller) error
+	// Leave is nil when c may move a connection off machineID, or, "", off
+	// any of its workspace's machines: the graph lets c manage that machine,
+	// or the workspace's machines. A machine revoked or gone holds nothing to
+	// keep. authz.ErrDenied (wrapped) when not, any other error when that
+	// could not be decided.
+	Leave(ctx context.Context, c authn.Caller, machineID string) error
 	// Named are the ids of ws's machines, not revoked, called name.
 	Named(ctx context.Context, ws scope.Workspace, name string) ([]string, error)
 	// Name is the name of ws's machine id, revoked or not; false when ws has none by id.
