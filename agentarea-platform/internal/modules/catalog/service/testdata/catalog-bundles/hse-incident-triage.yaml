@@ -54,7 +54,7 @@ policies:
   subject: triager
   target: tool:*send*
   effect: approval
-  message: Nothing about an incident leaves the workspace without approval.
+  message: Any tool that sends a message or email waits for your approval.
 setup:
 - key: model
   label: Model

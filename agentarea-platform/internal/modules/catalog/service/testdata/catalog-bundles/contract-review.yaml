@@ -51,7 +51,7 @@ policies:
   subject: reviewer
   target: tool:*send*
   effect: approval
-  message: Nothing leaves the workspace without your approval.
+  message: Any tool that sends a message or email waits for your approval.
 setup:
 - key: model
   label: Model

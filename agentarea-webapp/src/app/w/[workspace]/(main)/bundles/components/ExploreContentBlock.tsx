@@ -23,6 +23,7 @@ export default function ExploreContentBlock({
     "item",
     parseAsString.withOptions({ history: "push" })
   );
+  const [, setRun] = useQueryState("run", parseAsString);
   const title = useExplorePending()?.activeTitle;
 
   return (
@@ -31,7 +32,13 @@ export default function ExploreContentBlock({
         itemId
           ? {
               breadcrumb: [
-                { label: t("title"), onClick: () => void setItemId(null) },
+                {
+                  label: t("title"),
+                  onClick: () => {
+                    void setItemId(null);
+                    void setRun(null);
+                  },
+                },
                 { label: title ?? t("loading") },
               ],
             }

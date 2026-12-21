@@ -4605,12 +4605,14 @@
     "title": "Catalog",
     "description": "Browse the catalog. Filter by type, use case, or integration, then add to your workspace.",
     "types": {
+      "tasks": "Tasks",
       "bundles": "Bundles",
       "agents": "Agents",
       "skills": "Skills",
       "connections": "Connections"
     },
     "search": {
+      "tasks": "Search tasks…",
       "bundles": "Search bundles…",
       "agents": "Search agents…",
       "skills": "Search skills…",
@@ -4715,7 +4717,35 @@
       "category": "Category",
       "description": "Description"
     },
-    "found": "Found"
+    "found": "Found",
+    "tasks": {
+      "run": "Run",
+      "start": "Start",
+      "setUp": "Set up",
+      "topUp": "Top up",
+      "from": "From {bundle}",
+      "cap": "Paid from your balance as it runs, at most {cap} per run.",
+      "paidAsItRuns": "Paid from your balance as it runs.",
+      "capShort": "Up to {cap}",
+      "paidAsItRunsShort": "Pay as it runs",
+      "checking": "Checking your workspace…",
+      "starting": "Starting…",
+      "willInstall": "{agents, plural, one {# agent} other {# agents}} will be added to your workspace, then the task starts.",
+      "alreadyInstalled": "Everything it needs is already in your workspace.",
+      "needsSetup": "Set these up first:",
+      "savedTaskMissing": "The task is not in your workspace's copy of this bundle",
+      "balanceOut": "Your balance is out. Top it up to run the task.",
+      "balanceOutMember": "The workspace balance is out. Ask its owner to top it up.",
+      "checkFailed": "Could not check the task",
+      "runFailed": "Could not start the task",
+      "name": "Task",
+      "bundle": "Bundle",
+      "price": "Price",
+      "noMatchTitle": "No matching tasks",
+      "noMatchDescription": "Nothing matches “{query}”.",
+      "emptyTitle": "No tasks yet",
+      "emptyDescription": "Tasks come with the catalog's bundles, and none has one yet."
+    }
   },
   "BundleInstall": {
     "modelsLoadFailed": "Couldn't load workspace models",
@@ -4774,7 +4804,8 @@
       "title": "{name} is already installed in this workspace",
       "detail": "Last deployed by {who}, {when}. Update it with this bundle, or rename the bundle to install it separately.",
       "update": "Update existing bundle"
-    }
+    },
+    "taskRunFailed": "Installed, but the task did not start"
   },
   "ProjectOverviewPage": {
     "loadFailed": "Couldn't load the project",

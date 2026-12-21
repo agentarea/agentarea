@@ -9,8 +9,7 @@ description: >-
   turn on the weekly watch to hear only about changes. The agents report red
   flags with sources; the decision on the deal is always yours.
   Try it: run the saved task "Try: screen a demo list", or ask "Check Siemens
-  Energy AG, Germany". Optional upgrades: a free UK Companies House key, or
-  OpenCorporates or OpenSanctions keys, add registry depth.
+  Energy AG, Germany".
 metadata:
   developer: AgentArea
   category: tasks
@@ -72,7 +71,7 @@ policies:
   - screener
   target: tool:*send*
   effect: approval
-  message: Nothing leaves the workspace without your approval.
+  message: Any tool that sends a message or email waits for your approval.
 setup:
 - key: model
   label: Model

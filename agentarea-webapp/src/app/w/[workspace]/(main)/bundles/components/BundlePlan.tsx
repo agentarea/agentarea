@@ -55,6 +55,7 @@ import {
   analyzeBundleAction,
   installBundleAction,
   listActiveModelInstancesAction,
+  runCatalogTaskAction,
 } from "./actions";
 import {
   agentsWithoutModel,
@@ -82,6 +83,7 @@ import {
   type InstallDraft,
   type LaunchPlan,
 } from "./bundle-plan";
+import { installedTaskId } from "./catalog-tasks";
 import { BUNDLE_KIND_ICONS, DeployPlan } from "./DeployPlan";
 
 type Load =
@@ -100,11 +102,13 @@ type Install =
   | { kind: "planned"; planned: Planned; changed: boolean }
   | { kind: "installing"; planned: Planned }
   | { kind: "error"; message: string }
-  | { kind: "done"; name: string; plan: LaunchPlan };
+  | { kind: "done"; name: string; plan: LaunchPlan; runError?: string };
 
 /**
  * The bundle is read from `source` (its text) or `sourceUrl` (fetched by the
  * server). `onLoaded` hands the analyzed bundle to a page that titles it.
+ * `runTask`, a key of one of the bundle's saved tasks, starts that task once
+ * the install is done and opens its run.
  */
 export function BundlePlan({
   source,
@@ -112,12 +116,14 @@ export function BundlePlan({
   configuring,
   onCancel,
   onLoaded,
+  runTask,
 }: {
   source?: string;
   sourceUrl?: string;
   configuring: boolean;
   onCancel: () => void;
   onLoaded?: (preview: ImportPreview) => void;
+  runTask?: string;
 }) {
   const { canAdminister } = useViewerCapabilities();
   const router = useWorkspaceRouter();
@@ -269,10 +275,32 @@ export function BundlePlan({
         });
         return;
       }
+      const launch = launchPlan(draft, installed.data);
+      const name =
+        preview.bundle.display_name ||
+        installed.data.bundle_name ||
+        preview.bundle.name;
+      // The task the person came to run starts now; the button keeps
+      // spinning until its run opens. The bundle is installed either way, so
+      // a run that does not start lands on the launch screen, not on retry.
+      const taskId = runTask ? installedTaskId(installed.data, runTask) : null;
+      if (taskId) {
+        const started = await runCatalogTaskAction(taskId);
+        if (started.data) {
+          router.push(`/tasks/${started.data}`);
+          return;
+        }
+        setInstall({
+          kind: "done",
+          name,
+          plan: launch,
+          runError: apiErrorMessage(started, t("taskRunFailed")),
+        });
+        return;
+      }
       // A lone agent with nothing left to finish is started right away; an
       // organisation lands on its launch screen. The button keeps spinning
       // until the route changes.
-      const launch = launchPlan(draft, installed.data);
       if (launch.openNow) {
         router.push(launch.openNow);
         router.refresh();
@@ -280,10 +308,7 @@ export function BundlePlan({
       }
       setInstall({
         kind: "done",
-        name:
-          preview.bundle.display_name ||
-          installed.data.bundle_name ||
-          preview.bundle.name,
+        name,
         plan: launch,
       });
     } catch (e) {
@@ -297,14 +322,17 @@ export function BundlePlan({
 
   if (install.kind === "done") {
     return (
-      <BundleLaunch
-        name={install.name}
-        plan={install.plan}
-        onDone={() => {
-          setInstall({ kind: "idle" });
-          onCancel();
-        }}
-      />
+      <>
+        {install.runError && <FormError>{install.runError}</FormError>}
+        <BundleLaunch
+          name={install.name}
+          plan={install.plan}
+          onDone={() => {
+            setInstall({ kind: "idle" });
+            onCancel();
+          }}
+        />
+      </>
     );
   }
 

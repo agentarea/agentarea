@@ -51,7 +51,7 @@ policies:
   subject: lead_researcher
   target: tool:*send*
   effect: approval
-  message: No message goes to a lead without your approval.
+  message: Any tool that sends a message or email waits for your approval.
 setup:
 - key: model
   label: Model
