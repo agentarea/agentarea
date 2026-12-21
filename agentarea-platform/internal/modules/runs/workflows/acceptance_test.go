@@ -190,7 +190,7 @@ func TestAPersonWritingIntoTheTaskJudgesItsAnswer(t *testing.T) {
 
 func TestAnExecutorOnARunnerIsCheckedAndSentTheNotes(t *testing.T) {
 	f, req := acceptedRun(2, text(`{"pass": false, "notes": "The total is missing VAT."}`), text(`{"pass": true}`))
-	req.WorkflowMetadata[runnerClientKey] = "client-1"
+	req.WorkflowMetadata[runnerClientKey] = "client-1" // pragma: allowlist secret
 	runner := &fakeRunner{reply: func(n int) (RunnerTurnResult, error) {
 		return RunnerTurnResult{Status: "completed", Response: []string{"Total 100.", "Total 120 with VAT."}[n-1]}, nil
 	}}
@@ -209,7 +209,7 @@ func TestAnExecutorOnARunnerIsCheckedAndSentTheNotes(t *testing.T) {
 
 func TestARejectedRunnerResultWithoutRepairsGoesToAPerson(t *testing.T) {
 	f, req := acceptedRun(0, text(`{"pass": false, "notes": "Wrong client."}`))
-	req.WorkflowMetadata[runnerClientKey] = "client-1"
+	req.WorkflowMetadata[runnerClientKey] = "client-1" // pragma: allowlist secret
 	runner := &fakeRunner{reply: func(int) (RunnerTurnResult, error) {
 		return RunnerTurnResult{Status: "completed", Response: "Sent."}, nil
 	}}
