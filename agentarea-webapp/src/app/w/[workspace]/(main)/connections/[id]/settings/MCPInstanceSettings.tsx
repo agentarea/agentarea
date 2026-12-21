@@ -23,6 +23,7 @@ import {
 import { CustomHeadersList } from "../../components/CustomHeadersList";
 import { EgressExitSection } from "../../components/EgressExitSection";
 import type { HeaderRow } from "../../components/HeaderRows";
+import { MachineSection } from "../../components/MachineSection";
 import { SectionEditAction } from "../../components/SectionEditAction";
 import {
   headersUpdateSpec,
@@ -30,6 +31,7 @@ import {
   storedHeaders,
 } from "../../credential-fields";
 import { boundEgressExit, type EgressExitChoices } from "../../egress-exit";
+import { showsMachine, type MachineChoices } from "../../machine";
 import {
   summarizeAuthorization,
   type OAuthConnectState,
@@ -45,6 +47,8 @@ interface Props {
   serverSpec: MCPServer | null;
   /** Null when the connection cannot have one or the deployment has none. */
   egressExits: EgressExitChoices | null;
+  /** Null when the connection runs no workload or the deployment has no machines. */
+  machines: MachineChoices | null;
 }
 
 export default function MCPInstanceSettings({
@@ -52,6 +56,7 @@ export default function MCPInstanceSettings({
   canEdit,
   serverSpec,
   egressExits,
+  machines,
 }: Props) {
   const t = useTranslations("MCPServersPage.instanceDetail");
   const tReadOnly = useTranslations("MCPServersPage.readOnly");
@@ -266,6 +271,17 @@ export default function MCPInstanceSettings({
             ))}
           </SectionCard>
         )}
+
+        {machines &&
+          showsMachine(machines, instance.run_on, instance.dataplane_id) && (
+            <MachineSection
+              instanceId={instance.id}
+              runOn={instance.run_on}
+              machineId={instance.dataplane_id ?? null}
+              choices={machines}
+              readOnly={!canEdit}
+            />
+          )}
 
         {egressExits && (
           <EgressExitSection

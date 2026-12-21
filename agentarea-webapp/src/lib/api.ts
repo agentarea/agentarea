@@ -250,6 +250,15 @@ export const listEgressExits = async () => {
   return withStatus(result);
 };
 
+// A workspace's own machines (data planes): only its admins may list them, so
+// a member is answered 403.
+export const listDataplanes = async () => {
+  const result = await sdk.listDataplanesV1DataplanesGet({
+    client: serverClient,
+  });
+  return withStatus(result);
+};
+
 export const createEgressExit = async (body: EgressExitCreate) => {
   const result = await sdk.createEgressExitV1EgressExitsPost({
     client: serverClient,

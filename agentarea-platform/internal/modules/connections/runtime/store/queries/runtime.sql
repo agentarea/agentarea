@@ -1,6 +1,6 @@
 -- name: LoadInstance :one
 SELECT c.id::text AS instance_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by,
-  r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
+  i.run_on, i.dataplane_id AS machine_id, r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 LEFT JOIN mcp_runtime_instances r ON r.instance_id = c.id
 WHERE c.id = $1;
@@ -79,16 +79,16 @@ WHERE r.instance_id = $1;
 SELECT state, count(*)::bigint AS n FROM mcp_runtime_instances GROUP BY state;
 
 -- name: BindDataplane :exec
-INSERT INTO mcp_runtime_instances (instance_id, generation, state, last_used_at, updated_at, dataplane_id)
-VALUES (@instance_id, 0, 'dormant', now(), now(), @dataplane_id)
-ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id;
+INSERT INTO mcp_runtime_instances (instance_id, generation, state, last_used_at, updated_at, dataplane_id, memory_bytes)
+VALUES (@instance_id, 0, 'dormant', now(), now(), @dataplane_id, NULLIF(@memory_bytes::bigint, 0))
+ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id, memory_bytes = EXCLUDED.memory_bytes;
 
 -- name: UnbindDataplane :exec
-UPDATE mcp_runtime_instances SET dataplane_id = NULL WHERE instance_id = $1;
+UPDATE mcp_runtime_instances SET dataplane_id = NULL, memory_bytes = NULL WHERE instance_id = $1;
 
--- name: DataplaneLoad :many
-SELECT dataplane_id::uuid AS dataplane_id, count(*)::bigint AS n FROM mcp_runtime_instances
-WHERE dataplane_id = ANY(@ids::uuid[]) GROUP BY dataplane_id;
+-- name: Committed :many
+SELECT dataplane_id, COALESCE(SUM(memory_bytes), 0)::bigint AS bytes, COUNT(*) FILTER (WHERE memory_bytes IS NULL)::bigint AS unsized
+FROM mcp_runtime_instances WHERE dataplane_id = ANY(@ids::uuid[]) GROUP BY dataplane_id;
 
 -- name: BoundTo :many
 SELECT instance_id FROM mcp_runtime_instances WHERE dataplane_id = $1;

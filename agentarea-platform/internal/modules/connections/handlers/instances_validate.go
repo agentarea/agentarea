@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -217,6 +218,42 @@ func (f fields) contextSecret() (*string, bool, bool) {
 	return s, has, ok
 }
 
+// dataplaneID is the machine a connection runs on: a UUID, or null for
+// the platform.
+func (f fields) dataplaneID() (*string, bool, bool) {
+	raw, has := f.o.Get("dataplane_id")
+	if !has || raw == nil {
+		return nil, has, true
+	}
+	s, isStr := raw.(string)
+	if !isStr {
+		f.add(httpx.FieldError{Type: "uuid_type", Loc: f.loc("dataplane_id"), Msg: "UUID input should be a string, bytes or UUID object"})
+		return nil, true, false
+	}
+	id, fe := httpx.ValidateUUID(s, f.loc("dataplane_id")...)
+	if fe != nil {
+		f.add(*fe)
+		return nil, true, false
+	}
+	return &id, true, true
+}
+
+// runOn is where a connection runs: platform, machine or machines; null or
+// absent leaves it to dataplane_id.
+func (f fields) runOn() *string {
+	raw, has := f.o.Get("run_on")
+	if !has || raw == nil {
+		return nil
+	}
+	choices := []string{domain.RunOnPlatform, domain.RunOnMachine, domain.RunOnMachines}
+	s, isStr := raw.(string)
+	if !isStr || !slices.Contains(choices, s) {
+		f.add(httpx.EnumError(choices, f.loc("run_on")...))
+		return nil
+	}
+	return &s
+}
+
 // instanceCreateBody is MCPServerInstanceCreate.
 func instanceCreateBody(v any, in *input, errs *[]httpx.FieldError) any {
 	o, ok := model(v, errs)
@@ -243,12 +280,14 @@ func instanceCreateBody(v any, in *input, errs *[]httpx.FieldError) any {
 	}
 	auth, _ := f.str("auth_config_id", false, true, 0, 0)
 	secret, _, _ := f.contextSecret()
-	f.extra("name", "description", "server_spec_id", "json_spec", "auth_config_id", "context_secret")
+	machine, _, _ := f.dataplaneID()
+	runOn := f.runOn()
+	f.extra("name", "description", "server_spec_id", "json_spec", "auth_config_id", "context_secret", "run_on", "dataplane_id")
 	if len(*errs) > before {
 		return nil
 	}
 	in.instance.create = service.InstanceCreate{Name: *name, Description: desc, ServerSpecID: specID,
-		JSONSpec: spec, AuthConfigID: auth, ContextSecret: secret}
+		JSONSpec: spec, AuthConfigID: auth, ContextSecret: secret, RunOn: runOn, DataplaneID: machine}
 	return o
 }
 
@@ -287,7 +326,9 @@ func instanceUpdateBody(v any, in *input, errs *[]httpx.FieldError) any {
 			p.Cost = cost
 		}
 	}
-	f.extra("name", "description", "json_spec", "context_secret", "cost")
+	p.DataplaneID, p.DataplaneIDSet, _ = f.dataplaneID()
+	p.RunOn = f.runOn()
+	f.extra("name", "description", "json_spec", "context_secret", "cost", "run_on", "dataplane_id")
 	if len(*errs) > before {
 		return nil
 	}
@@ -323,6 +364,8 @@ func withSpecBody(v any, in *input, errs *[]httpx.FieldError) any {
 		inst.JSONSpec, _ = f.dict("json_spec", false, false)
 		inst.AuthConfigID, _ = f.str("auth_config_id", false, true, 0, 0)
 		inst.ContextSecret, _, _ = f.contextSecret()
+		inst.DataplaneID, _, _ = f.dataplaneID()
+		inst.RunOn = f.runOn()
 		if name != nil {
 			inst.Name = *name
 		}

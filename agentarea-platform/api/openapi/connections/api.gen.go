@@ -149,6 +149,27 @@ func (e ConnectionToolPolicyEffective) Valid() bool {
 	}
 }
 
+// Defines values for MCPServerInstanceCreateWithoutSpecRunOn.
+const (
+	MCPServerInstanceCreateWithoutSpecRunOnMachine  MCPServerInstanceCreateWithoutSpecRunOn = "machine"
+	MCPServerInstanceCreateWithoutSpecRunOnMachines MCPServerInstanceCreateWithoutSpecRunOn = "machines"
+	MCPServerInstanceCreateWithoutSpecRunOnPlatform MCPServerInstanceCreateWithoutSpecRunOn = "platform"
+)
+
+// Valid indicates whether the value is a known member of the MCPServerInstanceCreateWithoutSpecRunOn enum.
+func (e MCPServerInstanceCreateWithoutSpecRunOn) Valid() bool {
+	switch e {
+	case MCPServerInstanceCreateWithoutSpecRunOnMachine:
+		return true
+	case MCPServerInstanceCreateWithoutSpecRunOnMachines:
+		return true
+	case MCPServerInstanceCreateWithoutSpecRunOnPlatform:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OAuthAuthorizeRequestCredentialMode.
 const (
 	OAuthAuthorizeRequestCredentialModeAuto   OAuthAuthorizeRequestCredentialMode = "auto"
@@ -539,11 +560,20 @@ type MCPServerInstanceCreateWithoutSpec struct {
 	AuthConfigId *string `json:"auth_config_id"`
 
 	// ContextSecret URL instances only. Shared secret (at least 32 characters) AgentArea signs each tool call's context token with, so the server can trust which task, workspace and end user the call is for. Write-only: stored in the secret manager; the instance's json_spec shows context_signing: true instead.
-	ContextSecret *string                 `json:"context_secret"`
-	Description   *string                 `json:"description"`
-	JsonSpec      *map[string]interface{} `json:"json_spec,omitempty"`
-	Name          string                  `json:"name"`
+	ContextSecret *string `json:"context_secret"`
+
+	// DataplaneId Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+	DataplaneId *openapi_types.UUID     `json:"dataplane_id"`
+	Description *string                 `json:"description"`
+	JsonSpec    *map[string]interface{} `json:"json_spec,omitempty"`
+	Name        string                  `json:"name"`
+
+	// RunOn Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine, and none on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says.
+	RunOn *MCPServerInstanceCreateWithoutSpecRunOn `json:"run_on"`
 }
+
+// MCPServerInstanceCreateWithoutSpecRunOn defines model for MCPServerInstanceCreateWithoutSpec.RunOn.
+type MCPServerInstanceCreateWithoutSpecRunOn string
 
 // OAuthAuthorizeRequest Start a sign-in for one MCP instance or one catalog API.
 //

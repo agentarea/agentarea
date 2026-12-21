@@ -75,6 +75,10 @@ type ExportMCPInstance struct {
 	EnvVars []string
 	// ContextSigning is bool(json_spec.get("context_signing")).
 	ContextSigning bool
+	// Machine is the name of the machine it runs on; empty for the platform.
+	Machine string
+	// RunOn is where it runs: platform, machine or machines.
+	RunOn string
 }
 
 // ExportMCPs lists the connections (connections module).

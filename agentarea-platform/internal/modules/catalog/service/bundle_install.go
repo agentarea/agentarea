@@ -542,6 +542,26 @@ func (in *bundleInstaller) mcpWrite(ctx context.Context, m BundleMCP, keep any) 
 			out.instance.ContextSecret, out.contextSecret = &v, true
 		}
 	}
+	if m.Machine != nil {
+		id, problem, err := w.machine(ctx, *m.Machine)
+		if err != nil {
+			return mcpWrite{}, err
+		}
+		if problem != "" {
+			return mcpWrite{}, invalidError(fmt.Sprintf("mcp '%s' %s", m.Key, problem))
+		}
+		out.instance.DataplaneID = &id
+	}
+	if m.RunOn != nil && *m.RunOn == "machines" {
+		problem, err := w.anyMachine(ctx)
+		if err != nil {
+			return mcpWrite{}, err
+		}
+		if problem != "" {
+			return mcpWrite{}, invalidError(fmt.Sprintf("mcp '%s' %s", m.Key, problem))
+		}
+	}
+	out.instance.RunOn = m.RunOn
 	return out, nil
 }
 

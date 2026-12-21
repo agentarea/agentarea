@@ -63,7 +63,7 @@ func dbService(t *testing.T, p *db.Pools, maxMachines int) (*Service, string) {
 	g := newGraph()
 	g.admins[admin] = ws
 	svc := New(Deps{DB: p, Store: store.Store{}, Graph: g, Links: &fakeLinks{up: map[string]bool{}}, MaxMachines: maxMachines,
-		Reconnect: reconnect, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+		Reconnect: reconnect, CapacityFresh: capacityFresh, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return svc, ws
 }
 

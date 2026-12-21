@@ -54,45 +54,6 @@ func TestJoinTokenUsable(t *testing.T) {
 	}
 }
 
-func TestLabelsAreValidatedLikeKubernetesLabels(t *testing.T) {
-	if _, err := ParseLabels([]string{"region=eu", "gpu=true", "tier=a.b-c_d"}); err != nil {
-		t.Fatal(err)
-	}
-	for _, bad := range []string{"noequals", "=v", "k=", "agentarea.io/x=1", "k=v w", strings.Repeat("k", 64) + "=v"} {
-		if _, err := ParseLabels([]string{bad}); err == nil {
-			t.Errorf("%q accepted", bad)
-		}
-	}
-	if _, err := ParseLabels([]string{"a=1", "a=2"}); err == nil {
-		t.Error("a repeated key accepted")
-	}
-}
-
-func TestSelectorMatchesEveryLabelItNames(t *testing.T) {
-	labels := map[string]string{"region": "eu", "gpu": "true"}
-	if !(Selector{}).Matches(labels) || !(Selector{"region": "eu"}).Matches(labels) {
-		t.Fatal("a selector the labels satisfy refused them")
-	}
-	if (Selector{"region": "us"}).Matches(labels) || (Selector{"region": "eu", "disk": "ssd"}).Matches(labels) {
-		t.Fatal("a selector the labels do not satisfy matched")
-	}
-}
-
-func TestSettingsValidate(t *testing.T) {
-	if err := (Settings{Execution: ExecutionPlatform}).Validate(); err != nil {
-		t.Fatal(err)
-	}
-	if err := (Settings{Execution: ExecutionDataplanes, Selector: Selector{"region": "eu"}}).Validate(); err != nil {
-		t.Fatal(err)
-	}
-	if err := (Settings{Execution: "elsewhere"}).Validate(); err == nil {
-		t.Fatal("an unknown execution accepted")
-	}
-	if err := (Settings{Execution: ExecutionPlatform, Selector: Selector{"region": "eu"}}).Validate(); err == nil {
-		t.Fatal("a selector on the platform accepted")
-	}
-}
-
 func TestInternalHostRoundTrips(t *testing.T) {
 	id := "6f1b0c1e-8a7b-4c55-9d43-2a3c1a0b9e11"
 	host := InternalHost(id)
@@ -108,19 +69,6 @@ func TestInternalHostRoundTrips(t *testing.T) {
 		if _, ok := MachineOfHost(other); ok {
 			t.Errorf("%q taken for a machine", other)
 		}
-	}
-}
-
-func TestLeastLoadedPicksTheFewestThenTheFirst(t *testing.T) {
-	ids := []string{"a", "b", "c"}
-	if got := LeastLoaded(ids, map[string]int64{"a": 2, "b": 1, "c": 1}); got != "b" {
-		t.Fatalf("got %q", got)
-	}
-	if got := LeastLoaded(ids, map[string]int64{"a": 2, "b": 3}); got != "c" {
-		t.Fatalf("an idle machine is not chosen: %q", got)
-	}
-	if got := LeastLoaded(nil, nil); got != "" {
-		t.Fatalf("no machine chose %q", got)
 	}
 }
 

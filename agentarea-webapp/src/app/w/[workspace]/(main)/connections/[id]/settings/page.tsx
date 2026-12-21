@@ -1,6 +1,8 @@
 import { mcpInstanceOf, openApiConnectionOf } from "../../connection-item";
 import { bindsEgressExit } from "../../egress-exit";
 import { loadEgressExitChoices } from "../../egressExitsData";
+import { runsOnAMachine } from "../../machine";
+import { loadMachineChoices } from "../../machinesData";
 import { getConnectionCached, loadServerSpec } from "../connectionData";
 import MCPInstanceSettings from "./MCPInstanceSettings";
 import OpenAPIConnectionSettings from "./OpenAPIConnectionSettings";
@@ -19,9 +21,10 @@ export default async function ConnectionSettingsPage({ params }: Props) {
   }
   const instance = mcpInstanceOf(connection);
 
-  const [serverSpec, egressExits] = await Promise.all([
+  const [serverSpec, egressExits, machines] = await Promise.all([
     instance.transport === "url" ? loadServerSpec(instance) : null,
     bindsEgressExit(instance.transport) ? loadEgressExitChoices() : null,
+    runsOnAMachine(instance.transport) ? loadMachineChoices() : null,
   ]);
 
   return (
@@ -30,6 +33,7 @@ export default async function ConnectionSettingsPage({ params }: Props) {
       canEdit={connection.can_edit}
       serverSpec={serverSpec}
       egressExits={egressExits}
+      machines={machines}
     />
   );
 }

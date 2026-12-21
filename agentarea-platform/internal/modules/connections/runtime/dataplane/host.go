@@ -17,6 +17,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 // OwnerLabel marks every workload this data plane created; anything without
@@ -35,6 +36,8 @@ type HostConfig struct {
 	ID    string
 	Token string
 	Addr  string
+	// Capacity reports the host's memory and CPUs; nil: the host reports none.
+	Capacity func(ctx context.Context) (dataplanesapi.Capacity, error)
 }
 
 // LoadHostConfig reads AGENTAREA_MCP_DATAPLANE_TOKEN, AGENTAREA_MCP_DATAPLANE_ID
@@ -79,6 +82,9 @@ func NewHost(cfg HostConfig, backend workload.Backend, log *slog.Logger, extra f
 	r.Handle("POST /instances", http.HandlerFunc(h.create))
 	r.Handle("GET /instances", http.HandlerFunc(h.list))
 	r.Handle("GET /reservation", http.HandlerFunc(h.reservation))
+	if cfg.Capacity != nil {
+		r.Handle("GET /capacity", http.HandlerFunc(h.capacity))
+	}
 	r.Handle("GET /instances/{id}", http.HandlerFunc(h.get))
 	r.Handle("DELETE /instances/{id}", http.HandlerFunc(h.delete))
 	r.Handle("/instances/{id}/proxy/{path...}", http.HandlerFunc(h.proxy))

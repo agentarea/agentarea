@@ -5237,6 +5237,18 @@ export type McpServerInstanceCreate = {
      */
     context_secret?: string | null;
     /**
+     * Run On
+     *
+     * Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine, and none on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says.
+     */
+    run_on?: 'platform' | 'machine' | 'machines' | null;
+    /**
+     * Dataplane Id
+     *
+     * Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+     */
+    dataplane_id?: string | null;
+    /**
      * Description
      *
      * Optional human-readable description of the instance.
@@ -5279,6 +5291,18 @@ export type McpServerInstanceCreateWithoutSpec = {
      */
     context_secret?: string | null;
     /**
+     * Run On
+     *
+     * Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine, and none on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says.
+     */
+    run_on?: 'platform' | 'machine' | 'machines' | null;
+    /**
+     * Dataplane Id
+     *
+     * Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+     */
+    dataplane_id?: string | null;
+    /**
      * Description
      */
     description?: string | null;
@@ -5312,6 +5336,18 @@ export type McpServerInstanceResponse = {
      * Created At
      */
     created_at: string;
+    /**
+     * Run On
+     *
+     * Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's machines has the most free memory that covers the server's memory limit when it starts).
+     */
+    run_on?: 'platform' | 'machine' | 'machines';
+    /**
+     * Dataplane Id
+     *
+     * The workspace's machine (data plane) the server runs on; null when it runs on AgentArea.
+     */
+    dataplane_id?: string | null;
     /**
      * Description
      */
@@ -5397,6 +5433,18 @@ export type McpServerInstanceUpdate = {
     cost?: {
         [key: string]: unknown;
     } | null;
+    /**
+     * Run On
+     *
+     * Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine and null on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says.
+     */
+    run_on?: 'platform' | 'machine' | 'machines' | null;
+    /**
+     * Dataplane Id
+     *
+     * Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null moves it back to AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+     */
+    dataplane_id?: string | null;
     /**
      * Description
      */
@@ -13705,14 +13753,6 @@ export type DataplaneJoinTokenCreate = {
      */
     expires_at?: string | null;
     /**
-     * Labels
-     *
-     * Labels every machine joined with the token carries; placement selects by them.
-     */
-    labels?: {
-        [key: string]: string;
-    };
-    /**
      * Max Uses
      *
      * The most machines the token admits; null: no limit but the workspace's.
@@ -13744,14 +13784,6 @@ export type DataplaneJoinTokenResponse = {
      * Id
      */
     id: string;
-    /**
-     * Labels
-     *
-     * Labels every machine joined with the token carries.
-     */
-    labels: {
-        [key: string]: string;
-    };
     /**
      * Max Uses
      */
@@ -13798,14 +13830,6 @@ export type DataplaneJoinTokenCreated = {
      * Id
      */
     id: string;
-    /**
-     * Labels
-     *
-     * Labels every machine joined with the token carries.
-     */
-    labels: {
-        [key: string]: string;
-    };
     /**
      * Max Uses
      */
@@ -13865,14 +13889,6 @@ export type DataplaneResponse = {
      */
     join_token_id: string | null;
     /**
-     * Labels
-     *
-     * The labels placement selects the machine by, set by the workspace's admins: from its join token, or later.
-     */
-    labels: {
-        [key: string]: string;
-    };
-    /**
      * Last Seen At
      */
     last_seen_at: string | null;
@@ -13881,14 +13897,6 @@ export type DataplaneResponse = {
      */
     name: string;
     /**
-     * Reported Labels
-     *
-     * The labels the machine reports of itself. They select nothing.
-     */
-    reported_labels: {
-        [key: string]: string;
-    };
-    /**
      * Revoked At
      */
     revoked_at: string | null;
@@ -13896,40 +13904,6 @@ export type DataplaneResponse = {
      * Version
      */
     version: string;
-};
-
-/**
- * DataplaneLabels
- */
-export type DataplaneLabels = {
-    /**
-     * Labels
-     *
-     * The labels placement selects the machine by; they replace its current ones.
-     */
-    labels: {
-        [key: string]: string;
-    };
-};
-
-/**
- * DataplaneExecution
- */
-export type DataplaneExecution = {
-    /**
-     * Execution
-     *
-     * platform runs the workspace's MCP workloads on the platform; dataplanes on the workspace's own machines only.
-     */
-    execution: 'platform' | 'dataplanes';
-    /**
-     * Selector
-     *
-     * With dataplanes: only machines carrying every one of these labels.
-     */
-    selector?: {
-        [key: string]: string;
-    };
 };
 
 /**
@@ -25723,56 +25697,6 @@ export type RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses
 
 export type RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponse = RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses[keyof RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses];
 
-export type GetDataplaneExecutionV1DataplanesExecutionGetData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/v1/workspaces/{workspace}/dataplanes/execution';
-};
-
-export type GetDataplaneExecutionV1DataplanesExecutionGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetDataplaneExecutionV1DataplanesExecutionGetError = GetDataplaneExecutionV1DataplanesExecutionGetErrors[keyof GetDataplaneExecutionV1DataplanesExecutionGetErrors];
-
-export type GetDataplaneExecutionV1DataplanesExecutionGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: DataplaneExecution;
-};
-
-export type GetDataplaneExecutionV1DataplanesExecutionGetResponse = GetDataplaneExecutionV1DataplanesExecutionGetResponses[keyof GetDataplaneExecutionV1DataplanesExecutionGetResponses];
-
-export type PutDataplaneExecutionV1DataplanesExecutionPutData = {
-    body: DataplaneExecution;
-    path?: never;
-    query?: never;
-    url: '/v1/workspaces/{workspace}/dataplanes/execution';
-};
-
-export type PutDataplaneExecutionV1DataplanesExecutionPutErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type PutDataplaneExecutionV1DataplanesExecutionPutError = PutDataplaneExecutionV1DataplanesExecutionPutErrors[keyof PutDataplaneExecutionV1DataplanesExecutionPutErrors];
-
-export type PutDataplaneExecutionV1DataplanesExecutionPutResponses = {
-    /**
-     * Successful Response
-     */
-    200: DataplaneExecution;
-};
-
-export type PutDataplaneExecutionV1DataplanesExecutionPutResponse = PutDataplaneExecutionV1DataplanesExecutionPutResponses[keyof PutDataplaneExecutionV1DataplanesExecutionPutResponses];
-
 export type RevokeDataplaneV1DataplanesDataplaneIdDeleteData = {
     body?: never;
     path: {
@@ -25802,36 +25726,6 @@ export type RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses = {
 };
 
 export type RevokeDataplaneV1DataplanesDataplaneIdDeleteResponse = RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses[keyof RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses];
-
-export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutData = {
-    body: DataplaneLabels;
-    path: {
-        /**
-         * Dataplane Id
-         */
-        dataplane_id: string;
-    };
-    query?: never;
-    url: '/v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels';
-};
-
-export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutError = PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors[keyof PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors];
-
-export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses = {
-    /**
-     * Successful Response
-     */
-    200: DataplaneResponse;
-};
-
-export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponse = PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses[keyof PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses];
 
 export type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetData = {
     body?: never;

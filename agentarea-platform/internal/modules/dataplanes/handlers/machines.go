@@ -44,13 +44,10 @@ func Mount(r chi.Router, errs *httpx.Errors, workspace func(http.Handler) http.H
 	base.Get(p+"/join-tokens", w.ListDataplaneJoinTokensV1DataplanesJoinTokensGet)
 	base.Post(p+"/join-tokens", w.CreateDataplaneJoinTokenV1DataplanesJoinTokensPost)
 	base.Delete(p+"/join-tokens/{token_id}", w.RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete)
-	base.Get(p+"/execution", w.GetDataplaneExecutionV1DataplanesExecutionGet)
-	base.Put(p+"/execution", w.PutDataplaneExecutionV1DataplanesExecutionPut)
 	base.Get(p+"/registry-credentials", w.ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGet)
 	base.Post(p+"/registry-credentials", w.CreateDataplaneRegistryCredentialV1DataplanesRegistryCredentialsPost)
 	base.Delete(p+"/registry-credentials/{credential_id}", w.DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDelete)
 	base.Delete(p+"/{dataplane_id}", w.RevokeDataplaneV1DataplanesDataplaneIdDelete)
-	base.Put(p+"/{dataplane_id}/labels", w.PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPut)
 }
 
 // Machines are the routes a machine calls and the forward between processes.

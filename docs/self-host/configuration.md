@@ -10,7 +10,7 @@ related:
   - /self-host/docker-compose
   - /self-host/secrets-backends
   - /self-host/networking
-last_updated: 2026-10-06
+last_updated: 2026-12-21
 ---
 
 The environment variables each service reads, grouped by service, with the Helm
@@ -418,10 +418,10 @@ worker and the MCP Manager. To turn them on, add a random value of at least 32
 characters as the `mcp-tunnel-token` key of the runtime credentials Secret
 (`global.runtimeCredentials.existingSecret`) and restart the three; in Compose,
 set it in `.env`. Without it no machine can join or connect (`404`), creating a
-join token or choosing `dataplanes` execution answers `409` "data planes are not
-enabled on this deployment", and a workspace that already chose its machines
-fails its MCP server starts with the same reason; none of its servers run on the
-platform.
+join token answers `409` "data planes are not enabled on this deployment",
+a connection that names a machine or runs on any machine is refused with `422`,
+and one that already does fails its starts with the same reason; it never runs
+on the platform.
 
 The backend, the worker and the MCP Manager read the cap; set it through each
 one's `extraEnv`, the same value on all three.

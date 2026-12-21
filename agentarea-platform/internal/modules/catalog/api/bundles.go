@@ -111,6 +111,12 @@ type BundleInstance struct {
 	Name          string
 	JSONSpec      map[string]any
 	ContextSecret *string
+	// RunOn "machines" runs it on any of the workspace's machines and
+	// "platform" on the platform; nil runs it on the machine DataplaneID
+	// names. Neither set: a new connection runs on the platform, an updated
+	// one where it runs now.
+	RunOn       *string
+	DataplaneID *string
 }
 
 // BundleMCPCreated is a connected instance and the spec it runs from.
@@ -166,6 +172,13 @@ type BundleMCPs interface {
 	ContextSecretLength() (minimum, maximum int)
 	// SpecTransport is the transport an instance of spec gets; false when it declares none.
 	SpecTransport(spec MCPSpec) (string, bool)
+	// MachineNamed is the machine of the workspace called name that the
+	// caller may run an MCP server on; problem, read after "mcp 'key' ", when
+	// the workspace has none or several, or the caller may not use it.
+	MachineNamed(ctx context.Context, c authn.Caller, name string) (id, problem string, err error)
+	// AnyMachine is "" when the caller may run an MCP server on any of the
+	// workspace's machines; else the problem, read after "mcp 'key' ".
+	AnyMachine(ctx context.Context, c authn.Caller) (problem string, err error)
 }
 
 // BundleTrigger is a trigger as a deploy matches it.

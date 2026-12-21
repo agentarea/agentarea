@@ -87,6 +87,12 @@ type BundleMCP struct {
 	// Existing names a connection the workspace already has, by Name: the
 	// deploy links it and never creates, updates or deletes it.
 	Existing bool
+	// Machine is the name of the workspace's machine the server runs on;
+	// RunOn "machines" runs it on any of them and "platform" on the
+	// platform. Neither runs a new server on the platform and leaves a
+	// redeployed one where it runs (ADR-0077).
+	Machine *string
+	RunOn   *string
 }
 
 // BundleOpenAPI is an OpenAPI connection the bundle creates: its spec at
@@ -745,13 +751,32 @@ func bundleMCPFrom(c *checker, v any, loc []any) (BundleMCP, bool) {
 	if v, ok := f.get("existing"); ok {
 		out.Existing, _ = c.boolean(v, f.at("existing"))
 	}
-	c.extra(o, []string{"key", "name", "catalog", "json_spec", "bindings", "context_secret", "renamed_from", "existing"}, loc)
+	if v, ok := f.get("machine"); ok {
+		if s, ok := c.optStr(v, BundleMaxNameLength, f.at("machine")); ok && s != nil && *s != "" {
+			out.Machine = s
+		}
+	}
+	if v, ok := f.get("run_on"); ok {
+		if s, ok := c.optStr(v, BundleMaxNameLength, f.at("run_on")); ok && s != nil {
+			switch {
+			case *s == "machines" && out.Machine != nil, *s == "platform" && out.Machine != nil:
+				c.valueError(fmt.Sprintf("mcp '%s' takes run_on %s or a machine, not both", out.Key, *s), f.at("run_on"))
+			case *s == "machine" && out.Machine == nil:
+				c.valueError(fmt.Sprintf("mcp '%s' run_on machine names its machine: machine: <name>", out.Key), f.at("run_on"))
+			case *s == "machines", *s == "platform":
+				out.RunOn = s
+			case *s != "machine":
+				c.valueError(fmt.Sprintf("mcp '%s' run_on is platform, machine or machines", out.Key), f.at("run_on"))
+			}
+		}
+	}
+	c.extra(o, []string{"key", "name", "catalog", "json_spec", "bindings", "context_secret", "renamed_from", "existing", "machine", "run_on"}, loc)
 	if c.count() > before {
 		return out, false
 	}
 	if out.Existing {
-		if out.Catalog != nil || out.JSONSpec != nil || len(out.Bindings) > 0 || out.ContextSecret != nil { // pragma: allowlist secret
-			c.valueError(fmt.Sprintf("mcp '%s' is an existing connection: it takes only its name, not catalog, json_spec, bindings or context_secret", out.Key), loc)
+		if out.Catalog != nil || out.JSONSpec != nil || len(out.Bindings) > 0 || out.ContextSecret != nil || out.Machine != nil || out.RunOn != nil { // pragma: allowlist secret
+			c.valueError(fmt.Sprintf("mcp '%s' is an existing connection: it takes only its name, not catalog, json_spec, bindings, context_secret, machine or run_on", out.Key), loc)
 			return out, false
 		}
 		return out, true
@@ -1529,6 +1554,12 @@ func (m BundleMCP) dump() wirejson.Object {
 		{Key: "context_secret", Value: optStrValue(m.ContextSecret)}}, m.RenamedFrom)
 	if m.Existing {
 		out = append(out, wirejson.Member{Key: "existing", Value: true})
+	}
+	if m.Machine != nil {
+		out = append(out, wirejson.Member{Key: "machine", Value: *m.Machine})
+	}
+	if m.RunOn != nil {
+		out = append(out, wirejson.Member{Key: "run_on", Value: *m.RunOn})
 	}
 	return out
 }

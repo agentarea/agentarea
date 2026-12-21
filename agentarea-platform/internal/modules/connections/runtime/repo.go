@@ -273,19 +273,25 @@ func (r *Runtime) retireForDeletion(ctx context.Context, instanceID string) erro
 		if active {
 			return gateway.ErrInstanceBusy
 		}
-		if err := r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
-			if err := store.New(q).BeginRetirement(ctx, id); err != nil {
-				return err
-			}
-			return r.beforeCommit(ctx, q, id, TransitionRetiring, ReasonDeletion, "")
-		}); err != nil {
+		return r.retireNow(ctx, id, inst, ReasonDeletion)
+	})
+}
+
+// retireNow removes an instance's workload, under its lock, and leaves it
+// dormant.
+func (r *Runtime) retireNow(ctx context.Context, id uuid.UUID, inst *instance, reason string) error {
+	if err := r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+		if err := store.New(q).BeginRetirement(ctx, id); err != nil {
 			return err
 		}
-		if err := r.remove(ctx, inst); err != nil {
-			return errors.Join(err, r.setState(ctx, id, "failed", TransitionRetirementFailed, ReasonDeletion, err.Error()))
-		}
-		return r.setState(ctx, id, "dormant", TransitionRetired, ReasonDeletion, "")
-	})
+		return r.beforeCommit(ctx, q, id, TransitionRetiring, reason, "")
+	}); err != nil {
+		return err
+	}
+	if err := r.remove(ctx, inst); err != nil {
+		return errors.Join(err, r.setState(ctx, id, "failed", TransitionRetirementFailed, reason, err.Error()))
+	}
+	return r.setState(ctx, id, "dormant", TransitionRetired, reason, "")
 }
 
 func (r *Runtime) countByState(ctx context.Context) (map[string]int64, error) {

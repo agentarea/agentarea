@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpclient"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	walletapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/wallet/api"
 )
@@ -65,7 +66,10 @@ type Deps struct {
 	// EgressExits is governance's binding check; nil where the edition has
 	// no egress exits, so no instance binds one and no server requires one.
 	EgressExits EgressExitBinding
-	Config      Config
+	// Machines is dataplanes' choice of the machine a connection runs on;
+	// nil where the deployment has no data planes, so none names one.
+	Machines dataplanesapi.Choices
+	Config   Config
 	// Stamps is the queue of last-dispatch stamps and Verdicts the MCP era
 	// verdict cache; the module owns both and hands them to every Service it builds.
 	Stamps   *Stamps

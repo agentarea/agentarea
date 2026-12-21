@@ -62,7 +62,7 @@ func (q *Queries) DeleteInstance(ctx context.Context, arg DeleteInstanceParams) 
 const getInstance = `-- name: GetInstance :one
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.id = $1 AND (c.workspace_id = $2 OR c.managed_by = 'platform')
 `
@@ -90,6 +90,8 @@ type GetInstanceRow struct {
 	Cost         []byte
 	CreatedAt    pgtype.Timestamp
 	UpdatedAt    pgtype.Timestamp
+	RunOn        string
+	DataplaneID  uuid.NullUUID
 }
 
 func (q *Queries) GetInstance(ctx context.Context, arg GetInstanceParams) (GetInstanceRow, error) {
@@ -113,6 +115,8 @@ func (q *Queries) GetInstance(ctx context.Context, arg GetInstanceParams) (GetIn
 		&i.Cost,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RunOn,
+		&i.DataplaneID,
 	)
 	return i, err
 }
@@ -120,7 +124,7 @@ func (q *Queries) GetInstance(ctx context.Context, arg GetInstanceParams) (GetIn
 const getInstancesByIDs = `-- name: GetInstancesByIDs :many
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.id = ANY($1::uuid[]) AND (c.workspace_id = $2 OR c.managed_by = 'platform')
 `
@@ -148,6 +152,8 @@ type GetInstancesByIDsRow struct {
 	Cost         []byte
 	CreatedAt    pgtype.Timestamp
 	UpdatedAt    pgtype.Timestamp
+	RunOn        string
+	DataplaneID  uuid.NullUUID
 }
 
 func (q *Queries) GetInstancesByIDs(ctx context.Context, arg GetInstancesByIDsParams) ([]GetInstancesByIDsRow, error) {
@@ -177,6 +183,8 @@ func (q *Queries) GetInstancesByIDs(ctx context.Context, arg GetInstancesByIDsPa
 			&i.Cost,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.RunOn,
+			&i.DataplaneID,
 		); err != nil {
 			return nil, err
 		}
@@ -196,13 +204,13 @@ WITH c AS (
     RETURNING id, workspace_id, created_by, name, description, last_dispatch, auth_config_id, managed_by, cost,
               created_at, updated_at
 ), i AS (
-    INSERT INTO mcp_server_instances (id, server_spec_id, transport, json_spec, verification, network_scope)
-    SELECT c.id, $9::text, $10::text, $11::jsonb, $12::jsonb, 'private' FROM c
-    RETURNING id, server_spec_id, transport, json_spec, verification, tools, events
+    INSERT INTO mcp_server_instances (id, server_spec_id, transport, json_spec, verification, network_scope, run_on, dataplane_id)
+    SELECT c.id, $9::text, $10::text, $11::jsonb, $12::jsonb, 'private', $13::text, $14::uuid FROM c
+    RETURNING id, server_spec_id, transport, json_spec, verification, tools, events, run_on, dataplane_id
 )
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id
 FROM c JOIN i ON i.id = c.id
 `
 
@@ -219,6 +227,8 @@ type InsertInstanceParams struct {
 	Transport    string
 	JsonSpec     []byte
 	Verification []byte
+	RunOn        string
+	DataplaneID  uuid.NullUUID
 }
 
 type InsertInstanceRow struct {
@@ -239,6 +249,8 @@ type InsertInstanceRow struct {
 	Cost         []byte
 	CreatedAt    pgtype.Timestamp
 	UpdatedAt    pgtype.Timestamp
+	RunOn        string
+	DataplaneID  uuid.NullUUID
 }
 
 func (q *Queries) InsertInstance(ctx context.Context, arg InsertInstanceParams) (InsertInstanceRow, error) {
@@ -255,6 +267,8 @@ func (q *Queries) InsertInstance(ctx context.Context, arg InsertInstanceParams) 
 		arg.Transport,
 		arg.JsonSpec,
 		arg.Verification,
+		arg.RunOn,
+		arg.DataplaneID,
 	)
 	var i InsertInstanceRow
 	err := row.Scan(
@@ -275,6 +289,8 @@ func (q *Queries) InsertInstance(ctx context.Context, arg InsertInstanceParams) 
 		&i.Cost,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RunOn,
+		&i.DataplaneID,
 	)
 	return i, err
 }
@@ -325,7 +341,7 @@ const listInstances = `-- name: ListInstances :many
 
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.workspace_id = $1 OR c.managed_by = 'platform'
 ORDER BY c.created_at, c.id
@@ -349,6 +365,8 @@ type ListInstancesRow struct {
 	Cost         []byte
 	CreatedAt    pgtype.Timestamp
 	UpdatedAt    pgtype.Timestamp
+	RunOn        string
+	DataplaneID  uuid.NullUUID
 }
 
 // An MCP instance is a connection of kind mcp: the connections row and its
@@ -382,6 +400,8 @@ func (q *Queries) ListInstances(ctx context.Context, workspaceID string) ([]List
 			&i.Cost,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.RunOn,
+			&i.DataplaneID,
 		); err != nil {
 			return nil, err
 		}
@@ -431,7 +451,7 @@ func (q *Queries) ListNeverAttempted(ctx context.Context, maxRows int32) ([]List
 const lockInstance = `-- name: LockInstance :one
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.id = $1 AND (c.workspace_id = $2 OR c.managed_by = 'platform')
 FOR UPDATE
@@ -460,6 +480,8 @@ type LockInstanceRow struct {
 	Cost         []byte
 	CreatedAt    pgtype.Timestamp
 	UpdatedAt    pgtype.Timestamp
+	RunOn        string
+	DataplaneID  uuid.NullUUID
 }
 
 func (q *Queries) LockInstance(ctx context.Context, arg LockInstanceParams) (LockInstanceRow, error) {
@@ -483,6 +505,8 @@ func (q *Queries) LockInstance(ctx context.Context, arg LockInstanceParams) (Loc
 		&i.Cost,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RunOn,
+		&i.DataplaneID,
 	)
 	return i, err
 }
@@ -616,15 +640,17 @@ func (q *Queries) SetInstanceVerification(ctx context.Context, arg SetInstanceVe
 const updateInstance = `-- name: UpdateInstance :execrows
 WITH c AS (
     UPDATE connections
-    SET name = $2, description = $3, cost = $4, updated_at = $5
-    WHERE connections.id = $6 AND connections.workspace_id = $7 AND connections.kind = 'mcp'
+    SET name = $4, description = $5, cost = $6, updated_at = $7
+    WHERE connections.id = $8 AND connections.workspace_id = $9 AND connections.kind = 'mcp'
     RETURNING connections.id
 )
-UPDATE mcp_server_instances i SET json_spec = $1 FROM c WHERE i.id = c.id
+UPDATE mcp_server_instances i SET json_spec = $1, run_on = $2::text, dataplane_id = $3::uuid FROM c WHERE i.id = c.id
 `
 
 type UpdateInstanceParams struct {
 	JsonSpec    []byte
+	RunOn       string
+	DataplaneID uuid.NullUUID
 	Name        string
 	Description pgtype.Text
 	Cost        []byte
@@ -636,6 +662,8 @@ type UpdateInstanceParams struct {
 func (q *Queries) UpdateInstance(ctx context.Context, arg UpdateInstanceParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateInstance,
 		arg.JsonSpec,
+		arg.RunOn,
+		arg.DataplaneID,
 		arg.Name,
 		arg.Description,
 		arg.Cost,

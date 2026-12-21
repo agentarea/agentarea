@@ -79,8 +79,14 @@ type Instance struct {
 	AuthConfigID *string
 	ManagedBy    *string
 	Cost         map[string]any
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// RunOn is where the connection runs: RunOnPlatform, RunOnMachine (on
+	// DataplaneID) or RunOnMachines (ADR-0077).
+	RunOn string
+	// DataplaneID is the machine the connection runs on; nil runs it on the
+	// platform (ADR-0077).
+	DataplaneID *string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // PlatformManaged reports a connection the deployment supplies.
@@ -349,3 +355,11 @@ func MaskedSpec(spec map[string]any, secretNames map[string]bool) map[string]any
 	}
 	return out
 }
+
+// Where a connection runs (ADR-0077): the platform, the one machine it
+// names, or any of its workspace's machines with the memory for it.
+const (
+	RunOnPlatform = "platform"
+	RunOnMachine  = "machine"
+	RunOnMachines = "machines"
+)

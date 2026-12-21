@@ -1689,6 +1689,8 @@ export const zMcpServerCreate = z.object({
 export const zMcpServerInstanceCreate = z.object({
   auth_config_id: z.string().nullish(),
   context_secret: z.string().min(32).max(512).nullish(),
+  run_on: z.enum(["platform", "machine", "machines"]).nullish(),
+  dataplane_id: z.uuid().nullish(),
   description: z.string().nullish(),
   json_spec: z.record(z.string(), z.unknown()),
   name: z.string().min(1).max(255),
@@ -1701,6 +1703,8 @@ export const zMcpServerInstanceCreate = z.object({
 export const zMcpServerInstanceCreateWithoutSpec = z.object({
   auth_config_id: z.string().nullish(),
   context_secret: z.string().min(32).max(512).nullish(),
+  run_on: z.enum(["platform", "machine", "machines"]).nullish(),
+  dataplane_id: z.uuid().nullish(),
   description: z.string().nullish(),
   json_spec: z.record(z.string(), z.unknown()).optional(),
   name: z.string(),
@@ -1722,6 +1726,8 @@ export const zMcpServerConnectionCreateRequest = z.object({
 export const zMcpServerInstanceUpdate = z.object({
   context_secret: z.string().min(32).max(512).nullish(),
   cost: z.record(z.string(), z.unknown()).nullish(),
+  run_on: z.enum(["platform", "machine", "machines"]).nullish(),
+  dataplane_id: z.uuid().nullish(),
   description: z.string().nullish(),
   json_spec: z.record(z.string(), z.unknown()).optional(),
   name: z.string().min(1).max(255).optional(),
@@ -1784,6 +1790,8 @@ export const zMcpServerInstanceResponse = z.object({
   auth_config_id: z.union([z.uuid(), z.string()]).nullish(),
   cost: z.record(z.string(), z.unknown()).nullish(),
   created_at: z.iso.datetime(),
+  run_on: z.enum(["platform", "machine", "machines"]).optional(),
+  dataplane_id: z.uuid().nullish(),
   description: z.string().nullable(),
   events: z.record(z.string(), z.unknown()).nullish(),
   id: z.uuid(),
@@ -5787,7 +5795,6 @@ export const zProjectResponse = z.object({
  */
 export const zDataplaneJoinTokenCreate = z.object({
   expires_at: z.iso.datetime().nullish(),
-  labels: z.record(z.string(), z.string()).optional(),
   max_uses: z.int().gte(1).nullish(),
   name: z.string().min(1).max(255),
 });
@@ -5800,7 +5807,6 @@ export const zDataplaneJoinTokenResponse = z.object({
   created_by: z.string(),
   expires_at: z.iso.datetime().nullable(),
   id: z.uuid(),
-  labels: z.record(z.string(), z.string()),
   max_uses: z.int().nullable(),
   name: z.string(),
   prefix: z.string(),
@@ -5816,7 +5822,6 @@ export const zDataplaneJoinTokenCreated = z.object({
   created_by: z.string(),
   expires_at: z.iso.datetime().nullable(),
   id: z.uuid(),
-  labels: z.record(z.string(), z.string()),
   max_uses: z.int().nullable(),
   name: z.string(),
   prefix: z.string(),
@@ -5834,27 +5839,10 @@ export const zDataplaneResponse = z.object({
   created_at: z.iso.datetime(),
   id: z.uuid(),
   join_token_id: z.uuid().nullable(),
-  labels: z.record(z.string(), z.string()),
   last_seen_at: z.iso.datetime().nullable(),
   name: z.string(),
-  reported_labels: z.record(z.string(), z.string()),
   revoked_at: z.iso.datetime().nullable(),
   version: z.string(),
-});
-
-/**
- * DataplaneLabels
- */
-export const zDataplaneLabels = z.object({
-  labels: z.record(z.string(), z.string()),
-});
-
-/**
- * DataplaneExecution
- */
-export const zDataplaneExecution = z.object({
-  execution: z.enum(["platform", "dataplanes"]),
-  selector: z.record(z.string(), z.string()).optional(),
 });
 
 /**
@@ -9645,21 +9633,6 @@ export const zRevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeletePath =
 export const zRevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponse =
   z.void();
 
-/**
- * Successful Response
- */
-export const zGetDataplaneExecutionV1DataplanesExecutionGetResponse =
-  zDataplaneExecution;
-
-export const zPutDataplaneExecutionV1DataplanesExecutionPutBody =
-  zDataplaneExecution;
-
-/**
- * Successful Response
- */
-export const zPutDataplaneExecutionV1DataplanesExecutionPutResponse =
-  zDataplaneExecution;
-
 export const zRevokeDataplaneV1DataplanesDataplaneIdDeletePath = z.object({
   dataplane_id: z.uuid(),
 });
@@ -9668,21 +9641,6 @@ export const zRevokeDataplaneV1DataplanesDataplaneIdDeletePath = z.object({
  * Successful Response
  */
 export const zRevokeDataplaneV1DataplanesDataplaneIdDeleteResponse = z.void();
-
-export const zPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutBody =
-  zDataplaneLabels;
-
-export const zPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutPath = z.object(
-  {
-    dataplane_id: z.uuid(),
-  }
-);
-
-/**
- * Successful Response
- */
-export const zPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponse =
-  zDataplaneResponse;
 
 /**
  * Response List Dataplane Registry Credentials V1 Dataplanes Registry Credentials Get

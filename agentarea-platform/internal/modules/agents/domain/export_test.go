@@ -133,6 +133,51 @@ func TestExportBundleSecretReferenceAndContextSecret(t *testing.T) {
 	}
 }
 
+func TestExportBundleNamesTheMachineAConnectionRunsOn(t *testing.T) {
+	b, err := ExportBundle(ExportInput{WorkspaceSlug: "ws", MCPs: []ExportMCP{{ID: "1", Name: "Browser", Machine: "contabo-vps",
+		Spec: YAMLMap{{"type", "docker"}, {"image", "ghcr.io/acme/browser:1"}}}}}, func(string, ...any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connections, _ := yamlGet(b, "connections")
+	if got := SafeDumpYAML(connections); !strings.Contains(got, "\n  machine: contabo-vps\n") {
+		t.Fatalf("got:\n%s", got)
+	}
+}
+
+func TestExportBundleSaysAConnectionRunsOnAnyMachine(t *testing.T) {
+	b, err := ExportBundle(ExportInput{WorkspaceSlug: "ws", MCPs: []ExportMCP{{ID: "1", Name: "Browser", RunOn: "machines",
+		Spec: YAMLMap{{"type", "docker"}, {"image", "ghcr.io/acme/browser:1"}}}}}, func(string, ...any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connections, _ := yamlGet(b, "connections")
+	if got := SafeDumpYAML(connections); !strings.Contains(got, "\n  run_on: machines\n") || strings.Contains(got, "machine:") {
+		t.Fatalf("got:\n%s", got)
+	}
+}
+
+// A machine a bundle cannot name exports as run_on machine without one,
+// which an import refuses until it names one: the connection never lands on
+// the platform unseen.
+func TestExportBundleMarksAMachineItCannotName(t *testing.T) {
+	var warned []string
+	b, err := ExportBundle(ExportInput{WorkspaceSlug: "ws", MCPs: []ExportMCP{{ID: "1", Name: "Browser", RunOn: "machine",
+		Spec: YAMLMap{{"type", "docker"}, {"image", "ghcr.io/acme/browser:1"}}}}}, func(msg string, args ...any) {
+		warned = append(warned, fmt.Sprintf(msg, args...))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connections, _ := yamlGet(b, "connections")
+	if got := SafeDumpYAML(connections); !strings.Contains(got, "\n  run_on: machine\n") || strings.Contains(got, "\n  machine:") {
+		t.Fatalf("got:\n%s", got)
+	}
+	if len(warned) != 1 || !strings.Contains(warned[0], "Browser") {
+		t.Fatalf("warned %q", warned)
+	}
+}
+
 func TestExportBundleErrors(t *testing.T) {
 	noop := func(string, ...any) {}
 	cases := []struct {
