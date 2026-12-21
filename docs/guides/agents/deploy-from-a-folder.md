@@ -580,7 +580,7 @@ how many times the result may go back to be fixed.
   `{"pass": true or false, "notes": "..."}`.
 - Put what to check in its instructions or skills. The agent doing the task
   knows from the start that there is a check, and gets the notes of a result
-  that did not pass.
+  that did not pass. A later check is told the notes of the earlier ones.
 - When the repairs run out, or the check gives no verdict, the task is blocked
   and waits in the inbox.
 - The check covers the run itself. Once someone writes into the finished or

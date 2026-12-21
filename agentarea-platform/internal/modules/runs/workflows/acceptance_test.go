@@ -234,3 +234,21 @@ func TestTheCheckerIsToldTheTasksCriteria(t *testing.T) {
 		t.Fatalf("created = %+v", f.created)
 	}
 }
+
+func TestALaterCheckIsToldTheNotesOfTheEarlierOnes(t *testing.T) {
+	f, req := acceptedRun(2, text(`{"pass": false, "notes": "The total is missing VAT."}`),
+		text(`{"pass": false, "notes": "The date is missing."}`), text(`{"pass": true}`))
+	f.llm[parentTask] = turns(calls(complete("c1", "100")), calls(complete("c2", "120")), calls(complete("c3", "120, 1 May")))
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	if res := result(t, env); !res.Success || len(f.created) != 3 {
+		t.Fatalf("result = %+v, checks = %d", res, len(f.created))
+	}
+	if strings.Contains(f.created[0].Message, "earlier") {
+		t.Fatalf("the first check has nothing to look back on: %q", f.created[0].Message)
+	}
+	if m := f.created[2].Message; !strings.Contains(m, "The total is missing VAT.") || !strings.Contains(m, "The date is missing.") {
+		t.Fatalf("the third check was not told what the first two asked for: %q", m)
+	}
+}
