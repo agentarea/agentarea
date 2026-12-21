@@ -20,10 +20,13 @@ export function InstallTarget({
   workspaces,
   current,
   src,
+  run,
 }: {
   workspaces: Workspace[];
   current: string;
   src: string;
+  /** The task the link starts; it goes along to the other workspace. */
+  run?: string;
 }) {
   // A `/w/{slug}/...` href passes through unprefixed, so it can leave this one.
   const router = useWorkspaceRouter();
@@ -38,7 +41,7 @@ export function InstallTarget({
           router.push(
             workspacePath(
               slug,
-              `/bundles/import?src=${encodeURIComponent(src)}`
+              `/bundles/import?${new URLSearchParams(run ? { src, run } : { src })}`
             )
           )
         }
