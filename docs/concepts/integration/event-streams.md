@@ -111,14 +111,14 @@ received before the subscription was created is skipped with the reason
 Each subscription reacts to an event at most once, and the reaction is recorded
 as `reacted`, `skipped` with a reason, or `error`.
 
-- **Trigger.** A trigger with `trigger_type: "stream"` names a `stream_id` and
-  an `event_filter`, and runs its agent for each matching event that passes its
-  conditions. The task's id is derived from the subscription and the event, so
+- **Trigger.** A trigger with `trigger_type: "stream"` names a `stream_id`, an
+  `event_filter` and a `mode`. With `mode: "each"` it runs its agent for each
+  matching event that passes its conditions. The task's id is derived from the subscription and the event, so
   a redelivery never starts a second task. With `session`
   (`{"continue": true, "idle_timeout": "30m"}`), the next event of the same
   `session_key` joins the running task instead of starting a new one. With
-  `batch` (`{"window": "1h", "max_events": 50}`, either may be left out), the
-  trigger runs its agent once for the events of a batch: the first event opens
+  `mode: "digest"` and `batch` (`{"window": "1h", "max_events": 50}`, either may
+  be left out), the trigger runs its agent once for the events of a batch: the first event opens
   it, and it fires when the window has passed or it holds `max_events`,
   whichever comes first, never above `AGENTAREA_TRIGGER_BATCH_MAX_EVENTS` (100 by
   default). Each event meets the conditions and the sender check before it
@@ -148,7 +148,7 @@ as `reacted`, `skipped` with a reason, or `error`.
   returns are written into its declared output streams, linked to the event it
   read. The code gets no secrets and every reader of the stream can see it.
   See [Transform a stream with a processor](/guides/triggers/transform-a-stream-with-a-processor).
-- **Batch window** (in progress). A stream trigger with
+- **Batch window** (in progress). A stream trigger with `"mode": "digest"` and
   `"batch": {"window": "1h", "max_events": 50}` fires once for a batch of
   events instead of once per event. The batch opens with its first event and
   fires when the window has passed or `max_events` have joined, whichever comes

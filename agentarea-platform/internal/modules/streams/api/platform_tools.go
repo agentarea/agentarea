@@ -12,8 +12,9 @@ import (
 var ErrTriggerNotFound = errors.New("trigger not found")
 
 // TriggerCreate is triggers_create_cron's and triggers_create_stream's arguments
-// (TriggerCreate); Type is "cron" or "stream". Session and Batch are the
-// documents the tool was given, nil when none.
+// (TriggerCreate); Type is "cron" or "stream". Mode is how a stream trigger
+// fires, "each" or "digest". Session and Batch are the documents the tool was
+// given, nil when none.
 type TriggerCreate struct {
 	Type             string
 	Name             string
@@ -29,6 +30,7 @@ type TriggerCreate struct {
 	Enabled          bool
 	FailureThreshold int
 	Session          map[string]any
+	Mode             string
 	Batch            map[string]any
 }
 
@@ -47,6 +49,7 @@ type TriggerView struct {
 	StreamID         *string        `json:"stream_id"`
 	EventFilter      map[string]any `json:"event_filter"`
 	Session          any            `json:"session"`
+	Mode             *string        `json:"mode"`
 	Batch            any            `json:"batch"`
 	LastEventAt      *time.Time     `json:"last_event_at"`
 }

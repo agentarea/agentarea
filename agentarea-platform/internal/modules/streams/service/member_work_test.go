@@ -81,7 +81,7 @@ func (g *removalRig) stream(t *testing.T) domain.Trigger {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr, err := g.svc.Create(g.ctx, domain.NewTrigger{Name: "on order", AgentID: g.agent, Type: domain.TypeStream, StreamID: &st.ID,
+	tr, err := g.svc.Create(g.ctx, domain.NewTrigger{Name: "on order", AgentID: g.agent, Type: domain.TypeStream, Mode: domain.ModeEach, StreamID: &st.ID,
 		Enabled: true, FailureThreshold: 5, TaskParameters: map[string]any{"text": "handle"}})
 	if err != nil {
 		t.Fatal(err)

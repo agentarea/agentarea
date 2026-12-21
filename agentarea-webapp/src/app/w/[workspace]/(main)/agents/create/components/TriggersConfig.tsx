@@ -56,7 +56,9 @@ function specFor(
     trigger_type: type,
     enabled: true,
     task_parameters: {},
-    ...(type === "cron" ? { cron_expression: null, timezone: "UTC" } : {}),
+    ...(type === "cron"
+      ? { cron_expression: null, timezone: "UTC" }
+      : { mode: "each" }),
   };
 }
 

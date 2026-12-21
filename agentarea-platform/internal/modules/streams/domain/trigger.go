@@ -21,6 +21,12 @@ const (
 	StatusNeedsOwner = "needs_owner"
 )
 
+// How a stream trigger fires: once per event, or once per batch window.
+const (
+	ModeEach   = "each"
+	ModeDigest = "digest"
+)
+
 // BatchMaxEvents is the largest batch window a trigger may ask for (AGENTAREA_TRIGGER_BATCH_MAX_EVENTS default).
 const BatchMaxEvents = 100
 
@@ -90,6 +96,17 @@ type Trigger struct {
 // ShouldDisable is should_disable_due_to_failures.
 func (t Trigger) ShouldDisable() bool { return t.Consecutive >= t.FailureThreshold }
 
+// Mode is how a stream trigger fires, read from its batch; "" for a cron trigger.
+func (t Trigger) Mode() string {
+	switch {
+	case t.Type != TypeStream:
+		return ""
+	case t.Batch != nil:
+		return ModeDigest
+	}
+	return ModeEach
+}
+
 // Status is trigger_status: "needs_owner" while stopped by its owner's loss of access.
 func (t Trigger) Status() string {
 	switch {
@@ -118,7 +135,9 @@ type NewTrigger struct {
 	Timezone         *string
 	Enabled          bool
 	Session          *Session
-	Batch            *Batch
+	// Mode is how a stream trigger fires (ModeEach, ModeDigest); its creator states it.
+	Mode  string
+	Batch *Batch
 }
 
 // Validate applies the rules that need no store (validate_trigger_configuration
@@ -144,13 +163,38 @@ func (n NewTrigger) Validate() error {
 		if n.TaskDefinitionID == nil && !hasTaskText(n.TaskParameters) {
 			return Invalid("Task text is required for CRON triggers")
 		}
+		if n.Mode != "" {
+			return Invalid("only a stream trigger takes a mode")
+		}
 	case TypeStream:
 		if n.StreamID == nil {
 			return Invalid("stream_id is required for STREAM triggers")
 		}
+		if err := CheckMode(n.Mode, n.Batch); err != nil {
+			return err
+		}
 		return ValidateEventFilter(n.EventFilter)
 	default:
 		return Invalid("trigger_type must be cron or stream")
+	}
+	return nil
+}
+
+// CheckMode refuses a stream trigger that does not say how it fires, or whose batch says otherwise.
+func CheckMode(mode string, b *Batch) error {
+	switch mode {
+	case "":
+		return Invalid(`a stream trigger states how it fires: mode "each" runs once per event, mode "digest" once per batch window (set batch)`)
+	case ModeEach:
+		if b != nil {
+			return Invalid(`mode "each" runs once per event and takes no batch; a batch window is mode "digest"`)
+		}
+	case ModeDigest:
+		if b == nil {
+			return Invalid(`mode "digest" runs once per batch window: set batch with a window or max_events`)
+		}
+	default:
+		return Invalid(`mode must be "each" or "digest"`)
 	}
 	return nil
 }

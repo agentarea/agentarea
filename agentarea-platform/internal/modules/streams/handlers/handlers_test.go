@@ -26,6 +26,8 @@ type rig struct {
 	h     http.Handler
 	ws    string
 	agent string
+	svc   *service.Service
+	ctx   context.Context
 }
 
 func newRig(t *testing.T) *rig {
@@ -47,7 +49,8 @@ func newRig(t *testing.T) *rig {
 		})
 	}
 	handlers.Mount(r, errs, caller, handlers.New(svc, nil, nil))
-	return &rig{t: t, h: r, ws: wsv.ID(), agent: agent}
+	ctx := authn.WithCaller(context.Background(), authn.Caller{Principal: authn.Principal{UserID: "u1"}, Workspace: wsv})
+	return &rig{t: t, h: r, ws: wsv.ID(), agent: agent, svc: svc, ctx: ctx}
 }
 
 func (g *rig) do(method, path string, body any) *httptest.ResponseRecorder {
@@ -105,6 +108,53 @@ func TestCreateGetDisableDelete(t *testing.T) {
 	}
 	if rec := g.do(http.MethodGet, "/"+id, nil); rec.Code != http.StatusNotFound {
 		t.Fatalf("get after delete = %d", rec.Code)
+	}
+}
+
+func TestCreateStreamTriggerStatesItsMode(t *testing.T) {
+	g := newRig(t)
+	st, err := g.svc.CreateStream(g.ctx, "rss", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := map[string]any{"name": "digest", "agent_id": g.agent, "trigger_type": "stream", "stream_id": st.ID,
+		"task_parameters": map[string]any{"text": "sum up the day"}}
+	refused := func(want string) {
+		t.Helper()
+		rec := g.do(http.MethodPost, "/", body)
+		if rec.Code != http.StatusBadRequest || decode(t, rec)["detail"] != want {
+			t.Fatalf("%v = %d %s", body, rec.Code, rec.Body.String())
+		}
+	}
+	required := `a stream trigger states how it fires: mode "each" runs once per event, mode "digest" once per batch window (set batch)`
+	refused(required)
+	body["batch"] = map[string]any{"window": "1d"}
+	refused(required)
+	body["mode"] = "each"
+	refused(`mode "each" runs once per event and takes no batch; a batch window is mode "digest"`)
+	body["mode"] = "daily"
+	refused(`mode must be "each" or "digest"`)
+	body["mode"] = "digest"
+	rec := g.do(http.MethodPost, "/", body)
+	if rec.Code != http.StatusCreated || decode(t, rec)["mode"] != "digest" {
+		t.Fatalf("digest = %d %s", rec.Code, rec.Body.String())
+	}
+	delete(body, "batch")
+	refused(`mode "digest" runs once per batch window: set batch with a window or max_events`)
+	body["mode"] = "each"
+	rec = g.do(http.MethodPost, "/", body)
+	if rec.Code != http.StatusCreated || decode(t, rec)["mode"] != "each" {
+		t.Fatalf("each = %d %s", rec.Code, rec.Body.String())
+	}
+
+	cron := cronBody(g.agent)
+	cron["mode"] = "each"
+	if rec := g.do(http.MethodPost, "/", cron); rec.Code != http.StatusBadRequest || decode(t, rec)["detail"] != "only a stream trigger takes a mode" {
+		t.Fatalf("cron with mode = %d %s", rec.Code, rec.Body.String())
+	}
+	rec = g.do(http.MethodPost, "/", cronBody(g.agent))
+	if m, ok := decode(t, rec)["mode"]; rec.Code != http.StatusCreated || !ok || m != nil {
+		t.Fatalf("cron = %d %s", rec.Code, rec.Body.String())
 	}
 }
 

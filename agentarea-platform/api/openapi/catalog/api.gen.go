@@ -173,6 +173,24 @@ func (e BundleStreamSourceKind) Valid() bool {
 	}
 }
 
+// Defines values for BundleTriggerOnMode.
+const (
+	Digest BundleTriggerOnMode = "digest"
+	Each   BundleTriggerOnMode = "each"
+)
+
+// Valid indicates whether the value is a known member of the BundleTriggerOnMode enum.
+func (e BundleTriggerOnMode) Valid() bool {
+	switch e {
+	case Digest:
+		return true
+	case Each:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CatalogConnectionKind.
 const (
 	CatalogConnectionKindMcp     CatalogConnectionKind = "mcp"
@@ -1335,15 +1353,24 @@ type BundleToolsetModel struct {
 
 // BundleTriggerOn The stream an automation runs on and the events it takes.
 type BundleTriggerOn struct {
+	// Batch The window a 'digest' automation fires per: {"window": "1d"} or {"max_events": 50}, whichever comes first when both are set.
+	Batch *TriggerBatchWindow `json:"batch"`
+
 	// Conditions The trigger's conditions an event must meet (rule, llm or combined); strings may hold ${setup.<key>}, and an LLM condition's model_id may name a chat or decision model instance by name.
 	Conditions *map[string]interface{} `json:"conditions,omitempty"`
 
 	// Filter EventFilter: kinds and fields; empty takes every event.
 	Filter *map[string]interface{} `json:"filter,omitempty"`
 
+	// Mode How the automation fires: 'each' runs once per event (a reaction to each event; no batch), 'digest' once per batch window and needs batch (a summary of the events of a period; a summary at fixed times is a cron automation). A new automation states it; left out, a redeploy keeps how its trigger fires.
+	Mode *BundleTriggerOnMode `json:"mode,omitempty"`
+
 	// Stream A stream key of the bundle, or the name of a workspace stream.
 	Stream string `json:"stream"`
 }
+
+// BundleTriggerOnMode How the automation fires: 'each' runs once per event (a reaction to each event; no batch), 'digest' once per batch window and needs batch (a summary of the events of a period; a summary at fixed times is a cron automation). A new automation states it; left out, a redeploy keeps how its trigger fires.
+type BundleTriggerOnMode string
 
 // CatalogBrowseResponse One page of a type's catalog plus the context needed to browse it.
 //
@@ -2004,6 +2031,19 @@ type SetupFieldType string
 type SkippedItem struct {
 	ExternalId string `json:"external_id"`
 	Reason     string `json:"reason"`
+}
+
+// TriggerBatchWindow A stream trigger that fires once for the events of a batch (ADR-0040 §4).
+//
+// The batch opens with its first event and fires when “window“ has passed or
+// “max_events“ have joined, whichever comes first. Either may be left out;
+// a batch never holds more than the deployment's cap.
+type TriggerBatchWindow struct {
+	// MaxEvents Fire as soon as this many events have joined.
+	MaxEvents *int `json:"max_events"`
+
+	// Window How long a batch stays open after its first event, e.g. '1h'.
+	Window *string `json:"window"`
 }
 
 // UpdateAllResponse defines model for UpdateAllResponse.

@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
+	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 )
 
 // BundleSchemaVersion is the canonical bundle format a deploy reads and
@@ -200,10 +202,45 @@ type BundleAutomation struct {
 // bundle or the name of a workspace stream, and the events it takes: those
 // Filter matches and that meet Conditions, the trigger's conditions document
 // whose strings may hold ${setup.<key>} and whose model_id may name a model instance.
+// Mode is how it fires, once per event or once per Batch window; "" leaves an
+// existing trigger firing as it does, and a new one is refused.
 type BundleTriggerOn struct {
 	Stream     string
 	Filter     wirejson.Object
 	Conditions wirejson.Object
+	Mode       string
+	Batch      *BundleBatchWindow
+}
+
+// BundleBatchWindow is the window a digest automation fires per.
+type BundleBatchWindow struct {
+	Window    *string
+	MaxEvents *int64
+}
+
+func (w *BundleBatchWindow) plain() *catalogapi.BundleBatch {
+	if w == nil {
+		return nil
+	}
+	out := &catalogapi.BundleBatch{Window: w.Window}
+	if w.MaxEvents != nil {
+		n := int(*w.MaxEvents)
+		out.MaxEvents = &n
+	}
+	return out
+}
+
+// modeProblem is why the batch of o contradicts the mode it states.
+func (o BundleTriggerOn) modeProblem() string {
+	switch {
+	case o.Mode == catalogapi.TriggerModeEach && o.Batch != nil:
+		return `mode "each" runs once per event and takes no batch; a batch window is mode "digest"`
+	case o.Mode == catalogapi.TriggerModeDigest && o.Batch == nil:
+		return `mode "digest" runs once per batch window: set on.batch with a window or max_events`
+	case o.Mode == "" && o.Batch != nil:
+		return `on.batch fires once per batch window: set mode "digest"`
+	}
+	return ""
 }
 
 // BundleStreamSource is a source feeding a bundle stream; its credentials are
@@ -1068,6 +1105,12 @@ func bundleAutomationFrom(c *checker, v any, loc []any) (BundleAutomation, bool)
 		c.valueError(fmt.Sprintf("automation '%s' needs exactly one of 'cron' or 'on'", out.Key), loc)
 		return out, false
 	}
+	if out.On != nil {
+		if problem := out.On.modeProblem(); problem != "" {
+			c.valueError(fmt.Sprintf("automation '%s': %s", out.Key, problem), loc)
+			return out, false
+		}
+	}
 	return out, true
 }
 
@@ -1084,7 +1127,34 @@ func (c *checker) triggerOn(v any, loc []any) *BundleTriggerOn {
 	if v, ok := f.get("conditions"); ok && v != nil {
 		out.Conditions, _ = c.anyDict(v, f.at("conditions"))
 	}
-	c.extra(o, []string{"stream", "filter", "conditions"}, loc)
+	if v, ok := f.get("mode"); ok && v != nil {
+		out.Mode, _ = c.literal(v, "literal_error", []string{catalogapi.TriggerModeEach, catalogapi.TriggerModeDigest}, f.at("mode"))
+	}
+	if v, ok := f.get("batch"); ok && v != nil {
+		out.Batch = c.batchWindow(v, f.at("batch"))
+	}
+	c.extra(o, []string{"stream", "filter", "conditions", "mode", "batch"}, loc)
+	return out
+}
+
+func (c *checker) batchWindow(v any, loc []any) *BundleBatchWindow {
+	o, ok := c.model(v, "TriggerBatchWindow", loc)
+	if !ok {
+		return nil
+	}
+	f := fields{o, loc}
+	out := &BundleBatchWindow{}
+	if v, ok := f.get("window"); ok && v != nil {
+		if s, ok := c.str(v, 1, 0, f.at("window")); ok {
+			out.Window = &s
+		}
+	}
+	if v, ok := f.get("max_events"); ok && v != nil {
+		if n, ok := c.integer(v, 2, math.MaxInt32, f.at("max_events")); ok {
+			out.MaxEvents = &n
+		}
+	}
+	c.extra(o, []string{"window", "max_events"}, loc)
 	return out
 }
 
@@ -1644,6 +1714,19 @@ func (a BundleAutomation) dump() wirejson.Object {
 		on := wirejson.Object{{Key: "stream", Value: a.On.Stream}, {Key: "filter", Value: nonNilObject(a.On.Filter)}}
 		if len(a.On.Conditions) > 0 {
 			on = append(on, wirejson.Member{Key: "conditions", Value: a.On.Conditions})
+		}
+		if a.On.Mode != "" {
+			on = append(on, wirejson.Member{Key: "mode", Value: a.On.Mode})
+		}
+		if w := a.On.Batch; w != nil {
+			batch := wirejson.Object{}
+			if w.Window != nil {
+				batch = append(batch, wirejson.Member{Key: "window", Value: *w.Window})
+			}
+			if w.MaxEvents != nil {
+				batch = append(batch, wirejson.Member{Key: "max_events", Value: json.Number(fmt.Sprint(*w.MaxEvents))})
+			}
+			on = append(on, wirejson.Member{Key: "batch", Value: batch})
 		}
 		out = append(omit(out, "cron"), wirejson.Member{Key: "on", Value: on})
 	}

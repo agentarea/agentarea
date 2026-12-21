@@ -107,6 +107,7 @@ func triggerTools(t streamsapi.PlatformTriggers) map[string]toolDef {
 				StreamID    string         `json:"stream_id"`
 				EventFilter map[string]any `json:"event_filter"`
 				Session     map[string]any `json:"session"`
+				Mode        string         `json:"mode"`
 				Batch       map[string]any `json:"batch"`
 			}](args)
 			if err != nil {
@@ -114,6 +115,7 @@ func triggerTools(t streamsapi.PlatformTriggers) map[string]toolDef {
 			}
 			create := in.create("stream")
 			create.StreamID, create.EventFilter, create.Session, create.Batch = &in.StreamID, in.EventFilter, in.Session, in.Batch
+			create.Mode = in.Mode
 			return t.Create(ctx, c, create)
 		}},
 		"delete":  {title: "Delete trigger", effect: effectDestructive, idempotent: true, call: triggerToggle("deleted", t.Delete)},

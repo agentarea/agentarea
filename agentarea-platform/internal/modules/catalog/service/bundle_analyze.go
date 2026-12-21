@@ -403,7 +403,7 @@ type bundleExistence interface {
 type deployChecks interface {
 	catalogMCP(ctx context.Context, catalogID string) (*catalogMCP, error)
 	agentProblem(ctx context.Context, a BundleAgent, modelID string, toolsets []catalogapi.BundleTool, clientID *string) (string, error)
-	automationProblem(ctx context.Context, b *Bundle, a BundleAutomation, values wirejson.Object) (string, error)
+	automationProblem(ctx context.Context, b *Bundle, a BundleAutomation, values wirejson.Object, creates bool) (string, error)
 	mayEdit(ctx context.Context, kind EntityKind, id string) (bool, error)
 	// secretsDiffer reports a supplied secret the MCP instance does not store already.
 	secretsDiffer(ctx context.Context, instanceID string, values map[string]string, contextSecret *string) (bool, error)
@@ -1040,10 +1040,11 @@ func (a *bundleAnalyzer) checkWrites(ctx context.Context, b *Bundle, issues *[]P
 		}
 	}
 	for _, auto := range b.Automations {
-		if !writes(a.planned[entityRef{KindAutomation, auto.Key}]) {
+		status := a.planned[entityRef{KindAutomation, auto.Key}]
+		if !writes(status) {
 			continue
 		}
-		problem, err := a.checks.automationProblem(ctx, b, auto, a.values)
+		problem, err := a.checks.automationProblem(ctx, b, auto, a.values, status == StatusWillCreate)
 		if err != nil {
 			return err
 		}

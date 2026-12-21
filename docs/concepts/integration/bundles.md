@@ -49,7 +49,7 @@ to real ids at install time, which is what makes the document portable.
 | `skills` | A skill, from inline content or a GitHub URL |
 | `agents` | An agent with its instruction, model, connections, and skills |
 | `channels` | An inbound trigger so messages reach an agent and replies come back |
-| `automations` | A cron trigger that runs an agent on a schedule |
+| `automations` | A trigger that runs an agent on a cron schedule, or on the events of a stream (`on`), once per event (`mode: each`) or once per batch window (`mode: digest` with `batch`) |
 | `policies` | Governance rules bound to the workspace or to one of the bundle's agents |
 | `metadata` | Listing presentation: developer, category, capabilities, icon, links |
 
@@ -314,9 +314,8 @@ preview, moves those failures to a point where nothing has been created yet.
   `python`, `python3`, `node`, `bunx`, `deno`. A command that is a local path or
   references `${CLAUDE_PLUGIN_ROOT}` is skipped with a reason recorded, not
   failed. Docker and URL MCPs are always accepted.
-- **Channels are Telegram only** and **automations are cron only** in a bundle.
-  The schema is a closed literal in both cases, so anything else fails
-  validation.
+- **Channels are Telegram only** in a bundle. The schema is a closed literal,
+  so anything else fails validation.
 - **Skills support inline content and GitHub only.** Zip and S3 import are not in
   a bundle.
 - **Export screening is heuristic.** A credential in plain MCP configuration

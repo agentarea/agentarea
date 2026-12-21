@@ -76,6 +76,9 @@ func triggerSummary(t domain.Trigger) api.TriggerView {
 	if t.Batch != nil {
 		out.Batch = t.Batch
 	}
+	if m := t.Mode(); m != "" {
+		out.Mode = &m
+	}
 	if b := t.Binding; b != nil {
 		sid := b.StreamID
 		out.StreamID = &sid
@@ -143,7 +146,7 @@ func triggerCreate(in api.TriggerCreate) (domain.NewTrigger, error) {
 		Name: in.Name, Description: in.Description, AgentID: in.AgentID, Type: in.Type, StreamID: in.StreamID,
 		EventFilter: in.EventFilter, TaskParameters: in.TaskParameters, TaskDefinitionID: in.TaskDefinitionID,
 		Conditions: in.Conditions, Enabled: in.Enabled, FailureThreshold: in.FailureThreshold,
-		CronExpression: in.CronExpression, Timezone: in.Timezone,
+		CronExpression: in.CronExpression, Timezone: in.Timezone, Mode: in.Mode,
 	}
 	if err := lengthError("name", in.Name, 1, 255); err != nil {
 		return n, err

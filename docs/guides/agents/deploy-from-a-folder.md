@@ -495,14 +495,19 @@ creating one.
 ---
 name: triage-error
 agent: lead
-on: {stream: triage}
+on: {stream: triage, mode: each}
 enabled: true
 ---
 Triage the error in the event and say who should fix it.
 ```
 
 `on.stream` is a stream key of the bundle or a workspace stream name, and
-`on.filter` an optional event filter. See
+`on.filter` an optional event filter. `on.mode` says how it fires: `each` runs
+the agent once per event, `digest` once per `on.batch` window
+(`{window: 1d}`, `{max_events: 50}` or both, whichever comes first), to sum up
+the events of a period. A new schedule on a stream states it and the plan
+blocks one that does not; a redeploy that leaves it out keeps the trigger
+firing as it does. A summary at fixed times is a `cron` schedule. See
 [collect events into a stream](/guides/triggers/collect-events-into-a-stream)
 and [transform a stream with a processor](/guides/triggers/transform-a-stream-with-a-processor).
 
