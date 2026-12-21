@@ -1,8 +1,8 @@
 "use client";
 
 import type { ChangeEvent, FocusEvent, RefCallback } from "react";
-import { Key, Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Key, Lock } from "lucide-react";
 import FormLabel from "@/components/FormLabel/FormLabel";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -85,7 +85,11 @@ export function CredentialFields({
 }
 
 /** Where the values typed above end up, said once under every credential form. */
-export function CredentialEncryptionNote({ className }: { className?: string }) {
+export function CredentialEncryptionNote({
+  className,
+}: {
+  className?: string;
+}) {
   const t = useTranslations("MCPServersPage.createInstance.connect");
   return (
     <div

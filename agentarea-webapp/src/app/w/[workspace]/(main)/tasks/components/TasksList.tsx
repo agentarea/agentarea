@@ -1,16 +1,18 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { AgentLink } from "@/components/AgentIdentity";
 import GridAndTableViews from "@/components/GridAndTableViews/GridAndTableViews";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import { TaskItem } from "@/components/TaskItem";
 import { TaskSourceBadge } from "@/components/TaskSourceBadge";
 import { TaskStatus } from "@/components/TaskStatus";
+import { Hint } from "@/components/ui/hint";
 import type { TaskWithAgent } from "@/lib/api";
 import { CARD_GRID_WIDE } from "@/lib/collectionGrids";
-import { relativeTime } from "@/lib/relativeTime";
+import { formatDate, relativeTime } from "@/lib/dates";
 import type { SourceType } from "@/lib/sourceTypes";
+import { taskColumnLayout, type TaskColumnKey } from "./taskColumns";
 import TaskCostDisplay, { TaskCostProvider } from "./TaskCostDisplay";
 
 interface TasksListProps {
@@ -34,18 +36,19 @@ interface TasksListProps {
 
 /** When a task started, as a list reads it: "5 min. ago"; the exact time on hover. */
 function CreatedAgo({ iso }: { iso: string }) {
-  const locale = useLocale();
-  const label = relativeTime(iso, new Date(), locale);
+  const format = useFormatter();
+  const label = relativeTime(format, iso, new Date());
   if (!label) return <span className="text-xs text-muted-foreground">—</span>;
   return (
-    <time
-      dateTime={iso}
-      title={new Date(iso).toLocaleString(locale)}
-      suppressHydrationWarning
-      className="text-xs text-muted-foreground"
-    >
-      {label}
-    </time>
+    <Hint label={formatDate(format, iso, "dateTime")}>
+      <time
+        dateTime={iso}
+        suppressHydrationWarning
+        className="text-xs text-muted-foreground"
+      >
+        {label}
+      </time>
+    </Hint>
   );
 }
 
@@ -58,116 +61,76 @@ export default function TasksList({
 }: TasksListProps) {
   const t = useTranslations("TasksPage");
 
-  const taskColumns = [
-    {
-      accessor: "status",
-      // The glyph says it; a caption would only widen the column.
-      header: <span className="sr-only">{t("statusLabel")}</span>,
-      headerClassName: "w-0 whitespace-nowrap",
-      cellClassName: "w-0 whitespace-nowrap",
-      render: (value: string, row: TaskWithAgent) => (
-        <div className="flex flex-col gap-1">
-          <TaskStatus status={value} size="default" caption="never" />
-          {row.scheduled_at && (
-            <TableDateDisplay dateString={row.scheduled_at} />
-          )}
-        </div>
-      ),
-    },
-    {
-      accessor: "description",
-      header: t("description"),
-      headerClassName: "w-auto",
-      cellClassName: "min-w-0 md:max-w-[460px]",
-      rowLink: true,
-      render: (value: string) => (
-        <p
-          className="line-clamp-1 break-words text-[13px] leading-5 text-foreground"
-          title={value || undefined}
-        >
+  const renderers: Record<
+    TaskColumnKey,
+    (value: never, row: TaskWithAgent) => React.ReactNode
+  > = {
+    status: (value: string, row: TaskWithAgent) => (
+      <div className="flex flex-col gap-1">
+        <TaskStatus status={value} size="default" caption="never" />
+        {row.scheduled_at && <TableDateDisplay dateString={row.scheduled_at} />}
+      </div>
+    ),
+    description: (value: string) => (
+      <Hint label={value || undefined}>
+        <p className="line-clamp-1 break-words text-[13px] leading-5 text-foreground">
           {value || t("noDescription")}
         </p>
-      ),
+      </Hint>
+    ),
+    agent_name: (value: string, row: TaskWithAgent) => (
+      <AgentLink
+        agent={{ id: row.agent_id, name: value || "Unknown Agent" }}
+        size="xs"
+        nameClassName="text-xs font-normal"
+      />
+    ),
+    // One column, not two: where a task came from and who it belongs to are
+    // the same question asked of different task kinds. A task nobody
+    // automated renders as its person; an automated one keeps its badge and
+    // carries the owner in the tooltip.
+    parameters: (value: TaskWithAgent["parameters"], row: TaskWithAgent) => (
+      <TaskSourceBadge
+        parameters={value}
+        createdBy={row.created_by}
+        originType={row.provenance?.origin_type}
+        principalNames={principalNames}
+        sourceTypes={sourceTypes}
+      />
+    ),
+    end_user_id: (value: string | null | undefined) => (
+      <Hint label={value ?? undefined}>
+        <span className="block truncate text-xs text-foreground">
+          {value || "—"}
+        </span>
+      </Hint>
+    ),
+    total_cost: (value: string | number | null | undefined) => {
+      const num = value != null ? Number(value) : null;
+      return (
+        <div className="font-mono text-xs tabular-nums text-muted-foreground">
+          {num != null && !isNaN(num) ? (
+            <TaskCostDisplay amount={num} />
+          ) : (
+            <span>—</span>
+          )}
+        </div>
+      );
     },
-    ...(showAgent
-      ? [
-          {
-            accessor: "agent_name",
-            header: t("agent"),
-            headerClassName: "hidden w-[190px] md:table-cell",
-            cellClassName: "hidden w-[190px] max-w-[190px] md:table-cell",
-            render: (value: string, row: TaskWithAgent) => (
-              <AgentLink
-                agent={{ id: row.agent_id, name: value || "Unknown Agent" }}
-                size="xs"
-                nameClassName="text-xs font-normal"
-              />
-            ),
-          },
-        ]
-      : []),
-    {
-      accessor: "parameters",
-      header: t("source"),
-      headerClassName: "hidden w-[180px] md:table-cell",
-      cellClassName: "hidden w-[180px] max-w-[180px] md:table-cell",
-      // One column, not two: where a task came from and who it belongs to are
-      // the same question asked of different task kinds. A task nobody
-      // automated renders as its person; an automated one keeps its badge and
-      // carries the owner in the tooltip.
-      render: (value: TaskWithAgent["parameters"], row: TaskWithAgent) => (
-        <TaskSourceBadge
-          parameters={value}
-          createdBy={row.created_by}
-          principalNames={principalNames}
-          sourceTypes={sourceTypes}
-        />
-      ),
-    },
-    ...(initialTasks.some((task) => task.end_user_id)
-      ? [
-          {
-            accessor: "end_user_id",
-            header: t("endUser"),
-            headerClassName: "hidden w-[140px] md:table-cell",
-            cellClassName: "hidden w-[140px] max-w-[140px] md:table-cell",
-            render: (value: string | null | undefined) => (
-              <span
-                className="block truncate text-xs text-foreground"
-                title={value ?? undefined}
-              >
-                {value || "—"}
-              </span>
-            ),
-          },
-        ]
-      : []),
-    {
-      accessor: "total_cost",
-      header: t("cost"),
-      headerClassName: "hidden w-[110px] text-right md:table-cell",
-      cellClassName: "hidden text-right md:table-cell",
-      render: (value: string | number | null | undefined) => {
-        const num = value != null ? Number(value) : null;
-        return (
-          <div className="font-mono text-xs tabular-nums text-muted-foreground">
-            {num != null && !isNaN(num) ? (
-              <TaskCostDisplay amount={num} />
-            ) : (
-              <span>—</span>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      accessor: "created_at",
-      header: t("created"),
-      headerClassName: "hidden w-[150px] md:table-cell",
-      cellClassName: "hidden whitespace-nowrap md:table-cell",
-      render: (value: string) => <CreatedAgo iso={value} />,
-    },
-  ];
+    created_at: (value: string) => <CreatedAgo iso={value} />,
+  };
+
+  const taskColumns = taskColumnLayout(t, {
+    showAgent,
+    showEndUser: initialTasks.some((task) => task.end_user_id),
+  }).map(({ barClassName: _bar, ...column }) => ({
+    ...column,
+    rowLink: column.accessor === "description",
+    render: renderers[column.accessor] as (
+      value: unknown,
+      row?: TaskWithAgent
+    ) => React.ReactNode,
+  }));
 
   return (
     <TaskCostProvider>

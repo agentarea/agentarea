@@ -1,35 +1,36 @@
-import { useTranslations } from "next-intl";
 import { InfoPanelBody } from "@/components/InfoPanel";
-import { TableSkeleton } from "@/components/Skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DAY_CARD, DayDivider } from "./FeedDay";
 
 export function FeedRowsSkeleton({ rows = 12 }: { rows?: number }) {
-  const t = useTranslations("EventsPage");
   return (
-    // The day's heading, then its table: the same columns as FeedList, the
-    // first bar as tall as the source's 28px tile.
-    <div className="-mt-2 min-w-0" aria-hidden="true">
-      <div className="flex h-9 items-center gap-2 px-1">
-        <Skeleton className="h-3.5 w-3.5 rounded-sm" />
+    // The day between its rules, then its rows: FeedRow's time, glyph, what,
+    // where and result.
+    <div className="min-w-0 space-y-2" aria-hidden="true">
+      <DayDivider>
         <Skeleton className="h-3 w-16" />
+      </DayDivider>
+      <div className={DAY_CARD}>
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i}>
+            <div className="flex items-center gap-3 border-b border-zinc-200 px-4 py-1.5 dark:border-zinc-700">
+              <Skeleton className="h-3 w-10" />
+              <span className="ml-6 flex min-w-0 flex-1 items-center gap-3">
+                <Skeleton className="h-5 w-5 shrink-0 rounded-sm" />
+                <Skeleton
+                  className={`h-3 ${i % 3 === 0 ? "w-56" : i % 3 === 1 ? "w-40" : "w-48"}`}
+                />
+              </span>
+              <span className="hidden w-48 shrink-0 md:block">
+                <Skeleton className="h-3 w-24" />
+              </span>
+              <span className="hidden w-44 shrink-0 justify-end md:flex">
+                <Skeleton className="h-3 w-16" />
+              </span>
+            </div>
+          </div>
+        ))}
       </div>
-      <TableSkeleton
-        rows={rows}
-        columns={[
-          { header: t("feed.kind"), barClassName: "h-7 w-64 rounded-md" },
-          {
-            header: t("list.stream"),
-            headerClassName: "hidden w-[180px] md:table-cell",
-            cellClassName: "hidden md:table-cell",
-            barClassName: "h-3 w-24",
-          },
-          {
-            header: t("list.result"),
-            headerClassName: "w-[180px]",
-            barClassName: "h-3 w-16",
-          },
-        ]}
-      />
     </div>
   );
 }

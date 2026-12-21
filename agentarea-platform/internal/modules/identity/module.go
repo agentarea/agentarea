@@ -150,6 +150,15 @@ func (m *Module) Owned() authz.OwnedWorkspaces { return m.svc }
 // Members is what the members and workspaces toolsets call.
 func (m *Module) Members() api.Members { return service.Toolsets{S: m.svc} }
 
+// UserMail mails a user at the address their identity holds; nil when the deployment has no
+// transactional mail or no identity directory.
+func (m *Module) UserMail() api.UserMail {
+	if m.d.Mailer == nil || m.d.Directory == nil {
+		return nil
+	}
+	return service.UserMail{S: m.svc}
+}
+
 // RunnerKeys issues and revokes the keys of clients' runners (agents' client routes).
 func (m *Module) RunnerKeys() api.RunnerKeys { return service.RunnerKeys{S: m.svc} }
 

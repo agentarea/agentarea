@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { formatDistanceToNow } from "date-fns";
 import { ru } from "date-fns/locale";
 import { Trash2 } from "lucide-react";
@@ -13,8 +13,8 @@ import Table, { type Column } from "@/components/Table/Table";
 import { TableRowAction } from "@/components/Table/TableRowAction";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
+import { formatDate } from "@/lib/dates";
 import { getApiKeyStatusPresentation } from "@/lib/status";
-import { formatDate } from "@/utils/dateUtils";
 import { revokeAPIKeyAction } from "./actions";
 import CreateAPIKeyDialog from "./components/CreateAPIKeyDialog";
 
@@ -65,6 +65,7 @@ export default function APIKeysClient({
 }) {
   const t = useTranslations("APIKeysPage");
   const locale = useLocale();
+  const format = useFormatter();
 
   const keys = initialKeys;
 
@@ -112,7 +113,7 @@ export default function APIKeysClient({
       accessor: "created_at",
       headerClassName: "w-[120px]",
       cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
-      render: (value) => formatDate(value as string, locale),
+      render: (value) => formatDate(format, value as string),
     },
     {
       header: t("table.expires"),
@@ -120,7 +121,7 @@ export default function APIKeysClient({
       headerClassName: "w-[120px]",
       cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
       render: (value) =>
-        value ? formatDate(value as string, locale) : t("never"),
+        value ? formatDate(format, value as string) : t("never"),
     },
     {
       header: t("table.lastUsed"),

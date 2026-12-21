@@ -30,13 +30,19 @@ import { useWorkspacePathname } from "@/hooks/useWorkspaceNavigation";
 import { deterministicHue } from "@/lib/avatar-hue";
 import { EntityIcon, type EntityKind } from "@/lib/entity-icons";
 import { PLATFORM_SOURCE_TYPE, processingProgress } from "@/lib/eventFeed";
+import { readableBody } from "@/lib/readableBody";
 import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
 import { getStreamOutcomeStatusPresentation } from "@/lib/status";
 import { formatFileSize } from "@/utils/fileUtils";
-import { EventBody, EventHeaders } from "./EventEnvelope";
+import EventContent from "./EventContent";
+import { EventBody, eventBody, EventHeaders } from "./EventEnvelope";
 import ProcessingPill from "./ProcessingPill";
 
 type Translator = ReturnType<typeof useTranslations>;
+
+const FOLD = "group rounded-md border border-zinc-200 dark:border-zinc-700";
+const FOLD_SUMMARY =
+  "cursor-pointer select-none px-3 py-2 text-xs uppercase tracking-wide text-muted-foreground";
 
 const HANDLER_ICON: Record<HandlerResponse["kind"], EntityKind> = {
   trigger: "trigger",
@@ -118,6 +124,7 @@ export default function FeedEventPanel({
     streams.find((s) => s.id === event.stream_id)?.name ??
     t("list.unknownStream");
   const sourceType = sourceTypeBySlug(sourceTypes, event.source_type);
+  const readable = readableBody(eventBody(event), event.summary ?? null);
   // The platform writes what a task did; its cause is that task (the id it
   // carries as causation is the task's own event, not an event of a stream).
   const platformTask =
@@ -130,9 +137,21 @@ export default function FeedEventPanel({
       <InfoPanelHeader
         className="pr-10"
         label={streamName}
-        title={event.kind}
+        title={event.summary ?? event.kind}
       />
       <div className="-mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-3 text-xs text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <SourceTypeMark
+            type={sourceType}
+            slug={event.source_type}
+            inline
+            className="h-3.5 w-3.5 shrink-0"
+          />
+          <span className="truncate">
+            {sourceType?.name ?? event.source_type ?? tDetail("noSource")}
+          </span>
+        </span>
+        <span aria-hidden="true">·</span>
         <EventTime value={event.received_at} style="dateTime" />
         {event.processing && event.processing.status !== "no_handlers" && (
           <>
@@ -146,70 +165,7 @@ export default function FeedEventPanel({
         )}
       </div>
       <InfoPanelBody>
-        {event.summary && <p className="text-sm">{event.summary}</p>}
-        <InfoPanelSection
-          title={t("panel.details")}
-          contentClassName="space-y-3 text-xs"
-        >
-          <InfoPanelField label={tDetail("source")}>
-            <InfoPanelValueBox>
-              <span className="flex min-w-0 items-center gap-1.5">
-                <SourceTypeMark
-                  type={sourceType}
-                  slug={event.source_type}
-                  inline
-                  className="h-3.5 w-3.5 shrink-0"
-                />
-                <span className="truncate">
-                  {event.source_type
-                    ? (sourceType?.name ?? event.source_type)
-                    : tDetail("noSource")}
-                </span>
-              </span>
-            </InfoPanelValueBox>
-          </InfoPanelField>
-          <InfoPanelField label={tDetail("key")} icon={Hash}>
-            <CopyableText text={event.key} />
-          </InfoPanelField>
-          <InfoPanelField label={tDetail("session")}>
-            {event.session_key ? (
-              <CopyableText text={event.session_key} />
-            ) : (
-              <p className="text-muted-foreground">{tDetail("noSession")}</p>
-            )}
-          </InfoPanelField>
-          {event.sender && (
-            <InfoPanelField label={tDetail("sender")}>
-              <InfoPanelValueBox mono>{event.sender}</InfoPanelValueBox>
-            </InfoPanelField>
-          )}
-          {/* When it arrived is under the header; when it happened, here. */}
-          <Facts
-            facts={[
-              [
-                tDetail("occurredAt"),
-                event.occurred_at && (
-                  <EventTime value={event.occurred_at} style="full" />
-                ),
-              ],
-            ]}
-          />
-          {platformTask ? (
-            <InfoPanelField label={t("panel.task")}>
-              <InfoPanelValueBox mono href={`/tasks/${platformTask}`}>
-                {platformTask.slice(0, 8)}
-              </InfoPanelValueBox>
-            </InfoPanelField>
-          ) : (
-            event.causation_id && (
-              <InfoPanelField label={tDetail("causedBy")}>
-                <InfoPanelValueBox mono href={openEvent(event.causation_id)}>
-                  {event.causation_id.slice(0, 8)}
-                </InfoPanelValueBox>
-              </InfoPanelField>
-            )
-          )}
-        </InfoPanelSection>
+        {readable && <EventContent fields={readable} />}
 
         <InfoPanelSection
           title={t("panel.handlers")}
@@ -261,7 +217,56 @@ export default function FeedEventPanel({
           </InfoPanelSection>
         )}
 
-        <EventBody event={event} />
+        <details className={FOLD}>
+          <summary className={FOLD_SUMMARY}>{t("panel.details")}</summary>
+          <div className="space-y-3 border-t border-zinc-200 p-3 text-xs dark:border-zinc-700">
+            <InfoPanelField label={tDetail("key")} icon={Hash}>
+              <CopyableText text={event.key} />
+            </InfoPanelField>
+            <InfoPanelField label={tDetail("session")}>
+              {event.session_key ? (
+                <CopyableText text={event.session_key} />
+              ) : (
+                <p className="text-muted-foreground">{tDetail("noSession")}</p>
+              )}
+            </InfoPanelField>
+            {event.sender && (
+              <InfoPanelField label={tDetail("sender")}>
+                <InfoPanelValueBox mono>{event.sender}</InfoPanelValueBox>
+              </InfoPanelField>
+            )}
+            {/* When it arrived is under the header; when it happened, here. */}
+            <Facts
+              facts={[
+                [
+                  tDetail("occurredAt"),
+                  event.occurred_at && (
+                    <EventTime value={event.occurred_at} style="full" />
+                  ),
+                ],
+              ]}
+            />
+            {platformTask ? (
+              <InfoPanelField label={t("panel.task")}>
+                <InfoPanelValueBox mono href={`/tasks/${platformTask}`}>
+                  {platformTask.slice(0, 8)}
+                </InfoPanelValueBox>
+              </InfoPanelField>
+            ) : (
+              event.causation_id && (
+                <InfoPanelField label={tDetail("causedBy")}>
+                  <InfoPanelValueBox mono href={openEvent(event.causation_id)}>
+                    {event.causation_id.slice(0, 8)}
+                  </InfoPanelValueBox>
+                </InfoPanelField>
+              )
+            )}
+            <InfoPanelField label={tDetail("kind")}>
+              <InfoPanelValueBox mono>{event.kind}</InfoPanelValueBox>
+            </InfoPanelField>
+          </div>
+        </details>
+        <EventBody event={event} folded={readable !== null} />
         <EventHeaders event={event} />
 
         {/* On its own stream's page the event is already in its stream. */}

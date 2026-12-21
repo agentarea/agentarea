@@ -9,6 +9,7 @@ import { SessionProvider } from "@ory/elements-react/client";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import ConditionalLayout from "@/components/ConditionalLayout";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import TimeZoneSync from "@/components/TimeZoneSync";
 import WorkspaceLockedState from "@/components/WorkspaceLockedState";
 import { BalanceProvider } from "@/hooks/useBalance";
 import { EgressExitsOfferedProvider } from "@/hooks/useEgressExitsOffered";
@@ -171,6 +172,7 @@ export default async function RootLayout({
         <SessionProvider session={session}>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
             <NextIntlClientProvider>
+              <TimeZoneSync />
               <NuqsAdapter>
                 <BalanceProvider balance={balance}>
                   {/* A failed list still shows the entry: the page reports it. */}

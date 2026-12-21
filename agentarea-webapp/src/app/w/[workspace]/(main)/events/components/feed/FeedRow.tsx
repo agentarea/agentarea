@@ -37,7 +37,7 @@ const FATE_KIND: Record<
 /**
  * One thing that happened, on one line of a log: when, what it was, where it
  * came from, and what became of it. A task's event names its agent and its
- * outcome. An event nobody handles is a plain record: its last cell is empty.
+ * outcome. An event nobody takes is only recorded: its last cell is empty.
  */
 export default function FeedRow({
   event,

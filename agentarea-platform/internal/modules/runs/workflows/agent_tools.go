@@ -164,7 +164,7 @@ func (r *agentRun) announce(ctx workflow.Context, c ToolCall) {
 		args = map[string]any{}
 	}
 	r.emit(ctx, domain.EventToolCall, map[string]any{
-		"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": domain.SanitizeToolEventValue(args, ""),
+		"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": args,
 	})
 }
 
@@ -289,7 +289,7 @@ func (r *agentRun) requireApproval(ctx workflow.Context, c ToolCall, args map[st
 	}
 	r.emit(ctx, domain.EventApprovalRequested, map[string]any{
 		"escalation_id": id, "tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration,
-		"arguments": domain.SanitizeToolEventValue(args, ""), "approvers": orEmpty(esc.Approvers), "message": msg,
+		"arguments": args, "approvers": orEmpty(esc.Approvers), "message": msg,
 	})
 	if err := r.publish(ctx); err != nil {
 		return false, err
@@ -507,7 +507,7 @@ func (r *agentRun) executeTool(ctx workflow.Context, c ToolCall) error {
 		return err
 	}
 	r.emit(ctx, domain.EventToolCall, map[string]any{
-		"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": domain.SanitizeToolEventValue(args, ""),
+		"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": args,
 	})
 	if err := r.publish(ctx); err != nil {
 		return err
@@ -534,7 +534,7 @@ func (r *agentRun) finishTool(ctx workflow.Context, c ToolCall, args map[string]
 		r.toolMessage(c, "Tool execution failed: "+failureText(err))
 		r.emit(ctx, domain.EventToolResult, map[string]any{
 			"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration,
-			"error": domain.SanitizeToolEventValue(failureText(err), "result"),
+			"error": failureText(err),
 		})
 		return r.publish(ctx)
 	}
@@ -585,8 +585,8 @@ func (r *agentRun) recordToolResult(ctx workflow.Context, c ToolCall, args map[s
 		r.messages = append(r.messages, Message{Role: "tool", Content: "Tool failed: " + msg, ToolCallID: c.ID, Name: c.Name, Meta: meta})
 		data := map[string]any{
 			"tool_name": c.Name, "tool_call_id": c.ID, "success": false,
-			"error": domain.SanitizeToolEventValue(msg, "result"), "exit_code": exitCode, "artifact_paths": paths,
-			"arguments": domain.SanitizeToolEventValue(args, ""), "execution_time": execTime, "iteration": r.iteration,
+			"error": msg, "exit_code": exitCode, "artifact_paths": paths,
+			"arguments": args, "execution_time": execTime, "iteration": r.iteration,
 		}
 		mergeInto(data, server, priced, replay)
 		r.emit(ctx, domain.EventToolResult, data)
@@ -606,8 +606,7 @@ func (r *agentRun) recordToolResult(ctx workflow.Context, c ToolCall, args map[s
 	r.messages = append(r.messages, Message{Role: "tool", Content: text, ToolCallID: c.ID, Name: c.Name, Attachments: res.Images, Meta: meta})
 	data := map[string]any{
 		"tool_name": c.Name, "tool_call_id": c.ID, "success": true, "exit_code": exitCode, "artifact_paths": paths,
-		"iteration": r.iteration, "result": domain.SanitizeToolEventValue(text, "result"),
-		"arguments": domain.SanitizeToolEventValue(args, ""), "execution_time": execTime,
+		"iteration": r.iteration, "arguments": args, "execution_time": execTime,
 		"service_cost": res.ServiceCost.String(), "payment": paymentValue(res.Payments),
 	}
 	paid := map[string]any{}
@@ -1318,7 +1317,7 @@ func (r *agentRun) executeTogether(ctx workflow.Context, calls []ToolCall) error
 			continue
 		}
 		r.emit(ctx, domain.EventToolCall, map[string]any{
-			"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": domain.SanitizeToolEventValue(args, ""),
+			"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": args,
 		})
 		ps = append(ps, &prepared{c: c, args: args, req: ToolCallRequest{
 			Principal: r.principal, TaskID: r.taskID, ExecutionID: r.executionID, ToolCallID: c.ID, ToolName: c.Name,

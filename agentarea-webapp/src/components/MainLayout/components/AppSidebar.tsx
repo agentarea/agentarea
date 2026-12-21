@@ -4,7 +4,6 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { AppWindow, SquarePen } from "lucide-react";
 import { getInboxCountAction } from "@/components/Approvals/actions";
-import { usePageNavSection } from "@/components/MainLayout/PageNavSection";
 import { useSidebarPins } from "@/components/SidebarPins/SidebarPinsProvider";
 import { Kbd } from "@/components/ui/kbd";
 import {
@@ -69,20 +68,6 @@ export function AppSidebarContent({
     };
     return [sections[0], pinned, ...sections.slice(1)];
   }, [access, data.navSections, pins, selected]);
-  // The open page's own sections (an agent's pages) go under the main rows.
-  // Search keeps to the workspace's pages: "Settings" there means one place.
-  const pageSection = usePageNavSection();
-  const shownSections = React.useMemo(
-    () =>
-      pageSection
-        ? [
-            navSections[0],
-            { ...pageSection, collapsible: false },
-            ...navSections.slice(1),
-          ]
-        : navSections,
-    [navSections, pageSection]
-  );
   const { open } = useSidebar();
   const t = useTranslations("Sidebar");
   const pathname = useWorkspacePathname();
@@ -161,7 +146,7 @@ export function AppSidebarContent({
         </div>
       </SidebarHeader>
       <SidebarNavScroll>
-        <NavMain sections={shownSections} counts={{ "/inbox": inboxCount }} />
+        <NavMain sections={navSections} counts={{ "/inbox": inboxCount }} />
       </SidebarNavScroll>
       <SidebarGroup className="gap-0 py-1 before:mx-2 before:mb-1 before:block before:border-t before:border-sidebar-border">
         <SidebarBalance />

@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
+import { useFormatter, useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Clock, Key, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -24,7 +23,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { formatDate } from "@/utils/dateUtils";
+import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
+import { formatDate } from "@/lib/dates";
 import { createAPIKeyAction } from "../actions";
 
 interface CreateAPIKeyDialogProps {
@@ -41,7 +41,7 @@ export default function CreateAPIKeyDialog({
   onOpenChange,
 }: CreateAPIKeyDialogProps) {
   const t = useTranslations("APIKeysPage");
-  const locale = useLocale();
+  const format = useFormatter();
   const router = useWorkspaceRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [created, setCreated] = useState<ApiKeyCreateResponse | null>(null);
@@ -109,7 +109,7 @@ export default function CreateAPIKeyDialog({
           />
           <SuccessModalDetail label={t("table.expires")} icon={Clock}>
             {created.expires_at
-              ? formatDate(created.expires_at, locale)
+              ? formatDate(format, created.expires_at)
               : t("never")}
           </SuccessModalDetail>
         </SuccessModalContent>

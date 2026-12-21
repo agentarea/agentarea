@@ -216,5 +216,6 @@ func (m *Module) Use(l Later) {
 		m.svc.UseConnections(m.d.Connections)
 		m.svc.UseAttachable(m.d.ClientConnections)
 		m.svc.UseApprovals(m.d.Approvals)
+		m.svc.UseCatalog(m.d.CatalogItems)
 	}
 }

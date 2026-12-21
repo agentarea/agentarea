@@ -242,8 +242,8 @@ func principal(ctx context.Context) (authn.Principal, error) {
 func (h *Server) GetAllTasksV1TasksGet(ctx context.Context, _ gen.GetAllTasksV1TasksGetRequestObject) (gen.GetAllTasksV1TasksGetResponseObject, error) {
 	in := inputFrom(ctx)
 	return listOf(h.s.ListTasks(ctx, service.TaskQuery{
-		Statuses: in.statuses, CreatedBy: in.createdBy, Search: in.search, Limit: in.limit, Offset: in.offset,
-		TopLevel: in.topLevel,
+		Statuses: in.statuses, CreatedBy: in.createdBy, AgentID: in.agentID, Search: in.search,
+		Limit: in.limit, Offset: in.offset, TopLevel: in.topLevel,
 	}))
 }
 

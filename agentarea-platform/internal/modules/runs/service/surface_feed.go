@@ -122,27 +122,8 @@ func feedEvent(r feedRow, b *feedBodies) (string, wirejson.Object, bool, error) 
 			return "", nil, false, fmt.Errorf("event row %d has no type", r.Seq)
 		}
 		data := append(wirejson.Object{}, r.Meta...)
-		callValue, _ := data.Get("tool_call_id")
-		callID, isStr := callValue.(string)
-		if b != nil && isStr {
-			if r.Name == domain.EventToolCall || r.Name == domain.EventToolResult {
-				if args, ok := b.arguments[callID]; ok {
-					if b.revealed {
-						data.Set("arguments", revealToolValue(args, "", 0))
-					} else {
-						data.Set("arguments", sanitizeOrdered(args, "", 0))
-					}
-				}
-			}
-			if r.Name == domain.EventToolResult {
-				if result, ok := b.results[callID]; ok {
-					if b.revealed {
-						data.Set("result", revealToolValue(result, "", 0))
-					} else {
-						data.Set("result", sanitizeOrdered(result, "result", 0))
-					}
-				}
-			}
+		if r.Name == domain.EventToolCall || r.Name == domain.EventToolResult {
+			data = toolBodies(r.Name, data, b)
 		}
 		return r.Name, data, true, nil
 	}
@@ -172,52 +153,35 @@ const redacted = "[redacted]"
 
 const nestedOmitted = "[nested value omitted from event log]"
 
-// nameVerdict is what sanitize_tool_event_value answers for a field name
-// whatever its value: "[redacted]" or an omission; "" when the value decides.
-func nameVerdict(field string) string {
-	v, _ := domain.SanitizeToolEventValue(struct{}{}, field).(string)
-	if v == "[redacted]" || strings.HasPrefix(v, "[omitted from event log") {
-		return v
-	}
-	return ""
-}
-
-// sanitizeOrdered is sanitize_tool_event_value over values that keep their key order.
-func sanitizeOrdered(value any, field string, depth int) any {
-	if depth >= 10 {
-		return nestedOmitted
-	}
-	switch v := value.(type) {
-	case wirejson.Object:
-		if verdict := nameVerdict(field); verdict != "" {
-			return verdict
-		}
-		n := min(len(v), 100)
-		out := make(wirejson.Object, n)
-		for i := range n {
-			out[i] = wirejson.Member{Key: v[i].Key, Value: sanitizeOrdered(v[i].Value, v[i].Key, depth+1)}
+// toolBodies gives a tool call's body (its arguments and output, from the
+// run's messages) to a viewer with the task's authority, whole with its
+// secrets masked; a viewer without it reads the call's header.
+func toolBodies(name string, data wirejson.Object, b *feedBodies) wirejson.Object {
+	if b == nil || !b.revealed {
+		out := make(wirejson.Object, 0, len(data))
+		for _, m := range data {
+			if !domain.ToolBody(m.Key) {
+				out = append(out, m)
+			}
 		}
 		return out
-	case []any:
-		if verdict := nameVerdict(field); verdict != "" {
-			return verdict
-		}
-		n := min(len(v), 100)
-		out := make([]any, n)
-		for i := range n {
-			out[i] = sanitizeOrdered(v[i], "", depth+1)
-		}
-		return out
-	case wirejson.Float:
-		if verdict := nameVerdict(field); verdict != "" {
-			return verdict
-		}
-		return v
 	}
-	return domain.SanitizeToolEventValue(value, field)
+	callValue, _ := data.Get("tool_call_id")
+	callID, _ := callValue.(string)
+	if args, ok := b.arguments[callID]; ok {
+		data.Set("arguments", args)
+	}
+	if result, ok := b.results[callID]; ok && name == domain.EventToolResult {
+		data.Set("result", result)
+	}
+	for i, m := range data {
+		if domain.ToolBody(m.Key) {
+			data[i].Value = revealToolValue(m.Value, "", 0)
+		}
+	}
+	return data
 }
 
-// secretName is redaction._secret_name.
 // revealToolValue is reveal_tool_value: whole, secret-shaped keys and inline secrets masked.
 func revealToolValue(value any, field string, depth int) any {
 	if depth >= 10 {

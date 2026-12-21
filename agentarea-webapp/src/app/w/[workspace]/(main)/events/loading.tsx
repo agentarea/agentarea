@@ -17,6 +17,7 @@ export default async function Loading() {
           platformStreams={[]}
           sourceTypes={[]}
           sources={{}}
+          loading
         />
       }
     >

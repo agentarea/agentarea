@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { StartAgentButton } from "@/components/ui/start-agent-button";
+import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { installAgentAction } from "@/lib/server-actions";
 import { agentPath } from "@/types";
 
@@ -23,7 +23,9 @@ export function InstallAgentButton({ agentRef }: { agentRef: string }) {
         | { slug?: string | null; id: string }
         | undefined;
       if (res?.error || !installed) {
-        setError("Couldn't add this agent to your workspace. Please try again.");
+        setError(
+          "Couldn't add this agent to your workspace. Please try again."
+        );
         return;
       }
       router.push(agentPath(installed));
@@ -33,11 +35,7 @@ export function InstallAgentButton({ agentRef }: { agentRef: string }) {
 
   return (
     <div className="flex w-full flex-col items-start gap-1.5 md:max-w-[210px]">
-      <StartAgentButton
-        size="xs"
-        onClick={onInstall}
-        isLoading={pending}
-      >
+      <StartAgentButton size="xs" onClick={onInstall} isLoading={pending}>
         Add to workspace
       </StartAgentButton>
       {error && <p className="text-xs text-destructive">{error}</p>}

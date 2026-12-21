@@ -23,7 +23,9 @@ export function toQueryParamRows(stored: CustomHeader[]): SecretRow[] {
 
 /** The rows worth saving: named ones, names trimmed. */
 export function cleanQueryParamRows(rows: SecretRow[]): SecretRow[] {
-  return rows.filter((r) => r.name.trim()).map((r) => ({ ...r, name: r.name.trim() }));
+  return rows
+    .filter((r) => r.name.trim())
+    .map((r) => ({ ...r, name: r.name.trim() }));
 }
 
 /**
@@ -41,19 +43,29 @@ export function CustomQueryParamsEditor({
   stored: CustomHeader[];
 }) {
   const t = useTranslations("OpenAPIConnection");
-  const storedSecrets = new Set(stored.filter((p) => p.secret).map((p) => p.name));
+  const storedSecrets = new Set(
+    stored.filter((p) => p.secret).map((p) => p.name)
+  );
 
   return (
     <div className="space-y-3">
-      {stored.length === 0 && <p className="note">{t("queryParamsEditorHint")}</p>}
-      <SecretRows rows={rows} onChange={onChange} keepSecretNames={storedSecrets} />
+      {stored.length === 0 && (
+        <p className="note">{t("queryParamsEditorHint")}</p>
+      )}
+      <SecretRows
+        rows={rows}
+        onChange={onChange}
+        keepSecretNames={storedSecrets}
+      />
       <div className="flex justify-end">
         <Button
           type="button"
           variant="ghost"
           size="xs"
           className="text-muted-foreground"
-          onClick={() => onChange([...rows, { name: "", value: "", secret: true }])}
+          onClick={() =>
+            onChange([...rows, { name: "", value: "", secret: true }])
+          }
         >
           <Plus />
           {t("addHeader")}

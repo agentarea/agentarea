@@ -26,8 +26,8 @@ export type MCPServerConfig = {
  */
 export type OpenAPIConfig = {
   openapi_connection_id: string;
-  openapi_connection_name?: string;  // resolved name for backend; filled by picker
-  allowed_tools: string[] | null;  // operation names; null = all, including ones added later; [] = none
+  openapi_connection_name?: string; // resolved name for backend; filled by picker
+  allowed_tools: string[] | null; // operation names; null = all, including ones added later; [] = none
   // Disclosure mode (issue #115). "searchable" defers operation schemas
   // behind a `load_tools` meta-tool; "explicit" sends every schema every call.
   // Absent = legacy explicit behavior preserved.
@@ -98,4 +98,3 @@ export type AgentFormValues = {
   // Created together with the agent; an existing agent's triggers live on /triggers
   triggers?: TriggerSpec[];
 };
-

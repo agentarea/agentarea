@@ -1,3 +1,4 @@
+import { ColumnHeading } from "@/components/Table/ColumnHeading";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   TableBody,
@@ -27,6 +28,8 @@ export type SkeletonColumn = {
 interface TableSkeletonProps {
   columns: SkeletonColumn[];
   rows?: number;
+  /** The real table's className (e.g. `table-fixed`), so widths match. */
+  className?: string;
 }
 
 // Same diagonal hatch the real `Table` header uses, so the two are visually
@@ -44,9 +47,13 @@ const HEADER_HATCH = `repeating-linear-gradient(
  * (static) header row plus `rows` shimmering body rows that match the real
  * table's padding/borders.
  */
-export default function TableSkeleton({ columns, rows = 8 }: TableSkeletonProps) {
+export default function TableSkeleton({
+  columns,
+  rows = 8,
+  className,
+}: TableSkeletonProps) {
   return (
-    <TableComponent>
+    <TableComponent className={className}>
       <TableHeader
         className="relative"
         style={{ backgroundImage: HEADER_HATCH }}
@@ -60,7 +67,7 @@ export default function TableSkeleton({ columns, rows = 8 }: TableSkeletonProps)
                 column.headerClassName
               )}
             >
-              {column.header}
+              <ColumnHeading header={column.header} />
             </TableHead>
           ))}
         </TableRow>

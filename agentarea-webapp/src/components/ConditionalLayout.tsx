@@ -8,6 +8,7 @@ import AuthGuard from "@/components/auth/AuthGuard";
 import InvitationDialog from "@/components/InvitationDialog/InvitationDialog";
 import { AllWorkspacesSidebarContent } from "@/components/MainLayout/components/AllWorkspacesSidebar";
 import { AppSidebarContent } from "@/components/MainLayout/components/AppSidebar";
+import { PageSidebarContent } from "@/components/MainLayout/components/PageSidebarContent";
 import { PageNavSectionProvider } from "@/components/MainLayout/PageNavSection";
 import QuickTaskDialog from "@/components/QuickTask/QuickTaskDialog";
 import { SettingsSidebarContent } from "@/components/SettingsLayout/SettingsSidebar";
@@ -20,6 +21,7 @@ import {
 import { navData } from "@/lib/nav-data";
 import { workspaceAccessRedirect } from "@/lib/workspace-access";
 import {
+  isAgentPagePath,
   isAllWorkspacesPath,
   stripWorkspacePrefix,
   workspaceSection,
@@ -61,6 +63,7 @@ export default function ConditionalLayout({
   workspaces,
 }: ConditionalLayoutProps) {
   const shouldReduceMotion = useReducedMotion();
+  const tAgents = useTranslations("AgentsPage");
   const pathname = usePathname();
   const workspacePathname = useWorkspacePathname();
   const router = useWorkspaceRouter();
@@ -94,6 +97,8 @@ export default function ConditionalLayout({
   const isSettings = SETTINGS_ROUTES.some((route) =>
     stripWorkspacePrefix(pathname).startsWith(route)
   );
+  // One agent's pages bring their own sidebar, as settings do.
+  const isAgentPage = !allWorkspaces && isAgentPagePath(workspacePathname);
 
   return (
     <SidebarProvider
@@ -114,9 +119,11 @@ export default function ConditionalLayout({
                     key={
                       isSettings
                         ? "settings-sidebar"
-                        : allWorkspaces
-                          ? "all-workspaces-sidebar"
-                          : "main-sidebar"
+                        : isAgentPage
+                          ? "agent-sidebar"
+                          : allWorkspaces
+                            ? "all-workspaces-sidebar"
+                            : "main-sidebar"
                     }
                     initial={{ x: -10, opacity: 0 }}
                     animate={{ x: 0, opacity: 1 }}
@@ -135,6 +142,11 @@ export default function ConditionalLayout({
                   >
                     {isSettings ? (
                       <SettingsSidebarContent />
+                    ) : isAgentPage ? (
+                      <PageSidebarContent
+                        backHref="/agents"
+                        backLabel={tAgents("browseAgents")}
+                      />
                     ) : allWorkspaces ? (
                       <AllWorkspacesSidebarContent workspaces={workspaces} />
                     ) : (

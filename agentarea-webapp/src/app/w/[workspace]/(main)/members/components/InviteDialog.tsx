@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   Clock,
   Link2,
@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/select";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import type { WorkspaceInvitationCreated } from "@/lib/api";
-import { formatDate } from "@/utils/dateUtils";
+import { formatDate } from "@/lib/dates";
 import { createInvitationAction } from "../actions";
 
 export type FolderOption = { id: string; name: string };
@@ -87,7 +87,7 @@ export function InviteDialog({
   onCreated,
 }: InviteDialogProps) {
   const t = useTranslations("MembersPage");
-  const locale = useLocale();
+  const format = useFormatter();
   const router = useWorkspaceRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -223,7 +223,7 @@ export function InviteDialog({
             </p>
           )}
           <SuccessModalDetail label={t("expiresLabel")} icon={Clock}>
-            {formatDate(invitation.expires_at, locale)}
+            {formatDate(format, invitation.expires_at)}
           </SuccessModalDetail>
         </SuccessModalContent>
       </Dialog>

@@ -18,19 +18,24 @@ export function useFormSubmittingState(formId: string = "agent-form") {
       setIsSubmitting(customEvent.detail.isSubmitting);
     };
 
-    form.addEventListener("form-submitting", handleSubmittingChange as EventListener);
+    form.addEventListener(
+      "form-submitting",
+      handleSubmittingChange as EventListener
+    );
 
     // Check initial state
     setIsSubmitting(form.getAttribute("data-submitting") === "true");
 
     return () => {
-      form.removeEventListener("form-submitting", handleSubmittingChange as EventListener);
+      form.removeEventListener(
+        "form-submitting",
+        handleSubmittingChange as EventListener
+      );
     };
   }, [formId]);
 
   return isSubmitting;
 }
-
 
 /**
  * The form side of {@link useFormSubmittingState}: tells a header button that

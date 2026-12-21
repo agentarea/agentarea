@@ -18,17 +18,18 @@ export function summarizeEffectivePolicy(
 ): EffectiveGuardrails {
   const { tools, approval, budget, tokens, execution, content_safety } = policy;
 
-  const caps = [
-    budget?.agent_monthly_spend_cap_usd,
-    budget?.monthly_spend_cap_usd,
-    budget?.run_budget_usd,
-    budget?.service_budget_usd,
-    tokens?.max_tokens,
-    tokens?.max_tokens_per_call,
-    execution?.max_model_turns,
-    execution?.max_tool_calls_per_turn,
-    execution?.max_tool_calls_total,
-  ].filter(isSet).length + (budget?.spend_caps?.length ?? 0);
+  const caps =
+    [
+      budget?.agent_monthly_spend_cap_usd,
+      budget?.monthly_spend_cap_usd,
+      budget?.run_budget_usd,
+      budget?.service_budget_usd,
+      tokens?.max_tokens,
+      tokens?.max_tokens_per_call,
+      execution?.max_model_turns,
+      execution?.max_tool_calls_per_turn,
+      execution?.max_tool_calls_total,
+    ].filter(isSet).length + (budget?.spend_caps?.length ?? 0);
 
   const counts: Record<PolicyEffect, number> = {
     deny: tools?.denied?.length ?? 0,

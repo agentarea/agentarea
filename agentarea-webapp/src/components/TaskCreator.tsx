@@ -15,6 +15,8 @@ interface TaskCreatorProps {
   userId?: string | null;
   /** Resolved display name, or null when the identity directory does not know the id. */
   name?: string | null;
+  /** The channel they reached the agent through ("Chat", "API"), when the task recorded one. */
+  via?: string;
 }
 
 /**
@@ -32,7 +34,7 @@ interface TaskCreatorProps {
  * if it were a name: a uuid here is indistinguishable from a person actually
  * called that, which is the same trap `agent_name` avoids.
  */
-export function TaskCreator({ userId, name }: TaskCreatorProps) {
+export function TaskCreator({ userId, name, via }: TaskCreatorProps) {
   const t = useTranslations("TasksPage");
 
   if (!userId) {
@@ -49,6 +51,11 @@ export function TaskCreator({ userId, name }: TaskCreatorProps) {
               <span className="truncate text-xs italic text-muted-foreground">
                 {t("unknownCreator")}
               </span>
+              {via && (
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  · {via}
+                </span>
+              )}
             </span>
           </TooltipTrigger>
           <TooltipContent>
@@ -71,6 +78,9 @@ export function TaskCreator({ userId, name }: TaskCreatorProps) {
       <span className="truncate text-xs text-foreground transition-colors group-hover/creator:text-primary group-hover/creator:underline group-hover/creator:underline-offset-2">
         {name}
       </span>
+      {via && (
+        <span className="shrink-0 text-xs text-muted-foreground">· {via}</span>
+      )}
     </Link>
   );
 }

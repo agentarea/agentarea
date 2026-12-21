@@ -59,6 +59,23 @@ describe("buildConnectionList", () => {
     expect(names(sections[1].rows)).toEqual(["works", "probe"]);
   });
 
+  it("puts a broken connection an agent holds above the unused broken ones", () => {
+    const { sections } = buildConnectionList(
+      [
+        row("a-unused", "broken", { agents: 0, grantedTools: 1 }),
+        row("b-unknown", "broken"),
+        row("z-held", "broken", { agents: 2, grantedTools: 4 }),
+      ],
+      "all"
+    );
+
+    expect(names(sections[0].rows)).toEqual([
+      "z-held",
+      "a-unused",
+      "b-unknown",
+    ]);
+  });
+
   it("counts unused and unrestricted connections for the filter chips", () => {
     const { counts } = buildConnectionList(
       [...rows, row("petstore", "ready")],

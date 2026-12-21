@@ -135,14 +135,55 @@ func MaskInlineSecrets(text string) string {
 	return maskTokenShapes.ReplaceAllString(out, redacted)
 }
 
-// SecretName is _secret_name: a key whose value is a secret.
-func SecretName(name string) bool {
-	n := strings.ReplaceAll(strings.ToLower(name), "-", "_")
-	if strings.Contains(n, "passwd") {
+// secretWord reports a word that names a secret in a key: its value is masked.
+func secretWord(w string) bool {
+	switch w {
+	case "authorization", "credential", "credentials", "passwd", "password", "secret", "token", "apikey":
 		return true
 	}
-	for _, f := range []string{"api_key", "authorization", "credential", "password", "secret", "token"} {
-		if strings.Contains(n, f) {
+	return false
+}
+
+// nameWords splits a key into its lower-case words: `x-api-key`, `apiKey` and
+// `api_key` are all "api", "key".
+func nameWords(name string) []string {
+	var words []string
+	var cur []rune
+	flush := func() {
+		if len(cur) > 0 {
+			words = append(words, strings.ToLower(string(cur)))
+			cur = cur[:0]
+		}
+	}
+	prevLower := false
+	for _, r := range name {
+		switch {
+		case r == '_' || r == '-' || r == '.' || r == ' ':
+			flush()
+			prevLower = false
+			continue
+		case unicode.IsUpper(r) && prevLower:
+			flush()
+		}
+		cur = append(cur, r)
+		prevLower = unicode.IsLower(r) || unicode.IsDigit(r)
+	}
+	flush()
+	return words
+}
+
+// SecretName reports a key whose value is a secret, by its words: `token`
+// and `access_token` are, `max_tokens` and `token_count` are not.
+func SecretName(name string) bool {
+	words := nameWords(name)
+	for i, w := range words {
+		if secretWord(w) {
+			if w == "token" && i+1 < len(words) && words[i+1] == "count" {
+				continue
+			}
+			return true
+		}
+		if w == "api" && i+1 < len(words) && words[i+1] == "key" {
 			return true
 		}
 	}
@@ -166,7 +207,7 @@ func reveal(value any, field string, depth int) any {
 	case string:
 		return MaskInlineSecrets(v)
 	case []byte:
-		return eventOmission(len(v))
+		return fmt.Sprintf("[%d bytes]", len(v))
 	case map[string]any:
 		out := make(map[string]any, len(v))
 		for k, x := range v {

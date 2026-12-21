@@ -24,6 +24,7 @@ task reply autoclaimer = worker:StreamAutoclaimer:tasks.events/delivery
 tasks-platform-projection = worker:PlatformProjection
 tasks-trigger-outcomes = worker:TriggerRunOutcomes
 tasks-monitors = - removes the stream monitors of a task that ended; Python had no monitors
+tasks-failure-mail = - mails the owner of a top-level task that failed, once per agent per window; Python had no such consumer
 mcp-host = - the data-plane MCP workload host listener of the Go agentarea-mcp-manager
 cost settlement = worker:CostSettlement
 health = worker:HealthServer

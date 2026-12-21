@@ -89,6 +89,8 @@ type View struct {
 	// whether the caller may run the agent. Both are filled by List and Get.
 	Platform  bool
 	CanInvoke bool
+	// Bundle names the bundle install that manages the agent, nil if none.
+	Bundle *string
 }
 
 func (s *Service) read(ctx context.Context, ws scope.Workspace, fn func(db.Session) error) error {

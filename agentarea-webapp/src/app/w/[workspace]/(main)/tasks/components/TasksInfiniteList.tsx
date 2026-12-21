@@ -17,6 +17,7 @@ interface TasksInfiniteListProps {
   query: TasksQuery;
   viewMode: string;
   sourceTypes: SourceType[];
+  showAgent?: boolean;
 }
 
 /** The task list, the next page loading as its end scrolls into view. */
@@ -25,6 +26,7 @@ export default function TasksInfiniteList({
   query,
   viewMode,
   sourceTypes,
+  showAgent = true,
 }: TasksInfiniteListProps) {
   const t = useTranslations("TasksPage");
   const [tasks, setTasks] = useState(firstPage.tasks);
@@ -62,6 +64,7 @@ export default function TasksInfiniteList({
         viewMode={viewMode}
         sourceTypes={sourceTypes}
         principalNames={principalNames}
+        showAgent={showAgent}
       />
       <LoadMoreSentinel
         hasMore={nextPage !== null}

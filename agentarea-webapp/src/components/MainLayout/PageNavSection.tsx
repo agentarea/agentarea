@@ -10,10 +10,21 @@ import {
 } from "react";
 import type { LucideIcon } from "lucide-react";
 
+export type PageNavItem = {
+  title: string;
+  url: string;
+  icon: LucideIcon;
+  /** Shown but not yet there: a greyed row with this note instead of a link. */
+  soon?: string;
+};
+
 export type PageNavSection = {
   /** Already translated: it names the thing the page is about. */
   label: string;
-  items: { title: string; url: string; icon: LucideIcon }[];
+  /** Its picture (an agent's avatar), drawn beside the label. */
+  mark?: ReactNode;
+  /** The pages, grouped; a group without a label heads the list. */
+  groups: { label?: string; items: PageNavItem[] }[];
 };
 
 type PageNavSectionState = {

@@ -18,19 +18,28 @@ import {
 import { apiErrorMessage, type ApiResultLike } from "@/lib/api-errors";
 
 /** Marks a connection only its creator, and agents it was lent to, may use. */
-export function PersonalBadge() {
+export function PersonalBadge({ iconOnly = false }: { iconOnly?: boolean }) {
   const t = useTranslations("MCPServersPage.sharing");
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Badge
-          size="sm"
-          variant="secondary"
-          className="h-5 shrink-0 gap-1 px-1.5 font-normal"
-        >
-          <Lock className="h-3 w-3" aria-hidden />
-          {t("personal")}
-        </Badge>
+        {iconOnly ? (
+          <span
+            aria-label={t("personal")}
+            className="inline-flex shrink-0 text-muted-foreground"
+          >
+            <Lock className="h-3 w-3" aria-hidden />
+          </span>
+        ) : (
+          <Badge
+            size="sm"
+            variant="secondary"
+            className="h-5 shrink-0 gap-1 px-1.5 font-normal"
+          >
+            <Lock className="h-3 w-3" aria-hidden />
+            {t("personal")}
+          </Badge>
+        )}
       </TooltipTrigger>
       <TooltipContent side="top">{t("personalHint")}</TooltipContent>
     </Tooltip>

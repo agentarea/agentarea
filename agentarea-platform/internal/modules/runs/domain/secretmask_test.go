@@ -22,26 +22,15 @@ func TestMaskInlineSecretsMatchesPython(t *testing.T) {
 	}
 }
 
-func TestToolResultKeepsStructuredContentWhole(t *testing.T) {
-	vector := []any{map[string]any{"metric": map[string]any{"__name__": "ALERTS"}, "value": []any{float64(1793647243), "1"}}}
-	got := SanitizeToolResultData(map[string]any{
-		"tool_call_id": "tc-1", "result": "PRIVATE_STDOUT_CANARY",
-		"structured_content": map[string]any{"data": vector, "exploreUrl": "https://grafana/explore"},
-	})
-	sc, _ := got["structured_content"].(map[string]any)
-	if d, _ := sc["data"].([]any); len(d) != 1 || sc["exploreUrl"] != "https://grafana/explore" {
-		t.Fatalf("structured_content = %#v", got["structured_content"])
+func TestSecretNameIsAboutTheWordNotASubstring(t *testing.T) {
+	for _, name := range []string{"max_tokens", "tokens_used", "prompt_tokens", "token_count", "maxTokens", "author", "secretary_name"} {
+		if SecretName(name) {
+			t.Errorf("%q is not a secret", name)
+		}
 	}
-	if got["result"] == "PRIVATE_STDOUT_CANARY" {
-		t.Fatal("the result outside structured_content must stay bounded")
-	}
-}
-
-func TestToolResultStructuredContentMasksSecretKeys(t *testing.T) {
-	got := SanitizeToolResultData(map[string]any{"tool_call_id": "tc-1",
-		"structured_content": map[string]any{"api_key": "sk-live", "rows": float64(3)}})
-	sc, _ := got["structured_content"].(map[string]any)
-	if sc["api_key"] != "[redacted]" || sc["rows"] != float64(3) {
-		t.Fatalf("structured_content = %#v", sc)
+	for _, name := range []string{"token", "access_token", "refresh-token", "apiKey", "api_key", "x-api-key", "Authorization", "password", "passwd", "client_secret", "credentials", "bearerToken"} {
+		if !SecretName(name) {
+			t.Errorf("%q is a secret", name)
+		}
 	}
 }

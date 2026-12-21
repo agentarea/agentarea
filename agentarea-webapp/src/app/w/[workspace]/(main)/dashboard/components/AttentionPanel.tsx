@@ -17,7 +17,7 @@ import {
 } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { formatRelTime } from "./relTime";
-import { firstLine, groupStopped } from "./stopped";
+import { firstLine, groupStopped, newestFirst } from "./stopped";
 
 /** What waits on a person, what stopped, and what is broken; an all-clear when nothing is. */
 export function AttentionPanel({
@@ -49,26 +49,31 @@ export function AttentionPanel({
     time: ago(at),
   });
 
-  const decision: Row[] = [
-    ...blockers.hitl.map((b) =>
-      taskRow(
-        b,
-        "attention",
-        t("waitingFor", { status: b.status }),
-        b.description,
-        b.created_at
-      )
-    ),
-    ...blockers.awaiting_continuation.map((b) =>
-      taskRow(
-        b,
-        "attention",
-        t("waitingFor", { status: "waiting_for_continuation" }),
-        b.description,
-        b.created_at
-      )
-    ),
-  ];
+  const decision: Row[] = newestFirst(
+    [
+      ...blockers.hitl.map((b) => ({
+        at: b.created_at,
+        row: taskRow(
+          b,
+          "attention",
+          t("waitingFor", { status: b.status }),
+          b.description,
+          b.created_at
+        ),
+      })),
+      ...blockers.awaiting_continuation.map((b) => ({
+        at: b.created_at,
+        row: taskRow(
+          b,
+          "attention",
+          t("waitingFor", { status: "waiting_for_continuation" }),
+          b.description,
+          b.created_at
+        ),
+      })),
+    ],
+    (d) => d.at
+  ).map((d) => d.row);
 
   const stopped: Row[] = groupStopped(
     blockers.blocked_24h,
@@ -122,10 +127,16 @@ export function AttentionPanel({
     };
   };
 
-  const broken: Row[] = [
-    ...health.connections.map(connectionRow),
-    ...health.triggers.map(triggerRow),
-  ];
+  const broken: Row[] = newestFirst(
+    [
+      ...health.connections.map((c) => ({ at: c.at, row: connectionRow(c) })),
+      ...health.triggers.map((tr) => ({
+        at: tr.last_execution_at,
+        row: triggerRow(tr),
+      })),
+    ],
+    (b) => b.at
+  ).map((b) => b.row);
 
   const total = [...decision, ...stopped, ...broken].reduce(
     (n, r) => n + (r.count ?? 1),

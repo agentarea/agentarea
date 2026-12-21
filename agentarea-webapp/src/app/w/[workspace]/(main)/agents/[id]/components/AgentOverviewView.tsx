@@ -131,8 +131,13 @@ function agoText(iso: string | null | undefined, t: Translator): string {
 
 // "in 3h" — the same compact units, pointing forward. formatRelTime only
 // measures elapsed time, so every future moment comes back as "just now".
+/**
+ * When upcoming work happens: "in 5 min" ahead. A queued task's moment is when
+ * it was created, already behind us, so it reads as how long it has waited.
+ */
 function inText(iso: string, t: Translator): string {
-  const mins = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
+  const delta = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
+  const mins = Math.abs(delta);
   if (mins < 1) return t("relJustNow");
   const hours = Math.round(mins / 60);
   const rel =
@@ -141,7 +146,7 @@ function inText(iso: string, t: Translator): string {
       : hours < 24
         ? t("relHours", { count: hours })
         : t("relDays", { count: Math.round(hours / 24) });
-  return t("inFmt", { time: rel });
+  return t(delta > 0 ? "inFmt" : "waitingFmt", { time: rel });
 }
 
 // Keep semantic color on the tiny marker only. The label stays neutral so the
@@ -496,7 +501,7 @@ export async function AgentOverviewView({
                 sub={model.model.provider || t("modelLabel")}
               />
               <GlanceRow
-                href={settingsHref}
+                href={`/agents/${agentRef}/skills`}
                 tile={<SoftTile icon={<ENTITY_ICONS.skill />} />}
                 title={t("skills")}
                 sub={
@@ -507,7 +512,7 @@ export async function AgentOverviewView({
                 count={model.skills.length}
               />
               <GlanceRow
-                href={settingsHref}
+                href={`/agents/${agentRef}/tools`}
                 tile={<SoftTile icon={<ENTITY_ICONS.client />} />}
                 title={t("connections")}
                 sub={

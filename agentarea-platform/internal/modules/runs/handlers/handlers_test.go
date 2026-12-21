@@ -78,6 +78,7 @@ func TestQueryAndBodyErrorsAreOne422(t *testing.T) {
 	}{
 		{"GET", "/v1/workspaces/acme/inbox/?status=running&page_size=201", "", []string{`"literal_error"`, `"page_size"`, `"less_than_equal"`}},
 		{"GET", "/v1/workspaces/acme/tasks/?status=done&limit=0", "", []string{`["query","status",0]`, `"greater_than_equal"`}},
+		{"GET", "/v1/workspaces/acme/tasks/?agent_id=nope", "", []string{`["query","agent_id"]`, `"uuid_parsing"`}},
 		{"GET", base + "/events?page_size=101", "", []string{`"less_than_equal"`}},
 		{"GET", base + "/events/stream?include_chunks=maybe", "", []string{`"bool_parsing"`}},
 		{"POST", base + "/resolve-escalation", `{"approved":"perhaps"}`, []string{`"escalation_id"`, `"bool_parsing"`}},

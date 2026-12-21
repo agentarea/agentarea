@@ -1015,6 +1015,9 @@ type GetAllTasksV1TasksGetParams struct {
 	// CreatedBy Filter by the principal that started it
 	CreatedBy *string `form:"created_by,omitempty" json:"created_by,omitempty"`
 
+	// AgentId Only this agent's tasks
+	AgentId *openapi_types.UUID `form:"agent_id,omitempty" json:"agent_id,omitempty"`
+
 	// Search Case-insensitive match on the description or the agent name
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
 
@@ -3294,6 +3297,19 @@ func (siw *ServerInterfaceWrapper) GetAllTasksV1TasksGet(w http.ResponseWriter, 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created_by"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created_by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "agent_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "agent_id", r.URL.Query(), &params.AgentId, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "agent_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agent_id", Err: err})
 		}
 		return
 	}

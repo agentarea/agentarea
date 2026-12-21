@@ -12,6 +12,11 @@ export interface TasksQuery {
   search: string;
   /** tasks.created_by to narrow the list to, from the "Started by" cell's link. */
   creator: string;
+  /**
+   * One agent's tasks, its delegated ones included: on the agent's page a
+   * subtask is work that agent did, not a detail of the task that handed it off.
+   */
+  agentId?: string;
 }
 
 export interface TasksPageResult {
@@ -45,7 +50,8 @@ async function loadTasksPage(
     status: query.statuses.length > 0 ? query.statuses : undefined,
     search: query.search.trim() || undefined,
     created_by: query.creator.trim() || undefined,
-    top_level: true,
+    agent_id: query.agentId,
+    top_level: !query.agentId,
   });
   if (error || !data) return null;
   const { rows: tasks, hasNext } = takePage(data, TASKS_PAGE_SIZE);

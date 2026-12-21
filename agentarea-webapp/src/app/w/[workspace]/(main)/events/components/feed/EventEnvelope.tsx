@@ -17,11 +17,25 @@ function wrapsRequest(data: StreamEventResponse["data"]): boolean {
   return "body" in data || "headers" in data;
 }
 
-/** The request's body as the sender made it, wrapped to the panel; a stored body links to its file. */
-export function EventBody({ event }: { event: StreamEventResponse }) {
+/** What the sender sent: the request's body, or the data as it stands. */
+export function eventBody(event: StreamEventResponse): unknown {
+  return wrapsRequest(event.data) ? event.data.body : event.data;
+}
+
+/**
+ * The request's body as the sender made it, wrapped to the panel; a stored
+ * body links to its file. Folded when the panel already lays it out to read.
+ */
+export function EventBody({
+  event,
+  folded = false,
+}: {
+  event: StreamEventResponse;
+  folded?: boolean;
+}) {
   const t = useTranslations("EventsPage.detail");
   const stored = typeof event.data.body_ref === "string";
-  const body = wrapsRequest(event.data) ? event.data.body : event.data;
+  const body = eventBody(event);
   const text =
     body == null
       ? ""
@@ -29,12 +43,20 @@ export function EventBody({ event }: { event: StreamEventResponse }) {
         ? body
         : JSON.stringify(body, null, 2);
 
-  return (
-    <div className="space-y-2">
+  const content = (
+    <div
+      className={
+        folded
+          ? "space-y-2 border-t border-zinc-200 p-3 dark:border-zinc-700"
+          : "space-y-2"
+      }
+    >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs uppercase tracking-wide text-muted-foreground">
-          {t("data")}
-        </h3>
+        {!folded && (
+          <h3 className="text-xs uppercase tracking-wide text-muted-foreground">
+            {t("data")}
+          </h3>
+        )}
         {!stored && text && <CopyContentsButton text={text} />}
       </div>
       {stored ? (
@@ -67,6 +89,13 @@ export function EventBody({ event }: { event: StreamEventResponse }) {
         <p className="text-muted-foreground">{t("emptyBody")}</p>
       )}
     </div>
+  );
+  if (!folded) return content;
+  return (
+    <details className={DETAILS}>
+      <summary className={SUMMARY}>{t("rawData")}</summary>
+      {content}
+    </details>
   );
 }
 

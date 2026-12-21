@@ -16,12 +16,15 @@ interface TasksDataProps {
    * tasks), where "clear the search" and "start your first task" mislead.
    */
   empty?: ReactNode;
+  /** Drop the agent column: off on one agent's page, where every row is that agent. */
+  showAgent?: boolean;
 }
 
 export async function TasksData({
   query,
   viewMode = "table",
   empty,
+  showAgent = true,
 }: TasksDataProps) {
   const t = await getTranslations("TasksPage");
   const tCommon = await getTranslations("Common");
@@ -113,6 +116,7 @@ export async function TasksData({
       query={query}
       viewMode={viewMode}
       sourceTypes={sourceTypes}
+      showAgent={showAgent}
     />
   );
 }

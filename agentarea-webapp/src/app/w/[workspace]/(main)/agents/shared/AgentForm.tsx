@@ -81,6 +81,12 @@ type LLMModelInstance = ModelInstanceResponse;
 /** Edit only: where peers reach the agent over A2A, and its keys (null if unloaded). */
 export type A2AAccess = { address: string; keys: ApiKeyResponse[] | null };
 
+/**
+ * A part of the form an agent page shows on its own. Every part edits the same
+ * agent: the fields a page leaves out keep their values and save with it.
+ */
+export type AgentFormSection = "role" | "tools" | "skills" | "team";
+
 interface AgentFormProps {
   mcpServers: MCPServer[];
   llmModelInstances: LLMModelInstance[];
@@ -100,6 +106,8 @@ interface AgentFormProps {
   };
   /** Edit only: this agent's schedules and channels. */
   triggers?: React.ReactNode;
+  /** The parts to show; all of them when left out (creating an agent). */
+  sections?: AgentFormSection[];
   onSubmit: (data: AgentFormValues) => Promise<AddAgentFormState>;
   submitButtonText?: string;
   submitButtonLoadingText?: string;
@@ -132,6 +140,7 @@ export default function AgentForm({
   a2aAccess,
   create,
   triggers,
+  sections,
   onSubmit,
   onSuccess,
   onError,
@@ -344,6 +353,9 @@ export default function AgentForm({
     setSelectedPresetId(preset?.id ?? null);
   };
 
+  const shows = (section: AgentFormSection) =>
+    !sections || sections.includes(section);
+
   // Show loading spinner if data is still loading (hooks are already initialized above)
   if (isLoading) {
     return (
@@ -510,88 +522,94 @@ export default function AgentForm({
                 <Divider />
               </>
             )}
-            <BasicInformation
-              register={register}
-              control={control}
-              errors={errors}
-              setValue={setValue}
-              llmModelInstances={llmModelInstances}
-              suggestedName={create ? initialData?.name : undefined}
-              onOpenConfigSheet={() => {}}
-              onRefreshModels={() => router.refresh()}
-            />
-            <Divider />
-            <BehaviorConfig
-              register={register}
-              control={control}
-              errors={errors}
-            />
-            <Divider />
-            {create ? (
-              <>
+            {joinWithDividers([
+              shows("role") && (
+                <BasicInformation
+                  key="basic"
+                  register={register}
+                  control={control}
+                  errors={errors}
+                  setValue={setValue}
+                  llmModelInstances={llmModelInstances}
+                  suggestedName={create ? initialData?.name : undefined}
+                  onOpenConfigSheet={() => {}}
+                  onRefreshModels={() => router.refresh()}
+                />
+              ),
+              shows("role") && (
+                <BehaviorConfig
+                  key="behavior"
+                  register={register}
+                  control={control}
+                  errors={errors}
+                />
+              ),
+              create ? (
                 <TriggersConfig
+                  key="triggers"
                   streams={create.streams}
                   drafts={triggerDrafts}
                   onDraftsChange={setTriggerDrafts}
                   showErrors={showTriggerErrors}
                 />
-                <Divider />
-              </>
-            ) : (
-              triggers && (
-                <>
-                  {triggers}
-                  <Divider />
-                </>
-              )
-            )}
-            <ToolConfig
-              control={control}
-              setValue={setValue}
-              getValues={getValues}
-              errors={errors}
-              toolFields={toolFields}
-              removeTool={removeTool}
-              appendTool={appendTool}
-              mcpServers={mcpServers}
-              mcpInstanceList={mcpInstanceList}
-              mcpInstancesFailed={mcpInstancesFailed}
-              builtinTools={builtinTools}
-              builtinToolFields={builtinToolFields}
-              removeBuiltinTool={removeBuiltinTool}
-              appendBuiltinTool={appendBuiltinTool}
-              openapiFields={openapiFields}
-              appendOpenapiTool={appendOpenapiTool}
-              removeOpenapiTool={removeOpenapiTool}
-            />
-            <Divider />
-            <SkillsConfig
-              selectedSkills={selectedSkills}
-              onSkillsChange={handleSkillsChange}
-            />
-            <Divider />
-            <DelegationConfig
-              agentId={agentId}
-              agents={delegation.agents}
-              secrets={delegation.secrets}
-              delegates={delegatesOf(carriedTools)}
-              onDelegatesChange={(delegates) =>
-                setValue(
-                  "tools_config.carried_tools",
-                  withDelegates(carriedTools, delegates)
+              ) : (
+                triggers && (
+                  <React.Fragment key="triggers">{triggers}</React.Fragment>
                 )
-              }
-            />
-            {agentId && a2aAccess && (
-              <>
-                <Divider />
+              ),
+              shows("tools") && (
+                <ToolConfig
+                  key="tools"
+                  control={control}
+                  setValue={setValue}
+                  getValues={getValues}
+                  errors={errors}
+                  toolFields={toolFields}
+                  removeTool={removeTool}
+                  appendTool={appendTool}
+                  mcpServers={mcpServers}
+                  mcpInstanceList={mcpInstanceList}
+                  mcpInstancesFailed={mcpInstancesFailed}
+                  builtinTools={builtinTools}
+                  builtinToolFields={builtinToolFields}
+                  removeBuiltinTool={removeBuiltinTool}
+                  appendBuiltinTool={appendBuiltinTool}
+                  openapiFields={openapiFields}
+                  appendOpenapiTool={appendOpenapiTool}
+                  removeOpenapiTool={removeOpenapiTool}
+                />
+              ),
+              shows("skills") && (
+                <SkillsConfig
+                  key="skills"
+                  selectedSkills={selectedSkills}
+                  onSkillsChange={handleSkillsChange}
+                />
+              ),
+              shows("team") && (
+                <DelegationConfig
+                  key="delegation"
+                  agentId={agentId}
+                  agents={delegation.agents}
+                  secrets={delegation.secrets}
+                  delegates={delegatesOf(carriedTools)}
+                  onDelegatesChange={(delegates) =>
+                    setValue(
+                      "tools_config.carried_tools",
+                      withDelegates(carriedTools, delegates)
+                    )
+                  }
+                />
+              ),
+              shows("team") && agentId && a2aAccess && (
                 <A2AAccessConfig
+                  key="a2a"
                   agentId={agentId}
                   address={a2aAccess.address}
                   keys={a2aAccess.keys}
                 />
-              </>
-            )}
+              ),
+            ])}
             {/* Submit button moved to header controls */}
           </form>
         </ResizablePanel>
@@ -640,4 +658,13 @@ export default function AgentForm({
       </Sheet>
     </WorkspaceToolVerdictsProvider>
   );
+}
+
+/** The blocks that are shown, a divider between each two. */
+function joinWithDividers(blocks: React.ReactNode[]) {
+  return blocks
+    .filter((block) => block !== null && block !== undefined && block !== false)
+    .flatMap((block, index) =>
+      index === 0 ? [block] : [<Divider key={`divider-${index}`} />, block]
+    );
 }

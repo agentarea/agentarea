@@ -1,3 +1,4 @@
+import { createFormatter } from "next-intl";
 import { describe, expect, it } from "vitest";
 import type { FeedEventResponse, Processing } from "@/api/client/types.gen";
 import {
@@ -10,7 +11,6 @@ import {
   feedHref,
   feedOrigin,
   foldRuns,
-  formatEventTime,
   legacyStreamQuery,
   liveQuery,
   matchesResult,
@@ -23,7 +23,6 @@ import {
   shortAge,
   showsPlatform,
   streamFeedHref,
-  utcTitle,
 } from "./eventFeed";
 
 function processing(over: Partial<Processing> = {}): Processing {
@@ -317,12 +316,12 @@ describe("grouping and moving through the list", () => {
         event(1, { received_at: "2026-10-15T08:00:00Z" }),
       ],
       now,
-      "UTC"
+      createFormatter({ locale: "en", timeZone: "UTC" })
     );
-    expect(groups.map((g) => [g.day, g.relative, g.events.length])).toEqual([
-      ["2026-10-19", "today", 1],
-      ["2026-10-18", "yesterday", 1],
-      ["2026-10-15", null, 1],
+    expect(groups.map((g) => [g.key, g.relative, g.events.length])).toEqual([
+      ["10/19/2026", "today", 1],
+      ["10/18/2026", "yesterday", 1],
+      ["10/15/2026", null, 1],
     ]);
   });
 
@@ -331,7 +330,7 @@ describe("grouping and moving through the list", () => {
     const [group] = dayGroups(
       [event(1, { received_at: "2026-10-18T23:30:00Z" })],
       now,
-      "Europe/Moscow"
+      createFormatter({ locale: "en", timeZone: "Europe/Moscow" })
     );
     expect(group.relative).toBe("today");
   });
@@ -391,37 +390,6 @@ describe("which rows show their result as a glyph alone", () => {
         "error",
       ].filter((s) => rowStatusQuiet(s as Processing["status"]))
     ).toEqual(["no_handlers", "skipped", "handled"]);
-  });
-});
-
-describe("an event's time", () => {
-  const iso = "2026-10-19T10:00:00Z";
-
-  it("is shown in the viewer's zone", () => {
-    expect(formatEventTime(iso, "en-GB", "Europe/Berlin", "time")).toBe(
-      "12:00"
-    );
-    expect(formatEventTime("2026-10-19T10:00:00", "en-GB", "UTC", "time")).toBe(
-      "10:00"
-    );
-    expect(formatEventTime("not a time", "en-GB", "UTC", "time")).toBe("—");
-  });
-
-  it("is on the 24-hour clock in English too", () => {
-    expect(formatEventTime("2026-10-19T21:02:00Z", "en", "UTC", "time")).toBe(
-      "21:02"
-    );
-  });
-
-  it("titles the zone's full time with UTC beside it, once when they are one", () => {
-    expect(utcTitle(iso, "en-GB", "Europe/Berlin")).toBe(
-      `${formatEventTime(iso, "en-GB", "Europe/Berlin", "full")} · ${formatEventTime(iso, "en-GB", "UTC", "full")}`
-    );
-    expect(utcTitle(iso, "en-GB", "Europe/Berlin")).toContain("12:00:00");
-    expect(utcTitle(iso, "en-GB", "Europe/Berlin")).toContain("10:00:00 UTC");
-    expect(utcTitle(iso, "en-GB", "UTC")).toBe(
-      formatEventTime(iso, "en-GB", "UTC", "full")
-    );
   });
 });
 

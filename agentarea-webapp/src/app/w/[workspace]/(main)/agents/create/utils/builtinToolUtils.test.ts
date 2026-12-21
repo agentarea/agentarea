@@ -43,7 +43,9 @@ describe("getBuiltinToolDisplayInfo", () => {
   });
 
   it("falls back to the derived label when the catalog omits one", () => {
-    const info = getBuiltinToolDisplayInfo({ name: "agentarea/workspace_files" });
+    const info = getBuiltinToolDisplayInfo({
+      name: "agentarea/workspace_files",
+    });
 
     expect(info.displayName).toBe("Workspace Files");
   });

@@ -1,4 +1,4 @@
-import { getLocale, getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import type { TaskWithAgent } from "@/api/client/types.gen";
 import { RowGroup, type Row } from "@/components/DashboardRow";
 import EmptyState from "@/components/EmptyState";
@@ -6,7 +6,7 @@ import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
 import { TaskStatus } from "@/components/TaskStatus";
 import { getMyTasks } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
-import { relativeTime } from "@/lib/relativeTime";
+import { relativeTime } from "@/lib/dates";
 import { taskStatusGroup } from "@/lib/taskStatusFilter";
 import { getWorkspaces } from "@/lib/workspace-context";
 import { workspacePath } from "@/lib/workspace-routes";
@@ -58,9 +58,9 @@ function taskRow(
 
 /** The newest tasks of every workspace: what waits on a person, what runs, what ended. */
 export async function AllTasksList() {
-  const [t, locale, res, workspaces] = await Promise.all([
+  const [t, format, res, workspaces] = await Promise.all([
     getTranslations("AllWorkspacesPage"),
-    getLocale(),
+    getFormatter(),
     getMyTasks({ top_level: true, limit: TASKS_SHOWN }),
     getWorkspaces(),
   ]);
@@ -96,7 +96,7 @@ export async function AllTasksList() {
         task,
         firstLine(task.description) || t("untitledTask"),
         workspace.name,
-        relativeTime(task.created_at, now, locale)
+        relativeTime(format, task.created_at, now)
       )
     );
   }

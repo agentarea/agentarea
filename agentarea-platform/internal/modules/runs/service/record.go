@@ -210,9 +210,8 @@ func (s *Service) publish(ctx context.Context, p Principal, in RecordInput, rows
 	if s.d.Events == nil {
 		return errors.New("the record activity publishes task events; it needs a broker")
 	}
-	bodies := domain.BodiesOf(rows)
 	for _, row := range rows {
-		eventType, data, ok := domain.FeedEvent(row, &bodies)
+		eventType, data, ok := domain.FeedEvent(row)
 		if !ok {
 			continue
 		}

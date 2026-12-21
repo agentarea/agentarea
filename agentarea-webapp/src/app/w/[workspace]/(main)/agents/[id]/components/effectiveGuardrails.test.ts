@@ -12,7 +12,10 @@ describe("summarizeEffectivePolicy", () => {
   it("counts workspace and agent rules merged into one policy", () => {
     const summary = summarizeEffectivePolicy({
       source_policy_ids: ["ws-policy", "agent-policy"],
-      tools: { denied: ["mcp:github:delete_repo", "tool:shell"], allowed: null },
+      tools: {
+        denied: ["mcp:github:delete_repo", "tool:shell"],
+        allowed: null,
+      },
       approval: { escalation_rules: ["mcp:stripe:refund"] },
       budget: {
         monthly_spend_cap_usd: "100",

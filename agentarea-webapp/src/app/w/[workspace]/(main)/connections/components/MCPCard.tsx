@@ -195,12 +195,14 @@ export function MCPInstanceCard({
 export function connectionBadges(
   personal: boolean,
   managedBy: string | null | undefined,
-  rights: ConnectionRights
+  rights: ConnectionRights,
+  /** In a dense list the lock alone says it, the word is in the tooltip. */
+  iconOnly = false
 ): ReactNode {
   if (!personal && rights.canEdit) return null;
   return (
     <>
-      {personal && <PersonalBadge />}
+      {personal && <PersonalBadge iconOnly={iconOnly} />}
       {!rights.canEdit && <ReadOnlyBadge platform={managedBy === "platform"} />}
     </>
   );

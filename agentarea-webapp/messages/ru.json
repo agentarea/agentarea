@@ -268,7 +268,8 @@
     "workspaces": "Воркспейсы",
     "pinned": "Закреплённые",
     "platform": "Платформа",
-    "team": "Команда"
+    "team": "Команда",
+    "overview": "Обзор"
   },
   "MembersPage": {
     "title": "Участники",
@@ -978,8 +979,46 @@
       "loadMcpInstancesFailed": "Не удалось загрузить MCP-подключения",
       "loadMcpServersFailed": "Не удалось загрузить MCP-серверы",
       "loadOpenapiFailed": "Не удалось загрузить OpenAPI-подключения",
-      "loadTasksFailed": "Не удалось загрузить выполняющиеся задачи"
-    }
+      "loadTasksFailed": "Не удалось загрузить выполняющиеся задачи",
+      "loadTriggersFailed": "Не удалось загрузить триггеры"
+    },
+    "nav": {
+      "work": "Работа",
+      "profile": "Профиль",
+      "control": "Контроль",
+      "quality": "Качество",
+      "overview": "Обзор",
+      "tasks": "Задачи",
+      "schedule": "Расписание",
+      "channels": "Каналы",
+      "role": "Роль и модель",
+      "skills": "Навыки",
+      "tools": "Инструменты",
+      "team": "Команда",
+      "knowledge": "Знания",
+      "policies": "Политики",
+      "finance": "Финансы",
+      "access": "Доступ",
+      "journal": "Журнал",
+      "evals": "Проверки",
+      "versions": "Версии",
+      "soon": "скоро"
+    },
+    "lastTask": "Последний запуск",
+    "noTasksYet": "Задач ещё не было",
+    "fromBundle": "Бандл · {name}",
+    "fromBundleHint": "Установлен этим бандлом; меняется в бандле и переразворачивается.",
+    "inbound": "Откуда задачи",
+    "connections": "Подключения",
+    "manualOnly": "Только вручную",
+    "inboundLane": {
+      "channel": "Каналы",
+      "event": "События",
+      "schedule": "Расписание",
+      "delegators": "От агентов"
+    },
+    "platformTools": "Инструменты AgentArea",
+    "moreConnections": "Ещё подключения"
   },
   "MCPServersPage": {
     "tryInChat": "Попробовать в чате",
@@ -1933,6 +1972,12 @@
       "retryFailed": "Не удалось повторить задачу"
     },
     "scheduledRunNotice": "Запустится {when}. Агент возьмёт задачу в это время; до тех пор её можно отменить.",
+    "channel": {
+      "web": "Чат",
+      "desktop": "Десктоп",
+      "api": "API",
+      "a2a": "A2A"
+    },
     "sourceKind": {
       "manualRun": "Ручной запуск",
       "delegation": "Делегировано",
@@ -2875,7 +2920,11 @@
       "details": "Подробности",
       "keyHint": "Повторы с тем же ключом отбрасываются.",
       "noSessionHint": "Каждое событие запускает свою задачу.",
-      "emptyBody": "Пустое тело"
+      "emptyBody": "Пустое тело",
+      "content": "Содержание",
+      "rawData": "Исходные данные (JSON)",
+      "showMore": "Показать полностью",
+      "showLess": "Свернуть"
     },
     "sources": {
       "title": "Источники",
@@ -3042,7 +3091,7 @@
     "panel": {
       "handlers": "Обработчики",
       "pending": "{count, plural, one {Ещё # подписчик не ответил} few {Ещё # подписчика не ответили} many {Ещё # подписчиков не ответили} other {Ещё # подписчиков не ответили}}",
-      "noHandlers": "Ни одна подписка этого потока не принимает это событие.",
+      "noHandlers": "Только записано: ни один агент или триггер эти события не принимает.",
       "queued": "Ещё не маршрутизировано.",
       "trigger": "Триггер",
       "forward": "Пересылка",
@@ -3849,6 +3898,7 @@
     "effectSafety": "{count} безопасность",
     "upcoming": "Предстоит",
     "inFmt": "через {time}",
+    "waitingFmt": "ждёт {time}",
     "guardrailsLoadFailed": "Не удалось загрузить ограничения",
     "activityLoadFailed": "Не удалось загрузить активность агента",
     "capLoadFailed": "Не удалось загрузить месячный лимит",
@@ -5128,7 +5178,24 @@
     "finished": "Завершены",
     "openWorkspace": "Открыть воркспейс",
     "overview": "Обзор",
-    "sections": "Разделы воркспейса"
+    "sections": "Разделы воркспейса",
+    "business": "Бизнес",
+    "state": "Состояние",
+    "stateUnknown": "Не загрузилось",
+    "stateLabel": {
+      "failing": "Есть сбои",
+      "waiting": "Ждёт вас",
+      "working": "Работает",
+      "idle": "Тихо всю неделю"
+    },
+    "runningNow": "Сейчас",
+    "failures24h": "Сбои за 24 ч",
+    "broken": "Сломано",
+    "lastResult": "Последний результат",
+    "spendMtd": "Расход за месяц",
+    "projectedEom": "К концу месяца",
+    "overviewEmpty": "Воркспейсов пока нет",
+    "overviewEmptyDescription": "Создайте воркспейс, и он появится здесь."
   },
   "MarkdownEditor": {
     "placeholder": "Пишите или нажмите / для блока",

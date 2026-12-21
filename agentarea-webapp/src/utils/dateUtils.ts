@@ -1,4 +1,4 @@
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { formatDistanceToNow } from "date-fns";
 
 /** Parse server timestamps, treating offsetless ISO date-times as UTC. */
@@ -11,38 +11,6 @@ export function parseUtcTimestamp(
     !/(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(value);
   const date = new Date(offsetlessIsoDateTime ? `${value}Z` : value);
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-/** Calendar date in the active locale ("23 Sept 2026"); "—" when missing. */
-export function formatDate(value: string | null | undefined, locale: string) {
-  const date = parseUtcTimestamp(value);
-  if (!date) return "—";
-  return date.toLocaleDateString(locale, { dateStyle: "medium" });
-}
-
-/**
- * Calendar date + time in the active locale ("23 Sept 2026, 14:05 UTC"); "—"
- * when missing. Pinned to UTC with the zone labelled, not the server's local
- * zone: this runs in server components, so an unlabelled local time would be
- * the server's, not the viewer's (there is no viewer time zone available
- * here to render in instead).
- */
-export function formatDateTime(
-  value: string | null | undefined,
-  locale: string
-) {
-  const date = parseUtcTimestamp(value);
-  if (!date) return "—";
-  return date.toLocaleString(locale, {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: "UTC",
-    timeZoneName: "short",
-  });
 }
 
 export const getValidTimestamp = (timestamp?: string | null): number | null =>
@@ -60,34 +28,27 @@ export const formatRelativeTime = (
   return formatDistanceToNow(new Date(time), { addSuffix: true });
 };
 
-// Hook: returns a timestamp formatter bound to the active locale + translations.
-// Must be called from a component/hook — it uses next-intl hooks. (Replaces the
-// old `formatTimestamp()` which called hooks from a plain function, violating
-// the Rules of Hooks.)
+// Hook: "Today at 14:05", "Yesterday at 09:30", else the date, in the
+// viewer's language and zone.
 export const useFormatTimestamp = (): ((timestamp: string) => string) => {
   const t = useTranslations("Common");
-  const locale = useLocale();
+  const format = useFormatter();
 
   return (timestamp: string): string => {
     const date = parseUtcTimestamp(timestamp);
     if (!date) return "—";
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(today.getDate() - 1);
-
-    const isToday = date.toDateString() === today.toDateString();
-    const isYesterday = date.toDateString() === yesterday.toDateString();
-
-    const timeString = date.toLocaleTimeString(locale, {
+    const day = (d: Date) =>
+      format.dateTime(d, { year: "numeric", month: "2-digit", day: "2-digit" });
+    const now = new Date();
+    const time = format.dateTime(date, {
       hour: "2-digit",
       minute: "2-digit",
+      hourCycle: "h23",
     });
-
-    if (isToday) {
-      return `${t("today")} ${t("at")} ${timeString}`;
-    } else if (isYesterday) {
-      return `${t("yesterday")} ${t("at")} ${timeString}`;
+    if (day(date) === day(now)) return `${t("today")} ${t("at")} ${time}`;
+    if (day(date) === day(new Date(now.getTime() - 86_400_000))) {
+      return `${t("yesterday")} ${t("at")} ${time}`;
     }
-    return `${date.toLocaleDateString("en-GB")} ${t("at")} ${timeString}`;
+    return `${format.dateTime(date, { dateStyle: "medium" })} ${t("at")} ${time}`;
   };
 };

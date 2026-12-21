@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { FormSkeleton } from "@/components/Skeleton";
 import AgentPageWrapper from "../shared/AgentPageWrapper";

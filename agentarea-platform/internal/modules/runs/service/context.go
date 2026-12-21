@@ -154,7 +154,7 @@ func (s *Service) RecallHistory(ctx context.Context, p Principal, taskID string,
 	counts := map[string]int{}
 	var order []string
 	for _, e := range entries {
-		t, data, ok := domain.FeedEvent(e, nil)
+		t, data, ok := domain.FeedEvent(e)
 		if !ok {
 			continue
 		}

@@ -13,7 +13,10 @@ import { HeaderRows, type HeaderRow } from "./HeaderRows";
  */
 export function toHeaderRows(stored: CustomHeader[]): HeaderRow[] {
   return stored.length > 0
-    ? stored.map((h) => ({ name: h.name, value: h.secret ? "" : (h.value ?? "") }))
+    ? stored.map((h) => ({
+        name: h.name,
+        value: h.secret ? "" : (h.value ?? ""),
+      }))
     : [{ name: "", value: "" }];
 }
 
@@ -42,7 +45,9 @@ export function CustomHeadersEditor({
   alwaysSecret?: boolean;
 }) {
   const t = useTranslations("OpenAPIConnection");
-  const storedSecrets = new Set(stored.filter((h) => h.secret).map((h) => h.name));
+  const storedSecrets = new Set(
+    stored.filter((h) => h.secret).map((h) => h.name)
+  );
 
   return (
     <div className="space-y-3">

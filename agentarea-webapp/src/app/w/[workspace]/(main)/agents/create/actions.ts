@@ -1,7 +1,7 @@
 "use server";
 
-import type { AgentCreateRequest } from "@/api/client/types.gen";
 import { getTranslations } from "next-intl/server";
+import type { AgentCreateRequest } from "@/api/client/types.gen";
 import { zAgentCreateRequest } from "@/api/client/zod.gen";
 import { createAgent } from "@/lib/api";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";

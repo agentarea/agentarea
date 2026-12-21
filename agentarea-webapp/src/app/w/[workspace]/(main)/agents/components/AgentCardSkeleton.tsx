@@ -1,10 +1,10 @@
-import { Skeleton } from "@/components/ui/skeleton";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 /**
  * Loading placeholder for `AgentCard`. Mirrors its exact structure — avatar +
- * title row, model badge, and the bordered footer with tool chips — so the grid
+ * title row, two description lines, the model and run row, and the bordered footer with tool chips — so the grid
  * doesn't shift when real data replaces the skeleton.
  */
 export default function AgentCardSkeleton() {
@@ -18,19 +18,22 @@ export default function AgentCardSkeleton() {
       aria-hidden="true"
     >
       <div className="relative z-10 flex h-full flex-col justify-between">
-        <div className="flex flex-col gap-2 px-[16px] py-[16px] md:px-[20px] lg:px-[24px]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1 pt-0.5">
-              <div className="flex items-center gap-2">
-                {/* avatar — AgentAvatar size="sm" is h-6 w-6 rounded-md */}
-                <Skeleton className="h-6 w-6 shrink-0 rounded-md" />
-                <Skeleton className="h-4 w-32" />
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {/* model badge */}
-                <Skeleton className="h-5 w-24 rounded-full" />
-              </div>
-            </div>
+        <div className="flex flex-col gap-2.5 px-[16px] py-[16px] md:px-[20px] lg:px-[24px]">
+          <div className="flex items-center gap-2">
+            {/* avatar — AgentAvatar size="sm" is h-6 w-6 rounded-md */}
+            <Skeleton className="h-6 w-6 shrink-0 rounded-md" />
+            <Skeleton className="h-4 w-32" />
+          </div>
+          {/* description — two lines, as the card always reserves */}
+          <div className="flex min-h-[2lh] flex-col justify-center gap-1.5 text-[13px] leading-snug">
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-3 w-2/3" />
+          </div>
+          {/* model · last run · where tasks come from */}
+          <div className="flex items-center gap-4 text-sm">
+            <Skeleton className="h-5 w-24 rounded-full" />
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-4 w-10" />
           </div>
         </div>
 

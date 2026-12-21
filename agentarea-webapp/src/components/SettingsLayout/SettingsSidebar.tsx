@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import {
-  ArrowLeft,
   CreditCard,
   Key,
   Library,
@@ -12,11 +11,11 @@ import {
 } from "lucide-react";
 import { AppSidebarFooter } from "@/components/MainLayout/components/AppSidebarFooter";
 import { navItemClassName } from "@/components/MainLayout/components/NavMain";
+import { SidebarBackHeader } from "@/components/MainLayout/components/SidebarBackHeader";
 import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -72,25 +71,11 @@ export function SettingsSidebarContent() {
 
   return (
     <>
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild size="lg" tooltip={t("backToApp")}>
-              <Link href="/workplace" className="flex items-center gap-2">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-800">
-                  <ArrowLeft className="size-4" />
-                </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">{t("title")}</span>
-                  <span className="truncate text-[10px] text-muted-foreground">
-                    {t("backToApp")}
-                  </span>
-                </div>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
+      <SidebarBackHeader
+        href="/workplace"
+        title={t("title")}
+        backLabel={t("backToApp")}
+      />
       <SidebarContent>
         {settingsNav.map((section) => (
           <SidebarGroup key={section.label}>

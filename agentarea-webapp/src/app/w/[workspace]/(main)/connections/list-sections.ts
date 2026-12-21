@@ -143,12 +143,21 @@ function matchesFilter(row: ConnectionListRow, filter: ListFilter): boolean {
   }
 }
 
-// Verdict order first, so a broken connection tops every grouping.
+// An agent or a folder holds it: breaking it breaks their work.
+function inUse(row: ConnectionListRow): number {
+  return row._usage && (row._usage.agents > 0 || row._usage.folders.length > 0)
+    ? 0
+    : 1;
+}
+
+// Verdict order first, so a broken connection tops every grouping; within a
+// verdict, the ones something depends on come before the ones nothing uses.
 function byUrgency(a: ConnectionListRow, b: ConnectionListRow): number {
   return (
     SECTION_ORDER.indexOf(SECTION_OF[a._state.key]) -
       SECTION_ORDER.indexOf(SECTION_OF[b._state.key]) ||
     STATE_SEVERITY[a._state.key] - STATE_SEVERITY[b._state.key] ||
+    inUse(a) - inUse(b) ||
     a.name.localeCompare(b.name)
   );
 }

@@ -1,9 +1,9 @@
-import type { AgentToolConfig, AgentUpdate } from "@/api/client/types.gen";
 import { describe, expect, it } from "vitest";
+import type { AgentToolConfig, AgentUpdate } from "@/api/client/types.gen";
 import {
   agentAddress,
-  delegateToolName,
   delegatesOf,
+  delegateToolName,
   isRemoteDelegate,
   patchDelegate,
   remoteDelegateProblem,
@@ -88,8 +88,8 @@ describe("patchDelegate", () => {
 
   it("keeps what is typed, spaces included", () => {
     expect(
-      patchDelegate(research, { description_override: "Ask for " })
-        .settings?.description_override
+      patchDelegate(research, { description_override: "Ask for " }).settings
+        ?.description_override
     ).toBe("Ask for ");
   });
 
@@ -119,15 +119,15 @@ describe("remoteDelegateProblem", () => {
   });
 
   it("rejects a name another delegate already uses", () => {
-    expect(remoteDelegateProblem({ name: "docs-team-writer", url }, tools)).toBe(
-      "nameTaken"
-    );
+    expect(
+      remoteDelegateProblem({ name: "docs-team-writer", url }, tools)
+    ).toBe("nameTaken");
   });
 
   it("rejects a name that becomes another delegate's tool name", () => {
-    expect(remoteDelegateProblem({ name: "docs-team writer", url }, tools)).toBe(
-      "nameTaken"
-    );
+    expect(
+      remoteDelegateProblem({ name: "docs-team writer", url }, tools)
+    ).toBe("nameTaken");
   });
 
   it.each(["", "ftp://host/rpc", "agentarea.ai/rpc", "https://"])(

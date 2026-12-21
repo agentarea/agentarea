@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getTaskSource } from "../taskSource";
+import { getTaskChannel, getTaskSource } from "../taskSource";
 
 function assertEqual<T>(actual: T, expected: T, name: string) {
   it(name, () => {
@@ -124,4 +124,28 @@ describe("getTaskSource", () => {
     },
     "manual run of a stream trigger drops the source it did not come from"
   );
+});
+
+describe("getTaskChannel", () => {
+  it("names the chat a person typed in", () => {
+    expect(getTaskChannel({ interaction: { channel: "web" } }, "user")).toBe(
+      "web"
+    );
+  });
+  it("falls back to the origin when no channel was recorded", () => {
+    expect(getTaskChannel({}, "api")).toBe("api");
+    expect(getTaskChannel(null, "a2a")).toBe("a2a");
+  });
+  it("prefers the recorded channel over the origin", () => {
+    expect(getTaskChannel({ interaction: { channel: "desktop" } }, "api")).toBe(
+      "desktop"
+    );
+  });
+  it("says nothing when neither tells", () => {
+    expect(getTaskChannel({}, "user")).toBeUndefined();
+    expect(
+      getTaskChannel({ interaction: { channel: "none" } }, null)
+    ).toBeUndefined();
+    expect(getTaskChannel(undefined, undefined)).toBeUndefined();
+  });
 });
