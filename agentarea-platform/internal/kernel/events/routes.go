@@ -15,8 +15,9 @@ type GroupRoute struct {
 }
 
 // ConfiguredRoutes are ingest, delivery, the platform stream, trigger outcomes, monitors, the
-// sandbox manager, then each stream-events partition per group (configured_routes).
+// sandbox manager, failure mail, then each stream-events partition per group (configured_routes).
 func ConfiguredRoutes(partitions int) []GroupRoute {
+	failureMail := DeadLetterTopic(DomainEventsTopic(TriggerFailing), FailureMailGroup)
 	routes := []GroupRoute{
 		{StreamsIngest, IngestGroup, DeadLetterTopic(StreamsIngest, IngestGroup)},
 		{TaskEvents, DeliveryGroup, DeadLetterTopic(TaskEvents, DeliveryGroup)},
@@ -24,6 +25,8 @@ func ConfiguredRoutes(partitions int) []GroupRoute {
 		{TaskEvents, TriggerOutcomeGroup, DeadLetterTopic(TaskEvents, TriggerOutcomeGroup)},
 		{TaskEvents, MonitorsGroup, DeadLetterTopic(TaskEvents, MonitorsGroup)},
 		{TaskEvents, SandboxesGroup, DeadLetterTopic(TaskEvents, SandboxesGroup)},
+		{DomainEventsTopic(TriggerFailing), FailureMailGroup, failureMail},
+		{DomainEventsTopic(TriggerAutoDisabled), FailureMailGroup, failureMail},
 	}
 	for _, g := range []string{RouterGroup, EventsViewGroup} {
 		for _, p := range StreamEventsPartitions(partitions) {

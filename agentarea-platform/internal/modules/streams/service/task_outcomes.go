@@ -99,7 +99,12 @@ func (s *Service) CountTaskOutcome(ctx context.Context, e events.IntegrationEven
 		if err != nil || !marked {
 			return err
 		}
-		disabled, err = s.countFailure(ctx, sess, triggerID.String(), task.Owner, now)
+		why := failure{taskID: taskID}
+		why.firedBy, _ = task.Parameters["fired_by"].(string)
+		if reason != nil {
+			why.reason = *reason
+		}
+		disabled, err = s.countFailure(ctx, sess, triggerID.String(), task.Owner, why, now)
 		return err
 	})
 	if err != nil {
