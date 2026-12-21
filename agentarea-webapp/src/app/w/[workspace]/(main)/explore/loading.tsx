@@ -2,7 +2,10 @@ import { getTranslations } from "next-intl/server";
 import ContentBlock from "@/components/ContentBlock";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
 import { readUiPrefs } from "@/lib/ui-prefs-server";
-import { EXPLORE_VIEW_KEY } from "../bundles/components/catalog-data";
+import {
+  DEFAULT_EXPLORE_TAB,
+  EXPLORE_VIEW_KEY,
+} from "../bundles/components/catalog-data";
 import {
   CatalogGallerySkeleton,
   ExploreSortSelect,
@@ -37,9 +40,9 @@ export default async function Loading() {
         // Same size container as the page, so the labels fold alike.
         <div className="explore-cq flex h-full min-w-0 flex-1 items-center">
           <SubheaderToolbar
-            categories={<ExploreTypeTabs initialType="bundles" />}
+            categories={<ExploreTypeTabs />}
             // On a phone the search moves to the strip under the subheader.
-            search={<ExploreSearch initialType="bundles" />}
+            search={<ExploreSearch initialType={DEFAULT_EXPLORE_TAB} />}
             searchClassName="max-sm:hidden"
             controls={
               <>

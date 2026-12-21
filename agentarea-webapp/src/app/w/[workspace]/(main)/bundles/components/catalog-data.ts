@@ -24,6 +24,18 @@ export const TYPE_KEYS = [
   "connections",
 ] as const satisfies readonly CatalogType[];
 
+// The explore tabs: the catalog's runnable tasks first, then the catalog types.
+// A task is not a registry type of its own; it is a saved task a bundle ships
+// (catalog-tasks.ts), so it has no entry in REGISTRY_TYPE.
+export type ExploreTab = "tasks" | CatalogType;
+
+export const EXPLORE_TABS = [
+  "tasks",
+  ...TYPE_KEYS,
+] as const satisfies readonly ExploreTab[];
+
+export const DEFAULT_EXPLORE_TAB: ExploreTab = "tasks";
+
 // The backend files every connection under the `mcp_servers` registry type.
 // The tab is "connections" because that is what the entry is to a user: an
 // account or service you wire up. How it is reached — the Model Context
@@ -178,6 +190,11 @@ export function isCatalogType(v: unknown): v is CatalogType {
 export function toCatalogType(v: unknown): CatalogType | null {
   if (isCatalogType(v)) return v;
   return typeof v === "string" ? (LEGACY_TYPES[v] ?? null) : null;
+}
+
+/** An explore tab from a URL value, accepting a catalog tab's former name. */
+export function toExploreTab(v: unknown): ExploreTab | null {
+  return v === "tasks" ? "tasks" : toCatalogType(v);
 }
 
 export function isCatalogProtocol(v: unknown): v is CatalogProtocol {
