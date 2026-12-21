@@ -175,14 +175,29 @@ type BundleTrigger struct {
 	StreamID          *string
 }
 
+// How a stream trigger fires: once per event, or once per batch window.
+const (
+	TriggerModeEach   = "each"
+	TriggerModeDigest = "digest"
+)
+
+// BundleBatch is the window a "digest" stream trigger fires per: when Window
+// has passed or MaxEvents joined, whichever comes first.
+type BundleBatch struct {
+	Window    *string
+	MaxEvents *int
+}
+
 // BundleSchedule is the trigger an automation creates: on Cron in Timezone,
 // or, when StreamID is set, on that stream's events matching Filter and meeting
-// Conditions. It asks AgentID Text, or, when TaskDefinitionID is set, runs that
-// saved task with Parameters.
+// Conditions, firing as Mode says (per Batch for a digest). It asks AgentID
+// Text, or, when TaskDefinitionID is set, runs that saved task with Parameters.
 type BundleSchedule struct {
 	Name, Description, AgentID, Cron, Timezone, Text string
 	StreamID                                         *string
 	Filter                                           map[string]any
+	Mode                                             string
+	Batch                                            *BundleBatch
 	// Conditions are the trigger's conditions (rule, llm, combined), nil for none.
 	Conditions       map[string]any
 	TaskDefinitionID *string
@@ -209,6 +224,9 @@ type BundleTriggerUpdate struct {
 	Description, AgentID, Text string
 	Cron, Timezone             *string
 	Filter                     map[string]any
+	// Mode, when set, replaces how a stream trigger fires and Batch its window; "" keeps both.
+	Mode  string
+	Batch *BundleBatch
 	// Conditions replace the trigger's; nil keeps them, empty clears them.
 	Conditions        map[string]any
 	TaskDefinitionSet bool

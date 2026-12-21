@@ -29,7 +29,7 @@ func (f fakeTriggers) Create(_ context.Context, _ authn.Caller, in streamsapi.Tr
 		extra = *in.CronExpression + " " + *in.Timezone
 	}
 	if in.StreamID != nil {
-		extra = *in.StreamID
+		extra = *in.StreamID + " mode=" + in.Mode
 	}
 	f.saw("create %s %s %s enabled=%v threshold=%d %s session=%v", in.Type, in.Name, in.AgentID, in.Enabled, in.FailureThreshold, extra, in.Session != nil)
 	return streamsapi.TriggerView{ID: "t2", Name: in.Name, TriggerType: in.Type}, nil
@@ -65,7 +65,8 @@ func TestTriggersToolset(t *testing.T) {
 		{"triggers_get", `{"trigger_id":"gone"}`, "get gone", "Trigger not found", true},
 		{"triggers_create_cron", `{"name":"N","agent_id":"a1","cron_expression":"0 9 * * *"}`, "create cron N a1 enabled=true threshold=5 0 9 * * * UTC session=false", `"trigger_type":"cron"`, false},
 		{"triggers_create_cron", `{"name":"N","agent_id":"a1","cron_expression":"0 9 * * *","timezone":"Europe/Moscow","enabled":false,"failure_threshold":2}`, "create cron N a1 enabled=false threshold=2 0 9 * * * Europe/Moscow session=false", `"t2"`, false},
-		{"triggers_create_stream", `{"name":"S","agent_id":"a1","stream_id":"s1","session":{"continue":true}}`, "create stream S a1 enabled=true threshold=5 s1 session=true", `"trigger_type":"stream"`, false},
+		{"triggers_create_stream", `{"name":"S","agent_id":"a1","stream_id":"s1","mode":"each","session":{"continue":true}}`, "create stream S a1 enabled=true threshold=5 s1 mode=each session=true", `"trigger_type":"stream"`, false},
+		{"triggers_create_stream", `{"name":"S","agent_id":"a1","stream_id":"s1","mode":"digest","batch":{"window":"1d"}}`, "create stream S a1 enabled=true threshold=5 s1 mode=digest session=false", `"t2"`, false},
 		{"triggers_delete", `{"trigger_id":"gone"}`, "delete gone", `{"deleted":false}`, false},
 		{"triggers_delete", `{"trigger_id":"denied"}`, "delete denied", "Permission denied", true},
 		{"triggers_enable", `{"trigger_id":"t1"}`, "enable t1", `{"enabled":true}`, false},

@@ -2326,6 +2326,10 @@ export type BundleToolsetModel = {
  */
 export type BundleTriggerOn = {
   /**
+   * The window a 'digest' automation fires per: {"window": "1d"} or {"max_events": 50}, whichever comes first when both are set.
+   */
+  batch?: TriggerBatchWindow | null;
+  /**
    * Conditions
    *
    * The trigger's conditions an event must meet (rule, llm or combined); strings may hold ${setup.<key>}, and an LLM condition's model_id may name a chat or decision model instance by name.
@@ -2341,6 +2345,12 @@ export type BundleTriggerOn = {
   filter?: {
     [key: string]: unknown;
   };
+  /**
+   * Mode
+   *
+   * How the automation fires: 'each' runs once per event (a reaction to each event; no batch), 'digest' once per batch window and needs batch (a summary of the events of a period; a summary at fixed times is a cron automation). A new automation states it; left out, a redeploy keeps how its trigger fires.
+   */
+  mode?: "each" | "digest";
   /**
    * Stream
    *
@@ -11710,7 +11720,7 @@ export type TriggerCreate = {
    */
   agent_id: string;
   /**
-   * Fire once for a batch of events instead of once per event: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null fires on every event.
+   * The window a 'digest' trigger fires per: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null for mode 'each'.
    */
   batch?: TriggerBatchWindow | null;
   /**
@@ -11753,6 +11763,12 @@ export type TriggerCreate = {
    * Auto-disable after this many consecutive failed executions.
    */
   failure_threshold?: number;
+  /**
+   * Mode
+   *
+   * How a stream trigger fires; every stream trigger states it, a cron trigger takes none. 'each' runs once per event: a reaction to each event, with no batch. 'digest' runs once per batch window and needs batch: a summary of the events of a period (a summary at fixed times is a cron trigger).
+   */
+  mode?: "each" | "digest" | null;
   /**
    * Name
    *
@@ -11956,6 +11972,12 @@ export type TriggerResponse = {
    */
   last_execution_at?: string | null;
   /**
+   * Mode
+   *
+   * How a stream trigger fires: 'each' once per event, 'digest' once per batch window; null for a cron trigger.
+   */
+  mode?: "each" | "digest" | null;
+  /**
    * Name
    */
   name: string;
@@ -12076,7 +12098,7 @@ export type TriggerSession = {
  */
 export type TriggerSpec = {
   /**
-   * Fire once for a batch of events instead of once per event: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null fires on every event.
+   * The window a 'digest' trigger fires per: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null for mode 'each'.
    */
   batch?: TriggerBatchWindow | null;
   /**
@@ -12119,6 +12141,12 @@ export type TriggerSpec = {
    * Auto-disable after this many consecutive failed executions.
    */
   failure_threshold?: number;
+  /**
+   * Mode
+   *
+   * How a stream trigger fires; every stream trigger states it, a cron trigger takes none. 'each' runs once per event: a reaction to each event, with no batch. 'digest' runs once per batch window and needs batch: a summary of the events of a period (a summary at fixed times is a cron trigger).
+   */
+  mode?: "each" | "digest" | null;
   /**
    * Name
    *

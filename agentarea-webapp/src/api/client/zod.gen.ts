@@ -638,40 +638,6 @@ export const zBundleAgent = z.object({
 });
 
 /**
- * BundleTriggerOn
- *
- * The stream an automation runs on and the events it takes.
- */
-export const zBundleTriggerOn = z.object({
-  conditions: z.record(z.string(), z.unknown()).optional(),
-  filter: z.record(z.string(), z.unknown()).optional(),
-  stream: z.string().min(1),
-});
-
-/**
- * BundleAutomation
- *
- * A run of one of the package's agents: on a cron schedule, or on the events of a stream (`on`). Exactly one of `cron` and `on`, and either `task` or `agent` with `prompt`.
- *
- * Automations are imported disabled by default; the user enables them after
- * verifying connections, mirroring the Zapier/Make "connect then activate"
- * flow.
- */
-export const zBundleAutomation = z.object({
-  agent: z.string().optional(),
-  cron: z.string().min(1).optional(),
-  enabled: z.boolean().optional().default(false),
-  key: z.string().min(1),
-  on: zBundleTriggerOn.optional(),
-  parameters: z.record(z.string(), z.unknown()).optional(),
-  prompt: z.string().optional(),
-  renamed_from: z.string().nullish(),
-  task: z.string().min(1).nullish(),
-  timezone: z.string().optional().default("UTC"),
-  type: z.literal("cron").optional().default("cron"),
-});
-
-/**
  * CatalogComputeEstimate
  *
  * What a running instance of an entry hosted on AgentArea reserves, and its hour.
@@ -3501,102 +3467,6 @@ export const zSetupField = z.object({
 });
 
 /**
- * Bundle
- *
- * The canonical, fully-inlined package object.
- */
-export const zBundleInput = z.object({
-  agents: z.array(zBundleAgent).optional(),
-  automations: z.array(zBundleAutomation).optional(),
-  channels: z.array(zBundleChannel).optional(),
-  connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
-  description: z.string().optional().default(""),
-  display_name: z.string().max(255).nullish(),
-  metadata: zBundleMetadata.optional(),
-  name: z.string().min(1).max(255),
-  policies: z.array(zBundlePolicyInput).optional(),
-  projects: z.array(zBundleProject).optional(),
-  schema_version: z.string().optional().default("2"),
-  setup: z.array(zSetupField).optional(),
-  skills: z.array(zBundleSkill).optional(),
-  streams: z.array(zBundleStream).optional(),
-  tasks: z.array(zBundleTask).optional(),
-});
-
-/**
- * AnalyzeRequest
- *
- * Analyze a bundle into an import preview.
- *
- * Provide exactly one of ``source`` (pasted text), ``source_url`` (a URL the
- * server fetches behind the SSRF guard), ``files`` (an agent folder) or
- * ``bundle`` (a canonical bundle, e.g. one edited after an earlier analyze).
- * ``source_url`` is what a landing-page deep-link (`/bundles/import?src=<url>`)
- * uses for one-click installs; ``files`` is what ``agentarea deploy`` sends.
- */
-export const zAnalyzeRequest = z.object({
-  bundle: zBundleInput.nullish(),
-  files: z.record(z.string(), z.string()).nullish(),
-  into: z.string().nullish(),
-  origin: zBundleOrigin.nullish(),
-  setup_values: z.record(z.string(), z.unknown()).optional(),
-  source: z.string().nullish(),
-  source_url: z.string().nullish(),
-});
-
-/**
- * Bundle
- *
- * The canonical, fully-inlined package object.
- */
-export const zBundleOutput = z.object({
-  agents: z.array(zBundleAgent).optional(),
-  automations: z.array(zBundleAutomation).optional(),
-  channels: z.array(zBundleChannel).optional(),
-  connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
-  description: z.string().optional().default(""),
-  display_name: z.string().max(255).nullish(),
-  metadata: zBundleMetadata.optional(),
-  name: z.string().min(1).max(255),
-  policies: z.array(zBundlePolicy).optional(),
-  projects: z.array(zBundleProject).optional(),
-  schema_version: z.string().optional().default("2"),
-  setup: z.array(zSetupField).optional(),
-  skills: z.array(zBundleSkill).optional(),
-  streams: z.array(zBundleStream).optional(),
-  tasks: z.array(zBundleTask).optional(),
-});
-
-/**
- * ImportPreview
- *
- * What the wizard renders before the user commits to installing.
- */
-export const zImportPreview = z.object({
-  bundle: zBundleOutput,
-  entities: z.array(zPreviewEntity).optional(),
-  existing_install: zExistingBundleInstall.nullish(),
-  install: zBundleInstallRef.nullish(),
-  installable: z.boolean(),
-  issues: z.array(zPreviewIssue).optional(),
-  plan_digest: z.string().nullish(),
-  setup: z.array(zSetupField).optional(),
-});
-
-/**
- * InstallRequest
- *
- * Install a canonical bundle by the plan analyze showed for it.
- */
-export const zInstallRequest = z.object({
-  bundle: zBundleInput,
-  install_id: z.string().nullish(),
-  origin: zBundleOrigin.nullish(),
-  plan_digest: z.string().min(1),
-  setup_values: z.record(z.string(), z.unknown()).optional(),
-});
-
-/**
  * SkillContentResponse
  *
  * Skill content response model.
@@ -4672,6 +4542,138 @@ export const zTriggerBatchWindow = z.object({
 });
 
 /**
+ * BundleTriggerOn
+ *
+ * The stream an automation runs on and the events it takes.
+ */
+export const zBundleTriggerOn = z.object({
+  batch: zTriggerBatchWindow.nullish(),
+  conditions: z.record(z.string(), z.unknown()).optional(),
+  filter: z.record(z.string(), z.unknown()).optional(),
+  mode: z.enum(["each", "digest"]).optional(),
+  stream: z.string().min(1),
+});
+
+/**
+ * BundleAutomation
+ *
+ * A run of one of the package's agents: on a cron schedule, or on the events of a stream (`on`). Exactly one of `cron` and `on`, and either `task` or `agent` with `prompt`.
+ *
+ * Automations are imported disabled by default; the user enables them after
+ * verifying connections, mirroring the Zapier/Make "connect then activate"
+ * flow.
+ */
+export const zBundleAutomation = z.object({
+  agent: z.string().optional(),
+  cron: z.string().min(1).optional(),
+  enabled: z.boolean().optional().default(false),
+  key: z.string().min(1),
+  on: zBundleTriggerOn.optional(),
+  parameters: z.record(z.string(), z.unknown()).optional(),
+  prompt: z.string().optional(),
+  renamed_from: z.string().nullish(),
+  task: z.string().min(1).nullish(),
+  timezone: z.string().optional().default("UTC"),
+  type: z.literal("cron").optional().default("cron"),
+});
+
+/**
+ * Bundle
+ *
+ * The canonical, fully-inlined package object.
+ */
+export const zBundleInput = z.object({
+  agents: z.array(zBundleAgent).optional(),
+  automations: z.array(zBundleAutomation).optional(),
+  channels: z.array(zBundleChannel).optional(),
+  connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
+  description: z.string().optional().default(""),
+  display_name: z.string().max(255).nullish(),
+  metadata: zBundleMetadata.optional(),
+  name: z.string().min(1).max(255),
+  policies: z.array(zBundlePolicyInput).optional(),
+  projects: z.array(zBundleProject).optional(),
+  schema_version: z.string().optional().default("2"),
+  setup: z.array(zSetupField).optional(),
+  skills: z.array(zBundleSkill).optional(),
+  streams: z.array(zBundleStream).optional(),
+  tasks: z.array(zBundleTask).optional(),
+});
+
+/**
+ * AnalyzeRequest
+ *
+ * Analyze a bundle into an import preview.
+ *
+ * Provide exactly one of ``source`` (pasted text), ``source_url`` (a URL the
+ * server fetches behind the SSRF guard), ``files`` (an agent folder) or
+ * ``bundle`` (a canonical bundle, e.g. one edited after an earlier analyze).
+ * ``source_url`` is what a landing-page deep-link (`/bundles/import?src=<url>`)
+ * uses for one-click installs; ``files`` is what ``agentarea deploy`` sends.
+ */
+export const zAnalyzeRequest = z.object({
+  bundle: zBundleInput.nullish(),
+  files: z.record(z.string(), z.string()).nullish(),
+  into: z.string().nullish(),
+  origin: zBundleOrigin.nullish(),
+  setup_values: z.record(z.string(), z.unknown()).optional(),
+  source: z.string().nullish(),
+  source_url: z.string().nullish(),
+});
+
+/**
+ * Bundle
+ *
+ * The canonical, fully-inlined package object.
+ */
+export const zBundleOutput = z.object({
+  agents: z.array(zBundleAgent).optional(),
+  automations: z.array(zBundleAutomation).optional(),
+  channels: z.array(zBundleChannel).optional(),
+  connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
+  description: z.string().optional().default(""),
+  display_name: z.string().max(255).nullish(),
+  metadata: zBundleMetadata.optional(),
+  name: z.string().min(1).max(255),
+  policies: z.array(zBundlePolicy).optional(),
+  projects: z.array(zBundleProject).optional(),
+  schema_version: z.string().optional().default("2"),
+  setup: z.array(zSetupField).optional(),
+  skills: z.array(zBundleSkill).optional(),
+  streams: z.array(zBundleStream).optional(),
+  tasks: z.array(zBundleTask).optional(),
+});
+
+/**
+ * ImportPreview
+ *
+ * What the wizard renders before the user commits to installing.
+ */
+export const zImportPreview = z.object({
+  bundle: zBundleOutput,
+  entities: z.array(zPreviewEntity).optional(),
+  existing_install: zExistingBundleInstall.nullish(),
+  install: zBundleInstallRef.nullish(),
+  installable: z.boolean(),
+  issues: z.array(zPreviewIssue).optional(),
+  plan_digest: z.string().nullish(),
+  setup: z.array(zSetupField).optional(),
+});
+
+/**
+ * InstallRequest
+ *
+ * Install a canonical bundle by the plan analyze showed for it.
+ */
+export const zInstallRequest = z.object({
+  bundle: zBundleInput,
+  install_id: z.string().nullish(),
+  origin: zBundleOrigin.nullish(),
+  plan_digest: z.string().min(1),
+  setup_values: z.record(z.string(), z.unknown()).optional(),
+});
+
+/**
  * TriggerExecuteRequest
  *
  * Request model for executing a trigger via the event service.
@@ -4755,6 +4757,7 @@ export const zTriggerCreate = z.object({
   enabled: z.boolean().optional().default(true),
   event_filter: z.record(z.string(), z.unknown()).nullish(),
   failure_threshold: z.int().gte(1).lte(100).optional().default(5),
+  mode: z.enum(["each", "digest"]).nullish(),
   name: z.string().min(1).max(255),
   session: zTriggerSession.nullish(),
   stream_id: z.uuid().nullish(),
@@ -4784,6 +4787,7 @@ export const zTriggerResponse = z.object({
   is_active: z.boolean(),
   last_event_at: z.iso.datetime().nullish(),
   last_execution_at: z.iso.datetime().nullish(),
+  mode: z.enum(["each", "digest"]).nullish(),
   name: z.string(),
   needs_new_owner_at: z.iso.datetime().nullish(),
   next_run_time: z.iso.datetime().nullish(),
@@ -4816,6 +4820,7 @@ export const zTriggerSpec = z.object({
   enabled: z.boolean().optional().default(true),
   event_filter: z.record(z.string(), z.unknown()).nullish(),
   failure_threshold: z.int().gte(1).lte(100).optional().default(5),
+  mode: z.enum(["each", "digest"]).nullish(),
   name: z.string().min(1).max(255),
   session: zTriggerSession.nullish(),
   stream_id: z.uuid().nullish(),

@@ -376,6 +376,24 @@ func (e ToolResponseType) Valid() bool {
 	}
 }
 
+// Defines values for TriggerSpecMode.
+const (
+	Digest TriggerSpecMode = "digest"
+	Each   TriggerSpecMode = "each"
+)
+
+// Valid indicates whether the value is a known member of the TriggerSpecMode enum.
+func (e TriggerSpecMode) Valid() bool {
+	switch e {
+	case Digest:
+		return true
+	case Each:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TriggerSpecTriggerType.
 const (
 	Cron   TriggerSpecTriggerType = "cron"
@@ -1203,7 +1221,7 @@ type TriggerSession struct {
 // trigger on it. Creating an agent takes a list of these, because the agent
 // does not exist yet when they are written.
 type TriggerSpec struct {
-	// Batch Fire once for a batch of events instead of once per event: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null fires on every event.
+	// Batch The window a 'digest' trigger fires per: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null for mode 'each'.
 	Batch *TriggerBatchWindow `json:"batch"`
 
 	// Conditions Optional conditions evaluated against event data before firing. An LLM condition ({"type": "llm", "description": ...}) must name the chat or decision model instance that evaluates it in "model_id"; each sub-condition of a combined condition names its own.
@@ -1223,6 +1241,9 @@ type TriggerSpec struct {
 
 	// FailureThreshold Auto-disable after this many consecutive failed executions.
 	FailureThreshold *int `json:"failure_threshold,omitempty"`
+
+	// Mode How a stream trigger fires; every stream trigger states it, a cron trigger takes none. 'each' runs once per event: a reaction to each event, with no batch. 'digest' runs once per batch window and needs batch: a summary of the events of a period (a summary at fixed times is a cron trigger).
+	Mode *TriggerSpecMode `json:"mode"`
 
 	// Name Human-readable trigger name.
 	Name string `json:"name"`
@@ -1245,6 +1266,9 @@ type TriggerSpec struct {
 	// TriggerType 'cron' for scheduled, 'stream' to run on the events of a stream (a webhook or a polled provider is a source of a stream).
 	TriggerType TriggerSpecTriggerType `json:"trigger_type"`
 }
+
+// TriggerSpecMode defines model for TriggerSpec.Mode.
+type TriggerSpecMode string
 
 // TriggerSpecTriggerType 'cron' for scheduled, 'stream' to run on the events of a stream (a webhook or a polled provider is a source of a stream).
 type TriggerSpecTriggerType string

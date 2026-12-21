@@ -157,6 +157,8 @@ function buildTriggerCreate(formData: FormData): TriggerCreate {
     body.stream_id = formData.get("stream_id") as string;
     body.session = parseSession(formData);
     body.batch = parseBatch(formData);
+    // The batch switch is the form's answer to how a stream trigger fires.
+    body.mode = body.batch ? "digest" : "each";
   }
 
   return body;
