@@ -1,0 +1,6 @@
+{
+  "browser": {
+    "headless": true,
+    "blockWebrtc": true
+  }
+}

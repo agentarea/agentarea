@@ -1,0 +1,147 @@
+name: Build stealth-browser
+
+# The anti-detection browser MCP server (mcp-servers/stealth-browser), with its
+# browser baked in: a pod bound to an egress exit reaches only its proxy, so
+# nothing can be downloaded at start. A PR that touches it builds and smokes
+# the image; main also pushes it. Versioned by its own VERSION file.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mcp-servers/stealth-browser/**"
+      - ".github/workflows/build-stealth-browser.yml"
+  pull_request:
+    paths:
+      - "mcp-servers/stealth-browser/**"
+      - ".github/workflows/build-stealth-browser.yml"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if the tag already exists (overwrites it)."
+        required: false
+        type: boolean
+        default: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAMESPACE: agentarea
+  IMAGE_NAME: agentarea-stealth-browser
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: stealth-browser-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The browser, its GTK stack and the base image outgrow a stock runner's
+      # free disk once the image is also loaded for the smoke test.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune -af >/dev/null
+          df -h /
+
+      # The docker driver builds straight into the daemon the smoke test runs
+      # from, instead of a second copy in a buildkit container.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver: docker
+
+      - name: Log in to GHCR
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve tag
+        id: tag
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < mcp-servers/stealth-browser/VERSION)"
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' \
+            || { echo "::error::mcp-servers/stealth-browser/VERSION '$VERSION' is not x.y.z"; exit 1; }
+          TAG="${VERSION}-$(git rev-parse --short=7 HEAD)"
+          REF="${REGISTRY}/${IMAGE_NAMESPACE}/${IMAGE_NAME}:${TAG}"
+          if [ "${FORCE:-false}" != "true" ] && docker buildx imagetools inspect "$REF" >/dev/null 2>&1; then
+            echo "$REF already exists — skipping"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        if: ${{ steps.tag.outputs.build == 'true' }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: mcp-servers/stealth-browser
+          platforms: linux/amd64
+          load: true
+          tags: ${{ steps.tag.outputs.ref }}
+          provenance: false
+
+      # A workspace's own machine sets no exit: the browser leaves directly.
+      - name: Opens a page without a route
+        if: ${{ steps.tag.outputs.build == 'true' }}
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          CID="$(docker run -d --network host -e PORT=8091 "${{ steps.tag.outputs.ref }}")"
+          trap 'docker logs "$CID" 2>&1 | tail -80; docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
+          for _ in $(seq 1 90); do
+            (exec 3<>/dev/tcp/127.0.0.1/8091) 2>/dev/null && break
+            sleep 2
+          done
+          timeout 600 python3 mcp-servers/stealth-browser/smoke.py http://127.0.0.1:8091/mcp
+
+      # The real browser opens a page through a proxy that demands the route's
+      # credentials: proves the libraries, the baked browser and the shim.
+      - name: Opens a page through its route
+        if: ${{ steps.tag.outputs.build == 'true' }}
+        timeout-minutes: 15
+        run: | # pragma: allowlist secret
+          set -euo pipefail
+          CID="$(docker run -d --network host -e PORT=8090 \
+            -e HTTPS_PROXY=http://mcp:smoke-token@127.0.0.1:18080 "${{ steps.tag.outputs.ref }}")"
+          trap 'docker logs "$CID" 2>&1 | tail -80; docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
+          # The bridge opens its port once the server has initialized. A GET on
+          # /mcp would open an event stream that never ends, so probe the port.
+          for _ in $(seq 1 90); do
+            (exec 3<>/dev/tcp/127.0.0.1/8090) 2>/dev/null && break
+            sleep 2
+          done
+          timeout 600 python3 mcp-servers/stealth-browser/smoke.py http://127.0.0.1:8090/mcp 18080 mcp smoke-token
+
+      # A proxy that takes no login (an allowlisted address).
+      - name: Opens a page through a proxy without a login
+        if: ${{ steps.tag.outputs.build == 'true' }}
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          CID="$(docker run -d --network host -e PORT=8092 \
+            -e HTTPS_PROXY=http://127.0.0.1:18081 "${{ steps.tag.outputs.ref }}")"
+          trap 'docker logs "$CID" 2>&1 | tail -80; docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
+          for _ in $(seq 1 90); do
+            (exec 3<>/dev/tcp/127.0.0.1/8092) 2>/dev/null && break
+            sleep 2
+          done
+          timeout 600 python3 mcp-servers/stealth-browser/smoke.py http://127.0.0.1:8092/mcp 18081
+
+      - name: Push ${{ steps.tag.outputs.tag }}
+        if: ${{ steps.tag.outputs.build == 'true' && github.event_name != 'pull_request' }}
+        run: docker push "${{ steps.tag.outputs.ref }}"

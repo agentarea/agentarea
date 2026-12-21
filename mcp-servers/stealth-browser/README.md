@@ -1,0 +1,38 @@
+# stealth-browser
+
+An anti-detection browser for agents, as an MCP server: [camoufox-mcp](https://www.npmjs.com/package/camoufox-mcp)
+(Camoufox, a Firefox build that resists fingerprinting, MPL-2.0) behind the
+mcp-base bridge, with the browser baked into the image.
+
+Image: `ghcr.io/agentarea/agentarea-stealth-browser:<version>-<sha>`.
+
+## Where it goes out
+
+- **`HTTPS_PROXY` set:** the browser leaves through that proxy. Accepted forms:
+  `http://user:password@host:port`, `http://host:port`, `socks5://host:port` <!-- pragma: allowlist secret -->
+  (scheme defaults to `http`). Firefox ignores proxy variables, so `run.sh`
+  hands the route to the browser through `settings.json` (with credentials) or
+  `settings.noauth.json`. A password must be written as is, not URL-encoded.
+- **Not set:** the browser leaves from the host's own address
+  (`settings.direct.json`).
+
+On AgentArea's hosts a server whose spec has `egress.required` starts only
+with an egress exit, and the manager sets `HTTPS_PROXY` to that exit. On a
+workspace's own machine the platform sets no proxy; put your own in the
+connection as a secret `HTTPS_PROXY`.
+
+WebRTC is blocked, so a page cannot learn the host's address around the proxy.
+GeoIP is off: its database is not baked in.
+
+## Spec
+
+`docker_image_url` = the image, json_spec `{"type": "docker", "port": 8080}`,
+plus `"egress": {"required": true}` to forbid starting on a platform host
+without an exit.
+
+## Checks
+
+`build-stealth-browser.yml` builds the image and runs `smoke.py` three times:
+the real browser opens a page directly, through a proxy that demands the
+route's credentials, and through a proxy without a login. Pushes happen on
+`main` only.

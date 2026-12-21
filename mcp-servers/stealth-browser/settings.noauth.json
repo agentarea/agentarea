@@ -1,0 +1,11 @@
+{
+  "browser": {
+    "headless": true,
+    "blockWebrtc": true
+  },
+  "proxy": {
+    "enabled": true,
+    "server": "${PROXY_SERVER}",
+    "geoip": false
+  }
+}

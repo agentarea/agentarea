@@ -1,0 +1,13 @@
+{
+  "browser": {
+    "headless": true,
+    "blockWebrtc": true
+  },
+  "proxy": {
+    "enabled": true,
+    "server": "${PROXY_SERVER}",
+    "username": "${PROXY_USERNAME}",
+    "password": "${PROXY_PASSWORD}",
+    "geoip": false
+  }
+}

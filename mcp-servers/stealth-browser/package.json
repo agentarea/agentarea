@@ -1,0 +1,8 @@
+{
+  "name": "agentarea-stealth-browser",
+  "private": true,
+  "description": "An anti-detection browser (camoufox-mcp) with the browser baked in, for the AgentArea MCP image",
+  "dependencies": {
+    "camoufox-mcp": "1.0.0"
+  }
+}
