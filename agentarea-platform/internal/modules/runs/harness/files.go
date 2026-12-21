@@ -23,7 +23,7 @@ const codexRequirementsFile = "/etc/codex/requirements.toml"
 
 // requirementsMissing is why a sandboxed Codex turn cannot run: no approval could reach a host off the list.
 const requirementsMissing = codexRequirementsFile + " must turn on Codex's managed network proxy, so a person can allow a host " +
-	"the client does not list; run `agentarea dataplane setup` on the machine, or turn the client's sandbox off"
+	"the client does not list; run `agentarea dataplane --setup-codex` on the machine, or turn the client's sandbox off"
 
 // maxUploadBytes is the largest task file the machine uploads.
 const maxUploadBytes = 50 * 1024 * 1024
@@ -189,7 +189,7 @@ func SetupCodexRequirements() (written bool, err error) {
 	if hasNetworkProxyTable(current) {
 		return false, fmt.Errorf("%s has a [network_proxy] table without `enabled = true`; set it there", codexRequirementsFile)
 	}
-	mkdir := exec.Command("sudo", "mkdir", "-p", filepath.Dir(codexRequirementsFile))
+	mkdir := asRoot(os.Geteuid(), "mkdir", "-p", filepath.Dir(codexRequirementsFile))
 	mkdir.Stdin, mkdir.Stdout, mkdir.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := mkdir.Run(); err != nil {
 		return false, fmt.Errorf("could not write %s: %w", codexRequirementsFile, err)
@@ -198,13 +198,21 @@ func SetupCodexRequirements() (written bool, err error) {
 	if current != "" && !strings.HasSuffix(current, "\n") {
 		sep = "\n"
 	}
-	tee := exec.Command("sudo", "tee", "-a", codexRequirementsFile)
+	tee := asRoot(os.Geteuid(), "tee", "-a", codexRequirementsFile)
 	tee.Stdin = strings.NewReader(sep + "\n[network_proxy]\nenabled = true\n")
 	tee.Stderr = os.Stderr
 	if err := tee.Run(); err != nil {
 		return false, fmt.Errorf("could not write %s: %w", codexRequirementsFile, err)
 	}
 	return true, nil
+}
+
+// asRoot runs a command as root: directly when the machine already is, through sudo otherwise.
+func asRoot(euid int, name string, args ...string) *exec.Cmd {
+	if euid == 0 {
+		return exec.Command(name, args...)
+	}
+	return exec.Command("sudo", append([]string{name}, args...)...)
 }
 
 // cliEnv is only what the CLI needs: the machine's own credentials must not reach the commands it runs.

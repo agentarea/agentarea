@@ -536,3 +536,15 @@ func TestCodexReportsTheModelsItsLoginLists(t *testing.T) {
 	}
 	sameJSON(t, report, `{"models":[{"name":"a","reasoning_levels":[],"default_reasoning":null}],"default_model":"a"}`)
 }
+
+func TestSetupWritesAsRootWithoutSudoAndAsksForSudoOtherwise(t *testing.T) {
+	if got := asRoot(0, "tee", "-a", "/etc/x").Args; !slices.Equal(got, []string{"tee", "-a", "/etc/x"}) {
+		t.Fatalf("as root %v", got)
+	}
+	if got := asRoot(501, "tee", "-a", "/etc/x").Args; !slices.Equal(got, []string{"sudo", "tee", "-a", "/etc/x"}) {
+		t.Fatalf("as a person %v", got)
+	}
+	if !strings.Contains(requirementsMissing, "agentarea dataplane --setup-codex") {
+		t.Fatalf("the warning names a command that does not exist: %s", requirementsMissing)
+	}
+}

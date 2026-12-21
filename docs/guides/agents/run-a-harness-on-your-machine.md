@@ -116,10 +116,11 @@ A client's turns run sandboxed unless its **Sandbox** setting is off: the CLI's
 commands see only the task's folder and reach only the allowed hosts; anything
 else waits for a person's approval. The machine's state directory, which holds
 its key, is outside every turn's reach. Codex needs its managed network proxy
-turned on once per machine:
+turned on once per machine, in `/etc/codex/requirements.toml`; the command asks
+for your password through `sudo` unless it already runs as root:
 
 ```bash
-sudo agentarea dataplane --setup-codex
+agentarea dataplane --setup-codex
 ```
 
 ## Revoke
