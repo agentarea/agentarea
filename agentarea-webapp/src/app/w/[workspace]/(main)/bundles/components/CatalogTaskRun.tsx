@@ -4,11 +4,11 @@ import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Play, Settings2 } from "lucide-react";
 import type { ImportPreview } from "@/api/client/types.gen";
-import { Button } from "@/components/ui/button";
 import {
   BlueprintDialogContent,
   BlueprintFields,
 } from "@/components/ui/blueprint-sheet";
+import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { useViewerCapabilities } from "@/components/ViewerCapabilities";
@@ -37,13 +37,14 @@ import {
   installedTaskId,
   taskReadiness,
   type CatalogTask,
+  type TaskGap,
 } from "./catalog-tasks";
 
 type Step =
   | { kind: "closed" }
   | { kind: "checking" }
   | { kind: "error"; message: string }
-  | { kind: "setup"; missing: string[] }
+  | { kind: "setup"; missing: TaskGap[] }
   | { kind: "installed"; definitionId: string }
   | { kind: "ready"; draft: InstallDraft; agents: number }
   | { kind: "starting" };
@@ -123,7 +124,10 @@ export function CatalogTaskRun({ task }: { task: CatalogTask }) {
         answer(
           found.data
             ? { kind: "installed", definitionId: found.data }
-            : { kind: "setup", missing: [t("savedTaskMissing")] }
+            : {
+                kind: "setup",
+                missing: [{ kind: "issue", message: t("savedTaskMissing") }],
+              }
         );
         return;
       }
@@ -177,7 +181,13 @@ export function CatalogTaskRun({ task }: { task: CatalogTask }) {
       );
       const body = installRequestFor(current.draft, planned.data);
       if (blocking.length || !body) {
-        setStep({ kind: "setup", missing: blocking.map((i) => i.message) });
+        setStep({
+          kind: "setup",
+          missing: blocking.map((i) => ({
+            kind: "issue" as const,
+            message: i.message,
+          })),
+        });
         return;
       }
       const installed = await installBundleAction(body);
@@ -190,7 +200,10 @@ export function CatalogTaskRun({ task }: { task: CatalogTask }) {
       }
       const definitionId = installedTaskId(installed.data, task.key);
       if (!definitionId) {
-        setStep({ kind: "setup", missing: [t("savedTaskMissing")] });
+        setStep({
+          kind: "setup",
+          missing: [{ kind: "issue", message: t("savedTaskMissing") }],
+        });
         return;
       }
       await run(definitionId);
@@ -307,8 +320,14 @@ export function CatalogTaskRun({ task }: { task: CatalogTask }) {
                 <div className="space-y-2 text-sm">
                   <p>{t("needsSetup")}</p>
                   <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-                    {step.missing.map((m) => (
-                      <li key={m}>{m}</li>
+                    {step.missing.map((m, i) => (
+                      <li key={i}>
+                        {m.kind === "setup"
+                          ? m.label
+                          : m.kind === "model"
+                            ? t("modelFor", { agent: m.agent })
+                            : m.message}
+                      </li>
                     ))}
                   </ul>
                 </div>
