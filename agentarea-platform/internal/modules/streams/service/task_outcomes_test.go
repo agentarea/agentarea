@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -43,6 +44,7 @@ func (o *outcomeTasks) OutcomeTask(_ context.Context, _ scope.Workspace, id stri
 
 type outcomeRig struct {
 	*fireRig
+	db       storetest.DB
 	outcomes *outcomeTasks
 	bus      *storetest.Bus
 	graph    *storetest.Graph
@@ -55,9 +57,9 @@ func newOutcomeRig(t *testing.T) *outcomeRig {
 	ctx, _ := storetest.Caller(context.Background(), ws, "u1")
 	g := &fireRig{ctx: ctx, ws: ws, tasks: &storetest.Tasks{}, firing: &storetest.FiringTasks{}, agent: uuid.NewString()}
 	g.known = map[string]bool{g.agent: true}
-	r := &outcomeRig{fireRig: g, outcomes: &outcomeTasks{}, bus: &storetest.Bus{}, graph: &storetest.Graph{AllowAll: true}}
+	r := &outcomeRig{fireRig: g, db: storetest.DB{Pool: pool}, outcomes: &outcomeTasks{}, bus: &storetest.Bus{}, graph: &storetest.Graph{AllowAll: true}}
 	g.svc = service.New(service.Deps{Members: storetest.Members{},
-		DB: storetest.DB{Pool: pool}, Graph: r.graph, Agents: storetest.Agents{Known: g.known},
+		DB: r.db, Graph: r.graph, Agents: storetest.Agents{Known: g.known},
 		Schedules: &storetest.Schedules{}, TriggerQueue: "trigger-schedules", Tasks: g.tasks, FiringTasks: g.firing,
 		Broker: &storetest.Broker{}, Settings: service.DefaultSettings(), TaskOutcomes: r.outcomes,
 		Bus: r.bus, Dedup: &storetest.Dedup{}, Quota: &storetest.Quota{},
@@ -111,6 +113,43 @@ func TestFailedRunsCountOnceAndSwitchTheTriggerOff(t *testing.T) {
 	}
 	if got := r.trigger(t, tr.ID); got.Consecutive != 2 || got.IsActive {
 		t.Fatalf("the threshold did not switch the trigger off: %+v", got)
+	}
+}
+
+// announced are the trigger's failure events in the outbox, in order: type, failures so far, task, error.
+func (r *outcomeRig) announced(t *testing.T, id string) []string {
+	t.Helper()
+	var out []string
+	if err := r.db.Pool.QueryRow(r.ctx, `SELECT coalesce(array_agg(concat_ws(' ', event_type, payload::jsonb->'data'->>'consecutive_failures',
+			payload::jsonb->'data'->>'task_id', payload::jsonb->'data'->>'error') ORDER BY created_at), '{}')
+		FROM event_outbox WHERE event_type IN ('trigger.failing', 'trigger.auto_disabled')
+		AND payload::jsonb->'data'->>'workspace_id' = $1 AND aggregate_id = $2`, r.ws.ID(), id).Scan(&out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestARunOfFailuresIsAnnouncedWhenItStartsAndWhenTheTriggerGoesOff(t *testing.T) {
+	r := newOutcomeRig(t)
+	tr := r.cron(t, true, 3)
+	end := func(kind string) string {
+		task := r.fired(t, tr)
+		if err := r.svc.CountTaskOutcome(r.ctx, r.taskEvent(kind, task, map[string]any{"error": "model refused"})); err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	want := []string{"trigger.failing 1 " + end(service.TaskFailed) + " model refused"}
+	end(service.TaskFailed)
+	if got := r.announced(t, tr.ID); !slices.Equal(got, want) {
+		t.Fatalf("two failures in a row announced %q", got)
+	}
+	end(service.TaskCompleted)
+	want = append(want, "trigger.failing 1 "+end(service.TaskFailed)+" model refused")
+	end(service.TaskFailed)
+	want = append(want, "trigger.auto_disabled 3 "+end(service.TaskFailed)+" model refused")
+	if got := r.announced(t, tr.ID); !slices.Equal(got, want) {
+		t.Fatalf("after recovering and failing for good: %q", got)
 	}
 }
 

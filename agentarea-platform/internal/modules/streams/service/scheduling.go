@@ -176,28 +176,15 @@ func (p *Scheduling) RecordExecution(ctx context.Context, id string, r api.Execu
 		if r.Status == "skipped" {
 			return nil
 		}
-		success := r.Status == "success"
-		if err := p.s.st.MarkExecuted(ctx, sess, u, now, success); err != nil {
+		if r.Status == "success" {
+			return p.s.st.MarkExecuted(ctx, sess, u, now, true)
+		}
+		disabled, err = p.s.track(ctx, sess, t, ExecFailed, t.CreatedBy, failure{reason: r.ErrorMessage, taskID: r.TaskID}, now)
+		if err != nil || disabled == nil {
 			return err
 		}
-		if success {
-			return nil
-		}
-		cur, ok, err := p.s.st.Get(ctx, sess, u)
-		if err != nil || !ok {
-			return err
-		}
-		if cur.IsActive && cur.Consecutive >= cur.FailureThreshold {
-			cur.IsActive = false
-			if _, err := p.s.st.Update(ctx, sess, cur, now); err != nil {
-				return err
-			}
-			if _, err := p.s.st.SetSubscriptionStatus(ctx, sess, u, "paused"); err != nil {
-				return err
-			}
-			disabled = &cur
-		}
-		return nil
+		_, err = p.s.st.SetSubscriptionStatus(ctx, sess, u, "paused")
+		return err
 	})
 	if err != nil {
 		return api.RecordedExecution{}, err

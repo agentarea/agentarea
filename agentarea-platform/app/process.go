@@ -376,18 +376,18 @@ func addEvents(g *lifecycle.Group, profile *cluster.Profile, pcfg cluster.Config
 	if err != nil {
 		return err
 	}
-	failureThrottle, err := events.NewDedup(profile.Redis, ns, notify.ThrottlePrefix, notify.Window)
+	failureMails, err := events.NewDedup(profile.Redis, ns, notify.ThrottlePrefix, notify.Window)
 	if err != nil {
 		return err
 	}
 	failureMail, err := m.streams.FailureMail(streams.FailureMailDeps{
-		Mail: m.identity.UserMail(), Agents: m.agents.Lookup(), Throttle: failureThrottle,
+		Mail: m.identity.UserMail(), Agents: m.agents.Lookup(), Sent: failureMails,
 	})
 	if err != nil {
 		return err
 	}
 	if len(failureMail) == 0 {
-		log.Warn("no transactional mail (SMTP_HOST or SMTP_CONNECTION_URI) or identity directory; owners are not mailed when their tasks fail")
+		log.Warn("no transactional mail (SMTP_HOST or SMTP_CONNECTION_URI) or identity directory; nobody is mailed when a trigger fails")
 	}
 	taskReplies = append(taskReplies, failureMail...)
 	name, onRemoval := m.membershipEndedHandlers()
