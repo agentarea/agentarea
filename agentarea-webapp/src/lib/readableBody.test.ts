@@ -10,6 +10,11 @@ describe("htmlToText", () => {
     ).toBe("Months after OpenAI said “no” & more\n\nSecond");
   });
 
+  it("leaves no tag behind when a removal joins the rest into one", () => {
+    expect(htmlToText("<scr<script>x</script>ipt>alert(1)Hi")).toBe("alert(1)Hi");
+    expect(htmlToText("a <<b>script>x")).toBe("a script>x");
+  });
+
   it("drops scripts and styles with their contents", () => {
     expect(htmlToText("<style>p{}</style><script>x()</script>Hi")).toBe("Hi");
   });

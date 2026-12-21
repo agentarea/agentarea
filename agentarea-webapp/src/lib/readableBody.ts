@@ -41,15 +41,27 @@ function decodeEntities(text: string): string {
   );
 }
 
+/** Applies `step` until the text stops changing: a removal can join what is left into a new tag. */
+function untilStable(text: string, step: (text: string) => string): string {
+  let prev: string;
+  let next = text;
+  do {
+    prev = next;
+    next = step(prev);
+  } while (next !== prev);
+  return next;
+}
+
 /** The words of an HTML fragment, its paragraphs as blank lines. Shown as text, never as markup. */
 export function htmlToText(html: string): string {
-  return decodeEntities(
-    html
-      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+  const words = untilStable(html, (text) =>
+    text
+      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
       .replace(/<br\s*\/?>/gi, "\n")
       .replace(/<\/(p|div|li|h[1-6]|blockquote|figure)>/gi, "\n\n")
-      .replace(/<[^>]+>/g, "")
-  )
+      .replace(/<[^>]*>/g, "")
+  ).replace(/</g, "");
+  return decodeEntities(words)
     .replace(/[ \t ]+/g, " ")
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")
