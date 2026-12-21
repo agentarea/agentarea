@@ -157,7 +157,8 @@ curl -s -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/triggers/" \
     "name": "My inbox",
     "agent_id": "'"$AGENT_ID"'",
     "trigger_type": "stream",
-    "stream_id": "'"$STREAM_ID"'"
+    "stream_id": "'"$STREAM_ID"'",
+    "mode": "each"
   }'
 ```
 

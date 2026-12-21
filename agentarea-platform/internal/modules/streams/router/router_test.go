@@ -70,7 +70,7 @@ func (g *rig) newStream(prefix string) string {
 func (g *rig) streamTrigger(filter map[string]any) domain.Subscription {
 	g.t.Helper()
 	stream := g.stream
-	if _, err := g.svc.Create(g.ctx, domain.NewTrigger{Name: "on-event", AgentID: g.agent, Type: domain.TypeStream,
+	if _, err := g.svc.Create(g.ctx, domain.NewTrigger{Name: "on-event", AgentID: g.agent, Type: domain.TypeStream, Mode: domain.ModeEach,
 		StreamID: &stream, EventFilter: filter, TaskParameters: map[string]any{"text": "handle it"}, Enabled: true,
 		FailureThreshold: 5}); err != nil {
 		g.t.Fatal(err)
@@ -389,7 +389,7 @@ func (r *switchRunner) Run(_ context.Context, _, session, command string, _ time
 func TestAFileWithoutTextStartsATaskThatReceivesIt(t *testing.T) {
 	g := newRig(t, nil)
 	stream := g.stream
-	if _, err := g.svc.Create(g.ctx, domain.NewTrigger{Name: "on-file", AgentID: g.agent, Type: domain.TypeStream,
+	if _, err := g.svc.Create(g.ctx, domain.NewTrigger{Name: "on-file", AgentID: g.agent, Type: domain.TypeStream, Mode: domain.ModeEach,
 		StreamID: &stream, TaskParameters: map[string]any{}, Enabled: true, FailureThreshold: 5}); err != nil {
 		t.Fatal(err)
 	}

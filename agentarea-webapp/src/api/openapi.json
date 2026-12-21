@@ -4038,6 +4038,17 @@
         "additionalProperties": false,
         "description": "The stream an automation runs on and the events it takes.",
         "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriggerBatchWindow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The window a 'digest' automation fires per: {\"window\": \"1d\"} or {\"max_events\": 50}, whichever comes first when both are set."
+          },
           "conditions": {
             "additionalProperties": true,
             "description": "The trigger's conditions an event must meet (rule, llm or combined); strings may hold ${setup.<key>}, and an LLM condition's model_id may name a chat or decision model instance by name.",
@@ -4049,6 +4060,15 @@
             "description": "EventFilter: kinds and fields; empty takes every event.",
             "title": "Filter",
             "type": "object"
+          },
+          "mode": {
+            "description": "How the automation fires: 'each' runs once per event (a reaction to each event; no batch), 'digest' once per batch window and needs batch (a summary of the events of a period; a summary at fixed times is a cron automation). A new automation states it; left out, a redeploy keeps how its trigger fires.",
+            "enum": [
+              "each",
+              "digest"
+            ],
+            "title": "Mode",
+            "type": "string"
           },
           "stream": {
             "description": "A stream key of the bundle, or the name of a workspace stream.",
@@ -20533,7 +20553,7 @@
                 "type": "null"
               }
             ],
-            "description": "Fire once for a batch of events instead of once per event: {\"window\": \"1h\", \"max_events\": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null fires on every event."
+            "description": "The window a 'digest' trigger fires per: {\"window\": \"1h\", \"max_events\": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null for mode 'each'."
           },
           "conditions": {
             "additionalProperties": true,
@@ -20586,6 +20606,22 @@
             "minimum": 1.0,
             "title": "Failure Threshold",
             "type": "integer"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "each",
+                  "digest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How a stream trigger fires; every stream trigger states it, a cron trigger takes none. 'each' runs once per event: a reaction to each event, with no batch. 'digest' runs once per batch window and needs batch: a summary of the events of a period (a summary at fixed times is a cron trigger).",
+            "title": "Mode"
           },
           "name": {
             "description": "Human-readable trigger name.",
@@ -20916,6 +20952,22 @@
             ],
             "title": "Last Execution At"
           },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "each",
+                  "digest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How a stream trigger fires: 'each' once per event, 'digest' once per batch window; null for a cron trigger.",
+            "title": "Mode"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -21138,7 +21190,7 @@
                 "type": "null"
               }
             ],
-            "description": "Fire once for a batch of events instead of once per event: {\"window\": \"1h\", \"max_events\": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null fires on every event."
+            "description": "The window a 'digest' trigger fires per: {\"window\": \"1h\", \"max_events\": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null for mode 'each'."
           },
           "conditions": {
             "additionalProperties": true,
@@ -21191,6 +21243,22 @@
             "minimum": 1.0,
             "title": "Failure Threshold",
             "type": "integer"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "each",
+                  "digest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How a stream trigger fires; every stream trigger states it, a cron trigger takes none. 'each' runs once per event: a reaction to each event, with no batch. 'digest' runs once per batch window and needs batch: a summary of the events of a period (a summary at fixed times is a cron trigger).",
+            "title": "Mode"
           },
           "name": {
             "description": "Human-readable trigger name.",

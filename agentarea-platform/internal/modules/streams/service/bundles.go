@@ -66,11 +66,19 @@ func taskParameters(text string, task *string, params map[string]any) map[string
 	return params
 }
 
+func bundleBatch(b *catalogapi.BundleBatch) *domain.Batch {
+	if b == nil {
+		return nil
+	}
+	return &domain.Batch{Window: b.Window, MaxEvents: b.MaxEvents}
+}
+
 func scheduleTrigger(n catalogapi.BundleSchedule) domain.NewTrigger {
 	out := domain.NewTrigger{Name: n.Name, Description: n.Description, AgentID: n.AgentID, TaskParameters: taskParameters(n.Text, n.TaskDefinitionID, n.Parameters),
 		TaskDefinitionID: n.TaskDefinitionID, Enabled: n.Enabled, FailureThreshold: bundleFailureThreshold}
 	if n.StreamID != nil {
 		out.Type, out.StreamID, out.EventFilter, out.Conditions = domain.TypeStream, n.StreamID, n.Filter, n.Conditions
+		out.Mode, out.Batch = n.Mode, bundleBatch(n.Batch)
 		return out
 	}
 	cron, tz := n.Cron, n.Timezone
@@ -119,7 +127,7 @@ func (b BundleTriggers) CreateChannel(ctx context.Context, n catalogapi.BundleCh
 	if err == nil {
 		streamID := st.ID
 		t, err = b.S.Create(ctx, domain.NewTrigger{Name: n.Name, Description: n.Description, AgentID: n.AgentID, Type: domain.TypeStream,
-			StreamID: &streamID, TaskParameters: map[string]any{"text": n.Text}, Enabled: n.Enabled, FailureThreshold: bundleFailureThreshold})
+			Mode: domain.ModeEach, StreamID: &streamID, TaskParameters: map[string]any{"text": n.Text}, Enabled: n.Enabled, FailureThreshold: bundleFailureThreshold})
 	}
 	if err != nil {
 		if derr := b.S.DeleteStream(context.WithoutCancel(ctx), st.ID); derr != nil {
@@ -140,8 +148,15 @@ func (b BundleTriggers) DeleteTrigger(ctx context.Context, id string) error {
 
 func (b BundleTriggers) UpdateTrigger(ctx context.Context, id string, u catalogapi.BundleTriggerUpdate) error {
 	desc, agent := u.Description, u.AgentID
-	_, err := b.S.Update(ctx, id, Patch{Description: &desc, AgentID: &agent, TaskParameters: taskParameters(u.Text, u.TaskDefinitionID, u.Parameters),
-		TaskDefinitionID: u.TaskDefinitionID, TaskDefinitionSet: u.TaskDefinitionSet, CronExpression: u.Cron, Timezone: u.Timezone, EventFilter: u.Filter, Conditions: u.Conditions})
+	p := Patch{Description: &desc, AgentID: &agent, TaskParameters: taskParameters(u.Text, u.TaskDefinitionID, u.Parameters),
+		TaskDefinitionID: u.TaskDefinitionID, TaskDefinitionSet: u.TaskDefinitionSet, CronExpression: u.Cron, Timezone: u.Timezone, EventFilter: u.Filter, Conditions: u.Conditions}
+	if u.Mode != "" {
+		p.Batch, p.BatchSet = bundleBatch(u.Batch), true
+		if err := domain.CheckMode(u.Mode, p.Batch); err != nil {
+			return err
+		}
+	}
+	_, err := b.S.Update(ctx, id, p)
 	return err
 }
 

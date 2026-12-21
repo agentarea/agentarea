@@ -456,6 +456,7 @@ func automationSchedule(b *Bundle, a BundleAutomation, agentID, streamID string,
 	}
 	if a.On != nil {
 		out.StreamID, out.Filter, out.Conditions = &streamID, plainObject(a.On.Filter), conditions
+		out.Mode, out.Batch = a.On.Mode, a.On.Batch.plain()
 		return out
 	}
 	out.Cron, out.Timezone = a.Cron, a.Timezone
@@ -469,7 +470,8 @@ func automationDescription(a BundleAutomation) string {
 	return fmt.Sprintf("Runs %s (%s)", a.Cron, a.Timezone)
 }
 
-func (w *workspace) automationProblem(ctx context.Context, b *Bundle, a BundleAutomation, values wirejson.Object) (string, error) {
+// automationProblem is why a's trigger is refused; creates is false for a redeploy that updates it.
+func (w *workspace) automationProblem(ctx context.Context, b *Bundle, a BundleAutomation, values wirejson.Object, creates bool) (string, error) {
 	var task *string
 	if a.Task != nil {
 		task = strp(placeholderSubjectID)
@@ -481,7 +483,12 @@ func (w *workspace) automationProblem(ctx context.Context, b *Bundle, a BundleAu
 	if len(setupRefsIn(conditions)) > 0 {
 		conditions = nil
 	}
-	return w.b.d.Triggers.ScheduleProblem(ctx, automationSchedule(b, a, placeholderSubjectID, placeholderSubjectID, task, conditions))
+	s := automationSchedule(b, a, placeholderSubjectID, placeholderSubjectID, task, conditions)
+	if !creates && s.StreamID != nil && s.Mode == "" {
+		// A redeploy that states no mode keeps the trigger firing per event, as every bundle trigger did.
+		s.Mode = catalogapi.TriggerModeEach
+	}
+	return w.b.d.Triggers.ScheduleProblem(ctx, s)
 }
 
 // automationConditions are the conditions of a's trigger: its on.conditions with setup

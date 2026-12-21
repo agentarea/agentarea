@@ -23,7 +23,7 @@ func TestNewTriggerValidate(t *testing.T) {
 		{"bad type", domain.NewTrigger{Name: "a", Type: "webhook"}, "trigger_type must be cron or stream"},
 		{"long name", domain.NewTrigger{Name: strings.Repeat("я", 256), Type: domain.TypeCron}, "name: String should have at most 255 characters"},
 		{"long description", domain.NewTrigger{Name: "a", Description: strings.Repeat("x", 1001), Type: domain.TypeCron}, "description: String should have at most 1000 characters"},
-		{"filter unknown key", domain.NewTrigger{Name: "a", Type: domain.TypeStream, StreamID: &sid, EventFilter: map[string]any{"nope": 1}}, "event_filter.nope: Extra inputs are not permitted"},
+		{"filter unknown key", domain.NewTrigger{Name: "a", Type: domain.TypeStream, StreamID: &sid, Mode: domain.ModeEach, EventFilter: map[string]any{"nope": 1}}, "event_filter.nope: Extra inputs are not permitted"},
 	}
 	for _, c := range cases {
 		err := c.n.Validate()
@@ -42,6 +42,51 @@ func TestNewTriggerValidate(t *testing.T) {
 	if err := withConds.Validate(); !errors.As(err, &inv) ||
 		err.Error() != "LLM condition must have a 'description'; LLM condition must name its 'model_id'" {
 		t.Fatalf("conditions: %v", err)
+	}
+}
+
+func TestStreamTriggerMode(t *testing.T) {
+	sid, w, expr, tz := "s1", "1d", "0 9 * * *", "UTC"
+	stream := func(mode string, b *domain.Batch) domain.NewTrigger {
+		return domain.NewTrigger{Name: "a", Type: domain.TypeStream, StreamID: &sid, Mode: mode, Batch: b}
+	}
+	required := `a stream trigger states how it fires: mode "each" runs once per event, mode "digest" once per batch window (set batch)`
+	cases := []struct {
+		name string
+		n    domain.NewTrigger
+		want string
+	}{
+		{"missing", stream("", nil), required},
+		{"missing with batch", stream("", &domain.Batch{Window: &w}), required},
+		{"unknown", stream("daily", nil), `mode must be "each" or "digest"`},
+		{"each with batch", stream(domain.ModeEach, &domain.Batch{Window: &w}), `mode "each" runs once per event and takes no batch; a batch window is mode "digest"`},
+		{"digest without batch", stream(domain.ModeDigest, nil), `mode "digest" runs once per batch window: set batch with a window or max_events`},
+		{"cron with mode", domain.NewTrigger{Name: "a", Type: domain.TypeCron, CronExpression: &expr, Timezone: &tz, TaskParameters: map[string]any{"text": "x"}, Mode: domain.ModeEach}, "only a stream trigger takes a mode"},
+	}
+	for _, c := range cases {
+		err := c.n.Validate()
+		var v *domain.ValidationError
+		if !errors.As(err, &v) || v.Msg != c.want {
+			t.Errorf("%s: got %v, want %q", c.name, err, c.want)
+		}
+	}
+	for _, ok := range []domain.NewTrigger{stream(domain.ModeEach, nil), stream(domain.ModeDigest, &domain.Batch{Window: &w})} {
+		if err := ok.Validate(); err != nil {
+			t.Errorf("mode %s refused: %v", ok.Mode, err)
+		}
+	}
+}
+
+func TestTriggerMode(t *testing.T) {
+	w := "1h"
+	if m := (domain.Trigger{Type: domain.TypeStream}).Mode(); m != domain.ModeEach {
+		t.Fatalf("no batch: %q", m)
+	}
+	if m := (domain.Trigger{Type: domain.TypeStream, Batch: &domain.Batch{Window: &w}}).Mode(); m != domain.ModeDigest {
+		t.Fatalf("batch: %q", m)
+	}
+	if m := (domain.Trigger{Type: domain.TypeCron}).Mode(); m != "" {
+		t.Fatalf("cron: %q", m)
 	}
 }
 

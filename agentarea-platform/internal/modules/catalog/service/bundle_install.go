@@ -1315,6 +1315,7 @@ func (in *bundleInstaller) installAutomations(ctx context.Context) error {
 						return installError(fmt.Sprintf("automation '%s' would move its trigger to another stream, which a redeploy cannot apply; give it a new key", a.Key))
 					}
 					u.Filter, u.Conditions = plainObject(a.On.Filter), conditions
+					u.Mode, u.Batch = a.On.Mode, a.On.Batch.plain()
 					if u.Conditions == nil {
 						u.Conditions = map[string]any{}
 					}

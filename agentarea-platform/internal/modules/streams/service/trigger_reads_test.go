@@ -218,7 +218,7 @@ func TestStreamTriggerFilterAndClears(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := "1h"
-	n := domain.NewTrigger{Name: "on order", AgentID: f.agent, Type: domain.TypeStream, StreamID: &s.ID, Enabled: true,
+	n := domain.NewTrigger{Name: "on order", AgentID: f.agent, Type: domain.TypeStream, Mode: domain.ModeDigest, StreamID: &s.ID, Enabled: true,
 		FailureThreshold: 5, TaskParameters: map[string]any{"text": "handle"},
 		EventFilter: map[string]any{"kinds": []any{"order.paid"}}, Batch: &domain.Batch{Window: &w}}
 	tr, err := f.svc.Create(f.ctx, n)

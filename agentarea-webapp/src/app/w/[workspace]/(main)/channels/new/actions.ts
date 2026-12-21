@@ -45,6 +45,7 @@ export async function createChannelAction(
     name: request.name,
     description: "",
     trigger_type: "stream",
+    mode: "each",
     agent_id: request.agentId,
     session: { continue: true, idle_timeout: DEFAULT_SESSION_IDLE_TIMEOUT },
   });

@@ -121,7 +121,7 @@ func pyRepr(s string) string {
 func specFields() []string {
 	return []string{
 		"name", "description", "trigger_type", "task_parameters", "task_definition_id", "conditions", "enabled",
-		"failure_threshold", "cron_expression", "timezone", "stream_id", "event_filter", "session", "batch",
+		"failure_threshold", "cron_expression", "timezone", "stream_id", "event_filter", "session", "mode", "batch",
 	}
 }
 
@@ -250,6 +250,7 @@ func decodeSpec(raw json.RawMessage, i int, errs *[]httpx.FieldError) (domain.Ne
 	}
 	n.EventFilter = dict("event_filter", true)
 	specSession(o, &n, errs, at)
+	specMode(o, &n, errs, at)
 	specBatch(o, &n, errs, at)
 	for _, m := range o {
 		if !contains(specFields(), m.Key) {
@@ -264,6 +265,8 @@ func decodeSpec(raw json.RawMessage, i int, errs *[]httpx.FieldError) (domain.Ne
 		*errs = append(*errs, httpx.ValueError("cron_expression is required when trigger_type is 'cron'", at()...))
 	case n.Type == domain.TypeCron && n.Batch != nil:
 		*errs = append(*errs, httpx.ValueError("only a stream trigger takes a batch", at()...))
+	case n.Type == domain.TypeCron && n.Mode != "":
+		*errs = append(*errs, httpx.ValueError("only a stream trigger takes a mode", at()...))
 	case n.Type == domain.TypeStream && n.StreamID == nil:
 		*errs = append(*errs, httpx.ValueError("stream_id is required when trigger_type is 'stream'", at()...))
 	}
@@ -467,6 +470,19 @@ func specSession(o wirejson.Object, n *domain.NewTrigger, errs *[]httpx.FieldErr
 		}
 	}
 	n.Session = &s
+}
+
+func specMode(o wirejson.Object, n *domain.NewTrigger, errs *[]httpx.FieldError, at func(...any) []any) {
+	v, present := o.Get("mode")
+	if !present || v == nil {
+		return
+	}
+	switch s, _ := v.(string); s {
+	case domain.ModeEach, domain.ModeDigest:
+		n.Mode = s
+	default:
+		*errs = append(*errs, httpx.LiteralError([]string{domain.ModeEach, domain.ModeDigest}, at("mode")...))
+	}
 }
 
 func specBatch(o wirejson.Object, n *domain.NewTrigger, errs *[]httpx.FieldError, at func(...any) []any) {

@@ -51,7 +51,7 @@ block, and its own safety counters. There are two types:
 | Type | Key fields | Fires when |
 |---|---|---|
 | `cron` | `cron_expression`, `timezone` | The schedule comes due |
-| `stream` | `stream_id`, `event_filter`, `session`, `batch` | An event in that stream matches the filter |
+| `stream` | `stream_id`, `event_filter`, `mode`, `session`, `batch` | An event in that stream matches the filter |
 
 A webhook is not a trigger type. A provider's webhooks arrive at a source of an
 [event stream](/concepts/integration/event-streams), and a `stream` trigger
@@ -64,7 +64,16 @@ expression and time zone. The schedule lives in Temporal, so it survives a
 restart of every AgentArea process, and it is visible and pauseable through
 Temporal like any other schedule.
 
-**A stream trigger fires once per event, after intake has answered.** The
+**A stream trigger states how it fires.** Creating one takes `mode`, with no
+default: `"each"` runs the agent once per event, to react to each event, and
+takes no `batch`; `"digest"` runs it once per batch window, to sum up the
+events of a period, and needs `batch`. A request without `mode`, or with a
+`batch` that contradicts it, is refused with 400. A report at fixed times
+(daily, weekly) is a `cron` trigger, which takes no `mode`. A stored trigger's
+mode is read from its batch, and the trigger's response shows it; an update
+that sends `batch` changes the mode without naming it.
+
+**A stream trigger in mode `each` fires once per event, after intake has answered.** The
 trigger's subscription reads the stream from the moment it was created. For
 each event its `event_filter` admits, the trigger checks, in order:
 
@@ -88,7 +97,8 @@ session joins the running task instead of starting a new one. Without
 the idle timeout is 30 minutes.
 
 **A batch window fires once for many events.** A stream trigger with
-`batch: {"window": "1h", "max_events": 50}` does not fire per event. Each event
+`mode: "digest"` and `batch: {"window": "1h", "max_events": 50}` does not fire
+per event. Each event
 that passes the checks above, conditions included, joins the trigger's open
 batch, and its reaction is recorded as `batched`. The batch is a Temporal
 workflow. It opens with its first event and fires when the window has passed
