@@ -74,7 +74,6 @@ stream_subscriptions,streams
 streams,streams
 task_conversation_entries,runs
 task_definitions,agents
-task_events,runs
 tasks,runs
 tool_call_approvals,runs
 trigger_executions,streams
