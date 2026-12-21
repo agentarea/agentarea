@@ -177,8 +177,8 @@ type Later struct {
 	// Models validates model_id; Connections binds MCP names and lends connections.
 	Models      service.Models
 	Connections service.Connections
-	// ClientRunnerKeys issues runner keys (identity); nil keeps the one Deps gave.
-	ClientRunnerKeys service.ClientRunnerKeys
+	// ClientMachines checks the machine a client is bound to (dataplanes); nil keeps the one Deps gave.
+	ClientMachines service.ClientMachines
 	// Approvals are the agent editor's approval rules (governance); nil keeps the one Deps gave.
 	Approvals service.Approvals
 	// Catalog is the catalog's agent and skill items; InstallPolicy decides on installing them (governance).
@@ -198,8 +198,8 @@ func (m *Module) Use(l Later) {
 	if l.Connections != nil {
 		m.d.Connections = l.Connections
 	}
-	if l.ClientRunnerKeys != nil {
-		m.d.ClientRunnerKeys = l.ClientRunnerKeys
+	if l.ClientMachines != nil {
+		m.d.ClientMachines = l.ClientMachines
 	}
 	if l.Approvals != nil {
 		m.d.Approvals = l.Approvals

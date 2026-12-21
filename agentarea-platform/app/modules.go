@@ -27,6 +27,7 @@ import (
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity"
 	identityservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/service"
@@ -239,8 +240,8 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 	m.catalog.UseModels(m.models.SpecUse())
 	m.agents.Use(agents.Later{Audit: m.governance.Audit(), ClientMCPNames: m.connections.Lookup(), ClientConnections: m.connections.Attachable(),
 		Models: m.models.ModelKinds(), Connections: newAgentLoans(m.connections.Loans()),
-		ClientRunnerKeys: clientRunnerKeys{k: m.identity.RunnerKeys()},
-		Approvals:        m.governance.AgentApprovals(), Catalog: m.catalog.Installs(), InstallPolicy: m.governance.InstallPolicy()})
+		ClientMachines: m.clientMachines(),
+		Approvals:      m.governance.AgentApprovals(), Catalog: m.catalog.Installs(), InstallPolicy: m.governance.InstallPolicy()})
 	m.connections.Use(connections.Later{Specs: m.catalog.MCPSpecs(), APIItems: m.catalog.APIItems(), Policies: m.governance.ToolPolicies(),
 		Approvals: m.governance.ApprovalTargets(), RuleRefs: m.governance.ToolRuleRefs(), Audit: m.governance.Audit(),
 		Toolsets: m.platformToolsets(), EgressExits: m.governance.EgressExitBinding()})
@@ -258,8 +259,16 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		_, err := d.Outbound.Guard().CheckURL(ctx, rawURL)
 		return err
 	})
-	m.runner = runs.NewRunnerSurface(runs.RunnerDeps{DB: d.DB, Gate: e.gate, Clients: m.agents.RunnerClients(), Slugs: m.identity.WorkspaceSlugs(),
+	m.runner = runs.NewRunnerSurface(runs.RunnerDeps{DB: d.DB, Machines: m.machineIdentities(), Clients: m.agents.RunnerClients(), Slugs: m.identity.WorkspaceSlugs(),
 		Broker: d.Broker, Redis: d.Redis, Files: harness, Artifacts: m.sandbox.TaskFiles(), Store: m.sandbox.TaskWorkspace(), FileStoreHost: fileStoreHost, Workers: d.Durable, Tokens: d.TurnTokens, Live: d.LiveTurns, Log: d.Log})
+	if m.dataplanes != nil {
+		m.dataplanes.UseClients(m.agents.MachineClients())
+		if m.dataplanes.Hosts() {
+			if h := m.runner.Host(); h != nil {
+				m.dataplanes.Hold(h)
+			}
+		}
+	}
 	m.streamsDeps = streamsDeps(e, d, m)
 	m.streams = streams.New(m.streamsDeps)
 	m.catalog.UseBundles(catalogBundles(d, m))
@@ -482,4 +491,20 @@ func (f lateFolders) Named(ctx context.Context, ws kscope.Workspace, ids []strin
 
 func (f lateFolders) Ancestors(ctx context.Context, ws kscope.Workspace, id string) ([]projectsapi.Folder, error) {
 	return f.m.projects.Folders().Ancestors(ctx, ws, id)
+}
+
+// machineIdentities are the machines by id and key; nil in a role without data planes.
+func (m *moduleSet) machineIdentities() dataplanesapi.Identities {
+	if m.dataplanes == nil {
+		return nil
+	}
+	return m.dataplanes.Identities()
+}
+
+// clientMachines checks the machine a client is bound to; nil in a role without data planes.
+func (m *moduleSet) clientMachines() agentsservice.ClientMachines {
+	if m.dataplanes == nil {
+		return nil
+	}
+	return clientMachines{m: m.dataplanes.Identities()}
 }

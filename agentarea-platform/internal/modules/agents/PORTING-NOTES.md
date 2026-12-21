@@ -49,7 +49,8 @@ A port that no other module provides yet is declared in `service/deps*.go` and l
   agent from its definition (`CatalogRun`, runs' `CatalogAgents`).
 - streams: `TaskDefTriggers`: task-definition delete, and a put that changes the agent.
 - identity:
-  - `ClientRunnerKeys`: wired late through `Later.ClientRunnerKeys` (identity `RunnerKeys()`).
+- dataplanes:
+  - `ClientMachines`: wired late through `Later.ClientMachines` (dataplanes `Identities()`); a harness client binds only to a machine of its workspace that reports the harness role (ADR-0076).
 - A2A: a message with a `taskId` (a follow-up into an existing task) answers unsupported, and a `contextId` alone always starts a new task:
   Python's `_continue` queues the message into the live task (`queue_follow_up`), which runs does not expose. Inline `configuration.taskPushNotificationConfig` is registered, as in Python.
 - Runner presence (`Presence`): runs' `NewRunnerPresence` over the Redis the runner sockets mark; without Redis no runner

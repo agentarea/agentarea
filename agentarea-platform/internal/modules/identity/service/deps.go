@@ -58,7 +58,6 @@ type Store interface {
 	LatestRemoval(ctx context.Context, s db.Session, userID string) (string, error)
 	APIKeyByID(ctx context.Context, s db.Session, id uuid.UUID) (domain.APIKey, bool, error)
 	ListAPIKeys(ctx context.Context, s db.Session, createdBy *string, agentID *uuid.UUID) ([]domain.APIKey, error)
-	ListClientAPIKeys(ctx context.Context, s db.Session, clientID uuid.UUID) ([]domain.APIKey, error)
 	DeactivateAPIKey(ctx context.Context, s db.Session, id uuid.UUID, now time.Time) error
 	ListExternalIdentities(ctx context.Context, q db.Querier, userID string) ([]domain.ExternalIdentity, error)
 	RevokeExternalIdentity(ctx context.Context, q db.Querier, userID string, id uuid.UUID, now time.Time) (bool, error)

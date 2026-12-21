@@ -81,7 +81,14 @@ func tokenOut(t domain.JoinToken) gen.DataplaneJoinTokenResponse {
 func machineOut(m service.Machine) gen.DataplaneResponse {
 	return gen.DataplaneResponse{Id: uid(m.ID), Name: m.Name, Labels: nonNil(m.Labels), ReportedLabels: nonNil(m.ReportedLabels),
 		Version: m.Version, Backend: m.Backend, Connected: m.Connected, CreatedAt: m.CreatedAt, LastSeenAt: m.LastSeenAt,
-		RevokedAt: m.RevokedAt, JoinTokenId: optUID(m.JoinTokenID)}
+		RevokedAt: m.RevokedAt, JoinTokenId: optUID(m.JoinTokenID), Roles: nonNilNames(m.Roles), Harnesses: nonNilNames(m.Harnesses)}
+}
+
+func nonNilNames(v []string) []string {
+	if v == nil {
+		return []string{}
+	}
+	return v
 }
 
 func executionOut(st domain.Settings) gen.DataplaneExecution {

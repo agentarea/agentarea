@@ -169,7 +169,7 @@ func (q *Queries) DeleteClient(ctx context.Context, arg DeleteClientParams) (int
 }
 
 const getClient = `-- name: GetClient :one
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id
 FROM clients WHERE workspace_id = $1 AND id = $2
 `
 
@@ -189,6 +189,7 @@ type GetClientRow struct {
 	DefaultModel pgtype.Text
 	AllowDomains []byte
 	Sandbox      bool
+	DataplaneID  uuid.NullUUID
 }
 
 func (q *Queries) GetClient(ctx context.Context, arg GetClientParams) (GetClientRow, error) {
@@ -205,6 +206,7 @@ func (q *Queries) GetClient(ctx context.Context, arg GetClientParams) (GetClient
 		&i.DefaultModel,
 		&i.AllowDomains,
 		&i.Sandbox,
+		&i.DataplaneID,
 	)
 	return i, err
 }
@@ -262,7 +264,7 @@ func (q *Queries) ListClientIDs(ctx context.Context, workspaceID string) ([]uuid
 }
 
 const listClients = `-- name: ListClients :many
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id
 FROM clients
 WHERE workspace_id = $1 AND id = ANY($2::uuid[])
 ORDER BY created_at DESC, id
@@ -287,6 +289,7 @@ type ListClientsRow struct {
 	DefaultModel pgtype.Text
 	AllowDomains []byte
 	Sandbox      bool
+	DataplaneID  uuid.NullUUID
 }
 
 func (q *Queries) ListClients(ctx context.Context, arg ListClientsParams) ([]ListClientsRow, error) {
@@ -314,6 +317,65 @@ func (q *Queries) ListClients(ctx context.Context, arg ListClientsParams) ([]Lis
 			&i.DefaultModel,
 			&i.AllowDomains,
 			&i.Sandbox,
+			&i.DataplaneID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listClientsOnDataplane = `-- name: ListClientsOnDataplane :many
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id
+FROM clients
+WHERE workspace_id = $1 AND dataplane_id = $2
+ORDER BY created_at, id
+`
+
+type ListClientsOnDataplaneParams struct {
+	WorkspaceID string
+	DataplaneID uuid.NullUUID
+}
+
+type ListClientsOnDataplaneRow struct {
+	ID           uuid.UUID
+	WorkspaceID  string
+	CreatedBy    string
+	Name         string
+	Description  pgtype.Text
+	Kind         string
+	Models       []byte
+	DefaultModel pgtype.Text
+	AllowDomains []byte
+	Sandbox      bool
+	DataplaneID  uuid.NullUUID
+}
+
+func (q *Queries) ListClientsOnDataplane(ctx context.Context, arg ListClientsOnDataplaneParams) ([]ListClientsOnDataplaneRow, error) {
+	rows, err := q.db.Query(ctx, listClientsOnDataplane, arg.WorkspaceID, arg.DataplaneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListClientsOnDataplaneRow
+	for rows.Next() {
+		var i ListClientsOnDataplaneRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.CreatedBy,
+			&i.Name,
+			&i.Description,
+			&i.Kind,
+			&i.Models,
+			&i.DefaultModel,
+			&i.AllowDomains,
+			&i.Sandbox,
+			&i.DataplaneID,
 		); err != nil {
 			return nil, err
 		}
@@ -391,6 +453,31 @@ func (q *Queries) SetClientConnection(ctx context.Context, arg SetClientConnecti
 	return err
 }
 
+const setClientDataplane = `-- name: SetClientDataplane :execrows
+UPDATE clients SET dataplane_id = $1::uuid, updated_at = $2
+WHERE workspace_id = $3 AND id = $4
+`
+
+type SetClientDataplaneParams struct {
+	DataplaneID uuid.NullUUID
+	Now         pgtype.Timestamp
+	WorkspaceID string
+	ID          uuid.UUID
+}
+
+func (q *Queries) SetClientDataplane(ctx context.Context, arg SetClientDataplaneParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setClientDataplane,
+		arg.DataplaneID,
+		arg.Now,
+		arg.WorkspaceID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setClientPlatformToolset = `-- name: SetClientPlatformToolset :exec
 INSERT INTO client_platform_toolsets (client_id, toolset, disabled_methods)
 VALUES ($1, $2, $3)
@@ -405,6 +492,22 @@ type SetClientPlatformToolsetParams struct {
 
 func (q *Queries) SetClientPlatformToolset(ctx context.Context, arg SetClientPlatformToolsetParams) error {
 	_, err := q.db.Exec(ctx, setClientPlatformToolset, arg.ClientID, arg.Toolset, arg.DisabledMethods)
+	return err
+}
+
+const unbindDataplane = `-- name: UnbindDataplane :exec
+UPDATE clients SET dataplane_id = NULL, updated_at = $1
+WHERE workspace_id = $2 AND dataplane_id = $3
+`
+
+type UnbindDataplaneParams struct {
+	Now         pgtype.Timestamp
+	WorkspaceID string
+	DataplaneID uuid.NullUUID
+}
+
+func (q *Queries) UnbindDataplane(ctx context.Context, arg UnbindDataplaneParams) error {
+	_, err := q.db.Exec(ctx, unbindDataplane, arg.Now, arg.WorkspaceID, arg.DataplaneID)
 	return err
 }
 

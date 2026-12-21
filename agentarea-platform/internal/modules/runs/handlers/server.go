@@ -87,10 +87,6 @@ func (h *Server) UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut(context.Conte
 	return nil, errUnmounted
 }
 
-func (h *Server) RunnerWhoamiV1RunnerWhoamiGet(context.Context, gen.RunnerWhoamiV1RunnerWhoamiGetRequestObject) (gen.RunnerWhoamiV1RunnerWhoamiGetResponseObject, error) {
-	return nil, errUnmounted
-}
-
 func (h *Server) ListAgentTasksV1AgentsAgentIdTasksGet(ctx context.Context, rq gen.ListAgentTasksV1AgentsAgentIdTasksGetRequestObject) (gen.ListAgentTasksV1AgentsAgentIdTasksGetResponseObject, error) {
 	in := inputFrom(ctx)
 	return listOf(h.s.ListAgentTasks(ctx, rq.AgentId.String(), in.status, in.limit, in.offset))

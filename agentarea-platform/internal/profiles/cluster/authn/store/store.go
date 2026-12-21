@@ -26,7 +26,7 @@ func New(q db.Querier) *Store { return &Store{q: q} }
 
 const apiKeyByHash = `
 SELECT id::text, workspace_id, created_by, is_active, expires_at, last_accessed_at,
-       agent_id::text, client_id::text
+       agent_id::text
 FROM api_keys
 WHERE token_hash = $1`
 
@@ -35,10 +35,10 @@ func (s *Store) APIKeyByHash(ctx context.Context, tokenHash string) (authn.APIKe
 	var (
 		k                 authn.APIKey
 		expires, accessed pgtype.Timestamp
-		agentID, clientID pgtype.Text
+		agentID           pgtype.Text
 	)
 	err := s.q.QueryRow(ctx, apiKeyByHash, tokenHash).Scan(
-		&k.ID, &k.WorkspaceID, &k.CreatedBy, &k.IsActive, &expires, &accessed, &agentID, &clientID)
+		&k.ID, &k.WorkspaceID, &k.CreatedBy, &k.IsActive, &expires, &accessed, &agentID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return authn.APIKey{}, false, nil
 	}
@@ -48,7 +48,6 @@ func (s *Store) APIKeyByHash(ctx context.Context, tokenHash string) (authn.APIKe
 	k.ExpiresAt = naiveUTC(expires)
 	k.LastAccessedAt = naiveUTC(accessed)
 	k.AgentID = agentID.String
-	k.ClientID = clientID.String
 	return k, true, nil
 }
 

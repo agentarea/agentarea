@@ -17,4 +17,4 @@ skills = agentarea-api skills move-bodies-to-packages, agentarea-api skills move
 operator = - the process of agentarea-operator (kopf run handler.py)
 declare = - the operator's reconcile, once, from manifests instead of a cluster
 task-files = - moves tasks from the manifest layout to one object per file (ADR-0062); no Python counterpart
-dataplane = - a workspace's own machine for its MCP workloads (ADR-0075); no Python counterpart
+dataplane = - a workspace's own machine for its MCP workloads and harness turns (ADR-0075, ADR-0076); no Python counterpart

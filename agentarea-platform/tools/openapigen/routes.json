@@ -136,10 +136,6 @@
   "router_file": "harness_runner"
  },
  {
-  "operation_id": "runner_whoami_v1_runner_whoami_get",
-  "router_file": "harness_runner"
- },
- {
   "operation_id": "list_workspaces_v1_workspaces_get",
   "router_file": "workspaces"
  },
@@ -424,15 +420,7 @@
   "router_file": "clients"
  },
  {
-  "operation_id": "list_runner_keys_v1_clients__client_id__runner_keys_get",
-  "router_file": "clients"
- },
- {
-  "operation_id": "issue_runner_key_v1_clients__client_id__runner_keys_post",
-  "router_file": "clients"
- },
- {
-  "operation_id": "revoke_runner_key_v1_clients__client_id__runner_keys__key_id__delete",
+  "operation_id": "put_client_dataplane_v1_clients__client_id__dataplane_put",
   "router_file": "clients"
  },
  {

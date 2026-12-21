@@ -627,6 +627,12 @@ type ClientCreate struct {
 	Name        string  `json:"name"`
 }
 
+// ClientDataplane defines model for ClientDataplane.
+type ClientDataplane struct {
+	// DataplaneId The machine the client's turns run on; null unbinds the client.
+	DataplaneId *openapi_types.UUID `json:"dataplane_id"`
+}
+
 // ClientMcpInstanceRef defines model for ClientMcpInstanceRef.
 type ClientMcpInstanceRef struct {
 	AllowedTools    *[]string          `json:"allowed_tools"`
@@ -657,10 +663,15 @@ type ClientRef struct {
 
 // ClientResponse defines model for ClientResponse.
 type ClientResponse struct {
-	AllowDomains       *[]string                     `json:"allow_domains,omitempty"`
-	CreatedBy          string                        `json:"created_by"`
-	DefaultModel       *string                       `json:"default_model"`
-	Description        *string                       `json:"description"`
+	AllowDomains *[]string `json:"allow_domains,omitempty"`
+	CreatedBy    string    `json:"created_by"`
+
+	// DataplaneId The machine the client's turns run on; null when it is bound to none.
+	DataplaneId  *openapi_types.UUID `json:"dataplane_id"`
+	DefaultModel *string             `json:"default_model"`
+	Description  *string             `json:"description"`
+
+	// HasRunner The client's kind is one a machine's harness role runs.
 	HasRunner          *bool                         `json:"has_runner,omitempty"`
 	Id                 openapi_types.UUID            `json:"id"`
 	Kind               string                        `json:"kind"`
@@ -794,19 +805,6 @@ type HTTPValidationError struct {
 	Detail *[]ValidationError `json:"detail,omitempty"`
 }
 
-// IssuedRunnerKey defines model for IssuedRunnerKey.
-type IssuedRunnerKey struct {
-	CreatedAt time.Time          `json:"created_at"`
-	CreatedBy string             `json:"created_by"`
-	Id        openapi_types.UUID `json:"id"`
-
-	// Key The runner's key for `agentarea runner register`; shown once
-	Key        string     `json:"key"`
-	LastUsedAt *time.Time `json:"last_used_at"`
-	Name       string     `json:"name"`
-	Prefix     string     `json:"prefix"`
-}
-
 // McpInstanceAssociationBody Attach an instance, or replace how an attached one is served.
 type McpInstanceAssociationBody struct {
 	AllowedTools    *[]string `json:"allowed_tools"`
@@ -864,16 +862,6 @@ type PresetSkillResponse struct {
 	Description *string `json:"description"`
 	Id          string  `json:"id"`
 	Name        string  `json:"name"`
-}
-
-// RunnerKeyResponse A runner key of a client; the key itself is shown only when issued.
-type RunnerKeyResponse struct {
-	CreatedAt  time.Time          `json:"created_at"`
-	CreatedBy  string             `json:"created_by"`
-	Id         openapi_types.UUID `json:"id"`
-	LastUsedAt *time.Time         `json:"last_used_at"`
-	Name       string             `json:"name"`
-	Prefix     string             `json:"prefix"`
 }
 
 // SkillContentResponse Skill content response model.
@@ -1335,6 +1323,9 @@ type UpdateClientV1ClientsClientIdPatchJSONRequestBody = ClientUpdate
 
 // AddConnectionToClientV1ClientsClientIdConnectionsPostJSONRequestBody defines body for AddConnectionToClientV1ClientsClientIdConnectionsPost for application/json ContentType.
 type AddConnectionToClientV1ClientsClientIdConnectionsPostJSONRequestBody = McpInstanceAssociationBody
+
+// PutClientDataplaneV1ClientsClientIdDataplanePutJSONRequestBody defines body for PutClientDataplaneV1ClientsClientIdDataplanePut for application/json ContentType.
+type PutClientDataplaneV1ClientsClientIdDataplanePutJSONRequestBody = ClientDataplane
 
 // AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostJSONRequestBody defines body for AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost for application/json ContentType.
 type AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostJSONRequestBody = PlatformToolsetAssociationBody
@@ -2121,21 +2112,15 @@ type ServerInterface interface {
 	// RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete Remove Connection From Client
 	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id})
 	RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, connectionId openapi_types.UUID)
+	// PutClientDataplaneV1ClientsClientIdDataplanePut Put Client Dataplane
+	// (PUT /v1/workspaces/{workspace}/clients/{client_id}/dataplane)
+	PutClientDataplaneV1ClientsClientIdDataplanePut(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID)
 	// AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost Add Platform Toolset To Client
 	// (POST /v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets)
 	AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID)
 	// RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDelete Remove Platform Toolset From Client
 	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets/{toolset})
 	RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, toolset string)
-	// ListRunnerKeysV1ClientsClientIdRunnerKeysGet List Runner Keys
-	// (GET /v1/workspaces/{workspace}/clients/{client_id}/runner-keys)
-	ListRunnerKeysV1ClientsClientIdRunnerKeysGet(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID)
-	// IssueRunnerKeyV1ClientsClientIdRunnerKeysPost Issue Runner Key
-	// (POST /v1/workspaces/{workspace}/clients/{client_id}/runner-keys)
-	IssueRunnerKeyV1ClientsClientIdRunnerKeysPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID)
-	// RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete Revoke Runner Key
-	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/runner-keys/{key_id})
-	RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, keyId openapi_types.UUID)
 	// AddSkillToClientV1ClientsClientIdSkillsPost Add Skill To Client
 	// (POST /v1/workspaces/{workspace}/clients/{client_id}/skills)
 	AddSkillToClientV1ClientsClientIdSkillsPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID)
@@ -2394,6 +2379,12 @@ func (_ Unimplemented) RemoveConnectionFromClientV1ClientsClientIdConnectionsCon
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PutClientDataplaneV1ClientsClientIdDataplanePut Put Client Dataplane
+// (PUT /v1/workspaces/{workspace}/clients/{client_id}/dataplane)
+func (_ Unimplemented) PutClientDataplaneV1ClientsClientIdDataplanePut(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost Add Platform Toolset To Client
 // (POST /v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets)
 func (_ Unimplemented) AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
@@ -2403,24 +2394,6 @@ func (_ Unimplemented) AddPlatformToolsetToClientV1ClientsClientIdPlatformToolse
 // RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDelete Remove Platform Toolset From Client
 // (DELETE /v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets/{toolset})
 func (_ Unimplemented) RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, toolset string) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// ListRunnerKeysV1ClientsClientIdRunnerKeysGet List Runner Keys
-// (GET /v1/workspaces/{workspace}/clients/{client_id}/runner-keys)
-func (_ Unimplemented) ListRunnerKeysV1ClientsClientIdRunnerKeysGet(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// IssueRunnerKeyV1ClientsClientIdRunnerKeysPost Issue Runner Key
-// (POST /v1/workspaces/{workspace}/clients/{client_id}/runner-keys)
-func (_ Unimplemented) IssueRunnerKeyV1ClientsClientIdRunnerKeysPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete Revoke Runner Key
-// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/runner-keys/{key_id})
-func (_ Unimplemented) RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, keyId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3453,6 +3426,41 @@ func (siw *ServerInterfaceWrapper) RemoveConnectionFromClientV1ClientsClientIdCo
 	handler.ServeHTTP(w, r)
 }
 
+// PutClientDataplaneV1ClientsClientIdDataplanePut operation middleware
+func (siw *ServerInterfaceWrapper) PutClientDataplaneV1ClientsClientIdDataplanePut(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "client_id" -------------
+	var clientId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "client_id", chi.URLParam(r, "client_id"), &clientId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "client_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutClientDataplaneV1ClientsClientIdDataplanePut(w, r, workspace, clientId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost operation middleware
 func (siw *ServerInterfaceWrapper) AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost(w http.ResponseWriter, r *http.Request) {
 
@@ -3523,120 +3531,6 @@ func (siw *ServerInterfaceWrapper) RemovePlatformToolsetFromClientV1ClientsClien
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDelete(w, r, workspace, clientId, toolset)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListRunnerKeysV1ClientsClientIdRunnerKeysGet operation middleware
-func (siw *ServerInterfaceWrapper) ListRunnerKeysV1ClientsClientIdRunnerKeysGet(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspace" -------------
-	var workspace string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "client_id" -------------
-	var clientId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "client_id", chi.URLParam(r, "client_id"), &clientId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "client_id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListRunnerKeysV1ClientsClientIdRunnerKeysGet(w, r, workspace, clientId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// IssueRunnerKeyV1ClientsClientIdRunnerKeysPost operation middleware
-func (siw *ServerInterfaceWrapper) IssueRunnerKeyV1ClientsClientIdRunnerKeysPost(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspace" -------------
-	var workspace string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "client_id" -------------
-	var clientId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "client_id", chi.URLParam(r, "client_id"), &clientId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "client_id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.IssueRunnerKeyV1ClientsClientIdRunnerKeysPost(w, r, workspace, clientId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete operation middleware
-func (siw *ServerInterfaceWrapper) RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspace" -------------
-	var workspace string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "client_id" -------------
-	var clientId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "client_id", chi.URLParam(r, "client_id"), &clientId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "client_id", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "key_id" -------------
-	var keyId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "key_id", chi.URLParam(r, "key_id"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key_id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete(w, r, workspace, clientId, keyId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5189,19 +5083,13 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id}", wrapper.RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete)
 	})
 	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/dataplane", wrapper.PutClientDataplaneV1ClientsClientIdDataplanePut)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets", wrapper.AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets/{toolset}", wrapper.RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDelete)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/runner-keys", wrapper.ListRunnerKeysV1ClientsClientIdRunnerKeysGet)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/runner-keys", wrapper.IssueRunnerKeyV1ClientsClientIdRunnerKeysPost)
-	})
-	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/runner-keys/{key_id}", wrapper.RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/clients/{client_id}/skills", wrapper.AddSkillToClientV1ClientsClientIdSkillsPost)
@@ -6211,6 +6099,44 @@ func (response RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionI
 	return err
 }
 
+type PutClientDataplaneV1ClientsClientIdDataplanePutRequestObject struct {
+	Workspace string             `json:"workspace"`
+	ClientId  openapi_types.UUID `json:"client_id"`
+	Body      *PutClientDataplaneV1ClientsClientIdDataplanePutJSONRequestBody
+}
+
+type PutClientDataplaneV1ClientsClientIdDataplanePutResponseObject interface {
+	VisitPutClientDataplaneV1ClientsClientIdDataplanePutResponse(w http.ResponseWriter) error
+}
+
+type PutClientDataplaneV1ClientsClientIdDataplanePut200JSONResponse ClientResponse
+
+func (response PutClientDataplaneV1ClientsClientIdDataplanePut200JSONResponse) VisitPutClientDataplaneV1ClientsClientIdDataplanePutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutClientDataplaneV1ClientsClientIdDataplanePut422JSONResponse HTTPValidationError
+
+func (response PutClientDataplaneV1ClientsClientIdDataplanePut422JSONResponse) VisitPutClientDataplaneV1ClientsClientIdDataplanePutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostRequestObject struct {
 	Workspace string             `json:"workspace"`
 	ClientId  openapi_types.UUID `json:"client_id"`
@@ -6264,112 +6190,6 @@ func (response RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsT
 type RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDelete422JSONResponse HTTPValidationError
 
 func (response RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDelete422JSONResponse) VisitRemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListRunnerKeysV1ClientsClientIdRunnerKeysGetRequestObject struct {
-	Workspace string             `json:"workspace"`
-	ClientId  openapi_types.UUID `json:"client_id"`
-}
-
-type ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponseObject interface {
-	VisitListRunnerKeysV1ClientsClientIdRunnerKeysGetResponse(w http.ResponseWriter) error
-}
-
-type ListRunnerKeysV1ClientsClientIdRunnerKeysGet200JSONResponse []RunnerKeyResponse
-
-func (response ListRunnerKeysV1ClientsClientIdRunnerKeysGet200JSONResponse) VisitListRunnerKeysV1ClientsClientIdRunnerKeysGetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListRunnerKeysV1ClientsClientIdRunnerKeysGet422JSONResponse HTTPValidationError
-
-func (response ListRunnerKeysV1ClientsClientIdRunnerKeysGet422JSONResponse) VisitListRunnerKeysV1ClientsClientIdRunnerKeysGetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostRequestObject struct {
-	Workspace string             `json:"workspace"`
-	ClientId  openapi_types.UUID `json:"client_id"`
-}
-
-type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponseObject interface {
-	VisitIssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponse(w http.ResponseWriter) error
-}
-
-type IssueRunnerKeyV1ClientsClientIdRunnerKeysPost201JSONResponse IssuedRunnerKey
-
-func (response IssueRunnerKeyV1ClientsClientIdRunnerKeysPost201JSONResponse) VisitIssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type IssueRunnerKeyV1ClientsClientIdRunnerKeysPost422JSONResponse HTTPValidationError
-
-func (response IssueRunnerKeyV1ClientsClientIdRunnerKeysPost422JSONResponse) VisitIssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteRequestObject struct {
-	Workspace string             `json:"workspace"`
-	ClientId  openapi_types.UUID `json:"client_id"`
-	KeyId     openapi_types.UUID `json:"key_id"`
-}
-
-type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponseObject interface {
-	VisitRevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponse(w http.ResponseWriter) error
-}
-
-type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete204Response struct {
-}
-
-func (response RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete204Response) VisitRevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete422JSONResponse HTTPValidationError
-
-func (response RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete422JSONResponse) VisitRevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -7690,21 +7510,15 @@ type StrictServerInterface interface {
 	// RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete Remove Connection From Client
 	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/connections/{connection_id})
 	RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDelete(ctx context.Context, request RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteRequestObject) (RemoveConnectionFromClientV1ClientsClientIdConnectionsConnectionIdDeleteResponseObject, error)
+	// PutClientDataplaneV1ClientsClientIdDataplanePut Put Client Dataplane
+	// (PUT /v1/workspaces/{workspace}/clients/{client_id}/dataplane)
+	PutClientDataplaneV1ClientsClientIdDataplanePut(ctx context.Context, request PutClientDataplaneV1ClientsClientIdDataplanePutRequestObject) (PutClientDataplaneV1ClientsClientIdDataplanePutResponseObject, error)
 	// AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost Add Platform Toolset To Client
 	// (POST /v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets)
 	AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost(ctx context.Context, request AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostRequestObject) (AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostResponseObject, error)
 	// RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDelete Remove Platform Toolset From Client
 	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets/{toolset})
 	RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDelete(ctx context.Context, request RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteRequestObject) (RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponseObject, error)
-	// ListRunnerKeysV1ClientsClientIdRunnerKeysGet List Runner Keys
-	// (GET /v1/workspaces/{workspace}/clients/{client_id}/runner-keys)
-	ListRunnerKeysV1ClientsClientIdRunnerKeysGet(ctx context.Context, request ListRunnerKeysV1ClientsClientIdRunnerKeysGetRequestObject) (ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponseObject, error)
-	// IssueRunnerKeyV1ClientsClientIdRunnerKeysPost Issue Runner Key
-	// (POST /v1/workspaces/{workspace}/clients/{client_id}/runner-keys)
-	IssueRunnerKeyV1ClientsClientIdRunnerKeysPost(ctx context.Context, request IssueRunnerKeyV1ClientsClientIdRunnerKeysPostRequestObject) (IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponseObject, error)
-	// RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete Revoke Runner Key
-	// (DELETE /v1/workspaces/{workspace}/clients/{client_id}/runner-keys/{key_id})
-	RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete(ctx context.Context, request RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteRequestObject) (RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponseObject, error)
 	// AddSkillToClientV1ClientsClientIdSkillsPost Add Skill To Client
 	// (POST /v1/workspaces/{workspace}/clients/{client_id}/skills)
 	AddSkillToClientV1ClientsClientIdSkillsPost(ctx context.Context, request AddSkillToClientV1ClientsClientIdSkillsPostRequestObject) (AddSkillToClientV1ClientsClientIdSkillsPostResponseObject, error)
@@ -8554,6 +8368,40 @@ func (sh *strictHandler) RemoveConnectionFromClientV1ClientsClientIdConnectionsC
 	}
 }
 
+// PutClientDataplaneV1ClientsClientIdDataplanePut operation middleware
+func (sh *strictHandler) PutClientDataplaneV1ClientsClientIdDataplanePut(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
+	var request PutClientDataplaneV1ClientsClientIdDataplanePutRequestObject
+
+	request.Workspace = workspace
+	request.ClientId = clientId
+
+	var body PutClientDataplaneV1ClientsClientIdDataplanePutJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutClientDataplaneV1ClientsClientIdDataplanePut(ctx, request.(PutClientDataplaneV1ClientsClientIdDataplanePutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutClientDataplaneV1ClientsClientIdDataplanePut")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutClientDataplaneV1ClientsClientIdDataplanePutResponseObject); ok {
+		if err := validResponse.VisitPutClientDataplaneV1ClientsClientIdDataplanePutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost operation middleware
 func (sh *strictHandler) AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
 	var request AddPlatformToolsetToClientV1ClientsClientIdPlatformToolsetsPostRequestObject
@@ -8609,88 +8457,6 @@ func (sh *strictHandler) RemovePlatformToolsetFromClientV1ClientsClientIdPlatfor
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponseObject); ok {
 		if err := validResponse.VisitRemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListRunnerKeysV1ClientsClientIdRunnerKeysGet operation middleware
-func (sh *strictHandler) ListRunnerKeysV1ClientsClientIdRunnerKeysGet(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
-	var request ListRunnerKeysV1ClientsClientIdRunnerKeysGetRequestObject
-
-	request.Workspace = workspace
-	request.ClientId = clientId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListRunnerKeysV1ClientsClientIdRunnerKeysGet(ctx, request.(ListRunnerKeysV1ClientsClientIdRunnerKeysGetRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListRunnerKeysV1ClientsClientIdRunnerKeysGet")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponseObject); ok {
-		if err := validResponse.VisitListRunnerKeysV1ClientsClientIdRunnerKeysGetResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// IssueRunnerKeyV1ClientsClientIdRunnerKeysPost operation middleware
-func (sh *strictHandler) IssueRunnerKeyV1ClientsClientIdRunnerKeysPost(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID) {
-	var request IssueRunnerKeyV1ClientsClientIdRunnerKeysPostRequestObject
-
-	request.Workspace = workspace
-	request.ClientId = clientId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.IssueRunnerKeyV1ClientsClientIdRunnerKeysPost(ctx, request.(IssueRunnerKeyV1ClientsClientIdRunnerKeysPostRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "IssueRunnerKeyV1ClientsClientIdRunnerKeysPost")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponseObject); ok {
-		if err := validResponse.VisitIssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete operation middleware
-func (sh *strictHandler) RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete(w http.ResponseWriter, r *http.Request, workspace string, clientId openapi_types.UUID, keyId openapi_types.UUID) {
-	var request RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteRequestObject
-
-	request.Workspace = workspace
-	request.ClientId = clientId
-	request.KeyId = keyId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete(ctx, request.(RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponseObject); ok {
-		if err := validResponse.VisitRevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

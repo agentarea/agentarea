@@ -12,13 +12,17 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/store"
 )
 
 // RunnerClients implements api.RunnerClients (harness_runner.py's reads of
 // clients, agents and skills).
 type RunnerClients struct{ K *Skills }
 
-var _ api.RunnerClients = RunnerClients{}
+var (
+	_ api.RunnerClients  = RunnerClients{}
+	_ api.MachineClients = RunnerClients{}
+)
 
 // Client is the workspace's client.
 func (r RunnerClients) Client(ctx context.Context, ws scope.Workspace, clientID string) (api.RunnerClient, bool, error) {
@@ -33,20 +37,62 @@ func (r RunnerClients) Client(ctx context.Context, ws scope.Workspace, clientID 
 		if err != nil || !ok {
 			return err
 		}
-		domains := []string{}
-		if len(row.AllowDomains) > 0 {
-			if err := json.Unmarshal(row.AllowDomains, &domains); err != nil {
-				return fmt.Errorf("client %s allow_domains: %w", id, err)
-			}
-		}
-		out = api.RunnerClient{
-			ID: row.ID.String(), WorkspaceID: row.WorkspaceID, Kind: row.Kind, Runner: domain.RunnerKind(row.Kind),
-			DefaultModel: str(row.DefaultModel), AllowDomains: domains, Sandbox: row.Sandbox,
-		}
-		found = true
-		return nil
+		out, err = runnerClient(row)
+		found = err == nil
+		return err
 	})
 	return out, found, err
+}
+
+func runnerClient(row store.ClientRow) (api.RunnerClient, error) {
+	domains := []string{}
+	if len(row.AllowDomains) > 0 {
+		if err := json.Unmarshal(row.AllowDomains, &domains); err != nil {
+			return api.RunnerClient{}, fmt.Errorf("client %s allow_domains: %w", row.ID, err)
+		}
+	}
+	out := api.RunnerClient{
+		ID: row.ID.String(), WorkspaceID: row.WorkspaceID, Kind: row.Kind, Runner: domain.RunnerKind(row.Kind),
+		DefaultModel: str(row.DefaultModel), AllowDomains: domains, Sandbox: row.Sandbox,
+	}
+	if row.DataplaneID != nil {
+		out.DataplaneID = row.DataplaneID.String()
+	}
+	return out, nil
+}
+
+// OnMachine are the workspace's clients bound to the machine.
+func (r RunnerClients) OnMachine(ctx context.Context, ws scope.Workspace, machineID string) ([]api.RunnerClient, error) {
+	id, err := uuid.Parse(machineID)
+	if err != nil {
+		return nil, fmt.Errorf("machine id %q: %w", machineID, err)
+	}
+	var out []api.RunnerClient
+	err = r.K.s.read(ctx, ws, func(sess db.Session) error {
+		rows, err := clientStore().OnDataplane(ctx, sess, id)
+		if err != nil {
+			return err
+		}
+		out = make([]api.RunnerClient, 0, len(rows))
+		for _, row := range rows {
+			c, err := runnerClient(row)
+			if err != nil {
+				return err
+			}
+			out = append(out, c)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// UnbindMachine unbinds the clients of the session's workspace bound to the machine.
+func (r RunnerClients) UnbindMachine(ctx context.Context, s db.Session, machineID string) error {
+	id, err := uuid.Parse(machineID)
+	if err != nil {
+		return fmt.Errorf("machine id %q: %w", machineID, err)
+	}
+	return clientStore().UnbindDataplane(ctx, s, id, r.K.s.d.Now())
 }
 
 // RecordHello is RunnerConnection._on_hello's write.

@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"slices"
 )
 
 // InternalSuffix names a machine's host API to the control plane: the host
@@ -16,6 +18,17 @@ const InternalSuffix = "dataplanes.agentarea.internal"
 
 // BaseURL is machineID's host API as the control plane addresses it.
 func BaseURL(machineID string) string { return "http://" + machineID + "." + InternalSuffix }
+
+// Roles a machine reports in its hello (ADR-0076).
+const (
+	// RoleMCP: the machine hosts MCP workloads.
+	RoleMCP = "mcp"
+	// RoleHarness: the machine runs the turns of the harness clients bound to it.
+	RoleHarness = "harness"
+)
+
+// ErrKeyRefused is any key that is not a live machine's.
+var ErrKeyRefused = errors.New("data plane key refused")
 
 // ErrUnavailable is a machine the workspace cannot use now: not connected,
 // revoked, gone, or not the workspace's.
@@ -57,4 +70,41 @@ type Machines interface {
 type Lifecycle interface {
 	Connected(ctx context.Context, workspaceID, machineID string) error
 	Lost(ctx context.Context, machineID string) error
+}
+
+// Machine is one machine of a workspace as other modules read it.
+type Machine struct {
+	ID          string
+	WorkspaceID string
+	Revoked     bool
+	// Roles and Harnesses are what the machine reported in its last hello.
+	Roles     []string
+	Harnesses []string
+}
+
+// Has reports whether the machine reported role.
+func (m Machine) Has(role string) bool { return slices.Contains(m.Roles, role) }
+
+// Identities are machines by id and by key, for the modules that serve a machine's harness role.
+type Identities interface {
+	// Machine is the workspace's machine, false when it has none.
+	Machine(ctx context.Context, workspaceID, machineID string) (Machine, bool, error)
+	// AuthenticateMachine is the live machine a key belongs to, bound to its
+	// workspace by the graph; ErrKeyRefused (wrapped) for any other key.
+	AuthenticateMachine(ctx context.Context, key string) (Machine, error)
+}
+
+// Held is a machine's socket this process holds: Done is closed when it no
+// longer holds it, and Transport reaches the machine's host API through this
+// socket only, never through another process.
+type Held struct {
+	WorkspaceID string
+	MachineID   string
+	Done        <-chan struct{}
+	Transport   http.RoundTripper
+}
+
+// Holder is told each time this process starts holding a machine's socket.
+type Holder interface {
+	Held(ctx context.Context, h Held)
 }

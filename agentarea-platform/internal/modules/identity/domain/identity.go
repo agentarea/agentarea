@@ -53,8 +53,7 @@ type InvitationGrant struct {
 	Role      string `json:"role"`
 }
 
-// APIKey is an api_keys row without its hash. ClientID is set on a runner's
-// key, which the keys routes never show.
+// APIKey is an api_keys row without its hash.
 type APIKey struct {
 	ID             string
 	Name           string
@@ -66,7 +65,6 @@ type APIKey struct {
 	CreatedAt      time.Time
 	AgentID        *string
 	CreatedBy      string
-	ClientID       *string
 }
 
 // EmailDelivery is InvitationEmailDelivery.

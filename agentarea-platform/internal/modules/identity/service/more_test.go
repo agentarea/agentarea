@@ -362,11 +362,9 @@ func TestInvitationAdminActions(t *testing.T) {
 func TestAPIKeyVisibilityAndRevocation(t *testing.T) {
 	ws := uuid.NewString()
 	svc, st, _ := setup("")
-	client := uuid.NewString()
 	mine := domain.APIKey{ID: uuid.NewString(), CreatedBy: "me"}
 	theirs := domain.APIKey{ID: uuid.NewString(), CreatedBy: "them"}
-	runner := domain.APIKey{ID: uuid.NewString(), CreatedBy: "me", ClientID: &client}
-	st.apiKeys = []domain.APIKey{mine, theirs, runner}
+	st.apiKeys = []domain.APIKey{mine, theirs}
 	c := caller(t, "me", ws)
 	ctx := context.Background()
 	listed, _ := svc.ListAPIKeys(ctx, c, false, nil)
@@ -381,18 +379,12 @@ func TestAPIKeyVisibilityAndRevocation(t *testing.T) {
 	if _, err := svc.GetAPIKey(ctx, c, notAdmin, uuid.MustParse(theirs.ID)); refusalOf(err) != domain.ErrAPIKeyNotFound {
 		t.Fatalf("member read a colleague's key: %v", err)
 	}
-	if _, err := svc.GetAPIKey(ctx, c, func() (bool, error) { return true, nil }, uuid.MustParse(runner.ID)); refusalOf(err) != domain.ErrAPIKeyNotFound {
-		t.Fatalf("runner key read: %v", err)
-	}
 	if k, err := svc.GetAPIKey(ctx, c, notAdmin, uuid.MustParse(mine.ID)); err != nil || k.ID != mine.ID {
 		t.Fatalf("own key %v", err)
 	}
 	refuse := func() error { return authz.ErrNotWorkspaceAdmin }
 	if err := svc.RevokeAPIKey(ctx, c, refuse, uuid.MustParse(theirs.ID)); !errors.Is(err, authz.ErrNotWorkspaceAdmin) {
 		t.Fatalf("member revoked a colleague's key: %v", err)
-	}
-	if err := svc.RevokeAPIKey(ctx, c, refuse, uuid.MustParse(runner.ID)); refusalOf(err) != domain.ErrAPIKeyNotFound {
-		t.Fatalf("runner key revoked: %v", err)
 	}
 	if err := svc.RevokeAPIKey(ctx, c, refuse, uuid.MustParse(mine.ID)); err != nil || len(st.deactivated) != 1 {
 		t.Fatalf("own key: %v %v", err, st.deactivated)

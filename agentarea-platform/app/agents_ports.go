@@ -6,10 +6,11 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	kscope "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsdomain "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 	agentsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/service"
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
-	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 // agentLoans is connections' binding and loans as agents asks for them; an
@@ -42,40 +43,12 @@ func (a agentLoans) Withdraw(ctx context.Context, connectionID, agentID string) 
 	return a.l.Withdraw(ctx, connectionID, agentID)
 }
 
-// clientRunnerKeys is identity's runner keys as agents' client routes ask for them.
-type clientRunnerKeys struct{ k identityapi.RunnerKeys }
+// clientMachines is dataplanes' machines as binding a client to one reads them.
+type clientMachines struct{ m dataplanesapi.Identities }
 
-var _ agentsservice.ClientRunnerKeys = clientRunnerKeys{}
-
-func runnerKeyOf(k identityapi.RunnerKey) agentsservice.ClientRunnerKey {
-	return agentsservice.ClientRunnerKey{ID: k.ID, Name: k.Name, Prefix: k.Prefix, CreatedBy: k.CreatedBy, CreatedAt: k.CreatedAt,
-		LastUsedAt: k.LastUsedAt, ClientID: k.ClientID, Active: k.Active}
-}
-
-func (r clientRunnerKeys) Issue(ctx context.Context, c authn.Caller, clientID, name string) (agentsservice.ClientRunnerKey, string, error) {
-	k, secret, err := r.k.Issue(ctx, c, clientID, name)
-	return runnerKeyOf(k), secret, err
-}
-
-func (r clientRunnerKeys) List(ctx context.Context, c authn.Caller, clientID string) ([]agentsservice.ClientRunnerKey, error) {
-	keys, err := r.k.List(ctx, c, clientID)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]agentsservice.ClientRunnerKey, 0, len(keys))
-	for _, k := range keys {
-		out = append(out, runnerKeyOf(k))
-	}
-	return out, nil
-}
-
-func (r clientRunnerKeys) Get(ctx context.Context, c authn.Caller, keyID string) (agentsservice.ClientRunnerKey, bool, error) {
-	k, ok, err := r.k.Get(ctx, c, keyID)
-	return runnerKeyOf(k), ok, err
-}
-
-func (r clientRunnerKeys) Revoke(ctx context.Context, c authn.Caller, keyID string) error {
-	return r.k.Revoke(ctx, c, keyID)
+func (c clientMachines) Machine(ctx context.Context, ws kscope.Workspace, id string) (agentsservice.ClientMachine, bool, error) {
+	m, found, err := c.m.Machine(ctx, ws.ID(), id)
+	return agentsservice.ClientMachine{Revoked: m.Revoked, Harness: m.Has(dataplanesapi.RoleHarness)}, found, err
 }
 
 // lateWalletCredentials is wallet's, built after agents.

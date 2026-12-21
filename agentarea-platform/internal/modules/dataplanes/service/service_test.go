@@ -135,7 +135,8 @@ func (f *fakeStore) SetLabels(_ context.Context, s db.Session, id string, l map[
 }
 
 func (f *fakeStore) InsertDataplane(_ context.Context, s db.Session, d domain.Dataplane, keyHash, _ string) error {
-	d.WorkspaceID = s.Workspace().ID()
+	// The column's default: a machine is an MCP host until its hello says otherwise.
+	d.WorkspaceID, d.Roles = s.Workspace().ID(), []string{api.RoleMCP}
 	f.planes = append(f.planes, row{d: d, hash: keyHash})
 	return nil
 }
@@ -182,6 +183,7 @@ func (f *fakeStore) Seen(_ context.Context, s db.Session, id string, h domain.He
 	for i := range f.planes {
 		if f.planes[i].d.ID == id && f.planes[i].d.WorkspaceID == s.Workspace().ID() && f.planes[i].d.RevokedAt == nil {
 			f.planes[i].d.ReportedLabels, f.planes[i].d.LastSeenAt = h.Labels, &now
+			f.planes[i].d.Roles, f.planes[i].d.Harnesses = h.RolesOrMCP(), h.Harnesses
 			return true, nil
 		}
 	}
@@ -302,16 +304,25 @@ func (l *fakeLinks) Disconnect(_ context.Context, id string) error {
 type fixture struct {
 	reads int
 	svc   *Service
-	store *fakeStore
-	graph *fakeGraph
+	store   *fakeStore
+	graph   *fakeGraph
+	clients *fakeClients
 	links *fakeLinks
 	now   time.Time
 }
 
+// fakeClients records the machines whose harness clients a revoke unbound.
+type fakeClients struct{ unbound []string }
+
+func (c *fakeClients) UnbindMachine(_ context.Context, _ db.Session, machineID string) error {
+	c.unbound = append(c.unbound, machineID)
+	return nil
+}
+
 func newFixture() *fixture {
-	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}},
+	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}}, clients: &fakeClients{},
 		now: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}
-	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, MaxMachines: maxMachines, Reconnect: reconnect, Now: func() time.Time { return f.now },
+	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, Clients: f.clients, MaxMachines: maxMachines, Reconnect: reconnect, Now: func() time.Time { return f.now },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return f
 }
@@ -432,6 +443,43 @@ func TestAKeyAuthenticatesItsMachineUntilRevoked(t *testing.T) {
 	}
 	if err := f.svc.Alive(ctx, ws1, j.ID); !errors.Is(err, domain.ErrRevoked) {
 		t.Fatalf("a revoked machine stays alive: %v", err)
+	}
+	if len(f.clients.unbound) != 1 || f.clients.unbound[0] != j.ID {
+		t.Fatalf("revoking left its harness clients bound: %v", f.clients.unbound)
+	}
+}
+
+// TestOnlyAMachineThatHostsMCPTakesWorkloads pins ADR-0076's roles: a machine that said it runs
+// only harness turns is neither placed on nor usable for an MCP workload, and reads as what it said.
+func TestOnlyAMachineThatHostsMCPTakesWorkloads(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	both := f.join(t, "both", nil)
+	turns := f.join(t, "turns", nil)
+	for id, h := range map[string]domain.Hello{
+		both.ID:  {Roles: []string{api.RoleMCP, api.RoleHarness}, Harnesses: []string{"codex"}},
+		turns.ID: {Roles: []string{api.RoleHarness}, Harnesses: []string{"claude"}},
+	} {
+		f.links.up[id] = true
+		for i := range f.store.planes {
+			if f.store.planes[i].d.ID == id {
+				f.store.planes[i].d.Roles, f.store.planes[i].d.Harnesses = h.RolesOrMCP(), h.Harnesses
+			}
+		}
+	}
+	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := f.svc.Placement(ctx, ws1)
+	if err != nil || len(p.Connected) != 1 || p.Connected[0] != both.ID {
+		t.Fatalf("placement %+v %v", p, err)
+	}
+	if err := f.svc.Usable(ctx, ws1, turns.ID); !errors.Is(err, api.ErrUnavailable) {
+		t.Fatalf("a harness-only machine was usable for a workload: %v", err)
+	}
+	m, found, err := f.svc.Machine(ctx, ws1, turns.ID)
+	if err != nil || !found || m.Has(api.RoleMCP) || !m.Has(api.RoleHarness) || len(m.Harnesses) != 1 || m.Harnesses[0] != "claude" {
+		t.Fatalf("machine %+v %v %v", m, found, err)
 	}
 }
 

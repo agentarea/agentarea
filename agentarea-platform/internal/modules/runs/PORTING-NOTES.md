@@ -157,8 +157,10 @@ Python paths here are relative to `agentarea-platform/`.
 
 ### Not mounted (provider missing at finish)
 
-- The runner routes mount only with `AGENTAREA_MCP_GATEWAY_SECRET` (turn
-  tokens and live turns); without it serve logs what is missing.
+- The runner sockets run only where machines' sockets are held and
+  `AGENTAREA_MCP_GATEWAY_SECRET` is set (turn tokens and live turns); the
+  upload route mounts only with the files, artifacts and task store; each logs
+  what is missing.
 - Approval `hint` is null until connections implements `service.ToolHints`
   (`api/v1/tool_call_approvals.py:78`); the list answers null as Python does.
 - The create, retry and continue routes mount only when app passes
@@ -167,16 +169,21 @@ Python paths here are relative to `agentarea-platform/`.
 
 ## Runner (`runner/`, `runner_surface.go`)
 
-`GET /v1/runner/whoami`, `PUT /v1/runner/tasks/{id}/files/{path}` and the
-socket `/v1/runner/connect` (`v1/harness_runner.py`,
-`agentarea_tasks/harness_protocol.py`, `harness_runner_connection.py`).
+`PUT /v1/runner/tasks/{id}/files/{path}` and the runner socket
+(`v1/harness_runner.py`, `agentarea_tasks/harness_protocol.py`,
+`harness_runner_connection.py`). Since ADR-0076 the control plane opens the
+socket: the process holding a machine's tunnel dials
+`/dataplane/v1/harness/clients/{id}/connect` on it for each harness client
+bound to the machine (`runner/host.go`); whoami and `/v1/runner/connect` are
+gone, and the upload takes the key of the machine the task's client is bound
+to. The machine side is `runs/harness` (the drivers of the former Node
+`agentarea runner`).
 
 ### Deviations
 
 - A stopped turn's last report is signalled with a context that outlives the
   activity's cancellation (`RegisterRunnerTurns`, not `Activities.RunRunnerTurn`).
-- A refused socket is HTTP 403 before the upgrade, never an accepted socket
-  closed at once; a binary frame closes 1003 (Python 1011).
+- A binary frame closes 1003 (Python 1011).
 - The upload's path is read from the decoded URL path after `/files/`, with
   empty and `.` segments dropped as `PurePosixPath` does; `..`, an absolute or
   an empty path is 422.

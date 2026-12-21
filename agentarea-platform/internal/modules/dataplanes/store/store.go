@@ -54,6 +54,22 @@ func labels(raw []byte) (map[string]string, error) {
 	return out, nil
 }
 
+func names(raw []byte) ([]string, error) {
+	out := []string{}
+	if len(raw) == 0 {
+		return out, nil
+	}
+	err := json.Unmarshal(raw, &out)
+	return out, err
+}
+
+func encodeNames(v []string) ([]byte, error) {
+	if v == nil {
+		v = []string{}
+	}
+	return json.Marshal(v)
+}
+
 func encode(m map[string]string) ([]byte, error) {
 	if m == nil {
 		m = map[string]string{}
@@ -198,7 +214,7 @@ func (Store) InsertDataplane(ctx context.Context, s db.Session, d domain.Datapla
 }
 
 func dataplane(id uuid.UUID, ws string, join uuid.NullUUID, name string, rawLabels, rawReported []byte, version, backend string,
-	created, seen, revoked pgtype.Timestamptz) (domain.Dataplane, error) {
+	created, seen, revoked pgtype.Timestamptz, rawRoles, rawHarnesses []byte) (domain.Dataplane, error) {
 	l, err := labels(rawLabels)
 	if err != nil {
 		return domain.Dataplane{}, err
@@ -207,8 +223,16 @@ func dataplane(id uuid.UUID, ws string, join uuid.NullUUID, name string, rawLabe
 	if err != nil {
 		return domain.Dataplane{}, err
 	}
+	roles, err := names(rawRoles)
+	if err != nil {
+		return domain.Dataplane{}, fmt.Errorf("decode data plane roles: %w", err)
+	}
+	harnesses, err := names(rawHarnesses)
+	if err != nil {
+		return domain.Dataplane{}, fmt.Errorf("decode data plane harnesses: %w", err)
+	}
 	d := domain.Dataplane{ID: id.String(), WorkspaceID: ws, Name: name, Labels: l, ReportedLabels: reported, Version: version, Backend: backend,
-		CreatedAt: created.Time, LastSeenAt: fromTS(seen), RevokedAt: fromTS(revoked)}
+		Roles: roles, Harnesses: harnesses, CreatedAt: created.Time, LastSeenAt: fromTS(seen), RevokedAt: fromTS(revoked)}
 	if join.Valid {
 		d.JoinTokenID = join.UUID.String()
 	}
@@ -223,7 +247,7 @@ func (Store) ListDataplanes(ctx context.Context, s db.Session) ([]domain.Datapla
 	}
 	out := make([]domain.Dataplane, 0, len(rows))
 	for _, r := range rows {
-		d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.ReportedLabels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt)
+		d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.ReportedLabels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
 		if err != nil {
 			return nil, err
 		}
@@ -245,7 +269,7 @@ func (Store) Dataplane(ctx context.Context, s db.Session, id string) (domain.Dat
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
-	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.ReportedLabels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt)
+	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.ReportedLabels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
 	return d, err == nil, err
 }
 
@@ -259,7 +283,7 @@ func (Store) DataplaneByKeyHash(ctx context.Context, q db.Querier, hash string) 
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
-	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.ReportedLabels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt)
+	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.ReportedLabels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
 	return d, err == nil, err
 }
 
@@ -283,8 +307,16 @@ func (Store) Seen(ctx context.Context, s db.Session, id string, h domain.Hello, 
 	if err != nil {
 		return false, err
 	}
+	roles, err := encodeNames(h.RolesOrMCP())
+	if err != nil {
+		return false, err
+	}
+	harnesses, err := encodeNames(h.Harnesses)
+	if err != nil {
+		return false, err
+	}
 	n, err := New(s.Q()).SeenDataplane(ctx, SeenDataplaneParams{Name: h.Name, ReportedLabels: raw, Version: h.Version,
-		Backend: h.Backend, Now: ts(now), WorkspaceID: wsID(s), ID: u})
+		Backend: h.Backend, Roles: roles, Harnesses: harnesses, Now: ts(now), WorkspaceID: wsID(s), ID: u})
 	return n == 1, err
 }
 

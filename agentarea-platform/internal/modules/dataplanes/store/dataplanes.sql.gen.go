@@ -32,7 +32,7 @@ func (q *Queries) CountLiveDataplanes(ctx context.Context, arg CountLiveDataplan
 }
 
 const dataplaneByID = `-- name: DataplaneByID :one
-SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at
+SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses
 FROM dataplanes WHERE workspace_id = $1 AND id = $2
 `
 
@@ -53,6 +53,8 @@ type DataplaneByIDRow struct {
 	CreatedAt      pgtype.Timestamptz
 	LastSeenAt     pgtype.Timestamptz
 	RevokedAt      pgtype.Timestamptz
+	Roles          []byte
+	Harnesses      []byte
 }
 
 func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (DataplaneByIDRow, error) {
@@ -70,12 +72,14 @@ func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (D
 		&i.CreatedAt,
 		&i.LastSeenAt,
 		&i.RevokedAt,
+		&i.Roles,
+		&i.Harnesses,
 	)
 	return i, err
 }
 
 const dataplaneByKeyHash = `-- name: DataplaneByKeyHash :one
-SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at
+SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses
 FROM dataplanes WHERE key_hash = $1
 `
 
@@ -91,6 +95,8 @@ type DataplaneByKeyHashRow struct {
 	CreatedAt      pgtype.Timestamptz
 	LastSeenAt     pgtype.Timestamptz
 	RevokedAt      pgtype.Timestamptz
+	Roles          []byte
+	Harnesses      []byte
 }
 
 func (q *Queries) DataplaneByKeyHash(ctx context.Context, keyHash string) (DataplaneByKeyHashRow, error) {
@@ -108,6 +114,8 @@ func (q *Queries) DataplaneByKeyHash(ctx context.Context, keyHash string) (Datap
 		&i.CreatedAt,
 		&i.LastSeenAt,
 		&i.RevokedAt,
+		&i.Roles,
+		&i.Harnesses,
 	)
 	return i, err
 }
@@ -282,7 +290,7 @@ func (q *Queries) JoinTokenByHash(ctx context.Context, tokenHash string) (JoinTo
 }
 
 const listDataplanes = `-- name: ListDataplanes :many
-SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at
+SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses
 FROM dataplanes WHERE workspace_id = $1 AND revoked_at IS NULL ORDER BY created_at, id
 `
 
@@ -298,6 +306,8 @@ type ListDataplanesRow struct {
 	CreatedAt      pgtype.Timestamptz
 	LastSeenAt     pgtype.Timestamptz
 	RevokedAt      pgtype.Timestamptz
+	Roles          []byte
+	Harnesses      []byte
 }
 
 func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]ListDataplanesRow, error) {
@@ -321,6 +331,8 @@ func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]Lis
 			&i.CreatedAt,
 			&i.LastSeenAt,
 			&i.RevokedAt,
+			&i.Roles,
+			&i.Harnesses,
 		); err != nil {
 			return nil, err
 		}
@@ -516,8 +528,9 @@ func (q *Queries) RevokeJoinToken(ctx context.Context, arg RevokeJoinTokenParams
 }
 
 const seenDataplane = `-- name: SeenDataplane :execrows
-UPDATE dataplanes SET name = $1, reported_labels = $2, version = $3, backend = $4, last_seen_at = $5
-WHERE workspace_id = $6 AND id = $7 AND revoked_at IS NULL
+UPDATE dataplanes SET name = $1, reported_labels = $2, version = $3, backend = $4,
+    roles = $5, harnesses = $6, last_seen_at = $7
+WHERE workspace_id = $8 AND id = $9 AND revoked_at IS NULL
 `
 
 type SeenDataplaneParams struct {
@@ -525,6 +538,8 @@ type SeenDataplaneParams struct {
 	ReportedLabels []byte
 	Version        string
 	Backend        string
+	Roles          []byte
+	Harnesses      []byte
 	Now            pgtype.Timestamptz
 	WorkspaceID    string
 	ID             uuid.UUID
@@ -536,6 +551,8 @@ func (q *Queries) SeenDataplane(ctx context.Context, arg SeenDataplaneParams) (i
 		arg.ReportedLabels,
 		arg.Version,
 		arg.Backend,
+		arg.Roles,
+		arg.Harnesses,
 		arg.Now,
 		arg.WorkspaceID,
 		arg.ID,

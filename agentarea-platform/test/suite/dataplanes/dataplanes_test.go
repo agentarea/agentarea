@@ -208,3 +208,35 @@ func TestAMachineCarriesItsTokensLabelsAndOnlyAdminsChangeThem(t *testing.T) {
 		t.Fatalf("set %v", set)
 	}
 }
+
+// TestAHarnessClientIsBoundOnlyToAMachineThatRunsHarnesses pins ADR-0076's binding: a machine
+// that has not said it runs harnesses takes no client, and a client that is not a harness binds
+// to none.
+func TestAHarnessClientIsBoundOnlyToAMachineThatRunsHarnesses(t *testing.T) {
+	w := h.NewWorkspace(t)
+	withDataplanes(t, w)
+	created := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "office"}).Expect(http.StatusCreated).Object()
+	machine := join(t, w, created["token"].(string), "box").Expect(http.StatusCreated).Object()["id"].(string)
+	codex := w.Owner.Post(t, w.Path("/clients/"), map[string]any{"name": "Laptop", "kind": "codex"}).Expect(http.StatusCreated).Object()["id"].(string)
+	w.Owner.Put(t, w.Path("/clients/"+codex+"/dataplane"), map[string]any{"dataplane_id": machine}).
+		Match(h.Problem(http.StatusUnprocessableEntity, "http_error", "the machine is not one of the workspace's machines that run harnesses"))
+	w.Owner.Put(t, w.Path("/clients/"+codex+"/dataplane"), map[string]any{"dataplane_id": "00000000-0000-4000-8000-000000000009"}).
+		Expect(http.StatusUnprocessableEntity)
+	if got := w.Owner.Put(t, w.Path("/clients/"+codex+"/dataplane"), map[string]any{"dataplane_id": nil}).Expect(http.StatusOK).Object(); got["dataplane_id"] != nil {
+		t.Fatalf("unbound %v", got)
+	}
+	w.Member.Put(t, w.Path("/clients/"+codex+"/dataplane"), map[string]any{"dataplane_id": nil}).Expect(http.StatusForbidden, http.StatusNotFound)
+}
+
+// TestATaskFileIsUploadedOnlyWithTheKeyOfTheMachineItsClientRunsOn pins the upload route: a
+// person's token is no machine key, and a machine key reaches only its own clients' tasks.
+func TestATaskFileIsUploadedOnlyWithTheKeyOfTheMachineItsClientRunsOn(t *testing.T) {
+	w := h.NewWorkspace(t)
+	withDataplanes(t, w)
+	const task = "00000000-0000-4000-8000-000000000002"
+	upload := h.Request{Method: http.MethodPut, Path: "/v1/runner/tasks/" + task + "/files/out.txt", Body: []byte("x")}
+	w.Owner.Do(t, upload).Match(h.Problem(http.StatusUnauthorized, "http_error", "Only the key of the machine the task's client runs on is accepted"))
+	created := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "office"}).Expect(http.StatusCreated).Object()
+	key := join(t, w, created["token"].(string), "box").Expect(http.StatusCreated).Object()["key"].(string)
+	h.Bearer(t, "machine", key).Do(t, upload).Match(h.Problem(http.StatusNotFound, "not_found", "Task not found"))
+}

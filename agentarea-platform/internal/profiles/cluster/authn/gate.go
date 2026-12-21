@@ -24,8 +24,8 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 )
 
-// APIKey is the api_keys row authentication reads. AgentID and ClientID are
-// empty when null; ExpiresAt and LastAccessedAt are naive UTC.
+// APIKey is the api_keys row authentication reads. AgentID is empty when
+// null; ExpiresAt and LastAccessedAt are naive UTC.
 type APIKey struct {
 	ID             string
 	WorkspaceID    string
@@ -34,7 +34,6 @@ type APIKey struct {
 	ExpiresAt      *time.Time
 	LastAccessedAt *time.Time
 	AgentID        string
-	ClientID       string
 }
 
 // Workspace is the workspaces row authentication reads.
@@ -303,7 +302,6 @@ func (g *Gate) verifyAPIKey(ctx context.Context, token string) (port.Principal, 
 		UserID:           key.CreatedBy,
 		BoundWorkspaceID: key.WorkspaceID,
 		BoundAgentID:     key.AgentID,
-		BoundClientID:    key.ClientID,
 		Credential:       &port.Credential{Kind: port.KindAPIKey, KeyID: key.ID, Surface: port.SurfaceAPI},
 	}, true, nil
 }
@@ -488,10 +486,10 @@ func (g *Gate) resolveAccess(ctx context.Context, p *port.Principal, slug, id st
 	if bound != nil {
 		accessible, administered = keep(accessible), keep(administered)
 	}
-	if folders == nil || p.BoundAgentID != "" || p.BoundClientID != "" {
+	if folders == nil || p.BoundAgentID != "" {
 		folders = []string{}
 	}
-	if p.BoundAgentID != "" || p.BoundClientID != "" {
+	if p.BoundAgentID != "" {
 		accessible, administered = []string{}, []string{}
 	}
 	p.AccessibleWorkspaces, p.AdminWorkspaces, p.FolderWorkspaces = accessible, administered, folders
@@ -526,8 +524,6 @@ func refuseBound(p port.Principal) error {
 	switch {
 	case p.BoundAgentID != "":
 		return forbidden(port.DetailAgentKeyRefused)
-	case p.BoundClientID != "":
-		return forbidden(port.DetailRunnerKeyRefused)
 	case p.BoundTaskID != "":
 		return forbidden(port.DetailTurnTokenRefused)
 	}
@@ -550,18 +546,11 @@ func (g *Gate) forbiddenWorkspace(p port.Principal, reference string) error {
 	return forbidden(port.DetailNotAMember)
 }
 
-// admitBoundKey is _admit_agent_key and _admit_runner_key: the key acts in
-// its workspace only on a request bound to its agent or client.
-func admitBoundKey(p *port.Principal, b *port.Binding, agent bool) error {
-	bound, refused := p.BoundClientID, port.DetailRunnerKeyRefused
-	if agent {
-		bound, refused = p.BoundAgentID, port.DetailAgentKeyRefused
-	}
-	if b == nil || b.WorkspaceID != p.BoundWorkspaceID {
-		return forbidden(refused)
-	}
-	if (agent && b.AgentID != bound) || (!agent && b.ClientID != bound) {
-		return forbidden(refused)
+// admitAgentKey is _admit_agent_key: the key acts in its workspace only on
+// a request bound to its agent.
+func admitAgentKey(p *port.Principal, b *port.Binding) error {
+	if b == nil || b.WorkspaceID != p.BoundWorkspaceID || b.AgentID != p.BoundAgentID {
+		return forbidden(port.DetailAgentKeyRefused)
 	}
 	p.AccessibleWorkspaces = []string{b.WorkspaceID}
 	p.AdminWorkspaces = []string{}
@@ -575,12 +564,7 @@ func (g *Gate) Caller(ctx context.Context, p port.Principal, route port.Route) (
 		binding = nil
 	}
 	if p.BoundAgentID != "" {
-		if err := admitBoundKey(&p, binding, true); err != nil {
-			return port.Caller{}, err
-		}
-	}
-	if p.BoundClientID != "" {
-		if err := admitBoundKey(&p, binding, false); err != nil {
+		if err := admitAgentKey(&p, binding); err != nil {
 			return port.Caller{}, err
 		}
 	}
@@ -653,10 +637,6 @@ func (g *Gate) Optional(ctx context.Context, token string, on port.Surface, admi
 		g.log.Info("Refused an OAuth token not granted this surface", "surface", on, "granted", p.Credential.Granted)
 		return nil, nil
 	}
-	if p.BoundClientID != "" {
-		g.log.Info("Refused a runner's key here", "client_id", p.BoundClientID)
-		return nil, nil
-	}
 	if p.BoundTaskID != "" && !admitTurn {
 		g.log.Info("Refused the token of a turn here", "task_id", p.BoundTaskID)
 		return nil, nil
@@ -665,30 +645,6 @@ func (g *Gate) Optional(ctx context.Context, token string, on port.Surface, admi
 		return nil, err
 	}
 	return &p, nil
-}
-
-// RunnerKey is authenticate_runner_key.
-func (g *Gate) RunnerKey(ctx context.Context, token string) (*port.Principal, error) {
-	if !port.IsAPIKey(token) {
-		return nil, nil
-	}
-	p, ok, err := g.verifyAPIKey(ctx, token)
-	if err != nil {
-		return nil, err
-	}
-	if !ok || p.BoundClientID == "" {
-		return nil, nil
-	}
-	return &p, nil
-}
-
-// EnterAsRunner is enter_as_runner.
-func (g *Gate) EnterAsRunner(p port.Principal, ws scope.Workspace) (port.Caller, error) {
-	binding := &port.Binding{WorkspaceID: ws.ID(), WorkspaceSlug: ws.Slug(), ClientID: p.BoundClientID}
-	if err := admitBoundKey(&p, binding, false); err != nil {
-		return port.Caller{}, err
-	}
-	return p.Enter(ws)
 }
 
 // EnterWorkspace is enter_workspace: a UUID-shaped reference is looked up as

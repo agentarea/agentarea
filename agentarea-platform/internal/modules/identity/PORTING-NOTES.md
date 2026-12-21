@@ -121,13 +121,11 @@ store, Redis, config or audit writer there), so they are declared in
   run: `go build ./...` fails in runs and sandbox (other modules' work in
   progress), so `agentarea serve` cannot be built for the stack.
 
-## Runner keys (2026-11-15)
+## Runner keys (2026-11-15, removed 2026-12-21)
 
-`Module.RunnerKeys()` (`api.RunnerKeys`, `service/runnerkeys.go`) is
-`APIKeyService.create_token/list_tokens(client_id=...)/get_token/revoke_token` for
-agents' client routes (adapted in app/agents_ports.go): keys bound to a client
-(`api_keys.client_id`), no expiry, created by the caller; agents audits
-`api_key.create`/`api_key.revoke` as `clients.py` does. Suite: `test/suite/runs/runner_test.go`.
+Runner keys (`api_keys.client_id`) are gone (ADR-0076): a harness client runs on the
+workspace machine it is bound to (`clients.dataplane_id`), which authenticates with its
+machine key. Migration `00029_machine_harness.sql` deletes the keys and drops the column.
 
 ## An agent changes no membership (2026-11-15)
 

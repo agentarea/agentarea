@@ -19,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
@@ -52,12 +53,12 @@ type readResult struct {
 // frames both ways. Frames from the runner are handled in order on one
 // goroutine; deliveries, updates and the client's turn worker run beside it.
 type conn struct {
-	d      *Deps
-	ws     *websocket.Conn
-	client agentsapi.RunnerClient
-	caller authn.Caller
-	log    *slog.Logger
-	ctx    context.Context
+	d         *Deps
+	ws        *websocket.Conn
+	client    agentsapi.RunnerClient
+	workspace scope.Workspace
+	log       *slog.Logger
+	ctx       context.Context
 
 	capacity int
 	msgs     chan readResult
@@ -112,10 +113,10 @@ func (t *turn) unheard() int {
 	return len(t.events) + len(t.approvals) + len(t.steers)
 }
 
-func newConn(d *Deps, ws *websocket.Conn, client agentsapi.RunnerClient, caller authn.Caller) *conn {
+func newConn(d *Deps, ws *websocket.Conn, client agentsapi.RunnerClient, workspace scope.Workspace) *conn {
 	ws.SetReadLimit(4*frameMaxChars + 64)
 	return &conn{
-		d: d, ws: ws, client: client, caller: caller, capacity: 1,
+		d: d, ws: ws, client: client, workspace: workspace, capacity: 1,
 		log:   d.Log.With("client_id", client.ID),
 		msgs:  make(chan readResult),
 		turns: map[string]*turn{},
@@ -302,7 +303,7 @@ func (c *conn) onHello(ctx context.Context, f *upFrame) error {
 			models = append(models, agentsapi.RunnerModel{Name: *m.Name, ReasoningLevels: levels, DefaultReasoning: m.DefaultReasoning})
 		}
 	}
-	if err := c.d.Clients.RecordHello(ctx, c.caller.Workspace, c.client.ID, models, deref(f.DefaultModel)); err != nil {
+	if err := c.d.Clients.RecordHello(ctx, c.workspace, c.client.ID, models, deref(f.DefaultModel)); err != nil {
 		return err
 	}
 	if err := c.d.Presence.Mark(ctx, c.client.ID); err != nil {
@@ -312,7 +313,7 @@ func (c *conn) onHello(ctx context.Context, f *upFrame) error {
 		c.log.Warn("Runner reconnected still running turns; their runs assign them again", "turns", len(f.Turns))
 	}
 	if err := c.send(map[string]any{
-		"type": "welcome", "client_id": c.client.ID, "workspace": c.caller.Workspace.Slug(), "kind": c.client.Kind,
+		"type": "welcome", "client_id": c.client.ID, "workspace": c.workspace.Slug(), "kind": c.client.Kind,
 		"ping_seconds": pingSeconds, "lease_seconds": leaseSeconds, "turns": []string{},
 	}); err != nil {
 		return err
@@ -378,7 +379,7 @@ func (c *conn) handle(ctx context.Context, f *upFrame) error {
 
 // keepSession keeps the CLI's session on the task, so every later turn resumes it.
 func (c *conn) keepSession(ctx context.Context, t *turn, sessionID string) {
-	if err := c.d.Tasks.KeepSession(ctx, c.caller.Workspace, t.call.Request.TaskID, sessionID); err != nil {
+	if err := c.d.Tasks.KeepSession(ctx, c.workspace, t.call.Request.TaskID, sessionID); err != nil {
 		c.log.Error("Could not keep the CLI session of the turn on its task",
 			"turn_key", t.call.Request.TurnKey, "task_id", t.call.Request.TaskID, "error", err.Error())
 	}
@@ -438,7 +439,7 @@ func (c *conn) broadcast(ctx context.Context, t *turn, eventType string, data ma
 	data["task_id"] = t.call.Request.TaskID
 	e := events.IntegrationEvent{
 		ID: uuid.NewString(), Type: eventType, Source: eventSource, Subject: t.call.Request.TaskID,
-		Time: c.d.Now().UTC(), Data: data, Extensions: map[string]string{"workspace": c.caller.Workspace.ID()},
+		Time: c.d.Now().UTC(), Data: data, Extensions: map[string]string{"workspace": c.workspace.ID()},
 	}
 	if err := (service.BrokerEvents{Broker: c.d.Broker}).Broadcast(ctx, e); err != nil {
 		c.log.Error("Could not broadcast a live event of the turn", "type", eventType, "turn_key", t.call.Request.TurnKey, "error", err.Error())
@@ -735,7 +736,7 @@ func (c *conn) stop(ctx context.Context, t *turn) {
 // assignment is _assignment: the turn as the runner needs it, its actor and
 // the person the task is attributed to.
 func (c *conn) assignment(ctx context.Context, req workflows.RunnerTurnRequest) (map[string]any, workflows.RunnerActor, string, error) {
-	ws := c.caller.Workspace
+	ws := c.workspace
 	if _, err := uuid.Parse(req.TaskID); err != nil {
 		return nil, workflows.RunnerActor{}, "", nonRetryable("TaskNotFound", fmt.Sprintf("task %s not found", req.TaskID))
 	}
@@ -798,7 +799,7 @@ func (c *conn) assignment(ctx context.Context, req workflows.RunnerTurnRequest) 
 // withLostOutputs fails a turn whose outputs did not all reach the task, naming each one, so
 // whoever reads its result (a delegating agent) does not take it for done.
 func (c *conn) withLostOutputs(ctx context.Context, taskID string, res workflows.RunnerTurnResult) workflows.RunnerTurnResult {
-	lost, err := c.d.Tasks.TakeLostOutputs(ctx, c.caller.Workspace, taskID)
+	lost, err := c.d.Tasks.TakeLostOutputs(ctx, c.workspace, taskID)
 	if err != nil {
 		c.log.Error("Could not read the outputs of the turn that did not reach its task", "task_id", taskID, "error", err.Error())
 		return res

@@ -26,6 +26,8 @@ type ClientRow struct {
 	DefaultModel *string
 	AllowDomains []byte
 	Sandbox      bool
+	// DataplaneID is the machine the client's turns run on; nil when none.
+	DataplaneID *uuid.UUID
 }
 
 // ClientLink is one attached MCP instance or OpenAPI connection; AllowedTools is the JSON as stored.
@@ -54,7 +56,15 @@ func clientRow(r GetClientRow) ClientRow {
 	return ClientRow{
 		ID: r.ID, WorkspaceID: r.WorkspaceID, CreatedBy: r.CreatedBy, Name: r.Name, Description: fromText(r.Description),
 		Kind: r.Kind, Models: r.Models, DefaultModel: fromText(r.DefaultModel), AllowDomains: r.AllowDomains, Sandbox: r.Sandbox,
+		DataplaneID: nullUUIDPtr(r.DataplaneID),
 	}
+}
+
+func nullUUIDPtr(u uuid.NullUUID) *uuid.UUID {
+	if !u.Valid {
+		return nil
+	}
+	return &u.UUID
 }
 
 // Insert writes a new client with the column defaults for the rest.
@@ -101,6 +111,34 @@ func (Clients) Update(ctx context.Context, s db.Session, r ClientRow, now time.T
 		Name: r.Name, Description: text(r.Description), Kind: r.Kind, DefaultModel: text(r.DefaultModel),
 		AllowDomains: r.AllowDomains, Sandbox: r.Sandbox, Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: r.ID,
 	})
+}
+
+// SetDataplane binds the client to a machine, or unbinds it with nil; false when the workspace has no such client.
+func (Clients) SetDataplane(ctx context.Context, s db.Session, id uuid.UUID, dataplaneID *uuid.UUID, now time.Time) (bool, error) {
+	machine := uuid.NullUUID{}
+	if dataplaneID != nil {
+		machine = uuid.NullUUID{UUID: *dataplaneID, Valid: true}
+	}
+	n, err := New(s.Q()).SetClientDataplane(ctx, SetClientDataplaneParams{DataplaneID: machine, Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: id})
+	return n > 0, err
+}
+
+// OnDataplane is the workspace's clients bound to a machine, oldest first.
+func (Clients) OnDataplane(ctx context.Context, s db.Session, dataplaneID uuid.UUID) ([]ClientRow, error) {
+	rows, err := New(s.Q()).ListClientsOnDataplane(ctx, ListClientsOnDataplaneParams{WorkspaceID: s.Workspace().ID(), DataplaneID: uuid.NullUUID{UUID: dataplaneID, Valid: true}})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ClientRow, len(rows))
+	for i, r := range rows {
+		out[i] = clientRow(GetClientRow(r))
+	}
+	return out, nil
+}
+
+// UnbindDataplane unbinds every client of the workspace bound to a machine.
+func (Clients) UnbindDataplane(ctx context.Context, s db.Session, dataplaneID uuid.UUID, now time.Time) error {
+	return New(s.Q()).UnbindDataplane(ctx, UnbindDataplaneParams{Now: naive(now), WorkspaceID: s.Workspace().ID(), DataplaneID: uuid.NullUUID{UUID: dataplaneID, Valid: true}})
 }
 
 // Delete removes the client; the link tables cascade.

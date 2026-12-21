@@ -123,12 +123,23 @@ func TestClientPlatformToolsets(t *testing.T) {
 	}
 }
 
-func TestClientRunnerKeysNeedTheCredentialsScope(t *testing.T) {
+func TestClientDataplaneNeedsEditBeforeItsBody(t *testing.T) {
 	id := uuid.NewString()
-	h := clientServer(t, map[string]bool{id: true}, authn.KindAPIKey)
-	code, body := clientDo(t, h, http.MethodPost, "/clients/"+id+"/runner-keys", "")
-	if code != http.StatusForbidden || !strings.Contains(body, "This credential cannot issue runner keys") {
+	code, body := clientDo(t, clientServer(t, nil, authn.KindSession), http.MethodPut, "/clients/"+id+"/dataplane", `{"nope":1}`)
+	if code != http.StatusForbidden || !strings.Contains(body, "Permission denied") {
 		t.Errorf("%d %s", code, body)
+	}
+	h := clientServer(t, map[string]bool{id: true}, authn.KindSession)
+	for in, want := range map[string]string{
+		`{}`:                              `"type":"missing"`,
+		`{"dataplane_id":"x"}`:            `"loc":["body","dataplane_id"]`,
+		`{"dataplane_id":1}`:              `"type":"string_type"`,
+		`{"dataplane_id":null,"extra":1}`: "extra_forbidden",
+	} {
+		code, body := clientDo(t, h, http.MethodPut, "/clients/"+id+"/dataplane", in)
+		if code != http.StatusUnprocessableEntity || !strings.Contains(body, want) {
+			t.Errorf("%s: %d %s", in, code, body)
+		}
 	}
 }
 

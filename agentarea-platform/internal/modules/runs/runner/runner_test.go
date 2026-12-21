@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/workflows"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
@@ -33,10 +35,9 @@ import (
 const (
 	wsID       = "ws-1"
 	wsSlug     = "acme"
-	runnerKey  = "aa_runner"
-	memberKey  = "aa_member"
-	otherKey   = "aa_other"
-	noRunKey   = "aa_harness"
+	machineKey = "aadpk_machine"
+	otherKey   = "aadpk_other"
+	machineID  = "66666666-6666-4666-8666-666666666666"
 	agentID    = "11111111-1111-4111-8111-111111111111"
 	turnTaskID = "22222222-2222-4222-8222-222222222222"
 	otherTask  = "33333333-3333-4333-8333-333333333333"
@@ -46,35 +47,25 @@ const (
 
 var clientID = uuid.NewSHA1(uuid.NameSpaceOID, []byte("client")).String()
 
-type fakeGate struct{ keys map[string]authn.Principal }
-
-func (g fakeGate) Authenticate(_ context.Context, r *http.Request) (authn.Principal, error) {
-	token, ok := authn.BearerToken(r)
-	p, found := g.keys[token]
-	if !ok || !found {
-		return authn.Principal{}, httpx.Unauthorized("Not authenticated")
-	}
-	return p, nil
+type fakeMachines struct {
+	mu       sync.Mutex
+	keys     map[string]dataplanesapi.Machine
+	machines map[string]dataplanesapi.Machine
 }
 
-func (g fakeGate) Caller(_ context.Context, p authn.Principal, route authn.Route) (authn.Caller, error) {
-	if route.Binding == nil || route.Binding.ClientID != p.BoundClientID {
-		return authn.Caller{}, httpx.Forbidden(authn.DetailRunnerKeyRefused)
+func (f *fakeMachines) AuthenticateMachine(_ context.Context, key string) (dataplanesapi.Machine, error) {
+	m, ok := f.keys[key]
+	if !ok {
+		return dataplanesapi.Machine{}, dataplanesapi.ErrKeyRefused
 	}
-	ws, err := scope.NewWorkspace(route.Binding.WorkspaceID, route.Binding.WorkspaceSlug)
-	return authn.Caller{Principal: p, Workspace: ws}, err
+	return m, nil
 }
 
-func (g fakeGate) RunnerKey(_ context.Context, token string) (*authn.Principal, error) {
-	p, ok := g.keys[token]
-	if !ok || p.BoundClientID == "" {
-		return nil, nil
-	}
-	return &p, nil
-}
-
-func (g fakeGate) EnterAsRunner(p authn.Principal, ws scope.Workspace) (authn.Caller, error) {
-	return authn.Caller{Principal: p, Workspace: ws}, nil
+func (f *fakeMachines) Machine(_ context.Context, ws, id string) (dataplanesapi.Machine, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	m, ok := f.machines[id]
+	return m, ok && m.WorkspaceID == ws, nil
 }
 
 type fakeClients struct {
@@ -85,6 +76,8 @@ type fakeClients struct {
 }
 
 func (f *fakeClients) Client(_ context.Context, ws scope.Workspace, id string) (agentsapi.RunnerClient, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	c, ok := f.clients[id]
 	if !ok || c.WorkspaceID != ws.ID() {
 		return agentsapi.RunnerClient{}, false, nil
@@ -97,6 +90,26 @@ func (f *fakeClients) RecordHello(_ context.Context, _ scope.Workspace, _ string
 	defer f.mu.Unlock()
 	f.models, f.dflt = models, dflt
 	return nil
+}
+
+func (f *fakeClients) OnMachine(_ context.Context, ws scope.Workspace, machine string) ([]agentsapi.RunnerClient, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []agentsapi.RunnerClient
+	for _, c := range f.clients {
+		if c.WorkspaceID == ws.ID() && c.DataplaneID == machine {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeClients) bind(id, machine string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c := f.clients[id]
+	c.DataplaneID = machine
+	f.clients[id] = c
 }
 
 func (f *fakeClients) Agent(_ context.Context, _ scope.Workspace, id string) (agentsapi.RunnerAgent, error) {
@@ -312,6 +325,13 @@ func (f *fakeTasks) KeepSession(_ context.Context, _ scope.Workspace, id, sessio
 
 type rig struct {
 	srv      *httptest.Server
+	machines *fakeMachines
+	// sockets are the runner sockets the host opened on the machine, from its side.
+	sockets  chan *websocket.Conn
+	dials    chan *http.Request
+	accept   func(w http.ResponseWriter, r *http.Request) bool
+	host     *Host
+	held     chan struct{}
 	clients  *fakeClients
 	broker   *fakeBroker
 	files    *fakeFiles
@@ -330,8 +350,9 @@ func newRig(t *testing.T) *rig {
 	r := &rig{
 		clients: &fakeClients{clients: map[string]agentsapi.RunnerClient{
 			clientID: {ID: clientID, WorkspaceID: wsID, Kind: "codex", Runner: true, DefaultModel: "gpt-5",
-				AllowDomains: []string{"example.com"}, Sandbox: true},
-			"harness-client": {ID: "harness-client", WorkspaceID: wsID, Kind: "harness"},
+				AllowDomains: []string{"example.com"}, Sandbox: true, DataplaneID: machineID},
+			"harness-client": {ID: "harness-client", WorkspaceID: wsID, Kind: "harness", DataplaneID: machineID},
+			"claude-client":  {ID: "claude-client", WorkspaceID: wsID, Kind: "claude", Runner: true, DataplaneID: machineID},
 		}},
 		broker:   &fakeBroker{notes: make(chan notified, 64), deliveries: make(chan map[string]string, 4)},
 		files:    &fakeFiles{},
@@ -352,23 +373,74 @@ func newRig(t *testing.T) *rig {
 				Parameters: map[string]any{}, Metadata: map[string]any{runnerClientKey: "another"}},
 		}},
 	}
-	gate := fakeGate{keys: map[string]authn.Principal{
-		runnerKey: {UserID: "creator", BoundWorkspaceID: wsID, BoundClientID: clientID},
-		memberKey: {UserID: "creator", BoundWorkspaceID: wsID},
-		otherKey:  {UserID: "creator", BoundWorkspaceID: wsID, BoundClientID: uuid.NewString()},
-		noRunKey:  {UserID: "creator", BoundWorkspaceID: wsID, BoundClientID: "harness-client"},
-	}}
+	machine := dataplanesapi.Machine{ID: machineID, WorkspaceID: wsID, Roles: []string{dataplanesapi.RoleMCP, dataplanesapi.RoleHarness}, Harnesses: []string{"codex"}}
+	r.machines = &fakeMachines{
+		keys:     map[string]dataplanesapi.Machine{machineKey: machine, otherKey: {ID: uuid.NewString(), WorkspaceID: wsID}},
+		machines: map[string]dataplanesapi.Machine{machineID: machine},
+	}
+	r.sockets, r.dials = make(chan *websocket.Conn, 4), make(chan *http.Request, 16)
 	log := slog.New(slog.DiscardHandler)
 	errs := httpx.NewErrors("http://api", log)
 	mux := chi.NewRouter()
-	Mount(mux, errs, Deps{
-		Tasks: r.tasks, Gate: gate, Clients: r.clients, Slugs: fakeSlugs{}, Broker: r.broker, Presence: r.presence,
+	d := Deps{
+		Tasks: r.tasks, Machines: r.machines, Clients: r.clients, Slugs: fakeSlugs{}, Broker: r.broker, Presence: r.presence,
 		Files: r.files, Artifacts: r.outputs, Store: r.shared, FileStoreHost: "storage.example.com", Workers: r.workers, Tokens: r.tokens, Live: r.live, Log: log,
 		register: func(_ durable.Worker, turns workflows.RunnerTurns, _ durable.Executor) { r.turns <- turns },
-	})
+	}
+	Mount(mux, errs, d)
 	r.srv = httptest.NewServer(mux)
 	t.Cleanup(r.srv.Close)
+	r.host = NewHost(d)
+	r.host.every = 20 * time.Millisecond
 	return r
+}
+
+// holdMachine is the process holding the machine's socket: its host dials the machine, served
+// here, whose accepted runner sockets the test drives as the machine.
+func (r *rig) holdMachine(t *testing.T) {
+	t.Helper()
+	machine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		r.dials <- req
+		if r.accept != nil && !r.accept(w, req) {
+			return
+		}
+		c, err := websocket.Accept(w, req, nil)
+		if err != nil {
+			return
+		}
+		r.sockets <- c
+		<-req.Context().Done()
+	}))
+	t.Cleanup(machine.Close)
+	target, err := url.Parse(machine.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	through := roundTrip(func(req *http.Request) (*http.Response, error) {
+		out := req.Clone(req.Context())
+		out.URL.Scheme, out.URL.Host = target.Scheme, target.Host
+		return http.DefaultTransport.RoundTrip(out)
+	})
+	r.held = make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	r.host.Held(ctx, dataplanesapi.Held{WorkspaceID: wsID, MachineID: machineID, Done: r.held, Transport: through})
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// socket is the next runner socket the host opened on the machine.
+func (r *rig) socket(t *testing.T, ctx context.Context) *websocket.Conn {
+	t.Helper()
+	select {
+	case c := <-r.sockets:
+		return c
+	case <-ctx.Done():
+		t.Fatal("the host opened no socket on the machine")
+	}
+	return nil
 }
 
 func (r *rig) do(t *testing.T, method, path, key string, body io.Reader) (int, string) {
@@ -389,38 +461,9 @@ func (r *rig) do(t *testing.T, method, path, key string, body io.Reader) (int, s
 	return res.StatusCode, string(b)
 }
 
-func TestWhoamiAdmitsOnlyTheClientsRunnerKey(t *testing.T) {
-	r := newRig(t)
-	status, body := r.do(t, http.MethodGet, "/v1/runner/whoami", runnerKey, nil)
-	if status != http.StatusOK {
-		t.Fatalf("whoami: %d %s", status, body)
-	}
-	var got map[string]string
-	if err := json.Unmarshal([]byte(body), &got); err != nil {
-		t.Fatal(err)
-	}
-	if got["client_id"] != clientID || got["workspace"] != wsSlug || got["kind"] != "codex" {
-		t.Fatalf("whoami: %v", got)
-	}
-	for _, c := range []struct {
-		key    string
-		status int
-		detail string
-	}{
-		{"", http.StatusUnauthorized, ""},
-		{memberKey, http.StatusForbidden, detailOnlyRunnerKey},
-		{otherKey, http.StatusNotFound, detailNoClient},
-	} {
-		status, body := r.do(t, http.MethodGet, "/v1/runner/whoami", c.key, nil)
-		if status != c.status || !strings.Contains(body, c.detail) {
-			t.Errorf("key %q: %d %s", c.key, status, body)
-		}
-	}
-}
-
 func TestUploadStoresTheFileInItsTaskFolder(t *testing.T) {
 	r := newRig(t)
-	status, body := r.do(t, http.MethodPut, "/v1/runner/tasks/"+turnTaskID+"/files/out/report%20one.txt", runnerKey, strings.NewReader("# hi"))
+	status, body := r.do(t, http.MethodPut, "/v1/runner/tasks/"+turnTaskID+"/files/out/report%20one.txt", machineKey, strings.NewReader("# hi"))
 	if status != http.StatusNoContent {
 		t.Fatalf("upload: %d %s", status, body)
 	}
@@ -436,18 +479,20 @@ func TestUploadStoresTheFileInItsTaskFolder(t *testing.T) {
 		status          int
 		detail          string
 	}{
-		{"another client's task", "/v1/runner/tasks/" + otherTask + "/files/a.txt", runnerKey, http.StatusNotFound, detailNoTask},
-		{"unknown task", "/v1/runner/tasks/" + uuid.NewString() + "/files/a.txt", runnerKey, http.StatusNotFound, detailNoTask},
-		{"parent segment", "/v1/runner/tasks/" + turnTaskID + "/files/a/../../b", runnerKey, http.StatusUnprocessableEntity, detailRelative},
-		{"bad task id", "/v1/runner/tasks/nope/files/a.txt", runnerKey, http.StatusUnprocessableEntity, "task_id"},
-		{"member key", "/v1/runner/tasks/" + turnTaskID + "/files/a.txt", memberKey, http.StatusForbidden, detailOnlyRunnerKey},
+		{"another client's task", "/v1/runner/tasks/" + otherTask + "/files/a.txt", machineKey, http.StatusNotFound, detailNoTask},
+		{"unknown task", "/v1/runner/tasks/" + uuid.NewString() + "/files/a.txt", machineKey, http.StatusNotFound, detailNoTask},
+		{"parent segment", "/v1/runner/tasks/" + turnTaskID + "/files/a/../../b", machineKey, http.StatusUnprocessableEntity, detailRelative},
+		{"bad task id", "/v1/runner/tasks/nope/files/a.txt", machineKey, http.StatusUnprocessableEntity, "task_id"},
+		{"no key", "/v1/runner/tasks/" + turnTaskID + "/files/a.txt", "", http.StatusUnauthorized, detailOnlyMachineKey},
+		{"a member's key", "/v1/runner/tasks/" + turnTaskID + "/files/a.txt", "aa_member", http.StatusUnauthorized, detailOnlyMachineKey},
+		{"a machine the client is not bound to", "/v1/runner/tasks/" + turnTaskID + "/files/a.txt", otherKey, http.StatusNotFound, detailNoTask},
 	} {
 		status, body := r.do(t, http.MethodPut, c.path, c.key, strings.NewReader("x"))
 		if status != c.status || !strings.Contains(body, c.detail) {
 			t.Errorf("%s: %d %s", c.name, status, body)
 		}
 	}
-	status, body = r.do(t, http.MethodPut, "/v1/runner/tasks/"+turnTaskID+"/files/big.bin", runnerKey, bytes.NewReader(make([]byte, fileMaxBytes+1)))
+	status, body = r.do(t, http.MethodPut, "/v1/runner/tasks/"+turnTaskID+"/files/big.bin", machineKey, bytes.NewReader(make([]byte, fileMaxBytes+1)))
 	if status != http.StatusRequestEntityTooLarge || !strings.Contains(body, detailTooLarge) {
 		t.Errorf("too large: %d %s", status, body)
 	}
@@ -458,7 +503,7 @@ func TestUploadStoresTheFileInItsTaskFolder(t *testing.T) {
 
 func TestUploadPublishesAFileUnderOutputsAsATaskArtifact(t *testing.T) {
 	r := newRig(t)
-	status, body := r.do(t, http.MethodPut, "/v1/runner/tasks/"+turnTaskID+"/files/outputs/logo.png", runnerKey, strings.NewReader("png"))
+	status, body := r.do(t, http.MethodPut, "/v1/runner/tasks/"+turnTaskID+"/files/outputs/logo.png", machineKey, strings.NewReader("png"))
 	if status != http.StatusNoContent {
 		t.Fatalf("upload: %d %s", status, body)
 	}
@@ -472,7 +517,7 @@ func TestUploadPublishesAFileUnderOutputsAsATaskArtifact(t *testing.T) {
 	}
 
 	r.outputs.err = errors.New("artifact store down")
-	status, body = r.do(t, http.MethodPut, "/v1/runner/tasks/"+turnTaskID+"/files/outputs/clip.mp4", runnerKey, strings.NewReader("mp4"))
+	status, body = r.do(t, http.MethodPut, "/v1/runner/tasks/"+turnTaskID+"/files/outputs/clip.mp4", machineKey, strings.NewReader("mp4"))
 	if status < 500 {
 		t.Fatalf("a file that could not be published was accepted: %d %s", status, body)
 	}
@@ -495,7 +540,7 @@ func TestTaskRelativeTurnsTheRunnersTaskFolderIntoTaskPaths(t *testing.T) {
 
 func TestASubtasksOutputsGoToTheTaskItWorksOn(t *testing.T) {
 	r := newRig(t)
-	status, body := r.do(t, http.MethodPut, "/v1/runner/tasks/"+subTask+"/files/outputs/x.png", runnerKey, strings.NewReader("png"))
+	status, body := r.do(t, http.MethodPut, "/v1/runner/tasks/"+subTask+"/files/outputs/x.png", machineKey, strings.NewReader("png"))
 	if status != http.StatusNoContent {
 		t.Fatalf("upload: %d %s", status, body)
 	}
@@ -505,7 +550,7 @@ func TestASubtasksOutputsGoToTheTaskItWorksOn(t *testing.T) {
 	if len(r.outputs.pubs) != 1 || r.outputs.pubs[0].taskID != parentTask || r.outputs.pubs[0].path != "outputs/x.png" {
 		t.Fatalf("published %+v", r.outputs.pubs)
 	}
-	status, body = r.do(t, http.MethodPut, "/v1/runner/tasks/"+subTask+"/files/inputs/attachments/IMG.MOV", runnerKey, strings.NewReader("mov"))
+	status, body = r.do(t, http.MethodPut, "/v1/runner/tasks/"+subTask+"/files/inputs/attachments/IMG.MOV", machineKey, strings.NewReader("mov"))
 	if status != http.StatusNoContent {
 		t.Fatalf("upload: %d %s", status, body)
 	}
@@ -517,16 +562,16 @@ func TestASubtasksOutputsGoToTheTaskItWorksOn(t *testing.T) {
 func TestAnOutputThatDoesNotReachTheTaskIsNotedAndRetryable(t *testing.T) {
 	r := newRig(t)
 	r.shared.err = errors.New("workspace_conflict")
-	status, body := r.do(t, http.MethodPut, "/v1/runner/tasks/"+subTask+"/files/outputs/deck.pptx", runnerKey, strings.NewReader("pptx"))
+	status, body := r.do(t, http.MethodPut, "/v1/runner/tasks/"+subTask+"/files/outputs/deck.pptx", machineKey, strings.NewReader("pptx"))
 	if status != http.StatusServiceUnavailable || !strings.Contains(body, "workspace_conflict") {
 		t.Fatalf("lost upload: %d %s", status, body)
 	}
 	r.shared.err = nil
 	r.outputs.err = errors.New("artifact store down")
-	if status, _ := r.do(t, http.MethodPut, "/v1/runner/tasks/"+subTask+"/files/outputs/x.png", runnerKey, strings.NewReader("png")); status != http.StatusServiceUnavailable {
+	if status, _ := r.do(t, http.MethodPut, "/v1/runner/tasks/"+subTask+"/files/outputs/x.png", machineKey, strings.NewReader("png")); status != http.StatusServiceUnavailable {
 		t.Fatalf("unpublished upload: %d", status)
 	}
-	if status, _ := r.do(t, http.MethodPut, "/v1/runner/tasks/"+turnTaskID+"/files/outputs/y.png", runnerKey, strings.NewReader("png")); status != http.StatusServiceUnavailable {
+	if status, _ := r.do(t, http.MethodPut, "/v1/runner/tasks/"+turnTaskID+"/files/outputs/y.png", machineKey, strings.NewReader("png")); status != http.StatusServiceUnavailable {
 		t.Fatalf("a task's own unpublished output: %d", status)
 	}
 	lost := r.tasks.lost[subTask]
@@ -574,15 +619,6 @@ func TestRelativePathIsPurePosixPath(t *testing.T) {
 	}
 }
 
-func (r *rig) dial(t *testing.T, ctx context.Context, key string) (*websocket.Conn, *http.Response, error) {
-	t.Helper()
-	h := http.Header{}
-	if key != "" {
-		h.Set("Authorization", "Bearer "+key)
-	}
-	return websocket.Dial(ctx, "ws"+strings.TrimPrefix(r.srv.URL, "http")+"/v1/runner/connect", &websocket.DialOptions{HTTPHeader: h})
-}
-
 func sendFrame(t *testing.T, ctx context.Context, c *websocket.Conn, frame map[string]any) {
 	t.Helper()
 	b, err := json.Marshal(frame)
@@ -607,15 +643,54 @@ func readFrame(t *testing.T, ctx context.Context, c *websocket.Conn) map[string]
 	return out
 }
 
-func TestSocketRefusesAnythingButARunnersKey(t *testing.T) {
+func TestTheHostOpensASocketForEachBoundClientTheMachineRuns(t *testing.T) {
 	r := newRig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	for _, key := range []string{"", memberKey, otherKey, noRunKey} {
-		_, res, err := r.dial(t, ctx, key)
-		if err == nil || res == nil || res.StatusCode != http.StatusForbidden {
-			t.Errorf("key %q: %v %v", key, res, err)
+	r.holdMachine(t)
+	c := r.socket(t, ctx)
+	req := <-r.dials
+	if req.URL.Path != HarnessPath+clientID+"/connect" || req.URL.Query().Get("kind") != "codex" {
+		t.Fatalf("dialed %s", req.URL)
+	}
+	select {
+	case extra := <-r.sockets:
+		t.Fatalf("a socket for a client the machine does not run: %v", extra)
+	case <-time.After(200 * time.Millisecond):
+	}
+	r.clients.bind(clientID, "")
+	if _, _, err := c.Read(ctx); err == nil {
+		t.Fatal("the socket of an unbound client stayed open")
+	}
+	r.clients.bind(clientID, machineID)
+	c = r.socket(t, ctx)
+	close(r.held)
+	if _, _, err := c.Read(ctx); err == nil {
+		t.Fatal("the socket outlived the machine's tunnel")
+	}
+}
+
+func TestTheHostRedialsAfterTheMachineRefusesWithBackoff(t *testing.T) {
+	r := newRig(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	var refused sync.Mutex
+	n := 0
+	r.accept = func(w http.ResponseWriter, _ *http.Request) bool {
+		refused.Lock()
+		defer refused.Unlock()
+		n++
+		if n == 1 {
+			http.Error(w, "busy", http.StatusConflict)
+			return false
 		}
+		return true
+	}
+	r.holdMachine(t)
+	start := time.Now()
+	r.socket(t, ctx)
+	if time.Since(start) < minRedial {
+		t.Fatalf("redialed after %s", time.Since(start))
 	}
 }
 
@@ -623,18 +698,13 @@ func TestSocketClosesOnABadStart(t *testing.T) {
 	r := newRig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	c, _, err := r.dial(t, ctx, runnerKey)
-	if err != nil {
-		t.Fatal(err)
-	}
+	r.holdMachine(t)
+	c := r.socket(t, ctx)
 	sendFrame(t, ctx, c, map[string]any{"type": "ping"})
 	if _, _, err := c.Read(ctx); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
 		t.Fatalf("ping first: %v", err)
 	}
-	c, _, err = r.dial(t, ctx, runnerKey)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c = r.socket(t, ctx)
 	sendFrame(t, ctx, c, map[string]any{"type": "hello"})
 	readFrame(t, ctx, c)
 	sendFrame(t, ctx, c, map[string]any{"type": "turn.event", "turn_id": "not-a-uuid", "seq": 1})
@@ -669,10 +739,8 @@ func startTurn(ctx context.Context, turns workflows.RunnerTurns, updates chan wo
 
 func helloed(t *testing.T, ctx context.Context, r *rig) (*websocket.Conn, workflows.RunnerTurns) {
 	t.Helper()
-	c, _, err := r.dial(t, ctx, runnerKey)
-	if err != nil {
-		t.Fatal(err)
-	}
+	r.holdMachine(t)
+	c := r.socket(t, ctx)
 	sendFrame(t, ctx, c, map[string]any{
 		"type": "hello", "capacity": 2, "version": "runner/2", "default_model": "gpt-5.5",
 		"models": []any{map[string]any{"name": "gpt-5.5", "reasoning_levels": []string{"low", "high"}}},

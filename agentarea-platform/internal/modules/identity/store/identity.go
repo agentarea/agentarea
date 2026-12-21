@@ -235,8 +235,6 @@ type NewAPIKey struct {
 	TokenPrefix string
 	ExpiresAt   *time.Time
 	AgentID     *uuid.UUID
-	// ClientID binds a runner's key to its client.
-	ClientID *uuid.UUID
 }
 
 // InsertAPIKey adds a key to the session's workspace.
@@ -245,16 +243,12 @@ func (Store) InsertAPIKey(ctx context.Context, s db.Session, k NewAPIKey, now ti
 	if k.AgentID != nil {
 		agent = uuid.NullUUID{UUID: *k.AgentID, Valid: true}
 	}
-	client := uuid.NullUUID{}
-	if k.ClientID != nil {
-		client = uuid.NullUUID{UUID: *k.ClientID, Valid: true}
-	}
 	r, err := New(s.Q()).InsertAPIKey(ctx, InsertAPIKeyParams{
 		ID: k.ID, WorkspaceID: s.Workspace().ID(), CreatedBy: k.CreatedBy, Name: k.Name,
-		TokenHash: k.TokenHash, TokenPrefix: k.TokenPrefix, ExpiresAt: nullable(k.ExpiresAt), AgentID: agent, ClientID: client, Now: naive(now),
+		TokenHash: k.TokenHash, TokenPrefix: k.TokenPrefix, ExpiresAt: nullable(k.ExpiresAt), AgentID: agent, Now: naive(now),
 	})
 	if err != nil {
 		return domain.APIKey{}, err
 	}
-	return apiKey(r.ID, r.Name, r.TokenPrefix, r.IsActive, r.ExpiresAt, r.AccessCount, r.LastAccessedAt, r.CreatedAt, r.AgentID, k.CreatedBy, r.ClientID), nil
+	return apiKey(r.ID, r.Name, r.TokenPrefix, r.IsActive, r.ExpiresAt, r.AccessCount, r.LastAccessedAt, r.CreatedAt, r.AgentID, k.CreatedBy), nil
 }

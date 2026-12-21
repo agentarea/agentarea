@@ -16,10 +16,9 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/store"
-	govapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 )
 
-// Clients serves the client routes (registered harnesses, runner keys).
+// Clients serves the client routes (registered harnesses and the machines they run on).
 type Clients struct {
 	s *Service
 	p ClientPorts
@@ -31,11 +30,12 @@ func NewClients(s *Service, p ClientPorts) *Clients { return &Clients{s: s, p: p
 // ErrClientNotFound is the routes' HTTPException(404, "Client not found").
 var ErrClientNotFound = errors.New("client not found")
 
-// ErrClientRunnerKeyNotFound is HTTPException(404, "Runner key not found").
-var ErrClientRunnerKeyNotFound = errors.New("runner key not found")
+// ErrClientNoRunner is a client whose kind no machine runs, bound to a machine.
+var ErrClientNoRunner = errors.New("only a harness client runs on a machine")
 
-// ErrClientNoRunner is HTTPException(422, "Only a Codex or Claude Code client has a runner").
-var ErrClientNoRunner = errors.New("Only a Codex or Claude Code client has a runner") //nolint:staticcheck // Python's detail
+// ErrClientMachineUnusable is a machine a client cannot be bound to: none of the
+// workspace's, revoked, or not running harnesses.
+var ErrClientMachineUnusable = errors.New("the machine is not one of the workspace's machines that run harnesses")
 
 // ClientInUseError is delete's ConflictError: agents still run on the client.
 type ClientInUseError struct{ Agents int64 }
@@ -565,111 +565,37 @@ func (x *Clients) HarnessAgent(ctx context.Context, c authn.Caller, id uuid.UUID
 	return vs[0], nil
 }
 
-// runnerClient is _runner_client: the workspace's client, else ErrClientNotFound.
-func (x *Clients) runnerClient(ctx context.Context, ws scope.Workspace, id uuid.UUID) (store.ClientRow, error) {
-	var row store.ClientRow
+// SetDataplane binds the client's harness turns to a machine of its workspace that runs harnesses, or
+// unbinds them with nil; after the edit check.
+func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID, dataplaneID *uuid.UUID) (ClientView, error) {
+	if dataplaneID != nil {
+		if x.p.Machines == nil {
+			return ClientView{}, &UnwiredError{Feature: "binding a client to a machine"}
+		}
+		m, found, err := x.p.Machines.Machine(ctx, c.Workspace, dataplaneID.String())
+		if err != nil {
+			return ClientView{}, err
+		}
+		if !found || m.Revoked || !m.Harness {
+			return ClientView{}, ErrClientMachineUnusable
+		}
+	}
 	var found bool
-	if err := x.s.read(ctx, ws, func(sess db.Session) error {
-		var err error
-		row, found, err = clientStore().Get(ctx, sess, id)
+	if err := x.s.write(ctx, c.Workspace, func(sess db.Session) error {
+		row, ok, err := clientStore().Get(ctx, sess, id)
+		if err != nil || !ok {
+			return err
+		}
+		if dataplaneID != nil && !domain.RunnerKind(row.Kind) {
+			return ErrClientNoRunner
+		}
+		found, err = clientStore().SetDataplane(ctx, sess, id, dataplaneID, x.s.d.Now())
 		return err
 	}); err != nil {
-		return store.ClientRow{}, err
+		return ClientView{}, err
 	}
 	if !found {
-		return store.ClientRow{}, ErrClientNotFound
+		return ClientView{}, ErrClientNotFound
 	}
-	return row, nil
-}
-
-// IssueRunnerKey is issue_runner_key after the scope and edit checks.
-func (x *Clients) IssueRunnerKey(ctx context.Context, c authn.Caller, id uuid.UUID) (ClientRunnerKey, string, error) {
-	row, err := x.runnerClient(ctx, c.Workspace, id)
-	if err != nil {
-		return ClientRunnerKey{}, "", err
-	}
-	if !domain.RunnerKind(row.Kind) {
-		return ClientRunnerKey{}, "", ErrClientNoRunner
-	}
-	if x.p.RunnerKeys == nil {
-		return ClientRunnerKey{}, "", &UnwiredError{Feature: "issuing runner keys"}
-	}
-	key, secret, err := x.p.RunnerKeys.Issue(ctx, c, id.String(), "runner: "+row.Name)
-	if err != nil {
-		return ClientRunnerKey{}, "", err
-	}
-	x.auditKey(ctx, c, "api_key.create", key.ID, map[string]any{
-		"resource_name": key.Name, "token_prefix": key.Prefix, "client_id": id.String()})
-	return key, secret, nil
-}
-
-// ListRunnerKeys is list_runner_keys: the client's live keys.
-func (x *Clients) ListRunnerKeys(ctx context.Context, c authn.Caller, id uuid.UUID) ([]ClientRunnerKey, error) {
-	if _, err := x.runnerClient(ctx, c.Workspace, id); err != nil {
-		return nil, err
-	}
-	if x.p.RunnerKeys == nil {
-		return nil, &UnwiredError{Feature: "listing runner keys"}
-	}
-	keys, err := x.p.RunnerKeys.List(ctx, c, id.String())
-	if err != nil {
-		return nil, err
-	}
-	out := []ClientRunnerKey{}
-	for _, k := range keys {
-		if k.Active {
-			out = append(out, k)
-		}
-	}
-	return out, nil
-}
-
-// RevokeRunnerKey is revoke_runner_key after the scope and edit checks.
-func (x *Clients) RevokeRunnerKey(ctx context.Context, c authn.Caller, id, keyID uuid.UUID) error {
-	if _, err := x.runnerClient(ctx, c.Workspace, id); err != nil {
-		return err
-	}
-	if x.p.RunnerKeys == nil {
-		return &UnwiredError{Feature: "revoking runner keys"}
-	}
-	key, found, err := x.p.RunnerKeys.Get(ctx, c, keyID.String())
-	if err != nil {
-		return err
-	}
-	if !found || key.ClientID == nil || *key.ClientID != id.String() || !key.Active {
-		return ErrClientRunnerKeyNotFound
-	}
-	if err := x.p.RunnerKeys.Revoke(ctx, c, keyID.String()); err != nil {
-		return err
-	}
-	x.auditKey(ctx, c, "api_key.revoke", keyID.String(), map[string]any{"client_id": id.String(), "token_prefix": key.Prefix})
-	return nil
-}
-
-// auditKey is audit.record with event_metadata, in its own transaction; a failure is logged.
-func (x *Clients) auditKey(ctx context.Context, c authn.Caller, action, keyID string, meta map[string]any) {
-	s := x.s
-	if s.d.Audit == nil {
-		return
-	}
-	if cr := c.Credential; cr != nil {
-		meta["credential"] = string(cr.Kind)
-		meta["surface"] = string(cr.Surface)
-		if cr.KeyID != "" {
-			k := "api_key_id"
-			if cr.Kind == authn.KindTurn {
-				k = "turn_id"
-			}
-			meta[k] = cr.KeyID
-		}
-	}
-	err := s.write(ctx, c.Workspace, func(sess db.Session) error {
-		return s.d.Audit.RecordOnce(ctx, sess, govapi.AuditRecord{
-			EventID: uuid.NewString(), Action: action, ResourceType: "api_key", ResourceID: keyID,
-			ActorType: "user", ActorID: c.UserID, Metadata: meta,
-		})
-	})
-	if err != nil && s.d.Log != nil {
-		s.d.Log.WarnContext(ctx, "Failed to record audit event", "action", action, "resource_type", "api_key", "error", err.Error())
-	}
+	return x.one(ctx, c.Workspace, id)
 }

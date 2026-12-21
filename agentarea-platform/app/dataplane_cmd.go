@@ -13,15 +13,21 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/dataplane"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/docker"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/kube"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/tunnel"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/harness"
 )
 
 const (
@@ -40,23 +46,54 @@ func (s *stringList) Set(v string) error {
 	return nil
 }
 
-// runDataplane is a workspace's own machine (ADR-0075). On its first start it
-// trades the join token for a key of its own, kept in the state directory;
-// then it holds a socket to the control plane and runs the MCP workloads the
-// control plane opens over it, on docker or Kubernetes (AGENTAREA_MCP_BACKEND).
-// It runs until stopped.
+// runDataplane is a workspace's own machine (ADR-0075, ADR-0076). On its first
+// start it trades a join token for a key of its own, kept in the state
+// directory: the token comes from AGENTAREA_DATAPLANE_JOIN_TOKEN or --join-file,
+// or --login mints one as the person signing in. Then it holds a socket to the
+// control plane, over which it runs the MCP workloads the control plane opens
+// (role mcp, on docker or Kubernetes per AGENTAREA_MCP_BACKEND) and the turns of
+// the harness clients bound to it (role harness, the CLIs on this machine). It
+// runs until stopped.
 func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
-	usage := fmt.Errorf("%w: dataplane --api url [--join-file path] [--insecure] [--name name] [--label k=v]... [--state-dir dir]", ErrUsage)
+	usage := fmt.Errorf("%w: dataplane --api url [--join-file path | --login [--workspace slug]] [--insecure] [--name name] [--label k=v]... [--state-dir dir] "+
+		"[--role mcp|harness]... [--harness kind]... [--harness-dir dir] [--login-from dir] [--allow-domain host]... [--capacity turns] [--acp-command cmd] [--pass-env NAME]...\n"+
+		"       dataplane --setup-codex", ErrUsage)
 	fs := flag.NewFlagSet("dataplane", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	api := fs.String("api", "", "the control plane's API URL")
 	joinFile := fs.String("join-file", "", "a file holding the join token, needed on the first start only; or AGENTAREA_DATAPLANE_JOIN_TOKEN")
+	login := fs.Bool("login", false, "join by signing in through the browser instead of with a join token")
+	workspace := fs.String("workspace", "", "with --login: the slug of the workspace to join, when you are in several")
 	insecure := fs.Bool("insecure", false, "allow an http API URL on a host other than localhost")
 	name := fs.String("name", "", "the machine's name (default: the host name)")
 	stateDir := fs.String("state-dir", dataplaneStateDir, "where the machine keeps its key")
-	var labels stringList
+	harnessDir := fs.String("harness-dir", "", "where harness turns keep their task folders and profiles (default: ~/.agentarea/harness)")
+	loginFrom := fs.String("login-from", "", "where the harness CLIs' logins are (default for codex: ~/.codex)")
+	capacity := fs.Int("capacity", 2, "turns one harness client runs at once")
+	acpCommand := fs.String("acp-command", "", "the command of the custom acp harness")
+	setupCodex := fs.Bool("setup-codex", false, "turn on Codex's managed network proxy on this machine, then exit")
+	var labels, roles, harnesses, allowDomains, passEnv stringList
 	fs.Var(&labels, "label", "a label the machine reports of itself, key=value; repeatable. Placement selects by the labels its admins set")
-	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *api == "" {
+	fs.Var(&roles, "role", "what the machine does: mcp (host MCP workloads) or harness (run harness turns); repeatable, default mcp")
+	fs.Var(&harnesses, "harness", "a harness CLI this machine runs: codex, claude, an ACP agent or acp; repeatable")
+	fs.Var(&allowDomains, "allow-domain", "a host every sandboxed harness turn may reach; repeatable or comma-separated")
+	fs.Var(&passEnv, "pass-env", "an env var an ACP harness keeps; repeatable or comma-separated")
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
+		return usage
+	}
+	if *setupCodex {
+		written, err := harness.SetupCodexRequirements()
+		if err != nil {
+			return err
+		}
+		if written {
+			_, err = fmt.Fprintln(os.Stderr, "Turned on Codex's managed network proxy")
+		} else {
+			_, err = fmt.Fprintln(os.Stderr, "Codex's managed network proxy is on already")
+		}
+		return err
+	}
+	if *api == "" || (*workspace != "" && !*login) {
 		return usage
 	}
 	apiURL, err := dataplaneAPI(*api, *insecure)
@@ -66,6 +103,17 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	parsed, err := domain.ParseLabels(labels)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrUsage, err)
+	}
+	hello := domain.Hello{Roles: roles, Harnesses: harnesses}
+	if len(hello.Roles) == 0 {
+		hello.Roles = []string{dataplanesapi.RoleMCP}
+	}
+	if err := hello.ValidateRoles(); err != nil {
+		return fmt.Errorf("%w: %w", ErrUsage, err)
+	}
+	runsMCP, runsHarness := slices.Contains(hello.Roles, dataplanesapi.RoleMCP), slices.Contains(hello.Roles, dataplanesapi.RoleHarness)
+	if runsHarness != (len(harnesses) > 0) {
+		return fmt.Errorf("%w: the harness role and --harness go together", ErrUsage)
 	}
 	if *name == "" {
 		if *name, err = os.Hostname(); err != nil {
@@ -77,28 +125,59 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	if err != nil {
 		return err
 	}
-	backendKind, dc, kc := loadHostBackend(l)
+	if *login && join != "" {
+		return fmt.Errorf("%w: --login mints its own join token; give no other", ErrUsage)
+	}
+	var backendKind string
+	var dc docker.Config
+	var kc kube.Config
+	if runsMCP {
+		backendKind, dc, kc = loadHostBackend(l)
+	}
 	rb, err := b.bootstrap(ctx, l, "dataplane")
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, rb.close()) }()
 	log := rb.log
+	hc := &http.Client{Timeout: dataplaneJoinWait}
+	if *login {
+		if _, statErr := os.Stat(filepath.Join(*stateDir, tunnel.StateFile)); statErr == nil {
+			return fmt.Errorf("%w: this machine has joined already (%s); --login joins a new one", ErrUsage, *stateDir)
+		}
+		join, err = machineLogin{API: apiURL, Workspace: *workspace, Name: *name, HTTP: hc, Ports: loginCallbackPorts(),
+			Open: openBrowser(os.Stderr)}.joinToken(ctx)
+		if err != nil {
+			return err
+		}
+	}
 	st, err := tunnel.Enrol(ctx, tunnel.EnrolConfig{API: apiURL, StateDir: *stateDir, JoinToken: join,
 		Request: domain.JoinRequest{Name: *name, Labels: parsed, Version: buildVersion(), Backend: backendKind},
-		HTTP:    &http.Client{Timeout: dataplaneJoinWait}})
+		HTTP:    hc})
 	if err != nil {
 		return err
 	}
 	log = log.With("dataplane_id", st.ID, "workspace_id", st.WorkspaceID)
-	// The machine's workloads are not the platform's: no usage route, no
-	// workload hooks, nothing metered.
-	backend, _, err := newHostBackend(ctx, backendKind, dc, kc, st.ID, log)
-	if err != nil {
-		return err
+	var backend workload.Backend
+	if runsMCP {
+		// The machine's workloads are not the platform's: no usage route, no
+		// workload hooks, nothing metered.
+		if backend, _, err = newHostBackend(ctx, backendKind, dc, kc, st.ID, log); err != nil {
+			return err
+		}
+		if dk, ok := backend.(*docker.Backend); ok {
+			if err := dk.CheckIsolation(ctx); err != nil {
+				return err
+			}
+		}
 	}
-	if dk, ok := backend.(*docker.Backend); ok {
-		if err := dk.CheckIsolation(ctx); err != nil {
+	var turns *harness.Machine
+	if runsHarness {
+		if turns, err = machineHarness(apiURL, st.Key, *stateDir, *harnessDir, *loginFrom, harnesses, allowDomains, passEnv, *capacity, *acpCommand, log); err != nil {
+			return err
+		}
+		defer func() { err = errors.Join(err, turns.Close()) }()
+		if err := turns.Start(ctx); err != nil {
 			return err
 		}
 	}
@@ -107,20 +186,72 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 		return fmt.Errorf("host token: %w", err)
 	}
 	token := hex.EncodeToString(secret)
-	host, err := dataplane.NewHost(dataplane.HostConfig{ID: st.ID, Token: token}, backend, log, nil)
+	var extra func(r httpx.Router) error
+	if turns != nil {
+		extra = func(r httpx.Router) error {
+			r.Handle("GET /harness/clients/{client_id}/connect", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				turns.Serve(w, req, req.PathValue("client_id"), req.URL.Query().Get("kind"))
+			}))
+			return nil
+		}
+	}
+	host, err := dataplane.NewHost(dataplane.HostConfig{ID: st.ID, Token: token}, backend, log, extra)
 	if err != nil {
 		return err
 	}
-	log.InfoContext(ctx, "data plane connecting", "api", apiURL.Redacted(), "backend", backendKind)
-	err = tunnel.Connect(ctx, tunnel.ConnectConfig{API: apiURL, Key: st.Key, Handler: host, Log: log,
-		Hello: domain.Hello{Name: *name, Labels: parsed, Version: buildVersion(), Backend: backendKind, HostToken: token}})
+	hello.Name, hello.Labels, hello.Version, hello.Backend, hello.HostToken = *name, parsed, buildVersion(), backendKind, token
+	log.InfoContext(ctx, "data plane connecting", "api", apiURL.Redacted(), "roles", hello.Roles, "harnesses", hello.Harnesses, "backend", backendKind)
+	err = tunnel.Connect(ctx, tunnel.ConnectConfig{API: apiURL, Key: st.Key, Handler: host, Log: log, Hello: hello})
 	if ctx.Err() != nil {
 		return nil
 	}
-	if errors.Is(err, domain.ErrRevoked) {
+	if errors.Is(err, domain.ErrRevoked) && backend != nil {
 		return stopRevoked(err, backend, st.ID, log)
 	}
 	return err
+}
+
+// machineHarness is the machine's harness role: the CLIs it runs turns of, in dir, with the
+// machine's own state out of every turn's reach.
+func machineHarness(api *url.URL, key, stateDir, dir, loginFrom string, kinds, allowDomains, passEnv []string, capacity int, acpCommand string, log *slog.Logger) (*harness.Machine, error) {
+	if dir == "" || (loginFrom == "" && slices.Contains(kinds, "codex")) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, fmt.Errorf("--harness-dir is not given and the home folder is unknown: %w", err)
+		}
+		if dir == "" {
+			dir = filepath.Join(home, ".agentarea", "harness")
+		}
+		if loginFrom == "" {
+			loginFrom = filepath.Join(home, ".codex")
+		}
+	}
+	state, err := filepath.Abs(stateDir)
+	if err != nil {
+		return nil, err
+	}
+	root, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	if root == state || strings.HasPrefix(root, state+string(filepath.Separator)) {
+		return nil, fmt.Errorf("%w: --harness-dir %s is inside --state-dir, which holds the machine's key and no turn may read", ErrUsage, root)
+	}
+	return harness.New(harness.Config{API: api, Key: key, Root: root, LoginFrom: loginFrom, Hidden: []string{state},
+		AllowDomains: splitList(allowDomains), Capacity: capacity, Harnesses: kinds, ACPCommand: strings.Fields(acpCommand),
+		PassEnv: splitList(passEnv), Log: log.With("component", "harness")})
+}
+
+func splitList(values []string) []string {
+	var out []string
+	for _, v := range values {
+		for _, part := range strings.Split(v, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				out = append(out, part)
+			}
+		}
+	}
+	return out
 }
 
 // dataplaneAPI is the control plane's URL. The machine's key, its workloads'

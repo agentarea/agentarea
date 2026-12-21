@@ -19,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/schema"
 )
 
@@ -93,6 +94,13 @@ func (g *clientFakeGraph) Write(_ context.Context, writes, _ []authz.Tuple) erro
 		}
 	}
 	return nil
+}
+
+type clientFakeMachines map[string]ClientMachine
+
+func (f clientFakeMachines) Machine(_ context.Context, _ scope.Workspace, id string) (ClientMachine, bool, error) {
+	m, ok := f[id]
+	return m, ok, nil
 }
 
 type clientFakeConnections struct{ names map[string]string }
@@ -267,12 +275,53 @@ func TestClientsLifecycle(t *testing.T) {
 	if err := x.Delete(ctx, c, id); !errors.As(err, &inUse) || inUse.Error() != "1 agent(s) run on this client; move them to a model or another client before deleting it" {
 		t.Errorf("in use: %v", err)
 	}
-	if _, _, err := x.IssueRunnerKey(ctx, c, other.ID); !errors.Is(err, ErrClientNoRunner) {
-		t.Errorf("no runner: %v", err)
-	}
+	machine, revoked, mcpOnly := uuid.New(), uuid.New(), uuid.New()
 	var unwired *UnwiredError
-	if _, _, err := x.IssueRunnerKey(ctx, c, id); !errors.As(err, &unwired) {
-		t.Errorf("keys unwired: %v", err)
+	if _, err := x.SetDataplane(ctx, c, id, &machine); !errors.As(err, &unwired) {
+		t.Errorf("machines unwired: %v", err)
+	}
+	for _, m := range []uuid.UUID{machine, revoked, mcpOnly} {
+		clientExec(t, d, c.Workspace, `INSERT INTO dataplanes (id, workspace_id, name, key_hash, key_prefix, created_at) VALUES ($1, $2, 'm', $3, 'p', now())`, m, c.Workspace.ID(), m.String())
+	}
+	xm := NewClients(s, ClientPorts{APIURL: "https://api.test/", MCPNames: clientFakeConnections{}, Connections: clientFakeConnections{}, Machines: clientFakeMachines{
+		machine.String(): {Harness: true}, revoked.String(): {Harness: true, Revoked: true}, mcpOnly.String(): {},
+	}})
+	unknown := uuid.New()
+	for _, m := range []uuid.UUID{unknown, revoked, mcpOnly} {
+		if _, err := xm.SetDataplane(ctx, c, id, &m); !errors.Is(err, ErrClientMachineUnusable) {
+			t.Errorf("machine %s: %v", m, err)
+		}
+	}
+	if _, err := xm.SetDataplane(ctx, c, other.ID, &machine); !errors.Is(err, ErrClientNoRunner) {
+		t.Errorf("not a harness client: %v", err)
+	}
+	if _, err := xm.SetDataplane(ctx, c, uuid.New(), &machine); !errors.Is(err, ErrClientNotFound) {
+		t.Errorf("no client: %v", err)
+	}
+	if v, err := xm.SetDataplane(ctx, c, id, &machine); err != nil || v.DataplaneID == nil || *v.DataplaneID != machine {
+		t.Fatalf("bound %+v %v", v.DataplaneID, err)
+	}
+	var bound []store.ClientRow
+	if err := s.read(ctx, c.Workspace, func(sess db.Session) error {
+		var err error
+		bound, err = clientStore().OnDataplane(ctx, sess, machine)
+		return err
+	}); err != nil || len(bound) != 1 || bound[0].ID != id {
+		t.Fatalf("on the machine %+v %v", bound, err)
+	}
+	if v, err := xm.SetDataplane(ctx, c, id, nil); err != nil || v.DataplaneID != nil {
+		t.Fatalf("unbound %+v %v", v.DataplaneID, err)
+	}
+	if _, err := xm.SetDataplane(ctx, c, id, &machine); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.write(ctx, c.Workspace, func(sess db.Session) error {
+		return clientStore().UnbindDataplane(ctx, sess, machine, time.Now())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := x.Get(ctx, c, id); err != nil || v.DataplaneID != nil {
+		t.Fatalf("unbound with its machine %+v %v", v.DataplaneID, err)
 	}
 	clientExec(t, d, c.Workspace, `DELETE FROM agents WHERE harness_client_id = $1`, id)
 	if err := x.Delete(ctx, c, id); err != nil {

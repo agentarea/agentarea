@@ -159,7 +159,7 @@ func (Store) EndMembership(ctx context.Context, s db.Session, userID string, ema
 	return qs.DeactivateUserAPIKeys(ctx, DeactivateUserAPIKeysParams{Now: naive(now), WorkspaceID: ws, CreatedBy: userID})
 }
 
-func apiKey(id uuid.UUID, name, prefix string, active bool, expires pgtype.Timestamp, count int32, last, created pgtype.Timestamp, agent uuid.NullUUID, createdBy string, client uuid.NullUUID) domain.APIKey {
+func apiKey(id uuid.UUID, name, prefix string, active bool, expires pgtype.Timestamp, count int32, last, created pgtype.Timestamp, agent uuid.NullUUID, createdBy string) domain.APIKey {
 	k := domain.APIKey{
 		ID: id.String(), Name: name, TokenPrefix: prefix, IsActive: active, ExpiresAt: timePtr(expires),
 		AccessCount: int(count), LastAccessedAt: timePtr(last), CreatedAt: created.Time, CreatedBy: createdBy,
@@ -167,10 +167,6 @@ func apiKey(id uuid.UUID, name, prefix string, active bool, expires pgtype.Times
 	if agent.Valid {
 		a := agent.UUID.String()
 		k.AgentID = &a
-	}
-	if client.Valid {
-		c := client.UUID.String()
-		k.ClientID = &c
 	}
 	return k
 }
@@ -184,7 +180,7 @@ func (Store) APIKeyByID(ctx context.Context, s db.Session, id uuid.UUID) (domain
 	if err != nil {
 		return domain.APIKey{}, false, err
 	}
-	return apiKey(r.ID, r.Name, r.TokenPrefix, r.IsActive, r.ExpiresAt, r.AccessCount, r.LastAccessedAt, r.CreatedAt, r.AgentID, r.CreatedBy, r.ClientID), true, nil
+	return apiKey(r.ID, r.Name, r.TokenPrefix, r.IsActive, r.ExpiresAt, r.AccessCount, r.LastAccessedAt, r.CreatedAt, r.AgentID, r.CreatedBy), true, nil
 }
 
 // ListAPIKeys is the session workspace's keys of every flavour, newest
@@ -200,20 +196,7 @@ func (Store) ListAPIKeys(ctx context.Context, s db.Session, createdBy *string, a
 	}
 	out := make([]domain.APIKey, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, apiKey(r.ID, r.Name, r.TokenPrefix, r.IsActive, r.ExpiresAt, r.AccessCount, r.LastAccessedAt, r.CreatedAt, r.AgentID, r.CreatedBy, r.ClientID))
-	}
-	return out, nil
-}
-
-// ListClientAPIKeys is the session workspace's keys bound to a client, revoked ones included, newest first.
-func (Store) ListClientAPIKeys(ctx context.Context, s db.Session, clientID uuid.UUID) ([]domain.APIKey, error) {
-	rows, err := New(s.Q()).ListClientAPIKeys(ctx, ListClientAPIKeysParams{WorkspaceID: s.Workspace().ID(), ClientID: uuid.NullUUID{UUID: clientID, Valid: true}})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]domain.APIKey, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, apiKey(r.ID, r.Name, r.TokenPrefix, r.IsActive, r.ExpiresAt, r.AccessCount, r.LastAccessedAt, r.CreatedAt, r.AgentID, r.CreatedBy, r.ClientID))
+		out = append(out, apiKey(r.ID, r.Name, r.TokenPrefix, r.IsActive, r.ExpiresAt, r.AccessCount, r.LastAccessedAt, r.CreatedAt, r.AgentID, r.CreatedBy))
 	}
 	return out, nil
 }
