@@ -101,6 +101,18 @@ func TestAnAcceptanceCheckRunsOnItsStartersGrantNotTheExecutors(t *testing.T) {
 	}
 }
 
+func TestACheckerOnAClientIsRefused(t *testing.T) {
+	g := &invokeGraph{grants: map[string]bool{}}
+	s, p, checker := delegationWorld(g)
+	s.d.Agents = fakeAgents{checker: agentsapi.Definition{Name: "checker", ClientID: "client-1"}}
+	g.grants[authz.UserSubject(p.UserID)+" "+checker] = true
+	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: uuid.NewString(), TargetAgentID: checker,
+		TargetAgentName: "checker", RunBudget: dec("1"), Acceptance: true})
+	if err != nil || out.Status != "failed" || !strings.Contains(out.Error, "runs on a client") {
+		t.Fatalf("a checker that would work in the task's own files: %+v %v", out, err)
+	}
+}
+
 func TestADelegationTheGraphCannotAnswerIsAnError(t *testing.T) {
 	boom := errors.New("graph unreachable")
 	s, p, child := delegationWorld(&invokeGraph{err: boom})

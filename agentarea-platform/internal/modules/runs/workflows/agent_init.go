@@ -133,6 +133,7 @@ func (r *agentRun) adoptResume(ctx workflow.Context, resume *RunResume) {
 		r.emit(ctx, domain.EventTaskRetried, map[string]any{"iteration": s.CurrentIteration + 1})
 	}
 	if resume.Message != "" {
+		r.acceptanceOver = true
 		payload := map[string]any{"message": resume.Message}
 		if len(resume.Sender) > 0 {
 			sender := map[string]any{}
@@ -225,7 +226,7 @@ func (r *agentRun) reloadConfig(ctx workflow.Context) error {
 		if r.runStartedAt != nil {
 			started = *r.runStartedAt
 		}
-		prompt := domain.SystemPrompt(name, instruction, domain.FirstMessageIsTheTask, r.goal.SuccessCriteria, r.a2uiAvailable(), started)
+		prompt := domain.SystemPrompt(name, instruction, domain.FirstMessageIsTheTask, r.criteria(), r.a2uiAvailable(), started)
 		r.messages = append(r.messages, Message{Role: "system", Content: prompt})
 	}
 	return nil
@@ -372,6 +373,7 @@ func (r *agentRun) restore(ctx workflow.Context, req AgentRunRequest, s *Continu
 	r.validationTerminal = s.ValidationTerminal
 	r.acceptanceRepairs = s.AcceptanceRepairs
 	r.acceptanceChecks = s.AcceptanceChecks
+	r.acceptanceOver = s.AcceptanceOver
 	r.pending = s.PendingEvents
 	r.budgetWarningSent = s.BudgetWarningSent
 	r.currency = s.Currency

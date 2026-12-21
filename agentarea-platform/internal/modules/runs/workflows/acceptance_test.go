@@ -4,8 +4,14 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 )
 
 // acceptedRun is a saved task whose acceptance check runs agent-9, with repairs left.
@@ -52,8 +58,7 @@ func TestARejectedResultGoesBackToTheExecutorWithTheNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(rows), `acceptance_failed`) || !strings.Contains(string(rows), "The total is missing VAT.") ||
-		!strings.Contains(string(rows), "Their requirements for this result") {
+	if !strings.Contains(string(rows), `acceptance_failed`) || !strings.Contains(string(rows), "The total is missing VAT.") {
 		t.Fatalf("the executor's conversation lacks the checker's notes: %s", rows)
 	}
 	if len(f.created) != 2 {
@@ -115,5 +120,117 @@ func TestVerdictIsTheJSONObjectInTheCheckersReply(t *testing.T) {
 		if !ok || got != *want {
 			t.Fatalf("%q: verdict %+v, %v", reply, got, ok)
 		}
+	}
+}
+
+func TestTheExecutorIsToldOfTheCheckBeforeItStartsAndTheNotesAreTheCheckers(t *testing.T) {
+	f, req := acceptedRun(1, text(`{"pass": false, "notes": "No VAT."}`), text(`{"pass": true}`))
+	f.llm[parentTask] = turns(calls(complete("c1", "100")), calls(complete("c2", "120")))
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	result(t, env)
+	var system, user int
+	for _, row := range f.rows[parentTask] {
+		b, err := json.Marshal(row)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "acceptance check") && strings.Contains(string(b), `"system"`) {
+			system++
+		}
+		if strings.Contains(string(b), "No VAT.") && strings.Contains(string(b), `"role":"user"`) {
+			user++
+		}
+	}
+	if system == 0 {
+		t.Fatal("the system prompt does not say the task has a check")
+	}
+	if user != 0 {
+		t.Fatal("the checking agent's words were passed off as a message of the platform or the user")
+	}
+}
+
+func TestACheckWhoseRunFailsIsClosedAndReported(t *testing.T) {
+	f, req := acceptedRun(2)
+	f.llm[childTask] = func(LLMCallRequest, int32) (LLMCallResult, error) {
+		return LLMCallResult{}, temporal.NewNonRetryableApplicationError("413 request too large", "BadRequest", nil)
+	}
+	f.llm[parentTask] = turns(calls(complete("c1", "Done.")))
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	res := result(t, env)
+	if res.Status != StatusBlocked || res.FailureReason != "acceptance_unavailable" || !strings.Contains(res.ErrorMessage, "413 request too large") {
+		t.Fatalf("result = %+v", res)
+	}
+	if failed := f.eventData(parentTask, domain.EventDelegationFailed); len(failed) != 1 || failed[0]["child_task_id"] != childTask {
+		t.Fatalf("delegation.failed = %+v", failed)
+	}
+	if len(f.closed) != 1 || f.closed[0].TaskID != childTask {
+		t.Fatalf("the check's task stays open: %+v", f.closed)
+	}
+}
+
+func TestAPersonWritingIntoTheTaskJudgesItsAnswer(t *testing.T) {
+	f, req := acceptedRun(2, text(`{"pass": true}`), text(`{"pass": false, "notes": "not a greeting"}`))
+	params := sessionRequest()
+	params.WorkflowMetadata = req.WorkflowMetadata
+	f.llm[parentTask] = turns(calls(complete("c1", "Hello.")), calls(complete("c2", "You are welcome.")))
+	env := newEnv(t, f)
+	env.RegisterDelayedCallback(func() {
+		env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: map[string]any{"message": "thanks"}})
+	}, 10*time.Minute)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, params)
+
+	if res := result(t, env); !res.Success || res.FinalResponse != "You are welcome." || len(f.created) != 1 {
+		t.Fatalf("result = %+v, checks = %d", res, len(f.created))
+	}
+}
+
+func TestAnExecutorOnARunnerIsCheckedAndSentTheNotes(t *testing.T) {
+	f, req := acceptedRun(2, text(`{"pass": false, "notes": "The total is missing VAT."}`), text(`{"pass": true}`))
+	req.WorkflowMetadata[runnerClientKey] = "client-1" // pragma: allowlist secret
+	runner := &fakeRunner{reply: func(n int) (RunnerTurnResult, error) {
+		return RunnerTurnResult{Status: "completed", Response: []string{"Total 100.", "Total 120 with VAT."}[n-1]}, nil
+	}}
+	env := newEnv(t, f)
+	env.RegisterActivityWithOptions(runner.run, activity.RegisterOptions{Name: api.ActivityRunRunnerTurn})
+	env.RegisterActivityWithOptions(runner.deliver, activity.RegisterOptions{Name: api.ActivityDeliverToRunner})
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	if res := result(t, env); !res.Success || res.FinalResponse != "Total 120 with VAT." || len(f.created) != 2 {
+		t.Fatalf("result = %+v, checks = %d", res, len(f.created))
+	}
+	if len(runner.turns) != 2 || !strings.Contains(runner.turns[1].Message, "The total is missing VAT.") {
+		t.Fatalf("turns = %+v", runner.turns)
+	}
+}
+
+func TestARejectedRunnerResultWithoutRepairsGoesToAPerson(t *testing.T) {
+	f, req := acceptedRun(0, text(`{"pass": false, "notes": "Wrong client."}`))
+	req.WorkflowMetadata[runnerClientKey] = "client-1" // pragma: allowlist secret
+	runner := &fakeRunner{reply: func(int) (RunnerTurnResult, error) {
+		return RunnerTurnResult{Status: "completed", Response: "Sent."}, nil
+	}}
+	env := newEnv(t, f)
+	env.RegisterActivityWithOptions(runner.run, activity.RegisterOptions{Name: api.ActivityRunRunnerTurn})
+	env.RegisterActivityWithOptions(runner.deliver, activity.RegisterOptions{Name: api.ActivityDeliverToRunner})
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	if res := result(t, env); res.Success || res.Status != StatusBlocked || res.FailureReason != "acceptance_failed" {
+		t.Fatalf("result = %+v", res)
+	}
+}
+
+func TestTheCheckerIsToldTheTasksCriteria(t *testing.T) {
+	f, req := acceptedRun(2, text(`{"pass": true}`))
+	req.TaskParameters[api.ParamSuccessCriteria] = []any{"Totals include VAT"}
+	f.llm[parentTask] = turns(calls(complete("c1", "120")))
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	if result(t, env); len(f.created) != 1 || !strings.Contains(f.created[0].Message, "Totals include VAT") {
+		t.Fatalf("created = %+v", f.created)
 	}
 }

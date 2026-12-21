@@ -81,6 +81,8 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 		return DelegationOutput{}, err
 	case def.Archived:
 		return failed(fmt.Errorf("agent %s is archived", in.TargetAgentID))
+	case in.Acceptance && def.ClientID != "":
+		return failed(fmt.Errorf("agent %s runs on a client, which works in the task's own files; a check needs an agent the platform runs", in.TargetAgentID))
 	case def.ClientID == "" && agent.ModelID == "":
 		return failed(fmt.Errorf("agent %s has no model configured", in.TargetAgentID))
 	}

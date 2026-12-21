@@ -519,6 +519,9 @@ func (r *agentRun) settleRunnerTurn() {
 }
 
 func (r *agentRun) completeRunnerTurn(ctx workflow.Context, response string) error {
+	if accepted, err := r.acceptedRunnerTurn(ctx, response); err != nil || !accepted {
+		return err
+	}
 	r.success = true
 	r.finalResponse = response
 	r.status = StatusCompleted

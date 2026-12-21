@@ -292,7 +292,7 @@ func (r *agentRun) resetForFollowUp() {
 	r.validationState = "pending"
 	r.validationRepairs = 0
 	r.validationTerminal = false
-	r.acceptanceRepairs = 0
+	r.acceptanceOver = true
 }
 
 // accountInference adds a paid model call to the run's spend and tokens.
