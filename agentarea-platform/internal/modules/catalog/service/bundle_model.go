@@ -1198,7 +1198,7 @@ func (c *checker) acceptance(v any, loc []any) *BundleAcceptance {
 	out := BundleAcceptance{Repairs: BundleAcceptanceDefaultRepairs}
 	out.Agent = c.requiredStr(f, "agent", 1, 0)
 	if rv, ok := f.get("repairs"); ok && rv != nil {
-		if n, ok := c.integer(rv, 0, BundleAcceptanceMaxRepairs, f.at("repairs")); ok {
+		if n, ok := c.integer(rv, 0, BundleAcceptanceMaxRepairs, f.at("repairs")); ok && n >= 0 && n <= BundleAcceptanceMaxRepairs {
 			out.Repairs = int(n)
 		}
 	}
