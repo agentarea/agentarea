@@ -22,6 +22,9 @@ const versionAcceptanceCheck = "completion-acceptance-check"
 
 const defaultAcceptanceRepairs = 2
 
+// acceptanceCallName names the check's subtask in its events.
+const acceptanceCallName = "acceptance_check"
+
 type acceptanceCheck struct {
 	AgentID string
 	Repairs int
@@ -104,7 +107,7 @@ func (r *agentRun) checkAcceptance(ctx workflow.Context, a acceptanceCheck, resu
 	r.acceptanceChecks++
 	childID := fmt.Sprintf("acceptance-%s-%d", r.executionID, r.acceptanceChecks)
 	target := api.Delegate{AgentID: a.AgentID, AgentName: "acceptance check"}
-	call := ToolCall{ID: childID, Name: "acceptance_check"}
+	call := ToolCall{ID: childID, Name: acceptanceCallName}
 	r.emit(ctx, domain.EventDelegationStarted, map[string]any{
 		"tool_name": call.Name, "tool_call_id": call.ID, "iteration": r.iteration, "message": truncateRunes(result, 200),
 		"target_agent_id": a.AgentID, "target_agent_name": target.AgentName, "reserved_budget": budget.String(), "acceptance": true,

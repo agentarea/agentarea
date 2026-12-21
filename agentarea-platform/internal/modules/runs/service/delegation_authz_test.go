@@ -83,6 +83,24 @@ func TestADelegationTheGraphGrantsGoesOn(t *testing.T) {
 	}
 }
 
+func TestAnAcceptanceCheckRunsOnItsStartersGrantNotTheExecutors(t *testing.T) {
+	g := &invokeGraph{grants: map[string]bool{}}
+	s, p, checker := delegationWorld(g)
+	in := DelegationInput{ParentTaskID: uuid.NewString(), TargetAgentID: checker, TargetAgentName: "checker", RunBudget: dec("1"), Acceptance: true}
+	out, err := s.CreateDelegationTask(context.Background(), p, in)
+	if err != nil || out.Status != "failed" || !strings.Contains(out.Error, authz.ErrDenied.Error()) {
+		t.Fatalf("a check its starter may not run: %+v %v", out, err)
+	}
+	want := authz.UserSubject(p.UserID) + " " + authz.CanInvoke + " " + authz.ObjectRef(authz.TypeResource, checker)
+	if len(g.asked) != 1 || g.asked[0] != want {
+		t.Fatalf("asked %v, want %s", g.asked, want)
+	}
+	g.grants[authz.UserSubject(p.UserID)+" "+checker] = true
+	if _, err := s.CreateDelegationTask(context.Background(), p, in); !errors.Is(err, errReachedDB) {
+		t.Fatalf("a check its starter may run stopped before storing its task: %v", err)
+	}
+}
+
 func TestADelegationTheGraphCannotAnswerIsAnError(t *testing.T) {
 	boom := errors.New("graph unreachable")
 	s, p, child := delegationWorld(&invokeGraph{err: boom})

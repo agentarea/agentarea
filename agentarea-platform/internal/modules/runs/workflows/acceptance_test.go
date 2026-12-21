@@ -27,7 +27,7 @@ func TestAnAcceptedResultCompletesTheTaskAndTheCheckerChangesNoFiles(t *testing.
 	if !res.Success || res.Status != StatusCompleted || res.FinalResponse != "The answer is 42." {
 		t.Fatalf("result = %+v", res)
 	}
-	if len(f.created) != 1 || f.created[0].TargetAgentID != "agent-9" || !f.created[0].OwnFiles {
+	if len(f.created) != 1 || f.created[0].TargetAgentID != "agent-9" || !f.created[0].OwnFiles || !f.created[0].Acceptance {
 		t.Fatalf("created = %+v", f.created)
 	}
 	if !strings.Contains(f.created[0].Message, "Find the answer") || !strings.Contains(f.created[0].Message, "The answer is 42.") {

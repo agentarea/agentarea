@@ -363,7 +363,7 @@ func (r *agentRun) runChild(ctx workflow.Context, c ToolCall, target api.Delegat
 		req := CreateDelegationTaskRequest{
 			Principal: r.principal, ParentTaskID: r.taskID, TargetAgentID: target.AgentID, TargetAgentName: target.AgentName,
 			Message: message, ParentPolicy: r.cfg.Policy, RunBudget: &budget, ExecutionID: childID,
-			WorkspaceTaskID: r.filesTask(), OwnFiles: own,
+			WorkspaceTaskID: r.filesTask(), OwnFiles: own, Acceptance: c.Name == acceptanceCallName,
 		}
 		if err := workflow.ExecuteActivity(activityCtx(rowCtx, api.ActivityCreateDelegationTask, "", 0), api.ActivityCreateDelegationTask, req).Get(rowCtx, &created); err != nil {
 			return AgentRunResult{}, err

@@ -301,7 +301,7 @@ func (a *Activities) CreateDelegationTask(ctx context.Context, req CreateDelegat
 	out, err := a.svc.CreateDelegationTask(ctx, principal(req.Principal), service.DelegationInput{
 		ParentTaskID: req.ParentTaskID, TargetAgentID: req.TargetAgentID, TargetAgentName: req.TargetAgentName,
 		Message: req.Message, ParentPolicy: req.ParentPolicy, RunBudget: req.RunBudget, ExecutionID: req.ExecutionID,
-		WorkspaceTaskID: req.WorkspaceTaskID, OwnFiles: req.OwnFiles,
+		WorkspaceTaskID: req.WorkspaceTaskID, OwnFiles: req.OwnFiles, Acceptance: req.Acceptance,
 	})
 	return CreateDelegationTaskResult(out), err
 }
