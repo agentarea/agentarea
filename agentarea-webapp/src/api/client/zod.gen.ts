@@ -1903,6 +1903,7 @@ export const zAgentResponse = z.object({
     .array(z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig]))
     .nullish(),
   update_available: z.boolean().optional().default(false),
+  bundle: z.string().nullish().default(null),
 });
 
 /**
@@ -5953,6 +5954,7 @@ export const zAgentResponseWritable = z.object({
     )
     .nullish(),
   update_available: z.boolean().optional().default(false),
+  bundle: z.string().nullish().default(null),
 });
 
 /**
@@ -8826,6 +8828,7 @@ export const zGetAllTasksV1TasksGetQuery = z.object({
     )
     .nullish(),
   created_by: z.string().nullish(),
+  agent_id: z.uuid().nullish(),
   search: z.string().nullish(),
   top_level: z.boolean().optional().default(false),
   limit: z.int().gte(1).lte(1000).optional().default(100),

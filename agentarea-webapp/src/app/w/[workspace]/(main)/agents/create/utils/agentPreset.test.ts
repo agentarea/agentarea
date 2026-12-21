@@ -13,12 +13,19 @@ const preset: AgentPresetResponse = {
     {
       type: "code",
       name: "agentarea/web",
-      settings: { disabled_methods: ["fetch"], requires_user_confirmation: true },
+      settings: {
+        disabled_methods: ["fetch"],
+        requires_user_confirmation: true,
+      },
     },
     { type: "connection", name: "github", settings: { allowed_tools: null } },
   ],
   skills: [
-    { id: "11111111-1111-4111-8111-111111111111", name: "triage", description: null },
+    {
+      id: "11111111-1111-4111-8111-111111111111",
+      name: "triage",
+      description: null,
+    },
   ],
   unavailable_skills: ["refunds"],
   triggers: [
@@ -54,7 +61,11 @@ describe("presetFormValues", () => {
       ],
       openapi_configs: [],
       carried_tools: [
-        { type: "connection", name: "github", settings: { allowed_tools: null } },
+        {
+          type: "connection",
+          name: "github",
+          settings: { allowed_tools: null },
+        },
       ],
     });
     expect(values.skills).toEqual([
@@ -88,7 +99,11 @@ describe("presetFormValues", () => {
 describe("preferredModelId", () => {
   const instances = [
     { id: "gpt", model_name: "openai/gpt-4o", is_active: true },
-    { id: "sonnet-off", model_name: "anthropic/claude-sonnet-4", is_active: false },
+    {
+      id: "sonnet-off",
+      model_name: "anthropic/claude-sonnet-4",
+      is_active: false,
+    },
   ];
 
   it("picks the first preference an active workspace model satisfies", () => {
@@ -96,7 +111,9 @@ describe("preferredModelId", () => {
   });
 
   it("returns null when nothing matches", () => {
-    expect(preferredModelId({ preferred_models: ["o3"] }, instances)).toBeNull();
+    expect(
+      preferredModelId({ preferred_models: ["o3"] }, instances)
+    ).toBeNull();
     expect(preferredModelId({}, instances)).toBeNull();
   });
 });

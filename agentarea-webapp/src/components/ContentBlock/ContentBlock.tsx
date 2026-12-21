@@ -12,6 +12,19 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import Link from "@/components/WorkspaceLink";
 import { cn } from "@/lib/utils";
 
+/**
+ * The subheader band under a page header. ContentBlock draws it from its
+ * `subheader` prop; a page nested in another page's ContentBlock (an agent's
+ * tab) draws it itself, so both look the same.
+ */
+export function ContentSubheader({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex h-[42px] shrink-0 items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4 dark:border-zinc-700 dark:bg-zinc-800 md:gap-10 touch-targets">
+      {children}
+    </div>
+  );
+}
+
 type ContentBlockProps = {
   children: React.ReactNode;
   subheader?: React.ReactNode;
@@ -147,11 +160,7 @@ export default function ContentBlock({
           )}
         </div>
       )}
-      {subheader && (
-        <div className="flex h-[42px] shrink-0 items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4 dark:border-zinc-700 dark:bg-zinc-800 md:gap-10 touch-targets">
-          {subheader}
-        </div>
-      )}
+      {subheader && <ContentSubheader>{subheader}</ContentSubheader>}
 
       <div className={cn("h-full overflow-auto px-4 py-5", className)}>
         {children}

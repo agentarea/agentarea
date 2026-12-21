@@ -1,26 +1,14 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
-import { FormSkeleton } from "@/components/Skeleton";
-import AgentEditContent from "./AgentEditContent";
+import AgentSettingsPage from "./AgentSettingsPage";
 
 export const metadata: Metadata = {
-  title: "Agent Settings",
+  title: "Agent Role and Model",
 };
 
-interface AgentSettingsPageProps {
-  params: Promise<{
-    id: string;
-  }>;
-}
-
-export default async function AgentSettingsPage({
+export default function AgentRolePage({
   params,
-}: AgentSettingsPageProps) {
-  const resolvedParams = await params;
-
-  return (
-    <Suspense fallback={<FormSkeleton className="p-4" />}>
-      <AgentEditContent agentId={resolvedParams.id} />
-    </Suspense>
-  );
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return <AgentSettingsPage params={params} sections={["role"]} />;
 }

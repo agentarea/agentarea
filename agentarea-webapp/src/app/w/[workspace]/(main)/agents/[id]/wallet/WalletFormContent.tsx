@@ -15,7 +15,6 @@ import EmptyState from "@/components/EmptyState";
 import FormError from "@/components/FormError";
 import FormLabel from "@/components/FormLabel/FormLabel";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { StatusIndicator } from "@/components/ui/status-indicator";
 import { AnimatedTabs } from "@/components/ui/animated-tabs";
 import { Badge } from "@/components/ui/badge";
 import Divider from "@/components/ui/divider";
@@ -27,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StatusIndicator } from "@/components/ui/status-indicator";
 import {
   useAgentWallet,
   useCreateWallet,

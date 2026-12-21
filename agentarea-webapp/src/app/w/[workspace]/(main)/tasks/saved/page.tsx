@@ -41,6 +41,7 @@ export default async function SavedTasksPage({
             viewMode="table"
             columns={[
               { header: t("savedName"), barClassName: "h-4 w-64" },
+              { header: t("savedWhen"), barClassName: "h-4 w-24" },
               { header: t("agent"), barClassName: "h-4 w-28" },
               { header: "", barClassName: "h-6 w-20" },
             ]}

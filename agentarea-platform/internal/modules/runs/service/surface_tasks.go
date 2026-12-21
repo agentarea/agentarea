@@ -31,9 +31,11 @@ import (
 type TaskQuery struct {
 	Statuses  []string
 	CreatedBy *string
-	Search    *string
-	Limit     int
-	Offset    int
+	// AgentID narrows the page to one agent's tasks; validated as a UUID by the handler.
+	AgentID *string
+	Search  *string
+	Limit   int
+	Offset  int
 	// TopLevel leaves subtasks out: they show inside the task that delegated them.
 	TopLevel bool
 }
@@ -94,8 +96,16 @@ func (s *Surface) ListTasks(ctx context.Context, q TaskQuery) ([]wirejson.Object
 		escaped := likeEscape(*q.Search)
 		search = store.Text(&escaped)
 	}
+	agent := uuid.NullUUID{}
+	if q.AgentID != nil {
+		id, err := uuid.Parse(*q.AgentID)
+		if err != nil {
+			return nil, s.internal(ctx, "Failed to get all tasks", err)
+		}
+		agent = uuid.NullUUID{UUID: id, Valid: true}
+	}
 	rows, err := queries.SurfaceTaskPage(ctx, store.SurfaceTaskPageParams{
-		WorkspaceID: c.Workspace.ID(), Statuses: statuses, CreatedBy: store.Text(q.CreatedBy),
+		WorkspaceID: c.Workspace.ID(), Statuses: statuses, CreatedBy: store.Text(q.CreatedBy), AgentID: agent,
 		Search: search, SearchAgentIds: searchAgents, Skip: int32(q.Offset), MaxRows: int32(q.Limit),
 		TopLevel: q.TopLevel,
 	})

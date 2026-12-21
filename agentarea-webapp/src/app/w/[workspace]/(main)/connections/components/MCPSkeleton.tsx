@@ -4,21 +4,25 @@ import {
   type SkeletonColumn,
 } from "@/components/Skeleton";
 import { CARD_GRID_DENSE } from "@/lib/collectionGrids";
+import {
+  CONNECTION_COLUMNS,
+  CONNECTIONS_TABLE_CLASS,
+} from "./connectionColumns";
 
 // MCPInstanceCard / OpenAPIConnectionCard: icon + status/type subtitle, no body.
 function MCPCardSkeleton() {
   return <LinkedCardSkeleton icon subtitle />;
 }
 
-/** Skeleton columns matching the unified connections table (Type + 5 cols). */
-export function mcpSkeletonColumns(t: (key: string) => string): SkeletonColumn[] {
-  return [
-    { header: t("filters.type"), barClassName: "h-5 w-16 rounded-full" },
-    { header: t("table.name"), barClassName: "h-4 w-40" },
-    { header: t("table.description"), barClassName: "h-3 w-48" },
-    { header: t("table.usedBy"), barClassName: "h-4 w-20" },
-    { header: t("table.state"), barClassName: "h-5 w-20 rounded-full" },
-  ];
+/** The connections table's columns, headers and widths, without data. */
+export function mcpSkeletonColumns(
+  t: (key: string) => string
+): SkeletonColumn[] {
+  return CONNECTION_COLUMNS.map((column) => ({
+    header: t(column.labelKey),
+    headerClassName: column.headerClassName,
+    barClassName: column.barClassName,
+  }));
 }
 
 interface MCPSkeletonProps {
@@ -26,16 +30,14 @@ interface MCPSkeletonProps {
   columns: SkeletonColumn[];
 }
 
-export default function MCPSkeleton({
-  viewMode,
-  columns,
-}: MCPSkeletonProps) {
+export default function MCPSkeleton({ viewMode, columns }: MCPSkeletonProps) {
   return (
     <div className="py-1">
       <CollectionSkeleton
         viewMode={viewMode}
         columns={columns}
         rows={8}
+        tableClassName={CONNECTIONS_TABLE_CLASS}
         gridClassName={CARD_GRID_DENSE}
         count={10}
         Card={MCPCardSkeleton}

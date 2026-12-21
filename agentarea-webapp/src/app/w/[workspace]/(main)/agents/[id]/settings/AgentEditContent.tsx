@@ -1,17 +1,20 @@
+import type { AgentFormSection } from "../../shared/AgentForm";
 import {
   loadAgentEditData,
   loadAgentKeys,
   loadDelegationData,
 } from "../../shared/useAgentData";
 import AgentEditClient from "./AgentEditClient";
-import AgentTriggers from "./AgentTriggers";
 
 interface AgentEditContentProps {
   agentId: string;
+  /** The part of the agent's settings this page edits. */
+  sections: AgentFormSection[];
 }
 
 export default async function AgentEditContent({
   agentId,
+  sections,
 }: AgentEditContentProps) {
   const [agentData, delegation] = await Promise.all([
     loadAgentEditData(agentId),
@@ -36,7 +39,7 @@ export default async function AgentEditContent({
       initialData={agentData.initialData}
       delegation={delegation}
       a2aAccess={a2aAddress ? { address: a2aAddress, keys: agentKeys } : null}
-      triggers={<AgentTriggers agentId={id} />}
+      sections={sections}
     />
   );
 }

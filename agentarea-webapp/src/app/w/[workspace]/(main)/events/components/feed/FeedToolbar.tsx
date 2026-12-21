@@ -126,12 +126,15 @@ export default function FeedToolbar({
   platformStreams,
   sourceTypes,
   sources,
+  loading = false,
 }: {
   streams: { id: string; name: string }[];
   platformStreams: string[];
   sourceTypes: SourceType[];
   /** Every source of the workspace's own streams, by its id. */
   sources: Record<string, FeedSource>;
+  /** The streams are not read yet: their select holds its place. */
+  loading?: boolean;
 }) {
   const t = useTranslations("EventsPage");
   const router = useWorkspaceRouter();
@@ -186,7 +189,7 @@ export default function FeedToolbar({
   ];
   // A workspace with no stream of its own has nothing to pick here: no
   // dropdown with a lone "All".
-  if (outsideStreams.length > 0) {
+  if (loading || outsideStreams.length > 0) {
     filters.push({
       label: t("list.stream"),
       groups: [

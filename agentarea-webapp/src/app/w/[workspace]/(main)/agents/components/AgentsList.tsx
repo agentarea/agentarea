@@ -1,16 +1,28 @@
 import { getTranslations } from "next-intl/server";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import { BundleBadge } from "@/components/BundleBadge";
 import GridAndTableViews from "@/components/GridAndTableViews/GridAndTableViews";
-import { StatusIndicator } from "@/components/ui/status-indicator";
-import { cn } from "@/lib/utils";
+import { Hint } from "@/components/ui/hint";
 import { agentPath, type Agent } from "@/types";
 import type { AgentToolIcon } from "@/utils/agentToolIcons";
 import AgentCard from "./AgentCard";
-import { AGENT_COLUMNS, AGENTS_GRID_CLASS } from "./agentColumns";
+import {
+  AGENT_COLUMNS,
+  agentColumnLayout,
+  AGENTS_GRID_CLASS,
+  AGENTS_TABLE_CLASS,
+} from "./agentColumns";
+import { AgentInbound } from "./AgentInbound";
+import { AgentLastTask, type LastTask } from "./AgentLastTask";
 import { AgentModel } from "./AgentModel";
-import { AgentToolIcons } from "./AgentToolIcons";
+import { AgentConnections } from "./AgentToolIcons";
+import type { AgentInbound as Inbound } from "./inbound";
 
-type AgentWithToolIcons = Agent & { tool_icons?: AgentToolIcon[] };
+type AgentWithToolIcons = Agent & {
+  tool_icons?: AgentToolIcon[];
+  last_task?: LastTask | null;
+  inbound?: Inbound;
+};
 
 interface AgentsListProps {
   initialAgents: AgentWithToolIcons[];
@@ -24,66 +36,46 @@ export default async function AgentsList({
   const t = await getTranslations("AgentsPage");
 
   const renderers = {
+    // Where the agent came from rides with its name: a bundle install says so.
     name: (value: string, item: Agent) => (
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <AgentAvatar agent={item} size="xs" />
-        <span className="truncate font-medium">{value}</span>
+        <span className="min-w-0 truncate font-medium">{value}</span>
+        {item.bundle && (
+          <BundleBadge
+            label={item.bundle}
+            title={`${t("fromBundle", { name: item.bundle })}\n${t("fromBundleHint")}`}
+            className="max-w-[140px]"
+            wrapperClassName="ml-auto shrink-0"
+          />
+        )}
       </div>
     ),
+    // The cell is one cut line; the whole text is on hover.
     description: (value: string) => (
-      <span className="block truncate text-xs text-muted-foreground">
-        {value || "-"}
-      </span>
+      <Hint label={value}>
+        <span className="block truncate text-xs text-muted-foreground">
+          {value || "-"}
+        </span>
+      </Hint>
     ),
     model_info: (_value: unknown, item: Agent) => <AgentModel agent={item} />,
-    active_task_count: (value: number) =>
-      value > 0 ? (
-        <StatusIndicator
-          kind="running"
-          size="sm"
-          aria-label={`${value} ${t("activeTasks")}`}
-          title={`${value} ${t("activeTasks")}`}
-        >
-          {value}
-        </StatusIndicator>
-      ) : (
-        <span className="text-xs text-muted-foreground">—</span>
-      ),
-    tools: (_value: unknown, item: AgentWithToolIcons) => {
-      const toolIcons = item.tool_icons ?? [];
-
-      if (toolIcons.length === 0) {
-        return <span className="text-xs text-muted-foreground">-</span>;
-      }
-
-      return (
-        <div className="flex items-center gap-2">
-          <AgentToolIcons maxDisplay={3} tools={toolIcons} />
-          <span className="text-xs text-muted-foreground">
-            {toolIcons.length}
-          </span>
-        </div>
-      );
-    },
+    last_task: (value: LastTask | null) => <AgentLastTask task={value} />,
+    inbound: (_value: unknown, item: AgentWithToolIcons) => (
+      <AgentInbound inbound={item.inbound} />
+    ),
+    tools: (_value: unknown, item: AgentWithToolIcons) => (
+      <AgentConnections tools={item.tool_icons ?? []} />
+    ),
   };
 
-  const agentColumns = AGENT_COLUMNS.map((column) => {
-    const hideOnMobile = ["description", "model_info", "tools"].includes(
-      column.accessor
-    );
-
-    return {
-      accessor: column.accessor,
-      header: t(column.labelKey),
-      headerClassName: hideOnMobile ? "hidden md:table-cell" : undefined,
-      cellClassName: cn(
-        column.cellClassName,
-        hideOnMobile && "hidden md:table-cell"
-      ),
-      rowLink: column.accessor === "name",
-      render: renderers[column.accessor as keyof typeof renderers],
-    };
-  });
+  const agentColumns = AGENT_COLUMNS.map((column) => ({
+    accessor: column.accessor,
+    header: t(column.labelKey),
+    ...agentColumnLayout(column),
+    rowLink: column.accessor === "name",
+    render: renderers[column.accessor as keyof typeof renderers],
+  }));
 
   // Built-in catalog agents are discovered via Explore, not mixed into this list.
   return (
@@ -92,7 +84,7 @@ export default async function AgentsList({
       data={initialAgents}
       columns={agentColumns}
       rowHref={agentPath}
-      tableClassName="table-fixed md:table-auto"
+      tableClassName={AGENTS_TABLE_CLASS}
       wrapCardContent={false}
       gridClassName={AGENTS_GRID_CLASS}
       emptyState={null}

@@ -1,8 +1,12 @@
 import { getRequestConfig } from "next-intl/server";
 import { cookies, headers } from "next/headers";
+import { readUiPrefs } from "@/lib/ui-prefs-server";
 
 export default getRequestConfig(async () => ({
   ...(await localeAndMessages()),
+  // Every date is drawn in the viewer's zone, which the browser writes to the
+  // UI prefs cookie (TimeZoneSync); UTC until it has.
+  timeZone: (await readUiPrefs()).timeZone ?? "UTC",
   // One "now" per request, handed to the client provider, so a relative time
   // ("14 seconds ago") hydrates with the text the server rendered.
   now: new Date(),

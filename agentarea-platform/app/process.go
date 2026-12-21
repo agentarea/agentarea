@@ -36,6 +36,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/delivery"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/notify"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/partitions"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/polling"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/quota"
@@ -375,6 +376,20 @@ func addEvents(g *lifecycle.Group, profile *cluster.Profile, pcfg cluster.Config
 	if err != nil {
 		return err
 	}
+	failureThrottle, err := events.NewDedup(profile.Redis, ns, notify.ThrottlePrefix, notify.Window)
+	if err != nil {
+		return err
+	}
+	failureMail, err := m.streams.FailureMail(streams.FailureMailDeps{
+		Mail: m.identity.UserMail(), Agents: m.agents.Lookup(), Throttle: failureThrottle,
+	})
+	if err != nil {
+		return err
+	}
+	if len(failureMail) == 0 {
+		log.Warn("no transactional mail (SMTP_HOST or SMTP_CONNECTION_URI) or identity directory; owners are not mailed when their tasks fail")
+	}
+	taskReplies = append(taskReplies, failureMail...)
 	name, onRemoval := m.membershipEndedHandlers()
 	relay := kevents.NewRelay(profile.DB, bus, log, kevents.RelayOptions{Handlers: map[string][]kevents.OutboxHandler{name: onRemoval}})
 	g.Add(lifecycle.Loop("outbox relay", relay.Run))

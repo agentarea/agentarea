@@ -196,6 +196,7 @@ func agentJSON(v service.View, withSkills bool, kinds map[string]string) wirejso
 		{Key: "agent_type", Value: a.AgentType}, {Key: "skills", Value: skills}, {Key: "is_catalog", Value: a.IsCatalog},
 		{Key: "registry_item_id", Value: orNil(a.RegistryItemID)}, {Key: "update_available", Value: a.UpdateAvailable},
 		{Key: "a2a_url", Value: orNil(v.A2AURL)}, {Key: "is_platform", Value: v.Platform}, {Key: "can_invoke", Value: v.CanInvoke},
+		{Key: "bundle", Value: orNil(v.Bundle)},
 	}
 }
 

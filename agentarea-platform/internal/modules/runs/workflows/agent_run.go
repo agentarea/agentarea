@@ -144,12 +144,6 @@ func (r *agentRun) emit(ctx workflow.Context, eventType string, data map[string]
 	if !domain.KnownEventType(eventType) {
 		panic("runs: unknown event type " + eventType)
 	}
-	switch eventType {
-	case domain.EventLLMCompleted:
-		data = sanitizeLLMCompleted(data)
-	case domain.EventToolResult:
-		data = domain.SanitizeToolResultData(data)
-	}
 	out := make(map[string]any, len(data)+4)
 	for k, v := range data {
 		out[k] = v
@@ -162,20 +156,6 @@ func (r *agentRun) emit(ctx workflow.Context, eventType string, data map[string]
 	}
 	out = domain.EnsureTerminalMessage(eventType, out)
 	r.pending = append(r.pending, Event{ID: r.ids.uuid(), Type: eventType, Data: out, Timestamp: workflow.Now(ctx).UTC()})
-}
-
-func sanitizeLLMCompleted(data map[string]any) map[string]any {
-	out := make(map[string]any, len(data))
-	for k, v := range data {
-		out[k] = v
-	}
-	content, _ := data["content"].(string)
-	out["content"] = domain.BoundedLLMContent(content)
-	out["tool_calls"] = domain.SanitizeToolEventValue(data["tool_calls"], "")
-	if t, ok := out["thinking"]; ok {
-		out["thinking"] = domain.SanitizeToolEventValue(t, "thinking")
-	}
-	return out
 }
 
 // record writes the pending rows, the task status and the events in one

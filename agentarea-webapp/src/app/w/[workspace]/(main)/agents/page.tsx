@@ -2,7 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Plus } from "lucide-react";
-import { AGENT_COLUMNS } from "@/app/w/[workspace]/(main)/agents/components/agentColumns";
+import {
+  AGENT_COLUMNS,
+  agentColumnLayout,
+} from "@/app/w/[workspace]/(main)/agents/components/agentColumns";
 import AgentsContent from "@/app/w/[workspace]/(main)/agents/components/AgentsContent";
 import AgentsSkeleton from "@/app/w/[workspace]/(main)/agents/components/AgentsSkeleton";
 import ContentBlock from "@/components/ContentBlock/ContentBlock";
@@ -43,7 +46,7 @@ export default async function AgentsBrowsePage({
   // skeleton stays a sync component so it never re-suspends as a fallback.
   const skeletonColumns = AGENT_COLUMNS.map((column) => ({
     header: t(column.labelKey),
-    cellClassName: column.cellClassName,
+    ...agentColumnLayout(column),
     barClassName: column.barClassName,
   }));
 

@@ -3,8 +3,8 @@ import type {
   Processing,
   ProcessingStatus,
 } from "@/api/client/types.gen";
+import type { DateFormatter } from "@/lib/dates";
 import { getTaskStatusPresentation, type StatusKind } from "@/lib/status";
-import { parseUtcTimestamp } from "@/utils/dateUtils";
 
 /** What the platform did with an event, as the feed filters it. */
 export const PROCESSING_RESULTS: readonly ProcessingStatus[] = [
@@ -398,38 +398,36 @@ export function applyProcessing(
 }
 
 export interface DayGroup {
-  /** `YYYY-MM-DD` in the viewer's zone. */
-  day: string;
+  /** The day as the viewer's zone has it; one per group. */
+  key: string;
+  /** Its first event's time, to name the day by. */
+  date: Date;
   relative: "today" | "yesterday" | null;
   events: FeedEventResponse[];
 }
 
-function dayKey(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-}
+const DAY_KEY = { year: "numeric", month: "2-digit", day: "2-digit" } as const;
 
-/** The events by the day they arrived in `timeZone`, in the order given. */
+/** The events by the day they arrived in the formatter's zone, in the order given. */
 export function dayGroups(
   events: FeedEventResponse[],
   now: Date,
-  timeZone: string
+  format: DateFormatter
 ): DayGroup[] {
-  const today = dayKey(now, timeZone);
-  const yesterday = dayKey(new Date(now.getTime() - 86_400_000), timeZone);
+  const dayOf = (date: Date) => format.dateTime(date, DAY_KEY);
+  const today = dayOf(now);
+  const yesterday = dayOf(new Date(now.getTime() - 86_400_000));
   const groups: DayGroup[] = [];
   for (const event of events) {
-    const day = dayKey(new Date(event.received_at), timeZone);
+    const date = new Date(event.received_at);
+    const key = dayOf(date);
     let group = groups[groups.length - 1];
-    if (!group || group.day !== day) {
+    if (!group || group.key !== key) {
       group = {
-        day,
+        key,
+        date,
         relative:
-          day === today ? "today" : day === yesterday ? "yesterday" : null,
+          key === today ? "today" : key === yesterday ? "yesterday" : null,
         events: [],
       };
       groups.push(group);
@@ -460,37 +458,4 @@ export function shortAge(ms: number): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h`;
   return `${Math.floor(hours / 24)}d`;
-}
-
-export type EventTimeStyle = "time" | "dateTime" | "full";
-
-// On the 24-hour clock whatever the language, as schedules and the calendar.
-const EVENT_TIME_FORMATS: Record<EventTimeStyle, Intl.DateTimeFormatOptions> = {
-  time: { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
-  dateTime: { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" },
-  // `timeStyle: "long"` carries the zone's name; `timeZoneName` cannot be
-  // combined with a style.
-  full: { dateStyle: "medium", timeStyle: "long", hourCycle: "h23" },
-};
-
-/** An event's time in `zone`; "—" when it is not a time. */
-export function formatEventTime(
-  iso: string,
-  locale: string,
-  zone: string,
-  style: EventTimeStyle
-): string {
-  const date = parseUtcTimestamp(iso);
-  if (!date) return "—";
-  return date.toLocaleString(locale, {
-    ...EVENT_TIME_FORMATS[style],
-    timeZone: zone,
-  });
-}
-
-/** The full time in `zone`, then in UTC unless that is the zone. */
-export function utcTitle(iso: string, locale: string, zone: string): string {
-  const local = formatEventTime(iso, locale, zone, "full");
-  if (zone === "UTC") return local;
-  return `${local} · ${formatEventTime(iso, locale, "UTC", "full")}`;
 }

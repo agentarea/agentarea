@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstLine, groupStopped } from "./stopped";
+import { firstLine, groupStopped, newestFirst } from "./stopped";
 
 const failed = (
   task_id: string,
@@ -84,6 +84,23 @@ describe("groupStopped", () => {
     expect(groups.map((g) => [g.title, g.reason, g.count])).toEqual([
       [null, null, 1],
       [null, "Timeout", 2],
+    ]);
+  });
+});
+
+describe("newestFirst", () => {
+  it("puts the most recent first and the undated last, across sources", () => {
+    const rows = [
+      { name: "instantly", at: "2026-10-10T00:00:00Z" },
+      { name: "undated", at: null },
+      { name: "argocd", at: "2026-11-23T00:00:00Z" },
+      { name: "linear", at: "2026-09-21T00:00:00Z" },
+    ];
+    expect(newestFirst(rows, (r) => r.at).map((r) => r.name)).toEqual([
+      "argocd",
+      "instantly",
+      "linear",
+      "undated",
     ]);
   });
 });

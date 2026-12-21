@@ -38,7 +38,10 @@ export function presetFormValues(
 /** First active workspace model matching the preset's preferences, in order. */
 export function preferredModelId(
   preset: Pick<AgentPresetResponse, "preferred_models">,
-  modelInstances: Pick<ModelInstanceResponse, "id" | "model_name" | "is_active">[]
+  modelInstances: Pick<
+    ModelInstanceResponse,
+    "id" | "model_name" | "is_active"
+  >[]
 ): string | null {
   for (const preferred of preset.preferred_models ?? []) {
     const match = modelInstances.find(

@@ -104,3 +104,19 @@ export function getTaskSource(parameters: Params): TaskSource {
 
   return { kind: "manual", label: "Manual" };
 }
+
+/**
+ * The channel a person reached the agent through — "web", "desktop", "api",
+ * "a2a" — or undefined when the task recorded none. The client's own word
+ * (`interaction.channel`) wins over the origin the backend stamped.
+ */
+export function getTaskChannel(
+  parameters: Params,
+  originType: string | null | undefined
+): string | undefined {
+  const interaction = parameters?.["interaction"];
+  const channel = getString(interaction, "channel");
+  if (channel && channel !== "none") return channel;
+  if (originType === "api" || originType === "a2a") return originType;
+  return undefined;
+}

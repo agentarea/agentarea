@@ -69,6 +69,9 @@ func TestSurfaceTaskPageFiltersAndEscapesSearch(t *testing.T) {
 	if got := page(SurfaceTaskPageParams{Statuses: []string{"running", "failed"}}); len(got) != 2 {
 		t.Fatalf("statuses: %v", got)
 	}
+	if got := page(SurfaceTaskPageParams{AgentID: uuid.NullUUID{UUID: named, Valid: true}}); len(got) != 1 || got[0] != byAgent {
+		t.Fatalf("one agent: %v", got)
+	}
 }
 
 func TestSurfaceCancelScheduledKeepsAnEarlierCancellationTime(t *testing.T) {

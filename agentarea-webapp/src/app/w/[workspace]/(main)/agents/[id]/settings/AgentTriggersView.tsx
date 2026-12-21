@@ -11,42 +11,47 @@ import {
 } from "../../../triggers/components/triggerDisplay";
 import TriggersTable from "../../../triggers/components/TriggersTable";
 
-/** Where the agent can be reached, and what starts it on its own. */
+/**
+ * Where the agent can be reached (channels), or what starts it on its own
+ * (schedules and automations).
+ */
 export default function AgentTriggersView({
   agentId,
+  lane,
   triggers,
   failed,
 }: {
   agentId: string;
+  lane: "channel" | "automation";
   triggers: (EnrichedTrigger & { channel?: boolean })[];
   failed: boolean;
 }) {
   const t = useTranslations("AgentsPage.create");
-  const channels = triggers.filter((tr) => getTriggerLane(tr) === "channel");
-  const automations = triggers.filter((tr) => getTriggerLane(tr) !== "channel");
-  return (
-    <div className="space-y-6">
-      <Section
-        icon={MessagesSquare}
-        title={t("agentChannels")}
-        addHref={`/channels/new?agent=${agentId}`}
-        addLabel={t("addTrigger")}
-        failed={failed}
-        failedText={t("triggersLoadFailed")}
-        triggers={channels}
-        emptyText={t("noChannels")}
-      />
-      <Section
-        icon={Clock}
-        title={t("agentAutomations")}
-        addHref={`/triggers/create?agent=${agentId}`}
-        addLabel={t("addTrigger")}
-        failed={failed}
-        failedText={t("triggersLoadFailed")}
-        triggers={automations}
-        emptyText={t("noTriggers")}
-      />
-    </div>
+  const shown = triggers.filter(
+    (tr) => (getTriggerLane(tr) === "channel") === (lane === "channel")
+  );
+  return lane === "channel" ? (
+    <Section
+      icon={MessagesSquare}
+      title={t("agentChannels")}
+      addHref={`/channels/new?agent=${agentId}`}
+      addLabel={t("addTrigger")}
+      failed={failed}
+      failedText={t("triggersLoadFailed")}
+      triggers={shown}
+      emptyText={t("noChannels")}
+    />
+  ) : (
+    <Section
+      icon={Clock}
+      title={t("agentAutomations")}
+      addHref={`/triggers/create?agent=${agentId}`}
+      addLabel={t("addTrigger")}
+      failed={failed}
+      failedText={t("triggersLoadFailed")}
+      triggers={shown}
+      emptyText={t("noTriggers")}
+    />
   );
 }
 

@@ -87,7 +87,7 @@ func closeStopped(ctx context.Context, database db.Database, ev TaskEvents, ws s
 	if err != nil || !publish {
 		return closed, err
 	}
-	name, data, ok := domain.FeedEvent(row, nil)
+	name, data, ok := domain.FeedEvent(row)
 	if !ok {
 		return closed, fmt.Errorf("the end row of task %s has no feed event", taskID)
 	}

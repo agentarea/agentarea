@@ -57,7 +57,9 @@ export function getMCPConnectionIconSrc(
   instance: IconSpecSource,
   serverSpec?: IconSpecSource | null
 ): string | undefined {
-  return firstIconSrc(instance.json_spec) ?? firstIconSrc(serverSpec?.json_spec);
+  return (
+    firstIconSrc(instance.json_spec) ?? firstIconSrc(serverSpec?.json_spec)
+  );
 }
 
 /**
@@ -119,6 +121,19 @@ export function domainInitials(
   } catch {
     return named || "API";
   }
+}
+
+/**
+ * A mark for something with no logo: the initials of up to two words of its
+ * name, skipping short prefixes such as "aa-" that every name in a set shares.
+ */
+export function nameInitials(name: string): string {
+  const words = name.split(/[\s\-_.]+/).filter(Boolean);
+  const meaningful = words.filter((word) => word.length > 2);
+  return (meaningful.length ? meaningful : words)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join("");
 }
 
 export function getOpenApiConnectionInitials(connection?: {

@@ -11,7 +11,7 @@ import { ChatWelcome } from "@/components/Chat/componets/ChatWelcome";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import type { AgentFormValues } from "../../create/types";
 import AgentForm from "../../shared/AgentForm";
-import type { A2AAccess } from "../../shared/AgentForm";
+import type { A2AAccess, AgentFormSection } from "../../shared/AgentForm";
 import type { DelegationData } from "../../shared/useAgentData";
 import type { WorkspaceToolVerdicts } from "../../shared/workspaceToolPolicy";
 import { updateAgentSettings } from "./actions";
@@ -31,8 +31,7 @@ interface AgentEditClientProps {
   initialData: Partial<AgentFormValues>;
   delegation: DelegationData;
   a2aAccess: A2AAccess | null;
-  /** The agent's schedules and channels, read on the server. */
-  triggers: React.ReactNode;
+  sections: AgentFormSection[];
 }
 
 export default function AgentEditClient({
@@ -46,8 +45,8 @@ export default function AgentEditClient({
   toolVerdicts,
   initialData,
   delegation,
-  triggers,
   a2aAccess,
+  sections,
 }: AgentEditClientProps) {
   const router = useWorkspaceRouter();
 
@@ -86,7 +85,7 @@ export default function AgentEditClient({
       agentId={agentId}
       delegation={delegation}
       a2aAccess={a2aAccess}
-      triggers={triggers}
+      sections={sections}
       onSubmit={handleSubmit}
       submitButtonText="Save Changes"
       submitButtonLoadingText="Saving..."

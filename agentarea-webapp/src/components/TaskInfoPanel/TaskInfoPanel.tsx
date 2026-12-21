@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale } from "next-intl";
+import { useFormatter, useLocale } from "next-intl";
 import FormError from "@/components/FormError";
 import { InfoPanelBody, InfoPanelShell } from "@/components/InfoPanel";
 import { useCurrency } from "@/hooks/useCurrency";
+import { formatDate } from "@/lib/dates";
 import type { EffectivePolicy } from "@/types/policies";
 import ActivitySummary, {
   TaskActivitySummary,
@@ -61,12 +62,13 @@ export default function TaskInfoPanel({
 }: TaskInfoPanelProps) {
   const [activeTab, setActiveTab] = useState<"overview" | "model">("overview");
   const locale = useLocale();
+  const format = useFormatter();
   const { currency } = useCurrency();
 
   const formattedStart = startTime
-    ? new Date(startTime).toLocaleString(locale)
+    ? formatDate(format, startTime, "dateTime")
     : "N/A";
-  const formattedEnd = endTime ? new Date(endTime).toLocaleString(locale) : "—";
+  const formattedEnd = formatDate(format, endTime, "dateTime");
 
   // If we have no task but have an agentId, we show ModelInfo directly (Agent Info mode)
   if (!task && agentId) {

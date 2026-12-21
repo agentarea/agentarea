@@ -195,59 +195,28 @@ func ModelWindow(entries []Entry) []Entry {
 	return append(head, AnsweredMessages(rest)...)
 }
 
-// FeedBodies are the full tool arguments and results of a run, by tool call id.
-type FeedBodies struct {
-	Results   map[string]string
-	Arguments map[string]any
-}
-
-// BodiesOf collects the bodies the run's messages hold; a body stored outside its row is not here.
-func BodiesOf(entries []Entry) FeedBodies {
-	b := FeedBodies{Results: map[string]string{}, Arguments: map[string]any{}}
-	for _, e := range entries {
-		if e.Kind != KindMessage {
-			continue
-		}
-		if e.Role == "tool" && e.ToolCallID != "" && e.BodyRef == "" {
-			b.Results[e.ToolCallID] = e.Content
-		}
-		if e.Role == "assistant" {
-			for _, c := range e.ToolCalls {
-				if c.ID == "" {
-					continue
-				}
-				var parsed any
-				if err := json.Unmarshal([]byte(c.Arguments), &parsed); err != nil {
-					b.Arguments[c.ID] = c.Arguments
-					continue
-				}
-				b.Arguments[c.ID] = parsed
-			}
-		}
-	}
-	return b
+// ToolBody reports a field of tool.call and tool.result that carries a call's
+// body: its arguments, its output and what an MCP App renders of it. The body
+// lives in the run's messages and is read with the task's authority; an event
+// carries the call's header.
+func ToolBody(key string) bool {
+	return key == "arguments" || key == "result" || key == "structured_content"
 }
 
 // FeedEvent is a log row as the task feed shows it: an event row is its event
-// (with tool bodies from bodies), a person's message is message.received;
-// every other row is left out.
-func FeedEvent(e Entry, bodies *FeedBodies) (string, map[string]any, bool) {
+// (a tool call's header, without its body), a person's message is
+// message.received; every other row is left out.
+func FeedEvent(e Entry) (string, map[string]any, bool) {
 	switch {
 	case e.Kind == KindEvent:
-		data := make(map[string]any, len(e.Meta)+2)
+		data := make(map[string]any, len(e.Meta))
 		for k, v := range e.Meta {
 			data[k] = v
 		}
-		callID, isString := data["tool_call_id"].(string)
-		if bodies != nil && isString {
-			if e.Name == EventToolCall || e.Name == EventToolResult {
-				if args, ok := bodies.Arguments[callID]; ok {
-					data["arguments"] = SanitizeToolEventValue(args, "")
-				}
-			}
-			if e.Name == EventToolResult {
-				if result, ok := bodies.Results[callID]; ok {
-					data["result"] = SanitizeToolEventValue(result, "result")
+		if e.Name == EventToolCall || e.Name == EventToolResult {
+			for k := range data {
+				if ToolBody(k) {
+					delete(data, k)
 				}
 			}
 		}

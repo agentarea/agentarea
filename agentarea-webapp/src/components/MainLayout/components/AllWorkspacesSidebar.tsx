@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
-import { ClipboardList, Inbox, Layers } from "lucide-react";
+import { ClipboardList, Inbox, Layers, LayoutGrid } from "lucide-react";
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -24,6 +24,12 @@ const sections = [
   {
     collapsible: false,
     items: [
+      {
+        title: "Overview",
+        titleKey: "overview",
+        url: `${ALL_WORKSPACES_PATH}/overview`,
+        icon: LayoutGrid,
+      },
       {
         title: "Inbox",
         titleKey: "inbox",
@@ -59,7 +65,7 @@ export function AllWorkspacesSidebarContent({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href={`${ALL_WORKSPACES_PATH}/inbox`}>
+              <Link href={`${ALL_WORKSPACES_PATH}/overview`}>
                 <div className="flex aspect-square size-8 items-center justify-center">
                   <Layers className="size-5 text-zinc-500 dark:text-zinc-400" />
                 </div>

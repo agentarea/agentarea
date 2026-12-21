@@ -36,10 +36,7 @@ export default async function AgentNewTaskPage({ params }: Props) {
 
   return (
     <Suspense fallback={<FormSkeleton className="p-4" />}>
-      <AgentNewTask
-        agent={{ ...agent, model_info }}
-        runOptions={runOptions}
-      />
+      <AgentNewTask agent={{ ...agent, model_info }} runOptions={runOptions} />
     </Suspense>
   );
 }

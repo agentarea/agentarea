@@ -1,19 +1,31 @@
+import { useTranslations } from "next-intl";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import { BundleBadge } from "@/components/BundleBadge";
 import { Card } from "@/components/ui/card";
 import { HoverLink } from "@/components/ui/hover-link";
-import { StatusIndicator } from "@/components/ui/status-indicator";
 import Link from "@/components/WorkspaceLink";
 import { cn } from "@/lib/utils";
 import { Agent, agentPath } from "@/types";
 import { AgentToolIcon } from "@/utils/agentToolIcons";
+import { AgentInbound } from "./AgentInbound";
+import { AgentLastTask, type LastTask } from "./AgentLastTask";
 import { AgentModel } from "./AgentModel";
-import { AgentToolIcons } from "./AgentToolIcons";
+import { AgentConnections } from "./AgentToolIcons";
+import type { AgentInbound as Inbound } from "./inbound";
 
 type AgentCardProps = {
-  agent: Agent & { active_task_count?: number; tool_icons?: AgentToolIcon[] };
+  agent: Agent & {
+    last_task?: LastTask | null;
+    tool_icons?: AgentToolIcon[];
+    inbound?: Inbound;
+  };
 };
 
+/** Lifts a hover target over the card-wide link, so its hint can show. */
+const ABOVE_LINK = "relative z-30";
+
 export default function AgentCard({ agent }: AgentCardProps) {
+  const t = useTranslations("AgentsPage");
   return (
     <div className="block h-full">
       <Card
@@ -48,37 +60,43 @@ export default function AgentCard({ agent }: AgentCardProps) {
         />
 
         <div className="relative flex h-full flex-col justify-between">
-          <div className="flex flex-col gap-2 px-[16px] py-[16px] md:px-[20px] lg:px-[24px]">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1 pt-0.5">
-                <div className="flex items-center gap-2">
-                  <AgentAvatar
-                    agent={{ id: agent.id, name: agent.name }}
-                    size="sm"
-                  />
-                  <h3 className="truncate text-[15px] font-medium leading-tight tracking-tight text-zinc-900 transition-colors duration-300 group-hover:text-primary dark:text-zinc-100 dark:group-hover:text-zinc-50">
-                    {agent.name}
-                  </h3>
-                  {agent.active_task_count != null &&
-                    agent.active_task_count > 0 && (
-                      <StatusIndicator
-                        kind="running"
-                        size="sm"
-                        className="shrink-0 text-xs"
-                      >
-                        {agent.active_task_count} running
-                      </StatusIndicator>
-                    )}
-                </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                  <AgentModel agent={agent} />
-                  {agent.a2ui_enabled && (
-                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
-                      A2UI
-                    </span>
-                  )}
-                </div>
-              </div>
+          <div className="flex flex-col gap-2.5 px-[16px] py-[16px] md:px-[20px] lg:px-[24px]">
+            <div className="flex min-w-0 items-center gap-2">
+              <AgentAvatar
+                agent={{ id: agent.id, name: agent.name }}
+                size="sm"
+              />
+              <h3 className="min-w-0 truncate text-[15px] font-medium leading-tight tracking-tight text-zinc-900 transition-colors duration-300 group-hover:text-primary dark:text-zinc-100 dark:group-hover:text-zinc-50">
+                {agent.name}
+              </h3>
+              {agent.bundle && (
+                <BundleBadge
+                  label={agent.bundle}
+                  title={`${t("fromBundle", { name: agent.bundle })}\n${t("fromBundleHint")}`}
+                  className="max-w-[120px]"
+                  wrapperClassName={cn("ml-auto shrink-0", ABOVE_LINK)}
+                />
+              )}
+            </div>
+            {/* Two lines always, so cards in a row keep one height. */}
+            <p className="line-clamp-2 min-h-[2lh] text-[13px] leading-snug text-muted-foreground">
+              {agent.description || "—"}
+            </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+              <span className={cn("min-w-0", ABOVE_LINK)}>
+                <AgentModel agent={agent} />
+              </span>
+              <span className={ABOVE_LINK}>
+                <AgentLastTask task={agent.last_task ?? null} />
+              </span>
+              <span className={ABOVE_LINK}>
+                <AgentInbound inbound={agent.inbound} />
+              </span>
+              {agent.a2ui_enabled && (
+                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                  A2UI
+                </span>
+              )}
             </div>
           </div>
 
@@ -92,23 +110,12 @@ export default function AgentCard({ agent }: AgentCardProps) {
           >
             <div className="pointer-events-none absolute inset-0 bg-white opacity-0 transition-opacity duration-300 group-hover:opacity-100 dark:bg-zinc-800" />
             <div className="relative z-10 flex items-center justify-between">
-              {/* These are what the agent is wired to — MCP servers, APIs,
-                    other agents — so the row is labelled for what it is rather
-                    than leaving a bare stack of logos to be guessed at. */}
-              {agent.tool_icons && agent.tool_icons.length > 0 ? (
-                <div className="flex min-w-0 items-center gap-2">
-                  <AgentToolIcons maxDisplay={5} tools={agent.tool_icons} />
-                  <span className="truncate text-xs text-muted-foreground">
-                    {agent.tool_icons.length === 1
-                      ? "1 connection"
-                      : `${agent.tool_icons.length} connections`}
-                  </span>
-                </div>
-              ) : (
-                <span className="text-xs text-muted-foreground">
-                  No connections
-                </span>
-              )}
+              <span className={ABOVE_LINK}>
+                <AgentConnections
+                  tools={agent.tool_icons ?? []}
+                  maxDisplay={5}
+                />
+              </span>
               <HoverLink text="View agent" />
             </div>
           </div>

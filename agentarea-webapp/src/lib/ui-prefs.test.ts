@@ -43,6 +43,20 @@ describe("parseUiPrefs", () => {
   });
 });
 
+describe("parseUiPrefs time zone", () => {
+  it("keeps a zone the runtime knows", () => {
+    expect(
+      parseUiPrefs(JSON.stringify({ timeZone: "Asia/Tbilisi", views: {} }))
+    ).toEqual({ timeZone: "Asia/Tbilisi", views: {} });
+  });
+
+  it("drops a zone the runtime does not know", () => {
+    expect(
+      parseUiPrefs(JSON.stringify({ timeZone: "Mars/Olympus", views: {} }))
+    ).toEqual({ views: {} });
+  });
+});
+
 describe("mergeUiPrefs", () => {
   it("keeps the other views when one changes", () => {
     expect(

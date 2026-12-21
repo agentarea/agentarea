@@ -510,6 +510,9 @@ type AgentResponse struct {
 	AgentType   *string            `json:"agent_type,omitempty"`
 	AnswerCheck *AnswerCheckPolicy `json:"answer_check"`
 
+	// Bundle Name of the bundle install that manages the agent; such an agent is changed in the bundle and redeployed.
+	Bundle *string `json:"bundle"`
+
 	// CanInvoke Whether the caller may run the agent.
 	CanInvoke   *bool               `json:"can_invoke,omitempty"`
 	Client      *AgentClientSummary `json:"client"`

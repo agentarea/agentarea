@@ -233,11 +233,7 @@ export const BuiltinToolIconGrid = ({
                               toggleExpanded(tool.name);
                             }}
                           >
-                            {isExpanded ? (
-                              <ChevronUp />
-                            ) : (
-                              <ChevronDown />
-                            )}
+                            {isExpanded ? <ChevronUp /> : <ChevronDown />}
                           </Button>
                         )}
                       </div>

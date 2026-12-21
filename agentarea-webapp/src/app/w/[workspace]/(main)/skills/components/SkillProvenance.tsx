@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Package, PencilLine } from "lucide-react";
+import { PencilLine } from "lucide-react";
 import type { SkillResponse } from "@/api/client/types.gen";
+import { BundleBadge } from "@/components/BundleBadge";
 import { RegistryBadge } from "@/components/RegistryBadge";
 import { Badge } from "@/components/ui/badge";
 import { StatusIndicator } from "@/components/ui/status-indicator";
@@ -32,17 +33,10 @@ export default function SkillProvenance({
   return (
     <span className="inline-flex min-w-0 shrink-0 items-center gap-1.5">
       {skill.bundle && (
-        <Badge
-          variant="secondary"
-          size="sm"
-          className="max-w-[200px] gap-1 whitespace-nowrap font-normal"
+        <BundleBadge
+          label={t("bundle", { name: skill.bundle })}
           title={t("bundleHint")}
-        >
-          <Package aria-hidden className="h-3 w-3 shrink-0" />
-          <span className="truncate">
-            {t("bundle", { name: skill.bundle })}
-          </span>
-        </Badge>
+        />
       )}
       {skill.registry_trust && (
         <RegistryBadge

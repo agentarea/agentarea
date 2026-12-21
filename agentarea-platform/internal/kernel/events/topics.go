@@ -26,6 +26,8 @@ const (
 	PlatformGroup       = "platform"
 	TriggerOutcomeGroup = "trigger-outcomes"
 	MonitorsGroup       = "monitors"
+	// FailureMailGroup mails the owner of a task that failed.
+	FailureMailGroup = "failure-mail"
 	IngestGroup         = "ingest"
 	// SandboxesGroup is the sandbox manager reading when a task no longer needs its sandbox.
 	SandboxesGroup = "sandboxes"

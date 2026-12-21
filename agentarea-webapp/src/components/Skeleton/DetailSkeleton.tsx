@@ -28,7 +28,10 @@ export default function DetailSkeleton({
 
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from({ length: blocks }).map((_, i) => (
-          <div key={i} className="space-y-2 rounded-lg border border-border p-4">
+          <div
+            key={i}
+            className="space-y-2 rounded-lg border border-border p-4"
+          >
             <Skeleton className="h-3 w-24" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-2/3" />

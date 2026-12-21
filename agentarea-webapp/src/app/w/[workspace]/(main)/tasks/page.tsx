@@ -9,6 +9,7 @@ import SubheaderToolbar from "@/components/SubheaderToolbar";
 import { getAllTasks } from "@/lib/api";
 import { ATTENTION_FILTER, statusesForFilter } from "@/lib/taskStatusFilter";
 import { readUiPrefs } from "@/lib/ui-prefs-server";
+import { taskColumnLayout } from "./components/taskColumns";
 import { TasksData } from "./components/TasksData";
 import TasksSectionTabs from "./components/TasksSectionTabs";
 import TasksSkeleton from "./components/TasksSkeleton";
@@ -58,14 +59,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
       ? resolvedSearchParams.tab
       : cookieTab || "table";
 
-  const skeletonColumns = [
-    { header: t("description"), barClassName: "h-4 w-48" },
-    { header: t("agent"), barClassName: "h-4 w-28" },
-    { header: t("statusLabel"), barClassName: "h-5 w-20 rounded-full" },
-    { header: t("source"), barClassName: "h-4 w-24" },
-    { header: t("cost"), barClassName: "h-4 w-12" },
-    { header: t("created"), barClassName: "h-8 w-24" },
-  ];
+  const skeletonColumns = taskColumnLayout(t);
 
   return (
     <ContentBlock

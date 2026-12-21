@@ -1,10 +1,6 @@
 import { Fragment } from "react";
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "lucide-react";
-import Link from "@/components/WorkspaceLink";
-import {
-  Collapsible,
-  CollapsibleContent,
-} from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import {
   TableBody,
   TableCell,
@@ -13,7 +9,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import Link from "@/components/WorkspaceLink";
 import { cn } from "@/lib/utils";
+import { ColumnHeading } from "./ColumnHeading";
 import { TableRowNav } from "./TableRowNav";
 
 export type Column<T = unknown> = {
@@ -128,13 +126,13 @@ export default function Table<T>({
                         active && "text-foreground"
                       )}
                     >
-                      {column.header}
+                      <ColumnHeading header={column.header} />
                       <SortIcon
                         className={cn("h-3 w-3", !active && "opacity-40")}
                       />
                     </button>
                   ) : (
-                    column.header
+                    <ColumnHeading header={column.header} />
                   )}
                 </TableHead>
               );
@@ -148,7 +146,9 @@ export default function Table<T>({
           const { className: extraClassName, ...extraRowProps } =
             rowProps?.(item) ?? {};
           const href = rowHref?.(item);
-          const hasRowLink = Boolean(href && columns.some((column) => column.rowLink));
+          const hasRowLink = Boolean(
+            href && columns.some((column) => column.rowLink)
+          );
           const expanded = Boolean(renderExpanded && isExpanded?.(item));
           const rowClassName = cn(
             "group border-b border-zinc-100 transition-colors duration-200 dark:border-zinc-800",

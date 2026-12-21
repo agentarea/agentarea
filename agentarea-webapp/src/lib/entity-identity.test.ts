@@ -3,6 +3,7 @@ import {
   domainInitials,
   faviconSources,
   getMCPConnectionIconSrc,
+  nameInitials,
 } from "./entity-identity";
 
 describe("faviconSources", () => {
@@ -68,5 +69,21 @@ describe("getMCPConnectionIconSrc", () => {
     expect(
       getMCPConnectionIconSrc({ json_spec: { icons: [{ mimeType: "png" }] } })
     ).toBeUndefined();
+  });
+});
+
+describe("nameInitials", () => {
+  it("skips the short prefix every name in a set shares", () => {
+    expect(nameInitials("aa-github")).toBe("G");
+    expect(nameInitials("aa-postgres-ro")).toBe("P");
+  });
+
+  it("takes two words when the name has them", () => {
+    expect(nameInitials("google-analytics")).toBe("GA");
+    expect(nameInitials("Sales CRM")).toBe("SC");
+  });
+
+  it("falls back to the short words when there is nothing else", () => {
+    expect(nameInitials("ai")).toBe("A");
   });
 });

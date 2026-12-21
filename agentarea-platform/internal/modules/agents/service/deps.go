@@ -88,6 +88,8 @@ type Deps struct {
 	Models      Models
 	Approvals   Approvals
 	Connections Connections
+	// Catalog tells which bundle install manages an agent; nil names none.
+	Catalog CatalogItems
 	// Attachable tells the connections the platform manages, which every
 	// workspace may attach; nil treats none as the platform's.
 	Attachable ClientConnections

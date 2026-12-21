@@ -11,6 +11,7 @@ interface CollectionSkeletonProps {
   // --- table view ---
   columns: SkeletonColumn[];
   rows?: number;
+  tableClassName?: string;
   // --- grid view ---
   gridClassName: string;
   count?: number;
@@ -26,12 +27,15 @@ export default function CollectionSkeleton({
   viewMode = "grid",
   columns,
   rows,
+  tableClassName,
   gridClassName,
   count,
   Card,
 }: CollectionSkeletonProps) {
   if (viewMode === "table") {
-    return <TableSkeleton columns={columns} rows={rows} />;
+    return (
+      <TableSkeleton columns={columns} rows={rows} className={tableClassName} />
+    );
   }
 
   return (

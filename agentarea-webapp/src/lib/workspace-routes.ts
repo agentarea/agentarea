@@ -90,6 +90,17 @@ function splitSuffix(path: string): [string, string] {
   return index === -1 ? [path, ""] : [path.slice(0, index), path.slice(index)];
 }
 
+/**
+ * True on a page of one agent (`/agents/{ref}/...`, unprefixed): those pages
+ * swap the main sidebar for the agent's own. The list and the create wizard
+ * are not one agent's.
+ */
+export function isAgentPagePath(path: string): boolean {
+  const [pathname] = splitSuffix(path);
+  const [, section, ref] = pathname.split("/");
+  return section === "agents" && Boolean(ref) && ref !== "create";
+}
+
 /** True for an unprefixed in-app path such as `/agents/1?tab=x`. */
 export function isWorkspaceRoute(path: string): boolean {
   if (!path.startsWith("/") || path.startsWith("//")) return false;

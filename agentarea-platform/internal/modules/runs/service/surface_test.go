@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 )
 
 type fakeExecutor struct {
@@ -175,5 +178,40 @@ func TestDecisionsAnswerNullForAMalformedAgentID(t *testing.T) {
 		if v, _ := got.Get(k); v != w {
 			t.Fatalf("%s = %v", k, v)
 		}
+	}
+}
+
+func TestAToolsBodiesNeedTheTaskOrAreLeftOut(t *testing.T) {
+	long := strings.Repeat("x", 5000)
+	row := feedRow{Kind: "event", Name: domain.EventToolResult, Meta: wirejson.Object{
+		{Key: "tool_call_id", Value: "c1"}, {Key: "tool_name", Value: "search"},
+		{Key: "arguments", Value: wirejson.Object{{Key: "q", Value: "hi"}}},
+	}}
+	bodies := func(revealed bool) *feedBodies {
+		return &feedBodies{
+			results:   map[string]string{"c1": long},
+			arguments: map[string]any{"c1": wirejson.Object{{Key: "q", Value: "hi"}, {Key: "api_key", Value: "sk"}}},
+			revealed:  revealed,
+		}
+	}
+	_, hidden, _, err := feedEvent(row, bodies(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"arguments", "result"} {
+		if _, has := hidden.Get(key); has {
+			t.Errorf("a viewer without the task sees %s", key)
+		}
+	}
+	_, shown, _, err := feedEvent(row, bodies(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := shown.Get("result"); v != long {
+		t.Errorf("result cut for the task's viewer: %d chars", len(fmt.Sprint(v)))
+	}
+	got, _ := wirejson.Marshal(func() any { v, _ := shown.Get("arguments"); return v }(), wirejson.Compact)
+	if string(got) != `{"q":"hi","api_key":"[redacted]"}` {
+		t.Errorf("arguments = %s", got)
 	}
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { Link2, Loader2, Mail, Unlink } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import MembersScene from "@/components/illustrations/MembersScene";
@@ -12,8 +12,8 @@ import { StatusIndicator } from "@/components/ui/status-indicator";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import type { WorkspaceInvitation } from "@/lib/api";
 import { formatApiError } from "@/lib/api-errors";
+import { formatDate } from "@/lib/dates";
 import type { StatusKind } from "@/lib/status";
-import { formatDate } from "@/utils/dateUtils";
 import { revokeInvitationAction } from "../actions";
 import { getInvitationStatus, type InvitationStatusKey } from "./membersShared";
 
@@ -131,7 +131,7 @@ export function InvitationsTable({
   onInvite,
 }: InvitationsTableProps) {
   const t = useTranslations("MembersPage");
-  const locale = useLocale();
+  const format = useFormatter();
   // One clock for the whole table, so every row agrees on "today".
   const [now] = useState(() => new Date());
 
@@ -181,14 +181,14 @@ export function InvitationsTable({
       accessor: "created_at",
       headerClassName: "w-[120px]",
       cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
-      render: (value) => formatDate(value as string, locale),
+      render: (value) => formatDate(format, value as string),
     },
     {
       header: t("expires"),
       accessor: "expires_at",
       headerClassName: "w-[120px]",
       cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
-      render: (value) => formatDate(value as string, locale),
+      render: (value) => formatDate(format, value as string),
     },
     {
       header: "",

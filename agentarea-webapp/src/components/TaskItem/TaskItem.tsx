@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatter } from "next-intl";
 import { Calendar, CalendarClock, Clock, GitFork } from "lucide-react";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import LinkedCard from "@/components/LinkedCard/LinkedCard";
@@ -26,6 +27,7 @@ export default function TaskItem({
   task,
   showAgentName = true,
 }: TaskItemProps) {
+  const format = useFormatter();
   const isDelegation = task.parameters?.source === "agent_delegation";
 
   return (
@@ -33,9 +35,7 @@ export default function TaskItem({
       href={`/tasks/${task.id}`}
       title={task.description}
       type="view"
-      topRight={
-        <TaskStatus status={task.status} caption="never" />
-      }
+      topRight={<TaskStatus status={task.status} caption="never" />}
     >
       <div className="flex flex-col gap-2 text-xs text-muted-foreground">
         {isDelegation && (
@@ -63,7 +63,7 @@ export default function TaskItem({
             <CalendarClock className="h-3 w-3" />
             <span>
               Runs{" "}
-              {new Date(task.scheduled_at).toLocaleString("en", {
+              {format.dateTime(new Date(task.scheduled_at), {
                 day: "numeric",
                 month: "short",
                 hour: "2-digit",
@@ -76,7 +76,7 @@ export default function TaskItem({
           <div className="flex items-center gap-1.5">
             <Calendar className="h-3 w-3" />
             <span>
-              {new Date(task.created_at).toLocaleDateString("en", {
+              {format.dateTime(new Date(task.created_at), {
                 day: "numeric",
                 month: "short",
                 year: "numeric",
@@ -86,7 +86,7 @@ export default function TaskItem({
           <div className="flex items-center gap-1.5">
             <Clock className="h-3 w-3" />
             <span>
-              {new Date(task.created_at).toLocaleTimeString("en", {
+              {format.dateTime(new Date(task.created_at), {
                 hour: "2-digit",
                 minute: "2-digit",
               })}

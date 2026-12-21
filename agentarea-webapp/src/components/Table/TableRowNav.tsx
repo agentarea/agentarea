@@ -1,8 +1,8 @@
 "use client";
 
 import type React from "react";
-import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { TableRow } from "@/components/ui/table";
+import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 
 /**
  * A table row that navigates when clicked.

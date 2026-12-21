@@ -377,7 +377,7 @@ func (r *agentRun) recordRunnerEvent(ctx workflow.Context, e RunnerTurnEvent) {
 			r.runner.openTools = append(r.runner.openTools, runnerTool{itemID: e.ItemID, name: e.Name})
 		}
 		r.emit(ctx, domain.EventToolCall, map[string]any{
-			"tool_name": nullable(e.Name), "tool_call_id": e.ItemID, "arguments": domain.SanitizeToolEventValue(e.Arguments, ""),
+			"tool_name": nullable(e.Name), "tool_call_id": e.ItemID, "arguments": e.Arguments,
 			"iteration": r.iteration, "actor": r.runnerActorData(),
 		})
 	default:
@@ -446,7 +446,7 @@ func (r *agentRun) openRunnerEscalation(ctx workflow.Context, ask RunnerApproval
 	}
 	r.emit(ctx, domain.EventApprovalRequested, map[string]any{
 		"escalation_id": id, "tool_name": ask.ToolName, "tool_call_id": esc.ToolCallID, "iteration": r.iteration,
-		"arguments": domain.SanitizeToolEventValue(ask.Arguments, ""), "approvers": orEmpty(esc.Approvers),
+		"arguments": ask.Arguments, "approvers": orEmpty(esc.Approvers),
 		"actor": r.runnerActorData(), "message": msg,
 	})
 	return nil

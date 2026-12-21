@@ -8,6 +8,8 @@ import { useWorkspacePathname } from "@/hooks/useWorkspaceNavigation";
 import TestAgentToggle from "../../shared/TestAgentToggle";
 import { useFormSubmittingState } from "../../shared/useFormSubmittingState";
 
+const SETTINGS_PAGES = ["settings", "skills", "tools", "team"];
+
 /**
  * Right-hand controls of the agent header. On the settings / wallet forms it
  * is the "Save changes" submit; everywhere else it is the primary "New task"
@@ -24,7 +26,10 @@ export default function AgentHeaderControls({
   isArchived?: boolean;
 }) {
   const pathname = useWorkspacePathname();
-  const onSettings = pathname?.endsWith("/settings");
+  // The agent's settings are split over these pages, all one form.
+  const onSettings = SETTINGS_PAGES.some((page) =>
+    pathname?.endsWith(`/${page}`)
+  );
   const onWallet = pathname?.endsWith("/wallet");
   const onNewTask = pathname?.endsWith("/new-task");
   const tCommon = useTranslations("Common");

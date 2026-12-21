@@ -11,6 +11,7 @@ import {
   listMCPServers,
   listModelInstances,
   listOpenAPIConnections,
+  listTriggers,
 } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { McpInstance, McpServer } from "@/lib/mcp/resolveMcpRef";
@@ -18,7 +19,11 @@ import {
   resolveAgentToolIcons,
   type OpenApiConnectionRef,
 } from "@/utils/agentToolIcons";
+import { getTriggerLane } from "../../triggers/components/triggerDisplay";
+import { enrichTriggers } from "../../triggers/components/triggerFeeds";
+import type { LastTask } from "./AgentLastTask";
 import AgentsList from "./AgentsList";
+import { agentInbound } from "./inbound";
 
 interface AgentsContentProps {
   searchQuery?: string;
@@ -39,6 +44,7 @@ export default async function AgentsContent({
     mcpServersResult,
     openApiConnectionsResult,
     tasksResult,
+    triggersResult,
   ] = await Promise.all([
     listAgents(),
     listModelInstances(),
@@ -46,6 +52,7 @@ export default async function AgentsContent({
     listMCPServers({ page_size: 100 }),
     listOpenAPIConnections(),
     getAllTasks(),
+    listTriggers({ limit: 1000 }),
   ]);
 
   if (agentsResult.error) {
@@ -63,6 +70,7 @@ export default async function AgentsContent({
     [mcpServersResult, t("list.loadMcpServersFailed")],
     [openApiConnectionsResult, t("list.loadOpenapiFailed")],
     [tasksResult, t("list.loadTasksFailed")],
+    [triggersResult, t("list.loadTriggersFailed")],
   ] as const;
   const partialErrorMessages = partialErrors
     .filter(([result]) => result.error)
@@ -78,6 +86,10 @@ export default async function AgentsContent({
   const mcpServersData = mcpServersResult.data;
   const openApiConnections = openApiConnectionsResult.data ?? [];
   const tasks = tasksResult.data ?? [];
+  // Channel or event: what feeds a stream trigger decides its lane.
+  const triggers = (
+    await enrichTriggers(triggersResult.data ?? [], new Map())
+  ).map((trigger) => ({ ...trigger, lane: getTriggerLane(trigger) }));
 
   const mcpServers: McpServer[] = Array.isArray(mcpServersData)
     ? (mcpServersData as McpServer[])
@@ -87,17 +99,17 @@ export default async function AgentsContent({
   const openApiConnectionList =
     (openApiConnections as OpenApiConnectionRef[]) ?? [];
 
-  // Count active (running) tasks per agent
-  const taskList = (tasks ?? []) as Array<{
-    status?: string;
-    agent_id?: string;
-  }>;
-  const activeTaskCountByAgent: Record<string, number> = {};
-  for (const task of taskList) {
-    if (task.status === "running" && task.agent_id) {
-      const agentId = String(task.agent_id);
-      activeTaskCountByAgent[agentId] =
-        (activeTaskCountByAgent[agentId] ?? 0) + 1;
+  // Each agent's newest task among the workspace's latest ones.
+  const lastTaskByAgent: Record<string, LastTask> = {};
+  for (const task of tasks) {
+    if (!task.agent_id) continue;
+    const seen = lastTaskByAgent[task.agent_id];
+    if (!seen || task.created_at > seen.created_at) {
+      lastTaskByAgent[task.agent_id] = {
+        description: task.description,
+        status: task.status,
+        created_at: task.created_at,
+      };
     }
   }
 
@@ -130,13 +142,14 @@ export default async function AgentsContent({
             config_name: model.config_name || undefined,
           }
         : undefined;
-    const active_task_count = activeTaskCountByAgent[String(agent.id)] ?? 0;
+    const last_task = lastTaskByAgent[agent.id] ?? null;
     const tool_icons = resolveAgentToolIcons(agent, {
       mcpInstances: mcpInstanceList,
       mcpServers,
       openApiConnections: openApiConnectionList,
     });
-    return { ...agent, model_info, active_task_count, tool_icons };
+    const inbound = agentInbound(agent, triggers, agents);
+    return { ...agent, model_info, last_task, tool_icons, inbound };
   });
 
   // Filter agents based on search query

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { Hint } from "@/components/ui/hint";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +51,7 @@ export default function ModelBadge({
         alt={providerName || "Model"}
         width={iconSize}
         height={iconSize}
-        className="rounded-sm"
+        className="shrink-0 rounded-sm"
         onError={(e) => {
           e.currentTarget.style.display = "none";
         }}
@@ -59,30 +60,39 @@ export default function ModelBadge({
   };
 
   return (
-    <div
-      className={cn(
-        "flex max-w-max items-center gap-1 rounded-md bg-gray-100",
-        isSm ? "px-1.5 py-0.5" : "px-2 py-1",
-        className
-      )}
-      title={`Model: ${getModelName()}${providerName ? ` (${providerName})` : ""}`}
+    <Hint
+      label={
+        isLoading
+          ? undefined
+          : `${getModelName()}${providerName ? ` (${providerName})` : ""}`
+      }
     >
-      {renderIcon()}
-      {isLoading ? (
-        <Skeleton className={cn("rounded", isSm ? "h-2.5 w-12" : "h-3 w-16")} />
-      ) : (
-        // The provider name is the icon's job and the tooltip's; spelling it
-        // out again turned every badge into "claude-sonnet-4 (openrouter)",
-        // where the half that identifies the model got the least room.
-        <span
-          className={cn(
-            "font-medium text-gray-700",
-            isSm ? "text-[10px]" : "text-xs"
-          )}
-        >
-          {getModelName()}
-        </span>
-      )}
-    </div>
+      <div
+        className={cn(
+          "flex min-w-0 max-w-max items-center gap-1 rounded-md bg-gray-100",
+          isSm ? "px-1.5 py-0.5" : "px-2 py-1",
+          className
+        )}
+      >
+        {renderIcon()}
+        {isLoading ? (
+          <Skeleton
+            className={cn("rounded", isSm ? "h-2.5 w-12" : "h-3 w-16")}
+          />
+        ) : (
+          // The provider name is the icon's job and the tooltip's; spelling it
+          // out again turned every badge into "claude-sonnet-4 (openrouter)",
+          // where the half that identifies the model got the least room.
+          <span
+            className={cn(
+              "truncate whitespace-nowrap font-medium text-gray-700",
+              isSm ? "text-[10px]" : "text-xs"
+            )}
+          >
+            {getModelName()}
+          </span>
+        )}
+      </div>
+    </Hint>
   );
 }

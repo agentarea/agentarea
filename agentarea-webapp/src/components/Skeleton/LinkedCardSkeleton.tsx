@@ -1,5 +1,5 @@
-import { Skeleton } from "@/components/ui/skeleton";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 interface LinkedCardSkeletonProps {
@@ -38,13 +38,21 @@ export default function LinkedCardSkeleton({
       aria-hidden="true"
     >
       <div className="z-10 flex h-full flex-col">
-        <div className={cn("mb-2 flex gap-3", subtitle ? "items-start" : "items-center")}>
-          {icon && (
-            <Skeleton className="h-10 w-10 flex-shrink-0 rounded-lg" />
+        <div
+          className={cn(
+            "mb-2 flex gap-3",
+            subtitle ? "items-start" : "items-center"
           )}
+        >
+          {icon && <Skeleton className="h-10 w-10 flex-shrink-0 rounded-lg" />}
 
           <div className="min-w-0 flex-1">
-            <div className={cn("flex justify-between gap-3", subtitle ? "items-start" : "items-center")}>
+            <div
+              className={cn(
+                "flex justify-between gap-3",
+                subtitle ? "items-start" : "items-center"
+              )}
+            >
               <div className={cn("min-w-0 flex-1", subtitle && "pt-0.5")}>
                 <Skeleton className={cn("h-4 w-3/4", subtitle && "mb-2")} />
                 {subtitle && (
@@ -54,7 +62,9 @@ export default function LinkedCardSkeleton({
                   </div>
                 )}
               </div>
-              {topRight && <Skeleton className="h-4 w-16 flex-shrink-0 rounded-full" />}
+              {topRight && (
+                <Skeleton className="h-4 w-16 flex-shrink-0 rounded-full" />
+              )}
             </div>
           </div>
         </div>

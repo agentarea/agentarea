@@ -1,6 +1,6 @@
 import { CollectionSkeleton, type SkeletonColumn } from "@/components/Skeleton";
-import { AGENTS_GRID_CLASS } from "./agentColumns";
 import AgentCardSkeleton from "./AgentCardSkeleton";
+import { AGENTS_GRID_CLASS, AGENTS_TABLE_CLASS } from "./agentColumns";
 
 interface AgentsSkeletonProps {
   /** Selected view, known server-side (URL/cookie) before content suspends. */
@@ -22,6 +22,7 @@ export default function AgentsSkeleton({
       viewMode={viewMode}
       columns={columns}
       rows={8}
+      tableClassName={AGENTS_TABLE_CLASS}
       gridClassName={AGENTS_GRID_CLASS}
       count={10}
       Card={AgentCardSkeleton}

@@ -955,6 +955,19 @@
             "default": false,
             "title": "Update Available",
             "type": "boolean"
+          },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Name of the bundle install that manages the agent; such an agent is changed in the bundle and redeployed.",
+            "title": "Bundle"
           }
         },
         "required": [
@@ -44553,6 +44566,25 @@
               ],
               "description": "Filter by the principal that started it",
               "title": "Created By"
+            }
+          },
+          {
+            "description": "Only this agent's tasks",
+            "in": "query",
+            "name": "agent_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this agent's tasks",
+              "title": "Agent Id"
             }
           },
           {

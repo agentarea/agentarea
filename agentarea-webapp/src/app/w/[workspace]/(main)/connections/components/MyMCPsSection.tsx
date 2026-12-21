@@ -4,18 +4,19 @@ import { useMemo, type ReactNode } from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { Activity, CircleAlert, CircleDashed, Server } from "lucide-react";
+import { Activity, CircleAlert, CircleDashed } from "lucide-react";
 import CatalogSuggestions from "@/components/CatalogSuggestions";
 import EmptyState from "@/components/EmptyState";
 import ConnectionsScene from "@/components/illustrations/ConnectionsScene";
 import Table from "@/components/Table/Table";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { CollapsibleGroup } from "@/components/ui/group-header";
+import { Hint } from "@/components/ui/hint";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { deterministicHue } from "@/lib/avatar-hue";
 import { CARD_GRID_DENSE } from "@/lib/collectionGrids";
-import { getMCPConnectionIconSrc } from "@/lib/entity-identity";
+import { getMCPConnectionIconSrc, nameInitials } from "@/lib/entity-identity";
 import { getOpenApiConnectionDisplayStatus } from "@/lib/status";
 import type { ConnectionRights } from "../connection-item";
 import {
@@ -34,6 +35,11 @@ import {
 import { MCPInstance, MCPServer, OpenAPIConnection } from "../types";
 import type { ConnectionUsage } from "../usage";
 import { getMCPInstanceToolCount } from "../utils";
+import {
+  connectionColumn,
+  CONNECTIONS_TABLE_CLASS,
+  type ConnectionColumnMeta,
+} from "./connectionColumns";
 import {
   connectionBadges,
   MCPInstanceCard,
@@ -173,12 +179,18 @@ export function MyMCPsSection({
       : "";
   };
 
-  // Define table columns for instances
+  const heading = (accessor: ConnectionColumnMeta["accessor"]) => {
+    const column = connectionColumn(accessor);
+    return {
+      accessor,
+      header: t(column.labelKey),
+      headerClassName: column.headerClassName,
+    };
+  };
+
   const instanceColumns = [
     {
-      accessor: "name",
-      header: t("table.name"),
-      headerClassName: "w-[260px]",
+      ...heading("name"),
       render: (value: string, item: TableRow) => {
         const providerIcon =
           item._type === "mcp" && item._instance
@@ -197,6 +209,7 @@ export function MyMCPsSection({
                 rounded={8}
                 hue={deterministicHue(item.id || value || "mcp")}
                 iconScale={providerIcon ? 0.68 : 0.5}
+                text={providerIcon ? undefined : nameInitials(value)}
                 icon={
                   providerIcon ? (
                     <Image
@@ -207,25 +220,23 @@ export function MyMCPsSection({
                       height={18}
                       className="h-full w-full object-contain"
                     />
-                  ) : (
-                    <Server strokeWidth={1.85} />
-                  )
+                  ) : undefined
                 }
                 aria-hidden
               />
             )}
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1.5">
-                <div
-                  className="truncate text-[13px] font-medium text-foreground"
-                  title={cleanDescription(item.description) || undefined}
-                >
-                  {value}
-                </div>
+                <Hint label={cleanDescription(item.description) || undefined}>
+                  <div className="truncate text-[13px] font-medium text-foreground">
+                    {value}
+                  </div>
+                </Hint>
                 {connectionBadges(
                   (item._instance ?? item._connection)?.personal ?? false,
                   (item._instance ?? item._connection)?.managed_by,
-                  rights[item.id]
+                  rights[item.id],
+                  true
                 )}
               </div>
               {rowSubtitle(item) && (
@@ -239,8 +250,7 @@ export function MyMCPsSection({
       },
     },
     {
-      accessor: "usedBy",
-      header: t("table.usedBy"),
+      ...heading("usedBy"),
       render: (_: unknown, item: TableRow) => {
         const connectionUsage = item._usage;
         if (!connectionUsage) {
@@ -255,24 +265,24 @@ export function MyMCPsSection({
               ? t("table.folderCount", { count: folders.length })
               : null,
         ].filter(Boolean);
+        if (!parts.length) {
+          return (
+            <Hint label={t("table.unused")}>
+              <span className="text-[12px] text-muted-foreground">—</span>
+            </Hint>
+          );
+        }
         return (
-          <span
-            className={
-              parts.length
-                ? "line-clamp-1 text-[12.5px] text-foreground/80"
-                : "text-[12.5px] text-muted-foreground"
-            }
-            title={folders.length > 1 ? folders.join(", ") : undefined}
-          >
-            {parts.length ? parts.join(" · ") : t("table.unused")}
-          </span>
+          <Hint label={folders.length > 1 ? folders.join(", ") : undefined}>
+            <span className="line-clamp-1 text-[12.5px] text-foreground/80">
+              {parts.join(" · ")}
+            </span>
+          </Hint>
         );
       },
     },
     {
-      accessor: "state",
-      header: t("table.state"),
-      headerClassName: "w-[240px]",
+      ...heading("state"),
       // One verdict from the two facts we record: the setup-time verification
       // probe and the outcome of the last real tool call. Never liveness —
       // workloads start on demand and are reaped when idle, so "connected" is
@@ -311,12 +321,11 @@ export function MyMCPsSection({
               {t(`state.${connectionState.key}`)}
             </StatusIndicator>
             {secondary && (
-              <span
-                className="line-clamp-1 pl-3.5 text-[11px] text-muted-foreground"
-                title={connectionState.error ?? undefined}
-              >
-                {secondary}
-              </span>
+              <Hint label={connectionState.error ?? undefined}>
+                <span className="line-clamp-1 pl-3.5 text-[11px] text-muted-foreground">
+                  {secondary}
+                </span>
+              </Hint>
             )}
           </div>
         );
@@ -390,13 +399,11 @@ export function MyMCPsSection({
 
   const renderRows = (sectionRows: TableRow[]) =>
     viewMode === "table" ? (
-      // Fixed widths: each group is its own table, and content-derived widths
-      // would make the columns jump from one group to the next.
       <Table
         data={sectionRows}
         columns={columns}
         onRowClick={openRow}
-        className="table-fixed"
+        className={CONNECTIONS_TABLE_CLASS}
       />
     ) : (
       <div className={CARD_GRID_DENSE}>

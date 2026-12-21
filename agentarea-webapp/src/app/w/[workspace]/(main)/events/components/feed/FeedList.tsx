@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { ArrowUp } from "lucide-react";
 import type { FeedEventResponse, Processing } from "@/api/client/types.gen";
-import { useViewerZone } from "@/components/EventTime";
 import { Button } from "@/components/ui/button";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import {
@@ -20,6 +19,7 @@ import {
 import type { SourceDisplay } from "@/lib/sourceDisplay";
 import type { SourceType } from "@/lib/sourceTypes";
 import { readOlderEventsAction } from "./actions";
+import { DAY_CARD, DayDivider } from "./FeedDay";
 import FeedEmptyState from "./FeedEmptyState";
 import { useFeedLive } from "./FeedLive";
 import FeedRow, { type FeedAgent } from "./FeedRow";
@@ -75,7 +75,6 @@ export default function FeedList({
   hidesPlatform: boolean;
 }) {
   const t = useTranslations("EventsPage.list");
-  const locale = useLocale();
   const router = useWorkspaceRouter();
   const { listen } = useFeedLive();
   const { selected, select } = useFeedSelection();
@@ -90,7 +89,7 @@ export default function FeedList({
   const endRef = useRef<HTMLDivElement>(null);
   // The viewer's clock, known once mounted.
   const [now, setNow] = useState<number | null>(null);
-  const zone = useViewerZone();
+  const format = useFormatter();
   const live = state.before === undefined;
 
   useEffect(() => {
@@ -163,14 +162,14 @@ export default function FeedList({
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const groups = useMemo(
     () =>
-      dayGroups(rows, new Date(now ?? Date.now()), zone).map((group) => ({
+      dayGroups(rows, new Date(now ?? Date.now()), format).map((group) => ({
         ...group,
         items: foldRuns(
           group.events,
           selected ? new Set(expanded).add(selected) : expanded
         ),
       })),
-    [rows, now, zone, expanded, selected]
+    [rows, now, format, expanded, selected]
   );
   const visible = useMemo(
     () => groups.flatMap((g) => g.items.map((i) => i.event)),
@@ -246,47 +245,48 @@ export default function FeedList({
       {rows.length === 0 ? (
         <FeedEmptyState state={state} hidesPlatform={hidesPlatform} />
       ) : (
-        <div className="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 [&>div:last-child>div]:border-b-0">
+        <div className="space-y-5">
           {groups.map((group) => (
-            <section key={group.day} aria-label={group.day}>
-              <h2 className="border-b border-zinc-200 bg-muted/40 px-4 py-1 text-[11px] uppercase tracking-wide text-muted-foreground dark:border-zinc-700">
+            <section key={group.key} className="space-y-2">
+              <DayDivider>
                 {group.relative
                   ? t(group.relative)
-                  : new Date(`${group.day}T12:00:00Z`).toLocaleDateString(
-                      locale,
-                      {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                        timeZone: "UTC",
+                  : format.dateTime(group.date, {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
+              </DayDivider>
+              <div className={DAY_CARD}>
+                {group.items.map(({ event, folded }) => (
+                  <div key={event.event_id} id={`feed-row-${event.event_id}`}>
+                    <FeedRow
+                      event={event}
+                      count={folded.length + 1}
+                      sourceTypes={sourceTypes}
+                      source={
+                        event.source_id ? sources[event.source_id] : undefined
                       }
-                    )}
-              </h2>
-              {group.items.map(({ event, folded }) => (
-                <div key={event.event_id} id={`feed-row-${event.event_id}`}>
-                  <FeedRow
-                    event={event}
-                    count={folded.length + 1}
-                    sourceTypes={sourceTypes}
-                    source={
-                      event.source_id ? sources[event.source_id] : undefined
-                    }
-                    agents={agentsById}
-                    streamName={
-                      state.stream || platformStreams.includes(event.stream_id)
-                        ? null
-                        : streamName(event.stream_id)
-                    }
-                    selected={event.event_id === selected}
-                    onOpen={() => {
-                      if (folded.length > 0) {
-                        setExpanded((ids) => new Set(ids).add(event.event_id));
+                      agents={agentsById}
+                      streamName={
+                        state.stream ||
+                        platformStreams.includes(event.stream_id)
+                          ? null
+                          : streamName(event.stream_id)
                       }
-                      open(event.event_id);
-                    }}
-                  />
-                </div>
-              ))}
+                      selected={event.event_id === selected}
+                      onOpen={() => {
+                        if (folded.length > 0) {
+                          setExpanded((ids) =>
+                            new Set(ids).add(event.event_id)
+                          );
+                        }
+                        open(event.event_id);
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
             </section>
           ))}
         </div>

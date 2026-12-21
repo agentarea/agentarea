@@ -9,12 +9,24 @@ export const UI_PREFS_MAX_AGE = 60 * 60 * 24 * 365;
 export type UiPrefs = {
   sidebarOpen?: boolean;
   sidebarWidth?: number;
+  /** The viewer's IANA zone, so the server draws times and days as the browser will. */
+  timeZone?: string;
   /** Remembered view per list, keyed by the list (`tab_tasks`, `view_skills`). */
   views: Record<string, string>;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+function isTimeZone(value: unknown): value is string {
+  if (typeof value !== "string" || value === "") return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Reads the decoded cookie value; anything it does not recognise is dropped. */
 export function parseUiPrefs(raw: string | undefined): UiPrefs {
@@ -42,6 +54,7 @@ export function parseUiPrefs(raw: string | undefined): UiPrefs {
       Number.isFinite(data.sidebarWidth) && {
         sidebarWidth: data.sidebarWidth,
       }),
+    ...(isTimeZone(data.timeZone) && { timeZone: data.timeZone }),
     views,
   };
 }

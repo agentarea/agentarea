@@ -1,21 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { useLocale } from "next-intl";
-import {
-  formatEventTime,
-  utcTitle,
-  type EventTimeStyle,
-} from "@/lib/eventFeed";
-
-const noChange = () => () => {};
-const viewerZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-const serverZone = () => "UTC";
-
-/** The viewer's time zone; UTC on the server, which cannot know it. */
-export function useViewerZone(): string {
-  return useSyncExternalStore(noChange, viewerZone, serverZone);
-}
+import { useFormatter } from "next-intl";
+import { formatDate, utcTitle, type DateStyle } from "@/lib/dates";
 
 /** A time in the viewer's zone, its full form and UTC in the tooltip. */
 export default function EventTime({
@@ -24,19 +10,18 @@ export default function EventTime({
   className,
 }: {
   value: string;
-  style: EventTimeStyle;
+  style: DateStyle;
   className?: string;
 }) {
-  const locale = useLocale();
-  const zone = useViewerZone();
+  const format = useFormatter();
   return (
     <time
       dateTime={value}
-      title={utcTitle(value, locale, zone)}
+      title={utcTitle(format, value)}
       className={className}
       suppressHydrationWarning
     >
-      {formatEventTime(value, locale, zone, style)}
+      {formatDate(format, value, style)}
     </time>
   );
 }

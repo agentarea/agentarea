@@ -212,6 +212,7 @@ func allTasksQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values
 	out := url.Values{}
 	statusesAndTopLevel(q, in, errs, out)
 	in.createdBy, in.search = strParam(q, "created_by"), strParam(q, "search")
+	agentIDParam(q, in, errs, out)
 	intParam(q, "limit", DefaultListLimit, bounds(1, MaxListLimit), &in.limit, errs)
 	intParam(q, "offset", 0, bounds(0, httpx.MaxOffset), &in.offset, errs)
 	out.Set("limit", strconv.Itoa(in.limit))
@@ -292,6 +293,18 @@ func streamQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values {
 	return url.Values{"include_chunks": {strconv.FormatBool(in.includeChunks)}}
 }
 
+// agentIDParam reads the agent a list is narrowed to.
+func agentIDParam(q url.Values, in *input, errs *[]httpx.FieldError, out url.Values) {
+	if v, ok := last(q, "agent_id"); ok {
+		if id, fe := httpx.ValidateUUID(v, "query", "agent_id"); fe != nil {
+			*errs = append(*errs, *fe)
+		} else {
+			in.agentID = &id
+			out.Set("agent_id", id)
+		}
+	}
+}
+
 // inboxQuery is get_inbox_items' filters.
 func inboxQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values {
 	out := url.Values{}
@@ -303,14 +316,7 @@ func inboxQuery(q url.Values, in *input, errs *[]httpx.FieldError) url.Values {
 			*errs = append(*errs, httpx.LiteralError(runsapi.InboxStatuses(), "query", "status"))
 		}
 	}
-	if v, ok := last(q, "agent_id"); ok {
-		if id, fe := httpx.ValidateUUID(v, "query", "agent_id"); fe != nil {
-			*errs = append(*errs, *fe)
-		} else {
-			in.agentID = &id
-			out.Set("agent_id", id)
-		}
-	}
+	agentIDParam(q, in, errs, out)
 	intParam(q, "page", 1, bounds(1, httpx.MaxPage), &in.page, errs)
 	intParam(q, "page_size", 100, bounds(1, MaxInboxPageSize), &in.size, errs)
 	out.Set("page", strconv.Itoa(in.page))

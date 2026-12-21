@@ -267,7 +267,8 @@
     "workspaces": "Workspaces",
     "pinned": "Pinned",
     "platform": "Platform",
-    "team": "Team"
+    "team": "Team",
+    "overview": "Overview"
   },
   "MembersPage": {
     "title": "Members",
@@ -977,8 +978,46 @@
       "loadMcpInstancesFailed": "Couldn't load MCP connections",
       "loadMcpServersFailed": "Couldn't load MCP servers",
       "loadOpenapiFailed": "Couldn't load OpenAPI connections",
-      "loadTasksFailed": "Couldn't load running tasks"
-    }
+      "loadTasksFailed": "Couldn't load running tasks",
+      "loadTriggersFailed": "Couldn't load triggers"
+    },
+    "nav": {
+      "work": "Work",
+      "profile": "Profile",
+      "control": "Control",
+      "quality": "Quality",
+      "overview": "Overview",
+      "tasks": "Tasks",
+      "schedule": "Schedule",
+      "channels": "Channels",
+      "role": "Role and model",
+      "skills": "Skills",
+      "tools": "Tools",
+      "team": "Team",
+      "knowledge": "Knowledge",
+      "policies": "Policies",
+      "finance": "Finance",
+      "access": "Access",
+      "journal": "Activity log",
+      "evals": "Evals",
+      "versions": "Versions",
+      "soon": "soon"
+    },
+    "lastTask": "Last run",
+    "noTasksYet": "No tasks yet",
+    "fromBundle": "Bundle · {name}",
+    "fromBundleHint": "Installed by this bundle; change it in the bundle and redeploy.",
+    "inbound": "Tasks from",
+    "connections": "Connections",
+    "manualOnly": "Only when started by hand",
+    "inboundLane": {
+      "channel": "Channels",
+      "event": "Events",
+      "schedule": "Schedules",
+      "delegators": "From agents"
+    },
+    "platformTools": "AgentArea tools",
+    "moreConnections": "More connections"
   },
   "MCPServersPage": {
     "tryInChat": "Try in chat",
@@ -1932,6 +1971,12 @@
       "retryFailed": "Could not retry the task"
     },
     "scheduledRunNotice": "Starts {when}. The agent picks the task up then; until that moment you can still cancel it.",
+    "channel": {
+      "web": "Chat",
+      "desktop": "Desktop",
+      "api": "API",
+      "a2a": "A2A"
+    },
     "sourceKind": {
       "manualRun": "Manual run",
       "delegation": "Delegated",
@@ -2874,7 +2919,11 @@
       "details": "Details",
       "keyHint": "Retries with the same key are dropped.",
       "noSessionHint": "Every event starts its own task.",
-      "emptyBody": "Empty body"
+      "emptyBody": "Empty body",
+      "content": "Content",
+      "rawData": "Raw data (JSON)",
+      "showMore": "Show all",
+      "showLess": "Show less"
     },
     "sources": {
       "title": "Sources",
@@ -3041,7 +3090,7 @@
     "panel": {
       "handlers": "Handlers",
       "pending": "{count, plural, one {# subscriber still to react} other {# subscribers still to react}}",
-      "noHandlers": "No subscription on this stream takes this event.",
+      "noHandlers": "Only recorded: no agent or trigger takes these events.",
       "queued": "Not routed yet.",
       "trigger": "Trigger",
       "forward": "Forward",
@@ -3848,6 +3897,7 @@
     "effectSafety": "{count} safety",
     "upcoming": "Upcoming",
     "inFmt": "in {time}",
+    "waitingFmt": "waiting {time}",
     "guardrailsLoadFailed": "Couldn't load guardrails",
     "activityLoadFailed": "Couldn't load the agent's activity",
     "capLoadFailed": "Couldn't load the monthly cap",
@@ -5127,7 +5177,24 @@
     "finished": "Finished",
     "openWorkspace": "Open workspace",
     "overview": "Overview",
-    "sections": "Workspace sections"
+    "sections": "Workspace sections",
+    "business": "Business",
+    "state": "State",
+    "stateUnknown": "Couldn't load",
+    "stateLabel": {
+      "failing": "Failing",
+      "waiting": "Waiting for you",
+      "working": "Working",
+      "idle": "Quiet this week"
+    },
+    "runningNow": "Running",
+    "failures24h": "Failed, 24h",
+    "broken": "Broken",
+    "lastResult": "Last result",
+    "spendMtd": "Spend this month",
+    "projectedEom": "By month end",
+    "overviewEmpty": "No workspaces yet",
+    "overviewEmptyDescription": "Create a workspace and it shows up here."
   },
   "MarkdownEditor": {
     "placeholder": "Write, or press / for a block",

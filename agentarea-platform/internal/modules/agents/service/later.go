@@ -11,3 +11,6 @@ func (s *Service) UseAttachable(c ClientConnections) { s.d.Attachable = c }
 
 // UseApprovals sets the approval rules of a module built after agents.
 func (s *Service) UseApprovals(a Approvals) { s.d.Approvals = a }
+
+// UseCatalog sets the catalog reads of a module built after agents.
+func (s *Service) UseCatalog(c CatalogItems) { s.d.Catalog = c }

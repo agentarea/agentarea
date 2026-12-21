@@ -517,6 +517,12 @@ export type AgentResponse = {
      * Update Available
      */
     update_available?: boolean;
+    /**
+     * Bundle
+     *
+     * Name of the bundle install that manages the agent; such an agent is changed in the bundle and redeployed.
+     */
+    bundle?: string | null;
 };
 /**
  * AgentSpend
@@ -13758,6 +13764,12 @@ export type AgentResponseWritable = {
      * Update Available
      */
     update_available?: boolean;
+    /**
+     * Bundle
+     *
+     * Name of the bundle install that manages the agent; such an agent is changed in the bundle and redeployed.
+     */
+    bundle?: string | null;
 };
 /**
  * AgentUpdate
@@ -21457,6 +21469,12 @@ export type GetAllTasksV1TasksGetData = {
          * Filter by the principal that started it
          */
         created_by?: string | null;
+        /**
+         * Agent Id
+         *
+         * Only this agent's tasks
+         */
+        agent_id?: string | null;
         /**
          * Search
          *

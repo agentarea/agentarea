@@ -2,7 +2,6 @@
 
 import { Fragment, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { ArrowUpRight, LayoutGrid, Plus } from "lucide-react";
 import {
   BlueprintDialogContent,
@@ -11,6 +10,7 @@ import {
 } from "@/components/ui/blueprint-sheet";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { cn } from "@/lib/utils";
 import { OpenAPIConnectionMark } from "./MCPCard";
 

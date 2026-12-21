@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import {
   CalendarPlus,
   CircleAlert,
@@ -37,10 +37,10 @@ import { Badge } from "@/components/ui/badge";
 import { BlueprintBadge } from "@/components/ui/blueprint-badge";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { getPricingCurrency } from "@/lib/api-dashboard";
+import { formatDate } from "@/lib/dates";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { formatMoney } from "@/lib/money";
 import { getTriggerStatusPresentation } from "@/lib/status";
-import { formatDate } from "@/utils/dateUtils";
 import { getTriggerHealth } from "../../../triggers/components/triggerDisplay";
 import { shortId, type MemberAccess } from "../../components/membersShared";
 import type { MemberGrant, MemberTaskSummary } from "../memberStats";
@@ -131,13 +131,15 @@ export async function MemberOverviewView({
 }: {
   model: MemberOverviewModel;
 }) {
-  const [t, tMembers, tTrigger, locale, pricingCurrency] = await Promise.all([
-    getTranslations("MembersPage.detail"),
-    getTranslations("MembersPage"),
-    getTranslations("TriggersPage.status"),
-    getLocale(),
-    getPricingCurrency(),
-  ]);
+  const [t, tMembers, tTrigger, locale, format, pricingCurrency] =
+    await Promise.all([
+      getTranslations("MembersPage.detail"),
+      getTranslations("MembersPage"),
+      getTranslations("TriggersPage.status"),
+      getLocale(),
+      getFormatter(),
+      getPricingCurrency(),
+    ]);
   // Never guess a currency: a failed lookup renders the amount without one.
   const currency = pricingCurrency.ok ? pricingCurrency.currency : null;
   const money = (value: number) => formatMoney(value, currency, locale);
@@ -200,7 +202,9 @@ export async function MemberOverviewView({
             )}
             {model.joinedAt && (
               <HeroMeta icon={<CalendarPlus />}>
-                {t("joinedOn", { date: formatDate(model.joinedAt, locale) })}
+                {t("joinedOn", {
+                  date: formatDate(format, model.joinedAt),
+                })}
               </HeroMeta>
             )}
             {model.inviter ? (
@@ -269,7 +273,7 @@ export async function MemberOverviewView({
             bar={null}
             sub={
               model.lastActiveAt
-                ? formatDate(model.lastActiveAt, locale)
+                ? formatDate(format, model.lastActiveAt)
                 : model.canSeeAudit
                   ? t("noActivity")
                   : t("lastActiveTasksOnly")

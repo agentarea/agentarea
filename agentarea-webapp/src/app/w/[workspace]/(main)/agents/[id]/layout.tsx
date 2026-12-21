@@ -21,7 +21,7 @@ export default async function AgentLayout({ params, children }: Props) {
   // doesn't bounce back to the id once a tab/breadcrumb is clicked.
   const agentRef = agent.slug || agent.id;
   // Catalog (built-in, not-yet-forked) agents have no tasks/settings/payments to
-  // operate on — only the read-only preview, so the sidebar gets no pages.
+  // operate on — only the read-only preview, so the sidebar shows only that.
   const isCatalog = Boolean((agent as { is_catalog?: boolean }).is_catalog);
   const isArchived = agent.status === "archived";
 
@@ -43,9 +43,12 @@ export default async function AgentLayout({ params, children }: Props) {
         }}
         className="p-0 h-full"
       >
-        {!isCatalog && (
-          <AgentSidebarSection agentRef={agentRef} agentName={agent.name} />
-        )}
+        <AgentSidebarSection
+          agentId={agent.id}
+          agentRef={agentRef}
+          agentName={agent.name}
+          isCatalog={isCatalog}
+        />
         {isArchived && <ArchivedAgentBanner agentId={agent.id} />}
         {children}
       </ContentBlock>

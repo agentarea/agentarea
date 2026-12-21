@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   allWorkspacesTarget,
+  isAgentPagePath,
   isAllWorkspacesPath,
   isWorkspaceRoute,
   prefixWorkspaceHref,
@@ -166,5 +167,16 @@ describe("allWorkspacesTarget", () => {
     expect(allWorkspacesTarget("/all/inbox", "?workspace=")).toBeNull();
     expect(allWorkspacesTarget("/settings", "?workspace=acme")).toBeNull();
     expect(allWorkspacesTarget("/w/acme/inbox", "?workspace=other")).toBeNull();
+  });
+});
+
+describe("isAgentPagePath", () => {
+  it("holds for one agent's pages and not the list or the wizard", () => {
+    expect(isAgentPagePath("/agents/support-bot")).toBe(true);
+    expect(isAgentPagePath("/agents/support-bot/settings?x=1")).toBe(true);
+    expect(isAgentPagePath("/agents")).toBe(false);
+    expect(isAgentPagePath("/agents/")).toBe(false);
+    expect(isAgentPagePath("/agents/create")).toBe(false);
+    expect(isAgentPagePath("/tasks/1")).toBe(false);
   });
 });

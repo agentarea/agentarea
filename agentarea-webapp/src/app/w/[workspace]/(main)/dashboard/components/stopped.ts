@@ -23,6 +23,18 @@ export type StoppedGroup<T> = {
   reason: string | null;
 };
 
+/** A copy of `items`, the most recent first; items with no time go last. */
+export function newestFirst<T>(
+  items: T[],
+  at: (item: T) => string | null | undefined
+): T[] {
+  const time = (item: T) => {
+    const iso = at(item);
+    return iso ? Date.parse(iso) : -Infinity;
+  };
+  return [...items].sort((a, b) => time(b) - time(a));
+}
+
 export function firstLine(text: string | null | undefined): string | null {
   return text?.split("\n")[0] || null;
 }

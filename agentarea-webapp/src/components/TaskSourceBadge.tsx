@@ -15,7 +15,11 @@ import {
 import Link from "@/components/WorkspaceLink";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
-import { getTaskSource, type TaskSourceKind } from "@/lib/taskSource";
+import {
+  getTaskChannel,
+  getTaskSource,
+  type TaskSourceKind,
+} from "@/lib/taskSource";
 import { cn } from "@/lib/utils";
 
 const AgentIcon = ENTITY_ICONS.agent;
@@ -26,6 +30,14 @@ const KIND_ICONS: Partial<Record<TaskSourceKind, LucideIcon>> = {
   trigger: Zap,
   manual_run: Play,
   delegation: AgentIcon,
+};
+
+/** Channels with a word of their own; any other is shown as recorded. */
+const CHANNEL_LABEL_KEYS: Record<string, string> = {
+  web: "web",
+  desktop: "desktop",
+  api: "api",
+  a2a: "a2a",
 };
 
 /** Kinds whose label is a word to translate; the rest are product names. */
@@ -41,6 +53,8 @@ interface TaskSourceBadgeProps {
   parameters?: Record<string, unknown> | null;
   /** tasks.created_by — the principal the task belongs to. */
   createdBy?: string | null;
+  /** provenance.origin_type — names the channel when the parameters do not. */
+  originType?: string | null;
   /**
    * Principal id -> display name, resolved by the caller via GET /v1/principals.
    * Covers both the task's own creator and any principal the source names (the
@@ -56,6 +70,7 @@ interface TaskSourceBadgeProps {
 export function TaskSourceBadge({
   parameters,
   createdBy,
+  originType,
   principalNames = {},
   sourceTypes = [],
   size = "sm",
@@ -69,7 +84,10 @@ export function TaskSourceBadge({
   // the absence of a trigger rather than about the task. The person who started
   // it is the useful answer, so they take the chip's place outright.
   if (source.kind === "manual") {
-    return <TaskCreator userId={createdBy} name={createdByName} />;
+    const channel = getTaskChannel(parameters, originType);
+    const channelKey = channel ? CHANNEL_LABEL_KEYS[channel] : undefined;
+    const via = channelKey ? t(`channel.${channelKey}`) : channel;
+    return <TaskCreator userId={createdBy} name={createdByName} via={via} />;
   }
 
   // A delegated task's chip names the agent it came from and leads to the

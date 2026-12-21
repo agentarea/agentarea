@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { formatDistanceToNow } from "date-fns";
 import { ru } from "date-fns/locale";
 import { Globe, Key, Loader2 } from "lucide-react";
@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Note from "@/components/ui/note";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
-import { formatDate } from "@/utils/dateUtils";
+import { formatDate } from "@/lib/dates";
 import { createAPIKeyAction } from "../../settings/api-keys/actions";
 import { RevokeKeyAction } from "../../settings/api-keys/APIKeysClient";
 
@@ -36,6 +36,7 @@ export default function A2AAccessConfig({
 }: A2AAccessConfigProps) {
   const t = useTranslations("AgentsPage.a2aAccess");
   const locale = useLocale();
+  const format = useFormatter();
   const router = useWorkspaceRouter();
   const [accordionValue, setAccordionValue] = useState("a2a-access");
   const [keyName, setKeyName] = useState("");
@@ -114,7 +115,7 @@ export default function A2AAccessConfig({
                       <span className="font-mono">{key.token_prefix}…</span>
                       {" · "}
                       {t("created", {
-                        date: formatDate(key.created_at, locale),
+                        date: formatDate(format, key.created_at),
                       })}
                       {" · "}
                       {key.last_accessed_at

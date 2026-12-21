@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -246,7 +247,35 @@ func (s *Service) views(ctx context.Context, ws scope.Workspace, agents []domain
 		}
 		out[i] = v
 	}
+	if err := s.withBundles(ctx, ws, out); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// agentKind is an agent's entity kind in a bundle install's record.
+const agentKind = "agent"
+
+// withBundles names the bundle install that manages each agent, one read for
+// the page.
+func (s *Service) withBundles(ctx context.Context, ws scope.Workspace, views []View) error {
+	if s.d.Catalog == nil || len(views) == 0 {
+		return nil
+	}
+	ids := make([]string, len(views))
+	for i, v := range views {
+		ids[i] = v.Agent.ID
+	}
+	owners, err := s.d.Catalog.BundleOwned(ctx, ws, agentKind, ids)
+	if err != nil {
+		return fmt.Errorf("bundles managing agents: %w", err)
+	}
+	for i := range views {
+		if name, ok := owners[views[i].Agent.ID]; ok {
+			views[i].Bundle = &name
+		}
+	}
+	return nil
 }
 
 func applyTargets(tools []domain.Tool, targets []string) []domain.Tool {
