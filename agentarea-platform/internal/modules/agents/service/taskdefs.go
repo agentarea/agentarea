@@ -107,9 +107,9 @@ func (x *TaskDefs) requireAgent(ctx context.Context, sess db.Session, agent uuid
 	return nil
 }
 
-// acceptanceJSON validates a task's acceptance (a UUID of an agent of the workspace, repairs 0 to
-// TaskAcceptanceMaxRepairs) and returns the JSON stored; nil for none.
-func (x *TaskDefs) acceptanceJSON(ctx context.Context, sess db.Session, a *api.TaskAcceptance) ([]byte, error) {
+// acceptanceJSON validates a task's acceptance (a UUID of an agent of the workspace the caller may
+// run, repairs 0 to TaskAcceptanceMaxRepairs) and returns the JSON stored; nil for none.
+func (x *TaskDefs) acceptanceJSON(ctx context.Context, c authn.Caller, sess db.Session, a *api.TaskAcceptance) ([]byte, error) {
 	if a == nil {
 		return nil, nil
 	}
@@ -121,6 +121,9 @@ func (x *TaskDefs) acceptanceJSON(ctx context.Context, sess db.Session, a *api.T
 		return nil, &TaskDefInvalidError{Msg: fmt.Sprintf("acceptance.repairs must be between 0 and %d", TaskAcceptanceMaxRepairs)}
 	}
 	if err := x.requireAgent(ctx, sess, agent); err != nil {
+		return nil, err
+	}
+	if err := x.s.Require(ctx, c, "execute", agent); err != nil {
 		return nil, err
 	}
 	return json.Marshal(api.TaskAcceptance{AgentID: agent.String(), Repairs: a.Repairs})
@@ -159,7 +162,7 @@ func (x *TaskDefs) Create(ctx context.Context, c authn.Caller, in TaskDefCreate)
 		if err := x.requireAgent(ctx, sess, in.AgentID); err != nil {
 			return err
 		}
-		acceptance, err := x.acceptanceJSON(ctx, sess, in.Acceptance)
+		acceptance, err := x.acceptanceJSON(ctx, c, sess, in.Acceptance)
 		if err != nil {
 			return err
 		}
@@ -205,7 +208,7 @@ func (x *TaskDefs) Update(ctx context.Context, c authn.Caller, id uuid.UUID, p T
 	if p.Acceptance != nil {
 		if err := x.s.read(ctx, c.Workspace, func(sess db.Session) error {
 			var err error
-			acceptance, err = x.acceptanceJSON(ctx, sess, p.Acceptance)
+			acceptance, err = x.acceptanceJSON(ctx, c, sess, p.Acceptance)
 			return err
 		}); err != nil {
 			return store.TaskDefRow{}, err

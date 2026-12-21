@@ -410,6 +410,8 @@ type CreateDelegationTaskRequest struct {
 	// OwnFiles: the child works on files of its own, handed over from WorkspaceTaskID, unless
 	// it runs on a runner, which delivers into WorkspaceTaskID.
 	OwnFiles bool `json:"own_files,omitempty"`
+	// Acceptance: the child is the saved task's acceptance check, run on its starter's grant.
+	Acceptance bool `json:"acceptance,omitempty"`
 }
 
 // HandOverFilesRequest asks to give ChildTaskID what ParentTaskID works with.

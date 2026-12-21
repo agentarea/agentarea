@@ -29,6 +29,9 @@ type DelegationInput struct {
 	// OwnFiles: the child has files of its own, handed over from WorkspaceTaskID; a child on a
 	// runner still delivers into WorkspaceTaskID.
 	OwnFiles bool
+	// Acceptance: the child checks the parent's result for its saved task; the run's starter,
+	// who started that task, must be allowed to run it, not the parent agent.
+	Acceptance bool
 }
 
 // DelegationOutput: Status created with TaskID and Policy, or failed with Error.
@@ -61,7 +64,11 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 	failed := func(err error) (DelegationOutput, error) {
 		return DelegationOutput{Status: "failed", Error: err.Error()}, nil
 	}
-	if err := s.mayDelegate(ctx, p, in.TargetAgentID); errors.Is(err, authz.ErrDenied) {
+	authorize := s.mayDelegate
+	if in.Acceptance {
+		authorize = s.mayCheck
+	}
+	if err := authorize(ctx, p, in.TargetAgentID); errors.Is(err, authz.ErrDenied) {
 		return failed(err)
 	} else if err != nil {
 		return DelegationOutput{}, err
@@ -158,6 +165,21 @@ func (s *Service) mayDelegate(ctx context.Context, p Principal, targetAgentID st
 	}
 	if !ok {
 		return fmt.Errorf("agent %s may not delegate to agent %s: %w", p.AgentID, targetAgentID, authz.ErrDenied)
+	}
+	return nil
+}
+
+// mayCheck is the graph's word that the run's starter may run the checking agent.
+func (s *Service) mayCheck(ctx context.Context, p Principal, targetAgentID string) error {
+	if p.UserID == "" {
+		return nonRetryable("ValueError", "an acceptance check names no user who started its task", nil)
+	}
+	ok, err := s.d.Graph.Check(ctx, authz.UserSubject(p.UserID), authz.CanInvoke, authz.TypeResource, targetAgentID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("user %s may not run the checking agent %s: %w", p.UserID, targetAgentID, authz.ErrDenied)
 	}
 	return nil
 }

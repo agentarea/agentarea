@@ -48,6 +48,12 @@ func TestTaskDefAcceptanceIsCheckedStoredAndRun(t *testing.T) {
 	}
 
 	in.Acceptance = &api.TaskAcceptance{AgentID: checker.String(), Repairs: 0}
+	if _, err := x.Create(ctx, c, in); !errors.Is(err, ErrDenied) {
+		t.Fatalf("a check by an agent its author may not run: %v", err)
+	}
+	g.mu.Lock()
+	g.objects[checker.String()] = true
+	g.mu.Unlock()
 	row, err := x.Create(ctx, c, in)
 	if err != nil {
 		t.Fatal(err)
