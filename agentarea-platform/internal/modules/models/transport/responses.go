@@ -149,6 +149,13 @@ func (m Model) streamResponses(ctx context.Context, r Request, yield func(Delta)
 		return err
 	}
 	defer func() { _ = body.Close() }()
+	if m.Profile.Auth == domain.AuthChatGPT {
+		if q := codexQuotaFromHeaders(body.header); q != nil {
+			if err := yield(Delta{Quota: q, Cost: money.FromInt(0)}); err != nil {
+				return err
+			}
+		}
+	}
 
 	var calls []api.ToolCall
 	return lines(ctx, body, func(data string) (bool, error) {
@@ -190,6 +197,10 @@ func (m Model) streamResponses(ctx context.Context, r Request, yield func(Delta)
 				d.Cost = m.configuredCost(u)
 			}
 			return true, yield(d)
+		case "codex.rate_limits":
+			if q := codexQuotaFromEvent(event); q != nil {
+				return false, yield(Delta{Quota: q, Cost: money.FromInt(0)})
+			}
 		case "response.failed":
 			return false, responsesError(fields(fields(event["response"])["error"]), "the provider failed the response")
 		case "error":
