@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
@@ -32,7 +33,7 @@ func (b *filesBackend) Save(context.Context, string) ([]byte, error) { return b.
 
 func dial(t *testing.T, b workload.Backend) *Client {
 	t.Helper()
-	const token = "0123456789abcdef0123456789abcdef"
+	token := strings.Repeat("t", minTokenLength)
 	h, err := NewHost(HostConfig{ID: "dp", Token: token}, b, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
