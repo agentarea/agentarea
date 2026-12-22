@@ -34,6 +34,7 @@ type agentRun struct {
 	status           string
 	iteration        int
 	toolCallsUsed    int
+	releasedCalls    int // toolCallsUsed when the run's own MCP servers were last released
 	tokensUsed       int64
 	lastPromptTokens int64
 	messages         []Message

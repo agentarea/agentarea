@@ -290,7 +290,7 @@ func (s *Service) callSetup(ctx context.Context, ws scope.Workspace, inst domain
 	return o, callHeaders, meta, timeout, nil
 }
 
-// notConnected is a call that failed before tools/call was sent.
+// notConnected is a call that failed before tools/call reached the server.
 type notConnected struct{ err error }
 
 func (e *notConnected) Error() string { return e.err.Error() }
@@ -323,6 +323,11 @@ func (s *Service) callOnce(ctx context.Context, o mcpclient.Options, call mcpcli
 	}
 	defer c.Close()
 	res, err := c.CallTool(ctx, call)
+	if noCapacity(err) {
+		// Connecting to a server of a known era sends nothing, so tools/call is
+		// the request our gateway refused, and it forwarded none of it.
+		return nil, &notConnected{err}
+	}
 	if err != nil {
 		return nil, err
 	}
