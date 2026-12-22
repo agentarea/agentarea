@@ -126,6 +126,9 @@ type Runtime interface {
 type RuntimeTasks interface {
 	// ReleaseTask stops the copies of a task that ended.
 	ReleaseTask(ctx context.Context, workspaceID, taskID string) error
+	// TaskRuns is whether the server a task's calls to a connection go to
+	// runs now: its copy, or the connection's own.
+	TaskRuns(ctx context.Context, instanceID, taskID string) (bool, error)
 }
 
 // RuntimeFiles is a Runtime that keeps the files an MCP server has between

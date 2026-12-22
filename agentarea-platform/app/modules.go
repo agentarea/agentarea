@@ -257,6 +257,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 	m.runsSurface = newRunsSurface(e, d, runsProviders{Agents: m.agents, Governance: m.governance, Models: m.models, Sandbox: m.sandbox})
 	m.connections.UseHeldCalls(m.runsSurface.HeldCalls())
 	m.connections.UseTaskFiles(m.runsSurface.TaskFileURLs())
+	m.connections.UseTaskAccess(m.runsSurface.MayActOnTask)
 	m.agents.UseA2A(m.runsSurface.A2A(), a2aPushSecrets{db: d.DB, f: d.Secrets}, func(ctx context.Context, rawURL string) error {
 		_, err := d.Outbound.Guard().CheckURL(ctx, rawURL)
 		return err

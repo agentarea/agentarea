@@ -89,6 +89,21 @@ def rpc(payload: dict, session: str | None, timeout: float = 180) -> tuple[dict 
     return message["result"], session
 
 
+def view(action: dict, session: str, request_id: int) -> dict:
+    """What a person beside the task sees after an action of theirs."""
+    result, _ = rpc({"jsonrpc": "2.0", "id": request_id, "method": "tools/call",
+                     "params": {"name": "browser_view", "arguments": {"action": action}}}, session)
+    content = result.get("content", [])
+    if result.get("isError") or [c["type"] for c in content] != ["image", "text"]:
+        sys.exit(f"browser_view showed no page: {str(content)[:500]}")
+    if not base64.b64decode(content[0]["data"]).startswith(b"\xff\xd8"):
+        sys.exit("browser_view's picture is not a JPEG")
+    state = json.loads(content[1]["text"])
+    if state.get("error"):
+        sys.exit(f"browser_view {action}: {state['error']}")
+    return state
+
+
 def call(name: str, arguments: dict, session: str, request_id: int) -> str:
     result, _ = rpc({"jsonrpc": "2.0", "id": request_id, "method": "tools/call",
                      "params": {"name": name, "arguments": arguments}}, session)
@@ -114,6 +129,14 @@ text = call("get_page_text", {}, session, 3)
 
 if "Example Domain" not in text:
     sys.exit(f"page text did not arrive: {text[:500]!r}")
+# A person's clicks and keys reach the page: they fill a field of a page of ours.
+call("navigate_page", {"url": "data:text/html,<title>t</title><input style='position:fixed;left:0;top:0;width:300px;height:60px'"
+                              " oninput='document.title=this.value'>"}, session, 4)
+view({"type": "click", "x": 100, "y": 30}, session, 5)
+view({"type": "text", "text": "hello"}, session, 6)
+state = view({"type": "key", "key": "Backspace"}, session, 7)
+if [p["title"] for p in state["pages"]] != ["hell"]:
+    sys.exit(f"the click and keys did not reach the page: {state}")
 if not PROXIED:
     print("ok: page loaded without a proxy")
     sys.exit(0)

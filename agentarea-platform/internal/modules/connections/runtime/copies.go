@@ -37,7 +37,7 @@ func (r *Runtime) loadFor(ctx context.Context, connectionID, taskID string) (loa
 	if err != nil {
 		return loaded{}, err
 	}
-	id := uuid.NewSHA1(conn, []byte(taskID))
+	id := copyID(conn, taskID)
 	target := gateway.Target{InstanceID: id.String(), WorkspaceID: l.target.WorkspaceID, ConnectionID: connectionID, TaskID: taskID}
 	if err := r.ensureCopy(ctx, target); err != nil {
 		return loaded{}, err
@@ -47,6 +47,32 @@ func (r *Runtime) loadFor(ctx context.Context, connectionID, taskID string) (loa
 	}
 	l.target = target
 	return l, nil
+}
+
+func copyID(connection uuid.UUID, taskID string) uuid.UUID {
+	return uuid.NewSHA1(connection, []byte(taskID))
+}
+
+// TaskRuns is whether the server a task's calls to a connection go to is
+// ready now. It starts and records nothing.
+func (r *Runtime) TaskRuns(ctx context.Context, connectionID, taskID string) (bool, error) {
+	l, err := r.load(ctx, connectionID)
+	if err != nil || l.container == nil {
+		return false, err
+	}
+	id := connectionID
+	if perTask(l.container.Spec) {
+		conn, err := parseID(connectionID)
+		if err != nil {
+			return false, err
+		}
+		id = copyID(conn, taskID).String()
+	}
+	row, err := r.loadRow(ctx, id)
+	if errors.Is(err, gateway.ErrInstanceNotFound) {
+		return false, nil
+	}
+	return row.LifecycleState == "ready", err
 }
 
 // ensureCopy records a task's copy. Its row goes when it stops, so a call

@@ -18,6 +18,9 @@ func (s *Service) UseHeldCalls(h runsapi.HeldCalls) { s.d.HeldCalls = h }
 // UseTaskFiles sets runs' signed downloads of a turn's task files.
 func (s *Service) UseTaskFiles(f runsapi.TaskFileURLs) { s.d.TaskFiles = f }
 
+// UseTaskAccess sets runs' check of who may act on a task.
+func (s *Service) UseTaskAccess(f func(ctx context.Context, taskID string) error) { s.d.TaskAccess = f }
+
 // toolAudit is where one tool call's verdict is filed: the resource it went through.
 type toolAudit struct {
 	resourceType, resourceID, actorType, name string

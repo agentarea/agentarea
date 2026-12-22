@@ -34,6 +34,12 @@ server's files; elsewhere it is empty at every start. Ask for it with
 workspace's own machine: a platform host refuses to start a server with it. Sessions opened with `create_session` are not kept;
 `save_context` writes one to a file under `/state`.
 
+## Beside a task
+
+`browser_view` shows the active page and passes on a person's clicks, keys and
+address: the task's page in AgentArea opens it beside the conversation. It is
+marked for apps only (`_meta.ui.visibility`), so agents are not offered it.
+
 ## Spec
 
 `docker_image_url` = the image, json_spec

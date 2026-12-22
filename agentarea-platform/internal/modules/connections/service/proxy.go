@@ -97,6 +97,30 @@ func (s *Service) ProxyTarget(ctx context.Context, c authn.Caller, id uuid.UUID)
 	return inst, isOpenAPI, err
 }
 
+// EnterTask is nil when c may call, through the proxy, the server the
+// connection runs for a task: a person who may act on the task, while that
+// server runs. A person looking on starts none: it would hold the task's room.
+func (s *Service) EnterTask(ctx context.Context, c authn.Caller, id uuid.UUID, taskID string) error {
+	if c.ActsAsAgent() {
+		return &domain.Forbidden{Msg: "Only a person may use a task's MCP server beside its agent"}
+	}
+	rt, ok := s.d.Runtime.(RuntimeTasks)
+	if s.d.TaskAccess == nil || !ok {
+		return &domain.Unavailable{Msg: "This deployment does not open a task's MCP server"}
+	}
+	if err := s.d.TaskAccess(ctx, taskID); err != nil {
+		return err
+	}
+	runs, err := rt.TaskRuns(ctx, id.String(), taskID)
+	if err != nil {
+		return err
+	}
+	if !runs {
+		return &ProxyRefusal{Status: http.StatusConflict, Detail: "The task's MCP server is not running"}
+	}
+	return nil
+}
+
 // ProxyRefusal is a proxied request refused before it reaches the upstream:
 // Body set is a JSON-RPC error body (header mismatch), else Detail.
 type ProxyRefusal struct {

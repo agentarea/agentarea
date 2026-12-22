@@ -355,6 +355,21 @@ When it connects again later, it removes the servers it still runs that were
 stopped meanwhile. A connection whose machine is revoked fails each call until
 it names another machine, or none to run on AgentArea.
 
+## Watch and drive the agent's browser
+
+When an agent uses the `agentarea-stealth-browser` image (0.3.0 or later), its
+task has a **Browser** button. It opens the agent's page beside the
+conversation: watch it, or click, type and open addresses in it yourself, for
+example to sign in or solve a captcha. Pause the task first if you do not want
+the agent to go on meanwhile.
+
+- Whoever started the task and workspace admins can open it, if they may use
+  the connection.
+- It shows a browser that already runs and starts none.
+- With `per_task`, a sign-in lasts for that task only: a copy gives no files back.
+- The agent is not offered the tool behind it, `browser_view`. A tool policy on
+  that name can turn the pane off.
+
 ## Limits
 
 - The first start of an image on a machine waits for its download. A start

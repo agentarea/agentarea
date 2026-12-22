@@ -358,6 +358,27 @@ func (s *Surface) RequireTaskAuthority(ctx context.Context, taskID string) error
 	return s.d.Admin(ctx)
 }
 
+// MayActOnTask is nil when the caller in ctx may act on a task of its
+// workspace; one that does not exist is not found.
+func (s *Surface) MayActOnTask(ctx context.Context, taskID string) error {
+	c, err := caller(ctx)
+	if err != nil {
+		return err
+	}
+	t, ok, err := s.loadTask(ctx, c.Workspace, taskID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return notFound("Task not found")
+	}
+	may, err := s.mayAct(ctx, c, t)
+	if err == nil && !may {
+		return httpx.HTTPError(http.StatusForbidden, "Only who started the task or a workspace admin may act on it")
+	}
+	return err
+}
+
 // apiCaller is _is_api_caller: an API key or a service client.
 func apiCaller(c authn.Caller) bool {
 	return (c.Credential != nil && c.Credential.Kind == authn.KindAPIKey) || c.ClientID != ""

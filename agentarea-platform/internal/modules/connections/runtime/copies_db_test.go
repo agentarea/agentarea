@@ -295,3 +295,31 @@ func TestACopyThatStartedAsItsFilesWereReplacedIsReplacedOnItsNextCall(t *testin
 		t.Error("the copy goes on with the files that were replaced")
 	}
 }
+
+func TestLookingAtATasksServerStartsNone(t *testing.T) {
+	g, h, _, id := newCopiesRig(t, 8)
+	ctx := context.Background()
+	runs := func(task string) bool {
+		t.Helper()
+		ok, err := g.r.TaskRuns(ctx, id.String(), task)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	if runs("t1") || len(h.containers) != 0 {
+		t.Fatal("a look started a server")
+	}
+	if _, err := g.call(id, "t1"); err != nil {
+		t.Fatal(err)
+	}
+	if !runs("t1") || runs("t2") {
+		t.Fatal("the task whose server runs is told apart from no other")
+	}
+	if err := g.r.ReleaseTask(ctx, g.ws, "t1"); err != nil {
+		t.Fatal(err)
+	}
+	if runs("t1") {
+		t.Fatal("a stopped copy is said to run")
+	}
+}

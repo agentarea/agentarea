@@ -5187,6 +5187,17 @@
     "filesHint": "Copies start with the saved files but don't change them.",
     "saveFailed": "Couldn't change this setting"
   },
+  "TaskBrowser": {
+    "title": "Browser",
+    "page": "The page the agent has open",
+    "address": "Address",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "close": "Close the browser",
+    "opening": "Opening the browser…",
+    "closed": "The agent has no page open. It shows here once the agent opens one."
+  },
   "ServerFiles": {
     "title": "Files",
     "description": "This server starts with these files and saves them when it stops, for example the browser's logins in launch.json.",

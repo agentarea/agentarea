@@ -16,6 +16,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpserve"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpserver"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
@@ -98,6 +99,23 @@ func (p *instanceProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.g.errs.Write(w, r, err)
 		return
 	}
+	// A connection may run a server of its own for each task (json_spec.per_task).
+	taskID := r.Header.Get(gateway.TaskHeader)
+	if taskID != "" {
+		if isOpenAPI {
+			p.fail(w, r, http.StatusBadRequest, "An API connection runs no server for a task")
+			return
+		}
+		if err := svc.EnterTask(ctx, c, id, taskID); err != nil {
+			var refusal *service.ProxyRefusal
+			if errors.As(err, &refusal) {
+				p.fail(w, r, refusal.Status, refusal.Detail)
+				return
+			}
+			p.g.errs.Write(w, r, err)
+			return
+		}
+	}
 	if isOpenAPI {
 		p.connection(c, id, readOnly).ServeHTTP(w, r)
 		return
@@ -138,12 +156,20 @@ func (p *instanceProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if taskID != "" {
+		if !up.Gateway {
+			p.fail(w, r, http.StatusBadRequest, "This connection runs no server for a task")
+			return
+		}
+		up.Headers.Set(gateway.TaskHeader, taskID)
+	}
 	resp, err := proxySend(ctx, r, up, body)
 	status := 0
 	if resp != nil {
 		status = resp.StatusCode
 	}
-	if called, failure := service.ProxiedCallOutcome(body, status, err); called {
+	// A person looking on at a task is not a call its agent or an app made.
+	if called, failure := service.ProxiedCallOutcome(body, status, err); called && taskID == "" {
 		svc.StampProxiedCall(inst.ID, failure)
 	}
 	if err != nil {
