@@ -69,6 +69,11 @@ func NewSurface(d SurfaceDeps) *Surface {
 // Tasks starts runs for other modules (route_or_submit_task).
 func (m *Surface) Tasks() api.Tasks { return m.s }
 
+// MayActOnTask is nil when the caller in ctx may act on a task of its workspace.
+func (m *Surface) MayActOnTask(ctx context.Context, taskID string) error {
+	return m.s.MayActOnTask(ctx, taskID)
+}
+
 // StreamHub is the task events hub the task streams read; a process that
 // serves them runs it.
 func (m *Surface) StreamHub() lifecycle.Component {

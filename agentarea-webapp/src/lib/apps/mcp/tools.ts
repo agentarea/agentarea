@@ -69,6 +69,11 @@ function storedTools(instance: McpAppInstance): Tool[] {
   });
 }
 
+/** Whether the connection's server has this tool, for whichever audience. */
+export function servesTool(instance: McpAppInstance, name: string): boolean {
+  return storedTools(instance).some((tool) => tool.name === name);
+}
+
 /**
  * Audiences allowed to use a tool, and its UI resource. Visibility defaults to
  * both audiences; malformed `_meta.ui` admits nobody, like the agent-side

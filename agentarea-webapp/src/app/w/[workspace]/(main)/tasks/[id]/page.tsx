@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { TaskBrowserPane } from "@/components/Chat/TaskBrowserPane";
 import {
   TaskConversation,
   type TaskConversationActivity,
@@ -17,6 +18,7 @@ import { formatElapsed, parseSeconds } from "@/lib/elapsed";
 import { listTaskArtifactsAction } from "@/lib/server-actions";
 import { ScheduledRunNotice } from "./components/ScheduledRunNotice";
 import { useTaskContext } from "./TaskContext";
+import { useTaskSide } from "./useTaskSide";
 
 export default function TaskDetailsPage() {
   const {
@@ -31,6 +33,7 @@ export default function TaskDetailsPage() {
     loading,
     error,
     refresh,
+    browserId,
     setLiveStatus,
   } = useTaskContext();
   const t = useTranslations("TaskInfoPanel");
@@ -40,6 +43,7 @@ export default function TaskDetailsPage() {
   const [, setRefreshing] = useState(false);
   // A file the conversation linked to, open beside it in place of the info panel.
   const [openFile, setOpenFile] = useState<string | null>(null);
+  const [side, setSide] = useTaskSide();
   const [conversationActivity, setConversationActivity] =
     useState<TaskConversationActivity | null>(null);
   const streamStatus =
@@ -195,11 +199,20 @@ export default function TaskDetailsPage() {
             currentStatus={currentStatus}
             onActivityChange={handleActivityChange}
             onRefresh={refresh}
-            onOpenFile={setOpenFile}
+            onOpenFile={(path) => {
+              setOpenFile(path);
+              void setSide(null);
+            }}
           />
         </div>
 
-        {openFile ? (
+        {side === "browser" && browserId ? (
+          <TaskBrowserPane
+            taskId={task.id}
+            instanceId={browserId}
+            onClose={() => setSide(null)}
+          />
+        ) : openFile ? (
           <TaskFilePane
             agentId={task.agent_id}
             taskId={task.id}

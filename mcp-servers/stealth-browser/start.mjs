@@ -5,6 +5,7 @@
 import {existsSync, renameSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {offerView} from './view.mjs';
 
 const SAVE_EVERY_MS = 30_000;
 const SAVE_TIMEOUT_MS = 5000;
@@ -96,6 +97,10 @@ async function main(dist, dir) {
 	const {browserManager} = await import(
 		pathToFileURL(path.join(dist, 'browser/manager.js')).href
 	);
+	// The copy camoufox-mcp imports: npm installs one for both.
+	const {Server} = await import('@modelcontextprotocol/sdk/server/index.js');
+	const schemas = await import('@modelcontextprotocol/sdk/types.js');
+	offerView(Server, schemas, browserManager);
 	const save = keepSession(browserManager, path.join(dir, 'launch.json'));
 	let saving = false;
 	setInterval(async () => {

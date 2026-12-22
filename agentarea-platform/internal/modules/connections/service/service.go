@@ -63,6 +63,9 @@ type Deps struct {
 	ClientCalls runsapi.ClientToolCalls
 	// TaskFiles signs downloads of a runner turn's task files; nil offers no download tool.
 	TaskFiles runsapi.TaskFileURLs
+	// TaskAccess is nil when the caller in ctx may act on a task of its
+	// workspace (runs' rule); unset refuses every call made for a task.
+	TaskAccess func(ctx context.Context, taskID string) error
 	// EgressExits is governance's binding check; nil where the edition has
 	// no egress exits, so no instance binds one and no server requires one.
 	EgressExits EgressExitBinding

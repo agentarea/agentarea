@@ -28,6 +28,7 @@ import type {
   EffectivePolicyResponse,
 } from "@/types/policies";
 import {
+  getAgentBrowserAction,
   getTaskPolicySnapshotAction as getTaskPolicySnapshot,
   getTaskSummaryAction as getTaskSummary,
 } from "./actions";
@@ -89,6 +90,8 @@ interface TaskContextType {
    * overview page; null on tabs without a live stream.
    */
   liveStatus: string | null;
+  /** The connection whose browser the agent uses; null when it has none. */
+  browserId: string | null;
   setLiveStatus: (status: string | null) => void;
 }
 
@@ -154,6 +157,7 @@ export function TaskProvider({
   const [loading, setLoading] = useState(!initialTask && !initialError);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const [browserId, setBrowserId] = useState<string | null>(null);
 
   const loadTask = useCallback(async () => {
     if (!taskId) {
@@ -234,6 +238,19 @@ export function TaskProvider({
     };
   }, [statusAgentId, statusTaskId]);
 
+  useEffect(() => {
+    if (!statusAgentId) return;
+    let live = true;
+    getAgentBrowserAction(statusAgentId)
+      .then((id) => live && setBrowserId(id))
+      .catch((err: unknown) =>
+        console.error("Failed to look for the agent's browser", err)
+      );
+    return () => {
+      live = false;
+    };
+  }, [statusAgentId]);
+
   const policyTaskId = task?.id;
 
   // Tasks without a snapshot return 404, which means "no policy".
@@ -284,6 +301,7 @@ export function TaskProvider({
         error,
         refresh: loadTask,
         liveStatus,
+        browserId,
         setLiveStatus,
       }}
     >
