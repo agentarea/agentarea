@@ -8,6 +8,7 @@ import {
   type TaskConversationActivity,
 } from "@/components/Chat/TaskConversation";
 import { TaskFilePane } from "@/components/Chat/TaskFilePane";
+import { TaskSidePane } from "@/components/Chat/TaskSidePane";
 import EmptyState from "@/components/EmptyState";
 import NotFoundScene from "@/components/illustrations/NotFoundScene";
 import { costBreakdown } from "@/components/TaskInfoPanel/costBreakdown";
@@ -16,9 +17,10 @@ import TaskInfoPanelDock from "@/components/TaskInfoPanel/TaskInfoPanelDock";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatElapsed, parseSeconds } from "@/lib/elapsed";
 import { listTaskArtifactsAction } from "@/lib/server-actions";
+import { findRunningBrowser } from "@/lib/task-browser-client";
+import { browserTab, fileTab, readSideTab } from "@/lib/task-side";
 import { ScheduledRunNotice } from "./components/ScheduledRunNotice";
 import { useTaskContext } from "./TaskContext";
-import { useTaskSide } from "./useTaskSide";
 
 export default function TaskDetailsPage() {
   const {
@@ -33,7 +35,8 @@ export default function TaskDetailsPage() {
     loading,
     error,
     refresh,
-    browserId,
+    browsers,
+    side,
     setLiveStatus,
   } = useTaskContext();
   const t = useTranslations("TaskInfoPanel");
@@ -41,9 +44,12 @@ export default function TaskDetailsPage() {
   const tCommon = useTranslations("Common");
   const locale = useLocale();
   const [, setRefreshing] = useState(false);
-  // A file the conversation linked to, open beside it in place of the info panel.
-  const [openFile, setOpenFile] = useState<string | null>(null);
-  const [side, setSide] = useTaskSide();
+  // An address the conversation linked to, for the browser it opens in.
+  const [linked, setLinked] = useState<{
+    connectionId: string;
+    url: string;
+  } | null>(null);
+  const takeLinked = useCallback(() => setLinked(null), []);
   const [conversationActivity, setConversationActivity] =
     useState<TaskConversationActivity | null>(null);
   const streamStatus =
@@ -179,6 +185,25 @@ export default function TaskDetailsPage() {
       ? Number(rawBudget)
       : null;
 
+  const browserOf = (id: string) =>
+    browsers.find((browser) => browser.connectionId === id);
+  const shown = side.tabs.active ? readSideTab(side.tabs.active) : null;
+  // A browser in the address bar shows once it is known to be the task's.
+  const sideShown =
+    shown?.kind === "file" ||
+    (shown?.kind === "browser" && browserOf(shown.connectionId) !== undefined);
+
+  /** A link opens in the browser on screen, else in the one that runs. */
+  const openLink = async (url: string) => {
+    const ids = browsers.map((browser) => browser.connectionId);
+    const connectionId =
+      shown?.kind === "browser" && browserOf(shown.connectionId)
+        ? shown.connectionId
+        : ((await findRunningBrowser(task.id, ids)) ?? ids[0]);
+    setLinked({ connectionId, url });
+    side.open(browserTab(connectionId));
+  };
+
   const breakdown = taskCost
     ? costBreakdown(
         taskCost,
@@ -199,26 +224,41 @@ export default function TaskDetailsPage() {
             currentStatus={currentStatus}
             onActivityChange={handleActivityChange}
             onRefresh={refresh}
-            onOpenFile={(path) => {
-              setOpenFile(path);
-              void setSide(null);
-            }}
+            onOpenFile={(path) => side.open(fileTab(path))}
+            onOpenLink={browsers.length > 0 ? openLink : undefined}
           />
         </div>
 
-        {side === "browser" && browserId ? (
-          <TaskBrowserPane
-            taskId={task.id}
-            instanceId={browserId}
-            onClose={() => setSide(null)}
-          />
-        ) : openFile ? (
-          <TaskFilePane
-            agentId={task.agent_id}
-            taskId={task.id}
-            path={openFile}
-            onClose={() => setOpenFile(null)}
-          />
+        {sideShown ? (
+          <TaskSidePane
+            tabs={side.tabs}
+            browserName={(id) => browserOf(id)?.name ?? ""}
+            onShow={side.open}
+            onClose={side.close}
+            onHide={side.hide}
+          >
+            {(tab) =>
+              tab.kind === "file" ? (
+                <TaskFilePane
+                  agentId={task.agent_id}
+                  taskId={task.id}
+                  path={tab.path}
+                />
+              ) : (
+                <TaskBrowserPane
+                  taskId={task.id}
+                  instanceId={tab.connectionId}
+                  keepsLogin={browserOf(tab.connectionId)?.keepsLogin === true}
+                  request={
+                    linked?.connectionId === tab.connectionId
+                      ? linked.url
+                      : null
+                  }
+                  onRequestTaken={takeLinked}
+                />
+              )
+            }
+          </TaskSidePane>
         ) : (
           <TaskInfoPanelDock
             storageKey="task-info-panel"

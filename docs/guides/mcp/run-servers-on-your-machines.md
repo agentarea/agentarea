@@ -252,7 +252,9 @@ idle for the platform's idle timeout. A later message in the task starts a new
 copy. A call made outside a task uses the connection's own server.
 
 A copy starts with the files the connection keeps, and its changes to them are
-not kept: copies that run at once would overwrite each other's. Replacing or
+not kept on their own: copies that run at once would overwrite each other's. To
+keep those of one task, call `POST /connections/{id}/files/from-task/{task_id}`
+while its server runs, or use **Keep login** beside a browser. Replacing or
 deleting the files stops the copies, so a task's next call starts one with the
 new files. It is refused with `409` while a copy serves a call.
 
@@ -357,16 +359,25 @@ it names another machine, or none to run on AgentArea.
 
 ## Watch and drive the agent's browser
 
-When an agent uses the `agentarea-stealth-browser` image (0.3.0 or later), its
-task has a **Browser** button. It opens the agent's page beside the
+When an agent uses the `agentarea-stealth-browser` image (0.4.0 or later), its
+task has a **Browser** button. It opens the agent's page in the panel beside the
 conversation: watch it, or click, type and open addresses in it yourself, for
 example to sign in or solve a captcha. Pause the task first if you do not want
 the agent to go on meanwhile.
 
+- The panel holds a tab for each browser the task can use, named by its
+  connection, and for each file you open from the conversation. The button shows
+  the browser that runs first.
+- A web link in the conversation opens in that browser, in a page of its own.
+  Hold Cmd or Ctrl to open it in your own browser.
 - Whoever started the task and workspace admins can open it, if they may use
   the connection.
-- It shows a browser that already runs and starts none.
-- With `per_task`, a sign-in lasts for that task only: a copy gives no files back.
+- Looking at a browser starts none. Opening a link or an address does, and it
+  takes the server's whole memory limit on the machine until it is idle.
+- With `per_task`, a sign-in lasts for that task only. **Keep login** makes the
+  files of this task's browser those every later task starts with; tasks that
+  run go on as they are. It needs edit on the connection, a server that declares
+  `state`, and a machine whose agent is of this version or later.
 - The agent is not offered the tool behind it, `browser_view`. A tool policy on
   that name can turn the pane off.
 

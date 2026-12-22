@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Globe } from "lucide-react";
+import { useTaskLinkOpen } from "@/lib/events/parts/TaskFileUrl";
 import { cn } from "@/lib/utils";
 
 export type SiteLinkProps = Omit<React.ComponentProps<"a">, "href"> & {
@@ -35,7 +36,11 @@ function textContent(children: React.ReactNode): string {
   return "";
 }
 
-/** Web link with a favicon fetched directly from that site's own origin. */
+/**
+ * Web link with a favicon fetched directly from that site's own origin. In a
+ * task with a browser it opens there; with a modifier key, or to this app
+ * itself, it opens as any link does.
+ */
 export function SiteLink({
   href,
   children,
@@ -45,6 +50,19 @@ export function SiteLink({
   ...props
 }: SiteLinkProps) {
   const url = externalUrl(href);
+  const openInTask = useTaskLinkOpen();
+  const open = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const plain = !(
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    );
+    if (!openInTask || !url || !plain) return;
+    if (url.origin === window.location.origin) return;
+    event.preventDefault();
+    openInTask(url.href);
+  };
   const [faviconFailed, setFaviconFailed] = useState(false);
   const rawLabel = textContent(children).trim() === href;
   const label = rawLabel && url ? readableUrl(url) : children;
@@ -59,6 +77,7 @@ export function SiteLink({
         "inline-flex max-w-full items-baseline gap-1.5 text-sky-700 underline decoration-sky-700/35 underline-offset-2 hover:decoration-sky-700 dark:text-sky-400 dark:decoration-sky-400/40 dark:hover:decoration-sky-400",
         className
       )}
+      onClick={open}
       {...props}
     >
       {url ? (

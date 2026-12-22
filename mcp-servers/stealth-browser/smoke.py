@@ -124,7 +124,10 @@ _, session = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
     "protocolVersion": "2025-06-18", "capabilities": {},
     "clientInfo": {"name": "stealth-browser-smoke", "version": "1"}}}, None)
 rpc({"jsonrpc": "2.0", "method": "notifications/initialized"}, session)
-call("new_page", {"url": "https://example.com/"}, session, 2)
+# A person's link starts the browser when the agent has not.
+state = view({"type": "new", "url": "https://example.com/"}, session, 2)
+if len(state["pages"]) != 1:
+    sys.exit(f"the link did not open in one page: {state}")
 text = call("get_page_text", {}, session, 3)
 
 if "Example Domain" not in text:
@@ -137,6 +140,8 @@ view({"type": "text", "text": "hello"}, session, 6)
 state = view({"type": "key", "key": "Backspace"}, session, 7)
 if [p["title"] for p in state["pages"]] != ["hell"]:
     sys.exit(f"the click and keys did not reach the page: {state}")
+if view({"type": "keep"}, session, 8).get("kept") is not True:
+    sys.exit("the session was not written when asked")
 if not PROXIED:
     print("ok: page loaded without a proxy")
     sys.exit(0)

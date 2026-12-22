@@ -565,6 +565,9 @@ import type {
   JoinFolderLinkV1FolderLinksTokenJoinPostData,
   JoinFolderLinkV1FolderLinksTokenJoinPostErrors,
   JoinFolderLinkV1FolderLinksTokenJoinPostResponses,
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostData,
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors,
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses,
   ListAgentPresetsV1AgentsPresetsGetData,
   ListAgentPresetsV1AgentsPresetsGetErrors,
   ListAgentPresetsV1AgentsPresetsGetResponses,
@@ -12634,6 +12637,39 @@ export const pushConnectionFilesV1ConnectionsConnectionIdFilesPut = <
       "Content-Type": "application/x-tar",
       ...options.headers,
     },
+  });
+
+/**
+ * Keep Task Files
+ *
+ * Keep the files of the server a task runs now, such as the logins made in its browser: every later start of the connection's server begins with them. Servers that run go on. For a connection that runs a copy for each task; 409 while the task's does not run.
+ */
+export const keepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses,
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses,
+    KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id}",
+    ...options,
   });
 
 /**

@@ -55,6 +55,7 @@ func mountConnectionOps(g group) {
 	if ports.Runtime {
 		route(base, request{pathUUIDs: id}, http.MethodGet, one+"/files", pullFiles, edit, sends, mcp("files"))
 		route(base, request{pathUUIDs: id}, http.MethodPut, one+"/files", pushFiles, edit, sends, mcp("files"))
+		route(base, request{pathUUIDs: append(id, "task_id")}, http.MethodPost, one+"/files/from-task/{task_id}", keepTaskFiles, edit, sends, mcp("files"))
 	}
 	if ports.Consumers {
 		route(base, request{pathUUIDs: id}, http.MethodGet, one+"/consumers", connectionConsumers, view)

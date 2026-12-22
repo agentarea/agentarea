@@ -5,33 +5,47 @@ import {
   getTaskPolicySnapshotV1GovernanceTaskPolicySnapshotsTaskIdGet,
   getTaskSummaryV1AgentsAgentIdTasksTaskIdSummaryGet,
 } from "@/api/client/sdk.gen";
-import { getAgent, listMCPServerInstances } from "@/lib/api";
+import { readMcpInstance } from "@/app/w/[workspace]/(main)/connections/connection-item";
+import { getAgent, listConnections } from "@/lib/api";
 import { servesTool } from "@/lib/apps/mcp/tools";
 import { BROWSER_VIEW_TOOL } from "@/lib/task-browser";
 
-/** The connection whose browser the agent uses, or null when it has none. */
-export async function getAgentBrowserAction(
-  agentId: string
-): Promise<string | null> {
-  const [agent, instances] = await Promise.all([
+/** A connection whose server is a browser a person can look into. */
+export interface TaskBrowser {
+  connectionId: string;
+  name: string;
+  /** Its logins can be kept from a task: a copy runs per task, and the viewer may edit it. */
+  keepsLogin: boolean;
+}
+
+/** The browsers a task can use: its agent's, and those added for this run. */
+export async function getTaskBrowsersAction(
+  agentId: string,
+  added: string[]
+): Promise<TaskBrowser[]> {
+  const [agent, connections] = await Promise.all([
     getAgent(agentId),
-    listMCPServerInstances(),
+    listConnections("mcp"),
   ]);
-  if (!agent.data || !instances.data) {
-    console.error("Agent browser:", agent.error ?? instances.error);
-    return null;
+  if (!agent.data || !connections.data) {
+    console.error("Task browsers:", agent.error ?? connections.error);
+    return [];
   }
-  const used = new Set(
-    agent.data.tools?.flatMap((tool) =>
+  const used = new Set([
+    ...added,
+    ...(agent.data.tools?.flatMap((tool) =>
       tool.type === "connection" ? [tool.name] : []
-    )
-  );
-  return (
-    instances.data.find(
-      (instance) =>
-        used.has(instance.id) && servesTool(instance, BROWSER_VIEW_TOOL)
-    )?.id ?? null
-  );
+    ) ?? []),
+  ]);
+  return connections.data.flatMap((item) => {
+    const instance = used.has(item.id) ? readMcpInstance(item) : null;
+    if (!instance || !servesTool(instance, BROWSER_VIEW_TOOL)) return [];
+    return {
+      connectionId: item.id,
+      name: item.name,
+      keepsLogin: item.can_edit && instance.json_spec?.per_task === true,
+    };
+  });
 }
 
 export async function getTaskPolicySnapshotAction(taskId: string) {

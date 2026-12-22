@@ -49211,6 +49211,73 @@
         ]
       }
     },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id}": {
+      "post": {
+        "description": "Keep the files of the server a task runs now, such as the logins made in its browser: every later start of the connection's server begins with them. Servers that run go on. For a connection that runs a copy for each task; 409 while the task's does not run.",
+        "operationId": "keep_task_files_v1_connections__connection_id__files_from_task__task_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Keep Task Files",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
     "/v1/workspaces/{workspace}/connections/{connection_id}/probe": {
       "post": {
         "description": "Ask an MCP server's endpoint which ways of signing in it accepts. Only an MCP server has it: a connection of another kind is refused with 422.",

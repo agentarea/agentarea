@@ -34,6 +34,23 @@ func pullFiles(w http.ResponseWriter, r *http.Request, svc *service.Service) err
 	return err
 }
 
+// keepTaskFiles keeps the files of the server a task runs now.
+func keepTaskFiles(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
+	c, err := caller(r.Context())
+	if err != nil {
+		return err
+	}
+	err = svc.KeepTaskFiles(r.Context(), c, pathID(r, "connection_id"), pathID(r, "task_id").String())
+	if refusal := (*service.ProxyRefusal)(nil); errors.As(err, &refusal) {
+		return httpx.HTTPError(refusal.Status, refusal.Detail)
+	}
+	if err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 // pushFiles replaces those files with the tar in the body, within the edge's body limit.
 func pushFiles(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
 	c, err := caller(r.Context())

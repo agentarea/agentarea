@@ -9620,6 +9620,18 @@ export const zPushConnectionFilesV1ConnectionsConnectionIdFilesPutPath =
 export const zPushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse =
   z.void();
 
+export const zKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostPath =
+  z.object({
+    connection_id: z.uuid(),
+    task_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse =
+  z.void();
+
 export const zProbeConnectionV1ConnectionsConnectionIdProbePostPath = z.object({
   connection_id: z.uuid(),
 });

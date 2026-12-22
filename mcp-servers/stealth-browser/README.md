@@ -37,7 +37,9 @@ workspace's own machine: a platform host refuses to start a server with it. Sess
 ## Beside a task
 
 `browser_view` shows the active page and passes on a person's clicks, keys and
-address: the task's page in AgentArea opens it beside the conversation. It is
+address: the task's page in AgentArea opens it beside the conversation. Its
+action `new` opens an address in a page of its own and starts the browser when
+it is not running; `keep` writes the session to `/state/launch.json` now. It is
 marked for apps only (`_meta.ui.visibility`), so agents are not offered it.
 
 ## Spec

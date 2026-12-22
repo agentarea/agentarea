@@ -19,6 +19,8 @@ const (
 	// TaskHeader names the task a call is made for: a connection that runs a
 	// copy per task serves it from that task's.
 	TaskHeader = "X-AgentArea-MCP-Task"
+	// TaskStartHeader lets a call from beside a task start that server.
+	TaskStartHeader = "X-AgentArea-MCP-Task-Start"
 	// NoCapacityHeader marks a start refused only for want of room.
 	NoCapacityHeader = "X-AgentArea-MCP-No-Capacity"
 )

@@ -27,9 +27,9 @@ func TestOnlyWhoMayActOnATaskEntersItsRunningServer(t *testing.T) {
 	person := authn.Caller{}
 	agent := authn.Caller{Principal: authn.Principal{Subject: &authn.Subject{Kind: authn.SubjectAgent, ID: "a-1"}}}
 	allow := func(context.Context, string) error { return nil }
-	enter := func(c authn.Caller, rt Runtime, access func(context.Context, string) error) error {
+	enter := func(c authn.Caller, rt Runtime, access func(context.Context, string) error, start ...bool) error {
 		s := &Service{d: Deps{Runtime: rt, TaskAccess: access}}
-		return s.EnterTask(context.Background(), c, uuid.New(), "t-1")
+		return s.EnterTask(context.Background(), c, uuid.New(), "t-1", len(start) > 0)
 	}
 
 	if err := enter(person, taskRuntime{runs: true}, allow); err != nil {
@@ -44,6 +44,12 @@ func TestOnlyWhoMayActOnATaskEntersItsRunningServer(t *testing.T) {
 	var refusal *ProxyRefusal
 	if err := enter(person, taskRuntime{}, allow); !errors.As(err, &refusal) || refusal.Status != http.StatusConflict {
 		t.Errorf("a server that does not run: %v", err)
+	}
+	if err := enter(person, taskRuntime{}, allow, true); err != nil {
+		t.Errorf("who asks to open something in it: %v", err)
+	}
+	if err := enter(person, taskRuntime{}, func(context.Context, string) error { return denied }, true); !errors.Is(err, denied) {
+		t.Errorf("who may not and asks to start it: %v", err)
 	}
 	if err := enter(person, taskRuntime{err: down}, allow); !errors.Is(err, down) {
 		t.Errorf("an undecided state: %v", err)

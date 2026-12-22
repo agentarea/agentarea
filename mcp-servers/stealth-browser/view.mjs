@@ -10,7 +10,7 @@ export const VIEW_TOOL = {
 			action: {
 				type: 'object',
 				properties: {
-					type: {type: 'string', enum: ['click', 'scroll', 'text', 'key', 'open', 'back', 'forward', 'reload', 'select']},
+					type: {type: 'string', enum: ['click', 'scroll', 'text', 'key', 'open', 'new', 'close', 'back', 'forward', 'reload', 'select', 'keep']},
 					x: {type: 'number', description: 'Pixels from the left of the picture'},
 					y: {type: 'number', description: 'Pixels from the top of the picture'},
 					dy: {type: 'number', description: 'Pixels to scroll down'},
@@ -64,6 +64,10 @@ async function act(manager, page, action) {
 			return page.goto(webAddress(action.url), load);
 		}
 
+		case 'close': {
+			return manager.closePage(action.pageId);
+		}
+
 		case 'back': {
 			return page.goBack(load);
 		}
@@ -86,14 +90,29 @@ async function act(manager, page, action) {
 	}
 }
 
-/** Runs browser_view. It opens no browser of its own: without a page it says so. */
-export async function view(manager, {action} = {}) {
+/**
+ * Runs browser_view. Only the action `new` opens a browser that is not open;
+ * otherwise, without a page it says so. newPage opens an empty active page,
+ * save writes the session to its file.
+ */
+export async function view(manager, {action} = {}, {newPage, save} = {}) {
 	const state = {open: false, pages: []};
 	const content = [];
-	if (manager.isInitialized() && manager.getActivePage()) {
+	const opened = () => manager.isInitialized() && manager.getActivePage();
+	if (action?.type === 'new') {
+		// Checked first: a refused address leaves no empty page behind.
+		action = {type: 'open', url: webAddress(action.url)};
+		await newPage();
+	}
+
+	if (opened()) {
 		if (action) {
 			try {
-				await act(manager, manager.getActivePage(), action);
+				if (action.type === 'keep') {
+					state.kept = await save();
+				} else {
+					await act(manager, manager.getActivePage(), action);
+				}
 			} catch (error) {
 				// The picture still shows where the page is.
 				state.error = String(error?.message ?? error).split('\n')[0];
@@ -120,7 +139,7 @@ export async function view(manager, {action} = {}) {
 }
 
 /** Makes every server built after it offer browser_view beside its own tools. */
-export function offerView(Server, {ListToolsRequestSchema, CallToolRequestSchema}, manager) {
+export function offerView(Server, {ListToolsRequestSchema, CallToolRequestSchema}, manager, save) {
 	const own = Server.prototype.setRequestHandler;
 	Server.prototype.setRequestHandler = function (schema, handler) {
 		let served = handler;
@@ -136,7 +155,15 @@ export function offerView(Server, {ListToolsRequestSchema, CallToolRequestSchema
 				}
 
 				try {
-					return await view(manager, request.params.arguments);
+					// The server's own tool starts the browser when it is not running.
+					const newPage = async () => {
+						const made = await handler({...request, params: {name: 'new_page', arguments: {}}}, ...rest);
+						if (made.isError) {
+							throw new Error(made.content?.[0]?.text ?? 'The browser did not start');
+						}
+					};
+
+					return await view(manager, request.params.arguments, {newPage, save});
 				} catch (error) {
 					return {isError: true, content: [{type: 'text', text: String(error?.message ?? error)}]};
 				}

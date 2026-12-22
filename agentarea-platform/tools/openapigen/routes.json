@@ -668,6 +668,10 @@
   "router_file": "mcp_server_instances"
  },
  {
+  "operation_id": "keep_task_files_v1_connections__connection_id__files_from_task__task_id__post",
+  "router_file": "mcp_server_instances"
+ },
+ {
   "operation_id": "list_mcp_servers_v1_mcp_servers__get",
   "router_file": "mcp_servers_specifications"
  },

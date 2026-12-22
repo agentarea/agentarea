@@ -28,10 +28,12 @@ import type {
   EffectivePolicyResponse,
 } from "@/types/policies";
 import {
-  getAgentBrowserAction,
+  getTaskBrowsersAction,
   getTaskPolicySnapshotAction as getTaskPolicySnapshot,
   getTaskSummaryAction as getTaskSummary,
+  type TaskBrowser,
 } from "./actions";
+import { useTaskSide, type TaskSide } from "./useTaskSide";
 
 interface TaskData {
   id: string;
@@ -90,8 +92,9 @@ interface TaskContextType {
    * overview page; null on tabs without a live stream.
    */
   liveStatus: string | null;
-  /** The connection whose browser the agent uses; null when it has none. */
-  browserId: string | null;
+  /** The browsers the task can use; empty when it has none. */
+  browsers: TaskBrowser[];
+  side: TaskSide;
   setLiveStatus: (status: string | null) => void;
 }
 
@@ -157,7 +160,8 @@ export function TaskProvider({
   const [loading, setLoading] = useState(!initialTask && !initialError);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
-  const [browserId, setBrowserId] = useState<string | null>(null);
+  const [browsers, setBrowsers] = useState<TaskBrowser[]>([]);
+  const side = useTaskSide();
 
   const loadTask = useCallback(async () => {
     if (!taskId) {
@@ -238,18 +242,24 @@ export function TaskProvider({
     };
   }, [statusAgentId, statusTaskId]);
 
+  const added = task?.parameters?.connections;
   useEffect(() => {
     if (!statusAgentId) return;
     let live = true;
-    getAgentBrowserAction(statusAgentId)
-      .then((id) => live && setBrowserId(id))
+    const ids = Array.isArray(added)
+      ? added.flatMap((ref: { id?: unknown } | null) =>
+          typeof ref?.id === "string" ? [ref.id] : []
+        )
+      : [];
+    getTaskBrowsersAction(statusAgentId, ids)
+      .then((found) => live && setBrowsers(found))
       .catch((err: unknown) =>
-        console.error("Failed to look for the agent's browser", err)
+        console.error("Failed to look for the task's browsers", err)
       );
     return () => {
       live = false;
     };
-  }, [statusAgentId]);
+  }, [statusAgentId, added]);
 
   const policyTaskId = task?.id;
 
@@ -301,7 +311,8 @@ export function TaskProvider({
         error,
         refresh: loadTask,
         liveStatus,
-        browserId,
+        browsers,
+        side,
         setLiveStatus,
       }}
     >

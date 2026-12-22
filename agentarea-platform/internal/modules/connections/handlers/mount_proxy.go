@@ -106,7 +106,7 @@ func (p *instanceProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			p.fail(w, r, http.StatusBadRequest, "An API connection runs no server for a task")
 			return
 		}
-		if err := svc.EnterTask(ctx, c, id, taskID); err != nil {
+		if err := svc.EnterTask(ctx, c, id, taskID, r.Header.Get(gateway.TaskStartHeader) == "true"); err != nil {
 			var refusal *service.ProxyRefusal
 			if errors.As(err, &refusal) {
 				p.fail(w, r, refusal.Status, refusal.Detail)
