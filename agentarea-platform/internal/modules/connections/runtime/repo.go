@@ -85,7 +85,7 @@ func (r *Runtime) beforeCommit(ctx context.Context, q db.Querier, id uuid.UUID, 
 		return err
 	}
 	data := map[string]any{
-		"instance_id": change.InstanceID, "workspace_id": change.WorkspaceID, "generation": change.Generation,
+		"instance_id": row.ConnectionID.String(), "workspace_id": change.WorkspaceID, "generation": change.Generation,
 		"state": change.State, "transition": string(t), "reason": reason,
 	}
 	if lastError != "" {
@@ -175,6 +175,14 @@ func (r *Runtime) setState(ctx context.Context, id uuid.UUID, state string, t Tr
 	})
 }
 
+// copyIdle is the idle timeout of tasks' copies.
+func (r *Runtime) copyIdle() time.Duration {
+	if r.d.Config.IdleTimeout > 0 {
+		return r.d.Config.IdleTimeout
+	}
+	return copyIdleTimeout
+}
+
 func (r *Runtime) idleCandidates(ctx context.Context) ([]uuid.UUID, error) {
 	var ids []uuid.UUID
 	err := r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
@@ -182,8 +190,11 @@ func (r *Runtime) idleCandidates(ctx context.Context) ([]uuid.UUID, error) {
 		if err := s.DeleteExpiredLeases(ctx); err != nil {
 			return err
 		}
+		if err := s.DeleteOldDormantCopies(ctx, r.copyIdle().Seconds()); err != nil {
+			return err
+		}
 		var err error
-		ids, err = s.IdleCandidates(ctx, r.d.Config.IdleTimeout.Seconds())
+		ids, err = s.IdleCandidates(ctx, store.IdleCandidatesParams{IdleSeconds: r.d.Config.IdleTimeout.Seconds(), CopySeconds: r.copyIdle().Seconds()})
 		return err
 	})
 	return ids, err
@@ -204,7 +215,7 @@ func (r *Runtime) reapIfIdle(ctx context.Context, id uuid.UUID) (bool, error) {
 		var previous string
 		err := r.readQ(ctx, func(s *store.Queries) error {
 			var err error
-			if eligible, err = s.IdleEligible(ctx, store.IdleEligibleParams{InstanceID: id, IdleSeconds: r.d.Config.IdleTimeout.Seconds()}); err != nil || !eligible {
+			if eligible, err = s.IdleEligible(ctx, store.IdleEligibleParams{InstanceID: id, IdleSeconds: r.d.Config.IdleTimeout.Seconds(), CopySeconds: r.copyIdle().Seconds()}); err != nil || !eligible {
 				return err
 			}
 			previous, err = s.InstanceState(ctx, id)
@@ -230,7 +241,7 @@ func (r *Runtime) reapIfIdle(ctx context.Context, id uuid.UUID) (bool, error) {
 			return err
 		}
 		removed = true
-		return nil
+		return r.forgetCopy(ctx, inst)
 	})
 	return removed, err
 }

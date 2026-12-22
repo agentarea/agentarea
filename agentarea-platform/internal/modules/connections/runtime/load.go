@@ -20,9 +20,14 @@ const managedByPlatform = "platform"
 
 // instance is a container-backed instance with its merged spec.
 type instance struct {
-	ID          string
-	WorkspaceID string
-	Spec        map[string]any
+	// ID is the workload's: the connection's own, or its copy's for one task.
+	ID string
+	// ConnectionID is whose spec, secrets and files it runs with; TaskID the
+	// task a copy serves, "" for the connection's own workload.
+	ConnectionID string
+	TaskID       string
+	WorkspaceID  string
+	Spec         map[string]any
 	// DataplaneID is the machine its workload is bound to; State its lifecycle state.
 	DataplaneID string
 	State       string
@@ -84,7 +89,7 @@ func (r *Runtime) load(ctx context.Context, instanceID string) (loaded, error) {
 	}
 	ws, err := scope.NewWorkspace(row.WorkspaceID, "")
 	if err != nil {
-		return loaded{}, fmt.Errorf("instance %s: %w", row.InstanceID, err)
+		return loaded{}, fmt.Errorf("instance %s: %w", row.ConnectionID, err)
 	}
 	server, ok, err := r.d.Specs.Get(ctx, ws, row.ServerSpecID, catalogapi.MCPSpecGet{PlatformBacked: row.ManagedBy.String == managedByPlatform})
 	if err != nil {
@@ -104,21 +109,21 @@ func (r *Runtime) load(ctx context.Context, instanceID string) (loaded, error) {
 	if err := refuseReferences("server spec", serverSpec); err != nil {
 		return loaded{}, err
 	}
-	out := loaded{target: gateway.Target{InstanceID: row.InstanceID, WorkspaceID: row.WorkspaceID}}
+	out := loaded{target: gateway.Target{InstanceID: instanceID, WorkspaceID: row.WorkspaceID}}
 	switch row.Transport {
 	case "docker", "command":
 		spec, err := mergeContainerSpec(serverSpec, instanceSpec, row.Transport, server.Cmd, deref(server.DockerImageURL))
 		if err != nil {
 			return loaded{}, err
 		}
-		out.container = &instance{ID: row.InstanceID, WorkspaceID: row.WorkspaceID, Spec: spec, State: row.LifecycleState}
+		out.container = &instance{ID: instanceID, ConnectionID: row.ConnectionID, TaskID: row.TaskID, WorkspaceID: row.WorkspaceID, Spec: spec, State: row.LifecycleState}
 		if row.DataplaneID.Valid {
 			out.container.DataplaneID = row.DataplaneID.UUID.String()
 		}
 	case "url":
 		u, err := urlServer(serverSpec, instanceSpec, deref(server.RemoteURL))
 		if err != nil {
-			return loaded{}, fmt.Errorf("instance %s: %w", row.InstanceID, err)
+			return loaded{}, fmt.Errorf("instance %s: %w", row.ConnectionID, err)
 		}
 		if row.AuthConfigID.Valid {
 			u.AuthConfigID = row.AuthConfigID.UUID.String()
@@ -126,7 +131,7 @@ func (r *Runtime) load(ctx context.Context, instanceID string) (loaded, error) {
 		u.ManagedBy = row.ManagedBy.String
 		out.target.URL = u
 	default:
-		return loaded{}, fmt.Errorf("instance %s has transport %q, which the gateway does not serve", row.InstanceID, row.Transport)
+		return loaded{}, fmt.Errorf("instance %s has transport %q, which the gateway does not serve", row.ConnectionID, row.Transport)
 	}
 	return out, nil
 }

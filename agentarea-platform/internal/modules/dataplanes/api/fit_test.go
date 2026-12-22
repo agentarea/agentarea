@@ -61,3 +61,15 @@ func TestFittestNeverFallsBackWhenNoMachineFits(t *testing.T) {
 	_, _, err = Fittest(nil, gib, nil)
 	noMachine(t, err, "no machine")
 }
+
+// Only a machine that could hold the workload once others stop is worth
+// waiting for.
+func TestFittestTellsAFullMachineFromOneTooSmall(t *testing.T) {
+	busy := []Candidate{candidate("box", 8*gib, gib, gib)}
+	if _, _, err := Fittest(busy, 2*gib, nil); !errors.Is(err, ErrNoRoom) {
+		t.Errorf("full: %v, want ErrNoRoom", err)
+	}
+	if _, _, err := Fittest(busy, 16*gib, nil); !errors.Is(err, ErrNoMachine) || errors.Is(err, ErrNoRoom) {
+		t.Errorf("too small: %v, want ErrNoMachine and not ErrNoRoom", err)
+	}
+}

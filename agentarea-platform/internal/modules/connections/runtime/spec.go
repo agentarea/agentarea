@@ -137,7 +137,7 @@ func (r *Runtime) buildSpec(ctx context.Context, inst *instance) (workload.Spec,
 		return workload.Spec{}, &SpecRefusedError{Reason: fmt.Sprintf(
 			"image %s speaks stdio; an image runs only when it serves MCP over HTTP on a port, so use the server's npm or PyPI package instead", image)}
 	}
-	spec := workload.Spec{InstanceID: inst.ID, WorkspaceID: inst.WorkspaceID, Name: inst.ID, ServiceName: inst.ID}
+	spec := workload.Spec{InstanceID: inst.ID, ConnectionID: inst.ConnectionID, WorkspaceID: inst.WorkspaceID, Name: inst.ID, ServiceName: inst.ID}
 	if err := r.applyTransport(&spec, js); err != nil {
 		return workload.Spec{}, err
 	}
@@ -154,7 +154,7 @@ func (r *Runtime) buildSpec(ctx context.Context, inst *instance) (workload.Spec,
 			names = append(names, n)
 		}
 	}
-	resolved, err := r.resolveSecrets(ctx, domain.ReadForContainerStart, inst.WorkspaceID, inst.ID, env, names)
+	resolved, err := r.resolveSecrets(ctx, domain.ReadForContainerStart, inst.WorkspaceID, inst.ConnectionID, env, names)
 	if err != nil {
 		return workload.Spec{}, fmt.Errorf("resolve MCP environment: %w", err)
 	}
@@ -170,7 +170,7 @@ func (r *Runtime) buildSpec(ctx context.Context, inst *instance) (workload.Spec,
 		}
 		spec.Labels = labels
 	}
-	storageEnv, err := r.d.Storage.Environment(inst.ID, inst.WorkspaceID, js)
+	storageEnv, err := r.d.Storage.Environment(inst.ConnectionID, inst.WorkspaceID, js)
 	if err != nil {
 		r.d.Log.Error("MCP storage environment could not be issued", "instance_id", inst.ID, "error", err)
 		return workload.Spec{}, err
@@ -181,7 +181,7 @@ func (r *Runtime) buildSpec(ctx context.Context, inst *instance) (workload.Spec,
 		return workload.Spec{}, err
 	}
 	if enabled {
-		mergeEnv(&spec, map[string]string{contextKeyEnv: ContextKey([]byte(r.d.Config.GatewaySecret), inst.ID)})
+		mergeEnv(&spec, map[string]string{contextKeyEnv: ContextKey([]byte(r.d.Config.GatewaySecret), inst.ConnectionID)})
 	}
 	if r.d.State != nil {
 		if spec.StatePath, err = statePath(js); err != nil {
@@ -199,7 +199,7 @@ func (r *Runtime) buildSpec(ctx context.Context, inst *instance) (workload.Spec,
 		if spec.EgressRequired, err = egressRequired(js); err != nil {
 			return workload.Spec{}, err
 		}
-		if err := r.d.SpecHook(ctx, inst.ID, inst.WorkspaceID, &spec); err != nil {
+		if err := r.d.SpecHook(ctx, inst.ConnectionID, inst.WorkspaceID, &spec); err != nil {
 			r.d.Log.Error("instance spec hook refused the instance", "instance_id", inst.ID, "error", err)
 			return workload.Spec{}, fmt.Errorf("instance spec hook: %w", err)
 		}

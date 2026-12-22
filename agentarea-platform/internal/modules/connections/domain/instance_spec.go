@@ -422,6 +422,11 @@ func JSONSpecError(spec map[string]any, kind SpecKind) string {
 	if c, has := spec[ContextSpecKey]; has && c != nil && !exactlyEnabled(c) {
 		return `json_spec.context must be exactly {"enabled": true}`
 	}
+	if v, has := spec["per_task"]; has && v != nil {
+		if _, ok := v.(bool); !ok {
+			return "json_spec.per_task must be true or false"
+		}
+	}
 	if e := StateSpecError(spec); e != "" {
 		return e
 	}

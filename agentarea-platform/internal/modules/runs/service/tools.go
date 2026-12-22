@@ -444,7 +444,7 @@ func (s *Service) dispatch(ctx context.Context, p Principal, in ToolCall, call *
 	}
 	if u, ok := errors.AsType[*UnreachableError](err); ok {
 		return ToolOutput{}, &durable.ApplicationError{Type: "ServiceUnreachable", Message: u.Error(),
-			Details: []any{map[string]any{"service": u.Service}}, Cause: err}
+			Details: []any{map[string]any{"service": u.Service, "no_capacity": u.NoCapacity}}, Cause: err}
 	}
 	s.d.Log.ErrorContext(ctx, "tool execution failed", "tool", in.ToolName, "error", err)
 	call.failed(err)

@@ -78,7 +78,7 @@ func (b *Backend) createSecret(ctx context.Context, name string, spec workload.S
 	for k, v := range spec.Environment {
 		data[k] = []byte(v)
 	}
-	data["MCP_INSTANCE_ID"] = []byte(spec.InstanceID)
+	data["MCP_INSTANCE_ID"] = []byte(spec.Identity())
 	data["MCP_SERVICE_NAME"] = []byte(spec.ServiceName)
 	data["MCP_CONTAINER_PORT"] = []byte(strconv.Itoa(spec.Port))
 	secret := &corev1.Secret{ObjectMeta: b.meta(name), Type: corev1.SecretTypeOpaque, Data: data}

@@ -2,12 +2,13 @@ package api
 
 // Workflow names. The run surface in serve starts and signals them.
 const (
-	WorkflowAgentExecution    = "AgentExecutionWorkflow"
-	WorkflowRemoteDelegation  = "RemoteDelegationWorkflow"
-	WorkflowUndispatchedTasks = "UndispatchedTaskReconcilerWorkflow"
-	WorkflowCronScheduleSync  = "CronScheduleSyncWorkflow"
-	WorkflowTriggerExecution  = "TriggerExecutionWorkflow"
-	WorkflowTriggerBatch      = "TriggerBatchWorkflow"
+	WorkflowAgentExecution     = "AgentExecutionWorkflow"
+	WorkflowRemoteDelegation   = "RemoteDelegationWorkflow"
+	WorkflowReleaseTaskServers = "ReleaseTaskServersWorkflow"
+	WorkflowUndispatchedTasks  = "UndispatchedTaskReconcilerWorkflow"
+	WorkflowCronScheduleSync   = "CronScheduleSyncWorkflow"
+	WorkflowTriggerExecution   = "TriggerExecutionWorkflow"
+	WorkflowTriggerBatch       = "TriggerBatchWorkflow"
 )
 
 // Activity names as registered. Names a Python activity kept keep its name, so
@@ -29,6 +30,7 @@ const (
 	ActivityExecuteTool               = "execute_mcp_tool_activity"
 	ActivityGetRemoteTask             = "get_remote_task_activity"
 	ActivityCancelRemoteTask          = "cancel_remote_task_activity"
+	ActivityReleaseTaskServers        = "release_task_servers_activity"
 	ActivityValidateArtifacts         = "validate_artifacts_activity"
 	ActivityActivateSkill             = "activate_skill_activity"
 	ActivityRecallHistory             = "recall_history_activity"

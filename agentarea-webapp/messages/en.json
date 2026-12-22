@@ -5181,6 +5181,12 @@
       "unknown": "An exit that is no longer listed ({id})"
     }
   },
+  "ServerCopies": {
+    "title": "A copy for each task",
+    "description": "Each task runs its own copy of this server, so tasks at once don't share tabs or sessions. When there's no memory for another copy, the task waits.",
+    "filesHint": "Copies start with the saved files but don't change them.",
+    "saveFailed": "Couldn't change this setting"
+  },
   "ServerFiles": {
     "title": "Files",
     "description": "This server starts with these files and saves them when it stops, for example the browser's logins in launch.json.",

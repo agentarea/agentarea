@@ -16,6 +16,11 @@ const (
 	StartingHeader     = "X-AgentArea-MCP-Starting"
 	StartFailureHeader = "X-AgentArea-MCP-Start-Failure"
 	AuthHeader         = "X-AgentArea-Manager-Authorization"
+	// TaskHeader names the task a call is made for: a connection that runs a
+	// copy per task serves it from that task's.
+	TaskHeader = "X-AgentArea-MCP-Task"
+	// NoCapacityHeader marks a start refused only for want of room.
+	NoCapacityHeader = "X-AgentArea-MCP-No-Capacity"
 )
 
 // ErrStartInProgress is another caller holding the instance's lifecycle.
@@ -37,8 +42,9 @@ type StartFailure interface {
 
 // Runtime is the lifecycle the gateway serves (connections/runtime).
 type Runtime interface {
-	// Load resolves the instance; ErrInstanceNotFound when it has no row.
-	Load(ctx context.Context, instanceID string) (Target, error)
+	// Load resolves the instance, or its copy for taskID when it runs one per
+	// task; ErrInstanceNotFound when it has no row.
+	Load(ctx context.Context, instanceID, taskID string) (Target, error)
 	// Admit makes the container instance ready and opens a request lease.
 	// report records the cold start when one happens.
 	Admit(ctx context.Context, t Target, requestID string, report *ColdStart) (Admission, error)
@@ -50,9 +56,13 @@ type Runtime interface {
 
 // Target is a loaded instance: a container-backed one, or a URL one when URL is set.
 type Target struct {
-	InstanceID  string
-	WorkspaceID string
-	URL         *URLServer
+	InstanceID string
+	// ConnectionID and TaskID name what a task's copy is of; "" for a
+	// connection's own workload.
+	ConnectionID string
+	TaskID       string
+	WorkspaceID  string
+	URL          *URLServer
 }
 
 // URLServer is a url-transport instance.

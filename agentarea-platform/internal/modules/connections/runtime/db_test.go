@@ -450,7 +450,7 @@ func TestAdmitStartsTheWorkloadAndOpensALease(t *testing.T) {
 	g.backend.statuses = []statusReply{{err: workload.ErrNotFound}, {status: "running", internalURL: listening(t)}}
 	ctx := context.Background()
 	id := g.instance()
-	target, err := g.r.Load(ctx, id.String())
+	target, err := g.r.Load(ctx, id.String(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,7 +484,7 @@ func TestAdmitRecordsAFailedStart(t *testing.T) {
 	g.backend.createErr = errors.New("daemon refused")
 	ctx := context.Background()
 	id := g.instance()
-	target, err := g.r.Load(ctx, id.String())
+	target, err := g.r.Load(ctx, id.String(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -499,7 +499,7 @@ func TestAdmitRecordsAFailedStart(t *testing.T) {
 func TestLoadOfAnUnknownInstanceIsNotFound(t *testing.T) {
 	g := newDBRig(t, nil)
 	for _, id := range []string{uuid.NewString(), "not-a-uuid"} {
-		if _, err := g.r.Load(context.Background(), id); !errors.Is(err, gateway.ErrInstanceNotFound) {
+		if _, err := g.r.Load(context.Background(), id, ""); !errors.Is(err, gateway.ErrInstanceNotFound) {
 			t.Errorf("%s: err = %v", id, err)
 		}
 	}
@@ -512,7 +512,7 @@ func TestLoadReadsAURLInstance(t *testing.T) {
 	})
 	id := uuid.New()
 	g.exec(`WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by, managed_by) VALUES ($1, 'mcp', 'u', $2, 'u1', 'platform') RETURNING id) INSERT INTO mcp_server_instances (id, server_spec_id, json_spec, transport) SELECT id, 'spec-url', '{"headers": {"X-Team": "a"}, "env_vars": ["TOKEN"]}', 'url' FROM c`, id, g.ws)
-	target, err := g.r.Load(context.Background(), id.String())
+	target, err := g.r.Load(context.Background(), id.String(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

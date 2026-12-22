@@ -182,6 +182,8 @@ func (g *Gateway) serveMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Header.Del(AuthHeader)
+	taskID := r.Header.Get(TaskHeader)
+	r.Header.Del(TaskHeader)
 	mcpMethod := headerValue(r, "Mcp-Method")
 	// A cold start holds the request for as long as the workload takes to
 	// listen; reading the body now keeps the server's read deadline from
@@ -206,7 +208,7 @@ func (g *Gateway) serveMCP(w http.ResponseWriter, r *http.Request) {
 
 	requestID := uuid.NewString()
 	startedAt := time.Now()
-	target, err := g.o.Runtime.Load(r.Context(), id)
+	target, err := g.o.Runtime.Load(r.Context(), id, taskID)
 	if err != nil {
 		g.o.Log.Error("MCP instance could not be loaded", "instance_id", id, "error", err)
 		g.o.Telemetry.rejected(r.Context(), mcpMethod, http.StatusBadGateway)
@@ -319,6 +321,7 @@ func (g *Gateway) serveMCP(w http.ResponseWriter, r *http.Request) {
 		ModifyResponse: func(resp *http.Response) error {
 			resp.Header.Del(StartingHeader)
 			resp.Header.Del(StartFailureHeader)
+			resp.Header.Del(NoCapacityHeader)
 			g.observeUpstream(resp, cold, id, requestID)
 			return nil
 		},
@@ -381,6 +384,12 @@ func (g *Gateway) writeDemandFailure(w http.ResponseWriter, instanceID string, e
 	}
 	reason := headerSafe(failure.FailureReason())
 	w.Header().Set(StartFailureHeader, reason)
+	if full, ok := errors.AsType[interface {
+		error
+		NoCapacity() bool
+	}](err); ok && full.NoCapacity() {
+		w.Header().Set(NoCapacityHeader, "1")
+	}
 	w.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds(failure.RetryDelay())))
 	http.Error(w, "MCP workload failed during startup: "+reason, http.StatusServiceUnavailable)
 }
@@ -493,6 +502,7 @@ func (g *Gateway) serveURL(w http.ResponseWriter, r *http.Request, t Target) {
 		ModifyResponse: func(resp *http.Response) error {
 			resp.Header.Del(StartingHeader)
 			resp.Header.Del(StartFailureHeader)
+			resp.Header.Del(NoCapacityHeader)
 			resp.Header.Del("Set-Cookie")
 			return nil
 		},

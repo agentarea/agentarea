@@ -235,6 +235,33 @@ A server that declares `state` runs only on a machine, whose agent must be of
 a version that keeps files; on AgentArea its start is refused. The open-source
 edition ignores `state` and keeps nothing.
 
+## Run a copy for each task
+
+By default every task that uses a connection talks to the same running server.
+For a server with state in its process, such as a browser with its tabs, turn
+on **A copy for each task** on the connection's page, or set
+`"per_task": true` in its spec. Each task then gets a server of its own, with
+the connection's settings and secrets. The copy stops when the task ends, or
+when it is idle for the platform's idle timeout. A call made outside a task
+uses the connection's own server.
+
+A copy starts with the files the connection keeps, and its changes to them are
+not kept: copies that run at once would overwrite each other's.
+
+Each copy takes the server's whole memory limit. When the machine, or every
+machine with `run_on: machines`, has no room, the task waits and tries again
+about every 30 seconds (every 2 minutes after the first 20), for up to 24
+hours, without calling the model. There is no order among waiting tasks. For
+example, a machine with 8 GB free runs four 2 GB browsers at once; of ten
+tasks, six wait until others end.
+
+A server whose limit is more than any of the machines has in total fails at
+once: waiting would not help. A connection that names one machine is checked
+the same way, with or without copies, when that machine reports its memory.
+
+Tasks of an agent that runs on a client (Codex or Claude Code) still share the
+connection's own server.
+
 ## Isolation
 
 By default the machine runs every MCP server under gVisor

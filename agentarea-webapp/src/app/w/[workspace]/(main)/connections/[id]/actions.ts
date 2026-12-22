@@ -13,6 +13,7 @@ import {
 import { apiErrorMessage } from "@/lib/api-errors";
 import { requestWorkspacePath } from "@/lib/workspace-request";
 import { mcpInstanceOf } from "../connection-item";
+import { editableInstanceSpec } from "../credential-fields";
 import { egressExitUpdateSpec } from "../egress-exit";
 import {
   openapiToolPolicyTarget,
@@ -95,6 +96,32 @@ export async function bindEgressExitAction(
   }
   revalidatePath(await requestWorkspacePath(`/connections/${instanceId}`));
   return { ok: true };
+}
+
+/**
+ * Run a copy of the server for each task, or one for all. The update replaces
+ * the whole spec, so it is built from the stored one.
+ */
+export async function setPerTaskAction(
+  instanceId: string,
+  perTask: boolean
+): Promise<{ error?: string }> {
+  const t = await getTranslations("ServerCopies");
+  const current = await getConnection(instanceId);
+  if (current.error || !current.data) {
+    return { error: apiErrorMessage(current, t("saveFailed")) };
+  }
+  const spec = editableInstanceSpec(
+    mcpInstanceOf(current.data).json_spec ?? {}
+  );
+  const result = await updateConnection(instanceId, {
+    mcp: { json_spec: { ...spec, per_task: perTask } },
+  });
+  if (result.error) {
+    return { error: apiErrorMessage(result, t("saveFailed")) };
+  }
+  revalidatePath(await requestWorkspacePath(`/connections/${instanceId}`));
+  return {};
 }
 
 /** Set the workspace default for tools of this MCP server. */

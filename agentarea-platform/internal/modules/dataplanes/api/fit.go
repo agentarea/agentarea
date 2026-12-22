@@ -20,12 +20,14 @@ type Candidate struct {
 func Fittest(cands []Candidate, memoryBytes int64, committed map[string]int64) (Candidate, int64, error) {
 	var best, most *Candidate
 	var bestFree, mostFree, mostNeed, bestNeed int64
+	possible := false
 	for i := range cands {
 		c := &cands[i]
 		need := memoryBytes
 		if need <= 0 {
 			need = c.Capacity.DefaultMemoryBytes
 		}
+		possible = possible || c.Capacity.MemoryTotalBytes >= need
 		free := min(c.Capacity.MemoryAvailableBytes, c.Capacity.MemoryTotalBytes-committed[c.ID])
 		if most == nil || free > mostFree {
 			most, mostFree, mostNeed = c, free, need
@@ -37,8 +39,10 @@ func Fittest(cands []Candidate, memoryBytes int64, committed map[string]int64) (
 	switch {
 	case best != nil:
 		return *best, bestNeed, nil
+	case most != nil && !possible:
+		return Candidate{}, 0, fmt.Errorf("%w: it needs %s, more than any connected machine has", ErrNoMachine, gibibytes(mostNeed))
 	case most != nil:
-		return Candidate{}, 0, fmt.Errorf("%w: no connected machine has %s free; the most is %s, on %s", ErrNoMachine,
+		return Candidate{}, 0, fmt.Errorf("%w: no connected machine has %s free; the most is %s, on %s", ErrNoRoom,
 			gibibytes(mostNeed), gibibytes(max(mostFree, 0)), most.Name)
 	}
 	return Candidate{}, 0, fmt.Errorf("%w: the workspace has no machine to run it on", ErrNoMachine)

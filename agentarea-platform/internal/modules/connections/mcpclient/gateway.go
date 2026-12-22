@@ -38,7 +38,7 @@ func (g *gatewayRetry) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 		if d := strings.TrimSpace(resp.Header.Get(StartFailureHeader)); d != "" {
 			_ = resp.Body.Close()
-			return nil, &StartupFailureError{Detail: d}
+			return nil, &StartupFailureError{Detail: d, NoCapacity: resp.Header.Get(noCapacityHeader) != ""}
 		}
 		if resp.Header.Get(StartingHeader) != "1" {
 			return resp, nil

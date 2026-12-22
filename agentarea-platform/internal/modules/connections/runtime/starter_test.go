@@ -203,7 +203,7 @@ func TestFailedCleanupKeepsTheClassifiedReason(t *testing.T) {
 
 func TestNonContainerInstancesAreRefusedBeforeAnyWorkload(t *testing.T) {
 	b := &fakeBackend{}
-	inst := &instance{ID: "x", WorkspaceID: "ws-1", Spec: map[string]any{"type": "url"}}
+	inst := &instance{ID: "x", ConnectionID: "x", WorkspaceID: "ws-1", Spec: map[string]any{"type": "url"}}
 	if _, err := newRuntime(t, testDeps(b, time.Second)).ensureReady(context.Background(), inst, &gateway.ColdStart{}); err == nil {
 		t.Fatal("a url instance was started")
 	}

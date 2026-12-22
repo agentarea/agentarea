@@ -56,7 +56,7 @@ func (r *Runtime) loadState(ctx context.Context, inst *instance, spec workload.S
 	if !ok {
 		return nil, nil, &SpecRefusedError{Reason: "this MCP server keeps files between runs, which only a machine of the workspace can do; choose one for it"}
 	}
-	files, err := r.d.State.Load(ctx, inst.WorkspaceID, inst.ID)
+	files, err := r.d.State.Load(ctx, inst.WorkspaceID, inst.ConnectionID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read the files kept for MCP instance %s: %w", inst.ID, err)
 	}
@@ -74,6 +74,11 @@ func (r *Runtime) saveState(ctx context.Context, b workload.Backend, workspaceID
 	}
 	current, err := r.stateRevision(ctx, instanceID)
 	if err != nil || current == "" {
+		return err
+	}
+	// A task's copy starts with the connection's files and gives none back:
+	// copies that ran at once would overwrite each other's.
+	if copied, err := r.isCopy(ctx, instanceID); err != nil || copied {
 		return err
 	}
 	st, err := b.Status(ctx, instanceID)
@@ -166,7 +171,7 @@ func (r *Runtime) PullState(ctx context.Context, instanceID string) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	return r.d.State.Load(ctx, inst.WorkspaceID, inst.ID)
+	return r.d.State.Load(ctx, inst.WorkspaceID, inst.ConnectionID)
 }
 
 // PushState replaces the files kept for an instance. A workload that runs is
@@ -199,7 +204,7 @@ func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []by
 		if active {
 			return gateway.ErrInstanceBusy
 		}
-		if err := r.d.State.Save(ctx, inst.WorkspaceID, inst.ID, files); err != nil {
+		if err := r.d.State.Save(ctx, inst.WorkspaceID, inst.ConnectionID, files); err != nil {
 			return err
 		}
 		if err := r.setStateRevision(ctx, inst.ID, uuid.Nil); err != nil {

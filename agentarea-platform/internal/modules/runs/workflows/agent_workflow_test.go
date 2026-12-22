@@ -30,6 +30,7 @@ const (
 type llmScript func(req LLMCallRequest, attempt int32) (LLMCallResult, error)
 
 type fakeRun struct {
+	released   []string
 	mu         sync.Mutex
 	cfg        api.RunConfig
 	rows       map[string][]LogRow
@@ -47,7 +48,7 @@ type fakeRun struct {
 	closed []CloseStoppedTaskRequest
 	// handOverErr fails handing a subtask its parent's files, before its run starts.
 	handOverErr error
-	delivered  []DeliverFilesRequest
+	delivered   []DeliverFilesRequest
 	// deliver is what a child's outputs/ delivery answers, by child task.
 	deliver map[string][]DeliveredFile
 	// files is each task's store when a test keeps one: validation then finds only what is there.
@@ -322,11 +323,19 @@ func (f *fakeRun) lastStatus(task string) TaskStatus {
 	return s[len(s)-1]
 }
 
+func (f *fakeRun) releaseServers(_ context.Context, req ReleaseTaskServersRequest) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.released = append(f.released, req.TaskID)
+	return nil
+}
+
 func newEnv(t *testing.T, f *fakeRun) *testsuite.TestWorkflowEnvironment {
 	t.Helper()
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflowWithOptions(AgentExecutionWorkflow, workflow.RegisterOptions{Name: api.WorkflowAgentExecution})
+	env.RegisterWorkflowWithOptions(ReleaseTaskServersWorkflow, workflow.RegisterOptions{Name: api.WorkflowReleaseTaskServers})
 	env.RegisterWorkflowWithOptions(RemoteDelegationWorkflow, workflow.RegisterOptions{Name: api.WorkflowRemoteDelegation})
 	for name, fn := range map[string]any{
 		api.ActivityResolveRunConfig: f.resolve, api.ActivityRecord: f.record, api.ActivityCallLLM: f.callLLM,
@@ -334,9 +343,10 @@ func newEnv(t *testing.T, f *fakeRun) *testsuite.TestWorkflowEnvironment {
 		api.ActivityCheckMonthlySpendCap: f.spendCap, api.ActivityCompactMessages: f.compact,
 		api.ActivityCreateDelegationTask: f.createDelegation, api.ActivityDelegatedTaskSpend: f.delegatedSpend,
 		api.ActivityContinueDelegationTask: f.continueDelegation, api.ActivityCloseStoppedTask: f.closeStopped,
-		api.ActivityHandOverFiles:          f.handOver, api.ActivityDeliverFiles: f.deliverFiles,
+		api.ActivityHandOverFiles: f.handOver, api.ActivityDeliverFiles: f.deliverFiles,
 		api.ActivityUpdateGovernanceSnapshot: f.updateSnapshot,
 		api.ActivityGetRemoteTask:            f.getRemoteTask, api.ActivityCancelRemoteTask: f.cancelRemoteTask,
+		api.ActivityReleaseTaskServers: f.releaseServers,
 	} {
 		env.RegisterActivityWithOptions(fn, activity.RegisterOptions{Name: name})
 	}

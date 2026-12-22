@@ -40,10 +40,15 @@ var ErrRefused = errors.New("refused")
 // waits out the outage (ServiceUnreachable).
 type UnreachableError struct {
 	Service string
-	Err     error
+	// NoCapacity: it has no room now, and will once another task ends.
+	NoCapacity bool
+	Err        error
 }
 
 func (e *UnreachableError) Error() string {
+	if e.NoCapacity {
+		return fmt.Sprintf("%s has no room to start: %v", e.Service, e.Err)
+	}
 	return fmt.Sprintf("%s is unreachable: %v", e.Service, e.Err)
 }
 func (e *UnreachableError) Unwrap() error { return e.Err }
@@ -237,6 +242,11 @@ type ToolCaller interface {
 	Call(ctx context.Context, inv ToolInvocation) (ToolOutput, error)
 }
 
+// TaskServers are the MCP servers that run a copy per task.
+type TaskServers interface {
+	ReleaseTask(ctx context.Context, workspaceID, taskID string) error
+}
+
 // RemoteTaskCaller asks a remote delegate (remote_agent) about a task a call of it started.
 // GetTask answers with RemoteTask set while the task still runs.
 type RemoteTaskCaller interface {
@@ -334,6 +344,8 @@ type Deps struct {
 	Graph authz.Checker
 	// RemoteTasks reads and stops the tasks remote delegates run; nil leaves them unreachable.
 	RemoteTasks RemoteTaskCaller
+	// Servers stops what ran for one task alone; nil leaves it to its idle timeout.
+	Servers TaskServers
 	// Web are the agentarea/web toolset's transports.
 	Web         WebClients
 	Settings    RunSettings

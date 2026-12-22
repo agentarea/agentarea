@@ -3,6 +3,7 @@ package workflows
 import (
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"time"
 
 	enumspb "go.temporal.io/api/enums/v1"
@@ -21,6 +22,43 @@ const (
 	outageLastTry         = time.Minute
 	outageActivityTimeout = 5 * time.Minute
 )
+
+// A wait for room ends when some task does, not when an operator acts, so it
+// tries often; after capacityQuickTries it slows, to keep the history short.
+const (
+	capacityQuickDelay = 30 * time.Second
+	capacityQuickTries = 40
+	capacitySlowDelay  = 2 * time.Minute
+)
+
+// noCapacity is a wait that ends when there is room.
+func noCapacity(err error) bool {
+	for _, d := range errorDetails(err) {
+		if full, _ := d["no_capacity"].(bool); full {
+			return true
+		}
+	}
+	return false
+}
+
+// spread sets apart the tries of runs that wait for the same room, by up to
+// a third and the same way on every replay.
+func spread(d time.Duration, runID string) time.Duration {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(runID))
+	return d + d*time.Duration(h.Sum32()%100)/300
+}
+
+// outageDelay is how long to wait after the try that failed with err.
+func outageDelay(backoff []time.Duration, tries int, err error) time.Duration {
+	if noCapacity(err) {
+		if tries < capacityQuickTries {
+			return capacityQuickDelay
+		}
+		return capacitySlowDelay
+	}
+	return backoff[min(tries, len(backoff)-1)]
+}
 
 // legacyOutageWait is the wait of a run whose configuration recorded none.
 func legacyOutageWait() api.OutageWait {
@@ -163,14 +201,18 @@ func (r *agentRun) retryThroughOutage(ctx workflow.Context, what string, outage 
 		if deadlineAt == nil {
 			deadlineAt = ptr(now.Add(wait.Deadline))
 			*joined = true
-			if eerr := r.enterOutageWait(ctx, outageService(err), what, reason, wait); eerr != nil {
+			if eerr := r.enterOutageWait(ctx, outageService(err), what, err, wait); eerr != nil {
 				return eerr
 			}
 		}
 		if !now.Before(giveUpAt()) {
 			return r.gaveUp(what, reason, now, paused)
 		}
-		delay := min(wait.Backoff[min(tries, len(wait.Backoff)-1)], giveUpAt().Sub(now))
+		next := outageDelay(wait.Backoff, tries, err)
+		if noCapacity(err) {
+			next = spread(next, workflow.GetInfo(ctx).WorkflowExecution.RunID)
+		}
+		delay := min(next, giveUpAt().Sub(now))
 		tries++
 		held, herr := r.holdBetweenTries(ctx, delay)
 		if herr != nil {
@@ -219,7 +261,7 @@ func (r *agentRun) clearOutageWait() {
 	r.outageSince = time.Time{}
 }
 
-func (r *agentRun) enterOutageWait(ctx workflow.Context, service, what, reason string, wait api.OutageWait) error {
+func (r *agentRun) enterOutageWait(ctx workflow.Context, service, what string, cause error, wait api.OutageWait) error {
 	r.outageWaiters++
 	if r.outageWaiters > 1 {
 		return nil
@@ -227,11 +269,15 @@ func (r *agentRun) enterOutageWait(ctx workflow.Context, service, what, reason s
 	r.waitingForOutage = true
 	r.outageServiceName = service
 	r.outageSince = workflow.Now(ctx)
-	r.outageReason = fmt.Sprintf("%s is unreachable while %s; the run retries on its own: %s", service, what, reason)
+	reason, state := causeText(cause), "is unreachable"
+	if noCapacity(cause) {
+		state = "has no room to start"
+	}
+	r.outageReason = fmt.Sprintf("%s %s while %s; the run retries on its own: %s", service, state, what, reason)
 	r.status = StatusWaitingForInfra
 	r.emit(ctx, domain.EventTaskAwaitingInfra, map[string]any{
 		"service": service, "reason": reason, "message": r.outageReason,
-		"retry_in_seconds": int64(wait.Backoff[0].Seconds()), "deadline_seconds": int64(wait.Deadline.Seconds()),
+		"retry_in_seconds": int64(outageDelay(wait.Backoff, 0, cause).Seconds()), "deadline_seconds": int64(wait.Deadline.Seconds()),
 		"iteration": r.iteration,
 	})
 	return r.persistStatus(ctx, TaskStatus{Status: StatusWaitingForInfra, ErrorMessage: r.outageReason})

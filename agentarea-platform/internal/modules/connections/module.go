@@ -366,6 +366,10 @@ func (t moduleTools) Call(ctx context.Context, call api.MCPCall) (api.MCPResult,
 	return t.m.svc.MCPTools().Call(ctx, call)
 }
 
+func (t moduleTools) ReleaseTask(ctx context.Context, workspaceID, taskID string) error {
+	return t.m.svc.MCPTools().ReleaseTask(ctx, workspaceID, taskID)
+}
+
 // SettledCosts reads a settled call's cost declaration and its vendor's
 // figure; it reads the service current when called, so Use may come later.
 func (m *Module) SettledCosts() api.SettledCosts { return settledCosts{m} }

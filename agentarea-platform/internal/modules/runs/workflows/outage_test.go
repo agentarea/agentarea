@@ -2,13 +2,16 @@ package workflows
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
@@ -241,5 +244,63 @@ func TestAWithheldConnectionIsInTheRunsFeed(t *testing.T) {
 	if len(got) != 1 || got[0]["connection_id"] != "i1" || got[0]["connection_name"] != "constractio" ||
 		got[0]["reason"] != "Could not connect to the MCP server" {
 		t.Fatalf("connection.withheld = %+v", got)
+	}
+}
+
+func TestAWaitForRoomTriesOftenThenSlows(t *testing.T) {
+	backoff := []time.Duration{time.Minute, 10 * time.Minute}
+	noRoom := temporal.NewApplicationError("full", ErrServiceUnreachable, map[string]any{"service": "MCP", "no_capacity": true})
+	down := temporal.NewApplicationError("down", ErrServiceUnreachable, map[string]any{"service": "MCP", "no_capacity": false})
+	for _, c := range []struct {
+		err   error
+		tries int
+		want  time.Duration
+	}{{noRoom, 0, capacityQuickDelay}, {noRoom, capacityQuickTries, capacitySlowDelay}, {down, 0, time.Minute}, {down, 9, 10 * time.Minute}} {
+		if got := outageDelay(backoff, c.tries, c.err); got != c.want {
+			t.Errorf("try %d after %v waits %s, want %s", c.tries, c.err, got, c.want)
+		}
+	}
+}
+
+// A run waits for room without calling the model, says so, and gives its own
+// room back once when it ends.
+func TestARunWaitsForRoomAndGivesItsOwnBack(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.OutageWait = api.OutageWait{RetryWindow: time.Minute, Backoff: []time.Duration{10 * time.Minute}, Deadline: 24 * time.Hour}
+	f.llm[parentTask] = turns(calls(ToolCall{ID: "c1", Name: "search", Arguments: `{}`}), text("Done."))
+	tries := 0
+	f.tool = func(ToolCallRequest) (ToolCallResult, error) {
+		if tries++; tries <= 9 {
+			return ToolCallResult{}, temporal.NewApplicationError("no room", ErrServiceUnreachable,
+				map[string]any{"service": "MCP server 'browser'", "no_capacity": true})
+		}
+		return ToolCallResult{Success: true, Result: "opened"}, nil
+	}
+	env := newEnv(t, f)
+	var released []string
+	env.SetOnChildWorkflowStartedListener(func(info *workflow.Info, _ workflow.Context, args converter.EncodedValues) {
+		var req ReleaseTaskServersRequest
+		if info.WorkflowType.Name != api.WorkflowReleaseTaskServers {
+			return
+		}
+		if err := args.Get(&req); err != nil {
+			t.Error(err)
+		}
+		released = append(released, req.TaskID)
+	})
+	began := env.Now()
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+	if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil {
+		t.Fatalf("workflow: %v", env.GetWorkflowError())
+	}
+	awaiting := f.eventData(parentTask, domain.EventTaskAwaitingInfra)
+	if len(awaiting) != 1 || !strings.Contains(fmt.Sprint(awaiting[0]["message"]), "has no room to start") {
+		t.Errorf("awaiting = %+v", awaiting)
+	}
+	if waited := env.Now().Sub(began); waited > 5*time.Minute {
+		t.Errorf("waited %s for three refusals", waited)
+	}
+	if len(released) != 1 || released[0] != parentTask {
+		t.Errorf("released %q, want the run's task once", released)
 	}
 }
