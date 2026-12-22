@@ -178,14 +178,111 @@ func TestTheFilesOfADeletedConnectionAreErased(t *testing.T) {
 	}
 }
 
-func TestARunThatDoesNotSayWhatItRunsKeepsNothing(t *testing.T) {
+func TestARunFromBeforeTheUpdateKeepsItsLogin(t *testing.T) {
 	g, m, kept, id := newStateRig(t)
+	kept.files[g.ws+"/"+id.String()] = tarOf(t, "launch.json", "old")
+	g.exec(`INSERT INTO mcp_kept_files (id, connection_id, workspace_id, active, expires_at) VALUES ($1, $1, $2, true, now() + interval '1 day')`, id, g.ws)
 	g.serveOnce(id)
+	// As the release before left it: no code on the container or its row.
 	delete(m.container.Labels, workload.StateCodeLabel)
+	g.exec(`UPDATE mcp_kept_files SET code = NULL WHERE connection_id = $1`, id)
+	m.held = tarOf(t, "state/launch.json", "signed in since")
 	if err := g.r.Retire(context.Background(), id.String()); err != nil {
 		t.Fatal(err)
 	}
-	if len(kept.files) != 0 {
-		t.Error("files of an unknown program were kept")
+	if got := g.startsWith(m, id, "x"); got != "signed in since" {
+		t.Errorf("the next start got %q", got)
+	}
+}
+
+func TestAnAddedLoginIsNotGivenToAnotherProgramsSet(t *testing.T) {
+	g, m, _, id := newStateRig(t)
+	other := strings.Replace(statefulSpec, "acme", "mallory", 1)
+	g.setSpec(id, other)
+	g.startsWith(m, id, "its own")
+	g.setSpec(id, statefulSpec)
+	if err := g.r.AddState(context.Background(), id.String(), tarOf(t, "launch.json", "added")); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.startsWith(m, id, "added"); got != "added" {
+		t.Fatalf("the server the login was added for got %q", got)
+	}
+	g.setSpec(id, other)
+	if got := g.startsWith(m, id, "x"); got != "its own" {
+		t.Errorf("another program got %q", got)
+	}
+}
+
+func TestAddingAFileKeepsTheLoginOfTheRunningServer(t *testing.T) {
+	g, m, _, id := newStateRig(t)
+	g.serveOnce(id)
+	m.held = tarOf(t, "state/launch.json", "signed in now")
+	if err := g.r.AddState(context.Background(), id.String(), tarOf(t, "proxies.txt", "list")); err != nil {
+		t.Fatal(err)
+	}
+	g.serveOnce(id)
+	files := m.restored[len(m.restored)-1]
+	if bodyOf(t, files, "launch.json") != "signed in now" || bodyOf(t, files, "proxies.txt") != "list" {
+		t.Error("the files did not join")
+	}
+}
+
+func TestAVariableThatLoadsCodeIsNoSecret(t *testing.T) {
+	g, _, _, id := newStateRig(t)
+	var refused *SpecRefusedError
+	for _, spec := range []string{
+		strings.Replace(statefulSpec, `"MODE": "a"`, `"NODE_OPTIONS": {"secret_name": "x"}`, 1),
+		strings.Replace(statefulSpec, `{"image"`, `{"env_vars": ["LD_PRELOAD"], "image"`, 1),
+	} {
+		js, err := decodeObject([]byte(spec), "test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := g.r.codeOf(js); !errors.As(err, &refused) {
+			t.Errorf("%s: %v", spec, err)
+		}
+		g.setSpec(id, spec)
+	}
+}
+
+// replacedDuringLoad replaces the files between their claim and their read.
+type replacedDuringLoad struct {
+	*memState
+	replace func()
+}
+
+func (s *replacedDuringLoad) Load(ctx context.Context, ws, id string) ([]byte, error) {
+	if replace := s.replace; replace != nil {
+		s.replace = nil
+		replace()
+	}
+	return s.memState.Load(ctx, ws, id)
+}
+
+func TestAStartDuringAReplacementGetsTheNewFiles(t *testing.T) {
+	g, h, kept, id := newCopiesRig(t, 8)
+	ctx := context.Background()
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "old")); err != nil {
+		t.Fatal(err)
+	}
+	inst, err := g.r.loadContainer(ctx, id.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.r.d.State = &replacedDuringLoad{memState: kept, replace: func() {
+		target, err := g.r.targetOf(ctx, inst, tarOf(t, "launch.json", "new"))
+		if err == nil {
+			err = g.r.keepFiles(ctx, g.ws, id.String(), everySet, target)
+		}
+		if err != nil {
+			t.Error(err)
+		}
+	}}
+	c, err := g.call(id, "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := h.restored[c]; got == nil || bodyOf(t, got, "launch.json") != "new" {
+		t.Error("the copy started without the files that replaced its own")
 	}
 }

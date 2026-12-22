@@ -151,7 +151,12 @@ UPDATE mcp_kept_files SET active = false, expires_at = now() WHERE connection_id
 
 -- name: DropKeptFilesOf :many
 UPDATE mcp_kept_files SET active = false, expires_at = now()
-WHERE connection_id = @connection_id AND active AND dataplane_id = @dataplane_id::uuid AND code = @code::text RETURNING id;
+WHERE connection_id = @connection_id AND active
+  AND ((dataplane_id = @dataplane_id::uuid AND code = @code::text)
+    OR (code IS NULL AND (dataplane_id IS NULL OR dataplane_id = @dataplane_id::uuid))) RETURNING id;
+
+-- name: DropKeptFilesByID :many
+UPDATE mcp_kept_files SET active = false, expires_at = now() WHERE id = ANY(@ids::uuid[]) AND active RETURNING id;
 
 -- name: KeptFilesOf :many
 SELECT id, dataplane_id, COALESCE(code, '')::text AS code FROM mcp_kept_files WHERE connection_id = $1 AND active AND expires_at > now();

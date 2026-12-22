@@ -310,9 +310,35 @@ func (q *Queries) DropKeptFiles(ctx context.Context, connectionID uuid.UUID) ([]
 	return items, nil
 }
 
+const dropKeptFilesByID = `-- name: DropKeptFilesByID :many
+UPDATE mcp_kept_files SET active = false, expires_at = now() WHERE id = ANY($1::uuid[]) AND active RETURNING id
+`
+
+func (q *Queries) DropKeptFilesByID(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, dropKeptFilesByID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dropKeptFilesOf = `-- name: DropKeptFilesOf :many
 UPDATE mcp_kept_files SET active = false, expires_at = now()
-WHERE connection_id = $1 AND active AND dataplane_id = $2::uuid AND code = $3::text RETURNING id
+WHERE connection_id = $1 AND active
+  AND ((dataplane_id = $2::uuid AND code = $3::text)
+    OR (code IS NULL AND (dataplane_id IS NULL OR dataplane_id = $2::uuid))) RETURNING id
 `
 
 type DropKeptFilesOfParams struct {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,6 +32,34 @@ type kept struct {
 	machine uuid.NullUUID
 	code    string
 	files   []byte
+	// row is the set these files replace in place, if one.
+	row uuid.UUID
+}
+
+// replacing is which sets of a connection new ones take the place of.
+type replacing int
+
+const (
+	// everySet is all of them.
+	everySet replacing = iota
+	// ownOrigin is those of the same machine and code, and those of no code yet.
+	ownOrigin
+	// ownRow is the rows the new sets name.
+	ownRow
+)
+
+// loadsCode reports a variable that makes a program run code of its value:
+// interpreters' options, the dynamic linker's and the package runners'
+// settings. As a secret the value could change unseen, so a server that keeps
+// files takes them only as plain values, which codeOf covers.
+func loadsCode(name string) bool {
+	name = strings.ToUpper(name)
+	switch name {
+	case "BASH_ENV", "DOTNET_STARTUP_HOOKS", "ENV", "GCONV_PATH", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS",
+		"NODE_OPTIONS", "NODE_PATH", "PATH", "PERL5LIB", "PERL5OPT", "PYTHONHOME", "PYTHONPATH", "PYTHONSTARTUP", "RUBYLIB", "RUBYOPT":
+		return true
+	}
+	return slices.ContainsFunc([]string{"LD_", "NPM_CONFIG_", "PIP_", "UV_"}, func(p string) bool { return strings.HasPrefix(name, p) })
 }
 
 // machineKey is the machine of a kept set; the nil id is the platform.
@@ -71,6 +100,12 @@ func (r *Runtime) codeOf(js map[string]any) (string, error) {
 	for _, name := range stringList(js["env_vars"]) {
 		env[name] = nil
 	}
+	for name, v := range env {
+		if v == nil && loadsCode(name) {
+			return "", &SpecRefusedError{Reason: fmt.Sprintf(
+				"%s decides what code runs, so a server that keeps files between runs takes it as a plain value, not as a secret", name)}
+		}
+	}
 	raw, err := json.Marshal([]any{imageName(spec.Image), spec.Command, dir, env})
 	if err != nil {
 		return "", fmt.Errorf("name what an MCP server runs: %w", err)
@@ -90,23 +125,32 @@ func (r *Runtime) claimFiles(ctx context.Context, inst *instance, code string) (
 	if err != nil {
 		return nil, err
 	}
-	var id uuid.UUID
-	err = r.readQ(ctx, func(s *store.Queries) error {
-		id, err = s.ClaimKeptFiles(ctx, store.ClaimKeptFilesParams{ConnectionID: conn, DataplaneID: machine, Code: code, TtlSeconds: keptFor.Seconds()})
-		return err
-	})
-	if store.IsNoRows(err) {
-		return nil, nil
+	var last uuid.UUID
+	for {
+		var id uuid.UUID
+		err := r.readQ(ctx, func(s *store.Queries) error {
+			var err error
+			id, err = s.ClaimKeptFiles(ctx, store.ClaimKeptFilesParams{ConnectionID: conn, DataplaneID: machine, Code: code, TtlSeconds: keptFor.Seconds()})
+			return err
+		})
+		if store.IsNoRows(err) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("find the files kept for MCP instance %s: %w", inst.ID, err)
+		}
+		files, err := r.d.State.Load(ctx, inst.WorkspaceID, id.String())
+		// No object: replaced since the claim, so the next claim finds another
+		// set, or a connection of before the table that never kept any.
+		if err != nil || files != nil || id == last {
+			return files, err
+		}
+		last = id
 	}
-	if err != nil {
-		return nil, fmt.Errorf("find the files kept for MCP instance %s: %w", inst.ID, err)
-	}
-	return r.d.State.Load(ctx, inst.WorkspaceID, id.String())
 }
 
-// keepFiles stores sets and makes them active at once. They replace every
-// set of the connection, or with only their own origin that one.
-func (r *Runtime) keepFiles(ctx context.Context, workspaceID, connectionID string, ownOrigin bool, sets ...kept) error {
+// keepFiles stores sets and makes them active at once in place of old ones.
+func (r *Runtime) keepFiles(ctx context.Context, workspaceID, connectionID string, old replacing, sets ...kept) error {
 	conn, err := parseID(connectionID)
 	if err != nil {
 		return err
@@ -129,19 +173,24 @@ func (r *Runtime) keepFiles(ctx context.Context, workspaceID, connectionID strin
 	if err := r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
 		dropped = nil
 		s := store.New(q)
-		if !ownOrigin {
+		if old == everySet {
 			if dropped, err = s.DropKeptFiles(ctx, conn); err != nil {
 				return err
 			}
 		}
 		for i, set := range sets {
-			if ownOrigin {
-				old, err := s.DropKeptFilesOf(ctx, store.DropKeptFilesOfParams{ConnectionID: conn, DataplaneID: set.machine.UUID, Code: set.code})
-				if err != nil {
-					return err
-				}
-				dropped = append(dropped, old...)
+			var gone []uuid.UUID
+			switch old {
+			case everySet:
+			case ownOrigin:
+				gone, err = s.DropKeptFilesOf(ctx, store.DropKeptFilesOfParams{ConnectionID: conn, DataplaneID: set.machine.UUID, Code: set.code})
+			case ownRow:
+				gone, err = s.DropKeptFilesByID(ctx, []uuid.UUID{set.row})
 			}
+			if err != nil {
+				return err
+			}
+			dropped = append(dropped, gone...)
 			n, err := s.ActivateKeptFiles(ctx, store.ActivateKeptFilesParams{ID: ids[i], TtlSeconds: keptFor.Seconds()})
 			if err != nil {
 				return err
@@ -162,8 +211,9 @@ func (r *Runtime) keepFiles(ctx context.Context, workspaceID, connectionID strin
 	return nil
 }
 
-// withAdded is the connection's sets with files added to each. A server that
-// none of them is for gets the added files alone.
+// withAdded is the sets kept for target's code where it runs, with its files
+// added; target alone when there are none. Sets of other code or machines are
+// not touched: what is added now is not for them.
 func (r *Runtime) withAdded(ctx context.Context, inst *instance, target kept) ([]kept, error) {
 	conn, err := parseID(inst.ConnectionID)
 	if err != nil {
@@ -177,26 +227,26 @@ func (r *Runtime) withAdded(ctx context.Context, inst *instance, target kept) ([
 		return nil, fmt.Errorf("list the files of MCP instance %s: %w", inst.ID, err)
 	}
 	var sets []kept
-	reached := false
 	for _, row := range rows {
+		if row.Code != "" && row.Code != target.code || row.DataplaneID.Valid && target.machine.Valid && row.DataplaneID != target.machine {
+			continue
+		}
 		old, err := r.d.State.Load(ctx, inst.WorkspaceID, row.ID.String())
 		if err != nil {
 			return nil, err
 		}
-		set := kept{machine: row.DataplaneID, code: row.Code, files: target.files}
+		set := kept{machine: row.DataplaneID, code: target.code, files: target.files, row: row.ID}
 		if old != nil {
 			if set.files, err = workload.MergeState(old, target.files); err != nil {
 				return nil, err
 			}
 		}
 		sets = append(sets, set)
-		reached = reached || (row.Code == "" || row.Code == target.code) &&
-			(!row.DataplaneID.Valid || !target.machine.Valid || row.DataplaneID == target.machine)
 	}
-	if !reached {
-		sets = append(sets, target)
+	if len(sets) == 0 {
+		sets = []kept{target}
 	}
-	return slices.Clip(sets), nil
+	return sets, nil
 }
 
 // targetOf is whose files an upload is: of what the connection runs now,

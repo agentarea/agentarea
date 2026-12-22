@@ -224,6 +224,9 @@ The files may hold logins, so they stay where they were made:
   image it starts without them, and you sign in there anew. With
   `run_on: machines` each machine keeps its own. A new version of the same
   image, or a new value of the same secret, keeps the files.
+  Variables that decide what code runs, such as `NODE_OPTIONS` or `LD_PRELOAD`,
+  must be plain values here: a server that keeps files is refused with one as a
+  secret.
 - **No download.** The API, the web app and the CLI take files and give none
   back.
 - **30 days.** Files no server has started with for 30 days are deleted, and so
@@ -233,8 +236,9 @@ While a server runs, the machine holds its files in the container, and whoever
 controls that machine can read them. They go with the container when it stops.
 
 On the connection's page, under **Files**, upload files or delete them all. An
-uploaded file is added to the others and replaces one of the same name. It is
-for the server as it is set up now; with `run_on: machines` and no files yet,
+uploaded file is added to the others and replaces one of the same name; a
+running server stops first and its own files are kept. The upload is for the
+server as it is set up now; with `run_on: machines` and no files yet,
 the first machine to start the server gets it. The section is shown only to
 those who manage the connection: its creator, a manager of its folder or a
 workspace admin. Edit is not enough.

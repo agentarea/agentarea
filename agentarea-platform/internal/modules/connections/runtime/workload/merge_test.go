@@ -33,8 +33,8 @@ func archiveOf(t *testing.T, files ...[2]string) []byte {
 }
 
 func TestMergedStateHasEachNameOnce(t *testing.T) {
-	base := archiveOf(t, [2]string{"a", "old"}, [2]string{"keep", "k"}, [2]string{"d/", ""}, [2]string{"d/x", "x"}, [2]string{"f", "file"})
-	added := archiveOf(t, [2]string{"a", "new"}, [2]string{"d", "now a file"}, [2]string{"f/y", "now a directory"})
+	base := archiveOf(t, [2]string{"a", "old"}, [2]string{"keep", "k"}, [2]string{"d/", ""}, [2]string{"d/x", "x"}, [2]string{"f", "file"}, [2]string{"g", "file"})
+	added := archiveOf(t, [2]string{"a", "new"}, [2]string{"d", "now a file"}, [2]string{"f/y", "now a directory"}, [2]string{"g/", ""})
 	merged, err := MergeState(base, added)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestMergedStateHasEachNameOnce(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if want := map[string]string{"a": "new", "keep": "k", "d": "now a file", "f/y": "now a directory"}; !maps.Equal(got, want) {
+	if want := map[string]string{"a": "new", "keep": "k", "d": "now a file", "f/y": "now a directory", "g/": ""}; !maps.Equal(got, want) {
 		t.Errorf("merged %v", got)
 	}
 	half := strings.Repeat("x", MaxStateBytes/2+1)

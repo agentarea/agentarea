@@ -136,7 +136,9 @@ func MergeState(base, added []byte) ([]byte, error) {
 	files, parents := map[string]bool{}, map[string]bool{}
 	if err := eachEntry(added, func(h *tar.Header, _ io.Reader) error {
 		name := strings.TrimSuffix(h.Name, "/")
-		if h.Typeflag != tar.TypeDir {
+		if h.Typeflag == tar.TypeDir {
+			parents[name] = true
+		} else {
 			files[name] = true
 		}
 		for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {

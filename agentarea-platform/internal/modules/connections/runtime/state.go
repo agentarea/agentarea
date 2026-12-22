@@ -69,7 +69,8 @@ func (r *Runtime) loadState(ctx context.Context, inst *instance, spec workload.S
 // last started with the kept files gives them back: a container that never
 // started, was replaced elsewhere, or is older than a push has nothing to
 // keep. A failure keeps the workload: removing it would lose them. They are
-// kept for the machine it ran on ("" is the platform) and the code it ran.
+// kept for the machine it ran on ("" is the platform) and the code it ran; a
+// run started before that was recorded leaves it to the next start.
 func (r *Runtime) saveState(ctx context.Context, b workload.Backend, machineID, workspaceID, instanceID string) error {
 	sb, ok := b.(workload.Stateful)
 	if r.d.State == nil || !ok {
@@ -96,11 +97,6 @@ func (r *Runtime) saveState(ctx context.Context, b workload.Backend, machineID, 
 		r.d.Log.InfoContext(ctx, "an MCP workload is not the run whose files are kept; they are not taken from it", "instance_id", instanceID)
 		return nil
 	}
-	code := st.Labels[workload.StateCodeLabel]
-	if code == "" {
-		r.d.Log.WarnContext(ctx, "an MCP workload does not say what it runs; its files are not kept", "instance_id", instanceID)
-		return nil
-	}
 	machine, err := machineKey(machineID)
 	if err != nil {
 		return err
@@ -122,7 +118,8 @@ func (r *Runtime) saveState(ctx context.Context, b workload.Backend, machineID, 
 	if err != nil {
 		return fmt.Errorf("save the files of MCP instance %s: %w", instanceID, err)
 	}
-	return r.keepFiles(ctx, workspaceID, instanceID, true, kept{machine: uuid.NullUUID{UUID: machine, Valid: true}, code: code, files: files})
+	return r.keepFiles(ctx, workspaceID, instanceID, ownOrigin,
+		kept{machine: uuid.NullUUID{UUID: machine, Valid: true}, code: st.Labels[workload.StateCodeLabel], files: files})
 }
 
 func (r *Runtime) stateRevision(ctx context.Context, instanceID string) (string, error) {
@@ -175,21 +172,22 @@ func (r *Runtime) staleState(ctx context.Context, inst *instance, st workload.St
 
 // PushState replaces the files kept for an instance, on every machine.
 func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []byte) error {
-	return r.uploadState(ctx, instanceID, archive, func(_ context.Context, _ *instance, target kept) ([]kept, error) {
+	return r.uploadState(ctx, instanceID, archive, everySet, func(_ context.Context, _ *instance, target kept) ([]kept, error) {
 		return []kept{target}, nil
 	})
 }
 
 // AddState adds files to those kept for an instance, on every machine, in
-// place of ones with the same names.
+// place of ones with the same names. A server that runs stops first and gives
+// its own files back.
 func (r *Runtime) AddState(ctx context.Context, instanceID string, archive []byte) error {
-	return r.uploadState(ctx, instanceID, archive, r.withAdded)
+	return r.uploadState(ctx, instanceID, archive, ownRow, r.withAdded)
 }
 
-func (r *Runtime) uploadState(ctx context.Context, instanceID string, archive []byte, sets func(context.Context, *instance, kept) ([]kept, error)) error {
+func (r *Runtime) uploadState(ctx context.Context, instanceID string, archive []byte, old replacing, sets func(context.Context, *instance, kept) ([]kept, error)) error {
 	files, err := workload.NormalizeState(archive, "")
 	if err == nil {
-		err = r.changeState(ctx, instanceID, func(ctx context.Context, inst *instance) ([]kept, error) {
+		err = r.changeState(ctx, instanceID, old, func(ctx context.Context, inst *instance) ([]kept, error) {
 			target, err := r.targetOf(ctx, inst, files)
 			if err != nil {
 				return nil, err
@@ -200,20 +198,23 @@ func (r *Runtime) uploadState(ctx context.Context, instanceID string, archive []
 	if refused := (*workload.StateError)(nil); errors.As(err, &refused) {
 		return &domain.Invalid{Msg: refused.Error()}
 	}
+	if refused := (*SpecRefusedError)(nil); errors.As(err, &refused) {
+		return &domain.Invalid{Msg: refused.Error()}
+	}
 	return err
 }
 
 // ClearState deletes the files kept for an instance.
 func (r *Runtime) ClearState(ctx context.Context, instanceID string) error {
-	return r.changeState(ctx, instanceID, func(context.Context, *instance) ([]kept, error) { return nil, nil })
+	return r.changeState(ctx, instanceID, everySet, func(context.Context, *instance) ([]kept, error) { return nil, nil })
 }
 
-// changeState replaces every set of files kept for an instance. A workload
+// changeState replaces old sets of files kept for an instance. A workload
 // that runs is no longer the one they are taken from, so it is stopped or,
 // when that fails, replaced on the next call. Tasks' copies started with the
 // old files, so they stop too. One serving a call is a conflict, and nothing
 // changed.
-func (r *Runtime) changeState(ctx context.Context, instanceID string, sets func(context.Context, *instance) ([]kept, error)) error {
+func (r *Runtime) changeState(ctx context.Context, instanceID string, old replacing, sets func(context.Context, *instance) ([]kept, error)) error {
 	id, err := parseID(instanceID)
 	if err != nil {
 		return err
@@ -239,11 +240,23 @@ func (r *Runtime) changeState(ctx context.Context, instanceID string, sets func(
 		if active {
 			return gateway.ErrInstanceBusy
 		}
+		if old == ownRow && live(inst.State) {
+			if err := r.resolveForRemoval(ctx, inst); err != nil {
+				return err
+			}
+			if inst.unreachable {
+				return &retirementError{conflict: true, err: errors.New("the machine the MCP server runs on is not connected")}
+			}
+			if err := r.retireNow(ctx, id, inst, ReasonFilesReplaced); err != nil {
+				return err
+			}
+			inst.State = "dormant"
+		}
 		next, err := sets(ctx, inst)
 		if err != nil {
 			return err
 		}
-		if err := r.keepFiles(ctx, inst.WorkspaceID, inst.ConnectionID, false, next...); err != nil {
+		if err := r.keepFiles(ctx, inst.WorkspaceID, inst.ConnectionID, old, next...); err != nil {
 			return err
 		}
 		if err := r.setStateRevision(ctx, inst.ID, uuid.Nil); err != nil {
@@ -345,7 +358,7 @@ func (r *Runtime) KeepTaskState(ctx context.Context, connectionID, taskID string
 		if active {
 			return gateway.ErrInstanceBusy
 		}
-		if err := r.keepFiles(ctx, inst.WorkspaceID, inst.ConnectionID, true, set); err != nil {
+		if err := r.keepFiles(ctx, inst.WorkspaceID, inst.ConnectionID, ownOrigin, set); err != nil {
 			return err
 		}
 		return r.setStateRevision(ctx, inst.ID, uuid.Nil)
@@ -374,8 +387,6 @@ func (r *Runtime) peekState(ctx context.Context, b workload.Stateful, instanceID
 		return kept{}, ErrNoState
 	case revision == "" || started != revision:
 		return kept{}, errOutdatedCopy
-	case code == "":
-		return kept{}, &retirementError{conflict: true, err: errors.New("the task's MCP server started before AgentArea was updated; let it stop and sign in again")}
 	}
 	files, err := workload.NormalizeState(raw, path.Base(dir))
 	if refused := (*workload.StateError)(nil); errors.As(err, &refused) {
@@ -409,7 +420,12 @@ func (r *Runtime) DropState(ctx context.Context, workspaceID, instanceID string)
 		return nil
 	}
 	return r.withInstanceLock(ctx, instanceID, func(ctx context.Context) error {
-		return r.keepFiles(ctx, workspaceID, instanceID, false)
+		if err := r.keepFiles(ctx, workspaceID, instanceID, everySet); err != nil {
+			return err
+		}
+		// A process of the release before mcp_kept_files may have written this
+		// one, under the connection's id and without a row.
+		return r.d.State.Delete(ctx, workspaceID, instanceID)
 	})
 }
 
