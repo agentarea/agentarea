@@ -31,6 +31,7 @@ export default async function ConnectionSettingsPage({ params }: Props) {
     <MCPInstanceSettings
       instance={instance}
       canEdit={connection.can_edit}
+      canManage={connection.can_manage}
       serverSpec={serverSpec}
       egressExits={egressExits}
       machines={machines}

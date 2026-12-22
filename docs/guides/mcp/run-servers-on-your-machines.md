@@ -219,7 +219,9 @@ image must create the directory, owned by the user it runs as.
 
 On the connection's page, under **Files**, upload files, download what the last
 finished run left as a tar, or delete them. An uploaded file is added to the
-others and replaces one of the same name.
+others and replaces one of the same name. The files may hold logins, so the
+section is shown only to those who manage the connection: its creator, a
+manager of its folder or a workspace admin. Edit is not enough.
 
 With the CLI, prepare a folder and upload it whole, or download one:
 
@@ -229,12 +231,12 @@ agentarea mcp files pull stealth-browser ./backup
 ```
 
 `push` replaces every file and stops a running server first; it is refused with
-`409` while the server answers a call. Both need edit on the connection. The
-files hold at most 40 MB; symbolic links are left out. When a run leaves more,
-the files of the run before it stay. Deleting the connection deletes them. On
-a personal connection only its owner can push or pull. When a machine goes
-offline, its servers' files are taken back once it returns, unless the server
-has started again elsewhere or its files were pushed meanwhile.
+`409` while the server answers a call. Both need the right to manage the
+connection. The files hold at most 40 MB; symbolic links are left out. When a
+run leaves more, the files of the run before it stay. Deleting the connection
+deletes them. On a personal connection only its owner can push or pull. When a
+machine goes offline, its servers' files are taken back once it returns, unless
+the server has started again elsewhere or its files were pushed meanwhile.
 
 A server that declares `state` runs only on a machine, whose agent must be of
 a version that keeps files; on AgentArea its start is refused. The open-source

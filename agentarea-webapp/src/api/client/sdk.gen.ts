@@ -12571,7 +12571,7 @@ export const verifyConnectionV1ConnectionsConnectionIdVerifyPost = <
 /**
  * Pull Connection Files
  *
- * The files an MCP server keeps between runs, as a tar: those of its last finished run. They may hold logins, so it needs the right to edit the connection. 204 when there are none yet.
+ * The files an MCP server keeps between runs, as a tar: those of its last finished run. They may hold logins, so it needs the right to manage the connection. 204 when there are none yet.
  */
 export const pullConnectionFilesV1ConnectionsConnectionIdFilesGet = <
   ThrowOnError extends boolean = false,
@@ -12604,7 +12604,7 @@ export const pullConnectionFilesV1ConnectionsConnectionIdFilesGet = <
 /**
  * Push Connection Files
  *
- * Replace the files an MCP server starts with by the tar in the body. A running server is stopped first; 409 while it serves a call.
+ * Replace the files an MCP server starts with by the tar in the body. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.
  */
 export const pushConnectionFilesV1ConnectionsConnectionIdFilesPut = <
   ThrowOnError extends boolean = false,

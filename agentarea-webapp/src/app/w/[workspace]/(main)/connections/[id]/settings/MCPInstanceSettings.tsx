@@ -47,6 +47,8 @@ interface Props {
   instance: MCPInstance;
   /** Whether the caller may change the connection; without it the page only shows. */
   canEdit: boolean;
+  /** Whether the caller may delete the connection and handle its kept files. */
+  canManage: boolean;
   serverSpec: MCPServer | null;
   /** Null when the connection cannot have one or the deployment has none. */
   egressExits: EgressExitChoices | null;
@@ -57,6 +59,7 @@ interface Props {
 export default function MCPInstanceSettings({
   instance,
   canEdit,
+  canManage,
   serverSpec,
   egressExits,
   machines,
@@ -294,7 +297,7 @@ export default function MCPInstanceSettings({
           />
         )}
 
-        {canEdit && keepsFiles(serverSpec?.json_spec, instance.json_spec) && (
+        {canManage && keepsFiles(serverSpec?.json_spec, instance.json_spec) && (
           <ServerFilesSection connectionId={instance.id} />
         )}
 
