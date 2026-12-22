@@ -137,3 +137,42 @@ UPDATE mcp_runtime_instances SET state_revision = NULL WHERE connection_id = $1;
 
 -- name: SetStateRevision :exec
 UPDATE mcp_runtime_instances SET state_revision = sqlc.narg(revision) WHERE instance_id = @instance_id;
+
+-- name: ReserveKeptFiles :exec
+INSERT INTO mcp_kept_files (id, connection_id, workspace_id, dataplane_id, code, expires_at)
+VALUES (@id, @connection_id, @workspace_id, sqlc.narg(dataplane_id), NULLIF(@code::text, ''), now() + make_interval(secs => @ttl_seconds::float8));
+
+-- name: ActivateKeptFiles :execrows
+UPDATE mcp_kept_files SET active = true, expires_at = now() + make_interval(secs => @ttl_seconds::float8)
+WHERE id = @id AND expires_at > now();
+
+-- name: DropKeptFiles :many
+UPDATE mcp_kept_files SET active = false, expires_at = now() WHERE connection_id = $1 AND active RETURNING id;
+
+-- name: DropKeptFilesOf :many
+UPDATE mcp_kept_files SET active = false, expires_at = now()
+WHERE connection_id = @connection_id AND active AND dataplane_id = @dataplane_id::uuid AND code = @code::text RETURNING id;
+
+-- name: KeptFilesOf :many
+SELECT id, dataplane_id, COALESCE(code, '')::text AS code FROM mcp_kept_files WHERE connection_id = $1 AND active AND expires_at > now();
+
+-- name: ClaimKeptFiles :one
+UPDATE mcp_kept_files SET dataplane_id = @dataplane_id::uuid, code = @code::text, expires_at = now() + make_interval(secs => @ttl_seconds::float8)
+WHERE id = (SELECT k.id FROM mcp_kept_files k
+    WHERE k.connection_id = @connection_id AND k.active AND k.expires_at > now()
+      AND (k.dataplane_id = @dataplane_id::uuid OR k.dataplane_id IS NULL) AND (k.code = @code::text OR k.code IS NULL)
+    ORDER BY k.dataplane_id NULLS LAST, k.code NULLS LAST LIMIT 1)
+  AND active AND expires_at > now()
+  AND (dataplane_id = @dataplane_id::uuid OR dataplane_id IS NULL) AND (code = @code::text OR code IS NULL)
+RETURNING id;
+
+-- name: ExpiredKeptFiles :many
+SELECT k.id, k.workspace_id FROM mcp_kept_files k
+WHERE k.expires_at <= now() OR NOT EXISTS (SELECT 1 FROM mcp_server_instances i WHERE i.id = k.connection_id)
+ORDER BY random() LIMIT 100;
+
+-- name: DeleteKeptFiles :exec
+DELETE FROM mcp_kept_files WHERE id = $1;
+
+-- name: Placement :one
+SELECT run_on, dataplane_id FROM mcp_server_instances WHERE id = $1;

@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 )
@@ -56,7 +57,7 @@ type statefulMachine struct {
 }
 
 func (m *statefulMachine) Create(ctx context.Context, s workload.Spec) (workload.Status, error) {
-	labels := map[string]string{workload.StateRevisionLabel: s.Labels[workload.StateRevisionLabel]}
+	labels := map[string]string{workload.StateRevisionLabel: s.Labels[workload.StateRevisionLabel], workload.StateCodeLabel: s.Labels[workload.StateCodeLabel]}
 	m.container = &workload.Status{Status: "running", Labels: labels}
 	if s.StatePath != "" {
 		m.container.Status, labels[workload.StatePathLabel] = "starting", s.StatePath
@@ -162,7 +163,7 @@ func TestPushedFilesReachTheServerAndItsOwnComeBack(t *testing.T) {
 	if err := g.r.Retire(ctx, id.String()); err != nil {
 		t.Fatal(err)
 	}
-	got, err := g.r.PullState(ctx, id.String())
+	got, err := g.latestFiles(id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +182,7 @@ func TestFilesPushedOverARunningServerAreNotReplacedByItsOwn(t *testing.T) {
 	if len(m.removed) != 1 {
 		t.Errorf("the running server was removed %d times, want 1", len(m.removed))
 	}
-	got, err := g.r.PullState(ctx, id.String())
+	got, err := g.latestFiles(id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,9 +228,26 @@ func TestAServerWhoseFilesCannotBeSavedIsNotRemoved(t *testing.T) {
 	}
 }
 
+// latestFiles is the connection's only set of kept files.
+func (g *dbRig) latestFiles(id uuid.UUID) ([]byte, error) {
+	g.t.Helper()
+	var rows []store.KeptFilesOfRow
+	if err := g.r.readQ(context.Background(), func(s *store.Queries) error {
+		var err error
+		rows, err = s.KeptFilesOf(context.Background(), id)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	if len(rows) != 1 {
+		g.t.Fatalf("%d sets of files are kept, want 1", len(rows))
+	}
+	return g.r.d.State.Load(context.Background(), g.ws, rows[0].ID.String())
+}
+
 func (g *dbRig) kept(id uuid.UUID) string {
 	g.t.Helper()
-	got, err := g.r.PullState(context.Background(), id.String())
+	got, err := g.latestFiles(id)
 	if err != nil {
 		g.t.Fatal(err)
 	}

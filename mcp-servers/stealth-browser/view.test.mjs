@@ -23,9 +23,11 @@ function fakeManager({opened = true} = {}) {
 		goto: async url => did.push(['goto', url]),
 		screenshot: async () => Buffer.from('picture'),
 		url: () => 'https://example.com/',
+		locator: () => ({count: async () => 0}),
 	};
 	return {
 		did,
+		state: {pages: new Map(opened ? [['p1', page]] : [])},
 		isInitialized: () => opened,
 		getActivePage: () => (opened ? page : undefined),
 		listPages: async () => [{pageId: 'p1', title: 'Example', url: page.url(), isActive: true}],
@@ -98,11 +100,11 @@ test('the server lists and serves the view beside its own tools', async () => {
 	offerView(Server, schemas, fakeManager());
 	const server = new Server();
 	server.setRequestHandler(schemas.ListToolsRequestSchema, async () => ({tools: [{name: 'click'}]}));
-	server.setRequestHandler(schemas.CallToolRequestSchema, async request => ({own: request.params.name}));
+	server.setRequestHandler(schemas.CallToolRequestSchema, async request => ({own: request.params.name, content: []}));
 	const {tools} = await server.handlers.get(schemas.ListToolsRequestSchema)();
 	assert.deepEqual(tools.map(tool => tool.name), ['click', 'browser_view']);
 	const call = name => server.handlers.get(schemas.CallToolRequestSchema)({params: {name}});
-	assert.deepEqual(await call('click'), {own: 'click'});
+	assert.deepEqual(await call('click'), {own: 'click', content: []});
 	const shown = await call('browser_view');
 	assert.equal(shown.content[0].type, 'image');
 });

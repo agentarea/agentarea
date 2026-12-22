@@ -12,6 +12,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const activateKeptFiles = `-- name: ActivateKeptFiles :execrows
+UPDATE mcp_kept_files SET active = true, expires_at = now() + make_interval(secs => $1::float8)
+WHERE id = $2 AND expires_at > now()
+`
+
+type ActivateKeptFilesParams struct {
+	TtlSeconds float64
+	ID         uuid.UUID
+}
+
+func (q *Queries) ActivateKeptFiles(ctx context.Context, arg ActivateKeptFilesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, activateKeptFiles, arg.TtlSeconds, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const beginLease = `-- name: BeginLease :exec
 INSERT INTO mcp_runtime_request_leases (request_id, instance_id, expires_at)
 VALUES ($1, $2, now() + make_interval(secs => $3::float8))
@@ -85,6 +103,36 @@ func (q *Queries) BoundTo(ctx context.Context, dataplaneID uuid.NullUUID) ([]uui
 		return nil, err
 	}
 	return items, nil
+}
+
+const claimKeptFiles = `-- name: ClaimKeptFiles :one
+UPDATE mcp_kept_files SET dataplane_id = $1::uuid, code = $2::text, expires_at = now() + make_interval(secs => $3::float8)
+WHERE id = (SELECT k.id FROM mcp_kept_files k
+    WHERE k.connection_id = $4 AND k.active AND k.expires_at > now()
+      AND (k.dataplane_id = $1::uuid OR k.dataplane_id IS NULL) AND (k.code = $2::text OR k.code IS NULL)
+    ORDER BY k.dataplane_id NULLS LAST, k.code NULLS LAST LIMIT 1)
+  AND active AND expires_at > now()
+  AND (dataplane_id = $1::uuid OR dataplane_id IS NULL) AND (code = $2::text OR code IS NULL)
+RETURNING id
+`
+
+type ClaimKeptFilesParams struct {
+	DataplaneID  uuid.UUID
+	Code         string
+	TtlSeconds   float64
+	ConnectionID uuid.UUID
+}
+
+func (q *Queries) ClaimKeptFiles(ctx context.Context, arg ClaimKeptFilesParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, claimKeptFiles,
+		arg.DataplaneID,
+		arg.Code,
+		arg.TtlSeconds,
+		arg.ConnectionID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const committed = `-- name: Committed :many
@@ -219,6 +267,15 @@ func (q *Queries) DeleteExpiredLeases(ctx context.Context) error {
 	return err
 }
 
+const deleteKeptFiles = `-- name: DeleteKeptFiles :exec
+DELETE FROM mcp_kept_files WHERE id = $1
+`
+
+func (q *Queries) DeleteKeptFiles(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteKeptFiles, id)
+	return err
+}
+
 const deleteOldDormantCopies = `-- name: DeleteOldDormantCopies :exec
 DELETE FROM mcp_runtime_instances
 WHERE connection_id IS NOT NULL AND state = 'dormant' AND updated_at < now() - make_interval(secs => $1::float8)
@@ -227,6 +284,61 @@ WHERE connection_id IS NOT NULL AND state = 'dormant' AND updated_at < now() - m
 func (q *Queries) DeleteOldDormantCopies(ctx context.Context, copySeconds float64) error {
 	_, err := q.db.Exec(ctx, deleteOldDormantCopies, copySeconds)
 	return err
+}
+
+const dropKeptFiles = `-- name: DropKeptFiles :many
+UPDATE mcp_kept_files SET active = false, expires_at = now() WHERE connection_id = $1 AND active RETURNING id
+`
+
+func (q *Queries) DropKeptFiles(ctx context.Context, connectionID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, dropKeptFiles, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dropKeptFilesOf = `-- name: DropKeptFilesOf :many
+UPDATE mcp_kept_files SET active = false, expires_at = now()
+WHERE connection_id = $1 AND active AND dataplane_id = $2::uuid AND code = $3::text RETURNING id
+`
+
+type DropKeptFilesOfParams struct {
+	ConnectionID uuid.UUID
+	DataplaneID  uuid.UUID
+	Code         string
+}
+
+func (q *Queries) DropKeptFilesOf(ctx context.Context, arg DropKeptFilesOfParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, dropKeptFilesOf, arg.ConnectionID, arg.DataplaneID, arg.Code)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ensureCopy = `-- name: EnsureCopy :exec
@@ -244,6 +356,37 @@ type EnsureCopyParams struct {
 func (q *Queries) EnsureCopy(ctx context.Context, arg EnsureCopyParams) error {
 	_, err := q.db.Exec(ctx, ensureCopy, arg.InstanceID, arg.ConnectionID, arg.TaskID)
 	return err
+}
+
+const expiredKeptFiles = `-- name: ExpiredKeptFiles :many
+SELECT k.id, k.workspace_id FROM mcp_kept_files k
+WHERE k.expires_at <= now() OR NOT EXISTS (SELECT 1 FROM mcp_server_instances i WHERE i.id = k.connection_id)
+ORDER BY random() LIMIT 100
+`
+
+type ExpiredKeptFilesRow struct {
+	ID          uuid.UUID
+	WorkspaceID string
+}
+
+func (q *Queries) ExpiredKeptFiles(ctx context.Context) ([]ExpiredKeptFilesRow, error) {
+	rows, err := q.db.Query(ctx, expiredKeptFiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExpiredKeptFilesRow
+	for rows.Next() {
+		var i ExpiredKeptFilesRow
+		if err := rows.Scan(&i.ID, &i.WorkspaceID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const finishLease = `-- name: FinishLease :execrows
@@ -403,6 +546,36 @@ func (q *Queries) KeepsFiles(ctx context.Context, instanceID uuid.UUID) (bool, e
 	return keeps, err
 }
 
+const keptFilesOf = `-- name: KeptFilesOf :many
+SELECT id, dataplane_id, COALESCE(code, '')::text AS code FROM mcp_kept_files WHERE connection_id = $1 AND active AND expires_at > now()
+`
+
+type KeptFilesOfRow struct {
+	ID          uuid.UUID
+	DataplaneID uuid.NullUUID
+	Code        string
+}
+
+func (q *Queries) KeptFilesOf(ctx context.Context, connectionID uuid.UUID) ([]KeptFilesOfRow, error) {
+	rows, err := q.db.Query(ctx, keptFilesOf, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []KeptFilesOfRow
+	for rows.Next() {
+		var i KeptFilesOfRow
+		if err := rows.Scan(&i.ID, &i.DataplaneID, &i.Code); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lifecycleRow = `-- name: LifecycleRow :one
 SELECT c.id AS connection_id, c.workspace_id, r.generation, r.state, r.updated_at, r.dataplane_id
 FROM mcp_runtime_instances r
@@ -505,12 +678,54 @@ func (q *Queries) MarkStarting(ctx context.Context, instanceID uuid.UUID) (int64
 	return result.RowsAffected(), nil
 }
 
+const placement = `-- name: Placement :one
+SELECT run_on, dataplane_id FROM mcp_server_instances WHERE id = $1
+`
+
+type PlacementRow struct {
+	RunOn       string
+	DataplaneID uuid.NullUUID
+}
+
+func (q *Queries) Placement(ctx context.Context, id uuid.UUID) (PlacementRow, error) {
+	row := q.db.QueryRow(ctx, placement, id)
+	var i PlacementRow
+	err := row.Scan(&i.RunOn, &i.DataplaneID)
+	return i, err
+}
+
 const releaseMemory = `-- name: ReleaseMemory :exec
 UPDATE mcp_runtime_instances SET memory_bytes = 0 WHERE instance_id = $1 AND dataplane_id IS NOT NULL
 `
 
 func (q *Queries) ReleaseMemory(ctx context.Context, instanceID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, releaseMemory, instanceID)
+	return err
+}
+
+const reserveKeptFiles = `-- name: ReserveKeptFiles :exec
+INSERT INTO mcp_kept_files (id, connection_id, workspace_id, dataplane_id, code, expires_at)
+VALUES ($1, $2, $3, $4, NULLIF($5::text, ''), now() + make_interval(secs => $6::float8))
+`
+
+type ReserveKeptFilesParams struct {
+	ID           uuid.UUID
+	ConnectionID uuid.UUID
+	WorkspaceID  string
+	DataplaneID  uuid.NullUUID
+	Code         string
+	TtlSeconds   float64
+}
+
+func (q *Queries) ReserveKeptFiles(ctx context.Context, arg ReserveKeptFilesParams) error {
+	_, err := q.db.Exec(ctx, reserveKeptFiles,
+		arg.ID,
+		arg.ConnectionID,
+		arg.WorkspaceID,
+		arg.DataplaneID,
+		arg.Code,
+		arg.TtlSeconds,
+	)
 	return err
 }
 

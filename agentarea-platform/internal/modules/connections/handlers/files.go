@@ -1,38 +1,17 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
 
+	"github.com/google/uuid"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 )
-
-const tarType = "application/x-tar"
-
-// pullFiles answers the tar of the files an MCP server keeps between runs;
-// 204 when it has none yet.
-func pullFiles(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
-	c, err := caller(r.Context())
-	if err != nil {
-		return err
-	}
-	files, err := svc.PullFiles(r.Context(), c, pathID(r, "connection_id"))
-	if err != nil {
-		return err
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	if files == nil {
-		w.WriteHeader(http.StatusNoContent)
-		return nil
-	}
-	w.Header().Set("Content-Type", tarType)
-	w.Header().Set("Content-Disposition", `attachment; filename="files.tar"`)
-	w.WriteHeader(http.StatusOK)
-	_, err = w.Write(files)
-	return err
-}
 
 // keepTaskFiles keeps the files of the server a task runs now.
 func keepTaskFiles(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
@@ -51,8 +30,18 @@ func keepTaskFiles(w http.ResponseWriter, r *http.Request, svc *service.Service)
 	return nil
 }
 
-// pushFiles replaces those files with the tar in the body, within the edge's body limit.
+// pushFiles replaces those files with the tar in the body.
 func pushFiles(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
+	return uploadFiles(w, r, svc.PushFiles)
+}
+
+// addFiles adds the files of the tar in the body to them.
+func addFiles(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
+	return uploadFiles(w, r, svc.AddFiles)
+}
+
+// uploadFiles reads an archive within the edge's body limit.
+func uploadFiles(w http.ResponseWriter, r *http.Request, store func(context.Context, authn.Caller, uuid.UUID, []byte) error) error {
 	c, err := caller(r.Context())
 	if err != nil {
 		return err
@@ -64,7 +53,19 @@ func pushFiles(w http.ResponseWriter, r *http.Request, svc *service.Service) err
 	if err != nil {
 		return err
 	}
-	if err := svc.PushFiles(r.Context(), c, pathID(r, "connection_id"), archive); err != nil {
+	if err := store(r.Context(), c, pathID(r, "connection_id"), archive); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func clearFiles(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
+	c, err := caller(r.Context())
+	if err != nil {
+		return err
+	}
+	if err := svc.ClearFiles(r.Context(), c, pathID(r, "connection_id")); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

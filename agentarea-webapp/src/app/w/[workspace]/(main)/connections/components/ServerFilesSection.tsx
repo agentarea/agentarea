@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { Download, Files, Upload } from "lucide-react";
+import { Files, Upload } from "lucide-react";
 import DeleteButton from "@/components/DeleteButton";
 import FormError from "@/components/FormError";
 import {
@@ -18,14 +18,14 @@ import {
 } from "@/lib/api-errors";
 import { withWorkspaceQuery } from "@/lib/workspaces";
 import {
-  addServerFiles,
   MAX_SERVER_FILES_BYTES,
+  packServerFiles,
   ServerFileNameError,
 } from "../server-files";
 
 /**
  * The files an MCP server keeps between runs. They may hold logins, so they
- * are fetched only when asked for, never to draw the page.
+ * can be added and deleted here, and nobody can download them.
  */
 export function ServerFilesSection({ connectionId }: { connectionId: string }) {
   const t = useTranslations("ServerFiles");
@@ -40,25 +40,8 @@ export function ServerFilesSection({ connectionId }: { connectionId: string }) {
     workspace
   );
 
-  /** The kept archive; null when there is none yet. */
-  const load = async (): Promise<Blob | null> => {
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(
-        apiErrorMessage(await failure(response), t("loadFailed"))
-      );
-    }
-    return response.status === 204 ? null : response.blob();
-  };
-
-  const store = async (
-    archive: Uint8Array<ArrayBuffer>
-  ): Promise<ApiResultLike> => {
-    const response = await fetch(url, {
-      method: "PUT",
-      headers: { "Content-Type": "application/x-tar" },
-      body: archive,
-    });
+  const send = async (init: RequestInit): Promise<ApiResultLike> => {
+    const response = await fetch(url, init);
     return response.ok ? {} : failure(response);
   };
 
@@ -86,7 +69,6 @@ export function ServerFilesSection({ connectionId }: { connectionId: string }) {
     run(async () => {
       const size = picked.reduce((total, file) => total + file.size, 0);
       if (size > MAX_SERVER_FILES_BYTES) throw new Error(t("tooLarge"));
-      const kept = await load();
       const files = await Promise.all(
         picked.map(async (file) => ({
           name: file.name,
@@ -94,30 +76,16 @@ export function ServerFilesSection({ connectionId }: { connectionId: string }) {
           body: new Uint8Array(await file.arrayBuffer()),
         }))
       );
-      const result = await store(
-        addServerFiles(
-          kept ? new Uint8Array(await kept.arrayBuffer()) : new Uint8Array(),
-          files
-        )
-      );
+      const result = await send({
+        method: "POST",
+        headers: { "Content-Type": "application/x-tar" },
+        body: packServerFiles(files),
+      });
       if (result.error)
         throw new Error(apiErrorMessage(result, t("saveFailed")));
       return t("uploaded", { names: picked.map((f) => f.name).join(", ") });
     });
   };
-
-  const download = () =>
-    run(async () => {
-      const kept = await load();
-      if (!kept) return t("empty");
-      const href = URL.createObjectURL(kept);
-      const link = document.createElement("a");
-      link.href = href;
-      link.download = "files.tar";
-      link.click();
-      URL.revokeObjectURL(href);
-      return null;
-    });
 
   return (
     <SectionCard>
@@ -136,15 +104,6 @@ export function ServerFilesSection({ connectionId }: { connectionId: string }) {
             {!pending && <Upload />}
             {t("upload")}
           </Button>
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={download}
-            disabled={pending}
-          >
-            <Download />
-            {t("download")}
-          </Button>
           <DeleteButton
             itemId={connectionId}
             itemName={t("title")}
@@ -152,7 +111,7 @@ export function ServerFilesSection({ connectionId }: { connectionId: string }) {
             title={t("clearTitle")}
             description={t("clearDescription")}
             errorMessages={{ failedToDelete: t("saveFailed") }}
-            onDelete={() => store(addServerFiles(new Uint8Array(), []))}
+            onDelete={() => send({ method: "DELETE" })}
             onSuccess={() => {
               setError(null);
               setNote(t("cleared"));

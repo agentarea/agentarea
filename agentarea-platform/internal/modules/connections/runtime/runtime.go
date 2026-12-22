@@ -434,8 +434,8 @@ func (r *Runtime) Reservation(ctx context.Context) (workload.Reservation, error)
 // connections' own servers running: its task may have ended without a word.
 const copyIdleTimeout = 30 * time.Minute
 
-// Run reaps idle workloads every sweep interval until ctx ends; with an idle
-// timeout of zero only tasks' copies are.
+// Run reaps idle workloads and deletes expired files every sweep interval
+// until ctx ends; with an idle timeout of zero only tasks' copies are reaped.
 func (r *Runtime) Run(ctx context.Context) error {
 	t := time.NewTicker(r.d.Config.SweepInterval)
 	defer t.Stop()
@@ -446,6 +446,9 @@ func (r *Runtime) Run(ctx context.Context) error {
 		case <-t.C:
 			if _, err := r.Reap(ctx); err != nil && ctx.Err() == nil {
 				r.d.Log.Error("MCP idle sweep failed", "error", err)
+			}
+			if err := r.EraseExpiredFiles(ctx); err != nil && ctx.Err() == nil {
+				r.d.Log.Error("expired MCP server files were not deleted; the next sweep tries again", "error", err)
 			}
 		}
 	}

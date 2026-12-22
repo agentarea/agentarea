@@ -811,7 +811,7 @@ func (s *Service) DeleteInstance(ctx context.Context, c authn.Caller, id uuid.UU
 	}
 	if rt, ok := s.d.Runtime.(RuntimeFiles); ok && domain.IsContainer(inst.Transport) {
 		if err := rt.DropState(ctx, inst.WorkspaceID, inst.ID); err != nil {
-			s.d.Log.Error("a deleted MCP server's files, sealed, stay in the store", "instance_id", inst.ID, "error", err)
+			s.d.Log.Error("a deleted MCP server's files were not deleted yet; a later sweep deletes them", "instance_id", inst.ID, "error", err)
 		}
 	}
 	for _, a := range owned {

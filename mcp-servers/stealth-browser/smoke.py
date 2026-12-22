@@ -113,6 +113,14 @@ def call(name: str, arguments: dict, session: str, request_id: int) -> str:
     return text
 
 
+def refused(name: str, arguments: dict, session: str, request_id: int) -> None:
+    """The agent gets an error, and nothing of the container's files."""
+    result, _ = rpc({"jsonrpc": "2.0", "id": request_id, "method": "tools/call",
+                     "params": {"name": name, "arguments": arguments}}, session)
+    if not result.get("isError"):
+        sys.exit(f"{name} {arguments} was let through: {str(result)[:500]}")
+
+
 if PROXIED:
     listener = socket.socket()
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -142,6 +150,18 @@ if [p["title"] for p in state["pages"]] != ["hell"]:
     sys.exit(f"the click and keys did not reach the page: {state}")
 if view({"type": "keep"}, session, 8).get("kept") is not True:
     sys.exit("the session was not written when asked")
+# The kept logins are in the container; the agent reads no file of it.
+KEPT = "file:///state/launch.json"
+refused("navigate_page", {"url": KEPT}, session, 9)
+refused("new_page", {"url": KEPT}, session, 10)
+refused("save_session", {"sessionId": "any", "outputPath": "/tmp/session.json"}, session, 11)
+refused("create_session", {"contextPath": "/state/launch.json"}, session, 12)
+READ = f"(async () => {{ try {{ return await (await fetch('{KEPT}')).text(); }} catch (e) {{ return 'blocked'; }} }})()"
+for request_id, url in ((13, "about:blank"), (15, "data:text/html,<iframe src='file:///state/launch.json'></iframe>")):
+    call("new_page", {"url": url}, session, request_id)
+    read = call("evaluate_isolated", {"script": READ}, session, request_id + 1)
+    if "cookies" in read:
+        sys.exit(f"a script on {url} read the kept logins")
 if not PROXIED:
     print("ok: page loaded without a proxy")
     sys.exit(0)

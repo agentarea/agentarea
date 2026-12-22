@@ -9598,13 +9598,30 @@ export const zVerifyConnectionV1ConnectionsConnectionIdVerifyPostPath =
     connection_id: z.uuid(),
   });
 
-export const zPullConnectionFilesV1ConnectionsConnectionIdFilesGetPath =
+export const zDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeletePath =
   z.object({
     connection_id: z.uuid(),
   });
 
-export const zPullConnectionFilesV1ConnectionsConnectionIdFilesGetResponse =
-  z.union([z.string(), z.void()]);
+/**
+ * Successful Response
+ */
+export const zDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse =
+  z.void();
+
+export const zAddConnectionFilesV1ConnectionsConnectionIdFilesPostBody =
+  z.string();
+
+export const zAddConnectionFilesV1ConnectionsConnectionIdFilesPostPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zAddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse =
+  z.void();
 
 export const zPushConnectionFilesV1ConnectionsConnectionIdFilesPutBody =
   z.string();

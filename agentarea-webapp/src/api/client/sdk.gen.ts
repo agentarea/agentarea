@@ -19,6 +19,9 @@ import type {
   AddAgentToProjectV1ProjectsProjectIdAgentsPostData,
   AddAgentToProjectV1ProjectsProjectIdAgentsPostErrors,
   AddAgentToProjectV1ProjectsProjectIdAgentsPostResponses,
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostData,
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors,
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses,
   AddConnectionToClientV1ClientsClientIdConnectionsPostData,
   AddConnectionToClientV1ClientsClientIdConnectionsPostErrors,
   AddConnectionToClientV1ClientsClientIdConnectionsPostResponses,
@@ -193,6 +196,9 @@ import type {
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteData,
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteErrors,
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteResponses,
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteData,
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors,
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses,
   DeleteConnectionV1ConnectionsConnectionIdDeleteData,
   DeleteConnectionV1ConnectionsConnectionIdDeleteErrors,
   DeleteConnectionV1ConnectionsConnectionIdDeleteResponses,
@@ -840,9 +846,6 @@ import type {
   ProxyInstanceV1McpInstanceIdMcpPostData,
   ProxyInstanceV1McpInstanceIdMcpPostErrors,
   ProxyInstanceV1McpInstanceIdMcpPostResponses,
-  PullConnectionFilesV1ConnectionsConnectionIdFilesGetData,
-  PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors,
-  PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses,
   PushConnectionFilesV1ConnectionsConnectionIdFilesPutData,
   PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors,
   PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses,
@@ -12569,25 +12572,25 @@ export const verifyConnectionV1ConnectionsConnectionIdVerifyPost = <
   });
 
 /**
- * Pull Connection Files
+ * Delete Connection Files
  *
- * The files an MCP server keeps between runs, as a tar: those of its last finished run. They may hold logins, so it needs the right to manage the connection. 204 when there are none yet.
+ * Delete the files an MCP server starts with, saved logins among them. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.
  */
-export const pullConnectionFilesV1ConnectionsConnectionIdFilesGet = <
+export const deleteConnectionFilesV1ConnectionsConnectionIdFilesDelete = <
   ThrowOnError extends boolean = false,
 >(
   options: Options<
-    PullConnectionFilesV1ConnectionsConnectionIdFilesGetData,
+    DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteData,
     ThrowOnError
   >
 ): RequestResult<
-  PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses,
-  PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors,
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses,
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors,
   ThrowOnError
 > =>
-  (options.client ?? client).get<
-    PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses,
-    PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors,
+  (options.client ?? client).delete<
+    DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses,
+    DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors,
     ThrowOnError
   >({
     security: [
@@ -12599,6 +12602,44 @@ export const pullConnectionFilesV1ConnectionsConnectionIdFilesGet = <
     ],
     url: "/v1/workspaces/{workspace}/connections/{connection_id}/files",
     ...options,
+  });
+
+/**
+ * Add Connection Files
+ *
+ * Add the files of the tar in the body to those an MCP server starts with; one of the same name is replaced. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.
+ */
+export const addConnectionFilesV1ConnectionsConnectionIdFilesPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    AddConnectionFilesV1ConnectionsConnectionIdFilesPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses,
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses,
+    AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/files",
+    ...options,
+    headers: {
+      "Content-Type": "application/x-tar",
+      ...options.headers,
+    },
   });
 
 /**
@@ -12642,7 +12683,7 @@ export const pushConnectionFilesV1ConnectionsConnectionIdFilesPut = <
 /**
  * Keep Task Files
  *
- * Keep the files of the server a task runs now, such as the logins made in its browser: every later start of the connection's server begins with them. Servers that run go on. For a connection that runs a copy for each task; 409 while the task's does not run.
+ * Keep the files of the server a task runs now, such as the logins made in its browser: every later start of the connection's server on that machine begins with them. Servers that run go on. For a connection that runs a copy for each task; 409 while the task's does not run.
  */
 export const keepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost = <
   ThrowOnError extends boolean = false,

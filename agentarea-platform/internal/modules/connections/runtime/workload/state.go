@@ -17,10 +17,11 @@ const MaxStateBytes = 40 << 20
 
 const maxStateFiles = 10000
 
-// Labels of a container that keeps files: where, and which run it is.
+// Labels of a container that keeps files: where, which run it is and what it runs.
 const (
 	StatePathLabel     = "agentarea.io/state-path"
 	StateRevisionLabel = "agentarea.io/state-revision"
+	StateCodeLabel     = "agentarea.io/state-code"
 )
 
 // ErrStateUnsupported is a host that cannot keep a workload's files.
@@ -128,6 +129,70 @@ func NormalizeState(archive []byte, root string) ([]byte, error) {
 		return nil, fmt.Errorf("close state archive: %w", err)
 	}
 	return buf.Bytes(), nil
+}
+
+// MergeState is base with added's entries put over it; both are normalized.
+func MergeState(base, added []byte) ([]byte, error) {
+	files, parents := map[string]bool{}, map[string]bool{}
+	if err := eachEntry(added, func(h *tar.Header, _ io.Reader) error {
+		name := strings.TrimSuffix(h.Name, "/")
+		if h.Typeflag != tar.TypeDir {
+			files[name] = true
+		}
+		for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+			parents[dir] = true
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	out := tar.NewWriter(&buf)
+	put := func(h *tar.Header, body io.Reader) error {
+		if err := out.WriteHeader(h); err != nil {
+			return err
+		}
+		_, err := io.Copy(out, body)
+		return err
+	}
+	if err := eachEntry(base, func(h *tar.Header, body io.Reader) error {
+		name := strings.TrimSuffix(h.Name, "/")
+		if h.Typeflag != tar.TypeDir && parents[name] {
+			return nil
+		}
+		for at := name; at != "."; at = path.Dir(at) {
+			if files[at] {
+				return nil
+			}
+		}
+		return put(h, body)
+	}); err != nil {
+		return nil, err
+	}
+	if err := eachEntry(added, put); err != nil {
+		return nil, err
+	}
+	if err := out.Close(); err != nil {
+		return nil, fmt.Errorf("close state archive: %w", err)
+	}
+	// Two archives within the limits may exceed them together.
+	return NormalizeState(buf.Bytes(), "")
+}
+
+func eachEntry(archive []byte, fn func(*tar.Header, io.Reader) error) error {
+	in := tar.NewReader(bytes.NewReader(archive))
+	for {
+		h, err := in.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err == nil {
+			err = fn(h, in)
+		}
+		if err != nil {
+			return fmt.Errorf("merge state archives: %w", err)
+		}
+	}
 }
 
 func tooLarge() error {

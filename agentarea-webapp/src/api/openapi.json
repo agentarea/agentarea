@@ -78,7 +78,7 @@
         "type": "object"
       },
       "APIKeyCreateResponse": {
-        "description": "Extends APIKeyResponse with the raw token \u2014 shown ONCE at creation.",
+        "description": "Extends APIKeyResponse with the raw token — shown ONCE at creation.",
         "properties": {
           "access_count": {
             "title": "Access Count",
@@ -140,7 +140,7 @@
             "type": "string"
           },
           "token": {
-            "description": "Raw token value \u2014 copy it now, it won't be shown again",
+            "description": "Raw token value — copy it now, it won't be shown again",
             "title": "Token",
             "type": "string"
           },
@@ -417,7 +417,7 @@
           "agent_type": {
             "default": "stateless",
             "deprecated": true,
-            "description": "DEPRECATED \u2014 stored and echoed back, but the runtime never reads it, so every agent behaves as 'stateless' regardless of this value. Conversation history does not currently survive across runs. Do not branch on this field.",
+            "description": "DEPRECATED — stored and echoed back, but the runtime never reads it, so every agent behaves as 'stateless' regardless of this value. Conversation history does not currently survive across runs. Do not branch on this field.",
             "enum": [
               "stateless",
               "stateful"
@@ -1039,7 +1039,7 @@
         "type": "object"
       },
       "AgentToolSettings": {
-        "description": "Settings for an agent-to-agent (delegation) tool.\n\n``a2a_url`` selects the *remote* transport binding; absent \u2192 same-platform\ndirect delegation. Lives here only \u2014 A2A is a per-edge binding, not a\nproperty every tool type carries.",
+        "description": "Settings for an agent-to-agent (delegation) tool.\n\n``a2a_url`` selects the *remote* transport binding; absent → same-platform\ndirect delegation. Lives here only — A2A is a per-edge binding, not a\nproperty every tool type carries.",
         "properties": {
           "a2a_url": {
             "anyOf": [
@@ -1103,7 +1103,7 @@
       },
       "AgentUpdate": {
         "additionalProperties": false,
-        "description": "Patch payload for an agent. All fields optional \u2014 unset = unchanged.",
+        "description": "Patch payload for an agent. All fields optional — unset = unchanged.",
         "properties": {
           "a2ui_enabled": {
             "anyOf": [
@@ -3213,7 +3213,7 @@
       },
       "BundleChannel": {
         "additionalProperties": false,
-        "description": "An inbound webhook trigger bound to one of the package's agents.\n\nTelegram channels may require a bot token, which enters via ``bindings`` \u2192\n``${setup.x}``; generic webhook triggers need no credential.",
+        "description": "An inbound webhook trigger bound to one of the package's agents.\n\nTelegram channels may require a bot token, which enters via ``bindings`` →\n``${setup.x}``; generic webhook triggers need no credential.",
         "properties": {
           "agent": {
             "description": "BundleAgent key that handles inbound messages.",
@@ -8079,7 +8079,7 @@
       },
       "HeaderInput": {
         "additionalProperties": false,
-        "description": "One custom HTTP header attached to an OpenAPI connection.\n\nNon-safe header names (e.g. ``Authorization``) are stored encrypted in the\nsecret manager \u2014 pass the plaintext value here at create/update time.",
+        "description": "One custom HTTP header attached to an OpenAPI connection.\n\nNon-safe header names (e.g. ``Authorization``) are stored encrypted in the\nsecret manager — pass the plaintext value here at create/update time.",
         "properties": {
           "name": {
             "description": "HTTP header name. Allowed characters: letters, digits, '-', '_'.",
@@ -8870,13 +8870,13 @@
           },
           "config": {
             "additionalProperties": true,
-            "description": "Non-sensitive config (header_name, token_url, client_id, scopes, \u2026)",
+            "description": "Non-sensitive config (header_name, token_url, client_id, scopes, …)",
             "title": "Config",
             "type": "object"
           },
           "credentials": {
             "additionalProperties": true,
-            "description": "Sensitive credentials encrypted at rest (header_value, token, client_secret, \u2026)",
+            "description": "Sensitive credentials encrypted at rest (header_value, token, client_secret, …)",
             "title": "Credentials",
             "type": "object"
           },
@@ -9089,7 +9089,7 @@
         "type": "object"
       },
       "MCPConnectionHealth": {
-        "description": "One workload's health, as the calling workspace is entitled to see it.\n\nDeliberately just the verdict and its reason. The manager's own health body\nis richer \u2014 container id, image, ports, the gateway path it serves the\nworkload on \u2014 and none of that is something a caller needs in order to learn\nthat a workload is up. It is dropped here rather than passed through, so the\nendpoint cannot become a way to enumerate the data plane.",
+        "description": "One workload's health, as the calling workspace is entitled to see it.\n\nDeliberately just the verdict and its reason. The manager's own health body\nis richer — container id, image, ports, the gateway path it serves the\nworkload on — and none of that is something a caller needs in order to learn\nthat a workload is up. It is dropped here rather than passed through, so the\nendpoint cannot become a way to enumerate the data plane.",
         "properties": {
           "healthy": {
             "title": "Healthy",
@@ -9715,7 +9715,7 @@
       },
       "MCPServerInstanceUpdate": {
         "additionalProperties": false,
-        "description": "Patch payload for an MCP server instance. All fields optional \u2014 unset = unchanged.",
+        "description": "Patch payload for an MCP server instance. All fields optional — unset = unchanged.",
         "properties": {
           "context_secret": {
             "anyOf": [
@@ -9741,7 +9741,7 @@
                 "type": "null"
               }
             ],
-            "description": "What a call of this connection costs, set by a member on a connection the workspace pays for: a rate (per call or per unit), a field of the response, or free (wiki ADR-0038 \u00a72.3). It wins over the connector's declaration. Send null to go back to the connector's.",
+            "description": "What a call of this connection costs, set by a member on a connection the workspace pays for: a rate (per call or per unit), a field of the response, or free (wiki ADR-0038 §2.3). It wins over the connector's declaration. Send null to go back to the connector's.",
             "title": "Cost"
           },
           "run_on": {
@@ -9947,7 +9947,7 @@
       },
       "MCPServerUpdate": {
         "additionalProperties": false,
-        "description": "Patch payload for an MCP server spec. All fields optional \u2014 unset = unchanged.",
+        "description": "Patch payload for an MCP server spec. All fields optional — unset = unchanged.",
         "properties": {
           "cmd": {
             "anyOf": [
@@ -11860,7 +11860,7 @@
           },
           "provider_config": {
             "additionalProperties": true,
-            "description": "OAuth provider config: provider, auth_url, token_url, client_id, scopes, \u2026",
+            "description": "OAuth provider config: provider, auth_url, token_url, client_id, scopes, …",
             "title": "Provider Config",
             "type": "object"
           }
@@ -11944,7 +11944,7 @@
         "type": "object"
       },
       "OAuthPreflightResponse": {
-        "description": "What the UI needs before it can offer Connect.\n\n``ready`` \u2014 Connect runs unattended, with the client ``credential_source``\nnames: the operator's ``platform`` app, one registered ``dynamic``-ally, or\nthe ``custom`` app the connection was connected with, signed in with again.\n``oauth_app_required`` \u2014 ask for a client ID/secret first.\n``unsupported`` \u2014 this cannot be authorized with OAuth; ``detail`` says why.",
+        "description": "What the UI needs before it can offer Connect.\n\n``ready`` — Connect runs unattended, with the client ``credential_source``\nnames: the operator's ``platform`` app, one registered ``dynamic``-ally, or\nthe ``custom`` app the connection was connected with, signed in with again.\n``oauth_app_required`` — ask for a client ID/secret first.\n``unsupported`` — this cannot be authorized with OAuth; ``detail`` says why.",
         "properties": {
           "authorization_endpoint": {
             "anyOf": [
@@ -12111,7 +12111,7 @@
       },
       "OpenAPIConnectionCreate": {
         "additionalProperties": false,
-        "description": "Payload for creating an OpenAPI connection.\n\nThe connection ties a base URL (where requests are sent) to an\nOpenAPI 3.x specification (which is parsed eagerly into a tool list).\nProvide either ``spec_url`` or ``spec_content`` \u2014 not both required.",
+        "description": "Payload for creating an OpenAPI connection.\n\nThe connection ties a base URL (where requests are sent) to an\nOpenAPI 3.x specification (which is parsed eagerly into a tool list).\nProvide either ``spec_url`` or ``spec_content`` — not both required.",
         "properties": {
           "auth_config_id": {
             "anyOf": [
@@ -12432,7 +12432,7 @@
       },
       "OpenAPIConnectionUpdate": {
         "additionalProperties": false,
-        "description": "Patch payload for an OpenAPI connection. All fields optional \u2014 unset = unchanged.",
+        "description": "Patch payload for an OpenAPI connection. All fields optional — unset = unchanged.",
         "properties": {
           "auth_config_id": {
             "anyOf": [
@@ -12469,7 +12469,7 @@
                 "type": "null"
               }
             ],
-            "description": "What a call of this connection costs, set by a member on a connection the workspace pays for: a rate (per call or per unit), a field of the response, or free (wiki ADR-0038 \u00a72.3). It wins over the connector's declaration. Send null to go back to the connector's.",
+            "description": "What a call of this connection costs, set by a member on a connection the workspace pays for: a rate (per call or per unit), a field of the response, or free (wiki ADR-0038 §2.3). It wins over the connector's declaration. Send null to go back to the connector's.",
             "title": "Cost"
           },
           "custom_headers": {
@@ -14168,7 +14168,7 @@
       },
       "ProjectUpdate": {
         "additionalProperties": false,
-        "description": "Patch payload for a project. All fields optional \u2014 unset = unchanged.",
+        "description": "Patch payload for a project. All fields optional — unset = unchanged.",
         "properties": {
           "description": {
             "anyOf": [
@@ -14233,7 +14233,7 @@
                 "type": "null"
               }
             ],
-            "description": "Secret API key for the provider. Stored encrypted in the secret manager; never returned in responses. May be empty for proxies that accept keyless traffic \u2014 the backend suppresses the Authorization header when this is empty.",
+            "description": "Secret API key for the provider. Stored encrypted in the secret manager; never returned in responses. May be empty for proxies that accept keyless traffic — the backend suppresses the Authorization header when this is empty.",
             "title": "Api Key"
           },
           "api_key_secret_id": {
@@ -16341,7 +16341,7 @@
             "type": "string"
           },
           "field": {
-            "description": "Which slot on that entity \u2014 a header name, an env var.",
+            "description": "Which slot on that entity — a header name, an env var.",
             "title": "Field",
             "type": "string"
           }
@@ -16419,7 +16419,7 @@
                 "type": "null"
               }
             ],
-            "description": "Which slot on the owner this fills \u2014 an env var, a header name.",
+            "description": "Which slot on the owner this fills — an env var, a header name.",
             "title": "Field"
           },
           "id": {
@@ -18263,7 +18263,7 @@
         "type": "object"
       },
       "StreamEventResponse": {
-        "description": "The event envelope (ADR-0040 \u00a72) and how each subscription reacted.",
+        "description": "The event envelope (ADR-0040 §2) and how each subscription reacted.",
         "properties": {
           "attachments": {
             "items": {
@@ -20957,7 +20957,7 @@
       },
       "TriggerBatchWindow": {
         "additionalProperties": false,
-        "description": "A stream trigger that fires once for the events of a batch (ADR-0040 \u00a74).\n\nThe batch opens with its first event and fires when ``window`` has passed or\n``max_events`` have joined, whichever comes first. Either may be left out;\na batch never holds more than the deployment's cap.",
+        "description": "A stream trigger that fires once for the events of a batch (ADR-0040 §4).\n\nThe batch opens with its first event and fires when ``window`` has passed or\n``max_events`` have joined, whichever comes first. Either may be left out;\na batch never holds more than the deployment's cap.",
         "properties": {
           "max_events": {
             "anyOf": [
@@ -21601,7 +21601,7 @@
       },
       "TriggerSession": {
         "additionalProperties": false,
-        "description": "What happens to the next event of the same session (ADR-0040 \u00a74).",
+        "description": "What happens to the next event of the same session (ADR-0040 §4).",
         "properties": {
           "continue": {
             "anyOf": [
@@ -21634,7 +21634,7 @@
       },
       "TriggerSpec": {
         "additionalProperties": false,
-        "description": "Everything about a trigger except the agent it fires.\n\nA trigger fires an agent \u2014 on a cron schedule (``trigger_type='cron'``) or on\nthe events of a stream (``trigger_type='stream'``). A webhook or a polled\nprovider is a source of a stream (``streams_create_source``) with a stream\ntrigger on it. Creating an agent takes a list of these, because the agent\ndoes not exist yet when they are written.",
+        "description": "Everything about a trigger except the agent it fires.\n\nA trigger fires an agent — on a cron schedule (``trigger_type='cron'``) or on\nthe events of a stream (``trigger_type='stream'``). A webhook or a polled\nprovider is a source of a stream (``streams_create_source``) with a stream\ntrigger on it. Creating an agent takes a list of these, because the agent\ndoes not exist yet when they are written.",
         "properties": {
           "batch": {
             "anyOf": [
@@ -21853,7 +21853,7 @@
       },
       "TriggerUpdate": {
         "additionalProperties": false,
-        "description": "Patch payload for a trigger. All fields optional \u2014 unset = unchanged.",
+        "description": "Patch payload for a trigger. All fields optional — unset = unchanged.",
         "properties": {
           "agent_id": {
             "anyOf": [
@@ -25314,7 +25314,7 @@
     },
     "/.well-known/oauth-protected-resource/{resource_path}": {
       "get": {
-        "description": "The RFC 9728 \u00a73.1 location, which strict clients derive from the resource URI.\n\nRestricted to the endpoints we actually protect: a catch-all would answer\nfor any path and claim this API protects resources it does not serve.",
+        "description": "The RFC 9728 §3.1 location, which strict clients derive from the resource URI.\n\nRestricted to the endpoints we actually protect: a catch-all would answer\nfor any path and claim this API protects resources it does not serve.",
         "operationId": "oauth_protected_resource_metadata_by_path__well_known_oauth_protected_resource__resource_path__get",
         "parameters": [
           {
@@ -25407,7 +25407,7 @@
     },
     "/oauth2/register": {
       "post": {
-        "description": "Dynamic Client Registration (RFC 7591) \u2014 proxy to Hydra admin API.\n\nHydra's own public DCR lets the registering client pick its grants and\naudience; this proxy registers through the admin API instead so it can fix\nthem. Hydra's public DCR must stay disabled, or it bypasses this endpoint.\n\nWe inject server-side defaults:\n  - skip_consent: true \u2014 MCP clients accessing their own workspace don't need consent\n  - audience: [AGENTAREA_API_URL] \u2014 ensures issued JWTs have the correct audience for validation\n  - grant_types / scope \u2014 so the client can refresh instead of re-authorizing",
+        "description": "Dynamic Client Registration (RFC 7591) — proxy to Hydra admin API.\n\nHydra's own public DCR lets the registering client pick its grants and\naudience; this proxy registers through the admin API instead so it can fix\nthem. Hydra's public DCR must stay disabled, or it bypasses this endpoint.\n\nWe inject server-side defaults:\n  - skip_consent: true — MCP clients accessing their own workspace don't need consent\n  - audience: [AGENTAREA_API_URL] — ensures issued JWTs have the correct audience for validation\n  - grant_types / scope — so the client can refresh instead of re-authorizing",
         "operationId": "hydra_dcr_proxy_oauth2_register_post",
         "responses": {
           "200": {
@@ -26416,7 +26416,7 @@
     },
     "/v1/oauth/callback": {
       "get": {
-        "description": "The provider's redirect back: park the code and send the browser to finish.\n\nRequires no session \u2014 the user is mid-redirect from the provider. Whoever\nfollows a provider URL lands here, not only the person authorize returned\nit to, so nothing is attached until that person finishes.",
+        "description": "The provider's redirect back: park the code and send the browser to finish.\n\nRequires no session — the user is mid-redirect from the provider. Whoever\nfollows a provider URL lands here, not only the person authorize returned\nit to, so nothing is attached until that person finishes.",
         "operationId": "oauth_callback_v1_oauth_callback_get",
         "parameters": [
           {
@@ -29973,7 +29973,7 @@
     },
     "/v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/summary": {
       "get": {
-        "description": "Per-task rollup from the task row and the spend ledger.\n\nWorkspace-scoped: the task must belong to the caller's workspace and\nthe agent must match, or we return 404 (same shape as other task\nendpoints \u2014 no information leak).",
+        "description": "Per-task rollup from the task row and the spend ledger.\n\nWorkspace-scoped: the task must belong to the caller's workspace and\nthe agent must match, or we return 404 (same shape as other task\nendpoints — no information leak).",
         "operationId": "get_task_summary_v1_agents__agent_id__tasks__task_id__summary_get",
         "parameters": [
           {
@@ -30752,7 +30752,7 @@
         ]
       },
       "post": {
-        "description": "Create a new API key. The raw ``token`` value is returned once \u2014 store it securely.",
+        "description": "Create a new API key. The raw ``token`` value is returned once — store it securely.",
         "operationId": "create_api_key_v1_api_keys__post",
         "parameters": [
           {
@@ -32896,7 +32896,7 @@
     },
     "/v1/workspaces/{workspace}/files/move": {
       "post": {
-        "description": "Relocate a workspace file or folder to another path.\n\nA folder is a key prefix rather than an object, so moving one walks every\nkey beneath it \u2014 including the trailing-slash marker that keeps an empty\nfolder visible in the listing. Reserved prefixes are refused at both ends:\n``tasks/`` belongs to a task's committed manifest, and ``.trash/`` is the\nrestore endpoint's alone.",
+        "description": "Relocate a workspace file or folder to another path.\n\nA folder is a key prefix rather than an object, so moving one walks every\nkey beneath it — including the trailing-slash marker that keeps an empty\nfolder visible in the listing. Reserved prefixes are refused at both ends:\n``tasks/`` belongs to a task's committed manifest, and ``.trash/`` is the\nrestore endpoint's alone.",
         "operationId": "move_workspace_file_v1_files_move_post",
         "parameters": [
           {
@@ -32960,7 +32960,7 @@
     },
     "/v1/workspaces/{workspace}/files/restore/{file_path}": {
       "post": {
-        "description": "Move an archived file back to the path it was archived from.\n\nA file that has taken that path since is archived first, as a delete would,\nand its trash path comes back as ``archived_current`` \u2014 a restore never\ndestroys anything. A path a write could not take (a file among its parents,\na folder at it) is a 409.",
+        "description": "Move an archived file back to the path it was archived from.\n\nA file that has taken that path since is archived first, as a delete would,\nand its trash path comes back as ``archived_current`` — a restore never\ndestroys anything. A path a write could not take (a file among its parents,\na folder at it) is a 409.",
         "operationId": "restore_workspace_file_v1_files_restore__file_path__post",
         "parameters": [
           {
@@ -33023,7 +33023,7 @@
     },
     "/v1/workspaces/{workspace}/files/upload-url": {
       "post": {
-        "description": "Mint a presigned PUT for a task attachment uploaded directly to the store.\n\nThe client-declared sha256 is bound into the signature as ``ChecksumSHA256``,\nso the object store rejects a body that does not hash to it \u2014 the upload is\ncontent-verified without the API ever seeing the bytes. The returned ``ref``\nis what the task-create endpoint takes as an attachment.",
+        "description": "Mint a presigned PUT for a task attachment uploaded directly to the store.\n\nThe client-declared sha256 is bound into the signature as ``ChecksumSHA256``,\nso the object store rejects a body that does not hash to it — the upload is\ncontent-verified without the API ever seeing the bytes. The returned ``ref``\nis what the task-create endpoint takes as an attachment.",
         "operationId": "create_attachment_upload_url_v1_files_upload_url_post",
         "parameters": [
           {
@@ -33720,7 +33720,7 @@
     },
     "/v1/workspaces/{workspace}/invitations/{invitation_id}": {
       "delete": {
-        "description": "Revoke a pending invitation. Idempotent \u2014 already-resolved invitations are no-ops.",
+        "description": "Revoke a pending invitation. Idempotent — already-resolved invitations are no-ops.",
         "operationId": "revoke_invitation_v1_invitations__invitation_id__delete",
         "parameters": [
           {
@@ -34915,7 +34915,7 @@
     },
     "/v1/workspaces/{workspace}/members/{user_id}": {
       "delete": {
-        "description": "Remove a member from the workspace.\n\nThe owner keeps their access until ownership moves, and the last member\ncannot leave \u2014 either would strand the workspace and everything in it.\nwork says what becomes of everything the member owns: keep leaves it running,\nstop switches it off. GET .../members/{user_id}/work shows what that is.\n202 means the membership has ended but the member still has access until\nthe revocation, which is retried until it succeeds, reaches the graph.",
+        "description": "Remove a member from the workspace.\n\nThe owner keeps their access until ownership moves, and the last member\ncannot leave — either would strand the workspace and everything in it.\nwork says what becomes of everything the member owns: keep leaves it running,\nstop switches it off. GET .../members/{user_id}/work shows what that is.\n202 means the membership has ended but the member still has access until\nthe revocation, which is retried until it succeeds, reaches the graph.",
         "operationId": "remove_member_v1_members__user_id__delete",
         "parameters": [
           {
@@ -40763,7 +40763,7 @@
     },
     "/v1/workspaces/{workspace}/secrets": {
       "get": {
-        "description": "Every credential in the workspace the user would recognise as theirs.\n\nTheir own, plus the ones connections hold for them \u2014 the latter read-only.\nValues are not included, here or anywhere.",
+        "description": "Every credential in the workspace the user would recognise as theirs.\n\nTheir own, plus the ones connections hold for them — the latter read-only.\nValues are not included, here or anywhere.",
         "operationId": "list_secrets_v1_secrets_get",
         "parameters": [
           {
@@ -40936,7 +40936,7 @@
         ]
       },
       "get": {
-        "description": "Read one secret's metadata, whether the user owns it or a connection does.\n\nManaged secrets are readable because the list shows them; hiding them here\nwould 404 every row the page invites you to click. They stay unwritable \u2014\nthe write routes below still refuse them.",
+        "description": "Read one secret's metadata, whether the user owns it or a connection does.\n\nManaged secrets are readable because the list shows them; hiding them here\nwould 404 every row the page invites you to click. They stay unwritable —\nthe write routes below still refuse them.",
         "operationId": "get_secret_v1_secrets__secret_id__get",
         "parameters": [
           {
@@ -46629,7 +46629,7 @@
     },
     "/v1/workspaces/{workspace}/triggers/{trigger_id}/execute": {
       "post": {
-        "description": "Execute a trigger with the provided event data.\n\nBuilds trigger data from the events and channel origin, then creates and\nsubmits a task for agent execution.\n\nAuthorization is the caller's session plus the workspace-scoped trigger\nlookup: a trigger in another workspace is simply not found. This used to sit\non the public router behind an ``X-Internal-Token`` check that skipped\nitself whenever the secret was unset \u2014 which was every deployment, since\nnothing ever sent that header.\n\nArgs:\n    trigger_id: The unique identifier of the trigger\n    request: The events to run the trigger on\n    user_context: The person replaying the events; the run is theirs\n    trigger_service: Injected trigger service\n\nReturns:\n    Execution result with task ID\n\nRaises:\n    HTTPException: If trigger not found or execution fails",
+        "description": "Execute a trigger with the provided event data.\n\nBuilds trigger data from the events and channel origin, then creates and\nsubmits a task for agent execution.\n\nAuthorization is the caller's session plus the workspace-scoped trigger\nlookup: a trigger in another workspace is simply not found. This used to sit\non the public router behind an ``X-Internal-Token`` check that skipped\nitself whenever the secret was unset — which was every deployment, since\nnothing ever sent that header.\n\nArgs:\n    trigger_id: The unique identifier of the trigger\n    request: The events to run the trigger on\n    user_context: The person replaying the events; the run is theirs\n    trigger_service: Injected trigger service\n\nReturns:\n    Execution result with task ID\n\nRaises:\n    HTTPException: If trigger not found or execution fails",
         "operationId": "execute_trigger_v1_triggers__trigger_id__execute_post",
         "parameters": [
           {
@@ -46853,7 +46853,7 @@
     },
     "/v1/workspaces/{workspace}/triggers/{trigger_id}/metrics": {
       "get": {
-        "description": "Get execution metrics for a trigger.\n\nReturns aggregated counts, success rate, execution time and spend. Spend is\nthe cost of the tasks those runs created, joined at read time \u2014 a run is\nrecorded when its task starts, the bill accrues afterwards.\n\nArgs:\n    trigger_id: The unique identifier of the trigger\n    hours: Time period in hours to analyze; omitted means the whole history\n    user_context: Authentication context\n    trigger_service: Injected trigger service\n    db_session: Session used for the spend join\n\nReturns:\n    Execution metrics for the trigger\n\nRaises:\n    HTTPException: If trigger not found",
+        "description": "Get execution metrics for a trigger.\n\nReturns aggregated counts, success rate, execution time and spend. Spend is\nthe cost of the tasks those runs created, joined at read time — a run is\nrecorded when its task starts, the bill accrues afterwards.\n\nArgs:\n    trigger_id: The unique identifier of the trigger\n    hours: Time period in hours to analyze; omitted means the whole history\n    user_context: Authentication context\n    trigger_service: Injected trigger service\n    db_session: Session used for the spend join\n\nReturns:\n    Execution metrics for the trigger\n\nRaises:\n    HTTPException: If trigger not found",
         "operationId": "get_execution_metrics_v1_triggers__trigger_id__metrics_get",
         "parameters": [
           {
@@ -49078,9 +49078,9 @@
       }
     },
     "/v1/workspaces/{workspace}/connections/{connection_id}/files": {
-      "get": {
-        "description": "The files an MCP server keeps between runs, as a tar: those of its last finished run. They may hold logins, so it needs the right to manage the connection. 204 when there are none yet.",
-        "operationId": "pull_connection_files_v1_connections__connection_id__files_get",
+      "delete": {
+        "description": "Delete the files an MCP server starts with, saved logins among them. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.",
+        "operationId": "delete_connection_files_v1_connections__connection_id__files_delete",
         "parameters": [
           {
             "in": "path",
@@ -49107,19 +49107,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/x-tar": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
           "204": {
-            "description": "No files are kept yet"
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -49137,7 +49126,73 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Pull Connection Files",
+        "summary": "Delete Connection Files",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      },
+      "post": {
+        "description": "Add the files of the tar in the body to those an MCP server starts with; one of the same name is replaced. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.",
+        "operationId": "add_connection_files_v1_connections__connection_id__files_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-tar": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Connection Files",
         "tags": [
           "v1",
           "protected",
@@ -49213,7 +49268,7 @@
     },
     "/v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id}": {
       "post": {
-        "description": "Keep the files of the server a task runs now, such as the logins made in its browser: every later start of the connection's server begins with them. Servers that run go on. For a connection that runs a copy for each task; 409 while the task's does not run.",
+        "description": "Keep the files of the server a task runs now, such as the logins made in its browser: every later start of the connection's server on that machine begins with them. Servers that run go on. For a connection that runs a copy for each task; 409 while the task's does not run.",
         "operationId": "keep_task_files_v1_connections__connection_id__files_from_task__task_id__post",
         "parameters": [
           {
