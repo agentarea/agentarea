@@ -156,8 +156,11 @@ export default async function SavedTasksContent({
       viewMode="table"
       data={shown}
       columns={columns}
+      // The composer carries only the text: a task with steps or a check runs from its button.
       rowHref={(d: TaskDefinitionResponse) =>
-        `/workplace?${new URLSearchParams({ agent: d.agent_id, prompt: unwrapSoftBreaks(d.description) })}`
+        d.steps?.length || d.acceptance
+          ? ""
+          : `/workplace?${new URLSearchParams({ agent: d.agent_id, prompt: unwrapSoftBreaks(d.description) })}`
       }
       cardContent={(d: TaskDefinitionResponse) => (
         <div className="font-medium">{d.name}</div>

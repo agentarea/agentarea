@@ -58,6 +58,8 @@ type NewTask struct {
 	CausationID    string
 	ParentTaskID   string
 	SourceIdentity string
+	// TaskDefinitionID is the saved task a step runs; empty for none.
+	TaskDefinitionID string
 }
 
 func text(s string) pgtype.Text {
@@ -207,6 +209,10 @@ func (Runs) CreateTask(ctx context.Context, s db.Session, t NewTask, now time.Ti
 	if err != nil {
 		return err
 	}
+	definition, err := nullUUID(t.TaskDefinitionID)
+	if err != nil {
+		return err
+	}
 	params, err := json.Marshal(domain.Storable(t.Parameters))
 	if err != nil {
 		return err
@@ -224,7 +230,7 @@ func (Runs) CreateTask(ctx context.Context, s db.Session, t NewTask, now time.Ti
 		ExecutionID: text(t.ExecutionID), TaskMetadata: string(meta), WorkspaceID: s.Workspace().ID(),
 		CreatedBy: t.CreatedBy, Now: naive(now), OriginType: text(t.OriginType), OriginID: text(t.OriginID),
 		CorrelationID: text(correlation), CausationID: text(t.CausationID), ParentTaskID: parent,
-		SourceIdentity: text(t.SourceIdentity),
+		SourceIdentity: text(t.SourceIdentity), TaskDefinitionID: definition,
 	})
 }
 

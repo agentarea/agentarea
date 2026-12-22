@@ -39,6 +39,11 @@ func (s *Surface) StartDefinition(ctx context.Context, c authn.Caller, in api.De
 	if in.Acceptance != nil {
 		meta[api.AcceptanceMetadataKey] = in.Acceptance.Metadata()
 	}
+	if len(in.Steps) > 0 {
+		if meta[api.StepsMetadataKey], err = api.StepsMetadata(in.Steps); err != nil {
+			return nil, s.internal(ctx, "Task creation failed", err)
+		}
+	}
 	spec := runSpec{
 		TaskID: taskID, AgentID: in.AgentID, Description: ask, Parameters: params,
 		UserID: c.UserID, Metadata: meta, Provenance: prov, Credential: c.Credential,

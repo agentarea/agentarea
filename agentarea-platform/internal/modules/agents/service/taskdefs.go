@@ -56,6 +56,8 @@ type TaskDefCreate struct {
 	Parameters  []byte
 	// Acceptance is the check of each run's result; nil for none.
 	Acceptance *api.TaskAcceptance
+	// Steps run before the task's own agent; nil for none.
+	Steps []api.TaskStep
 }
 
 // TaskDefPatch is TaskDefinitionUpdate: nil fields stay.
@@ -67,7 +69,13 @@ type TaskDefPatch struct {
 	// Acceptance replaces the check; ClearAcceptance removes it.
 	Acceptance      *api.TaskAcceptance
 	ClearAcceptance bool
+	// Steps replaces the steps when SetSteps; an empty list removes them.
+	Steps    []api.TaskStep
+	SetSteps bool
 }
+
+// TaskDefMaxDescription bounds, in characters, what a saved task or a step asks.
+const TaskDefMaxDescription = 20000
 
 // TaskAcceptanceMaxRepairs bounds how often the executor may continue after a failed check.
 const TaskAcceptanceMaxRepairs = 5
@@ -166,7 +174,11 @@ func (x *TaskDefs) Create(ctx context.Context, c authn.Caller, in TaskDefCreate)
 		if err != nil {
 			return err
 		}
-		row := store.TaskDefRow{ID: id, Name: in.Name, Description: in.Description, AgentID: in.AgentID, Parameters: in.Parameters, Acceptance: acceptance}
+		steps, err := x.stepsJSON(ctx, c, sess, id, in.Steps)
+		if err != nil {
+			return err
+		}
+		row := store.TaskDefRow{ID: id, Name: in.Name, Description: in.Description, AgentID: in.AgentID, Parameters: in.Parameters, Acceptance: acceptance, Steps: steps}
 		if err := taskDefStore().Insert(ctx, sess, c.UserID, row, x.s.d.Now()); err != nil {
 			return err
 		}
@@ -214,12 +226,19 @@ func (x *TaskDefs) Update(ctx context.Context, c authn.Caller, id uuid.UUID, p T
 			return store.TaskDefRow{}, err
 		}
 	}
-	if p.Name == nil && p.Description == nil && p.AgentID == nil && p.Parameters == nil && p.Acceptance == nil && !p.ClearAcceptance {
+	if p.Name == nil && p.Description == nil && p.AgentID == nil && p.Parameters == nil && p.Acceptance == nil && !p.ClearAcceptance && !p.SetSteps {
 		return x.audited(ctx, c, "task_definition.update", id, func() (store.TaskDefRow, error) { return x.get(ctx, c.Workspace, id) })
 	}
 	return x.audited(ctx, c, "task_definition.update", id, func() (store.TaskDefRow, error) {
 		var found bool
 		if err := x.s.write(ctx, c.Workspace, func(sess db.Session) error {
+			var steps []byte
+			if p.SetSteps {
+				var err error
+				if steps, err = x.stepsJSON(ctx, c, sess, id, p.Steps); err != nil {
+					return err
+				}
+			}
 			row, ok, err := taskDefStore().Get(ctx, sess, id)
 			found = ok
 			if err != nil || !ok {
@@ -242,6 +261,9 @@ func (x *TaskDefs) Update(ctx context.Context, c authn.Caller, id uuid.UUID, p T
 			}
 			if p.ClearAcceptance {
 				row.Acceptance = nil
+			}
+			if p.SetSteps {
+				row.Steps = steps
 			}
 			return taskDefStore().Update(ctx, sess, row, x.s.d.Now())
 		}); err != nil {
@@ -276,13 +298,19 @@ func (x *TaskDefs) record(ctx context.Context, c authn.Caller, action string, id
 	}
 }
 
-// Delete is delete: refused while triggers run the definition; false when there was none.
+// Delete is delete: refused while triggers run the definition or others have it as a step; false when there was none.
 func (x *TaskDefs) Delete(ctx context.Context, c authn.Caller, id uuid.UUID) (bool, error) {
 	if err := x.requireUnused(ctx, c.Workspace, id, "delete it"); err != nil {
 		return false, err
 	}
 	var deleted bool
 	if err := x.s.write(ctx, c.Workspace, func(sess db.Session) error {
+		if err := taskDefStore().LockForSteps(ctx, sess, id, nil); err != nil {
+			return err
+		}
+		if err := x.requireNoStep(ctx, sess, id, "delete it"); err != nil {
+			return err
+		}
 		var err error
 		if deleted, err = taskDefStore().Delete(ctx, sess, id); err != nil || !deleted {
 			return err
@@ -303,13 +331,24 @@ func (x *TaskDefs) Delete(ctx context.Context, c authn.Caller, id uuid.UUID) (bo
 	return true, nil
 }
 
-// Run is run: the definition, the caller's execute on its agent, then the run.
+// Run is run: the definition, the caller's execute on every agent it runs, then the run.
 func (x *TaskDefs) Run(ctx context.Context, c authn.Caller, id uuid.UUID, parameters wirejson.Object, createdVia string) (any, error) {
 	def, err := x.get(ctx, c.Workspace, id)
 	if err != nil {
 		return nil, err
 	}
 	if err := x.s.Require(ctx, c, "execute", def.AgentID); err != nil {
+		return nil, err
+	}
+	var steps []api.ResolvedTaskStep
+	if err := x.s.read(ctx, c.Workspace, func(sess db.Session) error {
+		var err error
+		steps, err = resolveSteps(ctx, sess, def.Steps)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	if err := x.requireStepAgents(ctx, c, steps); err != nil {
 		return nil, err
 	}
 	if x.p.Runner == nil {
@@ -332,8 +371,17 @@ func (x *TaskDefs) Run(ctx context.Context, c authn.Caller, id uuid.UUID, parame
 	if err != nil {
 		return nil, err
 	}
+	if acceptance != nil {
+		checker, err := uuid.Parse(acceptance.AgentID)
+		if err != nil {
+			return nil, err
+		}
+		if err := x.s.Require(ctx, c, "execute", checker); err != nil {
+			return nil, err
+		}
+	}
 	return x.p.Runner.Start(ctx, c, TaskDefRun{
 		DefinitionID: id.String(), AgentID: def.AgentID.String(), Description: def.Description, Parameters: merged, CreatedVia: createdVia,
-		Acceptance: acceptance,
+		Acceptance: acceptance, Steps: steps,
 	})
 }

@@ -60,6 +60,8 @@ type TaskRequest struct {
 	Attachments []TaskAttachment
 	// Acceptance is the check of the run's result; nil for none.
 	Acceptance *Acceptance
+	// Steps run before the task's own agent; nil for none.
+	Steps []TaskStep
 }
 
 // AcceptanceMetadataKey is the task metadata key a run's acceptance check is stored under.
@@ -68,8 +70,8 @@ const AcceptanceMetadataKey = "acceptance"
 // Acceptance names the agent that checks a run's result and how many times the executor may
 // continue after a failed check.
 type Acceptance struct {
-	AgentID string
-	Repairs int
+	AgentID string `json:"agent_id"`
+	Repairs int    `json:"repairs"`
 }
 
 // Metadata is the acceptance as task metadata carries it.

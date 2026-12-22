@@ -139,6 +139,11 @@ func (r *agentRun) run(ctx workflow.Context, req AgentRunRequest) (AgentRunResul
 	if err := r.initialize(ctx, req); err != nil {
 		return AgentRunResult{}, err
 	}
+	if done, err := r.runSteps(ctx, req); err != nil {
+		return AgentRunResult{}, err
+	} else if !done {
+		return r.finalize(ctx)
+	}
 	if err := r.mainLoop(ctx); err != nil {
 		return AgentRunResult{}, err
 	}

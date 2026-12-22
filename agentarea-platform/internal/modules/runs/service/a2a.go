@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"maps"
 	"math"
 	"net/http"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 )
 
@@ -33,6 +35,17 @@ func a2aView(t Task) agentsapi.A2ATask {
 	}
 }
 
+// clientMetadata is what an A2A client sent, without the keys that steer a run: only the platform
+// decides which agents, files and runner a task works with.
+func clientMetadata(in map[string]any) map[string]any {
+	out := maps.Clone(in)
+	for _, k := range []string{api.StepsMetadataKey, domain.StepsStateMetadataKey, api.AcceptanceMetadataKey, runnerKey,
+		"runner_session_id", "runner_lost_outputs", WorkspaceTaskKey} {
+		delete(out, k)
+	}
+	return out
+}
+
 func (r A2ARuns) Start(ctx context.Context, in agentsapi.A2AStart) (string, error) {
 	c, err := caller(ctx)
 	if err != nil {
@@ -49,7 +62,7 @@ func (r A2ARuns) Start(ctx context.Context, in agentsapi.A2AStart) (string, erro
 	id := uuid.NewString()
 	sp := runSpec{
 		TaskID: id, AgentID: in.AgentID, Description: in.Description, Parameters: map[string]any{}, UserID: c.UserID,
-		RequiresHumanApproval: in.RequiresHumanApproval, Metadata: in.Metadata,
+		RequiresHumanApproval: in.RequiresHumanApproval, Metadata: clientMetadata(in.Metadata),
 		Provenance: api.TaskProvenance{OriginType: "a2a", OriginID: in.Source, SourceIdentity: in.Source},
 		Credential: c.Credential,
 	}

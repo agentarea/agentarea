@@ -20,6 +20,11 @@ type TaskDef struct {
 	UpdatedAt  time.Time
 	// Acceptance is the check of each run's result; nil when the task has none.
 	Acceptance *TaskAcceptance
+	// Steps run before the task's own agent; nil when the task has none.
+	Steps []TaskStep
+	// Resolved are Steps with the saved tasks they run; only Standing.TaskDefinition, which starts
+	// a run, fills it.
+	Resolved []ResolvedTaskStep
 }
 
 // TaskAcceptance names the agent that checks a run's result and how many times the executor may
@@ -50,6 +55,9 @@ type TaskDefs interface {
 	Get(ctx context.Context, c authn.Caller, definitionID string) (TaskDef, error)
 	// Create takes a TaskDefinitionCreate document.
 	Create(ctx context.Context, c authn.Caller, taskDefinitionCreate json.RawMessage) (TaskDef, error)
+	// ResolveSteps reads the steps of a task that starts without being saved, a list of TaskStep, as
+	// the caller may run them now.
+	ResolveSteps(ctx context.Context, c authn.Caller, steps json.RawMessage) ([]ResolvedTaskStep, error)
 	// Run starts a run (created_via "mcp") and returns the TaskResponse body the runs module made.
 	Run(ctx context.Context, c authn.Caller, definitionID string, parameters json.RawMessage) (any, error)
 }

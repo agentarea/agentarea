@@ -65,6 +65,8 @@ type StatusUpdate struct {
 	TokensUsed      *int64
 	Resume          *ResumePoint
 	RunStartedAt    *time.Time
+	// Steps is how far the run's steps got; nil for a run without steps.
+	Steps *StepsState
 }
 
 // Outcome is what a status update sets on the task row (TaskOutcome); Result
@@ -114,6 +116,9 @@ func OutcomeOf(u StatusUpdate) Outcome {
 			"current_iteration": r.CurrentIteration, "tool_calls_used": r.ToolCallsUsed,
 			"tokens_used": r.TokensUsed, "last_prompt_tokens": r.LastPromptTokens,
 		}
+	}
+	if u.Steps != nil {
+		patch[StepsStateMetadataKey] = u.Steps.metadata()
 	}
 	if u.FailureReason != "" {
 		patch["failure_reason"] = u.FailureReason

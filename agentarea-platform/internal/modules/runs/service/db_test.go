@@ -209,6 +209,40 @@ func TestCreateDelegationTaskStoresTheChildUnderItsParent(t *testing.T) {
 	}
 }
 
+func TestAStepIsStoredWithItsSavedTaskParametersAndCheck(t *testing.T) {
+	d := openDB(t)
+	p, parent := seed(t, d)
+	child, def, checker := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	s := New(Deps{DB: d, Graph: everyInvoke{}, Pricing: eurPricing{}, Policies: fakePolicies{}, Log: quiet(), Audit: &fakeAudit{}, Agents: fakeAgents{
+		child: {Name: "helper", ModelID: "m1"},
+	}})
+	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child, TargetAgentName: "helper",
+		Message: "Find", RunBudget: dec("1"), Step: &api.TaskStep{Key: "facts", DefinitionID: def, Acceptance: &api.Acceptance{AgentID: checker, Repairs: 1},
+			Parameters: map[string]any{"reasoning_effort": "low", "source": "mine", api.ParamMaxIterations: float64(3)}}})
+	if err != nil || out.Status != "created" {
+		t.Fatalf("out %+v %v", out, err)
+	}
+	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE id = $1 AND parent_task_id = $2 AND task_definition_id = $3
+		AND parameters->>'reasoning_effort' = 'low' AND parameters->>'source' = 'agent_delegation' AND parameters->>'max_iterations' IS NULL
+		AND task_metadata->'acceptance'->>'agent_id' = $4`, out.TaskID, parent, def, checker); n != 1 {
+		t.Fatal("the step's task lacks its saved task, its parameters or its check")
+	}
+}
+
+func TestAStepsOwnTurnLimitOnlyLowersTheTasks(t *testing.T) {
+	limit := 10
+	parent := api.Policy{Execution: &api.ExecutionPolicy{MaxModelTurns: &limit}}
+	for n, want := range map[float64]int{3: 3, 30: 10} {
+		got := stepTurns(parent, &api.TaskStep{Parameters: map[string]any{api.ParamMaxIterations: n}})
+		if *got.Execution.MaxModelTurns != want {
+			t.Errorf("max_iterations %v: %d turns, want %d", n, *got.Execution.MaxModelTurns, want)
+		}
+	}
+	if limit != 10 || *parent.Execution.MaxModelTurns != 10 {
+		t.Fatal("the task's own policy was changed")
+	}
+}
+
 func TestCreateDelegationTaskToAnAgentOnAClientNamesItsRunner(t *testing.T) {
 	d := openDB(t)
 	p, parent := seed(t, d)

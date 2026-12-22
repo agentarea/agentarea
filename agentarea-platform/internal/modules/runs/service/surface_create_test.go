@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
@@ -509,6 +511,75 @@ func TestSubmitCarriesTheAcceptanceInMetadata(t *testing.T) {
 	}
 	if v, _ := tk.Metadata.Get("created_via"); v != "trigger" {
 		t.Fatalf("created_via %v", v)
+	}
+}
+
+func TestARunCarriesItsStepsInMetadata(t *testing.T) {
+	s, p, _, _, _, ctx := createSurface(t)
+	c, _ := authn.CallerFrom(ctx)
+	steps := []api.TaskStep{{Key: "facts", Ask: "Find", AgentID: "a1", Parameters: map[string]any{"n": "1"}},
+		{Key: "text", Ask: "Write", After: []string{"facts"}, Acceptance: &api.Acceptance{AgentID: "a2", Repairs: 1}}}
+	body, err := s.StartDefinition(ctx, c, api.DefinitionRun{DefinitionID: uuid.NewString(), AgentID: p.AgentID, Description: "Join", CreatedVia: "api", Steps: steps})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, _ := body.Get("id")
+	out, err := s.Submit(ctx, c.Workspace, api.TaskRequest{AgentID: p.AgentID, Description: "Join", UserID: p.UserID, Steps: steps})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{started.(string), out.TaskID} {
+		var stored store.StoredTask
+		if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, tx db.Session) (err error) {
+			stored, err = store.Runs{}.TaskToLaunch(ctx, tx, id)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := api.StepsOf(stored.Metadata); err != nil || !reflect.DeepEqual(got, steps) {
+			t.Fatalf("steps = %+v, %v", got, err)
+		}
+	}
+}
+
+func TestATaskStartsWithStepsWithoutBeingSaved(t *testing.T) {
+	s, p, _, _, _, ctx := createSurface(t)
+	c, _ := authn.CallerFrom(ctx)
+	steps := []api.TaskStep{{Key: "facts", Name: "facts", Ask: "Find", AgentID: "a1"}}
+	raw := json.RawMessage(`[{"key":"facts"}]`)
+	refusal := error(nil)
+	s.d.Steps = func(_ context.Context, got authn.Caller, in json.RawMessage) ([]api.TaskStep, error) {
+		if got.UserID != c.UserID || string(in) != string(raw) {
+			t.Errorf("asked for %s by %s", in, got.UserID)
+		}
+		return steps, refusal
+	}
+	created, err := s.Create(ctx, CreateRequest{AgentID: p.AgentID, Description: "Join", Steps: raw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, err := s.PlatformRuns().Start(ctx, c, api.RunStart{AgentID: p.AgentID, Description: "Join", Steps: raw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{created.Task.ID, started.RunID} {
+		var stored store.StoredTask
+		if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, tx db.Session) (err error) {
+			stored, err = store.Runs{}.TaskToLaunch(ctx, tx, id)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := api.StepsOf(stored.Metadata); err != nil || !reflect.DeepEqual(got, steps) {
+			t.Fatalf("steps = %+v, %v", got, err)
+		}
+	}
+	refusal = authz.ErrDenied
+	if _, err := s.Create(ctx, CreateRequest{AgentID: p.AgentID, Description: "Join", Steps: raw}); !errors.Is(err, authz.ErrDenied) {
+		t.Fatalf("steps the caller may not run: %v", err)
+	}
+	if _, err := s.PlatformRuns().Start(ctx, c, api.RunStart{AgentID: p.AgentID, Description: "Join", Steps: raw}); err == nil || err.Error() != "Permission denied" {
+		t.Fatalf("steps the caller may not run: %v", err)
 	}
 }
 

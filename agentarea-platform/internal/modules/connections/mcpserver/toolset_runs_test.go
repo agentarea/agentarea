@@ -13,7 +13,11 @@ import (
 type fakeRuns struct{ *recorder }
 
 func (f fakeRuns) Start(_ context.Context, _ authn.Caller, in runsapi.RunStart) (runsapi.RunStarted, error) {
-	f.saw("start %s %q approval=%v sched=%v", in.AgentID, in.Description, in.RequiresHumanApproval, in.ScheduledAt != nil)
+	steps := ""
+	if len(in.Steps) > 0 {
+		steps = " steps=" + string(in.Steps)
+	}
+	f.saw("start %s %q approval=%v sched=%v%s", in.AgentID, in.Description, in.RequiresHumanApproval, in.ScheduledAt != nil, steps)
 	if in.AgentID == "denied" {
 		return runsapi.RunStarted{}, errors.New("Permission denied")
 	}
@@ -98,6 +102,8 @@ func TestRunsToolset(t *testing.T) {
 	ts := toolsetNamed(t, Providers{Runs: fakeRuns{rec}}, "runs")
 	runToolCases(t, ts, rec, []toolCase{
 		{"runs_start", `{"agent_id":"a1","description":"Do it"}`, `start a1 "Do it" approval=false sched=false`, `"run_id":"r1"`, false},
+		{"runs_start", `{"agent_id":"a1","description":"Do it","steps":[{"key":"a"}]}`, `start a1 "Do it" approval=false sched=false steps=[{"key":"a"}]`, `"run_id":"r1"`, false},
+		{"runs_start", `{"agent_id":"a1","description":"Do it","steps":null}`, `start a1 "Do it" approval=false sched=false`, `"run_id":"r1"`, false},
 		{"runs_start", `{"agent_id":"denied","description":"Do it"}`, "", "Permission denied", true},
 		{"runs_list", `{}`, `list "" 20`, `"title":"Do it"`, false},
 		{"runs_list", `{"agent_id":"a1","limit":1000}`, `list "a1" 1000`, `"r1"`, false},

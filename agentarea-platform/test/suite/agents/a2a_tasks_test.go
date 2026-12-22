@@ -217,7 +217,7 @@ func TestA2ACancelTask(t *testing.T) {
 	id := task["id"].(string)
 	w.Member.Do(t, h.Request{Method: http.MethodPost, Path: "/v1/agents/" + agent + "/a2a/rpc", Body: map[string]any{
 		"jsonrpc": "2.0", "id": 7, "method": "CancelTask", "params": map[string]any{"id": id}}, Header: http.Header{"A2A-Version": {"1.0"}}}).
-		Expect(http.StatusForbidden).Match(h.Problem(http.StatusForbidden, "http_error", "Only a workspace admin may perform this action"))
+		Expect(http.StatusForbidden).Match(h.Problem(http.StatusForbidden, "http_error", "Insufficient permissions. Required: agent:execute"))
 	cancelled := rpcResult(t, w.Owner, agent, map[string]any{"jsonrpc": "2.0", "id": 8, "method": "CancelTask", "params": map[string]any{"id": id}})
 	if taskState(cancelled) != "TASK_STATE_CANCELED" {
 		t.Fatalf("%v", cancelled)

@@ -257,6 +257,10 @@ func (w *workspace) streamNamed(ctx context.Context, name string) (*string, erro
 	return &id, nil
 }
 
+func (w *workspace) tasksWithStep(ctx context.Context, id string) ([]catalogapi.BundleTaskHolder, error) {
+	return w.b.d.Tasks.TasksWithStep(ctx, w.c, id)
+}
+
 func (w *workspace) taskNamed(ctx context.Context, name string) ([]catalogapi.BundleTaskRef, error) {
 	return w.b.d.Tasks.TaskNamed(ctx, w.c, name)
 }

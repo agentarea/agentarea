@@ -5,6 +5,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 )
 
 // Principal is who an activity acts as: the run's agent in its workspace, for
@@ -322,6 +323,8 @@ type TaskStatus struct {
 	TokensUsed   *int64          `json:"tokens_used"`
 	Resume       *ResumeSnapshot `json:"resume"`
 	RunStartedAt *time.Time      `json:"run_started_at"`
+	// Steps is how far the run's steps got; nil for a run without steps.
+	Steps *domain.StepsState `json:"steps,omitempty"`
 }
 
 // RecordRequest is what a run records at once: rows, status, and the spend
@@ -414,6 +417,8 @@ type CreateDelegationTaskRequest struct {
 	OwnFiles bool `json:"own_files,omitempty"`
 	// Acceptance: the child is the saved task's acceptance check, run on its starter's grant.
 	Acceptance bool `json:"acceptance,omitempty"`
+	// Step: the child is this step of the run's saved task, run on its starter's grant.
+	Step *api.TaskStep `json:"step,omitempty"`
 }
 
 // HandOverFilesRequest asks to give ChildTaskID what ParentTaskID works with.
@@ -455,6 +460,7 @@ type CreateDelegationTaskResult struct {
 	Policy         api.Policy `json:"policy"`
 	Error          string     `json:"error"`
 	RunnerClientID string     `json:"runner_client_id,omitempty"`
+	NoRoom         bool       `json:"no_room,omitempty"`
 }
 
 // ContinueDelegationTaskRequest asks to continue ChildTaskID, a closed child of the run.

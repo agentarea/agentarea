@@ -9146,6 +9146,12 @@ export type ScheduleTaskCreate = {
    * Scheduled At
    */
   scheduled_at: string;
+  /**
+   * Steps
+   *
+   * Steps that run before this task's own agent, which then finishes the task from their results.
+   */
+  steps?: Array<TaskStep> | null;
   task_policy?: PolicyDocument | null;
   /**
    * POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it.
@@ -11016,6 +11022,12 @@ export type TaskCreate = {
    * Requires Human Approval
    */
   requires_human_approval?: boolean | null;
+  /**
+   * Steps
+   *
+   * Steps that run before this task's own agent, which then finishes the task from their results.
+   */
+  steps?: Array<TaskStep> | null;
   task_policy?: PolicyDocument | null;
   /**
    * POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it.
@@ -11081,6 +11093,12 @@ export type TaskDefinitionCreate = {
   parameters?: {
     [key: string]: unknown;
   };
+  /**
+   * Steps
+   *
+   * Steps that run before this task's own agent, which then finishes the task from their results.
+   */
+  steps?: Array<TaskStep> | null;
 };
 
 /**
@@ -11121,6 +11139,10 @@ export type TaskDefinitionResponse = {
   parameters: {
     [key: string]: unknown;
   };
+  /**
+   * Steps
+   */
+  steps?: Array<TaskStep> | null;
   /**
    * Updated At
    */
@@ -11173,6 +11195,12 @@ export type TaskDefinitionUpdate = {
   parameters?: {
     [key: string]: unknown;
   } | null;
+  /**
+   * Steps
+   *
+   * Null or an empty list removes the steps.
+   */
+  steps?: Array<TaskStep> | null;
 };
 
 /**
@@ -14309,6 +14337,58 @@ export type DataplaneRegistryCredentialResponse = {
    * Username
    */
   username: string;
+};
+
+/**
+ * TaskStep
+ *
+ * One step of a task, run once the steps it comes after are done: either a saved task (task_definition_id), or an agent (agent_id) and what it is asked (description).
+ */
+export type TaskStep = {
+  /**
+   * Key
+   *
+   * The step's name within this task.
+   */
+  key: string;
+  /**
+   * Task Definition Id
+   *
+   * UUID of the saved task the step runs; one without steps of its own. It brings its own agent, description, parameters and acceptance.
+   */
+  task_definition_id?: string | null;
+  /**
+   * Agent Id
+   *
+   * UUID of the agent that does the step.
+   */
+  agent_id?: string | null;
+  /**
+   * Description
+   *
+   * What that agent is asked.
+   */
+  description?: string | null;
+  /**
+   * Parameters
+   *
+   * The step's task parameters, as on a run.
+   */
+  parameters?: {
+    [key: string]: unknown;
+  } | null;
+  /**
+   * Acceptance
+   *
+   * Optional check of the step's result; the steps after it wait until it passes.
+   */
+  acceptance?: TaskAcceptance | null;
+  /**
+   * After
+   *
+   * Keys of the steps that must finish first. Steps waiting for nothing unfinished run at the same time.
+   */
+  after?: Array<string>;
 };
 
 /**

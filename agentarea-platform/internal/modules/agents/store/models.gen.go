@@ -41,4 +41,5 @@ type TaskDefinition struct {
 	AgentID     uuid.UUID
 	Parameters  []byte
 	Acceptance  []byte
+	Steps       []byte
 }

@@ -32,8 +32,12 @@ func taskDefOut(d store.TaskDefRow) (api.TaskDef, error) {
 	if err != nil {
 		return api.TaskDef{}, err
 	}
+	steps, err := api.DecodeTaskSteps(d.Steps)
+	if err != nil {
+		return api.TaskDef{}, err
+	}
 	return api.TaskDef{ID: d.ID.String(), Name: d.Name, Description: d.Description, AgentID: d.AgentID.String(),
-		Parameters: params, CreatedBy: d.CreatedBy, UpdatedAt: d.UpdatedAt, Acceptance: acceptance}, nil
+		Parameters: params, CreatedBy: d.CreatedBy, UpdatedAt: d.UpdatedAt, Acceptance: acceptance, Steps: steps}, nil
 }
 
 func taskDefNotFound(err error) error {
@@ -89,6 +93,24 @@ func (t TaskDefsToolset) Create(ctx context.Context, c authn.Caller, doc json.Ra
 		return api.TaskDef{}, err
 	}
 	return taskDefOut(d)
+}
+
+// ResolveSteps answers a refusal as the task definition routes do.
+func (t TaskDefsToolset) ResolveSteps(ctx context.Context, c authn.Caller, raw json.RawMessage) ([]api.ResolvedTaskStep, error) {
+	v, err := wirejson.Unmarshal(raw)
+	if err != nil {
+		return nil, err
+	}
+	var errs []httpx.FieldError
+	steps, _, ok := taskDefSteps(wirejson.Object{{Key: "steps", Value: v}}, &errs)
+	if !ok {
+		return nil, httpx.Validation(errs...)
+	}
+	out, err := t.TaskDefs.ResolveSteps(ctx, c, steps)
+	if he, known := mapTaskDefError(err); known {
+		return nil, he
+	}
+	return out, err
 }
 
 func (t TaskDefsToolset) Run(ctx context.Context, c authn.Caller, definitionID string, parameters json.RawMessage) (any, error) {

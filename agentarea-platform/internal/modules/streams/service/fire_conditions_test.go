@@ -259,3 +259,39 @@ func TestASavedTasksAcceptanceGoesWithItsFiring(t *testing.T) {
 		t.Fatalf("a saved task without a check gave its run %+v", reqs[1].Acceptance)
 	}
 }
+
+func TestASavedTasksStepsGoWithItsFiring(t *testing.T) {
+	g := newFireRig(t)
+	def := uuid.NewString()
+	steps := []runsapi.TaskStep{{Key: "facts", Ask: "Find"}, {Key: "text", Ask: "Write", After: []string{"facts"}}}
+	g.firing.Definitions = map[string]streamsapi.TaskDefinition{def: {Description: "Join", Steps: steps}}
+	n := cronNew(g.agent, true)
+	n.TaskDefinitionID, n.TaskParameters = &def, map[string]any{}
+	tr, err := g.svc.Create(g.ctx, n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, err := g.svc.Fire(g.ctx, g.ws, service.FireRequest{TriggerID: tr.ID, Data: map[string]any{}}); err != nil || f.Outcome != service.OutcomeReacted {
+		t.Fatalf("firing %+v %v", f, err)
+	}
+	if reqs := g.tasks.Submitted(); len(reqs) != 1 || !reflect.DeepEqual(reqs[0].Steps, steps) {
+		t.Fatalf("submitted %+v", reqs)
+	}
+}
+
+func TestASavedTaskThatCannotRunIsAFailedFiringNotARetry(t *testing.T) {
+	g := newFireRig(t)
+	def := uuid.NewString()
+	g.firing.Definitions = map[string]streamsapi.TaskDefinition{def: {Description: "Join"}}
+	n := cronNew(g.agent, true)
+	n.TaskDefinitionID, n.TaskParameters = &def, map[string]any{}
+	tr, err := g.svc.Create(g.ctx, n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.firing.DefinitionErr = domain.Invalid("step 'a': saved task x does not exist in this workspace")
+	f, err := g.svc.Fire(g.ctx, g.ws, service.FireRequest{TriggerID: tr.ID, Data: map[string]any{}, RaiseRetryable: true})
+	if err != nil || f.Outcome != service.OutcomeError || f.Execution == nil || !strings.Contains(f.Reason, "step 'a'") || len(g.tasks.Submitted()) != 0 {
+		t.Fatalf("firing %+v %v", f, err)
+	}
+}
