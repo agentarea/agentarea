@@ -56,9 +56,13 @@ type Runtime interface {
 
 // Target is a loaded instance: a container-backed one, or a URL one when URL is set.
 type Target struct {
-	InstanceID  string
-	WorkspaceID string
-	URL         *URLServer
+	InstanceID string
+	// ConnectionID and TaskID name what a task's copy is of; "" for a
+	// connection's own workload.
+	ConnectionID string
+	TaskID       string
+	WorkspaceID  string
+	URL          *URLServer
 }
 
 // URLServer is a url-transport instance.

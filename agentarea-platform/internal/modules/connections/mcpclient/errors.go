@@ -155,7 +155,11 @@ func bearerParams(challenge string) map[string]string {
 
 // StartupFailureError is a classified startup failure the demand gateway
 // answered with (X-AgentArea-MCP-Start-Failure).
-type StartupFailureError struct{ Detail string }
+type StartupFailureError struct {
+	Detail string
+	// NoCapacity: the start waits only for room, or for a machine to reconnect.
+	NoCapacity bool
+}
 
 func (e *StartupFailureError) Error() string {
 	return "MCP workload failed during startup: " + e.Detail
@@ -165,8 +169,6 @@ func (e *StartupFailureError) Error() string {
 type HTTPError struct {
 	URL    string
 	Status int
-	// NoCapacity: our gateway refused the start only for want of room.
-	NoCapacity bool
 }
 
 // noCapacityHeader is our gateway's (gateway.NoCapacityHeader); a server
@@ -174,9 +176,6 @@ type HTTPError struct {
 const noCapacityHeader = "X-AgentArea-MCP-No-Capacity"
 
 func (e *HTTPError) Error() string {
-	if e.NoCapacity {
-		return "every machine it may run on is full"
-	}
 	return fmt.Sprintf("Server error '%d' for url '%s'", e.Status, netguard.SafeURL(e.URL))
 }
 

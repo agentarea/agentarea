@@ -17,6 +17,10 @@ SELECT instance_id FROM mcp_runtime_instances WHERE connection_id = $1;
 SELECT r.instance_id FROM mcp_runtime_instances r JOIN connections c ON c.id = r.connection_id
 WHERE r.task_id = @task_id::text AND c.workspace_id = @workspace_id;
 
+-- name: DeleteOldDormantCopies :exec
+DELETE FROM mcp_runtime_instances
+WHERE connection_id IS NOT NULL AND state = 'dormant' AND updated_at < now() - make_interval(secs => @copy_seconds::float8);
+
 -- name: DeleteDormantCopy :exec
 DELETE FROM mcp_runtime_instances WHERE instance_id = $1 AND connection_id IS NOT NULL AND state = 'dormant';
 
@@ -55,17 +59,18 @@ DELETE FROM mcp_runtime_request_leases WHERE expires_at <= now();
 SELECT r.instance_id
 FROM mcp_runtime_instances r
 JOIN mcp_server_instances i ON i.id = COALESCE(r.connection_id, r.instance_id)
-WHERE ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => @idle_seconds::float8))
-    OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => @idle_seconds::float8)))
+WHERE ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN @idle_seconds::float8 ELSE @copy_seconds::float8 END))
+    OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN @idle_seconds::float8 ELSE @copy_seconds::float8 END)))
   AND i.transport IN ('docker', 'command')
+  AND (@idle_seconds::float8 > 0 OR r.connection_id IS NOT NULL)
   AND NOT EXISTS (SELECT 1 FROM mcp_runtime_request_leases l WHERE l.instance_id = r.instance_id AND l.expires_at > now());
 
 -- name: IdleEligible :one
 SELECT EXISTS (
   SELECT 1 FROM mcp_runtime_instances r
   WHERE r.instance_id = @instance_id
-    AND ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => @idle_seconds::float8))
-      OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => @idle_seconds::float8)))
+    AND ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN @idle_seconds::float8 ELSE @copy_seconds::float8 END))
+      OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN @idle_seconds::float8 ELSE @copy_seconds::float8 END)))
     AND NOT EXISTS (SELECT 1 FROM mcp_runtime_request_leases l WHERE l.instance_id = r.instance_id AND l.expires_at > now())
 );
 
@@ -93,9 +98,13 @@ WHERE r.instance_id = $1;
 -- name: CountByState :many
 SELECT state, count(*)::bigint AS n FROM mcp_runtime_instances GROUP BY state;
 
--- name: BindDataplane :exec
-INSERT INTO mcp_runtime_instances (instance_id, generation, state, last_used_at, updated_at, dataplane_id, memory_bytes)
-VALUES (@instance_id, 0, 'dormant', now(), now(), @dataplane_id, NULLIF(@memory_bytes::bigint, 0))
+-- name: BindDataplane :execrows
+INSERT INTO mcp_runtime_instances (instance_id, connection_id, task_id, generation, state, last_used_at, updated_at, dataplane_id, memory_bytes)
+SELECT @instance_id, c.connection_id, c.task_id, 0, 'dormant', now(), now(), @dataplane_id, NULLIF(@memory_bytes::bigint, 0)
+FROM (SELECT r.connection_id, r.task_id FROM mcp_runtime_instances r WHERE r.instance_id = @instance_id
+  UNION ALL
+  SELECT NULL, NULL FROM mcp_server_instances i WHERE i.id = @instance_id
+    AND NOT EXISTS (SELECT 1 FROM mcp_runtime_instances x WHERE x.instance_id = @instance_id)) c
 ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id, memory_bytes = EXCLUDED.memory_bytes;
 
 -- name: UnbindDataplane :exec

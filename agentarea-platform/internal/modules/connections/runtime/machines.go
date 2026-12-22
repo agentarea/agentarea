@@ -89,8 +89,9 @@ func (e *NoDataplaneError) Error() string {
 // FailureReason is what the caller is told.
 func (e *NoDataplaneError) FailureReason() string { return e.Error() }
 
-// NoCapacity is a refusal that ends when another workload stops.
-func (e *NoDataplaneError) NoCapacity() bool { return e.Full }
+// NoCapacity is a refusal that ends by itself soon: another workload stops,
+// or the machine reconnects.
+func (e *NoDataplaneError) NoCapacity() bool { return e.Full || e.Reconnecting }
 
 // RetryDelay is when a machine may have connected.
 func (e *NoDataplaneError) RetryDelay() time.Duration { return noDataplaneRetry }
@@ -467,8 +468,12 @@ func (r *Runtime) bind(ctx context.Context, instanceID, machineID string, memory
 		return fmt.Errorf("data plane id %q: %w", machineID, err)
 	}
 	return r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
-		return store.New(q).BindDataplane(ctx, store.BindDataplaneParams{InstanceID: id, DataplaneID: uuid.NullUUID{UUID: m, Valid: true},
+		n, err := store.New(q).BindDataplane(ctx, store.BindDataplaneParams{InstanceID: id, DataplaneID: uuid.NullUUID{UUID: m, Valid: true},
 			MemoryBytes: memoryBytes})
+		if err == nil && n == 0 {
+			return gateway.ErrInstanceNotFound
+		}
+		return err
 	})
 }
 

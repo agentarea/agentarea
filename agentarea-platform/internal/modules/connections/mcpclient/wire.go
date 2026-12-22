@@ -370,7 +370,7 @@ func openLegacySSE(ctx context.Context, x exchange, rawURL string) (*legacySSE, 
 	if resp.StatusCode != http.StatusOK {
 		_ = resp.Body.Close()
 		cancel()
-		return nil, &HTTPError{URL: rawURL, Status: resp.StatusCode, NoCapacity: resp.Header.Get(noCapacityHeader) != ""}
+		return nil, &HTTPError{URL: rawURL, Status: resp.StatusCode}
 	}
 	s := &legacySSE{exchange: x, url: rawURL, cancel: cancel, body: resp.Body,
 		waiting: map[int64]chan inbound{}, notes: map[int64]func(inbound){}, done: make(chan struct{})}
@@ -468,7 +468,7 @@ func (s *legacySSE) postJSON(ctx context.Context, msg outbound, h http.Header) e
 		return NewUnauthorizedError(s.endpoint, resp.StatusCode, resp.Header.Get("WWW-Authenticate"))
 	}
 	if resp.StatusCode >= 300 {
-		return &HTTPError{URL: s.endpoint, Status: resp.StatusCode, NoCapacity: resp.Header.Get(noCapacityHeader) != ""}
+		return &HTTPError{URL: s.endpoint, Status: resp.StatusCode}
 	}
 	return nil
 }

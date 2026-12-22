@@ -137,7 +137,7 @@ func (r *Runtime) buildSpec(ctx context.Context, inst *instance) (workload.Spec,
 		return workload.Spec{}, &SpecRefusedError{Reason: fmt.Sprintf(
 			"image %s speaks stdio; an image runs only when it serves MCP over HTTP on a port, so use the server's npm or PyPI package instead", image)}
 	}
-	spec := workload.Spec{InstanceID: inst.ID, WorkspaceID: inst.WorkspaceID, Name: inst.ID, ServiceName: inst.ID}
+	spec := workload.Spec{InstanceID: inst.ID, ConnectionID: inst.ConnectionID, WorkspaceID: inst.WorkspaceID, Name: inst.ID, ServiceName: inst.ID}
 	if err := r.applyTransport(&spec, js); err != nil {
 		return workload.Spec{}, err
 	}

@@ -3,7 +3,9 @@ package workflows
 import (
 	"errors"
 	"sort"
+	"time"
 
+	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
@@ -48,10 +50,10 @@ func AgentExecutionWorkflow(ctx workflow.Context, req AgentRunRequest) (AgentRun
 const versionReleaseServers = "release-task-servers"
 
 // releaseServers frees what the run's own MCP servers hold, for the tasks
-// that wait for room. The run's outcome is recorded: a failure is only
-// logged, and the servers stop at their idle timeout.
+// that wait for room. A workflow of its own does it: the run closes at once,
+// so a message sent now starts the next turn instead of reaching this one.
 func (r *agentRun) releaseServers(ctx workflow.Context) {
-	if r.taskID == "" || r.toolCallsUsed == 0 {
+	if r.taskID == "" || r.toolCallsUsed == 0 || !r.callsMCP() {
 		return
 	}
 	dctx, cancel := workflow.NewDisconnectedContext(ctx)
@@ -59,10 +61,29 @@ func (r *agentRun) releaseServers(ctx workflow.Context) {
 	if workflow.GetVersion(dctx, versionReleaseServers, workflow.DefaultVersion, 1) == workflow.DefaultVersion {
 		return
 	}
+	cctx := workflow.WithChildOptions(dctx, workflow.ChildWorkflowOptions{
+		WorkflowID: "release-servers-" + r.executionID, TaskQueue: r.queue, WorkflowExecutionTimeout: time.Hour,
+		ParentClosePolicy: enumspb.PARENT_CLOSE_POLICY_ABANDON,
+	})
 	req := ReleaseTaskServersRequest{Principal: r.principal, TaskID: r.taskID}
-	if err := workflow.ExecuteActivity(activityCtx(dctx, api.ActivityReleaseTaskServers, "", 0), api.ActivityReleaseTaskServers, req).Get(dctx, nil); err != nil {
-		workflow.GetLogger(ctx).Error("releasing the task's MCP servers failed", "error", err)
+	if err := workflow.ExecuteChildWorkflow(cctx, api.WorkflowReleaseTaskServers, req).GetChildWorkflowExecution().Get(dctx, nil); err != nil {
+		workflow.GetLogger(ctx).Error("starting the release of the task's MCP servers failed", "error", err)
 	}
+}
+
+func (r *agentRun) callsMCP() bool {
+	for _, b := range r.cfg.Bindings {
+		if b.MCP != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// ReleaseTaskServersWorkflow stops the MCP servers that ran for one task
+// alone. When it cannot, they stop at their idle timeout.
+func ReleaseTaskServersWorkflow(ctx workflow.Context, req ReleaseTaskServersRequest) error {
+	return workflow.ExecuteActivity(activityCtx(ctx, api.ActivityReleaseTaskServers, "", 0), api.ActivityReleaseTaskServers, req).Get(ctx, nil)
 }
 
 func (r *agentRun) run(ctx workflow.Context, req AgentRunRequest) (AgentRunResult, error) {

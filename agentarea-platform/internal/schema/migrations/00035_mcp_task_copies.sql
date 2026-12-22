@@ -4,6 +4,7 @@
 -- connection_id, and a trigger deletes the connection's own row with it.
 
 -- +goose Up
+SET LOCAL lock_timeout = '5s';
 ALTER TABLE public.mcp_runtime_instances
     ADD COLUMN connection_id uuid CONSTRAINT fk_mcp_runtime_instances_connection_id REFERENCES public.mcp_server_instances (id) ON DELETE CASCADE,
     ADD COLUMN task_id text,

@@ -58,8 +58,12 @@ type Spec struct {
 	RuntimeClass  string `json:"runtime_class,omitempty"`
 	IsolationTier string `json:"isolation_tier,omitempty"`
 	InstanceID    string `json:"instance_id"`
-	WorkspaceID   string `json:"workspace_id,omitempty"`
-	ServiceName   string `json:"service_name"`
+	// ConnectionID is who the server is told it is (MCP_INSTANCE_ID), and whom
+	// its storage and context keys are for; "" is InstanceID. A task's copy
+	// has an InstanceID of its own.
+	ConnectionID string `json:"connection_id,omitempty"`
+	WorkspaceID  string `json:"workspace_id,omitempty"`
+	ServiceName  string `json:"service_name"`
 	// EgressExit is the exit the instance's json_spec names and
 	// EgressRequired whether its server requires one, for the spec hook; they
 	// never reach a backend.
@@ -70,6 +74,14 @@ type Spec struct {
 	// machine carries one; the backend uses it for that pull and keeps it
 	// nowhere: not on disk, not in a runtime's config, not in a Status.
 	PullAuth *dataplanesapi.RegistryAuth `json:"pull_auth,omitempty"`
+}
+
+// Identity is the id the server is told it has.
+func (s Spec) Identity() string {
+	if s.ConnectionID != "" {
+		return s.ConnectionID
+	}
+	return s.InstanceID
 }
 
 // PullRefusedError is a registry that would not let the host pull an image.

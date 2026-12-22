@@ -255,6 +255,13 @@ hours, without calling the model. There is no order among waiting tasks. For
 example, a machine with 8 GB free runs four 2 GB browsers at once; of ten
 tasks, six wait until others end.
 
+A server whose limit is more than any of the machines has in total fails at
+once: waiting would not help. A connection that names one machine is checked
+the same way, with or without copies, when that machine reports its memory.
+
+Tasks of an agent that runs on a client (Codex or Claude Code) still share the
+connection's own server.
+
 ## Isolation
 
 By default the machine runs every MCP server under gVisor

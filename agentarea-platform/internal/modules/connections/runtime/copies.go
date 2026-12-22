@@ -38,13 +38,38 @@ func (r *Runtime) loadFor(ctx context.Context, connectionID, taskID string) (loa
 		return loaded{}, err
 	}
 	id := uuid.NewSHA1(conn, []byte(taskID))
+	target := gateway.Target{InstanceID: id.String(), WorkspaceID: l.target.WorkspaceID, ConnectionID: connectionID, TaskID: taskID}
+	if err := r.ensureCopy(ctx, target); err != nil {
+		return loaded{}, err
+	}
+	if l, err = r.load(ctx, id.String()); err != nil {
+		return loaded{}, err
+	}
+	l.target = target
+	return l, nil
+}
+
+// ensureCopy records a task's copy. Its row goes when it stops, so a call
+// that waited for the reaper records it again.
+func (r *Runtime) ensureCopy(ctx context.Context, t gateway.Target) error {
+	if t.TaskID == "" {
+		return nil
+	}
+	id, err := parseID(t.InstanceID)
+	if err != nil {
+		return err
+	}
+	conn, err := parseID(t.ConnectionID)
+	if err != nil {
+		return err
+	}
 	if err := r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
 		return store.New(q).EnsureCopy(ctx, store.EnsureCopyParams{InstanceID: id,
-			ConnectionID: uuid.NullUUID{UUID: conn, Valid: true}, TaskID: taskID})
+			ConnectionID: uuid.NullUUID{UUID: conn, Valid: true}, TaskID: t.TaskID})
 	}); err != nil {
-		return loaded{}, fmt.Errorf("record the copy of MCP instance %s for task %s: %w", connectionID, taskID, err)
+		return fmt.Errorf("record the copy of MCP instance %s for task %s: %w", t.ConnectionID, t.TaskID, err)
 	}
-	return r.load(ctx, id.String())
+	return nil
 }
 
 func (r *Runtime) isCopy(ctx context.Context, instanceID string) (bool, error) {
@@ -69,6 +94,7 @@ func (r *Runtime) forgetCopy(ctx context.Context, inst *instance) error {
 	if inst.TaskID == "" {
 		return nil
 	}
+	r.clearFailure(inst.ID)
 	id, err := parseID(inst.ID)
 	if err != nil {
 		return err
@@ -104,6 +130,18 @@ func (r *Runtime) stopCopies(ctx context.Context, reason string, list func(*stor
 		return err
 	}); err != nil {
 		return fmt.Errorf("list the task copies of an MCP server: %w", err)
+	}
+	// None is stopped while one is busy: a refused change leaves every task as it was.
+	for _, id := range ids {
+		if err := r.readQ(ctx, func(s *store.Queries) error {
+			active, err := s.LiveLeaseExists(ctx, id)
+			if err == nil && active {
+				return gateway.ErrInstanceBusy
+			}
+			return err
+		}); err != nil {
+			return err
+		}
 	}
 	var errs []error
 	for _, id := range ids {

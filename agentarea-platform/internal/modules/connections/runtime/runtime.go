@@ -175,6 +175,9 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 	if err != nil {
 		return gateway.Admission{}, fmt.Errorf("request id: %w", err)
 	}
+	if err := r.ensureCopy(ctx, t); err != nil {
+		return gateway.Admission{}, err
+	}
 	inst, err := r.loadContainer(ctx, t.InstanceID)
 	if err != nil {
 		return gateway.Admission{}, err
@@ -184,6 +187,9 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 	var upstream string
 	err = r.withInstanceLock(startCtx, t.InstanceID, func(ctx context.Context) error {
 		defer func(began time.Time) { report.Total = time.Since(began) }(time.Now())
+		if err := r.ensureCopy(ctx, t); err != nil {
+			return err
+		}
 		if err := r.place(ctx, inst); err != nil {
 			report.Fail(gateway.StepAdmission)
 			return err
@@ -412,13 +418,13 @@ func (r *Runtime) Reservation(ctx context.Context) (workload.Reservation, error)
 	return r.d.Backend.Reservation(ctx)
 }
 
-// Run reaps idle workloads every sweep interval until ctx ends; an idle
-// timeout of zero disables reaping.
+// copyIdleTimeout is when a task's copy stops on a deployment that keeps
+// connections' own servers running: its task may have ended without a word.
+const copyIdleTimeout = 30 * time.Minute
+
+// Run reaps idle workloads every sweep interval until ctx ends; with an idle
+// timeout of zero only tasks' copies are.
 func (r *Runtime) Run(ctx context.Context) error {
-	if r.d.Config.IdleTimeout == 0 {
-		<-ctx.Done()
-		return nil
-	}
 	t := time.NewTicker(r.d.Config.SweepInterval)
 	defer t.Stop()
 	for {

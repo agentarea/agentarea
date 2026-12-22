@@ -185,8 +185,7 @@ func (s *Service) ExecuteTool(ctx context.Context, ws scope.Workspace, call api.
 		if c, ok := errors.AsType[*notConnected](err); ok && ctx.Err() == nil && unreachable(c.err) {
 			msg := "could not connect to the MCP server"
 			s.stampDispatch(inst.ID, &msg)
-			he, answered := errors.AsType[*mcpclient.HTTPError](c.err)
-			return api.MCPResult{}, &api.ServerUnreachableError{Server: inst.Name, NoCapacity: answered && he.NoCapacity, Err: c.err}
+			return api.MCPResult{}, &api.ServerUnreachableError{Server: inst.Name, NoCapacity: noCapacity(c.err), Err: c.err}
 		}
 		if mcpclient.IsTimeout(err) {
 			reason := "no result within " + strconv.FormatFloat(timeout.Seconds(), 'g', -1, 64) + " s"
@@ -300,13 +299,19 @@ func (e *notConnected) Unwrap() error { return e.err }
 // unreachable is a connection that never reached the server: the network
 // failed, or a gateway in front of it answered that it is not there.
 func unreachable(err error) bool {
-	if mcpclient.IsTransient(err) {
+	if mcpclient.IsTransient(err) || noCapacity(err) {
 		return true
 	}
 	if he, ok := errors.AsType[*mcpclient.HTTPError](err); ok {
 		return he.Status == http.StatusBadGateway || he.Status == http.StatusServiceUnavailable || he.Status == http.StatusGatewayTimeout
 	}
 	return false
+}
+
+// noCapacity is a start our gateway refused only until there is room.
+func noCapacity(err error) bool {
+	sf, ok := errors.AsType[*mcpclient.StartupFailureError](err)
+	return ok && sf.NoCapacity
 }
 
 // callOnce connects and runs one call on its own connection; a server that

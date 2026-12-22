@@ -2,12 +2,13 @@ package api
 
 // Workflow names. The run surface in serve starts and signals them.
 const (
-	WorkflowAgentExecution    = "AgentExecutionWorkflow"
-	WorkflowRemoteDelegation  = "RemoteDelegationWorkflow"
-	WorkflowUndispatchedTasks = "UndispatchedTaskReconcilerWorkflow"
-	WorkflowCronScheduleSync  = "CronScheduleSyncWorkflow"
-	WorkflowTriggerExecution  = "TriggerExecutionWorkflow"
-	WorkflowTriggerBatch      = "TriggerBatchWorkflow"
+	WorkflowAgentExecution     = "AgentExecutionWorkflow"
+	WorkflowRemoteDelegation   = "RemoteDelegationWorkflow"
+	WorkflowReleaseTaskServers = "ReleaseTaskServersWorkflow"
+	WorkflowUndispatchedTasks  = "UndispatchedTaskReconcilerWorkflow"
+	WorkflowCronScheduleSync   = "CronScheduleSyncWorkflow"
+	WorkflowTriggerExecution   = "TriggerExecutionWorkflow"
+	WorkflowTriggerBatch       = "TriggerBatchWorkflow"
 )
 
 // Activity names as registered. Names a Python activity kept keep its name, so

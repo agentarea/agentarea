@@ -39,9 +39,13 @@ func (q *Queries) BeginRetirement(ctx context.Context, instanceID uuid.UUID) err
 	return err
 }
 
-const bindDataplane = `-- name: BindDataplane :exec
-INSERT INTO mcp_runtime_instances (instance_id, generation, state, last_used_at, updated_at, dataplane_id, memory_bytes)
-VALUES ($1, 0, 'dormant', now(), now(), $2, NULLIF($3::bigint, 0))
+const bindDataplane = `-- name: BindDataplane :execrows
+INSERT INTO mcp_runtime_instances (instance_id, connection_id, task_id, generation, state, last_used_at, updated_at, dataplane_id, memory_bytes)
+SELECT $1, c.connection_id, c.task_id, 0, 'dormant', now(), now(), $2, NULLIF($3::bigint, 0)
+FROM (SELECT r.connection_id, r.task_id FROM mcp_runtime_instances r WHERE r.instance_id = $1
+  UNION ALL
+  SELECT NULL, NULL FROM mcp_server_instances i WHERE i.id = $1
+    AND NOT EXISTS (SELECT 1 FROM mcp_runtime_instances x WHERE x.instance_id = $1)) c
 ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id, memory_bytes = EXCLUDED.memory_bytes
 `
 
@@ -51,9 +55,12 @@ type BindDataplaneParams struct {
 	MemoryBytes int64
 }
 
-func (q *Queries) BindDataplane(ctx context.Context, arg BindDataplaneParams) error {
-	_, err := q.db.Exec(ctx, bindDataplane, arg.InstanceID, arg.DataplaneID, arg.MemoryBytes)
-	return err
+func (q *Queries) BindDataplane(ctx context.Context, arg BindDataplaneParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bindDataplane, arg.InstanceID, arg.DataplaneID, arg.MemoryBytes)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const boundTo = `-- name: BoundTo :many
@@ -212,6 +219,16 @@ func (q *Queries) DeleteExpiredLeases(ctx context.Context) error {
 	return err
 }
 
+const deleteOldDormantCopies = `-- name: DeleteOldDormantCopies :exec
+DELETE FROM mcp_runtime_instances
+WHERE connection_id IS NOT NULL AND state = 'dormant' AND updated_at < now() - make_interval(secs => $1::float8)
+`
+
+func (q *Queries) DeleteOldDormantCopies(ctx context.Context, copySeconds float64) error {
+	_, err := q.db.Exec(ctx, deleteOldDormantCopies, copySeconds)
+	return err
+}
+
 const ensureCopy = `-- name: EnsureCopy :exec
 INSERT INTO mcp_runtime_instances (instance_id, connection_id, task_id, generation, state, last_used_at, updated_at)
 VALUES ($1, $2, $3::text, 0, 'dormant', now(), now())
@@ -268,14 +285,20 @@ const idleCandidates = `-- name: IdleCandidates :many
 SELECT r.instance_id
 FROM mcp_runtime_instances r
 JOIN mcp_server_instances i ON i.id = COALESCE(r.connection_id, r.instance_id)
-WHERE ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => $1::float8))
-    OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => $1::float8)))
+WHERE ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN $1::float8 ELSE $2::float8 END))
+    OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN $1::float8 ELSE $2::float8 END)))
   AND i.transport IN ('docker', 'command')
+  AND ($1::float8 > 0 OR r.connection_id IS NOT NULL)
   AND NOT EXISTS (SELECT 1 FROM mcp_runtime_request_leases l WHERE l.instance_id = r.instance_id AND l.expires_at > now())
 `
 
-func (q *Queries) IdleCandidates(ctx context.Context, idleSeconds float64) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, idleCandidates, idleSeconds)
+type IdleCandidatesParams struct {
+	IdleSeconds float64
+	CopySeconds float64
+}
+
+func (q *Queries) IdleCandidates(ctx context.Context, arg IdleCandidatesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, idleCandidates, arg.IdleSeconds, arg.CopySeconds)
 	if err != nil {
 		return nil, err
 	}
@@ -298,8 +321,8 @@ const idleEligible = `-- name: IdleEligible :one
 SELECT EXISTS (
   SELECT 1 FROM mcp_runtime_instances r
   WHERE r.instance_id = $1
-    AND ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => $2::float8))
-      OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => $2::float8)))
+    AND ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN $2::float8 ELSE $3::float8 END))
+      OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN $2::float8 ELSE $3::float8 END)))
     AND NOT EXISTS (SELECT 1 FROM mcp_runtime_request_leases l WHERE l.instance_id = r.instance_id AND l.expires_at > now())
 )
 `
@@ -307,10 +330,11 @@ SELECT EXISTS (
 type IdleEligibleParams struct {
 	InstanceID  uuid.UUID
 	IdleSeconds float64
+	CopySeconds float64
 }
 
 func (q *Queries) IdleEligible(ctx context.Context, arg IdleEligibleParams) (bool, error) {
-	row := q.db.QueryRow(ctx, idleEligible, arg.InstanceID, arg.IdleSeconds)
+	row := q.db.QueryRow(ctx, idleEligible, arg.InstanceID, arg.IdleSeconds, arg.CopySeconds)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

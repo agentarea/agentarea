@@ -91,7 +91,7 @@ func (c Config) fromSpec(spec workload.Spec) (container, error) {
 	if env == nil {
 		env = map[string]string{}
 	}
-	env[envInstanceID] = spec.InstanceID
+	env[envInstanceID] = spec.Identity()
 	env[envServiceName] = spec.ServiceName
 	env[envPort] = strconv.Itoa(spec.Port)
 	return container{
