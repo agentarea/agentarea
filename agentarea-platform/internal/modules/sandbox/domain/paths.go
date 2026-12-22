@@ -13,6 +13,20 @@ import (
 // (service.py MAX_WRITE_PATH_BYTES).
 const MaxWritePathBytes = 900
 
+// MaxNameBytes bounds one file or folder name of a written path: file systems, and the object
+// stores kept on them, take no longer one.
+const MaxNameBytes = 255
+
+// NameTooLong is the first name in p longer than MaxNameBytes, "" when there is none.
+func NameTooLong(p string) string {
+	for _, name := range strings.Split(p, "/") {
+		if len(name) > MaxNameBytes {
+			return name
+		}
+	}
+	return ""
+}
+
 // TrashPrefix is where archived files live (service.py TRASH_PREFIX).
 const TrashPrefix = ".trash/"
 
@@ -190,6 +204,9 @@ func ResolveWritePath(p, filename string) (string, error) {
 	}
 	if len(resolved) > MaxWritePathBytes {
 		return "", invalid("workspace path exceeds %d bytes of UTF-8", MaxWritePathBytes)
+	}
+	if NameTooLong(resolved) != "" {
+		return "", invalid("a file or folder name in the workspace path exceeds %d bytes of UTF-8", MaxNameBytes)
 	}
 	if IsReservedPath(resolved) {
 		return "", invalid("%s is a reserved prefix and cannot be written directly", PyRepr(resolved))

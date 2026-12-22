@@ -125,6 +125,9 @@ func (a *Artifacts) writeKey(workspaceID, path string) (string, error) {
 	if len(strings.TrimLeft(path, "/")) > domain.MaxWritePathBytes {
 		return "", &InvalidPathError{Msg: fmt.Sprintf("path is too long: a written path may not exceed %d bytes", domain.MaxWritePathBytes)}
 	}
+	if domain.NameTooLong(path) != "" {
+		return "", &InvalidPathError{Msg: fmt.Sprintf("path is too long: a file or folder name may not exceed %d bytes", domain.MaxNameBytes)}
+	}
 	return k, nil
 }
 

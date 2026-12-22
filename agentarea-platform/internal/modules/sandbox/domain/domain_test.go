@@ -47,6 +47,15 @@ func TestResolveWritePath(t *testing.T) {
 	if _, err := ResolveWritePath(strings.Repeat("a", MaxWritePathBytes+1), ""); err == nil {
 		t.Fatal("over-long path accepted")
 	}
+	longest := strings.Repeat("я", 127)
+	if p, err := ResolveWritePath("отчёты/"+longest, ""); err != nil || p != "отчёты/"+longest {
+		t.Fatalf("a name of 254 bytes: %q, %v", p, err)
+	}
+	for _, p := range []string{longest + "яя", "docs/" + strings.Repeat("a", 256) + "/x.txt"} {
+		if _, err := ResolveWritePath(p, ""); err == nil || !IsWorkspaceError(err) {
+			t.Fatalf("a name no file store takes: %v", err)
+		}
+	}
 }
 
 func TestTaskWorkspacePath(t *testing.T) {
