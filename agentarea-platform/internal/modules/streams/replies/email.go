@@ -39,7 +39,7 @@ func (Email) Format(s Send) (string, error) {
 	case "task.completed":
 		return htmlWrap("Task Complete", "<p>"+escapeHTML(pyStr(firstTruthy(d, "final_response", "result"), "Task completed."))+"</p>", "success"), nil
 	case "task.failed":
-		return htmlWrap("Task Failed", "<p><strong>Error:</strong> "+escapeHTML(pyStr(get(d, "error"), "Unknown error"))+"</p>", "error"), nil
+		return htmlWrap("Task Failed", "<p><strong>Error:</strong> "+escapeHTML(failureText(d))+"</p>", "error"), nil
 	case "task.cancelled":
 		return htmlWrap("Task Cancelled", "<p>The task was cancelled.</p>", "warning"), nil
 	case "approval.requested":
