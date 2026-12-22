@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -24,6 +25,8 @@ func ValidWorkspaceReference(ref string) bool { return workspaceReference.MatchS
 type Auth struct {
 	Gate   authn.Gate
 	APIURL string
+	// MCPURL is the origin of the host that serves only MCP; empty: none.
+	MCPURL string
 	// AdmitTurn lets a runner turn's token in (the client endpoint only).
 	AdmitTurn bool
 	Log       *slog.Logger
@@ -70,7 +73,7 @@ func (a Auth) Wrap(next http.Handler, mount func(r *http.Request) Mount) http.Ha
 				return
 			}
 			a.log().Info("MCP auth: rejecting unauthenticated request", "method", method)
-			w.Header().Set("WWW-Authenticate", a.challenge(m.Resource))
+			w.Header().Set("WWW-Authenticate", a.challenge(r.Host, m.Resource))
 			WriteError(w, http.StatusUnauthorized, id, &Error{Code: CodeInvalidRequest, Message: "Authentication required. Provide a valid Bearer token."})
 			return
 		}
@@ -93,8 +96,17 @@ func bearer(header string) (string, bool) {
 	return header[len(pre):], true
 }
 
-func (a Auth) challenge(resource string) string {
-	location := strings.TrimRight(a.APIURL, "/") + "/.well-known/oauth-protected-resource"
+// PublicBase is the public origin a request to host is answered as: mcpURL when
+// it came to that host, else the API's. Any other Host never reaches a document.
+func PublicBase(apiURL, mcpURL, host string) string {
+	if u, err := url.Parse(mcpURL); err == nil && u.Host != "" && strings.EqualFold(u.Host, host) {
+		return mcpURL
+	}
+	return strings.TrimRight(apiURL, "/")
+}
+
+func (a Auth) challenge(host, resource string) string {
+	location := PublicBase(a.APIURL, a.MCPURL, host) + "/.well-known/oauth-protected-resource"
 	if r := strings.Trim(resource, "/"); r != "" {
 		location += "/" + r
 	}

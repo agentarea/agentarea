@@ -16,6 +16,9 @@ type Config struct {
 	// email and profile claims.
 	KratosAdminURL  string
 	HydraBrowserURL string
+	// MCPURL is AGENTAREA_MCP_URL, the origin of a host that serves only MCP
+	// beside the API's own /mcp; empty when there is none.
+	MCPURL string
 	// OAuthScopes is AGENTAREA_MCP_OAUTH_SCOPES split on whitespace.
 	OAuthScopes []string
 	// OAuthApps are the operator's registered OAuth apps, one per issuer.

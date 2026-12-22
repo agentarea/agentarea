@@ -8,6 +8,8 @@ import (
 	"encoding/pem"
 	"strings"
 	"testing"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
 )
 
 func TestParseOAuthAppsInstallURL(t *testing.T) {
@@ -79,6 +81,22 @@ func TestParseOAuthAppsInstallationTokens(t *testing.T) {
 		}
 		if strings.Contains(err.Error(), "BEGIN") || strings.Contains(err.Error(), "not a key") {
 			t.Fatalf("%s: error echoes the key: %v", name, err)
+		}
+	}
+}
+
+func TestMCPURLIsAnOrigin(t *testing.T) {
+	for v, want := range map[string]string{"": "", "https://mcp.example.com": "https://mcp.example.com", "https://mcp.example.com/": "https://mcp.example.com"} {
+		l := config.FromMap(map[string]string{"AGENTAREA_MCP_URL": v})
+		if got := LoadConfig(l).MCPURL; got != want || l.Err() != nil {
+			t.Errorf("%q: %q, %v", v, got, l.Err())
+		}
+	}
+	for _, bad := range []string{"mcp.example.com", "ftp://mcp.example.com", "https://", "https://mcp.example.com/mcp", "https://mcp.example.com?a=b", "https://u@mcp.example.com"} {
+		l := config.FromMap(map[string]string{"AGENTAREA_MCP_URL": bad})
+		LoadConfig(l)
+		if err := l.Err(); err == nil || !strings.Contains(err.Error(), "AGENTAREA_MCP_URL") {
+			t.Errorf("%q: %v", bad, err)
 		}
 	}
 }

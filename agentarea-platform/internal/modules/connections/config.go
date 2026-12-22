@@ -3,6 +3,7 @@ package connections
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,6 +27,12 @@ func LoadConfig(l *config.Loader) Config {
 		OAuthScopes:     strings.Fields(l.StringEnv("AGENTAREA_MCP_OAUTH_SCOPES", "openid offline_access offline email profile")),
 	}
 	c.GatewaySecret, _ = l.OptionalEnv("AGENTAREA_MCP_GATEWAY_SECRET")
+	if raw, ok := l.OptionalEnv("AGENTAREA_MCP_URL"); ok && raw != "" {
+		if err := checkMCPURL(raw); err != nil {
+			l.Fail("AGENTAREA_MCP_URL", err)
+		}
+		c.MCPURL = strings.TrimRight(raw, "/")
+	}
 	if raw, ok := l.OptionalEnv("AGENTAREA_MCP_OAUTH_APPS"); ok {
 		apps, err := parseOAuthApps(raw)
 		if err != nil {
@@ -34,6 +41,15 @@ func LoadConfig(l *config.Loader) Config {
 		c.OAuthApps = apps
 	}
 	return c
+}
+
+func checkMCPURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return fmt.Errorf("must be an http(s) origin, e.g. https://mcp.example.com; got %q", raw)
+	}
+	return nil
 }
 
 // parseOAuthApps reads AGENTAREA_MCP_OAUTH_APPS without echoing its secrets.
