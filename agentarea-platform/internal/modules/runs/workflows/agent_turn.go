@@ -39,30 +39,7 @@ func (r *agentRun) executeIteration(ctx workflow.Context) error {
 	}
 	if err == nil {
 		r.emit(ctx, domain.EventTurnCompleted, map[string]any{"iteration": iteration, "total_cost": r.cost.String()})
-		if r.awaitingInput {
-			status := "waiting"
-			if r.isDelegationChild() {
-				status = "completed"
-			}
-			data := map[string]any{
-				"success": true, "iterations_completed": r.iteration, "total_cost": r.cost.String(),
-				"tokens_used": r.tokensUsed, "result": nullable(r.finalResponse), "validation_state": r.validationState,
-				"execution_status": status,
-			}
-			if r.blockedReason != "" {
-				data["blocked_reason"] = r.blockedReason
-			}
-			r.emit(ctx, domain.EventTaskCompleted, data)
-			r.completionPublished = true
-		}
-		if r.completedStatus != nil {
-			st := *r.completedStatus
-			r.completedStatus = nil
-			if err := r.persistStatus(ctx, st); err != nil {
-				return err
-			}
-		}
-		return r.publish(ctx)
+		return r.publishAnswer(ctx)
 	}
 	switch {
 	case isCancellation(err) || ctx.Err() != nil:
@@ -90,6 +67,34 @@ func (r *agentRun) executeIteration(ctx workflow.Context) error {
 	}
 	r.abortTurn(ctx, iteration, "failed")
 	return err
+}
+
+// publishAnswer records what the turn answered, when it ended the task.
+func (r *agentRun) publishAnswer(ctx workflow.Context) error {
+	if r.awaitingInput {
+		status := "waiting"
+		if r.isDelegationChild() {
+			status = "completed"
+		}
+		data := map[string]any{
+			"success": true, "iterations_completed": r.iteration, "total_cost": r.cost.String(),
+			"tokens_used": r.tokensUsed, "result": nullable(r.finalResponse), "validation_state": r.validationState,
+			"execution_status": status,
+		}
+		if r.blockedReason != "" {
+			data["blocked_reason"] = r.blockedReason
+		}
+		r.emit(ctx, domain.EventTaskCompleted, data)
+		r.completionPublished = true
+	}
+	if r.completedStatus != nil {
+		st := *r.completedStatus
+		r.completedStatus = nil
+		if err := r.persistStatus(ctx, st); err != nil {
+			return err
+		}
+	}
+	return r.publish(ctx)
 }
 
 func (r *agentRun) abortTurn(ctx workflow.Context, iteration int, reason string) {
@@ -185,25 +190,11 @@ func workspaceAttachmentPrompt(v any) string {
 func (r *agentRun) traditionalIteration(ctx workflow.Context) error {
 	iteration := r.iteration
 	firstMessage := iteration == 1
-	goalText := r.goal.Description
+	prompt := r.seedConversation(ctx, firstMessage)
 	if firstMessage {
-		goalText = domain.FirstMessageIsTheTask
-	}
-	name := r.cfg.Agent.Name
-	if name == "" {
-		name = "AI Agent"
-	}
-	prompt := domain.SystemPrompt(name, r.instruction(), goalText, r.criteria(), r.a2uiAvailable(), workflow.Now(ctx))
-	switch {
-	case firstMessage:
-		r.messages = append(r.messages, Message{Role: "system", Content: prompt}, Message{Role: "user", Content: r.goal.Description})
-		r.conversationSeeded = true
 		if err := r.refuseOversizedHead(prompt); err != nil {
 			return err
 		}
-	case r.resumePromptMissing:
-		r.resumePromptMissing = false
-		r.messages = append(r.messages, Message{Role: "system", Content: prompt})
 	}
 	if iteration > 1 && r.contextWindow > 0 {
 		pending := r.pendingPayload()
@@ -244,6 +235,25 @@ func orDefault(v, def any) any {
 		return def
 	}
 	return v
+}
+
+// seedConversation puts the system prompt, and on the first message the task, where the
+// conversation lacks them.
+func (r *agentRun) seedConversation(ctx workflow.Context, firstMessage bool) string {
+	goalText := r.goal.Description
+	if firstMessage {
+		goalText = domain.FirstMessageIsTheTask
+	}
+	prompt := domain.SystemPrompt(firstNonEmpty(r.cfg.Agent.Name, "AI Agent"), r.instruction(), goalText, r.criteria(), r.a2uiAvailable(), workflow.Now(ctx))
+	switch {
+	case firstMessage:
+		r.messages = append(r.messages, Message{Role: "system", Content: prompt}, Message{Role: "user", Content: r.goal.Description})
+		r.conversationSeeded = true
+	case r.resumePromptMissing:
+		r.resumePromptMissing = false
+		r.messages = append(r.messages, Message{Role: "system", Content: prompt})
+	}
+	return prompt
 }
 
 func (r *agentRun) refuseOversizedHead(prompt string) error {

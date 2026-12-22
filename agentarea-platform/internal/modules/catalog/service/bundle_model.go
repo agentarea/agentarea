@@ -117,7 +117,7 @@ type BundleTask struct {
 	Parameters               wirejson.Object
 	// Acceptance is the check of each run's result; nil for none.
 	Acceptance *BundleAcceptance
-	// Steps run before Agent; nil for none.
+	// Steps are done in place of Agent; nil for a task Agent does.
 	Steps       []BundleStep
 	RenamedFrom *string
 }

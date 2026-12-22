@@ -20,7 +20,7 @@ type TaskDef struct {
 	UpdatedAt  time.Time
 	// Acceptance is the check of each run's result; nil when the task has none.
 	Acceptance *TaskAcceptance
-	// Steps run before the task's own agent; nil when the task has none.
+	// Steps are what the task is made of; nil for a task its agent does alone.
 	Steps []TaskStep
 	// Resolved are Steps with the saved tasks they run; only Standing.TaskDefinition, which starts
 	// a run, fills it.

@@ -20,7 +20,7 @@ func taskDetail(t BundleTask) string {
 	if len(t.Steps) == 0 {
 		return fmt.Sprintf("runs agent '%s'", t.Agent)
 	}
-	return fmt.Sprintf("runs %s, then agent '%s'", counted(len(t.Steps), "step"), t.Agent)
+	return fmt.Sprintf("runs %s for agent '%s'", counted(len(t.Steps), "step"), t.Agent)
 }
 
 // taskDeps are what t needs: the agent that runs it, the one that checks its result, and the tasks

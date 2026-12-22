@@ -56,7 +56,7 @@ type TaskDefCreate struct {
 	Parameters  []byte
 	// Acceptance is the check of each run's result; nil for none.
 	Acceptance *api.TaskAcceptance
-	// Steps run before the task's own agent; nil for none.
+	// Steps are what the task is made of; nil for a task its agent does alone.
 	Steps []api.TaskStep
 }
 

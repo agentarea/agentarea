@@ -60,7 +60,7 @@ type TaskRequest struct {
 	Attachments []TaskAttachment
 	// Acceptance is the check of the run's result; nil for none.
 	Acceptance *Acceptance
-	// Steps run before the task's own agent; nil for none.
+	// Steps are what the task is made of; nil for a task its agent does alone.
 	Steps []TaskStep
 }
 

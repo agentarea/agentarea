@@ -1301,7 +1301,7 @@ type TaskDefinitionCreate struct {
 	// Parameters Task parameters every run of it starts with, as on a run.
 	Parameters *map[string]interface{} `json:"parameters,omitempty"`
 
-	// Steps Steps that run before this task's own agent, which then finishes the task from their results.
+	// Steps The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
 	Steps *[]TaskStep `json:"steps"`
 }
 

@@ -111,7 +111,7 @@ func (r *agentRun) executeRunnerTurn(ctx workflow.Context) error {
 		return nonRetryable("A turn on a runner has no message to send; send the task a message instead", "RunnerTurnWithoutMessage")
 	}
 	for _, m := range queued {
-		r.messages = append(r.messages, Message{Role: "user", Content: m.Content})
+		r.messages = append(r.messages, m.message())
 	}
 	res, err := r.runRunnerTurn(ctx, joinContents(queued), senderActor(queued, nil))
 	if err != nil {

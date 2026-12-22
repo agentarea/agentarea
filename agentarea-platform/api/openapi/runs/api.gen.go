@@ -499,7 +499,7 @@ type ScheduleTaskCreate struct {
 	RequiresHumanApproval *bool                   `json:"requires_human_approval"`
 	ScheduledAt           time.Time               `json:"scheduled_at"`
 
-	// Steps Steps that run before this task's own agent, which then finishes the task from their results.
+	// Steps The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
 	Steps      *[]TaskStep     `json:"steps"`
 	TaskPolicy *PolicyDocument `json:"task_policy"`
 
@@ -670,7 +670,7 @@ type TaskCreate struct {
 	ProjectId             *string                 `json:"project_id"`
 	RequiresHumanApproval *bool                   `json:"requires_human_approval"`
 
-	// Steps Steps that run before this task's own agent, which then finishes the task from their results.
+	// Steps The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
 	Steps      *[]TaskStep     `json:"steps"`
 	TaskPolicy *PolicyDocument `json:"task_policy"`
 

@@ -9149,7 +9149,7 @@ export type ScheduleTaskCreate = {
   /**
    * Steps
    *
-   * Steps that run before this task's own agent, which then finishes the task from their results.
+   * The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
    */
   steps?: Array<TaskStep> | null;
   task_policy?: PolicyDocument | null;
@@ -11025,7 +11025,7 @@ export type TaskCreate = {
   /**
    * Steps
    *
-   * Steps that run before this task's own agent, which then finishes the task from their results.
+   * The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
    */
   steps?: Array<TaskStep> | null;
   task_policy?: PolicyDocument | null;
@@ -11096,7 +11096,7 @@ export type TaskDefinitionCreate = {
   /**
    * Steps
    *
-   * Steps that run before this task's own agent, which then finishes the task from their results.
+   * The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
    */
   steps?: Array<TaskStep> | null;
 };

@@ -99,7 +99,7 @@ func (r *agentRun) stepsLeft(req AgentRunRequest) ([]api.TaskStep, error) {
 	if state.Complete || (req.Resume != nil && !req.Resume.Retry) {
 		r.stepsOver(state.Done)
 		if session, _ := r.metadata[runnerSessionKey].(string); r.runner.on && session == "" {
-			r.tellRunner(steps, state.Done)
+			r.tellRunner(steps, state.Done, state.Ask)
 		}
 		return nil, nil
 	}
@@ -118,25 +118,37 @@ func (r *agentRun) stepsOver(done map[string]domain.StepOutcome) {
 	}
 }
 
-// tellRunner starts a runner that has no session of the task yet from the task and its steps'
-// results: it never sees the task's conversation, which holds both.
-func (r *agentRun) tellRunner(steps []api.TaskStep, done map[string]domain.StepOutcome) {
+// tellRunner starts a runner that has no session of the task yet from the task, its steps' results
+// and what it was asked before: it never sees the task's conversation, which holds them.
+func (r *agentRun) tellRunner(steps []api.TaskStep, done map[string]domain.StepOutcome, asked string) {
 	content := domain.StepsDoneMessage(steps, done)
 	if len(done) < len(steps) {
 		content = domain.StepsStoppedMessage(steps, done, "The task goes on without the steps that did not finish.")
 	}
+	if asked != "" {
+		content += "\n\n" + asked
+	}
+	r.steps.Ask = strings.TrimSpace(asked + "\n\n" + joinContents(r.messageQueue))
 	r.runner.retryMessage = nil
 	r.queueFirst(r.goal.Description + "\n\n" + content)
 }
 
-// runSteps runs the task's steps before its own agent starts, each as a child run once the steps
-// it waits for are done, and hands their results to the agent. False when they did not all finish:
-// the run ends failed, and a retry runs only the steps that are left.
+// runSteps does a task that has steps: each is a child run, started once the steps it comes after
+// are done, and what the last ones give is the task's result. True when the task's agent has
+// something to do: the task has no steps, its check sent the result back, or someone wrote. A step that did not finish fails the run, and a retry runs only the steps that are left.
 func (r *agentRun) runSteps(ctx workflow.Context, req AgentRunRequest) (bool, error) {
 	steps, err := r.stepsLeft(req)
 	if err != nil || steps == nil {
 		return err == nil, err
 	}
+	if done, err := r.doSteps(ctx, steps); err != nil || !done {
+		return false, err
+	}
+	return r.finishSteps(ctx, steps)
+}
+
+// doSteps runs the steps that are left; false when they did not all finish.
+func (r *agentRun) doSteps(ctx workflow.Context, steps []api.TaskStep) (bool, error) {
 	r.status = StatusExecuting
 	if err := r.checkMonthlySpendCap(ctx); err != nil {
 		return false, err
@@ -183,20 +195,98 @@ func (r *agentRun) runSteps(ctx workflow.Context, req AgentRunRequest) (bool, er
 		r.recordUnsuccessfulTermination(ReasonStepFailed, reason)
 		return false, nil
 	}
-	r.queueFirst(domain.StepsDoneMessage(steps, r.steps.Done))
-	r.stepsOver(r.steps.Done)
 	return true, nil
 }
 
+const (
+	stepsRefused = acceptanceNotice + "\n\nIt did not accept the result the steps gave. The checking agent's notes:\n\n"
+	stepsWritten = "What follows was written into the task while its steps ran, and none of them saw it. Revise the result to " +
+		"meet it, doing yourself what that takes, and give the result in full."
+)
+
+// finishSteps ends the task with what its steps gave, once its check accepts that. The task's agent
+// starts, and it answers true, only when the check sent the result back or someone wrote.
+func (r *agentRun) finishSteps(ctx workflow.Context, steps []api.TaskStep) (toAgent bool, err error) {
+	done := r.steps.Done
+	result, files := domain.StepsResult(steps, done)
+	r.runner.retryMessage = nil
+	if r.runner.on {
+		// A runner reads single messages: it is told when it has something to do.
+		defer func() {
+			if toAgent {
+				r.conversationSeeded = true
+				r.tellRunner(steps, done, "")
+				return
+			}
+			r.steps.Ask = joinContents(r.messageQueue)
+			r.queueFirst(domain.StepsDoneMessage(steps, done))
+		}()
+	} else if err := r.tellAgent(ctx, domain.StepsDoneMessage(steps, done)); err != nil {
+		return false, err
+	}
+	if a, ok := r.acceptance(); ok && !r.written() {
+		refused, err := r.accept(ctx, a, result, files)
+		if err != nil {
+			return false, err
+		}
+		if refused != nil {
+			r.stepsOver(done)
+			r.queueFirst(stepsRefused + refused.notes + "\n\nRevise the result yourself and give it in full.")
+			if refused.blocked != "" {
+				r.toPerson(result, refused)
+			}
+			return refused.blocked == "", nil
+		}
+	}
+	r.stepsOver(done)
+	if r.written() {
+		r.queueFirst(stepsWritten)
+		return true, nil
+	}
+	total, own, tokens := r.cost, r.ownCost(), r.tokensUsed
+	r.success, r.finalResponse, r.status = true, result, StatusCompleted
+	r.completedStatus = &TaskStatus{Status: "completed", Response: result, Artifacts: files, ValidationState: r.validationState,
+		TotalCost: &total, OwnCost: &own, TokensUsed: &tokens}
+	window, waits := r.followUpWindow()
+	if r.awaitingInput = waits; waits {
+		r.emit(ctx, domain.EventTaskAwaitingFollowUp, map[string]any{
+			"state": "awaiting_follow_up", "timeout_seconds": int(window.Seconds()), "final_response": result,
+		})
+	}
+	if err := r.publishAnswer(ctx); err != nil || !waits {
+		return false, err
+	}
+	return r.nextAssignment(ctx)
+}
+
+// written: someone wrote into the task, or used a form of it, and nothing has answered yet.
+func (r *agentRun) written() bool { return len(r.messageQueue) > 0 || len(r.a2uiQueue) > 0 }
+
+// tellAgent puts what the steps gave into the conversation of the task's agent, which has taken no
+// turn: what it is asked next finds it there.
+func (r *agentRun) tellAgent(ctx workflow.Context, content string) error {
+	first := r.iteration == 0
+	r.seedConversation(ctx, first)
+	if first {
+		r.iteration, r.assignment.Iteration = 1, 1
+	}
+	r.messages = append(r.messages, QueuedMessage{Content: content, Sender: map[string]string{"type": api.SenderPlatform}}.message())
+	return r.publish(ctx)
+}
+
 // startReadySteps starts every step that waits for nothing. Each gets an equal share of what the
-// run has left, counting the steps still to come and the task's own agent, so no early step
-// spends what a later one needs.
+// run has left, counting the steps still to come and the task's check, so no early step spends
+// what a later one needs.
 func (r *agentRun) startReadySteps(ctx workflow.Context, s *stepRun) error {
 	ready := domain.ReadySteps(s.steps, s.started, r.steps.Done)
 	if len(ready) == 0 {
 		return nil
 	}
-	share := divInt(maxDec(r.remaining().Sub(s.reserved()), money.Zero()), len(s.steps)-len(s.started)+1)
+	parts := len(s.steps) - len(s.started)
+	if _, checked := r.acceptance(); checked {
+		parts++
+	}
+	share := divInt(maxDec(r.remaining().Sub(s.reserved()), money.Zero()), parts)
 	if share.Sign() <= 0 {
 		s.failed = append(s.failed, fmt.Sprintf("Step '%s' did not start: no budget remains for it.", s.steps[ready[0]].Key))
 		return nil
@@ -247,7 +337,7 @@ func (r *agentRun) settleStep(ctx workflow.Context, s *stepRun, i int) error {
 	case !d.res.Success:
 		s.failed = append(s.failed, fmt.Sprintf("Step '%s' did not finish: %s", key, firstNonEmpty(d.res.ErrorMessage, "its agent failed without details")))
 	default:
-		o := domain.StepOutcome{Result: domain.CutStepResult(d.res.FinalResponse, len(s.steps)), TaskID: d.childTaskID}
+		o := domain.StepOutcome{Result: domain.CutStepResult(d.res.FinalResponse, s.steps[i], s.steps), TaskID: d.childTaskID}
 		for _, f := range d.files {
 			o.Files = append(o.Files, f.Path)
 		}

@@ -929,7 +929,7 @@
    },
    {
     "name": "runs_start",
-    "description": "Start a new agent run, now or once at a future moment.\n\nRoutes through ``TaskService.start_run`` so REST, MCP and A2A share the\nsame execution path (channel routing, metadata defaults, workflow\nsubmission). Kwargs mirror the ``RunCreate`` REST DTO.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.\n\nA task can be made of ``steps`` that run first, in the order their\n``after`` gives, at the same time where nothing makes them wait. The\nagent of ``agent_id`` then finishes the task from their results.",
+    "description": "Start a new agent run, now or once at a future moment.\n\nRoutes through ``TaskService.start_run`` so REST, MCP and A2A share the\nsame execution path (channel routing, metadata defaults, workflow\nsubmission). Kwargs mirror the ``RunCreate`` REST DTO.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.\n\nA task can be made of ``steps``: they run in the order their ``after``\ngives, at the same time where nothing makes them wait, and what the last\nones give is the task's result. The agent of ``agent_id`` then does none of\nthe work: it revises a result the check sent back and answers messages.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -1071,7 +1071,7 @@
         }
        ],
        "default": null,
-       "description": "Steps other agents do before this task's own agent.",
+       "description": "The steps the task is made of, done by the agents they name. What the last ones give is the task's result.",
        "title": "Steps"
       }
      },
@@ -1087,7 +1087,7 @@
    },
    {
     "name": "task_definitions_create",
-    "description": "Save a task: an agent, what to ask it, and the parameters.\n\nRun it with `task_definitions_run`, or point a trigger at it with\n`task_definition_id` so each firing asks this.\n\nA task can be made of `steps`: work that runs first, in the order their\n`after` gives, at the same time where nothing makes them wait. A step is an agent\nand what it is asked, or another saved task. This task's own agent then finishes\nfrom their results.",
+    "description": "Save a task: an agent, what to ask it, and the parameters.\n\nRun it with `task_definitions_run`, or point a trigger at it with\n`task_definition_id` so each firing asks this.\n\nA task can be made of `steps`: they run in the order their `after` gives, at the\nsame time where nothing makes them wait, and what the last ones give is the\ntask's result. A step is an agent and what it is asked, or another saved task.\nThis task's agent then does none of the work: it revises a result the check sent\nback and answers messages into the task.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -1232,7 +1232,7 @@
         }
        ],
        "default": null,
-       "description": "Steps other agents do before this task's own agent.",
+       "description": "The steps the task is made of, done by the agents they name. What the last ones give is the task's result.",
        "title": "Steps"
       }
      },
@@ -6730,7 +6730,7 @@
    },
    {
     "name": "runs_start",
-    "description": "Start a new agent run, now or once at a future moment.\n\nRoutes through ``TaskService.start_run`` so REST, MCP and A2A share the\nsame execution path (channel routing, metadata defaults, workflow\nsubmission). Kwargs mirror the ``RunCreate`` REST DTO.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.\n\nA task can be made of ``steps`` that run first, in the order their\n``after`` gives, at the same time where nothing makes them wait. The\nagent of ``agent_id`` then finishes the task from their results.",
+    "description": "Start a new agent run, now or once at a future moment.\n\nRoutes through ``TaskService.start_run`` so REST, MCP and A2A share the\nsame execution path (channel routing, metadata defaults, workflow\nsubmission). Kwargs mirror the ``RunCreate`` REST DTO.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.\n\nA task can be made of ``steps``: they run in the order their ``after``\ngives, at the same time where nothing makes them wait, and what the last\nones give is the task's result. The agent of ``agent_id`` then does none of\nthe work: it revises a result the check sent back and answers messages.",
     "inputSchema": {
      "properties": {
       "agent_id": {
@@ -6867,7 +6867,7 @@
         }
        ],
        "default": null,
-       "description": "Steps other agents do before this task's own agent.",
+       "description": "The steps the task is made of, done by the agents they name. What the last ones give is the task's result.",
        "title": "Steps"
       }
      },
@@ -6882,7 +6882,7 @@
    },
    {
     "name": "task_definitions_create",
-    "description": "Save a task: an agent, what to ask it, and the parameters.\n\nRun it with `task_definitions_run`, or point a trigger at it with\n`task_definition_id` so each firing asks this.\n\nA task can be made of `steps`: work that runs first, in the order their\n`after` gives, at the same time where nothing makes them wait. A step is an agent\nand what it is asked, or another saved task. This task's own agent then finishes\nfrom their results.",
+    "description": "Save a task: an agent, what to ask it, and the parameters.\n\nRun it with `task_definitions_run`, or point a trigger at it with\n`task_definition_id` so each firing asks this.\n\nA task can be made of `steps`: they run in the order their `after` gives, at the\nsame time where nothing makes them wait, and what the last ones give is the\ntask's result. A step is an agent and what it is asked, or another saved task.\nThis task's agent then does none of the work: it revises a result the check sent\nback and answers messages into the task.",
     "inputSchema": {
      "properties": {
       "name": {
@@ -7022,7 +7022,7 @@
         }
        ],
        "default": null,
-       "description": "Steps other agents do before this task's own agent.",
+       "description": "The steps the task is made of, done by the agents they name. What the last ones give is the task's result.",
        "title": "Steps"
       }
      },
