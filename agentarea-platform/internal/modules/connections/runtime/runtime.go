@@ -190,17 +190,29 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 		if err := r.ensureCopy(ctx, t); err != nil {
 			return err
 		}
-		if err := r.place(ctx, inst); err != nil {
-			report.Fail(gateway.StepAdmission)
-			return err
-		}
-		// A workload that runs on its machine stays bound to it.
-		kept := onMachine(inst) && live(inst.State)
-		if err := r.markStarting(ctx, id); err != nil {
-			return err
-		}
+		var kept bool
 		var err error
-		upstream, err = r.ensureReady(ctx, inst, report)
+		for {
+			if err := r.place(ctx, inst); err != nil {
+				report.Fail(gateway.StepAdmission)
+				return err
+			}
+			// A workload that runs on its machine stays bound to it.
+			kept = onMachine(inst) && live(inst.State)
+			if err := r.markStarting(ctx, id); err != nil {
+				return err
+			}
+			upstream, err = r.ensureReady(ctx, inst, report)
+			if err == nil || !inst.anyMachine || !onMachine(inst) || !noCapacity(err) {
+				break
+			}
+			r.d.Log.InfoContext(ctx, "a data plane runs as many MCP workloads as it may; trying another", "instance_id", inst.ID,
+				"dataplane_id", inst.DataplaneID)
+			inst.full = append(inst.full, inst.DataplaneID)
+			if err := r.setState(ctx, id, "dormant", TransitionRetired, ReasonMachineFull, ""); err != nil {
+				return err
+			}
+		}
 		if err != nil && onMachine(inst) && errors.Is(err, dataplanesapi.ErrUnavailable) {
 			// A machine whose socket's holder cannot be reached is not
 			// connected, though its lease has yet to expire: it reconnects to
@@ -222,7 +234,7 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 		if err != nil {
 			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failureMarkTimeout)
 			defer cancel()
-			if markErr := r.markFailed(fctx, id, err); markErr != nil {
+			if markErr := r.markStartFailed(fctx, id, inst, err); markErr != nil {
 				r.d.Log.Error("could not record MCP start failure", "instance_id", t.InstanceID, "error", markErr)
 			}
 			return err
@@ -231,7 +243,7 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 			report.Fail(gateway.StepAdmission)
 			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 			defer cancel()
-			return errors.Join(err, r.remove(fctx, inst), r.markFailed(fctx, id, err))
+			return errors.Join(err, r.remove(fctx, inst), r.markStartFailed(fctx, id, inst, err))
 		}
 		return nil
 	})
@@ -267,7 +279,7 @@ func (r *Runtime) URLHeaders(ctx context.Context, t gateway.Target) (map[string]
 // Retire stops the instance's workload (DELETE /mcp/{id}). service callers
 // get a *service.RuntimeRetirementError when the desired state is unchanged.
 func (r *Runtime) Retire(ctx context.Context, instanceID string) error {
-	err := r.retireCopies(ctx, instanceID)
+	err := r.retireCopies(ctx, instanceID, ReasonDeletion)
 	if err == nil {
 		err = r.retireForDeletion(ctx, instanceID)
 	}

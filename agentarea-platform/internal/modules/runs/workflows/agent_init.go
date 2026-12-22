@@ -132,6 +132,10 @@ func (r *agentRun) adoptResume(ctx workflow.Context, resume *RunResume) {
 	if resume.Retry {
 		r.emit(ctx, domain.EventTaskRetried, map[string]any{"iteration": s.CurrentIteration + 1})
 	}
+	if _, checked := r.acceptanceSet(); checked && resume.Reopened != nil &&
+		workflow.GetVersion(ctx, versionCustomerAcceptance, workflow.DefaultVersion, 1) == 1 {
+		r.askedAgain(*resume.Reopened)
+	}
 	if resume.Message != "" {
 		r.acceptanceOver = true
 		payload := map[string]any{"message": resume.Message}
@@ -375,6 +379,7 @@ func (r *agentRun) restore(ctx workflow.Context, req AgentRunRequest, s *Continu
 	r.acceptanceChecks = s.AcceptanceChecks
 	r.acceptanceOver = s.AcceptanceOver
 	r.acceptanceNotes = s.AcceptanceNotes
+	r.acceptanceAsked = s.AcceptanceAsked
 	r.steps = s.Steps
 	r.pending = s.PendingEvents
 	r.budgetWarningSent = s.BudgetWarningSent

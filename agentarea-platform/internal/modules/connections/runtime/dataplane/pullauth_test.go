@@ -48,3 +48,26 @@ func TestARefusedPullReachesTheControlPlaneNamingTheRegistry(t *testing.T) {
 		t.Fatalf("create failed with %v", err)
 	}
 }
+
+type fullBackend struct{ refusingBackend }
+
+func (*fullBackend) Create(context.Context, workload.Spec) (workload.Status, error) {
+	return workload.Status{}, &workload.NoRoomError{Limit: 50}
+}
+
+func TestAFullMachineTellsTheControlPlaneItIsOnlyFull(t *testing.T) {
+	spec := workload.Spec{InstanceID: "i-1", Name: "i-1", ServiceName: "i-1", Image: "ghcr.io/acme/server:1", Port: 8080}
+	for want, c := range map[bool]*Client{
+		true:  testClient(t, newTestHost(t, &fullBackend{}, nil)),
+		false: testClient(t, newTestHost(t, &refusingBackend{}, nil)),
+	} {
+		_, err := c.Create(context.Background(), spec)
+		full, ok := errors.AsType[interface {
+			error
+			NoCapacity() bool
+		}](err)
+		if !ok || full.NoCapacity() != want {
+			t.Errorf("no capacity = %v, want %v: %v", ok && full.NoCapacity(), want, err)
+		}
+	}
+}

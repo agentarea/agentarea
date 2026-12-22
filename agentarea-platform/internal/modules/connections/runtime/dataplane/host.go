@@ -173,10 +173,13 @@ func (h *host) create(w http.ResponseWriter, r *http.Request) {
 	st, err := h.backend.Create(r.Context(), spec)
 	if err != nil {
 		h.log.Error("data plane failed to create instance", "instance_id", spec.InstanceID, "error", err)
-		body := map[string]string{"error": err.Error()}
+		body := map[string]any{"error": err.Error()}
 		var classified interface{ FailureReason() string }
 		if errors.As(err, &classified) {
 			body["reason"] = classified.FailureReason()
+		}
+		if errors.As(err, new(*workload.NoRoomError)) {
+			body["no_capacity"] = true
 		}
 		writeJSON(w, http.StatusInternalServerError, body)
 		return

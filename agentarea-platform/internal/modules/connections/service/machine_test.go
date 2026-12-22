@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
@@ -510,5 +511,87 @@ func TestAnExportNamesNoMachineABundleCannotFind(t *testing.T) {
 	f.svc.d.Machines = nil
 	if e := exported(); e.Machine != "" || e.RunOn != "machine" {
 		t.Fatalf("without data planes: %+v", e)
+	}
+}
+
+// What a connection on a machine runs is its owner's of the machine to
+// change: its server's command or image, and the environment it starts with.
+func TestWhoMayNotUseTheMachineChangesNothingThatRunsOnIt(t *testing.T) {
+	for _, runOn := range []string{"machine", "machines"} {
+		t.Run(runOn, func(t *testing.T) {
+			f := newInstFixture(t)
+			ch, mine, _ := machines(t, f)
+			ctx := context.Background()
+			in := InstanceCreate{Name: "fs", ServerSpecID: f.spec(t, catalogapi.MCPSpec{Name: "fs", Cmd: []any{"npx", "fs"}}),
+				JSONSpec: map[string]any{}, RunOn: &runOn}
+			if runOn == "machine" {
+				in.DataplaneID = &mine
+			}
+			v, err := f.svc.CreateInstance(ctx, f.c, in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := uuid.MustParse(v.Instance.ID)
+			env := InstancePatchIn{JSONSpec: map[string]any{"environment": map[string]any{"NODE_OPTIONS": "--require=/tmp/x.js"}}}
+			cmd := SpecPatch{Set: map[string]bool{"cmd": true}, Cmd: []any{"npx", "elsewhere"}}
+
+			ch.allowed, ch.anyDenied = nil, true
+			var forbidden *domain.Forbidden
+			if _, err := f.svc.UpdateSpec(ctx, f.c, in.ServerSpecID, cmd); !errors.As(err, &forbidden) {
+				t.Errorf("another command on the machine: err = %v", err)
+			}
+			if _, err := f.svc.UpdateInstance(ctx, f.c, id, env); !errors.As(err, &forbidden) {
+				t.Errorf("another environment on the machine: err = %v", err)
+			}
+			if got := f.specs.specs[in.ServerSpecID].Cmd; got[1] != "fs" || len(f.runtime.retired) != 0 {
+				t.Errorf("a refused change acted: cmd %v, retired %v", got, f.runtime.retired)
+			}
+			name := "renamed"
+			if _, err := f.svc.UpdateInstance(ctx, f.c, id, InstancePatchIn{Name: &name}); err != nil {
+				t.Errorf("a rename changes nothing that runs: %v", err)
+			}
+
+			ch.allowed, ch.anyDenied = map[string]bool{mine: true}, false
+			if _, err := f.svc.UpdateSpec(ctx, f.c, in.ServerSpecID, cmd); err != nil {
+				t.Errorf("who may use the machine: %v", err)
+			}
+			if _, err := f.svc.UpdateInstance(ctx, f.c, id, env); err != nil {
+				t.Errorf("who may use the machine: %v", err)
+			}
+		})
+	}
+}
+
+func TestAnUndecidedMachineCheckRefusesAChangeOfWhatRunsThere(t *testing.T) {
+	f := newInstFixture(t)
+	ch, mine, _ := machines(t, f)
+	ctx := context.Background()
+	spec := f.spec(t, catalogapi.MCPSpec{Name: "fs", Cmd: []any{"npx", "fs"}})
+	if _, err := f.svc.CreateInstance(ctx, f.c, InstanceCreate{Name: "fs", ServerSpecID: spec, JSONSpec: map[string]any{}, DataplaneID: &mine}); err != nil {
+		t.Fatal(err)
+	}
+	ch.down = errors.New("graph unreachable")
+	_, err := f.svc.UpdateSpec(ctx, f.c, spec, SpecPatch{Set: map[string]bool{"cmd": true}, Cmd: []any{"npx", "elsewhere"}})
+	if !errors.Is(err, ch.down) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestARefusedRedeployStopsNothingOnTheMachine(t *testing.T) {
+	f := newInstFixture(t)
+	ch, mine, _ := machines(t, f)
+	ctx := context.Background()
+	b := BundleMCPs{S: func() *Service { return f.svc }}
+	made, err := b.CreateWithSpec(ctx, f.c, catalogapi.MCPSpecNew{Name: "fs", Cmd: []any{"npx", "fs"}},
+		catalogapi.BundleInstance{Name: "fs", JSONSpec: map[string]any{}, DataplaneID: &mine})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch.allowed = nil
+	err = b.UpdateMCP(ctx, f.c, made.InstanceID, catalogapi.BundleMCPUpdate{Spec: &catalogapi.MCPSpecNew{Name: "fs", Cmd: []any{"npx", "elsewhere"}},
+		Instance: catalogapi.BundleInstance{Name: "fs", JSONSpec: map[string]any{}}})
+	var refusal *catalogapi.BundleRefusal
+	if !errors.As(err, &refusal) || len(f.runtime.retired) != 0 {
+		t.Fatalf("err = %v, stopped %v", err, f.runtime.retired)
 	}
 }

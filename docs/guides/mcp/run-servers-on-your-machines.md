@@ -175,6 +175,11 @@ machines is not metered or billed.
     it the change is refused with `403`. A machine that is revoked holds
     nothing back.
 
+    Changing what a connection runs on a machine takes the right to put it
+    there too: its server's image, command or URL, and the connection's own
+    settings such as `environment`. Without it the change is refused with
+    `403`. Move a connection off a revoked machine before you change it.
+
     With `run_on: machines`, each start goes to the connected machine with the
     most free memory among those whose free memory covers the server's memory
     limit (`json_spec.resources.limits.memory`, or the machine's default). The
@@ -247,10 +252,13 @@ idle for the platform's idle timeout. A later message in the task starts a new
 copy. A call made outside a task uses the connection's own server.
 
 A copy starts with the files the connection keeps, and its changes to them are
-not kept: copies that run at once would overwrite each other's.
+not kept: copies that run at once would overwrite each other's. Replacing or
+deleting the files stops the copies, so a task's next call starts one with the
+new files. It is refused with `409` while a copy serves a call.
 
 Each copy takes the server's whole memory limit. When the machine, or every
-machine with `run_on: machines`, has no room, the task waits and tries again
+machine with `run_on: machines`, has no room, or the machine already runs
+`AGENTAREA_MCP_MAX_CONTAINERS` servers, the task waits and tries again
 about every 30 seconds (every 2 minutes after the first 20), for up to 24
 hours, without calling the model. There is no order among waiting tasks. For
 example, a machine with 8 GB free runs four 2 GB browsers at once; of ten

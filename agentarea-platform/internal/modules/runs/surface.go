@@ -130,6 +130,11 @@ func (r runStarter) Resume(ctx context.Context, workspaceID string, t store.Stor
 	}
 	opts := durable.StartOptions{TaskQueue: queue, RetryAttempts: 1}
 	if sp.Message != nil {
+		sender := make(map[string]string, len(sp.Sender))
+		for k, v := range sp.Sender {
+			sender[k] = fmt.Sprint(v)
+		}
+		req.Resume.Reopened = &workflows.QueuedMessage{Content: *sp.Message, Sender: sender}
 		opts.StartSignal = api.SignalWorkflowCommand
 		opts.StartSignalArgs = []any{api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: map[string]any{"message": *sp.Message, "sender": sp.Sender}}}
 	}

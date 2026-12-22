@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -47,6 +48,10 @@ const ReasonPlacementChanged = "placement_changed"
 // ReasonFilesReplaced is a workload stopped because the files it keeps
 // between runs were replaced.
 const ReasonFilesReplaced = "files_replaced"
+
+// ReasonMachineFull is a workload released from a machine that runs as many as
+// it may, to start on another.
+const ReasonMachineFull = "machine_full"
 
 const noDataplaneRetry = 5 * time.Second
 
@@ -155,7 +160,7 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 	if err != nil {
 		return err
 	}
-	inst.DataplaneID, inst.State, inst.at = "", row.LifecycleState, nil
+	inst.DataplaneID, inst.State, inst.at, inst.anyMachine = "", row.LifecycleState, nil, row.RunOn == runOnMachines
 	if row.DataplaneID.Valid {
 		inst.DataplaneID = row.DataplaneID.UUID.String()
 	}
@@ -212,7 +217,12 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 		if err != nil {
 			return r.noMachine(inst, err)
 		}
+		cands = slices.DeleteFunc(cands, func(c dataplanesapi.Candidate) bool { return slices.Contains(inst.full, c.ID) })
 		if machine, err = r.pick(ctx, inst, cands); err != nil {
+			if none, ok := errors.AsType[*NoDataplaneError](err); ok && len(inst.full) > 0 {
+				return &NoDataplaneError{WorkspaceID: none.WorkspaceID, Full: true,
+					Why: "the workspace's machines with the memory for this MCP server already run as many servers as they may"}
+			}
 			return err
 		}
 	default:
@@ -647,15 +657,15 @@ func (r *Runtime) boundTo(ctx context.Context, machineID string) ([]string, erro
 	return out, err
 }
 
-// refuseImportOnMachines: an npx/uvx server whose connection names a
-// machine runs there as a command on the mcp-base image. Import builds an
+// refuseImportOnMachines: an npx/uvx server whose connection runs on its
+// workspace's machines runs there as a command on the mcp-base image. Import builds an
 // image on the platform's side, which a machine may not be able to pull.
 func (r *Runtime) refuseImportOnMachines(ctx context.Context, instanceID string) error {
 	row, err := r.loadRow(ctx, instanceID)
 	if err != nil {
 		return err
 	}
-	if row.MachineID.Valid {
+	if row.RunOn != runOnPlatform {
 		return &service.PackageRejectedError{Msg: "this MCP server runs on a machine of its workspace, which runs a command server " +
 			"on the mcp-base image without importing its package"}
 	}

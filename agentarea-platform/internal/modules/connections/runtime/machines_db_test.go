@@ -536,6 +536,11 @@ func TestPackagesAreNotImportedForAConnectionOnAMachine(t *testing.T) {
 	if !errors.As(err, &rejected) {
 		t.Fatalf("err %v", err)
 	}
+	anywhere := g.instance()
+	g.runOnAny(anywhere)
+	if _, err := g.r.ImportPackage(context.Background(), anywhere.String()); !errors.As(err, &rejected) {
+		t.Fatalf("a connection on any machine: %v", err)
+	}
 	if _, err := g.r.ImportPackage(context.Background(), g.instance().String()); errors.As(err, &rejected) || err == nil || err.Error() != "imported" {
 		t.Fatalf("a connection on the platform: %v", err)
 	}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
@@ -229,5 +230,103 @@ func TestAWorkloadOnAnyMachineWhoseMachineIsRevokedStartsOnAnother(t *testing.T)
 	}
 	if creates, _ := g.backend.counts(); creates != 0 {
 		t.Fatal("fell back to the platform")
+	}
+}
+
+// A workload that did not start holds none of its machine's memory.
+func TestAFailedStartGivesItsMemoryBack(t *testing.T) {
+	m := uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, m)
+	g.machineRow(m)
+	fm.cands = []dataplanesapi.Candidate{candidate(m, 8*gib, 8*gib, gib)}
+	fm.backends[m] = &fakeMachine{id: m, fakeBackend: fakeBackend{statuses: []statusReply{{err: workload.ErrNotFound}},
+		createErr: errors.New("no such image")}}
+	broken := g.instance()
+	g.limited(broken, "6g")
+	g.runOnAny(broken)
+	if _, err := g.admit(broken); err == nil {
+		t.Fatal("a broken image started")
+	}
+	delete(fm.backends, m)
+	next := g.instance()
+	g.limited(next, "4g")
+	g.runOnAny(next)
+	if _, err := g.admit(next); err != nil {
+		t.Fatalf("a failed start still holds the machine's memory: %v", err)
+	}
+}
+
+// A machine at its container limit is waited for, like one without memory.
+func TestAMachineAtItsContainerLimitIsWaitedForWithoutABackoff(t *testing.T) {
+	m := uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, m)
+	fm.backends[m] = &fakeMachine{id: m, fakeBackend: fakeBackend{statuses: []statusReply{{err: workload.ErrNotFound}},
+		createErr: &workload.NoRoomError{Limit: 50}}}
+	id := g.instanceOn(m)
+	for range 2 {
+		_, err := g.admit(id)
+		full, ok := errors.AsType[interface {
+			error
+			NoCapacity() bool
+		}](err)
+		if !ok || !full.NoCapacity() {
+			t.Fatalf("err = %v, want one that says it waits for room", err)
+		}
+	}
+	if err := g.r.startBackoff(id.String()); err != nil {
+		t.Fatalf("a full machine held the workload back: %v", err)
+	}
+}
+
+// A server that runs keeps its memory though its machine did not answer about it.
+func TestAWorkloadThatMayStillRunKeepsItsMemory(t *testing.T) {
+	m := uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, m)
+	g.machineRow(m)
+	fm.cands = []dataplanesapi.Candidate{candidate(m, 8*gib, 8*gib, gib)}
+	fm.backends[m] = &fakeMachine{id: m, fakeBackend: fakeBackend{statuses: []statusReply{
+		{err: workload.ErrNotFound}, {status: "running"}, {err: errors.New("docker inspect timed out")}}}}
+	id := g.instance()
+	g.limited(id, "6g")
+	g.runOnAny(id)
+	if _, err := g.admit(id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.admit(id); err == nil {
+		t.Fatal("a call went through without a look at the server")
+	}
+	if got := g.committedOn(id); got != 6*gib {
+		t.Fatalf("committed %d for a server that may still run", got)
+	}
+}
+
+func TestAMachineAtItsContainerLimitIsPassedOverForOneWithRoom(t *testing.T) {
+	big, small := uuid.NewString(), uuid.NewString()
+	g, fm, _, _ := newMachineRig(t, big, small)
+	g.machineRow(big)
+	g.machineRow(small)
+	fm.cands = []dataplanesapi.Candidate{candidate(big, 64*gib, 64*gib, gib), candidate(small, 4*gib, 4*gib, gib)}
+	refusing := func(id string) *fakeMachine {
+		return &fakeMachine{id: id, fakeBackend: fakeBackend{statuses: []statusReply{{err: workload.ErrNotFound}},
+			createErr: &workload.NoRoomError{Limit: 50}}}
+	}
+	fm.backends[big] = refusing(big)
+	id := g.instance()
+	g.runOnAny(id)
+	if _, err := g.admit(id); err != nil {
+		t.Fatal(err)
+	}
+	if g.boundMachine(id) != small {
+		t.Fatalf("bound to %q, want the machine with room", g.boundMachine(id))
+	}
+
+	fm.backends[small] = refusing(small)
+	waits := g.instance()
+	g.runOnAny(waits)
+	if _, err := g.admit(waits); !full(err) {
+		t.Fatalf("every machine is full: err = %v, want one that waits for room", err)
+	}
+	if g.boundMachine(waits) != "" {
+		t.Fatal("a server no machine took holds one")
 	}
 }

@@ -110,6 +110,9 @@ ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id, me
 -- name: UnbindDataplane :exec
 UPDATE mcp_runtime_instances SET dataplane_id = NULL, memory_bytes = NULL WHERE instance_id = $1;
 
+-- name: ReleaseMemory :exec
+UPDATE mcp_runtime_instances SET memory_bytes = 0 WHERE instance_id = $1 AND dataplane_id IS NOT NULL;
+
 -- name: Committed :many
 SELECT dataplane_id, COALESCE(SUM(memory_bytes), 0)::bigint AS bytes, COUNT(*) FILTER (WHERE memory_bytes IS NULL)::bigint AS unsized
 FROM mcp_runtime_instances WHERE dataplane_id = ANY(@ids::uuid[]) GROUP BY dataplane_id;
@@ -128,6 +131,9 @@ SELECT (connection_id IS NULL)::boolean AS keeps FROM mcp_runtime_instances WHER
 
 -- name: StateRevision :one
 SELECT COALESCE(state_revision::text, '')::text FROM mcp_runtime_instances WHERE instance_id = $1;
+
+-- name: ForgetCopyRevisions :exec
+UPDATE mcp_runtime_instances SET state_revision = NULL WHERE connection_id = $1;
 
 -- name: SetStateRevision :exec
 UPDATE mcp_runtime_instances SET state_revision = sqlc.narg(revision) WHERE instance_id = @instance_id;

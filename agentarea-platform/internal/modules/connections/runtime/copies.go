@@ -104,12 +104,12 @@ func (r *Runtime) forgetCopy(ctx context.Context, inst *instance) error {
 
 // retireCopies stops every copy of a connection about to change or go;
 // ErrInstanceBusy while one serves a call.
-func (r *Runtime) retireCopies(ctx context.Context, connectionID string) error {
+func (r *Runtime) retireCopies(ctx context.Context, connectionID, reason string) error {
 	conn, err := parseID(connectionID)
 	if err != nil {
 		return err
 	}
-	return r.stopCopies(ctx, ReasonDeletion, func(s *store.Queries) ([]uuid.UUID, error) {
+	return r.stopCopies(ctx, reason, func(s *store.Queries) ([]uuid.UUID, error) {
 		return s.CopiesOfConnection(ctx, uuid.NullUUID{UUID: conn, Valid: true})
 	})
 }

@@ -35,6 +35,10 @@ type instance struct {
 	at *at
 	// unreachable: bound to a machine that cannot be reached now.
 	unreachable bool
+	// anyMachine: its connection runs on any of the workspace's machines; full
+	// are those that refused this start because they run all they may.
+	anyMachine bool
+	full       []string
 }
 
 // loaded is an instance as the gateway and the runtime need it.

@@ -176,7 +176,8 @@ func (r *Runtime) PullState(ctx context.Context, instanceID string) ([]byte, err
 
 // PushState replaces the files kept for an instance. A workload that runs is
 // no longer the one they are taken from, so it is stopped or, when that
-// fails, replaced on the next call. One serving a call is a conflict.
+// fails, replaced on the next call. Tasks' copies started with the old files,
+// so they stop too. One serving a call is a conflict, and nothing changed.
 func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []byte) error {
 	files, err := workload.NormalizeState(archive, "")
 	if refused := (*workload.StateError)(nil); errors.As(err, &refused) {
@@ -188,6 +189,12 @@ func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []by
 	id, err := parseID(instanceID)
 	if err != nil {
 		return err
+	}
+	if _, err := r.keeper(ctx, instanceID); err != nil {
+		return err
+	}
+	if err := r.retireCopies(ctx, instanceID, ReasonFilesReplaced); err != nil {
+		return pushRefusal(err)
 	}
 	err = r.withInstanceLock(ctx, instanceID, func(ctx context.Context) error {
 		inst, err := r.keeper(ctx, instanceID)
@@ -210,6 +217,9 @@ func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []by
 		if err := r.setStateRevision(ctx, inst.ID, uuid.Nil); err != nil {
 			return err
 		}
+		if err := r.forgetCopyRevisions(ctx, id); err != nil {
+			return err
+		}
 		if !live(inst.State) {
 			return nil
 		}
@@ -222,6 +232,28 @@ func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []by
 		}
 		return nil
 	})
+	if err != nil {
+		return pushRefusal(err)
+	}
+	// The files are replaced. A copy that started in between may have the old
+	// ones: one that does not stop now is replaced on its next call.
+	if err := r.retireCopies(ctx, instanceID, ReasonFilesReplaced); err != nil {
+		r.d.Log.WarnContext(ctx, "a task's copy whose files were replaced did not stop; the next call replaces it", "instance_id", instanceID, "error", err)
+	}
+	return nil
+}
+
+// forgetCopyRevisions makes every copy of a connection stale (staleState).
+func (r *Runtime) forgetCopyRevisions(ctx context.Context, connectionID uuid.UUID) error {
+	if err := r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+		return store.New(q).ForgetCopyRevisions(ctx, uuid.NullUUID{UUID: connectionID, Valid: true})
+	}); err != nil {
+		return fmt.Errorf("mark the task copies of MCP instance %s outdated: %w", connectionID, err)
+	}
+	return nil
+}
+
+func pushRefusal(err error) error {
 	if errors.Is(err, gateway.ErrInstanceBusy) || errors.Is(err, gateway.ErrStartInProgress) {
 		return &retirementError{conflict: true, err: err}
 	}
