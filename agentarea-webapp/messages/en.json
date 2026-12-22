@@ -5181,6 +5181,22 @@
       "unknown": "An exit that is no longer listed ({id})"
     }
   },
+  "ServerFiles": {
+    "title": "Files",
+    "description": "This server starts with these files and saves them when it stops, for example the browser's logins in launch.json.",
+    "upload": "Upload",
+    "download": "Download",
+    "uploadHint": "A file with the same name is replaced. A running server stops, and the next call starts it with the new files.",
+    "uploaded": "Uploaded: {names}",
+    "empty": "This server keeps no files yet.",
+    "cleared": "Files deleted.",
+    "clearTitle": "Delete this server's files",
+    "clearDescription": "The server will start from scratch: saved logins are deleted too. This can't be undone.",
+    "tooLarge": "A server keeps at most 40 MB.",
+    "nameTooLong": "The file name is too long: {name}",
+    "loadFailed": "Couldn't get the files",
+    "saveFailed": "Couldn't save the files"
+  },
   "Machines": {
     "section": {
       "title": "Run on",
