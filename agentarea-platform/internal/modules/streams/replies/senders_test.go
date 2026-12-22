@@ -85,6 +85,8 @@ func TestFormatEvent(t *testing.T) {
 		{slack, ev("task.failed", map[string]any{"error": "boom"}), replies.Concise, ":x: *Failed* — boom"},
 		// error: null reads as missing, as a reply that says "None" is no answer.
 		{slack, ev("task.failed", map[string]any{"error": nil}), replies.Concise, ":x: *Failed* — Unknown error"},
+		{slack, ev("task.failed", map[string]any{"error": "The acceptance check did not pass: margin under 20%", "failure_reason": "acceptance_failed"}),
+			replies.Concise, ":x: *Failed* — The result is not ready yet."},
 		{slack, ev("approval.decided", map[string]any{"approved": false, "comment": "no"}), replies.Concise, ":no_entry_sign: *Denied* — no"},
 		{slack, ev("tool.call", map[string]any{"tool_name": "shell"}), replies.Concise, ":wrench: Using _shell_..."},
 		{slack, ev("tool.call", map[string]any{"tool_name": "shell"}), replies.Verbose, ":information_source: tool.call"},
@@ -853,5 +855,25 @@ func TestALiveMessageSomeoneDeletedIsPostedAgain(t *testing.T) {
 	}
 	if strings.Join(paths, " ") != "/chat.postMessage /chat.update /chat.postMessage" {
 		t.Fatalf("calls = %v", paths)
+	}
+}
+
+func TestAChannelIsNotToldWhatAnAcceptanceCheckFound(t *testing.T) {
+	for _, reason := range []string{"acceptance_failed", "acceptance_unavailable"} {
+		e := replies.Event{Type: "task.failed", Data: map[string]any{"error": "internal: margin under 20%", "blocked_reason": "internal: margin under 20%",
+			"failure_reason": reason, "final_response": "Unaccepted draft"}}
+		mail, err := replies.Email{}.Format(replies.Send{Event: e})
+		if err != nil {
+			t.Fatal(err)
+		}
+		push, err := replies.A2APushBody(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range map[string]string{"email": mail, "a2a push": push} {
+			if strings.Contains(body, "internal") || strings.Contains(body, "Unaccepted") || !strings.Contains(body, "The result is not ready yet.") {
+				t.Errorf("%s, %s: %s", name, reason, body)
+			}
+		}
 	}
 }
