@@ -53,7 +53,7 @@ const versionReleaseServers = "release-task-servers"
 // that wait for room. A workflow of its own does it: the run closes at once,
 // so a message sent now starts the next turn instead of reaching this one.
 func (r *agentRun) releaseServers(ctx workflow.Context) {
-	if r.taskID == "" || r.toolCallsUsed == 0 || !r.callsMCP() {
+	if !r.holdsServers() {
 		return
 	}
 	dctx, cancel := workflow.NewDisconnectedContext(ctx)
@@ -69,6 +69,55 @@ func (r *agentRun) releaseServers(ctx workflow.Context) {
 	if err := workflow.ExecuteChildWorkflow(cctx, api.WorkflowReleaseTaskServers, req).GetChildWorkflowExecution().Get(dctx, nil); err != nil {
 		workflow.GetLogger(ctx).Error("starting the release of the task's MCP servers failed", "error", err)
 	}
+}
+
+// holdsServers: the run called tools since it last released its servers.
+func (r *agentRun) holdsServers() bool {
+	return r.taskID != "" && r.toolCallsUsed > r.releasedCalls && r.callsMCP()
+}
+
+const (
+	// versionReleaseBetweenTurns: a run that waits for the next message
+	// releases its MCP servers before the wait ends.
+	versionReleaseBetweenTurns = "release-task-servers-between-turns"
+	// idleServersGrace is how long an answered run keeps its MCP servers for
+	// a quick reply, which finds the browser's tabs as they were.
+	idleServersGrace = 2 * time.Minute
+)
+
+// awaitMessage waits up to window for the next message, and past
+// idleServersGrace without what the run's own MCP servers hold.
+func (r *agentRun) awaitMessage(ctx workflow.Context, window time.Duration) (bool, error) {
+	arrived := func() bool { return len(r.messageQueue) > 0 || len(r.a2uiQueue) > 0 }
+	if window > idleServersGrace && r.holdsServers() &&
+		workflow.GetVersion(ctx, versionReleaseBetweenTurns, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		got, err := workflow.AwaitWithTimeout(ctx, idleServersGrace, arrived)
+		if err != nil || got {
+			return got, err
+		}
+		window -= idleServersGrace
+		if err := r.releaseUntil(ctx, arrived); err != nil {
+			return false, err
+		}
+	}
+	return workflow.AwaitWithTimeout(ctx, window, arrived)
+}
+
+// releaseUntil stops the run's own MCP servers, and gives up once a message
+// arrived: the turn it starts may need them.
+func (r *agentRun) releaseUntil(ctx workflow.Context, arrived func() bool) error {
+	actx, cancel := workflow.WithCancel(activityCtx(ctx, api.ActivityReleaseTaskServers, "", 0))
+	defer cancel()
+	done := workflow.ExecuteActivity(actx, api.ActivityReleaseTaskServers, ReleaseTaskServersRequest{Principal: r.principal, TaskID: r.taskID})
+	if err := workflow.Await(ctx, func() bool { return done.IsReady() || arrived() }); err != nil || !done.IsReady() {
+		return err
+	}
+	if err := done.Get(ctx, nil); err != nil {
+		workflow.GetLogger(ctx).Error("releasing the MCP servers of a run that waits for a message failed", "error", err)
+		return nil
+	}
+	r.releasedCalls = r.toolCallsUsed
+	return nil
 }
 
 func (r *agentRun) callsMCP() bool {

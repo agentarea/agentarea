@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -38,15 +39,47 @@ func (r *refusing) Admit(context.Context, gateway.Target, string, *gateway.ColdS
 	return gateway.Admission{}, r.err
 }
 
-// A start refused for want of room is waited out by the run; one that cannot
-// succeed is the tool's result. Through the real gateway and its client.
+// modernMCP answers in the current protocol, which a client that met the
+// server once speaks without connecting first.
+func modernMCP(t *testing.T) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID     json.RawMessage `json:"id"`
+			Method string          `json:"method"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		result := map[string]any{"resultType": "complete", "content": []any{map[string]any{"type": "text", "text": "opened"}}}
+		switch req.Method {
+		case "tools/list":
+			result = map[string]any{"resultType": "complete", "tools": []any{map[string]any{"name": "open", "inputSchema": map[string]any{"type": "object"}}}}
+		case "server/discover":
+			result = map[string]any{"resultType": "complete", "supportedVersions": []string{"2026-07-28"},
+				"capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": "browser", "version": "1"}}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result}); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+// A start refused for want of room is waited out by the run, whether the
+// platform meets the server for the first time or knows its protocol; one
+// that cannot succeed is the tool's result. Through the real gateway and its
+// client.
 func TestACallWithNoRoomWaitsAndAFailedStartDoesNot(t *testing.T) {
 	telemetry, err := gateway.NewTelemetry(noop.Meter{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, full := range []bool{true, false} {
+	for _, c := range []struct{ full, known bool }{{true, false}, {true, true}, {false, false}, {false, true}} {
+		full := c.full
 		f, _ := newVerifyFixture(t, http.DefaultTransport)
+		if c.known {
+			f.svc.d.Runtime = gwRuntime{h: modernMCP(t)}
+		}
 		ctx := context.Background()
 		image := "ghcr.io/acme/browser:1"
 		specID := f.spec(t, catalogapi.MCPSpec{Name: "browser", DockerImageURL: &image})
@@ -55,6 +88,11 @@ func TestACallWithNoRoomWaitsAndAFailedStartDoesNot(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.waitTerminal(t, v.Instance.ID)
+		if c.known {
+			if res, err := f.svc.ExecuteTool(ctx, f.c.Workspace, api.MCPCall{InstanceID: v.Instance.ID, Tool: "open"}); err != nil || !res.Success {
+				t.Fatalf("the first call: %+v, err %v", res, err)
+			}
+		}
 		rt := &refusing{err: startRefusal{full: full}}
 		g, err := gateway.New(gateway.Options{Runtime: rt, LeaseTTL: time.Minute, Telemetry: telemetry, Log: slog.New(slog.DiscardHandler),
 			Workloads: http.DefaultTransport, URLs: http.DefaultTransport})
@@ -65,7 +103,7 @@ func TestACallWithNoRoomWaitsAndAFailedStartDoesNot(t *testing.T) {
 		res, err := f.svc.ExecuteTool(ctx, f.c.Workspace, api.MCPCall{InstanceID: v.Instance.ID, TaskID: "task-1", Tool: "open"})
 		waits, ok := errors.AsType[*api.ServerUnreachableError](err)
 		if ok != full || ok && !waits.NoCapacity || !full && (err != nil || res.Success) {
-			t.Errorf("full=%t: %+v, err %v", full, res, err)
+			t.Errorf("%+v: %+v, err %v", c, res, err)
 		}
 		if rt.task != "task-1" {
 			t.Errorf("the gateway was asked for task %q", rt.task)

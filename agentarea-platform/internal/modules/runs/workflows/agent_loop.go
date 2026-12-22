@@ -267,7 +267,7 @@ func (r *agentRun) awaitFollowUp(ctx workflow.Context) error {
 	if !ok {
 		return nil
 	}
-	got, err := workflow.AwaitWithTimeout(ctx, window, func() bool { return len(r.messageQueue) > 0 || len(r.a2uiQueue) > 0 })
+	got, err := r.awaitMessage(ctx, window)
 	if err != nil || !got {
 		return err
 	}

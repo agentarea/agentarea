@@ -241,9 +241,10 @@ By default every task that uses a connection talks to the same running server.
 For a server with state in its process, such as a browser with its tabs, turn
 on **A copy for each task** on the connection's page, or set
 `"per_task": true` in its spec. Each task then gets a server of its own, with
-the connection's settings and secrets. The copy stops when the task ends, or
-when it is idle for the platform's idle timeout. A call made outside a task
-uses the connection's own server.
+the connection's settings and secrets. The copy stops when the task ends, when
+an answered task has waited two minutes for your next message, or when it is
+idle for the platform's idle timeout. A later message in the task starts a new
+copy. A call made outside a task uses the connection's own server.
 
 A copy starts with the files the connection keeps, and its changes to them are
 not kept: copies that run at once would overwrite each other's.
