@@ -49079,7 +49079,7 @@
     },
     "/v1/workspaces/{workspace}/connections/{connection_id}/files": {
       "get": {
-        "description": "The files an MCP server keeps between runs, as a tar: those of its last finished run. They may hold logins, so it needs the right to edit the connection. 204 when there are none yet.",
+        "description": "The files an MCP server keeps between runs, as a tar: those of its last finished run. They may hold logins, so it needs the right to manage the connection. 204 when there are none yet.",
         "operationId": "pull_connection_files_v1_connections__connection_id__files_get",
         "parameters": [
           {
@@ -49145,7 +49145,7 @@
         ]
       },
       "put": {
-        "description": "Replace the files an MCP server starts with by the tar in the body. A running server is stopped first; 409 while it serves a call.",
+        "description": "Replace the files an MCP server starts with by the tar in the body. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.",
         "operationId": "push_connection_files_v1_connections__connection_id__files_put",
         "parameters": [
           {

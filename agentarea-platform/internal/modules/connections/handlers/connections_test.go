@@ -68,6 +68,9 @@ func (g itemsGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]
 	return out, nil
 }
 
+// idleRuntime is there, so its routes are mounted, and is never called.
+type idleRuntime struct{ service.Runtime }
+
 func itemsHarness(t *testing.T) (*httptest.Server, *oaStore, itemsGraph) {
 	t.Helper()
 	ws, err := scope.NewWorkspace(uuid.NewString(), "acme")
@@ -93,6 +96,7 @@ func itemsHarness(t *testing.T) (*httptest.Server, *oaStore, itemsGraph) {
 	svc := service.New(service.Deps{Stamps: service.NewStamps(), Verdicts: service.NewVerdicts(),
 		DB: memDB{}, Auth: w, Links: worldLinks{w}, Connections: listingStore{st}, OpenAPIWrites: st,
 		RuleRefs:  noRuleRefs{},
+		Runtime:   idleRuntime{},
 		Instances: kindInstances{worldInstances: worldInstances{w: w}, st: st},
 		Secrets:   worldSecrets{w}, Catalog: func(scope.Workspace, ksecrets.Actor) ksecrets.Catalog { return worldCatalog{} },
 		Graph: g, Out: oaOut{&netguard.Guard{Policy: policy}},
@@ -206,6 +210,7 @@ func TestConnectionOperationsKeepToTheirKind(t *testing.T) {
 	for _, op := range []struct{ method, path string }{
 		{http.MethodPost, "/verify"}, {http.MethodPost, "/probe"}, {http.MethodPost, "/test-auth"},
 		{http.MethodGet, "/environment"}, {http.MethodGet, "/oauth-links"},
+		{http.MethodGet, "/files"}, {http.MethodPut, "/files"},
 	} {
 		code, body := call(t, s, op.method, one+op.path, "")
 		if code != http.StatusUnprocessableEntity || !strings.Contains(body, strings.TrimPrefix(op.path, "/")+" "+want) {
@@ -220,6 +225,13 @@ func TestConnectionOperationsKeepToTheirKind(t *testing.T) {
 	for _, path := range []string{"/verify", "/probe", "/discover-tools"} {
 		if code, body := call(t, s, http.MethodPost, one+path, ""); code != http.StatusForbidden {
 			t.Errorf("%s without edit: %d %s", path, code, body)
+		}
+	}
+	delete(g.refuse, authz.CanWrite+":"+id.String())
+	g.refuse[authz.CanManage+":"+id.String()] = true
+	for _, method := range []string{http.MethodGet, http.MethodPut} {
+		if code, body := call(t, s, method, one+"/files", ""); code != http.StatusForbidden || !strings.Contains(body, "may hold logins") {
+			t.Errorf("%s /files with edit but not manage: %d %s", method, code, body)
 		}
 	}
 	g.refuse[authz.CanRead+":"+id.String()] = true

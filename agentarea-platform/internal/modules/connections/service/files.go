@@ -7,15 +7,39 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 )
 
 var errNoFiles = errors.New("the MCP runtime of this process keeps no files")
 
+// errCannotManageFiles refuses the kept files to a caller who does not manage
+// the connection (403).
+var errCannotManageFiles = &domain.Forbidden{Msg: "This server's files may hold logins, so only someone who manages " +
+	"the connection can download or replace them. Ask its creator or a manager of its folder."}
+
+// RequireFilesManage is the check of the routes that read or replace the files
+// a connection's MCP server keeps. A login read from them works outside
+// AgentArea, past its policies and its log, so editing the connection is not enough.
+func (s *Service) RequireFilesManage(ctx context.Context, c authn.Caller, id uuid.UUID) error {
+	err := s.Require(ctx, c, "manage", "connection", id.String())
+	if !errors.Is(err, authz.ErrDenied) {
+		return err
+	}
+	it, err := s.itemOf(ctx, c, id)
+	if err != nil {
+		return err
+	}
+	if it.platformManaged() {
+		return editRefusal(it.Kind, true)
+	}
+	return errCannotManageFiles
+}
+
 // PullFiles is the tar of the files a connection's MCP server keeps between
 // runs, nil when it has none yet. They may hold logins: the route asks for
-// the right to edit the connection.
+// the right to manage the connection (RequireFilesManage).
 func (s *Service) PullFiles(ctx context.Context, c authn.Caller, id uuid.UUID) ([]byte, error) {
 	rt, err := s.filesOf(ctx, c, id)
 	if err != nil {

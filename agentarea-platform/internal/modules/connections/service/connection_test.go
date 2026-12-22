@@ -138,6 +138,16 @@ func TestConnectionsOfBothKindsListWithTheirRights(t *testing.T) {
 	if err := f.svc.RequireConnectionEdit(ctx, f.c, uuid.MustParse(managed)); !errors.Is(err, ErrPlatformConnection) {
 		t.Fatalf("edit a platform connection: %v", err)
 	}
+	if err := f.svc.RequireFilesManage(ctx, f.c, uuid.MustParse(mcp)); err != nil {
+		t.Fatalf("the files of a connection the caller manages: %v", err)
+	}
+	g.refuse[authz.CanManage+":"+mcp] = true
+	if err := f.svc.RequireFilesManage(ctx, f.c, uuid.MustParse(mcp)); !errors.Is(err, errCannotManageFiles) {
+		t.Fatalf("the files of a connection the caller may only edit: %v", err)
+	}
+	if err := f.svc.RequireFilesManage(ctx, f.c, uuid.MustParse(hidden)); !errors.As(err, &notFound) {
+		t.Fatalf("the files of a connection the caller may not read: %v", err)
+	}
 	if err := f.svc.DeleteItem(ctx, f.c, uuid.MustParse(hidden)); !errors.As(err, &notFound) {
 		t.Fatalf("delete a connection the caller may not read: %v", err)
 	}

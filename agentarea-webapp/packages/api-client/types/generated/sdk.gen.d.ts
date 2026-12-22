@@ -2429,13 +2429,13 @@ export declare const verifyConnectionV1ConnectionsConnectionIdVerifyPost: <Throw
 /**
  * Pull Connection Files
  *
- * The files an MCP server keeps between runs, as a tar: those of its last finished run. They may hold logins, so it needs the right to edit the connection. 204 when there are none yet.
+ * The files an MCP server keeps between runs, as a tar: those of its last finished run. They may hold logins, so it needs the right to manage the connection. 204 when there are none yet.
  */
 export declare const pullConnectionFilesV1ConnectionsConnectionIdFilesGet: <ThrowOnError extends boolean = false>(options: Options<PullConnectionFilesV1ConnectionsConnectionIdFilesGetData, ThrowOnError>) => RequestResult<PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses, PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors, ThrowOnError>;
 /**
  * Push Connection Files
  *
- * Replace the files an MCP server starts with by the tar in the body. A running server is stopped first; 409 while it serves a call.
+ * Replace the files an MCP server starts with by the tar in the body. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.
  */
 export declare const pushConnectionFilesV1ConnectionsConnectionIdFilesPut: <ThrowOnError extends boolean = false>(options: Options<PushConnectionFilesV1ConnectionsConnectionIdFilesPutData, ThrowOnError>) => RequestResult<PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses, PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors, ThrowOnError>;
 /**
