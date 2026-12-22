@@ -602,8 +602,8 @@ func TestContractToolsCarryTitlesAndHints(t *testing.T) {
 	if list.Annotations["readOnlyHint"] != true {
 		t.Fatalf("clients_list = %+v", list)
 	}
-	if _, has := list.Annotations["destructiveHint"]; has {
-		t.Fatalf("read tool carries destructiveHint")
+	if list.Annotations["destructiveHint"] != false {
+		t.Fatalf("read tool does not say it is not destructive: %+v", list.Annotations)
 	}
 	if strings.Contains(string(list.InputSchema), `"workspace"`) {
 		t.Fatalf("pinned contract schema has the workspace argument: %s", list.InputSchema)

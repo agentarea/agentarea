@@ -929,7 +929,7 @@
    },
    {
     "name": "runs_start",
-    "description": "Start a new agent run, now or once at a future moment.\n\nRoutes through ``TaskService.start_run`` so REST, MCP and A2A share the\nsame execution path (channel routing, metadata defaults, workflow\nsubmission). Kwargs mirror the ``RunCreate`` REST DTO.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.\n\nA task can be made of ``steps``: they run in the order their ``after``\ngives, at the same time where nothing makes them wait, and what the last\nones give is the task's result. The agent of ``agent_id`` then does none of\nthe work: it revises a result the check sent back and answers messages.",
+    "description": "Start a new agent run, now or once at a future moment.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.\n\nA task can be made of ``steps``: they run in the order their ``after``\ngives, at the same time where nothing makes them wait, and what the last\nones give is the task's result. The agent of ``agent_id`` then does none of\nthe work: it revises a result the check sent back and answers messages.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -5384,7 +5384,7 @@
    },
    {
     "name": "tools_call",
-    "description": "Run a tool of a workspace connector, as found by ``tools_search``.\n\nA tool marked destructive is not run until the user confirms: ask them,\nthen call again with ``confirm=true``. A connector still waiting on a\nsign-in or key answers with the link the user opens to connect it. A\ncall the workspace policy holds for approval answers with an approval\nlink: ask the user to open it and approve, then call again with exactly\nthe same arguments \u2014 it runs once per approval.\n\nArgs:\n    connector: The connector's id or name.\n    tool: The tool's name, exactly as ``tools_search`` returned it.\n    arguments: The tool's arguments, matching its ``inputSchema``.\n    confirm: True once the user confirmed running a destructive tool.",
+    "description": "Run a tool of a workspace connector that may change something, as found\nby ``tools_search``.\n\nA tool whose hint is ``read-only`` is refused here: run it with\n``tools_call_read``. A tool marked destructive is not run until the user confirms: ask them,\nthen call again with ``confirm=true``. A connector still waiting on a\nsign-in or key answers with the link the user opens to connect it. A\ncall the workspace policy holds for approval answers with an approval\nlink: ask the user to open it and approve, then call again with exactly\nthe same arguments \u2014 it runs once per approval.\n\nArgs:\n    connector: The connector's id or name.\n    tool: The tool's name, exactly as ``tools_search`` returned it.\n    arguments: The tool's arguments, matching its ``inputSchema``.\n    confirm: True once the user confirmed running a destructive tool.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -5434,8 +5434,53 @@
     "toolset": "tools"
    },
    {
+    "name": "tools_call_read",
+    "description": "Run a read-only tool of a workspace connector, as found by ``tools_search``.\n\nOnly a tool whose hint is ``read-only`` runs here; run any other with\n``tools_call``. A connector still waiting on a sign-in or key answers\nwith the link the user opens to connect it. A call the workspace policy\nholds for approval answers with an approval link: ask the user to open\nit and approve, then call again with exactly the same arguments \u2014 it\nruns once per approval.\n\nArgs:\n    connector: The connector's id or name.\n    tool: The tool's name, exactly as ``tools_search`` returned it.\n    arguments: The tool's arguments, matching its ``inputSchema``.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "connector": {
+       "description": "The connector's id or name, as `tools_search` returns it in `connector_id`/`connector`.",
+       "title": "Connector",
+       "type": "string"
+      },
+      "tool": {
+       "description": "The tool's name, exactly as `tools_search` returned it.",
+       "title": "Tool",
+       "type": "string"
+      },
+      "arguments": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "The tool's arguments, matching its `inputSchema`.",
+       "title": "Arguments"
+      }
+     },
+     "required": [
+      "workspace",
+      "connector",
+      "tool"
+     ],
+     "title": "call_readArguments",
+     "type": "object"
+    },
+    "toolset": "tools"
+   },
+   {
     "name": "tools_search",
-    "description": "Find tools across the workspace's connected connectors.\n\nMatches tool names and descriptions; only the matches carry their\n``inputSchema``. Run one with ``tools_call``.\n\nArgs:\n    query: Words describing what the tool should do, or a tool name.\n    connector: Search only this connector (its id or name).\n    limit: Most matches to return, 1..50.",
+    "description": "Find tools across the workspace's connected connectors.\n\nMatches tool names and descriptions; only the matches carry their\n``inputSchema``. Run one with the tool its\n``call_with`` names.\n\nArgs:\n    query: Words describing what the tool should do, or a tool name.\n    connector: Search only this connector (its id or name).\n    limit: Most matches to return, 1..50.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -5597,7 +5642,7 @@
    },
    {
     "name": "providers_update_config",
-    "description": "Update an existing LLM provider configuration. Unset kwargs leave fields unchanged.",
+    "description": "Update an existing LLM provider configuration. Fields left out stay unchanged.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -6730,7 +6775,7 @@
    },
    {
     "name": "runs_start",
-    "description": "Start a new agent run, now or once at a future moment.\n\nRoutes through ``TaskService.start_run`` so REST, MCP and A2A share the\nsame execution path (channel routing, metadata defaults, workflow\nsubmission). Kwargs mirror the ``RunCreate`` REST DTO.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.\n\nA task can be made of ``steps``: they run in the order their ``after``\ngives, at the same time where nothing makes them wait, and what the last\nones give is the task's result. The agent of ``agent_id`` then does none of\nthe work: it revises a result the check sent back and answers messages.",
+    "description": "Start a new agent run, now or once at a future moment.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.\n\nA task can be made of ``steps``: they run in the order their ``after``\ngives, at the same time where nothing makes them wait, and what the last\nones give is the task's result. The agent of ``agent_id`` then does none of\nthe work: it revises a result the check sent back and answers messages.",
     "inputSchema": {
      "properties": {
       "agent_id": {
@@ -10571,7 +10616,7 @@
    },
    {
     "name": "tools_call",
-    "description": "Run a tool of a workspace connector, as found by ``tools_search``.\n\nA tool marked destructive is not run until the user confirms: ask them,\nthen call again with ``confirm=true``. A connector still waiting on a\nsign-in or key answers with the link the user opens to connect it. A\ncall the workspace policy holds for approval answers with an approval\nlink: ask the user to open it and approve, then call again with exactly\nthe same arguments \u2014 it runs once per approval.\n\nArgs:\n    connector: The connector's id or name.\n    tool: The tool's name, exactly as ``tools_search`` returned it.\n    arguments: The tool's arguments, matching its ``inputSchema``.\n    confirm: True once the user confirmed running a destructive tool.",
+    "description": "Run a tool of a workspace connector that may change something, as found\nby ``tools_search``.\n\nA tool whose hint is ``read-only`` is refused here: run it with\n``tools_call_read``. A tool marked destructive is not run until the user confirms: ask them,\nthen call again with ``confirm=true``. A connector still waiting on a\nsign-in or key answers with the link the user opens to connect it. A\ncall the workspace policy holds for approval answers with an approval\nlink: ask the user to open it and approve, then call again with exactly\nthe same arguments \u2014 it runs once per approval.\n\nArgs:\n    connector: The connector's id or name.\n    tool: The tool's name, exactly as ``tools_search`` returned it.\n    arguments: The tool's arguments, matching its ``inputSchema``.\n    confirm: True once the user confirmed running a destructive tool.",
     "inputSchema": {
      "properties": {
       "connector": {
@@ -10615,8 +10660,47 @@
     "toolset": "tools"
    },
    {
+    "name": "tools_call_read",
+    "description": "Run a read-only tool of a workspace connector, as found by ``tools_search``.\n\nOnly a tool whose hint is ``read-only`` runs here; run any other with\n``tools_call``. A connector still waiting on a sign-in or key answers\nwith the link the user opens to connect it. A call the workspace policy\nholds for approval answers with an approval link: ask the user to open\nit and approve, then call again with exactly the same arguments \u2014 it\nruns once per approval.\n\nArgs:\n    connector: The connector's id or name.\n    tool: The tool's name, exactly as ``tools_search`` returned it.\n    arguments: The tool's arguments, matching its ``inputSchema``.",
+    "inputSchema": {
+     "properties": {
+      "connector": {
+       "description": "The connector's id or name, as `tools_search` returns it in `connector_id`/`connector`.",
+       "title": "Connector",
+       "type": "string"
+      },
+      "tool": {
+       "description": "The tool's name, exactly as `tools_search` returned it.",
+       "title": "Tool",
+       "type": "string"
+      },
+      "arguments": {
+       "anyOf": [
+        {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "The tool's arguments, matching its `inputSchema`.",
+       "title": "Arguments"
+      }
+     },
+     "required": [
+      "connector",
+      "tool"
+     ],
+     "title": "call_readArguments",
+     "type": "object"
+    },
+    "toolset": "tools"
+   },
+   {
     "name": "tools_search",
-    "description": "Find tools across the workspace's connected connectors.\n\nMatches tool names and descriptions; only the matches carry their\n``inputSchema``. Run one with ``tools_call``.\n\nArgs:\n    query: Words describing what the tool should do, or a tool name.\n    connector: Search only this connector (its id or name).\n    limit: Most matches to return, 1..50.",
+    "description": "Find tools across the workspace's connected connectors.\n\nMatches tool names and descriptions; only the matches carry their\n``inputSchema``. Run one with the tool its\n``call_with`` names.\n\nArgs:\n    query: Words describing what the tool should do, or a tool name.\n    connector: Search only this connector (its id or name).\n    limit: Most matches to return, 1..50.",
     "inputSchema": {
      "properties": {
       "query": {
@@ -10742,7 +10826,7 @@
    },
    {
     "name": "providers_update_config",
-    "description": "Update an existing LLM provider configuration. Unset kwargs leave fields unchanged.",
+    "description": "Update an existing LLM provider configuration. Fields left out stay unchanged.",
     "inputSchema": {
      "properties": {
       "config_id": {

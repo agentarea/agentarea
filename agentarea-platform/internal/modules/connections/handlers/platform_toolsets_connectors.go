@@ -118,7 +118,7 @@ func (t ConnectorToolsToolset) hints(ctx context.Context, c authn.Caller, conn d
 	return t.Svc.OperationHints(ctx, full), nil
 }
 
-func (t ConnectorToolsToolset) Call(ctx context.Context, c authn.Caller, connector, tool string, args json.RawMessage, confirm bool) (api.ConnectorCall, error) {
+func (t ConnectorToolsToolset) Call(ctx context.Context, c authn.Caller, connector, tool string, args json.RawMessage, mode api.CallMode) (api.ConnectorCall, error) {
 	all, err := t.Svc.AllInstances(ctx, c)
 	if err != nil {
 		return api.ConnectorCall{}, err
@@ -156,12 +156,12 @@ func (t ConnectorToolsToolset) Call(ctx context.Context, c authn.Caller, connect
 	case len(ids) > 1:
 		return api.ConnectorCall{}, &api.AmbiguousConnectorError{IDs: ids}
 	case len(conns) == 1:
-		return t.callOpenAPI(ctx, c, conns[0], tool, args, confirm)
+		return t.callOpenAPI(ctx, c, conns[0], tool, args, mode)
 	}
-	return t.callInstance(ctx, c, instances[0], tool, args, confirm)
+	return t.callInstance(ctx, c, instances[0], tool, args, mode)
 }
 
-func (t ConnectorToolsToolset) callInstance(ctx context.Context, c authn.Caller, inst domain.Instance, tool string, args json.RawMessage, confirm bool) (api.ConnectorCall, error) {
+func (t ConnectorToolsToolset) callInstance(ctx context.Context, c authn.Caller, inst domain.Instance, tool string, args json.RawMessage, mode api.CallMode) (api.ConnectorCall, error) {
 	if !c.ReadsRoot() {
 		if err := t.guestRefusal(ctx, c, inst.ID, tool, readOnlyTool(inst, tool)); err != nil {
 			return api.ConnectorCall{}, err
@@ -194,7 +194,11 @@ func (t ConnectorToolsToolset) callInstance(ctx context.Context, c authn.Caller,
 	if !ok {
 		return api.ConnectorCall{}, &api.UnknownToolError{Connector: inst.Name, Names: toolNames}
 	}
-	if domain.ToolSafetyHint(spec) == "destructive" && !confirm {
+	hint := domain.ToolSafetyHint(spec)
+	if err := wrongCall(inst.Name, tool, hint, mode); err != nil {
+		return api.ConnectorCall{}, err
+	}
+	if hint == "destructive" && !mode.Confirm {
 		return api.ConnectorCall{Connector: inst.Name, Tool: tool, ConfirmationRequired: true}, nil
 	}
 	res, err := t.Svc.CallInstanceTool(ctx, c, inst, tool, args)
@@ -207,7 +211,7 @@ func (t ConnectorToolsToolset) callInstance(ctx context.Context, c authn.Caller,
 		StructuredContent: res["structuredContent"], IsError: isError}, nil
 }
 
-func (t ConnectorToolsToolset) callOpenAPI(ctx context.Context, c authn.Caller, conn domain.Connection, tool string, args json.RawMessage, confirm bool) (api.ConnectorCall, error) {
+func (t ConnectorToolsToolset) callOpenAPI(ctx context.Context, c authn.Caller, conn domain.Connection, tool string, args json.RawMessage, mode api.CallMode) (api.ConnectorCall, error) {
 	if !c.ReadsRoot() {
 		hints, err := t.hints(ctx, c, conn)
 		if err != nil {
@@ -244,7 +248,10 @@ func (t ConnectorToolsToolset) callOpenAPI(ctx context.Context, c authn.Caller, 
 	if err != nil {
 		return api.ConnectorCall{}, err
 	}
-	if hints[tool] == "destructive" && !confirm {
+	if err := wrongCall(conn.Name, tool, hints[tool], mode); err != nil {
+		return api.ConnectorCall{}, err
+	}
+	if hints[tool] == "destructive" && !mode.Confirm {
 		return api.ConnectorCall{Connector: conn.Name, Tool: tool, ConfirmationRequired: true}, nil
 	}
 	res, err := t.Svc.CallOpenAPITool(ctx, c, conn.ID, tool, args)
@@ -253,6 +260,15 @@ func (t ConnectorToolsToolset) callOpenAPI(ctx context.Context, c authn.Caller, 
 	}
 	return api.ConnectorCall{ConnectorID: conn.ID, Connector: conn.Name, Tool: tool,
 		Content: []map[string]any{{"type": "text", "text": res.Text}}, StructuredContent: res.StructuredContent, IsError: res.IsError}, nil
+}
+
+// wrongCall refuses a tool the mode does not run, by the tool's safety hint: a
+// tool without one may change something.
+func wrongCall(connector, tool, hint string, mode api.CallMode) error {
+	if readOnly := hint == "read-only"; readOnly != mode.ReadOnly {
+		return &api.WrongCallError{Connector: connector, Tool: tool, ReadOnly: readOnly}
+	}
+	return nil
 }
 
 // readOnlyTool reports whether the instance lists tool as read-only.

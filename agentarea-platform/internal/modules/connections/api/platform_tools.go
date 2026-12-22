@@ -136,6 +136,29 @@ type ToolCallFailedError struct {
 func (e *ToolCallFailedError) Error() string { return e.Err.Error() }
 func (e *ToolCallFailedError) Unwrap() error { return e.Err }
 
+// CallMode is which connector tools a call may run: with ReadOnly the
+// read-only ones and no other, without it the others, a destructive one only
+// with Confirm.
+type CallMode struct {
+	ReadOnly bool
+	Confirm  bool
+}
+
+// WrongCallError: the tool is not one the call's mode runs. ReadOnly is the
+// tool's own hint.
+type WrongCallError struct {
+	Connector string
+	Tool      string
+	ReadOnly  bool
+}
+
+func (e *WrongCallError) Error() string {
+	if e.ReadOnly {
+		return e.Tool + " on " + e.Connector + " is read-only"
+	}
+	return e.Tool + " on " + e.Connector + " is not marked read-only"
+}
+
 // PlatformConnectorTools is what the platform tools toolset calls
 // (tools/connector_tools_toolset.py).
 type PlatformConnectorTools interface {
@@ -144,10 +167,10 @@ type PlatformConnectorTools interface {
 	// connections, only the one named by connector when it is set.
 	Searchable(ctx context.Context, c authn.Caller, connector *string) ([]Connector, error)
 	// Call runs tool on the connector named by id or name after use_connection
-	// on it; the workspace policy judges the call. A destructive tool runs
-	// only with confirm. ErrNoConnector, *AmbiguousConnectorError,
-	// *UnknownToolError and *ToolCallFailedError are the refusals.
-	Call(ctx context.Context, c authn.Caller, connector, tool string, args json.RawMessage, confirm bool) (ConnectorCall, error)
+	// on it; the workspace policy judges the call. ErrNoConnector,
+	// *AmbiguousConnectorError, *UnknownToolError, *WrongCallError and
+	// *ToolCallFailedError are the refusals.
+	Call(ctx context.Context, c authn.Caller, connector, tool string, args json.RawMessage, mode CallMode) (ConnectorCall, error)
 }
 
 // PlatformCall is one call of a platform toolset method from a run: it acts
@@ -169,7 +192,7 @@ type PlatformResult struct {
 	Text              string
 	IsError           bool
 	StructuredContent any
-	// Files are the files a connector's tool answered with, through tools_call.
+	// Files are the files a connector's tool answered with, through tools_call or tools_call_read.
 	Files []MCPFile
 }
 
