@@ -89,6 +89,7 @@ func NewHost(cfg HostConfig, backend workload.Backend, log *slog.Logger, extra f
 	r.Handle("DELETE /instances/{id}", http.HandlerFunc(h.delete))
 	r.Handle("PUT /instances/{id}/state", http.HandlerFunc(h.restore))
 	r.Handle("POST /instances/{id}/state/save", http.HandlerFunc(h.save))
+	r.Handle("GET /instances/{id}/state", http.HandlerFunc(h.peek))
 	r.Handle("/instances/{id}/proxy/{path...}", http.HandlerFunc(h.proxy))
 	if extra != nil {
 		if err := extra(r); err != nil {

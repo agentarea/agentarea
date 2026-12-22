@@ -40,6 +40,22 @@ func (s *Service) PushFiles(ctx context.Context, c authn.Caller, id uuid.UUID, a
 	return s.auditFiles(ctx, c, "mcp_instance.files_push", id)
 }
 
+// KeepTaskFiles makes the files of the copy a task runs, such as the logins a
+// person made in its browser, those every later start begins with.
+func (s *Service) KeepTaskFiles(ctx context.Context, c authn.Caller, id uuid.UUID, taskID string) error {
+	rt, err := s.filesOf(ctx, c, id)
+	if err != nil {
+		return err
+	}
+	if err := s.EnterTask(ctx, c, id, taskID, false); err != nil {
+		return err
+	}
+	if err := rt.KeepTaskState(ctx, id.String(), taskID); err != nil {
+		return err
+	}
+	return s.auditFiles(ctx, c, "mcp_instance.files_keep", id)
+}
+
 func (s *Service) auditFiles(ctx context.Context, c authn.Caller, action string, id uuid.UUID) error {
 	return s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, tx db.Session) error {
 		return s.auditWrite(ctx, tx, c, action, "mcp_instance", id.String())

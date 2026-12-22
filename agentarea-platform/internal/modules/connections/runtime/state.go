@@ -243,6 +243,108 @@ func (r *Runtime) PushState(ctx context.Context, instanceID string, archive []by
 	return nil
 }
 
+// KeepTaskState makes what a task's running copy holds the files every later
+// start of the connection's server begins with. The copy and those of other
+// tasks run on; the connection's own server is replaced on its next call.
+func (r *Runtime) KeepTaskState(ctx context.Context, connectionID, taskID string) error {
+	inst, err := r.keeper(ctx, connectionID)
+	if err != nil {
+		return err
+	}
+	if !perTask(inst.Spec) {
+		return &domain.Invalid{Msg: "this MCP server runs no copy for each task; its files are kept when it stops"}
+	}
+	conn, err := parseID(connectionID)
+	if err != nil {
+		return err
+	}
+	id := copyID(conn, taskID).String()
+	taken, err := r.loadContainer(ctx, id)
+	if errors.Is(err, gateway.ErrInstanceNotFound) || err == nil && taken.State != "ready" {
+		return &retirementError{conflict: true, err: errors.New("the task's MCP server is not running")}
+	}
+	if err != nil {
+		return err
+	}
+	if err := r.resolveForRemoval(ctx, taken); err != nil {
+		return err
+	}
+	if taken.unreachable {
+		return &retirementError{conflict: true, err: errors.New("the machine the task's MCP server runs on is not connected")}
+	}
+	b, ok := r.backendOf(taken).(workload.Stateful)
+	if !ok {
+		return ErrNoState
+	}
+	// A push in between makes the copy outdated: its files, perhaps a login
+	// just revoked, must not come back over the pushed ones.
+	revision, err := r.stateRevision(ctx, id)
+	if err != nil {
+		return err
+	}
+	files, err := r.peekState(ctx, b, id, revision)
+	if err != nil {
+		return err
+	}
+	return pushRefusal(r.withInstanceLock(ctx, connectionID, func(ctx context.Context) error {
+		inst, err := r.keeper(ctx, connectionID)
+		if err != nil {
+			return err
+		}
+		if now, err := r.stateRevision(ctx, id); err != nil {
+			return err
+		} else if now != revision {
+			return errOutdatedCopy
+		}
+		// The connection's own server is replaced on its next call, which would
+		// cut off one it serves now.
+		var active bool
+		if err := r.readQ(ctx, func(s *store.Queries) error {
+			active, err = s.LiveLeaseExists(ctx, conn)
+			return err
+		}); err != nil {
+			return err
+		}
+		if active {
+			return gateway.ErrInstanceBusy
+		}
+		if err := r.d.State.Save(ctx, inst.WorkspaceID, inst.ConnectionID, files); err != nil {
+			return fmt.Errorf("keep the files of a task's MCP server %s: %w", id, err)
+		}
+		return r.setStateRevision(ctx, inst.ID, uuid.Nil)
+	}))
+}
+
+var errOutdatedCopy = &retirementError{conflict: true, err: errors.New("the connection's files were replaced after the task's MCP server started")}
+
+func (r *Runtime) peekState(ctx context.Context, b workload.Stateful, instanceID, revision string) ([]byte, error) {
+	dir, started := "", ""
+	raw, err := b.Peek(ctx, instanceID)
+	if err == nil && raw != nil {
+		var st workload.Status
+		if st, err = b.(workload.Backend).Status(ctx, instanceID); err == nil {
+			dir, started = st.Labels[workload.StatePathLabel], st.Labels[workload.StateRevisionLabel]
+		}
+	}
+	switch refused := (*workload.StateError)(nil); {
+	case errors.Is(err, workload.ErrStateUnsupported):
+		return nil, &domain.Invalid{Msg: "this machine's agent cannot read a running server's files; update it"}
+	case errors.As(err, &refused):
+		return nil, &domain.Invalid{Msg: refused.Error()}
+	case err != nil:
+		return nil, fmt.Errorf("read the files of MCP instance %s: %w", instanceID, err)
+	case dir == "":
+		return nil, ErrNoState
+	case revision == "" || started != revision:
+		return nil, errOutdatedCopy
+	}
+	files, err := workload.NormalizeState(raw, path.Base(dir))
+	if refused := (*workload.StateError)(nil); errors.As(err, &refused) {
+		return nil, &domain.Invalid{Msg: refused.Error()}
+	}
+	return files, err
+}
+
 // forgetCopyRevisions makes every copy of a connection stale (staleState).
 func (r *Runtime) forgetCopyRevisions(ctx context.Context, connectionID uuid.UUID) error {
 	if err := r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {

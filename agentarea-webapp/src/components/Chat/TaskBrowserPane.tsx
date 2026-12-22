@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, ArrowRight, Globe, RotateCw, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Globe,
+  KeyRound,
+  RotateCw,
+  X,
+} from "lucide-react";
 import FormError from "@/components/FormError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,38 +20,70 @@ import {
   type BrowserAction,
   type BrowserFrame,
 } from "@/lib/task-browser";
+import { viewBrowser } from "@/lib/task-browser-client";
 import { cn } from "@/lib/utils";
-import { currentWorkspaceHeaders } from "@/lib/workspace-browser";
 
 /** How long the pane waits before it looks again: at an open page, and at none. */
 const OPEN_EVERY_MS = 1_000;
 const CLOSED_EVERY_MS = 4_000;
+/**
+ * How long it goes on looking once nobody uses the browser. Each look keeps
+ * the server running, and the memory it takes on its machine.
+ */
+const UNUSED_AFTER_MS = 5 * 60_000;
 
 /**
- * The browser the agent uses in this task, live beside the conversation. The
+ * A browser of this task, live beside the conversation. The
  * person sees its page and can click, type and open addresses in it.
  */
 export function TaskBrowserPane({
   taskId,
   instanceId,
-  onClose,
+  keepsLogin,
+  request,
+  onRequestTaken,
+  agentWorks,
 }: {
   taskId: string;
   instanceId: string;
-  onClose: () => void;
+  /** Offer to keep the logins made here for the connection's later tasks. */
+  keepsLogin: boolean;
+  /** An address to open in a page of its own, from a link in the conversation. */
+  request: string | null;
+  onRequestTaken: () => void;
+  agentWorks: boolean;
 }) {
   const t = useTranslations("TaskBrowser");
   const [frame, setFrame] = useState<BrowserFrame | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Of the person's last action: it stays until their next one.
+  const [actionError, setActionError] = useState<string | null>(null);
   // What the person is typing into the address bar; null follows the page.
   const [address, setAddress] = useState<string | null>(null);
+  // The action under way that takes long enough to say so.
+  const [busy, setBusy] = useState<"new" | "keep" | null>(null);
+  const [kept, setKept] = useState(false);
   const queue = useRef<BrowserAction[]>([]);
   const wake = useRef<() => void>(() => {});
 
+  const usedAt = useRef(0);
+  const works = useRef(agentWorks);
+  useEffect(() => {
+    works.current = agentWorks;
+    usedAt.current = Date.now();
+  }, [agentWorks]);
+
   const act = useCallback((action: BrowserAction) => {
+    usedAt.current = Date.now();
     queue.current.push(action);
     wake.current();
   }, []);
+
+  useEffect(() => {
+    if (!request) return;
+    act({ type: "new", url: request });
+    onRequestTaken();
+  }, [act, request, onRequestTaken]);
 
   // One request at a time: what the person did, or a look at the page.
   useEffect(() => {
@@ -61,31 +100,37 @@ export function TaskBrowserPane({
       let every = OPEN_EVERY_MS;
       while (!stop.signal.aborted) {
         const action = takeAction(queue.current);
-        if (action || !document.hidden) {
+        const used =
+          works.current || Date.now() - usedAt.current < UNUSED_AFTER_MS;
+        if (action || (used && !document.hidden)) {
           try {
-            const response = await fetch(
-              `/api/tasks/${taskId}/browser/${instanceId}`,
-              {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  ...currentWorkspaceHeaders(),
-                },
-                body: JSON.stringify({ action }),
-                signal: stop.signal,
-              }
+            const slow = action?.type === "new" || action?.type === "keep";
+            setBusy(slow ? action.type : null);
+            if (action) {
+              setKept(false);
+              setActionError(null);
+            }
+            const next = await viewBrowser(
+              taskId,
+              instanceId,
+              action,
+              stop.signal
             );
-            const body = await response.json();
-            if (!response.ok) throw body;
-            const next = body as BrowserFrame;
+            if (action?.type === "keep" && !next.error) {
+              setKept(next.kept === true);
+              if (!next.kept) next.error = t("nothingToKeep");
+            }
             setFrame(next);
-            setError(next.error ?? null);
+            setError(null);
+            if (action) setActionError(next.error ?? null);
             every = next.open ? OPEN_EVERY_MS : CLOSED_EVERY_MS;
           } catch (err) {
             if (stop.signal.aborted) return;
             console.error("Task browser:", err);
-            setError(formatApiError(err));
+            (action ? setActionError : setError)(formatApiError(err));
             every = CLOSED_EVERY_MS;
+          } finally {
+            if (!stop.signal.aborted) setBusy(null);
           }
         }
         if (queue.current.length === 0) await nap(every);
@@ -96,7 +141,7 @@ export function TaskBrowserPane({
       stop.abort();
       wake.current();
     };
-  }, [taskId, instanceId]);
+  }, [taskId, instanceId, t]);
 
   /** Where on the page the pointer is: the picture is scaled to the pane. */
   const pointOf = (event: React.MouseEvent<HTMLImageElement>) => {
@@ -112,21 +157,12 @@ export function TaskBrowserPane({
   const pages = frame?.pages ?? [];
 
   return (
-    <aside
-      aria-label={t("title")}
-      className="flex h-full w-[min(960px,55vw)] shrink-0 flex-col border-l bg-background max-md:fixed max-md:inset-0 max-md:z-40 max-md:w-full"
-    >
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b pl-3 pr-1.5">
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-          {pages.length === 0 ? (
-            <span className="flex items-center gap-1.5 text-xs font-medium">
-              <Globe className="h-3.5 w-3.5" />
-              {t("title")}
-            </span>
-          ) : (
-            pages.map((page) => (
+    <>
+      {pages.length > 1 && (
+        <div className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b px-1.5">
+          {pages.map((page) => (
+            <div key={page.pageId} className="flex shrink-0 items-center">
               <Button
-                key={page.pageId}
                 size="xs"
                 variant="ghost"
                 aria-pressed={page.isActive}
@@ -137,25 +173,26 @@ export function TaskBrowserPane({
                 <Globe />
                 <span className="truncate">{page.title || page.url}</span>
               </Button>
-            ))
-          )}
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-5 w-5 text-muted-foreground"
+                aria-label={t("closePage", { name: page.title || page.url })}
+                onClick={() => act({ type: "close", pageId: page.pageId })}
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            </div>
+          ))}
         </div>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="h-6 w-6 text-muted-foreground"
-          aria-label={t("close")}
-          onClick={onClose}
-        >
-          <X className="h-3.5 w-3.5" />
-        </Button>
-      </div>
+      )}
 
       <form
         className="flex shrink-0 items-center gap-1 border-b px-1.5 py-1"
         onSubmit={(event) => {
           event.preventDefault();
-          if (address?.trim()) act({ type: "open", url: address.trim() });
+          const url = address?.trim();
+          if (url) act({ type: open ? "open" : "new", url });
           setAddress(null);
         }}
       >
@@ -183,15 +220,37 @@ export function TaskBrowserPane({
           className="h-7 text-xs"
           aria-label={t("address")}
           placeholder={t("address")}
-          disabled={!open}
+          disabled={!frame}
           value={address ?? frame?.url ?? ""}
           onChange={(event) => setAddress(event.target.value)}
           onFocus={(event) => event.target.select()}
           onBlur={() => setAddress(null)}
         />
+        {keepsLogin && (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            title={t("keepHint")}
+            disabled={!open || busy !== null}
+            isLoading={busy === "keep"}
+            onClick={() => act({ type: "keep" })}
+          >
+            {busy !== "keep" && <KeyRound />}
+            {t("keep")}
+          </Button>
+        )}
       </form>
 
-      {error && <FormError className="m-2">{error}</FormError>}
+      {kept && (
+        <p role="status" className="note px-3 py-1.5">
+          {t("keptNote")}
+        </p>
+      )}
+
+      {(actionError ?? error) && (
+        <FormError className="m-2">{actionError ?? error}</FormError>
+      )}
 
       {open && frame.image ? (
         <div
@@ -199,6 +258,9 @@ export function TaskBrowserPane({
           aria-label={t("page")}
           tabIndex={0}
           className="min-h-0 flex-1 overflow-auto bg-muted outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          onPointerMove={() => {
+            usedAt.current = Date.now();
+          }}
           onKeyDown={(event) => {
             const action = keyAction(event);
             if (!action) return;
@@ -225,9 +287,9 @@ export function TaskBrowserPane({
         </div>
       ) : (
         <p className="m-auto max-w-xs px-4 text-center text-sm text-muted-foreground">
-          {frame ? t("closed") : t("opening")}
+          {busy === "new" ? t("starting") : frame ? t("closed") : t("opening")}
         </p>
       )}
-    </aside>
+    </>
   );
 }

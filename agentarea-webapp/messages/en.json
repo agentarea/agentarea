@@ -5194,9 +5194,18 @@
     "back": "Back",
     "forward": "Forward",
     "reload": "Reload",
-    "close": "Close the browser",
     "opening": "Opening the browser…",
-    "closed": "The agent has no page open. It shows here once the agent opens one."
+    "closed": "No page is open in this browser. It shows here once the agent opens one, or type an address above.",
+    "starting": "Starting the browser…",
+    "closePage": "Close {name}",
+    "keep": "Keep login",
+    "keepHint": "Later tasks start signed in as you are here",
+    "keptNote": "Kept. New tasks of this connection start with these logins.",
+    "nothingToKeep": "There is no login to keep yet: open a page and sign in first."
+  },
+  "TaskSide": {
+    "title": "Beside the task",
+    "close": "Close the panel"
   },
   "ServerFiles": {
     "title": "Files",

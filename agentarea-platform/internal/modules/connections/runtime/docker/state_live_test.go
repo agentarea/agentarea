@@ -53,6 +53,13 @@ func TestFilesSurviveARealContainer(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(time.Second)
+	running, err := b.Peek(ctx, id)
+	if err != nil || !bytes.Contains(running, []byte("pushed and changed")) {
+		t.Errorf("a running server's files: %v", err)
+	}
+	if st, err := b.Status(ctx, id); err != nil || st.Status != "running" {
+		t.Errorf("reading its files stopped the server: %+v, %v", st, err)
+	}
 	raw, err := b.Save(ctx, id)
 	if err != nil {
 		t.Fatal(err)

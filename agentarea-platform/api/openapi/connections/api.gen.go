@@ -1120,6 +1120,9 @@ type ServerInterface interface {
 	// PushConnectionFilesV1ConnectionsConnectionIdFilesPut Push Connection Files
 	// (PUT /v1/workspaces/{workspace}/connections/{connection_id}/files)
 	PushConnectionFilesV1ConnectionsConnectionIdFilesPut(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	// KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost Keep Task Files
+	// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id})
+	KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, taskId openapi_types.UUID)
 	// ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet List Connection Oauth Links
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/oauth-links)
 	ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
@@ -1402,6 +1405,12 @@ func (_ Unimplemented) PullConnectionFilesV1ConnectionsConnectionIdFilesGet(w ht
 // PushConnectionFilesV1ConnectionsConnectionIdFilesPut Push Connection Files
 // (PUT /v1/workspaces/{workspace}/connections/{connection_id}/files)
 func (_ Unimplemented) PushConnectionFilesV1ConnectionsConnectionIdFilesPut(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost Keep Task Files
+// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id})
+func (_ Unimplemented) KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, taskId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2591,6 +2600,50 @@ func (siw *ServerInterfaceWrapper) PushConnectionFilesV1ConnectionsConnectionIdF
 	handler.ServeHTTP(w, r)
 }
 
+// KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost operation middleware
+func (siw *ServerInterfaceWrapper) KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "task_id" -------------
+	var taskId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "task_id", chi.URLParam(r, "task_id"), &taskId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "task_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(w, r, workspace, connectionId, taskId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet operation middleware
 func (siw *ServerInterfaceWrapper) ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet(w http.ResponseWriter, r *http.Request) {
 
@@ -3529,6 +3582,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/files", wrapper.PushConnectionFilesV1ConnectionsConnectionIdFilesPut)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id}", wrapper.KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/oauth-links", wrapper.ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet)
@@ -4884,6 +4940,38 @@ func (response PushConnectionFilesV1ConnectionsConnectionIdFilesPut422JSONRespon
 	return err
 }
 
+type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+	TaskId       openapi_types.UUID `json:"task_id"`
+}
+
+type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponseObject interface {
+	VisitKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse(w http.ResponseWriter) error
+}
+
+type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost204Response struct {
+}
+
+func (response KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost204Response) VisitKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost422JSONResponse HTTPValidationError
+
+func (response KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost422JSONResponse) VisitKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetRequestObject struct {
 	Workspace    string             `json:"workspace"`
 	ConnectionId openapi_types.UUID `json:"connection_id"`
@@ -5690,6 +5778,9 @@ type StrictServerInterface interface {
 	// PushConnectionFilesV1ConnectionsConnectionIdFilesPut Push Connection Files
 	// (PUT /v1/workspaces/{workspace}/connections/{connection_id}/files)
 	PushConnectionFilesV1ConnectionsConnectionIdFilesPut(ctx context.Context, request PushConnectionFilesV1ConnectionsConnectionIdFilesPutRequestObject) (PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponseObject, error)
+	// KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost Keep Task Files
+	// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id})
+	KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(ctx context.Context, request KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostRequestObject) (KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponseObject, error)
 	// ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet List Connection Oauth Links
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/oauth-links)
 	ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet(ctx context.Context, request ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetRequestObject) (ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponseObject, error)
@@ -6812,6 +6903,34 @@ func (sh *strictHandler) PushConnectionFilesV1ConnectionsConnectionIdFilesPut(w 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponseObject); ok {
 		if err := validResponse.VisitPushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost operation middleware
+func (sh *strictHandler) KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, taskId openapi_types.UUID) {
+	var request KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+	request.TaskId = taskId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(ctx, request.(KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponseObject); ok {
+		if err := validResponse.VisitKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

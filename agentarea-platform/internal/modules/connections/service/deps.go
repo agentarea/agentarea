@@ -139,6 +139,8 @@ type RuntimeFiles interface {
 	// PushState replaces them, stopping the server first; a
 	// *RuntimeRetirementError means nothing changed.
 	PushState(ctx context.Context, instanceID string, archive []byte) error
+	// KeepTaskState replaces them with those of a task's running copy.
+	KeepTaskState(ctx context.Context, instanceID, taskID string) error
 	// DropState deletes them with their connection.
 	DropState(ctx context.Context, workspaceID, instanceID string) error
 }

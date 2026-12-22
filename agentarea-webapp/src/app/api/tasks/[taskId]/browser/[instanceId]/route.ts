@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { client as serverClient } from "@/api/client/client.gen";
+import { keepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost } from "@/api/client/sdk.gen";
 import { formatApiError } from "@/lib/api-errors";
 import { callMcpAppTool } from "@/lib/apps/mcp/proxy-client";
 import {
@@ -24,7 +26,8 @@ function refusedWith(error: unknown): number | undefined {
 
 /**
  * The browser an agent uses in a task, for a person beside it: does what they
- * did, if anything, and answers with a picture of the page. Who may, and
+ * did, if anything, and answers with a picture of the page. `keep` also makes
+ * the browser's logins those every later task starts with. Who may, and
  * whether the browser runs, the MCP proxy decides on every call.
  */
 export async function POST(
@@ -46,7 +49,8 @@ export async function POST(
       instanceId,
       BROWSER_VIEW_TOOL,
       body.data.action ? { action: body.data.action } : {},
-      taskId
+      // Looking on starts no browser; opening an address in it does.
+      { id: taskId, start: body.data.action?.type === "new" }
     );
     const text = result.content.find((part) => part.type === "text")?.text;
     if (result.isError || !text) {
@@ -57,6 +61,19 @@ export async function POST(
       ...zBrowserState.parse(JSON.parse(text)),
       image: picture && `data:${picture.mimeType};base64,${picture.data}`,
     };
+    if (frame.kept) {
+      const kept =
+        await keepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost({
+          client: serverClient,
+          path: { connection_id: instanceId, task_id: taskId },
+        });
+      if (kept.error) {
+        return NextResponse.json(
+          { detail: formatApiError(kept.error) },
+          { status: kept.response?.status ?? 502 }
+        );
+      }
+    }
     return NextResponse.json(frame, NO_STORE);
   } catch (error) {
     const status = refusedWith(error);

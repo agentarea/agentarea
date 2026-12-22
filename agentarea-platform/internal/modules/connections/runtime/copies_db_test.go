@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
@@ -18,6 +19,8 @@ type host struct {
 	*fakeMachine
 	containers map[string]workload.Spec
 	restored   map[string][]byte
+	held       map[string][]byte
+	peekErr    error
 }
 
 func (h *host) Create(_ context.Context, s workload.Spec) (workload.Status, error) {
@@ -43,6 +46,8 @@ func (h *host) Restore(_ context.Context, id string, state []byte) error {
 	h.restored[id] = state
 	return nil
 }
+
+func (h *host) Peek(_ context.Context, id string) ([]byte, error) { return h.held[id], h.peekErr }
 
 func (h *host) Save(context.Context, string) ([]byte, error) {
 	return nil, errors.New("a task's copy gave its files back")
@@ -137,6 +142,81 @@ func TestACopyStartsWithTheFilesAndGivesNoneBack(t *testing.T) {
 	}
 	if len(kept.files) != 1 || g.kept(id) != "login" {
 		t.Error("the copy changed the kept files")
+	}
+}
+
+func TestKeepingATasksFilesGivesThemToLaterTasksAndStopsNone(t *testing.T) {
+	g, h, _, id := newCopiesRig(t, 8)
+	ctx := context.Background()
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "signed out")); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.r.KeepTaskState(ctx, id.String(), "t1"); !errors.As(err, new(*retirementError)) {
+		t.Fatalf("a task whose server does not run: %v", err)
+	}
+	copies := map[string]string{}
+	for _, task := range []string{"t1", "t2"} {
+		c, err := g.call(id, task)
+		if err != nil {
+			t.Fatal(err)
+		}
+		copies[task] = c
+	}
+	h.held = map[string][]byte{copies["t1"]: tarOf(t, "state/launch.json", "signed in")}
+	if err := g.r.KeepTaskState(ctx, id.String(), "t1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range []string{"t1", "t2"} {
+		if again, err := g.call(id, task); err != nil || again != copies[task] || bodyOf(t, h.restored[again], "launch.json") != "signed out" {
+			t.Errorf("%s lost the server it ran: %v", task, err)
+		}
+	}
+	c, err := g.call(id, "t3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bodyOf(t, h.restored[c], "launch.json") != "signed in" {
+		t.Error("a later task started without the login that was kept")
+	}
+	h.peekErr = workload.ErrStateUnsupported
+	if err := g.r.KeepTaskState(ctx, id.String(), "t1"); !errors.As(err, new(*domain.Invalid)) || g.kept(id) != "signed in" {
+		t.Errorf("a machine too old to give them: %v", err)
+	}
+}
+
+func TestKeepingATasksFilesNeverCutsACallOrUndoesAPush(t *testing.T) {
+	g, h, _, id := newCopiesRig(t, 8)
+	ctx := context.Background()
+	conflict := func(err error) bool {
+		e, ok := errors.AsType[*retirementError](err)
+		return ok && e.conflict
+	}
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "first")); err != nil {
+		t.Fatal(err)
+	}
+	c, err := g.call(id, "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.held = map[string][]byte{c: tarOf(t, "state/launch.json", "from t1")}
+
+	// A call outside any task runs on the connection's own server.
+	a, err := g.admit(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.r.KeepTaskState(ctx, id.String(), "t1"); !conflict(err) || g.kept(id) != "first" {
+		t.Errorf("while the connection's own server serves a call: %v", err)
+	}
+	if err := a.Lease.Finish(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := g.r.forgetCopyRevisions(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.r.KeepTaskState(ctx, id.String(), "t1"); !conflict(err) || g.kept(id) != "first" {
+		t.Errorf("a copy that started before the files were replaced: %v", err)
 	}
 }
 

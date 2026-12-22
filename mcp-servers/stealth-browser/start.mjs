@@ -100,8 +100,8 @@ async function main(dist, dir) {
 	// The copy camoufox-mcp imports: npm installs one for both.
 	const {Server} = await import('@modelcontextprotocol/sdk/server/index.js');
 	const schemas = await import('@modelcontextprotocol/sdk/types.js');
-	offerView(Server, schemas, browserManager);
 	const save = keepSession(browserManager, path.join(dir, 'launch.json'));
+	offerView(Server, schemas, browserManager, save);
 	let saving = false;
 	setInterval(async () => {
 		if (saving) {

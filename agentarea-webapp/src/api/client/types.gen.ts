@@ -26455,6 +26455,45 @@ export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses = {
 export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse =
   PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses[keyof PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses];
 
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostData =
+  {
+    body?: never;
+    path: {
+      /**
+       * Connection Id
+       */
+      connection_id: string;
+      /**
+       * Task Id
+       */
+      task_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id}";
+  };
+
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostError =
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors[keyof KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors];
+
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses =
+  {
+    /**
+     * Successful Response
+     */
+    204: void;
+  };
+
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse =
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses[keyof KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses];
+
 export type ProbeConnectionV1ConnectionsConnectionIdProbePostData = {
   body?: never;
   path: {

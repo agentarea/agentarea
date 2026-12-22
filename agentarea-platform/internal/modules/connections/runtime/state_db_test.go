@@ -84,6 +84,8 @@ func (m *statefulMachine) Restore(_ context.Context, _ string, state []byte) err
 	return m.restoreErr
 }
 
+func (m *statefulMachine) Peek(context.Context, string) ([]byte, error) { return m.held, m.saveErr }
+
 func (m *statefulMachine) Save(context.Context, string) ([]byte, error) { return m.held, m.saveErr }
 
 func tarOf(t *testing.T, name, body string) []byte {

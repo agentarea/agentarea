@@ -55,6 +55,30 @@ test('a view opens no browser', async () => {
 	assert.equal(stateOf(result).open, false);
 });
 
+test('a new page starts the browser and opens the address in it', async () => {
+	const manager = fakeManager({opened: false});
+	const live = fakeManager();
+	const newPage = async () => Object.assign(manager, live);
+	const result = await view(manager, {action: {type: 'new', url: 'example.com'}}, {newPage});
+	assert.deepEqual(live.did, [['goto', 'https://example.com/']]);
+	assert.equal(stateOf(result).open, true);
+	await assert.rejects(view(manager, {action: {type: 'new', url: 'file:///etc/passwd'}}, {
+		newPage: () => assert.fail('a refused address opened a page'),
+	}));
+});
+
+test('keep writes the session and says whether it did', async () => {
+	const result = await view(fakeManager(), {action: {type: 'keep'}}, {save: async () => true});
+	assert.equal(stateOf(result).kept, true);
+	const failed = await view(fakeManager(), {action: {type: 'keep'}}, {
+		async save() {
+			throw new Error('reading the session timed out');
+		},
+	});
+	assert.match(stateOf(failed).error, /timed out/);
+	assert.equal(stateOf(failed).kept, undefined);
+});
+
 test('only web addresses open', () => {
 	assert.equal(webAddress('example.com/a'), 'https://example.com/a');
 	assert.equal(webAddress('http://example.com'), 'http://example.com/');

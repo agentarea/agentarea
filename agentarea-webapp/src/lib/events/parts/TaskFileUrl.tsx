@@ -33,3 +33,10 @@ export const TaskFileOpenContext = createContext<
 >(null);
 
 export const useTaskFileOpen = () => useContext(TaskFileOpenContext);
+
+/** Opens a web address in the task's browser, for a task that has one. */
+export const TaskLinkOpenContext = createContext<
+  ((url: string) => void) | null
+>(null);
+
+export const useTaskLinkOpen = () => useContext(TaskLinkOpenContext);

@@ -34,6 +34,8 @@ type Stateful interface {
 	// Save stops the workload and returns what its StatePath holds, as the
 	// host archived it, or ErrNotFound; nil for a workload that keeps none.
 	Save(ctx context.Context, instanceID string) ([]byte, error)
+	// Peek returns the same and leaves the workload running.
+	Peek(ctx context.Context, instanceID string) ([]byte, error)
 }
 
 // StateError is an archive that is not a workload's files.

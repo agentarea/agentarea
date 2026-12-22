@@ -82,6 +82,19 @@ func (b *Backend) Save(ctx context.Context, instanceID string) ([]byte, error) {
 			return nil, fmt.Errorf("stopping container %s: %w: %s", name, err, strings.TrimSpace(string(stderr)))
 		}
 	}
+	return b.archive(ctx, name, dir)
+}
+
+// Peek archives the directory the container keeps and leaves it running.
+func (b *Backend) Peek(ctx context.Context, instanceID string) ([]byte, error) {
+	name, dir, _, err := b.stateful(ctx, instanceID)
+	if err != nil || dir == "" {
+		return nil, err
+	}
+	return b.archive(ctx, name, dir)
+}
+
+func (b *Backend) archive(ctx context.Context, name, dir string) ([]byte, error) {
 	out := &capped{max: maxArchive}
 	if stderr, err := b.pipe(ctx, nil, out, "cp", name+":"+dir, "-"); err != nil {
 		if out.over {

@@ -55,12 +55,21 @@ func (h *host) restore(w http.ResponseWriter, r *http.Request) {
 
 // save stops the workload and answers with the files it keeps.
 func (h *host) save(w http.ResponseWriter, r *http.Request) {
+	h.sendState(w, r, workload.Stateful.Save)
+}
+
+// peek answers with them and leaves the workload running.
+func (h *host) peek(w http.ResponseWriter, r *http.Request) {
+	h.sendState(w, r, workload.Stateful.Peek)
+}
+
+func (h *host) sendState(w http.ResponseWriter, r *http.Request, read func(workload.Stateful, context.Context, string) ([]byte, error)) {
 	s, ok := h.stateful(w, r)
 	if !ok {
 		return
 	}
 	id := r.PathValue("id")
-	state, err := s.Save(r.Context(), id)
+	state, err := read(s, r.Context(), id)
 	if err != nil {
 		h.log.Error("data plane failed to save an instance's files", "instance_id", id, "error", err)
 		if refused := (*workload.StateError)(nil); errors.As(err, &refused) {
@@ -90,7 +99,16 @@ func (c *Client) Restore(ctx context.Context, instanceID string, state []byte) e
 
 // Save reports a missing instance as workload.ErrNotFound.
 func (c *Client) Save(ctx context.Context, instanceID string) ([]byte, error) {
-	out, err := c.state(ctx, http.MethodPost, instancePath(instanceID)+"/state/save", nil)
+	return c.readState(ctx, http.MethodPost, instanceID, "/state/save")
+}
+
+// Peek reports a missing instance as workload.ErrNotFound.
+func (c *Client) Peek(ctx context.Context, instanceID string) ([]byte, error) {
+	return c.readState(ctx, http.MethodGet, instanceID, "/state")
+}
+
+func (c *Client) readState(ctx context.Context, method, instanceID, route string) ([]byte, error) {
+	out, err := c.state(ctx, method, instancePath(instanceID)+route, nil)
 	if statusOf(err) != http.StatusNotFound {
 		return out, err
 	}
@@ -131,7 +149,8 @@ func (c *Client) state(ctx context.Context, method, path string, body []byte) ([
 				return nil, &workload.StateError{Reason: refused.Reason[:min(len(refused.Reason), maxReason)]}
 			}
 		}
-		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusNotImplemented {
+		// An older agent has PUT on this path and no GET: 405.
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusNotImplemented || resp.StatusCode == http.StatusMethodNotAllowed {
 			re.Reason = "this machine's agent cannot keep an MCP server's files; update it"
 			return nil, errors.Join(workload.ErrStateUnsupported, re)
 		}

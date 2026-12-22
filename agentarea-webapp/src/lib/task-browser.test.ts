@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { keyAction, takeAction, type BrowserAction } from "./task-browser";
+import {
+  browserActions,
+  keyAction,
+  takeAction,
+  type BrowserAction,
+} from "./task-browser";
 
 const press = (key: string, held: Partial<Record<string, boolean>> = {}) =>
   keyAction({
@@ -52,5 +57,18 @@ describe("takeAction", () => {
       { type: "scroll", x: 2, y: 2, dy: 50 },
     ];
     expect(takeAction(queue)).toEqual({ type: "scroll", x: 2, y: 2, dy: 150 });
+  });
+});
+
+describe("browserActions", () => {
+  it("reads them from the tool's schema and none from another", () => {
+    const type = { enum: ["click", "open"] };
+    expect(
+      browserActions({
+        type: "object",
+        properties: { action: { properties: { type } } },
+      })
+    ).toEqual(["click", "open"]);
+    expect(browserActions({ type: "object" })).toEqual([]);
   });
 });
