@@ -27,7 +27,7 @@ func (s *Service) RequireFilesManage(ctx context.Context, c authn.Caller, id uui
 	if !errors.Is(err, authz.ErrDenied) {
 		return err
 	}
-	it, err := s.itemOf(ctx, c, id)
+	it, err := s.readableItem(ctx, c, id)
 	if err != nil {
 		return err
 	}
