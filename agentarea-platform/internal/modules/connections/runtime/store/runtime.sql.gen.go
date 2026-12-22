@@ -263,6 +263,15 @@ func (q *Queries) FinishLease(ctx context.Context, arg FinishLeaseParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const forgetCopyRevisions = `-- name: ForgetCopyRevisions :exec
+UPDATE mcp_runtime_instances SET state_revision = NULL WHERE connection_id = $1
+`
+
+func (q *Queries) ForgetCopyRevisions(ctx context.Context, connectionID uuid.NullUUID) error {
+	_, err := q.db.Exec(ctx, forgetCopyRevisions, connectionID)
+	return err
+}
+
 const heartbeatLease = `-- name: HeartbeatLease :execrows
 UPDATE mcp_runtime_request_leases SET expires_at = now() + make_interval(secs => $1::float8)
 WHERE request_id = $2
@@ -494,6 +503,15 @@ func (q *Queries) MarkStarting(ctx context.Context, instanceID uuid.UUID) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const releaseMemory = `-- name: ReleaseMemory :exec
+UPDATE mcp_runtime_instances SET memory_bytes = 0 WHERE instance_id = $1 AND dataplane_id IS NOT NULL
+`
+
+func (q *Queries) ReleaseMemory(ctx context.Context, instanceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, releaseMemory, instanceID)
+	return err
 }
 
 const setReady = `-- name: SetReady :execrows

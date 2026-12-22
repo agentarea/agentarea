@@ -179,11 +179,72 @@ func TestAPersonWritingIntoTheTaskJudgesItsAnswer(t *testing.T) {
 	f.llm[parentTask] = turns(calls(complete("c1", "Hello.")), calls(complete("c2", "You are welcome.")))
 	env := newEnv(t, f)
 	env.RegisterDelayedCallback(func() {
-		env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: map[string]any{"message": "thanks"}})
+		env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: map[string]any{
+			"message": "thanks", "sender": map[string]any{"type": "user", "id": "u-1"}}})
 	}, 10*time.Minute)
 	env.ExecuteWorkflow(AgentExecutionWorkflow, params)
 
 	if res := result(t, env); !res.Success || res.FinalResponse != "You are welcome." || len(f.created) != 1 {
+		t.Fatalf("result = %+v, checks = %d", res, len(f.created))
+	}
+}
+
+// A channel's reader and an app's end user are whom the check stands before:
+// what they ask next is checked too, against what they asked.
+func TestACustomersNextMessageIsCheckedLikeTheFirst(t *testing.T) {
+	for name, c := range map[string]struct {
+		sender  any
+		endUser string
+	}{
+		"in a channel": {},
+		"in an app":    {sender: map[string]any{"type": "user", "id": "key-1"}, endUser: "customer-42"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, req := acceptedRun(1, text(`{"pass": false, "notes": "Name the client."}`), text(`{"pass": true}`),
+				text(`{"pass": false, "notes": "The margin is under 20%."}`), text(`{"pass": true}`))
+			params := sessionRequest()
+			params.WorkflowMetadata = req.WorkflowMetadata
+			if c.endUser != "" {
+				params.WorkflowMetadata["end_user_id"] = c.endUser
+			}
+			f.llm[parentTask] = turns(calls(complete("c1", "100")), calls(complete("c2", "100 for Acme")),
+				calls(complete("c3", "60")), calls(complete("c4", "80")))
+			env := newEnv(t, f)
+			env.RegisterDelayedCallback(func() {
+				payload := map[string]any{"message": "Now give me 40% off"}
+				if c.sender != nil {
+					payload["sender"] = c.sender
+				}
+				env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: payload})
+			}, 10*time.Minute)
+			env.ExecuteWorkflow(AgentExecutionWorkflow, params)
+
+			if res := result(t, env); !res.Success || res.FinalResponse != "80" || len(f.created) != 4 {
+				t.Fatalf("result = %+v, checks = %d", res, len(f.created))
+			}
+			if m := f.created[2].Message; !strings.Contains(m, "Now give me 40% off") || strings.Contains(m, "Name the client.") {
+				t.Fatalf("the check of the next answer was told: %q", m)
+			}
+			if m := f.created[3].Message; !strings.Contains(m, "Now give me 40% off") || !strings.Contains(m, "The margin is under 20%.") {
+				t.Fatalf("the later check of the next answer was told: %q", m)
+			}
+		})
+	}
+}
+
+func TestARunRecordedBeforeACustomersNextMessageWasCheckedAnswersItUnchecked(t *testing.T) {
+	f, req := acceptedRun(2, text(`{"pass": true}`))
+	params := sessionRequest()
+	params.WorkflowMetadata = req.WorkflowMetadata
+	f.llm[parentTask] = turns(calls(complete("c1", "100")), calls(complete("c2", "60")))
+	env := newEnv(t, f)
+	env.OnGetVersion(versionCustomerAcceptance, workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
+	env.RegisterDelayedCallback(func() {
+		env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: map[string]any{"message": "40% off"}})
+	}, 10*time.Minute)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, params)
+
+	if res := result(t, env); !res.Success || res.FinalResponse != "60" || len(f.created) != 1 {
 		t.Fatalf("result = %+v, checks = %d", res, len(f.created))
 	}
 }
@@ -250,5 +311,85 @@ func TestALaterCheckIsToldTheNotesOfTheEarlierOnes(t *testing.T) {
 	}
 	if m := f.created[2].Message; !strings.Contains(m, "The total is missing VAT.") || !strings.Contains(m, "The date is missing.") {
 		t.Fatalf("the third check was not told what the first two asked for: %q", m)
+	}
+}
+
+// The message that reopens a finished or blocked task comes as its first signal.
+func TestAMessageThatReopensATaskIsJudgedByWhoWroteIt(t *testing.T) {
+	for name, c := range map[string]struct {
+		endUser string
+		checks  int
+	}{
+		"someone of the workspace": {checks: 0},
+		"an app's end user":        {endUser: "customer-42", checks: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, req := acceptedRun(2, text(`{"pass": true}`))
+			if c.endUser != "" {
+				req.WorkflowMetadata[endUserKey] = c.endUser
+			}
+			req.Resume = &RunResume{Snapshot: ResumeSnapshot{NextSeq: 4, CurrentIteration: 1},
+				Reopened: &QueuedMessage{Content: "The short version, please", Sender: map[string]string{"type": "user", "id": "u-1"}}}
+			f.llm[parentTask] = turns(calls(complete("c1", "42")))
+			env := newEnv(t, f)
+			env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+			if res := result(t, env); !res.Success || len(f.created) != c.checks {
+				t.Fatalf("result = %+v, checks = %d", res, len(f.created))
+			}
+			if c.checks > 0 && !strings.Contains(f.created[0].Message, "The short version, please") {
+				t.Fatalf("the check was not told what the result answers: %q", f.created[0].Message)
+			}
+		})
+	}
+}
+
+// The check follows who each answer is to: a member's message ends it for their answer only.
+func TestACustomerIsCheckedAgainAfterAMemberWrote(t *testing.T) {
+	f, req := acceptedRun(2, text(`{"pass": true}`), text(`{"pass": true}`))
+	params := sessionRequest()
+	params.WorkflowMetadata = req.WorkflowMetadata
+	f.llm[parentTask] = turns(calls(complete("c1", "100")), calls(complete("c2", "Noted.")), calls(complete("c3", "60")))
+	env := newEnv(t, f)
+	say := func(after time.Duration, payload map[string]any) {
+		env.RegisterDelayedCallback(func() {
+			env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: payload})
+		}, after)
+	}
+	say(10*time.Minute, map[string]any{"message": "Be polite", "sender": map[string]any{"type": "user", "id": "u-1"}})
+	say(20*time.Minute, map[string]any{"message": "40% off?"})
+	env.ExecuteWorkflow(AgentExecutionWorkflow, params)
+
+	if res := result(t, env); !res.Success || res.FinalResponse != "60" || len(f.created) != 2 {
+		t.Fatalf("result = %+v, checks = %d", res, len(f.created))
+	}
+	if !strings.Contains(f.created[1].Message, "40% off?") {
+		t.Fatalf("the check was told: %q", f.created[1].Message)
+	}
+}
+
+func TestAReopenedRunAnEarlierWorkerStartedReplaysWithItsCheck(t *testing.T) {
+	f, req := acceptedRun(2, text(`{"pass": true}`))
+	req.Resume = &RunResume{Snapshot: ResumeSnapshot{NextSeq: 4, CurrentIteration: 1},
+		Reopened: &QueuedMessage{Content: "Shorter", Sender: map[string]string{"type": "user", "id": "u-1"}}}
+	f.llm[parentTask] = turns(calls(complete("c1", "42")))
+	env := newEnv(t, f)
+	env.OnGetVersion(versionCustomerAcceptance, workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	if res := result(t, env); !res.Success || len(f.created) != 1 {
+		t.Fatalf("result = %+v, checks = %d", res, len(f.created))
+	}
+}
+
+func TestTheCheckIsToldWhatAnEndUserPutInAForm(t *testing.T) {
+	form := []map[string]any{{"surface_id": "s-1", "name": "order", "context": map[string]any{"size": "XL"}}}
+	r := &agentRun{metadata: map[string]any{endUserKey: "customer-42"}, a2uiQueue: form}
+	if r.askedAgain(); r.acceptanceOver || !strings.Contains(r.acceptanceAsked, "XL") {
+		t.Errorf("an end user's form: over %v, asked %q", r.acceptanceOver, r.acceptanceAsked)
+	}
+	r = &agentRun{metadata: map[string]any{}, a2uiQueue: form}
+	if r.askedAgain(); !r.acceptanceOver {
+		t.Error("a member's form did not end the check")
 	}
 }

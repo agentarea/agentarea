@@ -225,11 +225,7 @@ func (r *agentRun) traditionalIteration(ctx workflow.Context) error {
 		}
 	}
 	for _, action := range r.a2uiQueue {
-		ctxJSON := domain.PyDumps(orDefault(action["context"], map[string]any{}))
-		r.messages = append(r.messages, Message{Role: "user", Content: fmt.Sprintf(
-			"[A2UI Action] The user interacted with the UI surface '%v': action=%v, source=%v, context=%s",
-			orDefault(action["surface_id"], "unknown"), orDefault(action["name"], "unknown"),
-			orDefault(action["source_component_id"], "unknown"), ctxJSON)})
+		r.messages = append(r.messages, Message{Role: "user", Content: a2uiMessage(action)})
 	}
 	r.a2uiQueue = nil
 	for _, q := range r.messageQueue {
@@ -634,4 +630,11 @@ func (r *agentRun) unfinishedReply(finishReason string, reasoned bool) error {
 		r.messages = append(r.messages, platformNudge("Your previous reply was empty. Reply with your answer or call a tool."))
 	}
 	return nil
+}
+
+// a2uiMessage is what the model reads of a form action.
+func a2uiMessage(action map[string]any) string {
+	return fmt.Sprintf("[A2UI Action] The user interacted with the UI surface '%v': action=%v, source=%v, context=%s",
+		orDefault(action["surface_id"], "unknown"), orDefault(action["name"], "unknown"),
+		orDefault(action["source_component_id"], "unknown"), domain.PyDumps(orDefault(action["context"], map[string]any{})))
 }

@@ -159,11 +159,27 @@ func (r *Runtime) recordFailure(instanceID string, cause error, fallback string)
 	return &StartupFailureError{reason: reason, cause: cause, delay: d}
 }
 
+// noCapacity is whether err only waits for another workload to stop.
+func noCapacity(err error) bool {
+	full, ok := errors.AsType[interface {
+		error
+		NoCapacity() bool
+	}](err)
+	return ok && full.NoCapacity()
+}
+
 // failed records a failed start, which backs the next start off; a machine
-// that cannot be reached is no failure of the workload.
+// that cannot be reached, or a host without room, is no failure of the
+// workload.
 func (r *Runtime) failed(inst *instance, err error, fallback string) error {
 	if onMachine(inst) && errors.Is(err, dataplanesapi.ErrUnavailable) {
 		return err
+	}
+	if classified, ok := errors.AsType[interface {
+		error
+		failureReason
+	}](err); ok && noCapacity(err) {
+		return &StartupFailureError{reason: classified.FailureReason(), cause: err, delay: noDataplaneRetry}
 	}
 	return r.recordFailure(inst.ID, err, fallback)
 }
@@ -298,11 +314,18 @@ func (r *Runtime) create(ctx context.Context, inst *instance) error {
 			return fmt.Errorf("registry credential for %s: %w", spec.Image, err)
 		}
 	}
+	revision := uuid.New()
+	if inst.TaskID != "" && spec.StatePath != "" {
+		// Before the files are read: files replaced from now on clear it, and
+		// the copy is replaced on its next call.
+		if err := r.setStateRevision(ctx, inst.ID, revision); err != nil {
+			return err
+		}
+	}
 	files, keeps, err := r.loadState(ctx, inst, spec)
 	if err != nil {
 		return err
 	}
-	revision := uuid.New()
 	if keeps != nil {
 		if spec.Labels == nil {
 			spec.Labels = map[string]string{}
@@ -315,7 +338,7 @@ func (r *Runtime) create(ctx context.Context, inst *instance) error {
 	}
 	if keeps != nil {
 		err := keeps.Restore(ctx, inst.ID, files)
-		if err == nil {
+		if err == nil && inst.TaskID == "" {
 			err = r.setStateRevision(ctx, inst.ID, revision)
 		}
 		if err != nil {

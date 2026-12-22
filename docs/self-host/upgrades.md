@@ -158,6 +158,20 @@ Check the Job explicitly.
     `Bound`.
   </Step>
 
+  <Step title="Coming from 0.3.0: stop the platform before the migration">
+    The migrations after 0.3.0 move and drop columns and tables that 0.3.0 still
+    uses, among them those of MCP connections and `task_events`. A 0.3.0 worker
+    that runs on after them can record nothing: its tasks stall, and fail after
+    an hour of retries. Scale the API, worker, event service and MCP manager to
+    zero before you upgrade; a task in flight goes on once the new worker starts.
+
+    ```bash
+    kubectl scale -n agentarea --replicas=0 \
+      deploy/agentarea-backend deploy/agentarea-worker \
+      deploy/agentarea-event-service deploy/agentarea-mcp-manager
+    ```
+  </Step>
+
   <Step title="Existing cluster: stream events move onto Valkey">
     Before this release, stream events were journaled in PostgreSQL and a worker
     loop dispatched them to subscriptions. From it, intake publishes each event to

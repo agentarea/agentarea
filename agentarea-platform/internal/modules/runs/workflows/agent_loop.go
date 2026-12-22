@@ -68,7 +68,7 @@ func (r *agentRun) mainLoop(ctx workflow.Context) error {
 				return err
 			}
 			if !r.awaitingInput {
-				r.resetForFollowUp()
+				r.resetForFollowUp(ctx)
 				r.startAssignment(ctx)
 				if err := r.checkMonthlySpendCap(ctx); err != nil {
 					return err
@@ -281,7 +281,7 @@ func (r *agentRun) awaitFollowUp(ctx workflow.Context) error {
 	return r.reloadConfig(ctx)
 }
 
-func (r *agentRun) resetForFollowUp() {
+func (r *agentRun) resetForFollowUp(ctx workflow.Context) {
 	r.completionPublished = false
 	r.success = false
 	r.status = StatusExecuting
@@ -292,7 +292,7 @@ func (r *agentRun) resetForFollowUp() {
 	r.validationState = "pending"
 	r.validationRepairs = 0
 	r.validationTerminal = false
-	r.acceptanceOver = true
+	r.acceptanceOfFollowUp(ctx)
 }
 
 // accountInference adds a paid model call to the run's spend and tokens.

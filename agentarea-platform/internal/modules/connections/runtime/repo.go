@@ -108,6 +108,19 @@ func (r *Runtime) markFailed(ctx context.Context, id uuid.UUID, cause error) err
 	return r.setState(ctx, id, "failed", TransitionFailed, ReasonActivation, cause.Error())
 }
 
+// markStartFailed records a failed start and gives back the memory committed
+// for it once its machine says the workload is not there. One that may still
+// run keeps its memory; both stay bound, so the next start clears the machine.
+func (r *Runtime) markStartFailed(ctx context.Context, id uuid.UUID, inst *instance, cause error) error {
+	if err := r.markFailed(ctx, id, cause); err != nil || !onMachine(inst) {
+		return err
+	}
+	if _, err := r.backendOf(inst).Status(ctx, inst.ID); !errors.Is(err, workload.ErrNotFound) {
+		return nil
+	}
+	return r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error { return store.New(q).ReleaseMemory(ctx, id) })
+}
+
 func (r *Runtime) markReadyAndBeginRequest(ctx context.Context, id, requestID uuid.UUID) error {
 	return r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
 		s := store.New(q)

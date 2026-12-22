@@ -102,6 +102,22 @@ func (e *PullRefusedError) Error() string {
 // FailureReason is what the caller of the workload is told.
 func (e *PullRefusedError) FailureReason() string { return e.Error() }
 
+// NoRoomError is a host that carries as many workloads as it may: one that
+// stops makes room.
+type NoRoomError struct{ Limit int }
+
+func (e *NoRoomError) Error() string {
+	return fmt.Sprintf("maximum container limit reached (%d)", e.Limit)
+}
+
+// FailureReason is what the caller of the workload is told.
+func (e *NoRoomError) FailureReason() string {
+	return fmt.Sprintf("the host already runs %d MCP servers, the most it may", e.Limit)
+}
+
+// NoCapacity: only room is missing.
+func (e *NoRoomError) NoCapacity() bool { return true }
+
 // PullRefusal reports whether a runtime's or registry's text is a pull the
 // registry would not authorise, as opposed to one that failed otherwise.
 func PullRefusal(output string) bool {

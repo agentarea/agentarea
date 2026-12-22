@@ -56,6 +56,8 @@ type agentRun struct {
 	acceptanceChecks  int
 	acceptanceOver    bool
 	acceptanceNotes   []string
+	// acceptanceAsked is what a customer wrote that the result answers; empty for the task itself.
+	acceptanceAsked string
 	// steps is how far the task's steps got; nil for a task without steps.
 	steps *domain.StepsState
 

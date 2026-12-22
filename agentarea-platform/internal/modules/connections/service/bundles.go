@@ -215,6 +215,9 @@ func (b BundleMCPs) UpdateMCP(ctx context.Context, c authn.Caller, id string, u 
 		next := before
 		next.JSONSpec, next.RemoteURL, next.Cmd, next.DockerImageURL = n.JSONSpec, n.RemoteURL, n.Cmd, n.DockerImageURL
 		if domain.IsContainer(inst.Transport) && !sameJSON(specTransport(before), specTransport(next)) {
+			if err := s.mayChangeWhatRuns(ctx, c, inst); err != nil {
+				return bundleRefusal(err)
+			}
 			_, retiresItself, err := s.planSpecUpdate(ctx, c, inst, p.JSONSpec)
 			if err != nil {
 				return bundleRefusal(err)

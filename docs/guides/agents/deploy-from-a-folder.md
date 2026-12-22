@@ -583,8 +583,10 @@ how many times the result may go back to be fixed.
   that did not pass. A later check is told the notes of the earlier ones.
 - When the repairs run out, or the check gives no verdict, the task is blocked
   and waits in the inbox.
-- The check covers the run itself. Once someone writes into the finished or
-  stopped task, the answers to them are not checked.
+- Once someone of the workspace writes into the finished or stopped task, the
+  answer to them is not checked. An answer to a customer still is: to whoever
+  writes in a channel, and in a task an app started with an `end_user_id`. The
+  checking agent is told what the customer wrote, and `repairs` starts over.
 - The checking agent must run on the platform, not on a Codex or Claude Code
   client. The agent doing the task may run on either.
 

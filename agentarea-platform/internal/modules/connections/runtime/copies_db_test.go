@@ -9,6 +9,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
@@ -199,5 +200,98 @@ func TestAConnectionThatDoesNotAskForCopiesRunsOne(t *testing.T) {
 	}
 	if len(h.containers) != 1 {
 		t.Errorf("%d containers, want 1", len(h.containers))
+	}
+}
+
+func TestReplacedFilesStopTheCopiesThatStartedWithTheOldOnes(t *testing.T) {
+	g, h, _, id := newCopiesRig(t, 8)
+	ctx := context.Background()
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "leaked")); err != nil {
+		t.Fatal(err)
+	}
+	c, err := g.call(id, "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "new")); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.containers) != 0 {
+		t.Fatal("a copy goes on with the files that were replaced")
+	}
+	if _, err := g.call(id, "t1"); err != nil {
+		t.Fatal(err)
+	}
+	if bodyOf(t, h.restored[c], "launch.json") != "new" {
+		t.Error("the task's next copy did not start with the new files")
+	}
+}
+
+func TestFilesAreNotReplacedWhileACopyServesACall(t *testing.T) {
+	g, h, _, id := newCopiesRig(t, 8)
+	ctx := context.Background()
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "old")); err != nil {
+		t.Fatal(err)
+	}
+	target, err := g.r.Load(ctx, id.String(), "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.r.Admit(ctx, target, uuid.NewString(), &gateway.ColdStart{}); err != nil {
+		t.Fatal(err)
+	}
+	var refused *service.RuntimeRetirementError
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "new")); !errors.As(err, &refused) || !refused.Conflict {
+		t.Fatalf("err = %v, want a conflict", err)
+	}
+	if len(h.containers) != 1 || g.kept(id) != "old" {
+		t.Error("a refused replacement acted")
+	}
+}
+
+// startsDuringSave starts a copy while the files are being replaced.
+type startsDuringSave struct {
+	*memState
+	start func()
+}
+
+func (s *startsDuringSave) Save(ctx context.Context, ws, id string, files []byte) error {
+	if s.start != nil {
+		s.start()
+	}
+	return s.memState.Save(ctx, ws, id, files)
+}
+
+func TestACopyThatStartedAsItsFilesWereReplacedIsReplacedOnItsNextCall(t *testing.T) {
+	g, h, kept, id := newCopiesRig(t, 8)
+	ctx := context.Background()
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "leaked")); err != nil {
+		t.Fatal(err)
+	}
+	target, err := g.r.Load(ctx, id.String(), "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var serving gateway.Admission
+	g.r.d.State = &startsDuringSave{memState: kept, start: func() {
+		if serving, err = g.r.Admit(ctx, target, uuid.NewString(), &gateway.ColdStart{}); err != nil {
+			t.Error(err)
+		}
+	}}
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "new")); err != nil {
+		t.Fatalf("the files were replaced, and the push reported %v", err)
+	}
+	g.r.d.State = kept
+	if err := serving.Lease.Finish(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if bodyOf(t, h.restored[target.InstanceID], "launch.json") != "leaked" {
+		t.Fatal("the copy did not start with the old files")
+	}
+	if _, err := g.call(id, "t1"); err != nil {
+		t.Fatal(err)
+	}
+	if bodyOf(t, h.restored[target.InstanceID], "launch.json") != "new" {
+		t.Error("the copy goes on with the files that were replaced")
 	}
 }

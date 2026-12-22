@@ -282,6 +282,33 @@ func (s *Service) leaveChoice(ctx context.Context, c authn.Caller, inst domain.I
 	return nil
 }
 
+// ErrRunsOnAnothersMachine refuses a change of what a connection runs on a
+// machine to who may not run connections there (403).
+var ErrRunsOnAnothersMachine = &domain.Forbidden{Msg: "This connection runs on a machine you may not run MCP servers on: only who may can change what it runs."}
+
+// mayChangeWhatRuns takes, to change what a connection on a machine runs
+// (its server, or the environment it starts with), what putting it there
+// takes: either way the caller chooses what the machine runs.
+func (s *Service) mayChangeWhatRuns(ctx context.Context, c authn.Caller, inst domain.Instance) error {
+	var err error
+	switch {
+	case !domain.IsContainer(inst.Transport) || inst.RunOn != domain.RunOnMachine && inst.RunOn != domain.RunOnMachines:
+		return nil
+	case s.d.Machines == nil:
+		return domain.Refused("machines are not enabled on this deployment")
+	case inst.RunOn == domain.RunOnMachines:
+		err = s.d.Machines.ChooseAny(ctx, c)
+	case inst.DataplaneID == nil:
+		return fmt.Errorf("instance %s runs on a machine and names none", inst.ID)
+	default:
+		err = s.d.Machines.Choose(ctx, c, *inst.DataplaneID)
+	}
+	if errors.Is(err, dataplanesapi.ErrNotChoosable) || errors.Is(err, authz.ErrDenied) {
+		return ErrRunsOnAnothersMachine
+	}
+	return err
+}
+
 // machineChoice is the machine a connection may name: a container server's,
 // on a deployment with data planes, one of its workspace's machines the
 // graph lets the caller use.
@@ -609,6 +636,11 @@ func (s *Service) UpdateInstance(ctx context.Context, c authn.Caller, id uuid.UU
 			return InstanceView{}, err
 		}
 		if place, err = s.placementChoice(ctx, c, inst.Transport, runOn, machineID); err != nil {
+			return InstanceView{}, err
+		}
+	}
+	if changed && !moved {
+		if err := s.mayChangeWhatRuns(ctx, c, inst); err != nil {
 			return InstanceView{}, err
 		}
 	}

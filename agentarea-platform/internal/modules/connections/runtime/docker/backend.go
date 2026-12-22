@@ -71,7 +71,7 @@ func (b *Backend) Create(ctx context.Context, spec workload.Spec) (workload.Stat
 		return workload.Status{}, err
 	}
 	if occupied >= b.cfg.MaxContainers {
-		return workload.Status{}, fmt.Errorf("maximum container limit reached (%d)", b.cfg.MaxContainers)
+		return workload.Status{}, &workload.NoRoomError{Limit: b.cfg.MaxContainers}
 	}
 	if err := b.ensureImage(ctx, ct.image, spec.PullAuth); err != nil {
 		return workload.Status{}, err
