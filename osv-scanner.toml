@@ -9,3 +9,8 @@
 # pyasn1, follow-redirects). An entry goes below only when a finding has no
 # fix yet, or none its consumers can take; the scan fails on an entry that no
 # longer matches anything, so one is removed once its finding is gone.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-01-31
+reason = "pillow <=13.0.0: ImageMath divides INT32_MIN by -1 and the process dies of SIGFPE; 13.0.0 is the newest release and has no fix. Only the sandbox runtime installs pillow (agentarea-platform/sandbox-runtime/requirements.txt), for code an agent runs in its own sandbox: such code can at most end its own process, and nothing of the platform calls ImageMath. Re-check for a pillow release above 13.0.0."
