@@ -22,7 +22,7 @@ export default async function ConnectionSettingsPage({ params }: Props) {
   const instance = mcpInstanceOf(connection);
 
   const [serverSpec, egressExits, machines] = await Promise.all([
-    instance.transport === "url" ? loadServerSpec(instance) : null,
+    loadServerSpec(instance),
     bindsEgressExit(instance.transport) ? loadEgressExitChoices() : null,
     runsOnAMachine(instance.transport) ? loadMachineChoices() : null,
   ]);

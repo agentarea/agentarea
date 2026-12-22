@@ -212,8 +212,11 @@ server stops, encrypted in the deployment's object storage. They follow the
 connection, so with `run_on: machines` the next machine gets them too. The
 image must create the directory, owned by the user it runs as.
 
-Prepare the files on your computer and upload them, or download what the last
-finished run left:
+On the connection's page, under **Files**, upload files, download what the last
+finished run left as a tar, or delete them. An uploaded file is added to the
+others and replaces one of the same name.
+
+With the CLI, prepare a folder and upload it whole, or download one:
 
 ```bash
 agentarea mcp files push stealth-browser ./my-files
