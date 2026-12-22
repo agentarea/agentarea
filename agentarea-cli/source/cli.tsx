@@ -27,9 +27,8 @@ const cli = meow(
 	  files sync <dir> [prefix] Upload a folder into workspace storage; only
 	                            files whose content changed are sent
 	                            (--exclude=a,b skips names or paths)
-	  mcp files push|pull <connection> <dir>
-	                            Replace the files an MCP server starts with,
-	                            or download those of its last run
+	  mcp files push <connection> <dir>
+	                            Replace the files an MCP server starts with
 	  init [dir]                Scaffold a bundle folder (agentarea.yaml +
 	                            agents/<name>.md) in dir (default: .);
 	                            --org scaffolds an organization (teams:) and

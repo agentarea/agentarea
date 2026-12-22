@@ -1,3 +1,5 @@
+import {closeForeignPages, offered, refusal, signInNotes} from './guard.mjs';
+
 // browser_view: the browser as a person sees and drives it beside the agent's
 // task. One call acts on the active page, when it carries an action, and
 // answers with a picture of it. It is for the task's page, not for the model.
@@ -138,20 +140,37 @@ export async function view(manager, {action} = {}, {newPage, save} = {}) {
 	return {content};
 }
 
-/** Makes every server built after it offer browser_view beside its own tools. */
+/**
+ * Makes every server built after it offer browser_view beside its own tools,
+ * and keeps the agent's calls within guard.mjs.
+ */
 export function offerView(Server, {ListToolsRequestSchema, CallToolRequestSchema}, manager, save) {
 	const own = Server.prototype.setRequestHandler;
+	const signInNote = signInNotes(manager);
+	const failed = message => ({isError: true, content: [{type: 'text', text: message}]});
 	Server.prototype.setRequestHandler = function (schema, handler) {
 		let served = handler;
 		if (schema === ListToolsRequestSchema) {
 			served = async (...args) => {
 				const listed = await handler(...args);
-				return {...listed, tools: [...listed.tools, VIEW_TOOL]};
+				return {...listed, tools: [...offered(listed.tools), VIEW_TOOL]};
 			};
 		} else if (schema === CallToolRequestSchema) {
 			served = async (request, ...rest) => {
-				if (request.params.name !== VIEW_TOOL.name) {
-					return handler(request, ...rest);
+				const {name} = request.params;
+				if (name !== VIEW_TOOL.name) {
+					const refused = refusal(name, request.params.arguments);
+					if (refused) {
+						return failed(refused);
+					}
+
+					const answer = await handler(request, ...rest);
+					if (await closeForeignPages(manager)) {
+						return failed('Only web pages open here; the page was closed');
+					}
+
+					const note = await signInNote(name);
+					return note ? {...answer, content: [...answer.content, {type: 'text', text: note}]} : answer;
 				}
 
 				try {
@@ -165,7 +184,7 @@ export function offerView(Server, {ListToolsRequestSchema, CallToolRequestSchema
 
 					return await view(manager, request.params.arguments, {newPage, save});
 				} catch (error) {
-					return {isError: true, content: [{type: 'text', text: String(error?.message ?? error)}]};
+					return failed(String(error?.message ?? error));
 				}
 			};
 		}

@@ -322,7 +322,13 @@ func (r *Runtime) create(ctx context.Context, inst *instance) error {
 			return err
 		}
 	}
-	files, keeps, err := r.loadState(ctx, inst, spec)
+	code := ""
+	if spec.StatePath != "" {
+		if code, err = r.codeOf(inst.Spec); err != nil {
+			return err
+		}
+	}
+	files, keeps, err := r.loadState(ctx, inst, spec, code)
 	if err != nil {
 		return err
 	}
@@ -331,6 +337,7 @@ func (r *Runtime) create(ctx context.Context, inst *instance) error {
 			spec.Labels = map[string]string{}
 		}
 		spec.Labels[workload.StateRevisionLabel] = revision.String()
+		spec.Labels[workload.StateCodeLabel] = code
 	}
 	if _, err := r.backendOf(inst).Create(ctx, spec); err != nil {
 		r.d.Log.Error("MCP workload could not be created", "instance_id", inst.ID, "error", err)
@@ -500,7 +507,7 @@ func (r *Runtime) delete(ctx context.Context, inst *instance, b Boundary) error 
 		return r.observeOperation(context.WithoutCancel(ctx), inst, opID, OperationDeletion, OperationCompleted)
 	}
 	if b == BoundaryDeletion {
-		if err := r.saveState(ctx, r.backendOf(inst), inst.WorkspaceID, inst.ID); err != nil {
+		if err := r.saveState(ctx, r.backendOf(inst), inst.DataplaneID, inst.WorkspaceID, inst.ID); err != nil {
 			return errors.Join(err, r.observeOperation(context.WithoutCancel(ctx), inst, opID, OperationDeletion, OperationFailed))
 		}
 	}

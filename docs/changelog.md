@@ -26,6 +26,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - A task can be given connections of either kind for one run with `parameters.connections`, a list of connection ids. An API connection selected this way is called on the starter's right, as an MCP server already was. The older names `mcps`, `mcp` and `mcp_servers` are still read; when more than one is sent, `connections` is used. The web app sends `connections`, and its task, agent and trigger pickers list connections of both kinds.
 
 ### Changed
+- **The files an MCP server keeps between runs stay where they were made.** A server starts with them only on the same machine and with the same image, command, state directory and environment variables; anywhere else it starts without them. Files not used for 30 days, and those of a deleted connection, are deleted. Files kept before this release belong to the first start after it.
 - **A stream trigger states how it fires.** Creating a stream trigger takes `mode`: `"each"` runs the agent once per event and takes no `batch`, `"digest"` runs it once per batch window and needs `batch`. It has no default: a request without it, or with a `batch` that contradicts it, is refused with 400, on `POST /triggers/`, in an agent's `triggers`, in `triggers_create_stream` and in a bundle schedule's `on` (`on.mode`, with `on.batch` for a digest). A cron trigger takes no `mode`. Existing triggers keep firing as they do; a trigger's response shows its `mode`, read from its batch, and a bundle redeploy that leaves `on.mode` out keeps it. Before, a stream trigger sent without `batch` fired one run per event, so a daily digest written as a stream trigger ran once for every item of its feed.
 - `connections` is now a reserved task parameter. A task that already used a free-form `connections` key has it read as connection ids, and it is no longer shown to the model. An event's extracted parameters cannot set it.
 - MCP manager proxy layer refactored for direct container routing (removed intermediate registry)
@@ -35,6 +36,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - Workspace billing routes moved under the workspace: `/v1/workspaces/{workspace}/billing/*`.
 
 ### Removed
+- `GET /connections/{id}/files`, the **Download** button and `agentarea mcp files pull`: the files may hold logins and are no longer given out. `POST` on the same path adds files and `DELETE` deletes them.
 - **One connection API.** An MCP server and an API connection are one entity, a connection, and every operation on one lives under `/v1/workspaces/{workspace}/connections`. The per-kind routes are gone, with no alias; move a client to the route on the right:
 
   | Before | Now |

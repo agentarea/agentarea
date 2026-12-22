@@ -1114,9 +1114,12 @@ type ServerInterface interface {
 	// GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet Get Connection Environment
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/environment)
 	GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
-	// PullConnectionFilesV1ConnectionsConnectionIdFilesGet Pull Connection Files
-	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/files)
-	PullConnectionFilesV1ConnectionsConnectionIdFilesGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	// DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete Delete Connection Files
+	// (DELETE /v1/workspaces/{workspace}/connections/{connection_id}/files)
+	DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	// AddConnectionFilesV1ConnectionsConnectionIdFilesPost Add Connection Files
+	// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files)
+	AddConnectionFilesV1ConnectionsConnectionIdFilesPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
 	// PushConnectionFilesV1ConnectionsConnectionIdFilesPut Push Connection Files
 	// (PUT /v1/workspaces/{workspace}/connections/{connection_id}/files)
 	PushConnectionFilesV1ConnectionsConnectionIdFilesPut(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
@@ -1396,9 +1399,15 @@ func (_ Unimplemented) GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironm
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// PullConnectionFilesV1ConnectionsConnectionIdFilesGet Pull Connection Files
-// (GET /v1/workspaces/{workspace}/connections/{connection_id}/files)
-func (_ Unimplemented) PullConnectionFilesV1ConnectionsConnectionIdFilesGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+// DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete Delete Connection Files
+// (DELETE /v1/workspaces/{workspace}/connections/{connection_id}/files)
+func (_ Unimplemented) DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddConnectionFilesV1ConnectionsConnectionIdFilesPost Add Connection Files
+// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files)
+func (_ Unimplemented) AddConnectionFilesV1ConnectionsConnectionIdFilesPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2530,8 +2539,8 @@ func (siw *ServerInterfaceWrapper) GetConnectionEnvironmentV1ConnectionsConnecti
 	handler.ServeHTTP(w, r)
 }
 
-// PullConnectionFilesV1ConnectionsConnectionIdFilesGet operation middleware
-func (siw *ServerInterfaceWrapper) PullConnectionFilesV1ConnectionsConnectionIdFilesGet(w http.ResponseWriter, r *http.Request) {
+// DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete operation middleware
+func (siw *ServerInterfaceWrapper) DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -2555,7 +2564,42 @@ func (siw *ServerInterfaceWrapper) PullConnectionFilesV1ConnectionsConnectionIdF
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PullConnectionFilesV1ConnectionsConnectionIdFilesGet(w, r, workspace, connectionId)
+		siw.Handler.DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(w, r, workspace, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddConnectionFilesV1ConnectionsConnectionIdFilesPost operation middleware
+func (siw *ServerInterfaceWrapper) AddConnectionFilesV1ConnectionsConnectionIdFilesPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddConnectionFilesV1ConnectionsConnectionIdFilesPost(w, r, workspace, connectionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3578,7 +3622,10 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/environment", wrapper.GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/files", wrapper.PullConnectionFilesV1ConnectionsConnectionIdFilesGet)
+		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/files", wrapper.DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/files", wrapper.AddConnectionFilesV1ConnectionsConnectionIdFilesPost)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/files", wrapper.PushConnectionFilesV1ConnectionsConnectionIdFilesPut)
@@ -4857,46 +4904,58 @@ func (response GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet42
 	return err
 }
 
-type PullConnectionFilesV1ConnectionsConnectionIdFilesGetRequestObject struct {
+type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteRequestObject struct {
 	Workspace    string             `json:"workspace"`
 	ConnectionId openapi_types.UUID `json:"connection_id"`
 }
 
-type PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponseObject interface {
-	VisitPullConnectionFilesV1ConnectionsConnectionIdFilesGetResponse(w http.ResponseWriter) error
+type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponseObject interface {
+	VisitDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse(w http.ResponseWriter) error
 }
 
-type PullConnectionFilesV1ConnectionsConnectionIdFilesGet200ApplicationxTarResponse struct {
-	Body          io.Reader
-	ContentLength int64
+type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete204Response struct {
 }
 
-func (response PullConnectionFilesV1ConnectionsConnectionIdFilesGet200ApplicationxTarResponse) VisitPullConnectionFilesV1ConnectionsConnectionIdFilesGetResponse(w http.ResponseWriter) error {
-
-	w.Header().Set("Content-Type", "application/x-tar")
-	if response.ContentLength != 0 {
-		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	w.WriteHeader(200)
-
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
-	}
-	_, err := io.Copy(w, response.Body)
-	return err
-}
-
-type PullConnectionFilesV1ConnectionsConnectionIdFilesGet204Response struct {
-}
-
-func (response PullConnectionFilesV1ConnectionsConnectionIdFilesGet204Response) VisitPullConnectionFilesV1ConnectionsConnectionIdFilesGetResponse(w http.ResponseWriter) error {
+func (response DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete204Response) VisitDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type PullConnectionFilesV1ConnectionsConnectionIdFilesGet422JSONResponse HTTPValidationError
+type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete422JSONResponse HTTPValidationError
 
-func (response PullConnectionFilesV1ConnectionsConnectionIdFilesGet422JSONResponse) VisitPullConnectionFilesV1ConnectionsConnectionIdFilesGetResponse(w http.ResponseWriter) error {
+func (response DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete422JSONResponse) VisitDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddConnectionFilesV1ConnectionsConnectionIdFilesPostRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+	Body         io.Reader
+}
+
+type AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponseObject interface {
+	VisitAddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse(w http.ResponseWriter) error
+}
+
+type AddConnectionFilesV1ConnectionsConnectionIdFilesPost204Response struct {
+}
+
+func (response AddConnectionFilesV1ConnectionsConnectionIdFilesPost204Response) VisitAddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AddConnectionFilesV1ConnectionsConnectionIdFilesPost422JSONResponse HTTPValidationError
+
+func (response AddConnectionFilesV1ConnectionsConnectionIdFilesPost422JSONResponse) VisitAddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -5772,9 +5831,12 @@ type StrictServerInterface interface {
 	// GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet Get Connection Environment
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/environment)
 	GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet(ctx context.Context, request GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetRequestObject) (GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetResponseObject, error)
-	// PullConnectionFilesV1ConnectionsConnectionIdFilesGet Pull Connection Files
-	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/files)
-	PullConnectionFilesV1ConnectionsConnectionIdFilesGet(ctx context.Context, request PullConnectionFilesV1ConnectionsConnectionIdFilesGetRequestObject) (PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponseObject, error)
+	// DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete Delete Connection Files
+	// (DELETE /v1/workspaces/{workspace}/connections/{connection_id}/files)
+	DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(ctx context.Context, request DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteRequestObject) (DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponseObject, error)
+	// AddConnectionFilesV1ConnectionsConnectionIdFilesPost Add Connection Files
+	// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files)
+	AddConnectionFilesV1ConnectionsConnectionIdFilesPost(ctx context.Context, request AddConnectionFilesV1ConnectionsConnectionIdFilesPostRequestObject) (AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponseObject, error)
 	// PushConnectionFilesV1ConnectionsConnectionIdFilesPut Push Connection Files
 	// (PUT /v1/workspaces/{workspace}/connections/{connection_id}/files)
 	PushConnectionFilesV1ConnectionsConnectionIdFilesPut(ctx context.Context, request PushConnectionFilesV1ConnectionsConnectionIdFilesPutRequestObject) (PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponseObject, error)
@@ -6854,26 +6916,55 @@ func (sh *strictHandler) GetConnectionEnvironmentV1ConnectionsConnectionIdEnviro
 	}
 }
 
-// PullConnectionFilesV1ConnectionsConnectionIdFilesGet operation middleware
-func (sh *strictHandler) PullConnectionFilesV1ConnectionsConnectionIdFilesGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
-	var request PullConnectionFilesV1ConnectionsConnectionIdFilesGetRequestObject
+// DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete operation middleware
+func (sh *strictHandler) DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	var request DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteRequestObject
 
 	request.Workspace = workspace
 	request.ConnectionId = connectionId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.PullConnectionFilesV1ConnectionsConnectionIdFilesGet(ctx, request.(PullConnectionFilesV1ConnectionsConnectionIdFilesGetRequestObject))
+		return sh.ssi.DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(ctx, request.(DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "PullConnectionFilesV1ConnectionsConnectionIdFilesGet")
+		handler = middleware(handler, "DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponseObject); ok {
-		if err := validResponse.VisitPullConnectionFilesV1ConnectionsConnectionIdFilesGetResponse(w); err != nil {
+	} else if validResponse, ok := response.(DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponseObject); ok {
+		if err := validResponse.VisitDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddConnectionFilesV1ConnectionsConnectionIdFilesPost operation middleware
+func (sh *strictHandler) AddConnectionFilesV1ConnectionsConnectionIdFilesPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	var request AddConnectionFilesV1ConnectionsConnectionIdFilesPostRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddConnectionFilesV1ConnectionsConnectionIdFilesPost(ctx, request.(AddConnectionFilesV1ConnectionsConnectionIdFilesPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddConnectionFilesV1ConnectionsConnectionIdFilesPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponseObject); ok {
+		if err := validResponse.VisitAddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

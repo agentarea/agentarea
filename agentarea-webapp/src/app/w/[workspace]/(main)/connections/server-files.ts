@@ -1,6 +1,6 @@
 /**
  * The files an MCP server keeps between runs (`json_spec.state`), which the
- * API takes and gives as one tar: added to in the browser, file by file.
+ * API takes as one tar and gives to nobody.
  */
 
 const BLOCK = 512;
@@ -61,45 +61,24 @@ function header(name: string, size: number, modified: number): Uint8Array {
   return block;
 }
 
-/** Where a tar's entries end and its closing zero blocks begin. */
-function entriesEnd(archive: Uint8Array): number {
-  let at = 0;
-  while (at + BLOCK <= archive.length && archive[at] !== 0) {
-    const size = new TextDecoder()
-      .decode(archive.subarray(at + 124, at + 136))
-      .replace(/\0.*$/, "")
-      .trim();
-    at += BLOCK + padded(parseInt(size || "0", 8));
-  }
-  return Math.min(at, archive.length);
-}
-
 export interface ServerFile {
   name: string;
   modified: number;
   body: Uint8Array;
 }
 
-/**
- * The archive with files added after its own entries: of two entries with
- * one name the later one is the file the server gets.
- */
-export function addServerFiles(
-  archive: Uint8Array,
-  files: ServerFile[]
-): Uint8Array<ArrayBuffer> {
-  const kept = archive.subarray(0, entriesEnd(archive));
+/** A tar of the files. */
+export function packServerFiles(files: ServerFile[]): Uint8Array<ArrayBuffer> {
   const parts = files.map((file) => ({
     head: header(file.name, file.body.length, file.modified),
     body: file.body,
   }));
   const length = parts.reduce(
     (total, part) => total + BLOCK + padded(part.body.length),
-    kept.length + END
+    END
   );
   const out = new Uint8Array(length);
-  out.set(kept, 0);
-  let at = kept.length;
+  let at = 0;
   for (const part of parts) {
     out.set(part.head, at);
     out.set(part.body, at + BLOCK);

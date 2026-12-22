@@ -31,8 +31,20 @@ written back there every 30 seconds and at a stop: cookies and localStorage in P
 `storageState` format. `/state` lasts between runs where the platform keeps a
 server's files; elsewhere it is empty at every start. Ask for it with
 `"state": {"path": "/state"}` in the spec of a connection that runs on a
-workspace's own machine: a platform host refuses to start a server with it. Sessions opened with `create_session` are not kept;
-`save_context` writes one to a file under `/state`.
+workspace's own machine: a platform host refuses to start a server with it. Sessions opened with `create_session` are not kept.
+
+## What the agent cannot do
+
+The kept logins are a file in the container, and a page can talk an agent into
+reading it. `guard.mjs` therefore refuses addresses other than `http`, `https`,
+`data` and `about`, closes a page that got to one anyway, and does not offer
+camoufox-mcp's tools that read or write files or settings (`save_session`,
+`inject_context`, `reload_settings` and the like). Scripts still read what the
+open site lets its own scripts read.
+
+When a page asks to sign in, the answer carries a note, once per site: ask the
+person to sign in through the task's **Browser** button instead of asking for a
+password.
 
 ## Beside a task
 

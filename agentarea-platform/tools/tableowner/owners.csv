@@ -38,6 +38,7 @@ graph_migrations,identity
 installation,insights
 installed_bundles,catalog
 mcp_auth_configs,connections
+mcp_kept_files,connections
 mcp_oauth_links,connections
 mcp_oauth_sessions,connections
 mcp_runtime_instances,connections

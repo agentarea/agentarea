@@ -213,30 +213,49 @@ directory, for example a browser's cookies and logins. Its spec names it:
 ```
 
 AgentArea puts the files there before each start and takes them back when the
-server stops, encrypted in the deployment's object storage. They follow the
-connection, so with `run_on: machines` the next machine gets them too. The
-image must create the directory, owned by the user it runs as.
+server stops, encrypted in the deployment's object storage. The image must
+create the directory, owned by the user it runs as.
 
-On the connection's page, under **Files**, upload files, download what the last
-finished run left as a tar, or delete them. An uploaded file is added to the
-others and replaces one of the same name. The files may hold logins, so the
-section is shown only to those who manage the connection: its creator, a
-manager of its folder or a workspace admin. Edit is not enough.
+The files may hold logins, so they stay where they were made:
 
-With the CLI, prepare a folder and upload it whole, or download one:
+- **One machine, one program.** A server starts only with files that came from
+  the same machine, the same image, command, state directory and environment
+  variables. On another machine, one attached later included, or with another
+  image it starts without them, and you sign in there anew. With
+  `run_on: machines` each machine keeps its own. A new version of the same
+  image, or a new value of the same secret, keeps the files.
+  Variables that decide what code runs, such as `NODE_OPTIONS` or `LD_PRELOAD`,
+  must be plain values here: a server that keeps files is refused with one as a
+  secret.
+- **No download.** The API, the web app and the CLI take files and give none
+  back.
+- **30 days.** Files no server has started with for 30 days are deleted, and so
+  are those of a deleted connection.
+
+While a server runs, the machine holds its files in the container, and whoever
+controls that machine can read them. They go with the container when it stops.
+
+On the connection's page, under **Files**, upload files or delete them all. An
+uploaded file is added to the others and replaces one of the same name; a
+running server stops first and its own files are kept. The upload is for the
+server as it is set up now; with `run_on: machines` and no files yet,
+the first machine to start the server gets it. The section is shown only to
+those who manage the connection: its creator, a manager of its folder or a
+workspace admin. Edit is not enough.
+
+With the CLI, prepare a folder and upload it whole:
 
 ```bash
 agentarea mcp files push stealth-browser ./my-files
-agentarea mcp files pull stealth-browser ./backup
 ```
 
-`push` replaces every file and stops a running server first; it is refused with
-`409` while the server answers a call. Both need the right to manage the
-connection. The files hold at most 40 MB; symbolic links are left out. When a
-run leaves more, the files of the run before it stay. Deleting the connection
-deletes them. On a personal connection only its owner can push or pull. When a
-machine goes offline, its servers' files are taken back once it returns, unless
-the server has started again elsewhere or its files were pushed meanwhile.
+`push` replaces every file, on every machine, and stops a running server first;
+it is refused with `409` while the server answers a call. It needs the right to
+manage the connection, and on a personal connection only its owner can push.
+The files hold at most 40 MB; symbolic links are left out. When a run leaves
+more, the files of the run before it stay. When a machine goes offline, its
+servers' files are taken back once it returns, unless the server has started
+again elsewhere or its files were pushed meanwhile.
 
 A server that declares `state` runs only on a machine, whose agent must be of
 a version that keeps files; on AgentArea its start is refused. The open-source
@@ -377,9 +396,16 @@ the agent to go on meanwhile.
 - Looking at a browser starts none. Opening a link or an address does, and it
   takes the server's whole memory limit on the machine until it is idle.
 - With `per_task`, a sign-in lasts for that task only. **Keep login** makes the
-  files of this task's browser those every later task starts with; tasks that
+  files of this task's browser those every later task on that machine starts
+  with; tasks that
   run go on as they are. It needs edit on the connection, a server that declares
   `state`, and a machine whose agent is of this version or later.
+- When a page asks to sign in, because there is no saved login or it has
+  expired, the browser (0.5.0 or later) tells the agent to ask you: open the
+  browser from the task, sign in, press **Keep login** and answer. The agent then
+  goes on. An agent that cannot ask reports that the sign-in is needed.
+- The agent opens web pages only. It cannot read the container's files, the
+  saved logins among them, or write its session to a file (0.5.0 or later).
 - The agent is not offered the tool behind it, `browser_view`. A tool policy on
   that name can turn the pane off.
 

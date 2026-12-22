@@ -34,7 +34,7 @@ func (h *host) Status(_ context.Context, id string) (workload.Status, error) {
 		return workload.Status{}, workload.ErrNotFound
 	}
 	return workload.Status{Status: "running", Labels: map[string]string{
-		workload.StatePathLabel: s.StatePath, workload.StateRevisionLabel: s.Labels[workload.StateRevisionLabel]}}, nil
+		workload.StatePathLabel: s.StatePath, workload.StateRevisionLabel: s.Labels[workload.StateRevisionLabel], workload.StateCodeLabel: s.Labels[workload.StateCodeLabel]}}, nil
 }
 
 func (h *host) Delete(_ context.Context, id string) error {

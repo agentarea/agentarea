@@ -54,8 +54,9 @@ func mountConnectionOps(g group) {
 	route(admin, request{pathUUIDs: id}, http.MethodGet, one+"/environment", connectionEnvironment, mcp("environment"))
 	route(admin, request{pathUUIDs: id}, http.MethodGet, one+"/oauth-links", connectionOAuthLinks, mcp("oauth-links"))
 	if ports.Runtime {
-		route(base, request{pathUUIDs: id}, http.MethodGet, one+"/files", pullFiles, manage, sends, mcp("files"))
+		route(base, request{pathUUIDs: id}, http.MethodPost, one+"/files", addFiles, manage, sends, mcp("files"))
 		route(base, request{pathUUIDs: id}, http.MethodPut, one+"/files", pushFiles, manage, sends, mcp("files"))
+		route(base, request{pathUUIDs: id}, http.MethodDelete, one+"/files", clearFiles, manage, sends, mcp("files"))
 		// Keeping a task's login hands nobody the files, so edit is enough.
 		route(base, request{pathUUIDs: append(id, "task_id")}, http.MethodPost, one+"/files/from-task/{task_id}", keepTaskFiles, edit, sends, mcp("files"))
 	}

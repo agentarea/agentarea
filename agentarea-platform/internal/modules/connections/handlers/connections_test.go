@@ -210,7 +210,7 @@ func TestConnectionOperationsKeepToTheirKind(t *testing.T) {
 	for _, op := range []struct{ method, path string }{
 		{http.MethodPost, "/verify"}, {http.MethodPost, "/probe"}, {http.MethodPost, "/test-auth"},
 		{http.MethodGet, "/environment"}, {http.MethodGet, "/oauth-links"},
-		{http.MethodGet, "/files"}, {http.MethodPut, "/files"},
+		{http.MethodPost, "/files"}, {http.MethodPut, "/files"}, {http.MethodDelete, "/files"},
 	} {
 		code, body := call(t, s, op.method, one+op.path, "")
 		if code != http.StatusUnprocessableEntity || !strings.Contains(body, strings.TrimPrefix(op.path, "/")+" "+want) {
@@ -229,10 +229,13 @@ func TestConnectionOperationsKeepToTheirKind(t *testing.T) {
 	}
 	delete(g.refuse, authz.CanWrite+":"+id.String())
 	g.refuse[authz.CanManage+":"+id.String()] = true
-	for _, method := range []string{http.MethodGet, http.MethodPut} {
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete} {
 		if code, body := call(t, s, method, one+"/files", ""); code != http.StatusForbidden || !strings.Contains(body, "may hold logins") {
 			t.Errorf("%s /files with edit but not manage: %d %s", method, code, body)
 		}
+	}
+	if code, _ := call(t, s, http.MethodGet, one+"/files", ""); code != http.StatusMethodNotAllowed {
+		t.Errorf("the kept files are given out: %d", code)
 	}
 	g.refuse[authz.CanRead+":"+id.String()] = true
 	if code, body := call(t, s, http.MethodPut, one+"/sharing", `{"shared":false}`); code != http.StatusForbidden {

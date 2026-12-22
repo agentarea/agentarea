@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  addServerFiles,
   keepsFiles,
+  packServerFiles,
   ServerFileNameError,
 } from "./server-files";
 
@@ -20,39 +20,24 @@ function unpack(archive: Uint8Array) {
   return (name: string) => readFileSync(join(dir, name));
 }
 
-describe("addServerFiles", () => {
-  it("adds to what is kept and replaces a file of the same name", () => {
+describe("packServerFiles", () => {
+  it("packs files another tar reads", () => {
     const zeros = new Uint8Array(2048);
-    const first = addServerFiles(new Uint8Array(), [
-      file("launch.json", bytes("old")),
-      file("zeros.bin", zeros),
-    ]);
     const read = unpack(
-      addServerFiles(first, [
-        file("launch.json", bytes("new")),
+      packServerFiles([
+        file("launch.json", bytes("{}")),
         file("заметка.txt", bytes("привет")),
+        file("zeros.bin", zeros),
       ])
     );
-    expect(read("launch.json").toString()).toBe("new");
+    expect(read("launch.json").toString()).toBe("{}");
     expect(read("заметка.txt").toString()).toBe("привет");
     expect(read("zeros.bin")).toHaveLength(zeros.length);
   });
 
-  it("adds after an archive another tar wrote", () => {
-    const dir = mkdtempSync(join(tmpdir(), "server-files-"));
-    writeFileSync(join(dir, "kept.txt"), "kept");
-    const own = execFileSync("tar", ["-cf", "-", "kept.txt"], {
-      cwd: dir,
-      env: { ...process.env, COPYFILE_DISABLE: "1" },
-    });
-    const read = unpack(addServerFiles(own, [file("b", bytes("added"))]));
-    expect(read("kept.txt").toString()).toBe("kept");
-    expect(read("b").toString()).toBe("added");
-  });
-
   it("refuses a name the format cannot hold", () => {
     expect(() =>
-      addServerFiles(new Uint8Array(), [file("x".repeat(101), bytes(""))])
+      packServerFiles([file("x".repeat(101), bytes(""))])
     ).toThrow(ServerFileNameError);
   });
 });

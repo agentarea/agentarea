@@ -26387,7 +26387,7 @@ export type VerifyConnectionV1ConnectionsConnectionIdVerifyPostResponses = {
   200: unknown;
 };
 
-export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetData = {
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteData = {
   body?: never;
   path: {
     /**
@@ -26399,29 +26399,58 @@ export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetData = {
   url: "/v1/workspaces/{workspace}/connections/{connection_id}/files";
 };
 
-export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors = {
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors = {
   /**
    * Validation Error
    */
   422: HttpValidationError;
 };
 
-export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetError =
-  PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors[keyof PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors];
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteError =
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors[keyof DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors];
 
-export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses = {
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses =
+  {
+    /**
+     * Successful Response
+     */
+    204: void;
+  };
+
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse =
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses[keyof DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses];
+
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostData = {
+  body: Blob | File;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/files";
+};
+
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostError =
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors[keyof AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors];
+
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses = {
   /**
    * Successful Response
-   */
-  200: Blob | File;
-  /**
-   * No files are kept yet
    */
   204: void;
 };
 
-export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponse =
-  PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses[keyof PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses];
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse =
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses[keyof AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses];
 
 export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutData = {
   body: Blob | File;

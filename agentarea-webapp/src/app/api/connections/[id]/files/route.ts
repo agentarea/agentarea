@@ -8,15 +8,17 @@ import { fillWorkspace } from "@/lib/workspace-url";
 const TAR = "application/x-tar";
 
 /**
- * The files an MCP server keeps between runs, as a tar. A route and not a
- * server action: an archive may hold 40 MB, an action's body 2.
+ * Adds to or deletes the files an MCP server keeps between runs, sent as
+ * a tar. A route and not a server action: an archive may hold 40 MB, an
+ * action's body 2.
  */
 async function forward(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  // A cross-site form cannot send this type without a preflight.
-  if (request.method !== "GET" && request.headers.get("content-type") !== TAR) {
+  // A cross-site form cannot send this type, or DELETE, without a preflight.
+  const uploads = request.method !== "DELETE";
+  if (uploads && request.headers.get("content-type") !== TAR) {
     return Response.json({ detail: "Expected a tar archive" }, { status: 415 });
   }
   try {
@@ -30,16 +32,14 @@ async function forward(
       method: request.method,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(request.method === "GET" ? {} : { "Content-Type": TAR }),
+        ...(uploads ? { "Content-Type": TAR } : {}),
       },
-      body: request.method === "GET" ? undefined : await request.arrayBuffer(),
+      body: uploads ? await request.arrayBuffer() : undefined,
       cache: "no-store",
     });
     const headers = new Headers({ "Cache-Control": "no-store" });
-    for (const name of ["content-type", "content-disposition"]) {
-      const value = response.headers.get(name);
-      if (value) headers.set(name, value);
-    }
+    const type = response.headers.get("content-type");
+    if (type) headers.set("content-type", type);
     return new Response(response.body, { status: response.status, headers });
   } catch (error) {
     console.error("Connection files proxy error:", error);
@@ -47,5 +47,5 @@ async function forward(
   }
 }
 
-export const GET = forward;
-export const PUT = forward;
+export const POST = forward;
+export const DELETE = forward;

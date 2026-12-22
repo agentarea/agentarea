@@ -132,13 +132,15 @@ type RuntimeTasks interface {
 }
 
 // RuntimeFiles is a Runtime that keeps the files an MCP server has between
-// runs. *domain.Invalid is an archive or a connection it refuses.
+// runs. None gives them out: they may hold logins, and a copy outside would
+// work past every policy. *domain.Invalid is an archive or a connection it refuses.
 type RuntimeFiles interface {
-	// PullState returns the tar of the last finished run's files, nil when none are kept.
-	PullState(ctx context.Context, instanceID string) ([]byte, error)
 	// PushState replaces them, stopping the server first; a
-	// *RuntimeRetirementError means nothing changed.
+	// *RuntimeRetirementError means nothing changed. AddState adds to them
+	// and ClearState deletes them the same way.
 	PushState(ctx context.Context, instanceID string, archive []byte) error
+	AddState(ctx context.Context, instanceID string, archive []byte) error
+	ClearState(ctx context.Context, instanceID string) error
 	// KeepTaskState replaces them with those of a task's running copy.
 	KeepTaskState(ctx context.Context, instanceID, taskID string) error
 	// DropState deletes them with their connection.

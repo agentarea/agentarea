@@ -660,7 +660,11 @@
   "router_file": "mcp_server_instances"
  },
  {
-  "operation_id": "pull_connection_files_v1_connections__connection_id__files_get",
+  "operation_id": "add_connection_files_v1_connections__connection_id__files_post",
+  "router_file": "mcp_server_instances"
+ },
+ {
+  "operation_id": "delete_connection_files_v1_connections__connection_id__files_delete",
   "router_file": "mcp_server_instances"
  },
  {
