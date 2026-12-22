@@ -162,6 +162,7 @@ SELECT count(id) FROM tasks
 WHERE workspace_id = $1 AND status = ANY($2::text[])
   AND ($3::uuid IS NULL OR agent_id = $3::uuid)
   AND (status <> 'blocked' OR COALESCE(task_metadata->>'created_via', '') <> 'agent_delegation')
+  AND (status <> 'blocked' OR COALESCE(task_metadata->>'end_user_id', '') = '')
   AND (status <> 'blocked' OR inbox_dismissed_at IS NULL OR inbox_dismissed_at < completed_at)
 `
 
@@ -188,6 +189,7 @@ FROM tasks
 WHERE workspace_id = $1 AND status = ANY($2::text[])
   AND ($3::uuid IS NULL OR agent_id = $3::uuid)
   AND (status <> 'blocked' OR COALESCE(task_metadata->>'created_via', '') <> 'agent_delegation')
+  AND (status <> 'blocked' OR COALESCE(task_metadata->>'end_user_id', '') = '')
   AND (status <> 'blocked' OR inbox_dismissed_at IS NULL OR inbox_dismissed_at < completed_at)
 ORDER BY CASE WHEN status = 'blocked' THEN COALESCE(completed_at, updated_at) ELSE updated_at END DESC, id
 LIMIT $5 OFFSET $4
