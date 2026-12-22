@@ -69,9 +69,12 @@ function storedTools(instance: McpAppInstance): Tool[] {
   });
 }
 
-/** Whether the connection's server has this tool, for whichever audience. */
-export function servesTool(instance: McpAppInstance, name: string): boolean {
-  return storedTools(instance).some((tool) => tool.name === name);
+/** A tool the connection's server has, for whichever audience. */
+export function storedTool(
+  instance: McpAppInstance,
+  name: string
+): Tool | undefined {
+  return storedTools(instance).find((tool) => tool.name === name);
 }
 
 /**

@@ -193,13 +193,16 @@ export default function TaskDetailsPage() {
     shown?.kind === "file" ||
     (shown?.kind === "browser" && browserOf(shown.connectionId) !== undefined);
 
+  const linkBrowsers = browsers.flatMap((browser) =>
+    browser.opensLinks ? [browser.connectionId] : []
+  );
   /** A link opens in the browser on screen, else in the one that runs. */
   const openLink = async (url: string) => {
-    const ids = browsers.map((browser) => browser.connectionId);
     const connectionId =
-      shown?.kind === "browser" && browserOf(shown.connectionId)
+      shown?.kind === "browser" && linkBrowsers.includes(shown.connectionId)
         ? shown.connectionId
-        : ((await findRunningBrowser(task.id, ids)) ?? ids[0]);
+        : ((await findRunningBrowser(task.id, linkBrowsers)) ??
+          linkBrowsers[0]);
     setLinked({ connectionId, url });
     side.open(browserTab(connectionId));
   };
@@ -225,7 +228,7 @@ export default function TaskDetailsPage() {
             onActivityChange={handleActivityChange}
             onRefresh={refresh}
             onOpenFile={(path) => side.open(fileTab(path))}
-            onOpenLink={browsers.length > 0 ? openLink : undefined}
+            onOpenLink={linkBrowsers.length > 0 ? openLink : undefined}
           />
         </div>
 
@@ -255,6 +258,7 @@ export default function TaskDetailsPage() {
                       : null
                   }
                   onRequestTaken={takeLinked}
+                  agentWorks={currentStatus === "running"}
                 />
               )
             }

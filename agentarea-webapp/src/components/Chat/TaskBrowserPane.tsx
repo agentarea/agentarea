@@ -26,6 +26,11 @@ import { cn } from "@/lib/utils";
 /** How long the pane waits before it looks again: at an open page, and at none. */
 const OPEN_EVERY_MS = 1_000;
 const CLOSED_EVERY_MS = 4_000;
+/**
+ * How long it goes on looking once nobody uses the browser. Each look keeps
+ * the server running, and the memory it takes on its machine.
+ */
+const UNUSED_AFTER_MS = 5 * 60_000;
 
 /**
  * A browser of this task, live beside the conversation. The
@@ -37,6 +42,7 @@ export function TaskBrowserPane({
   keepsLogin,
   request,
   onRequestTaken,
+  agentWorks,
 }: {
   taskId: string;
   instanceId: string;
@@ -45,10 +51,13 @@ export function TaskBrowserPane({
   /** An address to open in a page of its own, from a link in the conversation. */
   request: string | null;
   onRequestTaken: () => void;
+  agentWorks: boolean;
 }) {
   const t = useTranslations("TaskBrowser");
   const [frame, setFrame] = useState<BrowserFrame | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Of the person's last action: it stays until their next one.
+  const [actionError, setActionError] = useState<string | null>(null);
   // What the person is typing into the address bar; null follows the page.
   const [address, setAddress] = useState<string | null>(null);
   // The action under way that takes long enough to say so.
@@ -57,7 +66,15 @@ export function TaskBrowserPane({
   const queue = useRef<BrowserAction[]>([]);
   const wake = useRef<() => void>(() => {});
 
+  const usedAt = useRef(0);
+  const works = useRef(agentWorks);
+  useEffect(() => {
+    works.current = agentWorks;
+    usedAt.current = Date.now();
+  }, [agentWorks]);
+
   const act = useCallback((action: BrowserAction) => {
+    usedAt.current = Date.now();
     queue.current.push(action);
     wake.current();
   }, []);
@@ -83,11 +100,16 @@ export function TaskBrowserPane({
       let every = OPEN_EVERY_MS;
       while (!stop.signal.aborted) {
         const action = takeAction(queue.current);
-        if (action || !document.hidden) {
+        const used =
+          works.current || Date.now() - usedAt.current < UNUSED_AFTER_MS;
+        if (action || (used && !document.hidden)) {
           try {
             const slow = action?.type === "new" || action?.type === "keep";
             setBusy(slow ? action.type : null);
-            if (action) setKept(false);
+            if (action) {
+              setKept(false);
+              setActionError(null);
+            }
             const next = await viewBrowser(
               taskId,
               instanceId,
@@ -99,12 +121,13 @@ export function TaskBrowserPane({
               if (!next.kept) next.error = t("nothingToKeep");
             }
             setFrame(next);
-            setError(next.error ?? null);
+            setError(null);
+            if (action) setActionError(next.error ?? null);
             every = next.open ? OPEN_EVERY_MS : CLOSED_EVERY_MS;
           } catch (err) {
             if (stop.signal.aborted) return;
             console.error("Task browser:", err);
-            setError(formatApiError(err));
+            (action ? setActionError : setError)(formatApiError(err));
             every = CLOSED_EVERY_MS;
           } finally {
             if (!stop.signal.aborted) setBusy(null);
@@ -225,7 +248,9 @@ export function TaskBrowserPane({
         </p>
       )}
 
-      {error && <FormError className="m-2">{error}</FormError>}
+      {(actionError ?? error) && (
+        <FormError className="m-2">{actionError ?? error}</FormError>
+      )}
 
       {open && frame.image ? (
         <div
@@ -233,6 +258,9 @@ export function TaskBrowserPane({
           aria-label={t("page")}
           tabIndex={0}
           className="min-h-0 flex-1 overflow-auto bg-muted outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          onPointerMove={() => {
+            usedAt.current = Date.now();
+          }}
           onKeyDown={(event) => {
             const action = keyAction(event);
             if (!action) return;

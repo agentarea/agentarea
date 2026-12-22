@@ -151,7 +151,7 @@ func TestKeepingATasksFilesGivesThemToLaterTasksAndStopsNone(t *testing.T) {
 	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "signed out")); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.r.KeepTaskState(ctx, id.String(), "t1"); !errors.As(err, new(*service.RuntimeRetirementError)) && !errors.As(err, new(*retirementError)) {
+	if err := g.r.KeepTaskState(ctx, id.String(), "t1"); !errors.As(err, new(*retirementError)) {
 		t.Fatalf("a task whose server does not run: %v", err)
 	}
 	copies := map[string]string{}
@@ -181,6 +181,42 @@ func TestKeepingATasksFilesGivesThemToLaterTasksAndStopsNone(t *testing.T) {
 	h.peekErr = workload.ErrStateUnsupported
 	if err := g.r.KeepTaskState(ctx, id.String(), "t1"); !errors.As(err, new(*domain.Invalid)) || g.kept(id) != "signed in" {
 		t.Errorf("a machine too old to give them: %v", err)
+	}
+}
+
+func TestKeepingATasksFilesNeverCutsACallOrUndoesAPush(t *testing.T) {
+	g, h, _, id := newCopiesRig(t, 8)
+	ctx := context.Background()
+	conflict := func(err error) bool {
+		e, ok := errors.AsType[*retirementError](err)
+		return ok && e.conflict
+	}
+	if err := g.r.PushState(ctx, id.String(), tarOf(t, "launch.json", "first")); err != nil {
+		t.Fatal(err)
+	}
+	c, err := g.call(id, "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.held = map[string][]byte{c: tarOf(t, "state/launch.json", "from t1")}
+
+	// A call outside any task runs on the connection's own server.
+	a, err := g.admit(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.r.KeepTaskState(ctx, id.String(), "t1"); !conflict(err) || g.kept(id) != "first" {
+		t.Errorf("while the connection's own server serves a call: %v", err)
+	}
+	if err := a.Lease.Finish(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := g.r.forgetCopyRevisions(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.r.KeepTaskState(ctx, id.String(), "t1"); !conflict(err) || g.kept(id) != "first" {
+		t.Errorf("a copy that started before the files were replaced: %v", err)
 	}
 }
 

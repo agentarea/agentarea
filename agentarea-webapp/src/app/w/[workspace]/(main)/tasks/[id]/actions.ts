@@ -7,13 +7,15 @@ import {
 } from "@/api/client/sdk.gen";
 import { readMcpInstance } from "@/app/w/[workspace]/(main)/connections/connection-item";
 import { getAgent, listConnections } from "@/lib/api";
-import { servesTool } from "@/lib/apps/mcp/tools";
-import { BROWSER_VIEW_TOOL } from "@/lib/task-browser";
+import { storedTool } from "@/lib/apps/mcp/tools";
+import { BROWSER_VIEW_TOOL, browserActions } from "@/lib/task-browser";
 
 /** A connection whose server is a browser a person can look into. */
 export interface TaskBrowser {
   connectionId: string;
   name: string;
+  /** A link can be opened in it in a page of its own. */
+  opensLinks: boolean;
   /** Its logins can be kept from a task: a copy runs per task, and the viewer may edit it. */
   keepsLogin: boolean;
 }
@@ -39,11 +41,17 @@ export async function getTaskBrowsersAction(
   ]);
   return connections.data.flatMap((item) => {
     const instance = used.has(item.id) ? readMcpInstance(item) : null;
-    if (!instance || !servesTool(instance, BROWSER_VIEW_TOOL)) return [];
+    const tool = instance && storedTool(instance, BROWSER_VIEW_TOOL);
+    if (!tool) return [];
+    const actions = browserActions(tool.inputSchema);
     return {
       connectionId: item.id,
       name: item.name,
-      keepsLogin: item.can_edit && instance.json_spec?.per_task === true,
+      opensLinks: actions.includes("new"),
+      keepsLogin:
+        actions.includes("keep") &&
+        item.can_edit &&
+        instance.json_spec?.per_task === true,
     };
   });
 }

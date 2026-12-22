@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { parseAsString, useQueryState } from "nuqs";
 import {
   closeTab,
@@ -26,8 +26,20 @@ export function useTaskSide(): TaskSide {
     () => withActive(ids, shown && readSideTab(shown) ? shown : null),
     [ids, shown]
   );
+  // An opener may have waited for the browser that runs: it adds to the tabs
+  // of the moment it is done, and to none once the page is gone.
+  const latest = useRef<TabState | null>(tabs);
+  useLayoutEffect(() => {
+    latest.current = tabs;
+    return () => {
+      latest.current = null;
+    };
+  }, [tabs]);
   const update = useCallback(
-    (next: TabState) => {
+    (change: (now: TabState) => TabState) => {
+      if (!latest.current) return;
+      const next = change(latest.current);
+      latest.current = next;
       setIds(next.open);
       void setShown(next.active);
     },
@@ -37,12 +49,12 @@ export function useTaskSide(): TaskSide {
     () => ({
       tabs,
       open: (...opened) =>
-        update({
-          open: opened.reduce(openTab, tabs).open,
-          active: opened[0] ?? tabs.active,
-        }),
-      close: (id) => update(closeTab(tabs, id)),
-      hide: () => update({ open: tabs.open, active: null }),
+        update((now) => ({
+          open: opened.reduce(openTab, now).open,
+          active: opened[0] ?? now.active,
+        })),
+      close: (id) => update((now) => closeTab(now, id)),
+      hide: () => update((now) => ({ open: now.open, active: null })),
     }),
     [tabs, update]
   );

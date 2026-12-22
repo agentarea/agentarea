@@ -23,6 +23,22 @@ export const zBrowserAction = z.discriminatedUnion("type", [
 
 export type BrowserAction = z.infer<typeof zBrowserAction>;
 
+const zActionSchema = z.object({
+  properties: z.object({
+    action: z.object({
+      properties: z.object({ type: z.object({ enum: z.array(z.string()) }) }),
+    }),
+  }),
+});
+
+/** The actions a server's browser tool takes: an older one lacks some. */
+export function browserActions(inputSchema: unknown): string[] {
+  const schema = zActionSchema.safeParse(inputSchema);
+  return schema.success
+    ? schema.data.properties.action.properties.type.enum
+    : [];
+}
+
 /** What the server says of the browser beside its picture. */
 export const zBrowserState = z.object({
   open: z.boolean(),
