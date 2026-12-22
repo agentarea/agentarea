@@ -12,7 +12,7 @@ const TaskMaxSteps = 20
 
 // TaskStep is one step of a task, run once every step in After has finished: either the saved task
 // TaskDefinitionID, or AgentID asked Description. Steps that wait for nothing unfinished run at the
-// same time; the task's own agent starts after all of them.
+// same time. What the steps no other runs after give is the task's result.
 type TaskStep struct {
 	Key              string `json:"key"`
 	TaskDefinitionID string `json:"task_definition_id,omitempty"`

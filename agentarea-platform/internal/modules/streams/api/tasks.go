@@ -32,7 +32,7 @@ type TaskDefinition struct {
 	Parameters  map[string]any
 	// Acceptance is the check of each run's result; nil for none.
 	Acceptance *TaskAcceptance
-	// Steps run before the task's own agent; nil for none.
+	// Steps are what the task is made of; nil for a task its agent does alone.
 	Steps []runsapi.TaskStep
 }
 

@@ -14,7 +14,8 @@ import (
 )
 
 // A saved task made of steps runs them on the real engine in the order their "after" gives; a step
-// that fails fails the task, and a retry runs only what is left, then the task's own agent.
+// that fails fails the task, and a retry runs only what is left. What the last step gives is the
+// task's result: the task's agent takes no turn.
 func TestATaskMadeOfStepsRunsThemAndARetryRunsWhatIsLeft(t *testing.T) { stepsThenARetry(t, true) }
 
 // So does a task that was never saved, its steps written in it.
@@ -23,7 +24,7 @@ func TestATaskRunsWithStepsWithoutBeingSaved(t *testing.T) { stepsThenARetry(t, 
 func stepsThenARetry(t *testing.T, saved bool) {
 	w := h.NewWorkspace(t)
 	var broken atomic.Bool
-	var facts, prices, reviews, joined atomic.Int32
+	var facts, prices, reviews, joined, leadCalls atomic.Int32
 	broken.Store(true)
 	host := &fakeHost{reply: func(said string) (string, bool) {
 		switch {
@@ -36,9 +37,12 @@ func stepsThenARetry(t *testing.T, saved bool) {
 		case strings.Contains(said, "STEP-REVIEWS"):
 			reviews.Add(1)
 			return "RESULT-REVIEWS", !broken.Load()
+		case !strings.Contains(said, "STEP-JOIN"):
+			leadCalls.Add(1)
+			return "LEAD", true
 		}
 		joined.Add(1)
-		return "JOINED", strings.Contains(said, "RESULT-FACTS") && strings.Contains(said, "RESULT-PRICES") && strings.Contains(said, "RESULT-REVIEWS")
+		return "JOINED", !strings.Contains(said, "RESULT-FACTS") && strings.Contains(said, "RESULT-PRICES") && strings.Contains(said, "RESULT-REVIEWS")
 	}}
 	base := host.serve(t)
 	cfg := w.Owner.Post(t, w.Path("/provider-configs/"), map[string]any{
@@ -66,6 +70,7 @@ func stepsThenARetry(t *testing.T, saved bool) {
 			map[string]any{"key": "facts", "task_definition_id": factsDef},
 			map[string]any{"key": "prices", "task_definition_id": step("STEP-PRICES"), "after": []any{"facts"}},
 			map[string]any{"key": "reviews", "agent_id": worker, "description": "STEP-REVIEWS", "after": []any{"facts"}},
+			map[string]any{"key": "join", "agent_id": worker, "description": "STEP-JOIN", "after": []any{"prices", "reviews"}},
 		}})
 		w.Owner.Post(t, w.Path("/task-definitions/"), map[string]any{"name": "Nested", "description": "x", "agent_id": lead,
 			"steps": []any{map[string]any{"key": "a", "task_definition_id": def}}}).Expect(http.StatusBadRequest)
@@ -80,7 +85,7 @@ func stepsThenARetry(t *testing.T, saved bool) {
 		}
 		start(step("a", "x", "ghost")).Expect(http.StatusBadRequest)
 		start(map[string]any{"key": "a", "after": 1}).Expect(http.StatusUnprocessableEntity)
-		taskID = start(step("facts", "STEP-FACTS"), step("prices", "STEP-PRICES", "facts"), step("reviews", "STEP-REVIEWS", "facts")).
+		taskID = start(step("facts", "STEP-FACTS"), step("prices", "STEP-PRICES", "facts"), step("reviews", "STEP-REVIEWS", "facts"), step("join", "STEP-JOIN", "prices", "reviews")).
 			Expect(http.StatusOK, http.StatusCreated).Object()["id"].(string)
 	}
 	path := w.Path("/agents/" + lead + "/tasks/" + taskID)
@@ -100,7 +105,7 @@ func stepsThenARetry(t *testing.T, saved bool) {
 		t.Fatalf("failed task %v", failed)
 	}
 	if joined.Load() != 0 || facts.Load() == 0 || prices.Load() == 0 {
-		t.Fatalf("calls: facts %d, prices %d, the task's agent %d", facts.Load(), prices.Load(), joined.Load())
+		t.Fatalf("calls: facts %d, prices %d, the last step %d", facts.Load(), prices.Load(), joined.Load())
 	}
 
 	factsBefore, pricesBefore := facts.Load(), prices.Load()
@@ -114,6 +119,9 @@ func stepsThenARetry(t *testing.T, saved bool) {
 	done := reach("completed")
 	if res, _ := done["result"].(map[string]any); res == nil || res["response"] != "JOINED" {
 		t.Fatalf("result %v", done["result"])
+	}
+	if n := leadCalls.Load(); n != 0 {
+		t.Fatalf("the task's agent was called %d times", n)
 	}
 	if facts.Load() != factsBefore || prices.Load() != pricesBefore {
 		t.Fatalf("the retry ran finished steps again: facts %d->%d, prices %d->%d", factsBefore, facts.Load(), pricesBefore, prices.Load())

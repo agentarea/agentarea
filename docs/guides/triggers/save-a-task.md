@@ -109,9 +109,10 @@ A run you started reads `origin: "user"`; one a trigger fired reads
 
 ## Tasks made of steps
 
-A task can have `steps`: work that other agents do before its own agent. Each
-step names the steps it comes `after`. Steps that wait for nothing unfinished
-run at the same time, and the task's own agent starts when all of them are done.
+A task can be made of `steps`, each done by the agent it names. A step lists the
+steps it comes `after`; steps that wait for nothing unfinished run at the same
+time. The task ends when all of them are done, and its result is what the last
+steps gave: the ones no other step comes after.
 
 ```bash
 curl -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/task-definitions/" \
@@ -120,14 +121,24 @@ curl -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/task-definitions/" \
   -d '{
     "name": "Market report",
     "agent_id": "<lead-agent-id>",
-    "description": "Write the market report from the two analyses.",
+    "description": "A market report for the sales team, two pages at most.",
     "steps": [
       {"key": "sources", "agent_id": "<researcher-id>", "description": "Collect the sources."},
       {"key": "prices", "agent_id": "<analyst-id>", "description": "Analyse the prices.", "after": ["sources"]},
-      {"key": "reviews", "task_definition_id": "<analyse-reviews-id>", "after": ["sources"]}
+      {"key": "reviews", "task_definition_id": "<analyse-reviews-id>", "after": ["sources"]},
+      {"key": "report", "agent_id": "<writer-id>", "description": "Write the report.", "after": ["prices", "reviews"]}
     ]
   }'
 ```
+
+Here `report` is the last step, so the task's result is the report. A closing
+step is optional: without it the task ends with both analyses, each under the
+name of its step.
+
+`description` is the goal of the whole task, which every step is told. `agent_id`
+is whose task it is. That agent does none of the steps' work; it starts only when
+the task's acceptance check sends the result back, or when someone writes into the
+task, and it knows what the steps gave.
 
 A step is one of two things:
 
@@ -143,7 +154,7 @@ curl -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/agents/<lead-agent-id>/tas
   -H "Authorization: Bearer $AGENTAREA_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "description": "Write the market report from the two analyses.",
+    "description": "What buyers pay and what they say.",
     "steps": [
       {"key": "prices", "agent_id": "<analyst-id>", "description": "Analyse the prices."},
       {"key": "reviews", "agent_id": "<analyst-id>", "description": "Analyse the reviews."}
@@ -153,23 +164,24 @@ curl -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/agents/<lead-agent-id>/tas
 
 - **What a step knows.** Its own text and parameters, the text of the whole
   task with this run's parameters, the results of the steps in its `after`, and
-  the files the finished steps left under `outputs/`. The task's own agent gets
-  every step's result. A result over 20,000 characters is cut, and the results
-  of all steps together are kept to 120,000, so put long material in files.
+  the files the finished steps left under `outputs/`. A result passed on is cut
+  at 20,000 characters and one that ends the task at 60,000, less when a task has
+  many, so put long material in files.
 - **Checks.** A step with an acceptance check is checked before the steps after
-  it start.
+  it start. A check on the task itself judges the whole result; when it sends the
+  result back, the task's agent revises it.
 - **Permission.** Whoever saves or runs the task needs `execute` on every step's
   agent, and on the agents that check them when they save or start them. For a trigger, that is whoever created it.
 - **Budget.** The steps spend the task's budget. Each gets an equal share of what
-  is left, counting the steps still to come and the task's own agent; what a step
-  does not spend goes back.
+  is left, counting the steps still to come and, when the task has one, its check;
+  what a step does not spend goes back.
 - **When a step fails.** Steps already running finish, no other step starts, and
   the task fails with the reason. A retry runs only the steps that are left.
 - **When you stop the task.** Its running steps stop too. A stopped task cannot be
-  retried: a message into it goes to its own agent, and the steps that are left
+  retried: a message into it goes to the task's agent, and the steps that are left
   do not run.
-- **Limits.** The limits of the task's own agent, such as its number of turns, hold
-  for every step as well, so do not set them only for the final part. Where a
+- **Limits.** The limits of the task's agent, such as its number of turns, hold for
+  every step as well. Where a
   workspace limits how many tasks run at once, a step without room waits for
   another step of the task to end; when none is running, the task fails.
 - **Changes.** A run keeps the steps as they were when it started.

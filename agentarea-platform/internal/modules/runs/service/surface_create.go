@@ -78,7 +78,7 @@ type CreateRequest struct {
 	EndUserID             *string
 	Webhook               *Webhook
 	ScheduledAt           *time.Time
-	// Steps is a list of the agents module's TaskStep, run before AgentID; empty for none.
+	// Steps is a list of the agents module's TaskStep, done in place of AgentID; empty for none.
 	Steps json.RawMessage
 }
 

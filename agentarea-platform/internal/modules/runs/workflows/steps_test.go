@@ -20,12 +20,14 @@ func step(key string, after ...string) api.TaskStep {
 		Ask: "Do " + key, After: after}
 }
 
-// diamond is one step, two at once after it, and the task's own agent at the end.
-func diamond() []api.TaskStep {
+// fork is one step and two at once after it.
+func fork() []api.TaskStep {
 	return []api.TaskStep{step("first"), step("left", "first"), step("right", "first")}
 }
 
-// steppedRun is a task with steps, each answering "<key> done".
+const forkResult = "### left: Task left\n\nleft done\n\n### right: Task right\n\nright done"
+
+// steppedRun is a task with steps, each answering "<key> done"; its agent, once asked, "All together.".
 func steppedRun(t *testing.T, steps ...api.TaskStep) (*fakeRun, AgentRunRequest) {
 	t.Helper()
 	f := newFakeRun()
@@ -75,15 +77,15 @@ func (f *fakeRun) userText(task string) string {
 	return strings.Join(out, "\n---\n")
 }
 
-func TestStepsRunInOrderAtOnceWhereTheyCanAndTheAgentFinishes(t *testing.T) {
-	f, req := steppedRun(t, diamond()...)
+func TestStepsRunInOrderAtOnceWhereTheyCanAndTheLastGiveTheResult(t *testing.T) {
+	f, req := steppedRun(t, fork()...)
 	f.deliver = map[string][]DeliveredFile{stepTask("left"): {{Path: "outputs/left.md"}}}
 	env := newEnv(t, f)
 	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
 
 	res := result(t, env)
-	if !res.Success || res.FinalResponse != "All together." {
-		t.Fatalf("result = %+v", res)
+	if !res.Success || res.FinalResponse != forkResult || f.llmCalls[parentTask] != 0 {
+		t.Fatalf("result = %+v, the task's agent was called %d times", res, f.llmCalls[parentTask])
 	}
 	got := f.createdSteps()
 	if len(got) != 3 || got[0] != "first" || !slices.Contains(got, "left") || !slices.Contains(got, "right") {
@@ -111,34 +113,48 @@ func TestStepsRunInOrderAtOnceWhereTheyCanAndTheAgentFinishes(t *testing.T) {
 	said := f.userText(parentTask)
 	for _, want := range []string{"Find the answer", "first done", "left done", "right done", "outputs/left.md"} {
 		if !strings.Contains(said, want) {
-			t.Fatalf("the task's agent was not told %q: %s", want, said)
+			t.Fatalf("the conversation does not hold %q: %s", want, said)
 		}
+	}
+	if !slices.ContainsFunc(f.statuses[parentTask], func(st TaskStatus) bool {
+		return st.Status == StatusCompleted && st.Response == forkResult && slices.Equal(st.Artifacts, []string{"outputs/left.md"})
+	}) {
+		t.Fatalf("statuses = %+v", f.statuses[parentTask])
 	}
 	if st := f.lastStatus(parentTask); st.Steps == nil || !st.Steps.Complete || len(st.Steps.Done) != 0 {
 		t.Fatalf("stored steps = %+v", st.Steps)
 	}
-	if res.TotalCost.String() != "0.04" {
+	if res.TotalCost.String() != "0.03" {
 		t.Fatalf("the steps' spend is not the task's: %s", res.TotalCost)
 	}
 }
 
 func TestEachStepGetsAnEqualShareOfWhatIsLeft(t *testing.T) {
-	f, req := steppedRun(t, diamond()...)
-	env := newEnv(t, f)
-	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+	for checked, want := range map[bool]map[string]string{
+		false: {"first": "3.333333333333333333333333333", "left": "4.995", "right": "4.995"},
+		true:  {"first": "2.5", "left": "3.33", "right": "3.33"},
+	} {
+		f, req := steppedRun(t, fork()...)
+		if checked {
+			req.WorkflowMetadata[acceptanceKey] = api.Acceptance{AgentID: "agent-9"}.Metadata()
+			f.llm[childTask] = turns(text(`{"pass": true, "notes": ""}`))
+		}
+		env := newEnv(t, f)
+		env.ExecuteWorkflow(AgentExecutionWorkflow, req)
 
-	result(t, env)
-	for key, want := range map[string]string{"first": "2.5", "left": "3.33", "right": "3.33"} {
-		if got := f.createdStep(t, key).RunBudget; got == nil || got.String() != want {
-			t.Errorf("%s got %v, want %s", key, got, want)
+		result(t, env)
+		for key, share := range want {
+			if got := f.createdStep(t, key).RunBudget; got == nil || got.String() != share {
+				t.Errorf("checked %v: %s got %v, want %s", checked, key, got, share)
+			}
 		}
 	}
 }
 
 func TestAFailedStepEndsTheTaskAndNothingAfterItStarts(t *testing.T) {
-	f, req := steppedRun(t, diamond()...)
+	f, req := steppedRun(t, fork()...)
 	f.refuse = map[string]string{"left": "agent agent-left is archived"}
-	req.WorkflowMetadata[api.StepsMetadataKey], _ = api.StepsMetadata(append(diamond(), step("last", "left", "right")))
+	req.WorkflowMetadata[api.StepsMetadataKey], _ = api.StepsMetadata(append(fork(), step("last", "left", "right")))
 	env := newEnv(t, f)
 	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
 
@@ -173,7 +189,7 @@ func TestStepsWithoutRoomWaitForTheOnesThatRun(t *testing.T) {
 		f.room = room
 		env := newEnv(t, f)
 		env.ExecuteWorkflow(AgentExecutionWorkflow, req)
-		if res := result(t, env); !res.Success || res.FinalResponse != "All together." {
+		if res := result(t, env); !res.Success || strings.Count(res.FinalResponse, " done") != len(keys) {
 			t.Fatalf("room for %d: %+v", room, res)
 		}
 		if len(f.opened) != len(keys) {
@@ -217,11 +233,11 @@ func stoppedAt(req AgentRunRequest, resume RunResume, done ...string) AgentRunRe
 }
 
 func TestARetryRunsOnlyTheStepsThatAreLeft(t *testing.T) {
-	f, req := steppedRun(t, diamond()...)
+	f, req := steppedRun(t, fork()...)
 	env := newEnv(t, f)
 	env.ExecuteWorkflow(AgentExecutionWorkflow, stoppedAt(req, RunResume{Retry: true}, "first", "right"))
 
-	if res := result(t, env); !res.Success || res.FinalResponse != "All together." {
+	if res := result(t, env); !res.Success || res.FinalResponse != "### left: Task left\n\nleft done\n\n### right: Task right\n\nright done earlier" {
 		t.Fatalf("result = %+v", res)
 	}
 	if got := f.createdSteps(); !slices.Equal(got, []string{"left"}) {
@@ -233,7 +249,7 @@ func TestARetryRunsOnlyTheStepsThatAreLeft(t *testing.T) {
 }
 
 func TestARetryAfterTheStepsAreOverDoesNotRunThemAgain(t *testing.T) {
-	f, req := steppedRun(t, diamond()...)
+	f, req := steppedRun(t, fork()...)
 	req.WorkflowMetadata[domain.StepsStateMetadataKey] = map[string]any{"complete": true, "done": map[string]any{}}
 	req.Resume = &RunResume{Retry: true, Snapshot: ResumeSnapshot{NextSeq: 9, CurrentIteration: 1}}
 	env := newEnv(t, f)
@@ -244,8 +260,104 @@ func TestARetryAfterTheStepsAreOverDoesNotRunThemAgain(t *testing.T) {
 	}
 }
 
+func say(env *testsuite.TestWorkflowEnvironment, message string) {
+	env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage,
+		Payload: map[string]any{"message": message, "sender": map[string]any{"type": "user", "id": "u-1"}}})
+}
+
+func TestAMessageAfterTheStepsGoesToTheTasksAgent(t *testing.T) {
+	f, req := steppedRun(t, fork()...)
+	req.TaskParameters = nil
+	env := newEnv(t, f)
+	env.RegisterDelayedCallback(func() {
+		if st := f.lastStatus(parentTask); st.Status != StatusCompleted || st.Response != forkResult || f.llmCalls[parentTask] != 0 {
+			t.Errorf("the steps are done, the task is %+v", st)
+		}
+		say(env, "Shorter, please")
+	}, 10*time.Minute)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+	if res := result(t, env); !res.Success || res.FinalResponse != "All together." || len(f.created) != 3 {
+		t.Fatalf("result = %+v, steps %v", res, f.createdSteps())
+	}
+	said := f.userText(parentTask)
+	if strings.Count(said, "Find the answer") != 1 || strings.Count(said, "left done") != 1 || !strings.HasSuffix(said, "Shorter, please") {
+		t.Fatalf("the agent was told %s", said)
+	}
+	if got := f.messages(parentTask, "system"); len(got) != 1 {
+		t.Fatalf("%d system prompts", len(got))
+	}
+}
+
+func TestTheTasksAgentAnswersWhatWasWrittenWhileTheStepsRan(t *testing.T) {
+	for _, checked := range []bool{false, true} {
+		f, req := steppedRun(t, step("first"), step("next", "first"))
+		f.llm[stepTask("first")] = turns(calls(ToolCall{ID: "w", Name: domain.ToolWait, Arguments: `{"seconds": 600, "reason": "render"}`}), calls(complete("c", "first done")))
+		if checked {
+			req.WorkflowMetadata[acceptanceKey] = api.Acceptance{AgentID: "agent-9"}.Metadata()
+			f.llm[childTask] = turns(text(`{"pass": true, "notes": ""}`))
+		}
+		env := newEnv(t, f)
+		env.RegisterDelayedCallback(func() { say(env, "Write it in French") }, time.Minute)
+		env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+		if res := result(t, env); !res.Success || res.FinalResponse != "All together." || f.llmCalls[parentTask] != 1 {
+			t.Fatalf("checked %v: result = %+v, the task's agent was called %d times", checked, res, f.llmCalls[parentTask])
+		}
+		if checks := len(f.created) - 2; checks != map[bool]int{true: 1}[checked] {
+			t.Fatalf("checked %v: %d checks", checked, checks)
+		}
+		if said := f.userText(parentTask); !strings.HasSuffix(said, "Write it in French") || !strings.Contains(said, "next done") {
+			t.Fatalf("checked %v: the agent was told %s", checked, said)
+		}
+	}
+}
+
+func TestTheTasksAgentRevisesAResultItsCheckSentBack(t *testing.T) {
+	for name, c := range map[string]struct {
+		verdicts []LLMCallResult
+		repairs  int
+		result   string
+		blocked  bool
+	}{
+		"accepted":       {[]LLMCallResult{text(`{"pass": true, "notes": ""}`)}, 1, forkResult, false},
+		"sent back once": {[]LLMCallResult{text(`{"pass": false, "notes": "Too long."}`), text(`{"pass": true, "notes": ""}`)}, 1, "All together.", false},
+		"not to be sent": {[]LLMCallResult{text(`{"pass": false, "notes": "Too long."}`)}, 0, forkResult, true},
+	} {
+		f, req := steppedRun(t, fork()...)
+		req.WorkflowMetadata[acceptanceKey] = api.Acceptance{AgentID: "agent-9", Repairs: c.repairs}.Metadata()
+		f.llm[childTask] = turns(c.verdicts...)
+		env := newEnv(t, f)
+		env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+
+		res := result(t, env)
+		if res.FinalResponse != c.result || res.Success == c.blocked || (res.Status == StatusBlocked) != c.blocked {
+			t.Fatalf("%s: result = %+v", name, res)
+		}
+		if asked := f.llmCalls[parentTask] > 0; asked != (c.result == "All together.") {
+			t.Fatalf("%s: the task's agent was called %d times", name, f.llmCalls[parentTask])
+		}
+		if said := f.userText(parentTask); !strings.Contains(said, "left done") || strings.Contains(said, "Too long.") != (name != "accepted") {
+			t.Fatalf("%s: the conversation is %s", name, said)
+		}
+	}
+}
+
+// The check never gave a verdict on what the steps gave, so a retry checks that, and no agent redoes it.
+func TestARetryAfterTheCheckBrokeChecksAgain(t *testing.T) {
+	f, req := steppedRun(t, fork()...)
+	req.WorkflowMetadata[acceptanceKey] = api.Acceptance{AgentID: "agent-9"}.Metadata()
+	f.llm[childTask] = turns(text(`{"pass": true, "notes": ""}`))
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, stoppedAt(req, RunResume{Retry: true}, "first", "left", "right"))
+
+	if res := result(t, env); !res.Success || len(f.created) != 1 || !f.created[0].Acceptance || f.llmCalls[parentTask] != 0 {
+		t.Fatalf("result = %+v, created %+v", res, f.created)
+	}
+}
+
 func TestAMessageIntoAStoppedTaskGoesToItsAgentNotToTheSteps(t *testing.T) {
-	f, req := steppedRun(t, diamond()...)
+	f, req := steppedRun(t, fork()...)
 	env := newEnv(t, f)
 	env.ExecuteWorkflow(AgentExecutionWorkflow, stoppedAt(req, RunResume{Message: "Write it without them"}, "first"))
 
@@ -371,20 +483,54 @@ func runnerEnv(t *testing.T, f *fakeRun, req AgentRunRequest) (*testsuite.TestWo
 	return env, runner
 }
 
-func TestAnAgentOnARunnerIsToldTheTaskAndItsStepsResults(t *testing.T) {
+func TestAnAgentOnARunnerIsToldTheTaskAndItsStepsResultsOnceItIsAsked(t *testing.T) {
 	for _, retry := range []bool{false, true} {
-		f, req := steppedRun(t, step("first"), step("next", "first"))
-		if retry {
-			req = stoppedAt(req, RunResume{Retry: true}, "first")
-		}
-		env, runner := runnerEnv(t, f, req)
-		env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+		for _, ask := range []string{"", "a message", "the check"} {
+			f, req := steppedRun(t, step("first"), step("next", "first"))
+			last := "next done"
+			switch ask {
+			case "a message":
+				req.TaskParameters = nil
+				last = "Shorter, please"
+			case "the check":
+				req.WorkflowMetadata[acceptanceKey] = api.Acceptance{AgentID: "agent-9", Repairs: 1}.Metadata()
+				f.llm[childTask] = turns(text(`{"pass": false, "notes": "Too long."}`), text(`{"pass": true, "notes": ""}`))
+				last = "Too long."
+			}
+			if retry {
+				req = stoppedAt(req, RunResume{Retry: true}, "first")
+			}
+			env, runner := runnerEnv(t, f, req)
+			if ask == "a message" {
+				env.RegisterDelayedCallback(func() { say(env, last) }, 10*time.Minute)
+			}
+			env.ExecuteWorkflow(AgentExecutionWorkflow, req)
 
-		if res := result(t, env); !res.Success || len(runner.turns) != 1 {
-			t.Fatalf("retry %v: result = %+v, turns %d", retry, res, len(runner.turns))
-		}
-		if m := runner.turns[0].Message; !strings.Contains(m, "Find the answer") || !strings.Contains(m, "first done") || !strings.Contains(m, "next done") {
-			t.Fatalf("retry %v: the runner was told %s", retry, m)
+			res := result(t, env)
+			said := f.userText(parentTask)
+			if ask == "" {
+				if !res.Success || res.FinalResponse != "next done" || len(runner.turns) != 0 || !strings.Contains(said, "next done") {
+					t.Fatalf("retry %v: result = %+v, turns %d, conversation %s", retry, res, len(runner.turns), said)
+				}
+				continue
+			}
+			if !res.Success || res.FinalResponse != "All together." || len(runner.turns) != 1 {
+				t.Fatalf("retry %v, %s: result = %+v, turns %d", retry, ask, res, len(runner.turns))
+			}
+			m, at := runner.turns[0].Message, 0
+			for _, want := range []string{"Find the answer", "first done", "next done", last} {
+				i := strings.Index(m[at:], want)
+				if i < 0 {
+					t.Fatalf("retry %v, %s: the runner was told %q, lacks %q in order", retry, ask, m, want)
+				}
+				at += i
+			}
+			if st := f.lastStatus(parentTask); !strings.Contains(st.Steps.Ask, last) || strings.Contains(st.Steps.Ask, "first done") {
+				t.Fatalf("retry %v, %s: a retry would ask %q", retry, ask, st.Steps.Ask)
+			}
+			if strings.Count(m, "Find the answer") != 1 {
+				t.Fatalf("retry %v, %s: the runner was told the task twice: %s", retry, ask, m)
+			}
 		}
 	}
 }
@@ -404,6 +550,10 @@ func TestARunnerWithoutASessionIsToldTheStepsResultsAgain(t *testing.T) {
 			want: []string{"Find the answer", "first done", "next done"}},
 		"a message after a failed step": {state: map[string]any{"complete": false, "done": map[string]any{"first": both["first"]}},
 			resume: RunResume{Message: "Go on without it"}, want: []string{"Find the answer", "Not finished: next.", "first done", "Go on without it"}},
+		"a retry of what it was asked": {state: map[string]any{"complete": true, "done": both, "ask": "Shorter, please"}, resume: RunResume{Retry: true},
+			want: []string{"Find the answer", "next done", "Shorter, please"}},
+		"a message after its check": {state: map[string]any{"complete": true, "done": both, "ask": "Too long."}, resume: RunResume{Message: "Go on"},
+			want: []string{"Find the answer", "next done", "Too long.", "Go on"}},
 		"a message into its session": {state: map[string]any{"complete": true, "done": both}, session: "sess-1",
 			resume: RunResume{Message: "Shorter, please"}, want: []string{"Shorter, please"}, not: "first done"},
 	} {
@@ -440,7 +590,9 @@ func TestARunnerWithoutASessionIsToldTheStepsResultsAgain(t *testing.T) {
 func TestStepsDoNotTravelWithToolCallsAndTheirProgressIsStoredAsTheyFinish(t *testing.T) {
 	f, req := steppedRun(t, step("first"), step("next", "first"))
 	f.llm[parentTask] = turns(calls(ToolCall{ID: "s", Name: "search", Arguments: `{"q": "x"}`}), calls(complete("c1", "done")))
+	req.TaskParameters = nil
 	env := newEnv(t, f)
+	env.RegisterDelayedCallback(func() { say(env, "Look it up") }, 10*time.Minute)
 	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
 
 	if res := result(t, env); !res.Success || len(f.toolCalls) != 1 {
