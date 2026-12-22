@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/gateway"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpclient"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/payment"
 )
@@ -39,6 +40,14 @@ func (t mcpTools) Call(ctx context.Context, call api.MCPCall) (api.MCPResult, er
 		return res, err
 	}
 	return t.s.ExecuteTool(ctx, ws, call)
+}
+
+func (t mcpTools) ReleaseTask(ctx context.Context, workspaceID, taskID string) error {
+	rt, ok := t.s.d.Runtime.(RuntimeTasks)
+	if !ok {
+		return nil
+	}
+	return rt.ReleaseTask(ctx, workspaceID, taskID)
 }
 
 // refuseUnusable is the call-time use_connection check on the instance the
@@ -176,7 +185,8 @@ func (s *Service) ExecuteTool(ctx context.Context, ws scope.Workspace, call api.
 		if c, ok := errors.AsType[*notConnected](err); ok && ctx.Err() == nil && unreachable(c.err) {
 			msg := "could not connect to the MCP server"
 			s.stampDispatch(inst.ID, &msg)
-			return api.MCPResult{}, &api.ServerUnreachableError{Server: inst.Name, Err: c.err}
+			he, answered := errors.AsType[*mcpclient.HTTPError](c.err)
+			return api.MCPResult{}, &api.ServerUnreachableError{Server: inst.Name, NoCapacity: answered && he.NoCapacity, Err: c.err}
 		}
 		if mcpclient.IsTimeout(err) {
 			reason := "no result within " + strconv.FormatFloat(timeout.Seconds(), 'g', -1, 64) + " s"
@@ -253,6 +263,9 @@ func (s *Service) callSetup(ctx context.Context, ws scope.Workspace, inst domain
 	}
 	for k, v := range own {
 		h.Set(k, v)
+	}
+	if t.gateway && call.TaskID != "" {
+		h.Set(gateway.TaskHeader, call.TaskID)
 	}
 	auth, err := s.authHeaders(ctx, ws, inst, t.url, false)
 	var inv *domain.Invalid

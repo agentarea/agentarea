@@ -65,6 +65,8 @@ type NoDataplaneError struct {
 	// Reconnecting: the workload's machine lost its socket within the grace;
 	// the workload stays bound to it.
 	Reconnecting bool
+	// Full: only room is missing; a workload that stops makes it.
+	Full bool
 	// NotConnected: the machine holds no socket now; else it is revoked,
 	// gone or not the workspace's.
 	NotConnected bool
@@ -86,6 +88,9 @@ func (e *NoDataplaneError) Error() string {
 
 // FailureReason is what the caller is told.
 func (e *NoDataplaneError) FailureReason() string { return e.Error() }
+
+// NoCapacity is a refusal that ends when another workload stops.
+func (e *NoDataplaneError) NoCapacity() bool { return e.Full }
 
 // RetryDelay is when a machine may have connected.
 func (e *NoDataplaneError) RetryDelay() time.Duration { return noDataplaneRetry }
@@ -193,20 +198,20 @@ func (r *Runtime) place(ctx context.Context, inst *instance) error {
 	if live(inst.State) {
 		return nil
 	}
-	var need int64
 	switch row.RunOn {
 	case runOnMachine:
 		if err := r.d.Machines.Placement.Usable(ctx, inst.WorkspaceID, machine); err != nil {
 			return r.unusable(inst, machine, err)
 		}
-		if need, err = memoryLimit(inst.Spec); err != nil {
-			return err
-		}
-		if err := r.bind(ctx, inst.ID, machine, need); err != nil {
+		if err := r.bindNamed(ctx, inst, machine); err != nil {
 			return err
 		}
 	case runOnMachines:
-		if machine, err = r.pick(ctx, inst); err != nil {
+		cands, err := r.d.Machines.Placement.Candidates(ctx, inst.WorkspaceID)
+		if err != nil {
+			return r.noMachine(inst, err)
+		}
+		if machine, err = r.pick(ctx, inst, cands); err != nil {
 			return err
 		}
 	default:
@@ -262,6 +267,27 @@ func (r *Runtime) moveOff(ctx context.Context, inst *instance) error {
 	return nil
 }
 
+// bindNamed binds a workload to the machine its connection names when it has
+// the memory for it. One that reports no memory (not a Linux host, or an
+// older agent) is taken at its owner's word.
+func (r *Runtime) bindNamed(ctx context.Context, inst *instance, machine string) error {
+	cands, err := r.d.Machines.Placement.Candidates(ctx, inst.WorkspaceID)
+	if err != nil && !errors.Is(err, dataplanesapi.ErrNoMachine) {
+		return fmt.Errorf("read the memory of data plane %s: %w", machine, err)
+	}
+	for _, c := range cands {
+		if c.ID == machine {
+			_, err := r.pick(ctx, inst, []dataplanesapi.Candidate{c})
+			return err
+		}
+	}
+	need, err := memoryLimit(inst.Spec)
+	if err != nil {
+		return err
+	}
+	return r.bind(ctx, inst.ID, machine, need)
+}
+
 // pickAttempts bounds placing again when starts at the same moment took the
 // memory of the machine picked first.
 const pickAttempts = 3
@@ -273,14 +299,10 @@ const pickAttempts = 3
 // moment may each fit alone: each checks after it binds that the machine's
 // commitments stay within its memory, and one that finds them over unbinds
 // and picks again.
-func (r *Runtime) pick(ctx context.Context, inst *instance) (string, error) {
+func (r *Runtime) pick(ctx context.Context, inst *instance, cands []dataplanesapi.Candidate) (string, error) {
 	limit, err := memoryLimit(inst.Spec)
 	if err != nil {
 		return "", err
-	}
-	cands, err := r.d.Machines.Placement.Candidates(ctx, inst.WorkspaceID)
-	if err != nil {
-		return "", r.noMachine(inst, err)
 	}
 	for range pickAttempts {
 		committed, err := r.committed(ctx, cands)
@@ -306,13 +328,13 @@ func (r *Runtime) pick(ctx context.Context, inst *instance) (string, error) {
 			return "", err
 		}
 	}
-	return "", &NoDataplaneError{WorkspaceID: inst.WorkspaceID,
+	return "", &NoDataplaneError{WorkspaceID: inst.WorkspaceID, Full: true,
 		Why: "other MCP servers starting now took the free memory of the workspace's machines; try again"}
 }
 
 func (r *Runtime) noMachine(inst *instance, err error) error {
 	if errors.Is(err, dataplanesapi.ErrNoMachine) {
-		return &NoDataplaneError{WorkspaceID: inst.WorkspaceID, Why: err.Error()}
+		return &NoDataplaneError{WorkspaceID: inst.WorkspaceID, Why: err.Error(), Full: errors.Is(err, dataplanesapi.ErrNoRoom)}
 	}
 	return fmt.Errorf("pick a data plane: %w", err)
 }

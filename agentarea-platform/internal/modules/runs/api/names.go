@@ -29,6 +29,7 @@ const (
 	ActivityExecuteTool               = "execute_mcp_tool_activity"
 	ActivityGetRemoteTask             = "get_remote_task_activity"
 	ActivityCancelRemoteTask          = "cancel_remote_task_activity"
+	ActivityReleaseTaskServers        = "release_task_servers_activity"
 	ActivityValidateArtifacts         = "validate_artifacts_activity"
 	ActivityActivateSkill             = "activate_skill_activity"
 	ActivityRecallHistory             = "recall_history_activity"

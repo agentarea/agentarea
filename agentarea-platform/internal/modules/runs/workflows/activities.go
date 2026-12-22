@@ -62,6 +62,7 @@ func (a *Activities) byName() map[string]any {
 		api.ActivityExecuteTool:              a.ExecuteTool,
 		api.ActivityGetRemoteTask:            a.GetRemoteTask,
 		api.ActivityCancelRemoteTask:         a.CancelRemoteTask,
+		api.ActivityReleaseTaskServers:       a.ReleaseTaskServers,
 	}
 }
 
@@ -490,6 +491,17 @@ func (a *Activities) GetRemoteTask(ctx context.Context, req RemoteTaskRequest) (
 	return ToolCallResult{
 		Success: o.Success, Result: o.Result, Error: o.Error, Source: o.Source, Images: fromImageRefs(res.Images), RemoteTask: o.RemoteTask,
 	}, nil
+}
+
+// ReleaseTaskServersRequest names a task that ended.
+type ReleaseTaskServersRequest struct {
+	Principal Principal `json:"principal"`
+	TaskID    string    `json:"task_id"`
+}
+
+// ReleaseTaskServers stops the MCP servers that ran for the task alone.
+func (a *Activities) ReleaseTaskServers(ctx context.Context, req ReleaseTaskServersRequest) error {
+	return a.svc.ReleaseTaskServers(ctx, principal(req.Principal), req.TaskID)
 }
 
 // CancelRemoteTask asks the remote delegate to stop the task a call started.

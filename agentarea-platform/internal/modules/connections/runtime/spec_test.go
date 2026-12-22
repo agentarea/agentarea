@@ -15,7 +15,7 @@ import (
 
 func build(t *testing.T, d Deps, spec map[string]any) (workload.Spec, error) {
 	t.Helper()
-	return newRuntime(t, d).buildSpec(context.Background(), &instance{ID: "inst-1", WorkspaceID: "ws-1", Spec: spec})
+	return newRuntime(t, d).buildSpec(context.Background(), &instance{ID: "inst-1", ConnectionID: "inst-1", WorkspaceID: "ws-1", Spec: spec})
 }
 
 func TestCommandInstanceRunsOnMCPBase(t *testing.T) {

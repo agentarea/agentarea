@@ -148,7 +148,7 @@ func newMachineRig(t *testing.T, connected ...string) (*dbRig, *fakeMachines, *r
 
 func (g *dbRig) admit(id uuid.UUID) (gateway.Admission, error) {
 	g.t.Helper()
-	target, err := g.r.Load(context.Background(), id.String())
+	target, err := g.r.Load(context.Background(), id.String(), "")
 	if err != nil {
 		g.t.Fatal(err)
 	}

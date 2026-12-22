@@ -243,3 +243,18 @@ func TestAWithheldConnectionIsInTheRunsFeed(t *testing.T) {
 		t.Fatalf("connection.withheld = %+v", got)
 	}
 }
+
+func TestAWaitForRoomTriesOftenThenSlows(t *testing.T) {
+	backoff := []time.Duration{time.Minute, 10 * time.Minute}
+	noRoom := temporal.NewApplicationError("full", ErrServiceUnreachable, map[string]any{"service": "MCP", "no_capacity": true})
+	down := temporal.NewApplicationError("down", ErrServiceUnreachable, map[string]any{"service": "MCP", "no_capacity": false})
+	for _, c := range []struct {
+		err   error
+		tries int
+		want  time.Duration
+	}{{noRoom, 0, capacityQuickDelay}, {noRoom, capacityQuickTries, capacitySlowDelay}, {down, 0, time.Minute}, {down, 9, 10 * time.Minute}} {
+		if got := outageDelay(backoff, c.tries, c.err); got != c.want {
+			t.Errorf("try %d after %v waits %s, want %s", c.tries, c.err, got, c.want)
+		}
+	}
+}

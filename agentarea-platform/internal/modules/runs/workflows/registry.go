@@ -134,6 +134,10 @@ func ActivitySpecs() []ActivitySpec {
 			In: RemoteTaskRequest{}, Out: ToolCallResult{}, StartToClose: activity, Retry: retry(3), Step: 12},
 		{Name: api.ActivityCancelRemoteTask, Kind: durable.KindData, Queue: QueueAgent,
 			In: RemoteTaskRequest{}, StartToClose: activity, Retry: retry(3), Step: 12},
+		// A server still answering its last call is busy for a moment. One that stays is left to its idle timeout.
+		{Name: api.ActivityReleaseTaskServers, Kind: durable.KindData, Queue: QueueAgent,
+			In: ReleaseTaskServersRequest{}, StartToClose: 3 * time.Minute, ScheduleToClose: 10 * time.Minute,
+			Retry: Retry{MaxAttempts: 5, Initial: 2 * time.Second, Max: 30 * time.Second}, Step: 12},
 		{Name: api.ActivityStartUndispatchedTasks, Kind: durable.KindControl, Queue: QueueAgent,
 			Out: StartUndispatchedResult{}, StartToClose: activity, Retry: retry(1), Step: 13},
 		{Name: api.ActivitySyncCronSchedules, Kind: durable.KindControl, Queue: QueueTrigger,

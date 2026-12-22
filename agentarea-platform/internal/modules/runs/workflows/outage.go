@@ -22,6 +22,27 @@ const (
 	outageActivityTimeout = 5 * time.Minute
 )
 
+// A wait for room ends when some task does, not when an operator acts, so it
+// tries often; after capacityQuickTries it slows, to keep the history short.
+const (
+	capacityQuickDelay = 30 * time.Second
+	capacityQuickTries = 40
+	capacitySlowDelay  = 2 * time.Minute
+)
+
+// outageDelay is how long to wait after the try that failed with err.
+func outageDelay(backoff []time.Duration, tries int, err error) time.Duration {
+	for _, d := range errorDetails(err) {
+		if full, _ := d["no_capacity"].(bool); full {
+			if tries < capacityQuickTries {
+				return capacityQuickDelay
+			}
+			return capacitySlowDelay
+		}
+	}
+	return backoff[min(tries, len(backoff)-1)]
+}
+
 // legacyOutageWait is the wait of a run whose configuration recorded none.
 func legacyOutageWait() api.OutageWait {
 	return api.OutageWait{
@@ -170,7 +191,7 @@ func (r *agentRun) retryThroughOutage(ctx workflow.Context, what string, outage 
 		if !now.Before(giveUpAt()) {
 			return r.gaveUp(what, reason, now, paused)
 		}
-		delay := min(wait.Backoff[min(tries, len(wait.Backoff)-1)], giveUpAt().Sub(now))
+		delay := min(outageDelay(wait.Backoff, tries, err), giveUpAt().Sub(now))
 		tries++
 		held, herr := r.holdBetweenTries(ctx, delay)
 		if herr != nil {

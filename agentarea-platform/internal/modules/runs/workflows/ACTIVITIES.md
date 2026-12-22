@@ -304,6 +304,10 @@ billing installed and no hold is an error.
   as step 11 (`model_billing`); wallet payments are the wallet's, not
   `tool_billing`.
 
+`release_task_servers_activity` runs once a run that called tools has ended,
+and stops the MCP servers that ran for that task alone
+(`json_spec.per_task`). A failure is logged; they stop at their idle timeout.
+
 ### Step 13. `start_undispatched_tasks_activity`, `sync_cron_schedules_activity` (control, phase 3)
 
 - Python `ACT/undispatched_task_activities.py:29`,

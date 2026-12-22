@@ -165,9 +165,18 @@ func (e *StartupFailureError) Error() string {
 type HTTPError struct {
 	URL    string
 	Status int
+	// NoCapacity: our gateway refused the start only for want of room.
+	NoCapacity bool
 }
 
+// noCapacityHeader is our gateway's (gateway.NoCapacityHeader); a server
+// behind it cannot set it.
+const noCapacityHeader = "X-AgentArea-MCP-No-Capacity"
+
 func (e *HTTPError) Error() string {
+	if e.NoCapacity {
+		return "every machine it may run on is full"
+	}
 	return fmt.Sprintf("Server error '%d' for url '%s'", e.Status, netguard.SafeURL(e.URL))
 }
 

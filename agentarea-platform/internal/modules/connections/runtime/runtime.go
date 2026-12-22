@@ -145,8 +145,8 @@ func (r *Runtime) ServedGateway() (*gateway.Gateway, error) {
 }
 
 // Load resolves an instance for the gateway.
-func (r *Runtime) Load(ctx context.Context, instanceID string) (gateway.Target, error) {
-	l, err := r.load(ctx, instanceID)
+func (r *Runtime) Load(ctx context.Context, instanceID, taskID string) (gateway.Target, error) {
+	l, err := r.loadFor(ctx, instanceID, taskID)
 	if err != nil {
 		return gateway.Target{}, err
 	}
@@ -261,7 +261,10 @@ func (r *Runtime) URLHeaders(ctx context.Context, t gateway.Target) (map[string]
 // Retire stops the instance's workload (DELETE /mcp/{id}). service callers
 // get a *service.RuntimeRetirementError when the desired state is unchanged.
 func (r *Runtime) Retire(ctx context.Context, instanceID string) error {
-	err := r.retireForDeletion(ctx, instanceID)
+	err := r.retireCopies(ctx, instanceID)
+	if err == nil {
+		err = r.retireForDeletion(ctx, instanceID)
+	}
 	switch {
 	case err == nil:
 		return nil

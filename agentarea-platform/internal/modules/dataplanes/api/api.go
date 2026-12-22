@@ -41,6 +41,15 @@ var ErrNotChoosable = errors.New("the workspace has no such machine")
 // now; the wrapping error says why.
 var ErrNoMachine = errors.New("no machine of the workspace can take this MCP server")
 
+// ErrNoRoom is the ErrNoMachine that ends when another workload stops: every
+// connected machine is too full.
+var ErrNoRoom error = noRoom{}
+
+type noRoom struct{}
+
+func (noRoom) Error() string        { return ErrNoMachine.Error() }
+func (noRoom) Is(target error) bool { return target == ErrNoMachine }
+
 // RoleMCP is the role of a machine that runs MCP servers.
 const RoleMCP = "mcp"
 

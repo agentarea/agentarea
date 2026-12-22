@@ -163,7 +163,7 @@ func newRuntime(t *testing.T, d Deps) *Runtime {
 }
 
 func dockerInstance() *instance {
-	return &instance{ID: "4f4ad5a0-8e8b-4d3a-9b0c-0c7f1e1e9a11", WorkspaceID: "ws-1",
+	return &instance{ID: "4f4ad5a0-8e8b-4d3a-9b0c-0c7f1e1e9a11", ConnectionID: "4f4ad5a0-8e8b-4d3a-9b0c-0c7f1e1e9a11", WorkspaceID: "ws-1",
 		Spec: map[string]any{"type": "docker", "image": "ghcr.io/acme/mcp:1"}}
 }
 

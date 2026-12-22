@@ -59,7 +59,9 @@ type MCPResult struct {
 // may be made again once the server answers.
 type ServerUnreachableError struct {
 	Server string
-	Err    error
+	// NoCapacity: there is no room to start it until another server stops.
+	NoCapacity bool
+	Err        error
 }
 
 func (e *ServerUnreachableError) Error() string {
@@ -71,4 +73,7 @@ func (e *ServerUnreachableError) Unwrap() error { return e.Err }
 // instance's endpoint, credentials and context signing are resolved per call.
 type MCPTools interface {
 	Call(ctx context.Context, call MCPCall) (MCPResult, error)
+	// ReleaseTask stops the servers that ran for one task alone
+	// (json_spec.per_task), once it ended.
+	ReleaseTask(ctx context.Context, workspaceID, taskID string) error
 }

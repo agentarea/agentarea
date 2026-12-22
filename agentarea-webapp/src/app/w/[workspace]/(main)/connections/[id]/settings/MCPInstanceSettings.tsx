@@ -25,6 +25,7 @@ import { EgressExitSection } from "../../components/EgressExitSection";
 import type { HeaderRow } from "../../components/HeaderRows";
 import { MachineSection } from "../../components/MachineSection";
 import { SectionEditAction } from "../../components/SectionEditAction";
+import { ServerCopiesSection } from "../../components/ServerCopiesSection";
 import { ServerFilesSection } from "../../components/ServerFilesSection";
 import {
   headersUpdateSpec,
@@ -38,7 +39,7 @@ import {
   type OAuthConnectState,
 } from "../../oauth-connect-state";
 import { OAuthConnectPanel } from "../../OAuthConnectPanel";
-import { keepsFiles } from "../../server-files";
+import { keepsFiles, runsPerTask } from "../../server-files";
 import type { MCPInstance, MCPServer } from "../../types";
 import { updateConnectionAction } from "../actions";
 
@@ -284,6 +285,14 @@ export default function MCPInstanceSettings({
               readOnly={!canEdit}
             />
           )}
+
+        {canEdit && machines && (
+          <ServerCopiesSection
+            connectionId={instance.id}
+            perTask={runsPerTask(serverSpec?.json_spec, instance.json_spec)}
+            keepsFiles={keepsFiles(serverSpec?.json_spec, instance.json_spec)}
+          />
+        )}
 
         {canEdit && keepsFiles(serverSpec?.json_spec, instance.json_spec) && (
           <ServerFilesSection connectionId={instance.id} />

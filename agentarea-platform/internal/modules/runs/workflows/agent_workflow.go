@@ -29,17 +29,40 @@ func AgentExecutionWorkflow(ctx workflow.Context, req AgentRunRequest) (AgentRun
 	}
 	res, err := r.run(ctx, req)
 	if err == nil {
+		r.releaseServers(ctx)
 		return res, nil
 	}
 	if _, can := errors.AsType[*workflow.ContinueAsNewError](err); can {
 		return AgentRunResult{}, err
 	}
+	defer r.releaseServers(ctx)
 	if isCancellation(err) || ctx.Err() != nil {
 		r.finalizeCancellation(ctx)
 		return AgentRunResult{}, err
 	}
 	r.handleWorkflowError(ctx, err)
 	return AgentRunResult{}, err
+}
+
+// versionReleaseServers: a run that ended stops the MCP servers that ran for it alone.
+const versionReleaseServers = "release-task-servers"
+
+// releaseServers frees what the run's own MCP servers hold, for the tasks
+// that wait for room. The run's outcome is recorded: a failure is only
+// logged, and the servers stop at their idle timeout.
+func (r *agentRun) releaseServers(ctx workflow.Context) {
+	if r.taskID == "" || r.toolCallsUsed == 0 {
+		return
+	}
+	dctx, cancel := workflow.NewDisconnectedContext(ctx)
+	defer cancel()
+	if workflow.GetVersion(dctx, versionReleaseServers, workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+		return
+	}
+	req := ReleaseTaskServersRequest{Principal: r.principal, TaskID: r.taskID}
+	if err := workflow.ExecuteActivity(activityCtx(dctx, api.ActivityReleaseTaskServers, "", 0), api.ActivityReleaseTaskServers, req).Get(dctx, nil); err != nil {
+		workflow.GetLogger(ctx).Error("releasing the task's MCP servers failed", "error", err)
+	}
 }
 
 func (r *agentRun) run(ctx workflow.Context, req AgentRunRequest) (AgentRunResult, error) {

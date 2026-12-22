@@ -38,7 +38,7 @@ func Fittest(cands []Candidate, memoryBytes int64, committed map[string]int64) (
 	case best != nil:
 		return *best, bestNeed, nil
 	case most != nil:
-		return Candidate{}, 0, fmt.Errorf("%w: no connected machine has %s free; the most is %s, on %s", ErrNoMachine,
+		return Candidate{}, 0, fmt.Errorf("%w: no connected machine has %s free; the most is %s, on %s", ErrNoRoom,
 			gibibytes(mostNeed), gibibytes(max(mostFree, 0)), most.Name)
 	}
 	return Candidate{}, 0, fmt.Errorf("%w: the workspace has no machine to run it on", ErrNoMachine)

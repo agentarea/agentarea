@@ -43,7 +43,7 @@ func (c mcpCaller) Call(ctx context.Context, inv runsservice.ToolInvocation) (ru
 	}
 	r, err := c.t.Call(ctx, call)
 	if u, ok := errors.AsType[*connectionsapi.ServerUnreachableError](err); ok {
-		return runsservice.ToolOutput{}, &runsservice.UnreachableError{Service: "MCP server '" + u.Server + "'", Err: u.Err}
+		return runsservice.ToolOutput{}, &runsservice.UnreachableError{Service: "MCP server '" + u.Server + "'", NoCapacity: u.NoCapacity, Err: u.Err}
 	}
 	if err != nil {
 		return runsservice.ToolOutput{}, err
@@ -58,6 +58,11 @@ func (c mcpCaller) Call(ctx context.Context, inv runsservice.ToolInvocation) (ru
 		out.Files = append(out.Files, runsservice.ToolFile{Name: f.Name, MimeType: f.MimeType, Data: f.Data, Open: f.Open})
 	}
 	return out, nil
+}
+
+// ReleaseTask stops the MCP servers that ran for one task alone.
+func (c mcpCaller) ReleaseTask(ctx context.Context, workspaceID, taskID string) error {
+	return c.t.ReleaseTask(ctx, workspaceID, taskID)
 }
 
 // openAPICaller runs a run's OpenAPI operation calls through connections.

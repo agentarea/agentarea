@@ -13,6 +13,14 @@ export const MAX_SERVER_FILES_BYTES = 40 * 1024 * 1024;
 
 export class ServerFileNameError extends Error {}
 
+/** Whether each task gets a copy of the server for itself. */
+export function runsPerTask(
+  serverSpec: Record<string, unknown> | null | undefined,
+  instanceSpec: Record<string, unknown> | null | undefined
+): boolean {
+  return { ...serverSpec, ...instanceSpec }.per_task === true;
+}
+
 /** Whether a server with this spec keeps files between runs. */
 export function keepsFiles(
   serverSpec: Record<string, unknown> | null | undefined,

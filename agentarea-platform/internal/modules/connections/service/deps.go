@@ -121,6 +121,13 @@ type Runtime interface {
 	ImportPackage(ctx context.Context, instanceID string) (ImportedPackage, error)
 }
 
+// RuntimeTasks is a Runtime that runs a copy of a server per task
+// (json_spec.per_task).
+type RuntimeTasks interface {
+	// ReleaseTask stops the copies of a task that ended.
+	ReleaseTask(ctx context.Context, workspaceID, taskID string) error
+}
+
 // RuntimeFiles is a Runtime that keeps the files an MCP server has between
 // runs. *domain.Invalid is an archive or a connection it refuses.
 type RuntimeFiles interface {

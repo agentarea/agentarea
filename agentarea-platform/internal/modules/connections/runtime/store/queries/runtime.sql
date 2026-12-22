@@ -1,9 +1,24 @@
 -- name: LoadInstance :one
-SELECT c.id::text AS instance_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by,
+SELECT c.id::text AS connection_id, COALESCE(r.task_id, '')::text AS task_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by,
   i.run_on, i.dataplane_id AS machine_id, r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
-LEFT JOIN mcp_runtime_instances r ON r.instance_id = c.id
-WHERE c.id = $1;
+LEFT JOIN mcp_runtime_instances r ON r.instance_id = @instance_id
+WHERE c.id = COALESCE((SELECT connection_id FROM mcp_runtime_instances WHERE instance_id = @instance_id), @instance_id);
+
+-- name: EnsureCopy :exec
+INSERT INTO mcp_runtime_instances (instance_id, connection_id, task_id, generation, state, last_used_at, updated_at)
+VALUES (@instance_id, @connection_id, @task_id::text, 0, 'dormant', now(), now())
+ON CONFLICT (instance_id) DO NOTHING;
+
+-- name: CopiesOfConnection :many
+SELECT instance_id FROM mcp_runtime_instances WHERE connection_id = $1;
+
+-- name: CopiesOfTask :many
+SELECT r.instance_id FROM mcp_runtime_instances r JOIN connections c ON c.id = r.connection_id
+WHERE r.task_id = @task_id::text AND c.workspace_id = @workspace_id;
+
+-- name: DeleteDormantCopy :exec
+DELETE FROM mcp_runtime_instances WHERE instance_id = $1 AND connection_id IS NOT NULL AND state = 'dormant';
 
 -- name: MarkStarting :execrows
 INSERT INTO mcp_runtime_instances (instance_id, generation, state, last_used_at, updated_at)
@@ -39,7 +54,7 @@ DELETE FROM mcp_runtime_request_leases WHERE expires_at <= now();
 -- name: IdleCandidates :many
 SELECT r.instance_id
 FROM mcp_runtime_instances r
-JOIN mcp_server_instances i ON i.id = r.instance_id
+JOIN mcp_server_instances i ON i.id = COALESCE(r.connection_id, r.instance_id)
 WHERE ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => @idle_seconds::float8))
     OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => @idle_seconds::float8)))
   AND i.transport IN ('docker', 'command')
@@ -70,9 +85,9 @@ UPDATE mcp_runtime_instances SET state = @state, last_error = NULLIF(@last_error
 WHERE instance_id = @instance_id;
 
 -- name: LifecycleRow :one
-SELECT c.workspace_id, r.generation, r.state, r.updated_at, r.dataplane_id
+SELECT c.id AS connection_id, c.workspace_id, r.generation, r.state, r.updated_at, r.dataplane_id
 FROM mcp_runtime_instances r
-JOIN connections c ON c.id = r.instance_id
+JOIN connections c ON c.id = COALESCE(r.connection_id, r.instance_id)
 WHERE r.instance_id = $1;
 
 -- name: CountByState :many
@@ -94,7 +109,13 @@ FROM mcp_runtime_instances WHERE dataplane_id = ANY(@ids::uuid[]) GROUP BY datap
 SELECT instance_id FROM mcp_runtime_instances WHERE dataplane_id = $1;
 
 -- name: InstancesOfWorkspace :many
-SELECT id FROM connections WHERE id = ANY(@ids::uuid[]) AND workspace_id = @workspace_id;
+SELECT c.id FROM connections c WHERE c.id = ANY(@ids::uuid[]) AND c.workspace_id = @workspace_id
+UNION ALL
+SELECT r.instance_id FROM mcp_runtime_instances r JOIN connections o ON o.id = r.connection_id
+WHERE r.instance_id = ANY(@ids::uuid[]) AND o.workspace_id = @workspace_id;
+
+-- name: KeepsFiles :one
+SELECT (connection_id IS NULL)::boolean AS keeps FROM mcp_runtime_instances WHERE instance_id = $1;
 
 -- name: StateRevision :one
 SELECT COALESCE(state_revision::text, '')::text FROM mcp_runtime_instances WHERE instance_id = $1;

@@ -85,7 +85,7 @@ func (r *Runtime) beforeCommit(ctx context.Context, q db.Querier, id uuid.UUID, 
 		return err
 	}
 	data := map[string]any{
-		"instance_id": change.InstanceID, "workspace_id": change.WorkspaceID, "generation": change.Generation,
+		"instance_id": row.ConnectionID.String(), "workspace_id": change.WorkspaceID, "generation": change.Generation,
 		"state": change.State, "transition": string(t), "reason": reason,
 	}
 	if lastError != "" {
@@ -230,7 +230,7 @@ func (r *Runtime) reapIfIdle(ctx context.Context, id uuid.UUID) (bool, error) {
 			return err
 		}
 		removed = true
-		return nil
+		return r.forgetCopy(ctx, inst)
 	})
 	return removed, err
 }
