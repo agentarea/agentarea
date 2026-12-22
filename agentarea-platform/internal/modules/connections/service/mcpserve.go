@@ -8,6 +8,9 @@ func (s *Service) Log() *slog.Logger { return s.d.Log }
 // APIURL is the API's public base.
 func (s *Service) APIURL() string { return s.d.APIURL }
 
+// MCPURL is the origin of the host that serves only MCP; empty: none.
+func (s *Service) MCPURL() string { return s.d.Config.MCPURL }
+
 // ClientEndpointReady reports the ports /mcp/clients/{id} needs: the client
 // bundles, the graph (use on the client) and the effective tool policy.
 func (s *Service) ClientEndpointReady() bool {

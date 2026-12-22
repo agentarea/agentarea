@@ -20,6 +20,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpserver"
 )
 
 // hydraDiscoveryTTL is how long a fetched discovery document of Hydra is
@@ -151,12 +152,21 @@ func (s *Service) authorizationServer(ctx context.Context) (wirejson.Object, str
 	return doc, issuer, nil
 }
 
-// ProtectedResource is RFC 9728 metadata for the resource path; its
-// authorization server is Hydra's issuer, the one its tokens carry.
-func (s *Service) ProtectedResource(ctx context.Context, resourcePath string) (wirejson.Object, error) {
+// ProtectedResource is RFC 9728 metadata for the resource path on the host the
+// request came to; its authorization server is Hydra's issuer, the one its
+// tokens carry. The empty path is the platform server: the root of the host
+// that serves only MCP, /mcp on the API.
+func (s *Service) ProtectedResource(ctx context.Context, host, resourcePath string) (wirejson.Object, error) {
 	_, issuer, err := s.authorizationServer(ctx)
 	if err != nil {
 		return nil, err
+	}
+	resource := mcpserver.PublicBase(s.d.APIURL, s.d.Config.MCPURL, host)
+	switch {
+	case resourcePath != "":
+		resource += "/" + resourcePath
+	case resource == s.apiBase():
+		resource += "/mcp"
 	}
 	scopes := []any{}
 	for _, sc := range oaDedupe(s.d.Config.OAuthScopes) {
@@ -165,7 +175,7 @@ func (s *Service) ProtectedResource(ctx context.Context, resourcePath string) (w
 		}
 	}
 	return wirejson.Object{
-		{Key: "resource", Value: s.apiBase() + "/" + resourcePath},
+		{Key: "resource", Value: resource},
 		{Key: "authorization_servers", Value: []any{issuer}},
 		{Key: "scopes_supported", Value: scopes},
 		{Key: "bearer_methods_supported", Value: []any{"header"}},

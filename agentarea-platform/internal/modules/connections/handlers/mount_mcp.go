@@ -22,7 +22,7 @@ func mountMCP(g group) {
 	}
 	svc := g.s.svc
 	log, apiURL := svc.Log(), svc.APIURL()
-	auth := mcpserver.Auth{Gate: g.e.Gate, APIURL: apiURL, Log: log}
+	auth := mcpserver.Auth{Gate: g.e.Gate, APIURL: apiURL, MCPURL: svc.MCPURL(), Log: log}
 	info := mcpserver.Identity(apiURL, mcpserver.PlatformName, mcpserver.PlatformInstructions)
 	info.Resources, info.Prompts = true, true
 
@@ -84,7 +84,7 @@ func mcpClientEndpoint(g group, platform *mcpserver.Platform) func(prefix string
 			}), nil
 		}}
 	}
-	auth := mcpserver.Auth{Gate: g.e.Gate, APIURL: svc.APIURL(), AdmitTurn: true, Log: svc.Log()}
+	auth := mcpserver.Auth{Gate: g.e.Gate, APIURL: svc.APIURL(), MCPURL: svc.MCPURL(), AdmitTurn: true, Log: svc.Log()}
 	return func(prefix string) http.Handler {
 		resource := strings.Trim(prefix, "/")
 		return auth.Wrap(endpoint, func(r *http.Request) mcpserver.Mount {
