@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
+	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 )
 
@@ -14,15 +16,106 @@ func (t BundleTask) renamedFrom() *string    { return t.RenamedFrom }
 func (p BundleProject) specKey() string      { return p.Key }
 func (p BundleProject) renamedFrom() *string { return p.RenamedFrom }
 
-func taskDetail(t BundleTask) string { return fmt.Sprintf("runs agent '%s'", t.Agent) }
+func taskDetail(t BundleTask) string {
+	if len(t.Steps) == 0 {
+		return fmt.Sprintf("runs agent '%s'", t.Agent)
+	}
+	return fmt.Sprintf("runs %s, then agent '%s'", counted(len(t.Steps), "step"), t.Agent)
+}
 
-// taskDeps are the agents t needs: the one that runs it and the one that checks its result.
+// taskDeps are what t needs: the agent that runs it, the one that checks its result, and the tasks
+// and agents of its steps.
 func taskDeps(t BundleTask) []entityRef {
 	deps := []entityRef{{KindAgent, t.Agent}}
 	if t.Acceptance != nil {
 		deps = append(deps, entityRef{KindAgent, t.Acceptance.Agent})
 	}
+	for _, s := range t.Steps {
+		if s.Task != "" {
+			deps = append(deps, entityRef{KindTask, s.Task})
+			continue
+		}
+		deps = append(deps, entityRef{KindAgent, s.Agent})
+		if s.Acceptance != nil {
+			deps = append(deps, entityRef{KindAgent, s.Acceptance.Agent})
+		}
+	}
 	return deps
+}
+
+// stepsFirst is the bundle's tasks in the order they can be written. Tasks without steps come first,
+// as others run them. Among the rest, one that had steps in the last install comes before one that
+// had none: it may still hold the other as a step, and a step cannot get steps of its own.
+func stepsFirst(tasks []BundleTask, prior *priorInstall) []BundleTask {
+	rank := func(t BundleTask) int {
+		if len(t.Steps) == 0 {
+			return 0
+		}
+		if prior != nil {
+			if before, ok := prior.spec(KindTask, t.Key).(BundleTask); ok && len(before.Steps) > 0 {
+				return 1
+			}
+		}
+		return 2
+	}
+	out := slices.Clone(tasks)
+	slices.SortStableFunc(out, func(a, b BundleTask) int { return rank(a) - rank(b) })
+	return out
+}
+
+// stepHolders blocks a task that has steps while a saved task outside the bundle has it as a step.
+func (a *bundleAnalyzer) stepHolders(ctx context.Context, b *Bundle, issues *[]PreviewIssue) error {
+	own := map[string]bool{}
+	for _, t := range b.Tasks {
+		if id := a.plannedID(KindTask, t.Key); id != nil {
+			own[*id] = true
+		}
+	}
+	for _, t := range b.Tasks {
+		id := a.plannedID(KindTask, t.Key)
+		if len(t.Steps) == 0 || id == nil {
+			continue
+		}
+		holders, err := a.existence.tasksWithStep(ctx, *id)
+		if err != nil {
+			return err
+		}
+		for _, h := range holders {
+			if !own[h.ID] {
+				*issues = append(*issues, blockIssue(t.Key, fmt.Sprintf("task '%s' has steps, but saved task '%s', which is not in this bundle, "+
+					"has it as a step; delete that saved task or take the step out of it", t.Key, h.Name)))
+			}
+		}
+	}
+	return nil
+}
+
+// stepsProblem is why t's steps cannot run, "" when they can.
+func stepsProblem(t BundleTask, tasks []BundleTask, agentKeys map[string]bool) string {
+	steps := make([]agentsapi.TaskStep, len(t.Steps))
+	for i, s := range t.Steps {
+		steps[i] = agentsapi.TaskStep{Key: s.Key, After: s.After}
+		if s.Task == "" {
+			if !agentKeys[s.Agent] {
+				return fmt.Sprintf("task '%s' step '%s' references unknown agent '%s'", t.Key, s.Key, s.Agent)
+			}
+			if s.Acceptance != nil && !agentKeys[s.Acceptance.Agent] {
+				return fmt.Sprintf("task '%s' step '%s' names unknown acceptance agent '%s'", t.Key, s.Key, s.Acceptance.Agent)
+			}
+			continue
+		}
+		j := slices.IndexFunc(tasks, func(o BundleTask) bool { return o.Key == s.Task })
+		switch {
+		case j < 0:
+			return fmt.Sprintf("task '%s' has unknown task '%s' as a step", t.Key, s.Task)
+		case len(tasks[j].Steps) > 0:
+			return fmt.Sprintf("task '%s' has task '%s' as a step, which has steps of its own; a step is a task without steps", t.Key, s.Task)
+		}
+	}
+	if msg := agentsapi.TaskStepsProblem(steps); msg != "" {
+		return fmt.Sprintf("task '%s': %s", t.Key, msg)
+	}
+	return ""
 }
 
 func projectDeps(b *Bundle, p BundleProject) []entityRef {
@@ -100,12 +193,15 @@ func projectDetail(p BundleProject) string {
 }
 
 func (a *bundleAnalyzer) analyzeTasks(ctx context.Context, b *Bundle, agentKeys map[string]bool, entities *[]PreviewEntity, issues *[]PreviewIssue) error {
-	for _, t := range b.Tasks {
+	for _, t := range stepsFirst(b.Tasks, a.prior) {
 		if !agentKeys[t.Agent] {
 			*issues = append(*issues, blockIssue(t.Key, fmt.Sprintf("task '%s' references unknown agent '%s'", t.Key, t.Agent)))
 		}
 		if t.Acceptance != nil && !agentKeys[t.Acceptance.Agent] {
 			*issues = append(*issues, blockIssue(t.Key, fmt.Sprintf("task '%s' names unknown acceptance agent '%s'", t.Key, t.Acceptance.Agent)))
+		}
+		if msg := stepsProblem(t, b.Tasks, agentKeys); msg != "" {
+			*issues = append(*issues, blockIssue(t.Key, msg))
 		}
 		status, err := a.plan(ctx, KindTask, t, taskDeps(t), nil)
 		if err != nil {
@@ -113,7 +209,7 @@ func (a *bundleAnalyzer) analyzeTasks(ctx context.Context, b *Bundle, agentKeys 
 		}
 		*entities = append(*entities, PreviewEntity{Kind: KindTask, Key: t.Key, Name: t.Name, Status: status, Detail: strp(taskDetail(t))})
 	}
-	return nil
+	return a.stepHolders(ctx, b, issues)
 }
 
 func (a *bundleAnalyzer) analyzeProjects(ctx context.Context, b *Bundle, keys map[EntityKind]map[string]bool, entities *[]PreviewEntity,
@@ -150,11 +246,39 @@ func (a *bundleAnalyzer) analyzeProjects(ctx context.Context, b *Bundle, keys ma
 	return nil
 }
 
-func (in *bundleInstaller) taskSpec(t BundleTask, agentID, acceptanceAgentID string) catalogapi.BundleTaskSpec {
-	spec := catalogapi.BundleTaskSpec{Name: t.Name, Prompt: resolvePlaceholders(t.Prompt, in.values), AgentID: agentID,
-		Parameters: plainObject(t.Parameters)}
-	if t.Acceptance != nil {
-		spec.Acceptance = &catalogapi.BundleTaskAcceptance{AgentID: acceptanceAgentID, Repairs: t.Acceptance.Repairs}
+// taskMissing is why t cannot be written: what it runs that this deploy did not create; "" when it can.
+func (in *bundleInstaller) taskMissing(t BundleTask) string {
+	for _, d := range taskDeps(t) {
+		ids := in.agentIDs
+		if d.kind == KindTask {
+			ids = in.taskIDs
+		}
+		if ids[d.key] == "" {
+			return fmt.Sprintf("%s '%s' was not created", d.kind, d.key)
+		}
+	}
+	return ""
+}
+
+func (in *bundleInstaller) taskAcceptance(a *BundleAcceptance) *catalogapi.BundleTaskAcceptance {
+	if a == nil {
+		return nil
+	}
+	return &catalogapi.BundleTaskAcceptance{AgentID: in.agentIDs[a.Agent], Repairs: a.Repairs}
+}
+
+func (in *bundleInstaller) taskSpec(t BundleTask) catalogapi.BundleTaskSpec {
+	spec := catalogapi.BundleTaskSpec{Name: t.Name, Prompt: resolvePlaceholders(t.Prompt, in.values), AgentID: in.agentIDs[t.Agent],
+		Parameters: plainObject(t.Parameters), Acceptance: in.taskAcceptance(t.Acceptance)}
+	for _, s := range t.Steps {
+		step := catalogapi.BundleTaskStep{Key: s.Key, After: s.After}
+		if s.Task != "" {
+			step.TaskID = in.taskIDs[s.Task]
+		} else {
+			step.AgentID, step.Prompt = in.agentIDs[s.Agent], resolvePlaceholders(s.Prompt, in.values)
+			step.Parameters, step.Acceptance = plainObject(s.Parameters), in.taskAcceptance(s.Acceptance)
+		}
+		spec.Steps = append(spec.Steps, step)
 	}
 	return spec
 }
@@ -163,22 +287,12 @@ func (in *bundleInstaller) installTasks(ctx context.Context) error {
 	w := in.w
 	tk := w.b.d.Tasks
 	in.taskIDs = map[string]string{}
-	for _, t := range in.pkg.Tasks {
-		agentID, ok := in.agentIDs[t.Agent]
-		if !ok {
-			if err := in.addSkipped(KindTask, t.Key, t.Name, fmt.Sprintf("agent '%s' was not created", t.Agent)); err != nil {
+	for _, t := range stepsFirst(in.pkg.Tasks, in.prior) {
+		if missing := in.taskMissing(t); missing != "" {
+			if err := in.addSkipped(KindTask, t.Key, t.Name, missing); err != nil {
 				return err
 			}
 			continue
-		}
-		var acceptanceAgentID string
-		if t.Acceptance != nil {
-			if acceptanceAgentID, ok = in.agentIDs[t.Acceptance.Agent]; !ok {
-				if err := in.addSkipped(KindTask, t.Key, t.Name, fmt.Sprintf("agent '%s' was not created", t.Acceptance.Agent)); err != nil {
-					return err
-				}
-				continue
-			}
 		}
 		detail := taskDetail(t)
 		fp, err := in.fingerprint(t)
@@ -199,7 +313,7 @@ func (in *bundleInstaller) installTasks(ctx context.Context) error {
 				if err := in.authorizeUpdate(ctx, KindTask, t.Key, *id); err != nil {
 					return err
 				}
-				err := tk.UpdateTask(ctx, w.c, *id, in.taskSpec(t, agentID, acceptanceAgentID))
+				err := tk.UpdateTask(ctx, w.c, *id, in.taskSpec(t))
 				if errors.Is(err, catalogapi.ErrBundleEntityGone) {
 					return installError(fmt.Sprintf("task '%s' disappeared mid-update", t.Key))
 				}
@@ -222,7 +336,7 @@ func (in *bundleInstaller) installTasks(ctx context.Context) error {
 			in.add(reusedEntity(KindTask, t.Key, t.Name, *reused))
 			continue
 		}
-		made, err := tk.CreateTask(ctx, w.c, in.taskSpec(t, agentID, acceptanceAgentID))
+		made, err := tk.CreateTask(ctx, w.c, in.taskSpec(t))
 		if err != nil {
 			return refusedInstall(err)
 		}

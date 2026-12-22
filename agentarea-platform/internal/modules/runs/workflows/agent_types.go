@@ -172,6 +172,7 @@ type ContinuedState struct {
 	AcceptanceChecks     int                            `json:"acceptance_checks,omitempty"`
 	AcceptanceOver       bool                           `json:"acceptance_over,omitempty"`
 	AcceptanceNotes      []string                       `json:"acceptance_notes,omitempty"`
+	Steps                *domain.StepsState             `json:"steps,omitempty"`
 	PendingEvents        []Event                        `json:"pending_events"`
 	BudgetWarningSent    bool                           `json:"budget_warning_sent"`
 	Currency             string                         `json:"currency"`

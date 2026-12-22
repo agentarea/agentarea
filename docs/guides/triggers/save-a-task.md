@@ -8,7 +8,7 @@ related:
   - /guides/triggers/schedule-an-agent
   - /guides/tasks/debug-a-failed-task
   - /concepts/integration/triggers
-last_updated: 2026-10-20
+last_updated: 2026-12-22
 ---
 
 A saved task is the description of a task — the agent, what it is asked, and
@@ -107,6 +107,76 @@ A run you started reads `origin: "user"`; one a trigger fired reads
 `origin: "trigger"`, with the trigger in `provenance.origin_id`.
 </Check>
 
+## Tasks made of steps
+
+A task can have `steps`: work that other agents do before its own agent. Each
+step names the steps it comes `after`. Steps that wait for nothing unfinished
+run at the same time, and the task's own agent starts when all of them are done.
+
+```bash
+curl -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/task-definitions/" \
+  -H "Authorization: Bearer $AGENTAREA_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Market report",
+    "agent_id": "<lead-agent-id>",
+    "description": "Write the market report from the two analyses.",
+    "steps": [
+      {"key": "sources", "agent_id": "<researcher-id>", "description": "Collect the sources."},
+      {"key": "prices", "agent_id": "<analyst-id>", "description": "Analyse the prices.", "after": ["sources"]},
+      {"key": "reviews", "task_definition_id": "<analyse-reviews-id>", "after": ["sources"]}
+    ]
+  }'
+```
+
+A step is one of two things:
+
+- **An agent and what it is asked**: `agent_id` and `description`, with optional
+  `parameters` and `acceptance`, as on a saved task.
+- **A saved task**: `task_definition_id`. It brings its own agent, text,
+  parameters and check, and is read when the run starts.
+
+The task does not have to be saved. Send the same `steps` when you start one:
+
+```bash
+curl -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/agents/<lead-agent-id>/tasks/sync" \
+  -H "Authorization: Bearer $AGENTAREA_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "description": "Write the market report from the two analyses.",
+    "steps": [
+      {"key": "prices", "agent_id": "<analyst-id>", "description": "Analyse the prices."},
+      {"key": "reviews", "agent_id": "<analyst-id>", "description": "Analyse the reviews."}
+    ]
+  }'
+```
+
+- **What a step knows.** Its own text and parameters, the text of the whole
+  task with this run's parameters, the results of the steps in its `after`, and
+  the files the finished steps left under `outputs/`. The task's own agent gets
+  every step's result. A result over 20,000 characters is cut, and the results
+  of all steps together are kept to 120,000, so put long material in files.
+- **Checks.** A step with an acceptance check is checked before the steps after
+  it start.
+- **Permission.** Whoever saves or runs the task needs `execute` on every step's
+  agent, and on the agents that check them when they save or start them. For a trigger, that is whoever created it.
+- **Budget.** The steps spend the task's budget. Each gets an equal share of what
+  is left, counting the steps still to come and the task's own agent; what a step
+  does not spend goes back.
+- **When a step fails.** Steps already running finish, no other step starts, and
+  the task fails with the reason. A retry runs only the steps that are left.
+- **When you stop the task.** Its running steps stop too. A stopped task cannot be
+  retried: a message into it goes to its own agent, and the steps that are left
+  do not run.
+- **Limits.** The limits of the task's own agent, such as its number of turns, hold
+  for every step as well, so do not set them only for the final part. Where a
+  workspace limits how many tasks run at once, a step without room waits for
+  another step of the task to end; when none is running, the task fails.
+- **Changes.** A run keeps the steps as they were when it started.
+
+A task has at most 20 steps, and a step has no steps of its own. On an update of
+a saved task, `steps` replaces the whole list; `null` removes it.
+
 ## Troubleshooting
 
 <AccordionGroup>
@@ -114,7 +184,8 @@ A run you started reads `origin: "user"`; one a trigger fired reads
     Triggers still run it. A trigger was bound to one agent, so the saved task
     cannot move to another or disappear under it. Point those triggers at
     another saved task, or send `"task_definition_id": null` with
-    `task_parameters.text`, then try again.
+    `task_parameters.text`, then try again. A saved task that is a step of another one cannot be deleted
+    either; the answer names the tasks to take it out of.
   </Accordion>
 </AccordionGroup>
 

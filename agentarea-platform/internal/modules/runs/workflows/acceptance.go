@@ -39,10 +39,10 @@ type verdict struct {
 	Notes string `json:"notes"`
 }
 
-// acceptance is the task's acceptance check. A subtask has none of its own, and once someone
+// acceptance is the task's acceptance check. Of subtasks only a step carries one. Once someone
 // writes into a task that had stopped, its answers are to them and theirs to judge.
 func (r *agentRun) acceptance() (acceptanceCheck, bool) {
-	if r.isDelegationChild() || r.acceptanceOver {
+	if r.acceptanceOver {
 		return acceptanceCheck{}, false
 	}
 	m, ok := r.metadata[acceptanceKey].(map[string]any)
@@ -153,7 +153,7 @@ func (r *agentRun) checkAcceptance(ctx workflow.Context, a acceptanceCheck, resu
 	r.acceptanceChecks++
 	childID := fmt.Sprintf("acceptance-%s-%d", r.executionID, r.acceptanceChecks)
 	target := api.Delegate{AgentID: a.AgentID, AgentName: "acceptance check"}
-	d := &delegation{call: ToolCall{ID: childID, Name: acceptanceCallName}, local: &target, budget: budget,
+	d := &delegation{call: ToolCall{ID: childID, Name: acceptanceCallName}, local: &target, budget: budget, keepsFiles: true,
 		message: acceptanceMessage(*r.goal, result, paths, r.acceptanceNotes)}
 	r.emit(ctx, domain.EventDelegationStarted, map[string]any{
 		"tool_name": d.call.Name, "tool_call_id": d.call.ID, "iteration": r.iteration, "message": truncateRunes(result, 200),
@@ -162,7 +162,7 @@ func (r *agentRun) checkAcceptance(ctx workflow.Context, a acceptanceCheck, resu
 	if err := r.publish(ctx); err != nil {
 		return verdict{}, "", err
 	}
-	d.res, d.err = r.runChild(ctx, d.call, target, d.message, "", budget, childID, &d.childTaskID, &d.onRunner, nil, &d.spentBefore)
+	d.res, d.err = r.runChild(ctx, d, childID)
 	if err := r.settleLocal(ctx, d); err != nil {
 		return verdict{}, "", err
 	}

@@ -213,6 +213,13 @@ func taskCreate(o wirejson.Object, loc []any, errs *[]httpx.FieldError) service.
 			req.Attachments = append(req.Attachments, s)
 		}
 	}
+	if v, present := o.Get("steps"); present && v != nil {
+		raw, err := wirejson.Marshal(v, wirejson.Compact)
+		if err != nil {
+			*errs = append(*errs, httpx.ListType(at(loc, "steps")...))
+		}
+		req.Steps = raw
+	}
 	if v, present := o.Get("metadata"); present && v != nil {
 		l := at(loc, "metadata")
 		if mo, isObj := v.(wirejson.Object); !isObj {

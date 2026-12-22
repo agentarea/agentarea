@@ -1300,6 +1300,9 @@ type TaskDefinitionCreate struct {
 
 	// Parameters Task parameters every run of it starts with, as on a run.
 	Parameters *map[string]interface{} `json:"parameters,omitempty"`
+
+	// Steps Steps that run before this task's own agent, which then finishes the task from their results.
+	Steps *[]TaskStep `json:"steps"`
 }
 
 // TaskDefinitionResponse defines model for TaskDefinitionResponse.
@@ -1312,6 +1315,7 @@ type TaskDefinitionResponse struct {
 	Id          openapi_types.UUID     `json:"id"`
 	Name        string                 `json:"name"`
 	Parameters  map[string]interface{} `json:"parameters"`
+	Steps       *[]TaskStep            `json:"steps"`
 	UpdatedAt   time.Time              `json:"updated_at"`
 }
 
@@ -1329,6 +1333,9 @@ type TaskDefinitionUpdate struct {
 	Description *string                 `json:"description"`
 	Name        *string                 `json:"name"`
 	Parameters  *map[string]interface{} `json:"parameters"`
+
+	// Steps Null or an empty list removes the steps.
+	Steps *[]TaskStep `json:"steps"`
 }
 
 // TaskProvenance Why a task exists: who or what started it, and the event that caused it.
@@ -1381,6 +1388,30 @@ type TaskResponseResult1 = string
 // TaskResponse_Result defines model for TaskResponse.Result.
 type TaskResponse_Result struct {
 	union json.RawMessage
+}
+
+// TaskStep One step of a task, run once the steps it comes after are done: either a saved task (task_definition_id), or an agent (agent_id) and what it is asked (description).
+type TaskStep struct {
+	// Acceptance Optional check of the step's result; the steps after it wait until it passes.
+	Acceptance *TaskAcceptance `json:"acceptance"`
+
+	// After Keys of the steps that must finish first. Steps waiting for nothing unfinished run at the same time.
+	After *[]string `json:"after,omitempty"`
+
+	// AgentId UUID of the agent that does the step.
+	AgentId *openapi_types.UUID `json:"agent_id"`
+
+	// Description What that agent is asked.
+	Description *string `json:"description"`
+
+	// Key The step's name within this task.
+	Key string `json:"key"`
+
+	// Parameters The step's task parameters, as on a run.
+	Parameters *map[string]interface{} `json:"parameters"`
+
+	// TaskDefinitionId UUID of the saved task the step runs; one without steps of its own. It brings its own agent, description, parameters and acceptance.
+	TaskDefinitionId *openapi_types.UUID `json:"task_definition_id"`
 }
 
 // ToolMethodResponse One callable method of a code toolset.

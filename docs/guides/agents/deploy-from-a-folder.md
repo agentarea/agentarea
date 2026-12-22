@@ -588,6 +588,37 @@ how many times the result may go back to be fixed.
 - The checking agent must run on the platform, not on a Codex or Claude Code
   client. The agent doing the task may run on either.
 
+`steps` makes a task out of several. They run first; then the task's own agent
+does the body of the file with their results in hand. A step is an agent of the
+bundle and its `prompt`, or another task of the bundle.
+
+```markdown
+<!-- tasks/market-report.md -->
+---
+name: market-report
+agent: lead
+steps:
+  - collect-sources
+  - {task: analyse-prices, after: [collect-sources]}
+  - key: reviews
+    agent: analyst
+    prompt: Analyse what buyers say in the reviews.
+    after: [collect-sources]
+---
+Write the market report from the two analyses.
+```
+
+Here `collect-sources` runs first, the two analyses run at the same time after
+it, and `lead` writes the report.
+
+- A step with an `agent` needs a `key` and a `prompt`, and may have `parameters`
+  and `acceptance`, as a task does.
+- A step with a `task` runs that task, which has no steps of its own. Its key is
+  the task's; set `key` to use one task twice.
+
+See
+[tasks made of steps](/guides/triggers/save-a-task#tasks-made-of-steps).
+
 ## Projects
 
 A project groups agents, connections and skills of the bundle by key.

@@ -26,12 +26,14 @@ type TaskDefRow struct {
 	Parameters  []byte
 	// Acceptance is the stored JSON, nil when the definition has none.
 	Acceptance []byte
+	// Steps is the stored JSON, nil when the definition has none.
+	Steps []byte
 }
 
 func taskDefRow(r TaskDefinition) TaskDefRow {
 	return TaskDefRow{
 		ID: r.ID, CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time, CreatedBy: r.CreatedBy,
-		Name: r.Name, Description: r.Description, AgentID: r.AgentID, Parameters: r.Parameters, Acceptance: r.Acceptance,
+		Name: r.Name, Description: r.Description, AgentID: r.AgentID, Parameters: r.Parameters, Acceptance: r.Acceptance, Steps: r.Steps,
 	}
 }
 
@@ -39,7 +41,7 @@ func taskDefRow(r TaskDefinition) TaskDefRow {
 func (TaskDefs) Insert(ctx context.Context, s db.Session, createdBy string, d TaskDefRow, now time.Time) error {
 	return New(s.Q()).InsertTaskDef(ctx, InsertTaskDefParams{
 		ID: d.ID, Now: naive(now), WorkspaceID: s.Workspace().ID(), CreatedBy: createdBy, Name: d.Name,
-		Description: d.Description, AgentID: d.AgentID, Parameters: d.Parameters, Acceptance: d.Acceptance,
+		Description: d.Description, AgentID: d.AgentID, Parameters: d.Parameters, Acceptance: d.Acceptance, Steps: d.Steps,
 	})
 }
 
@@ -75,9 +77,62 @@ func (TaskDefs) List(ctx context.Context, s db.Session, agent *uuid.UUID, limit 
 // Update writes the mutable columns of d.
 func (TaskDefs) Update(ctx context.Context, s db.Session, d TaskDefRow, now time.Time) error {
 	return New(s.Q()).UpdateTaskDef(ctx, UpdateTaskDefParams{
-		Name: d.Name, Description: d.Description, AgentID: d.AgentID, Parameters: d.Parameters, Acceptance: d.Acceptance,
+		Name: d.Name, Description: d.Description, AgentID: d.AgentID, Parameters: d.Parameters, Acceptance: d.Acceptance, Steps: d.Steps,
 		Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: d.ID,
 	})
+}
+
+// TaskDefStepRow is a definition as a step of another runs it, with its agent's name and status.
+type TaskDefStepRow = TaskDefsWithAgentsRow
+
+// WithAgents are the workspace's definitions among ids, each with its agent.
+func (TaskDefs) WithAgents(ctx context.Context, s db.Session, ids []uuid.UUID) (map[uuid.UUID]TaskDefStepRow, error) {
+	rows, err := New(s.Q()).TaskDefsWithAgents(ctx, TaskDefsWithAgentsParams{WorkspaceID: s.Workspace().ID(), Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]TaskDefStepRow, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r
+	}
+	return out, nil
+}
+
+// TaskStepAgentRow is an agent a step names itself.
+type TaskStepAgentRow = TaskStepAgentsRow
+
+// StepAgents are the workspace's agents among ids.
+func (TaskDefs) StepAgents(ctx context.Context, s db.Session, ids []uuid.UUID) (map[uuid.UUID]TaskStepAgentRow, error) {
+	rows, err := New(s.Q()).TaskStepAgents(ctx, TaskStepAgentsParams{WorkspaceID: s.Workspace().ID(), Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]TaskStepAgentRow, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r
+	}
+	return out, nil
+}
+
+// LockForSteps keeps id, which changes, and steps, which it is about to name, as they are until the
+// session ends: neither can be deleted or made of steps meanwhile.
+func (TaskDefs) LockForSteps(ctx context.Context, s db.Session, id uuid.UUID, steps []uuid.UUID) error {
+	if _, err := New(s.Q()).LockTaskDef(ctx, LockTaskDefParams{WorkspaceID: s.Workspace().ID(), ID: id}); err != nil {
+		return err
+	}
+	if len(steps) == 0 {
+		return nil
+	}
+	_, err := New(s.Q()).ShareTaskDefs(ctx, ShareTaskDefsParams{WorkspaceID: s.Workspace().ID(), Ids: steps})
+	return err
+}
+
+// TaskDefRef is a definition's id and name.
+type TaskDefRef = TaskDefsUsingStepRow
+
+// UsingStep are the workspace's definitions that have id as a step.
+func (TaskDefs) UsingStep(ctx context.Context, s db.Session, id uuid.UUID) ([]TaskDefRef, error) {
+	return New(s.Q()).TaskDefsUsingStep(ctx, TaskDefsUsingStepParams{WorkspaceID: s.Workspace().ID(), StepID: id.String()})
 }
 
 // Delete removes the definition.

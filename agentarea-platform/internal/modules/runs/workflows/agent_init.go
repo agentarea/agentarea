@@ -375,6 +375,7 @@ func (r *agentRun) restore(ctx workflow.Context, req AgentRunRequest, s *Continu
 	r.acceptanceChecks = s.AcceptanceChecks
 	r.acceptanceOver = s.AcceptanceOver
 	r.acceptanceNotes = s.AcceptanceNotes
+	r.steps = s.Steps
 	r.pending = s.PendingEvents
 	r.budgetWarningSent = s.BudgetWarningSent
 	r.currency = s.Currency

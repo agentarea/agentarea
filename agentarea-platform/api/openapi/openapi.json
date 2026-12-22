@@ -16009,6 +16009,22 @@
             "title": "Scheduled At",
             "type": "string"
           },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStep"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Steps that run before this task's own agent, which then finishes the task from their results.",
+            "title": "Steps"
+          },
           "task_policy": {
             "anyOf": [
               {
@@ -19229,6 +19245,22 @@
             "default": false,
             "title": "Requires Human Approval"
           },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStep"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Steps that run before this task's own agent, which then finishes the task from their results.",
+            "title": "Steps"
+          },
           "task_policy": {
             "anyOf": [
               {
@@ -19323,6 +19355,22 @@
             "description": "Task parameters every run of it starts with, as on a run.",
             "title": "Parameters",
             "type": "object"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStep"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Steps that run before this task's own agent, which then finishes the task from their results.",
+            "title": "Steps"
           }
         },
         "required": [
@@ -19377,6 +19425,21 @@
             "additionalProperties": true,
             "title": "Parameters",
             "type": "object"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStep"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
           },
           "updated_at": {
             "format": "date-time",
@@ -19483,6 +19546,22 @@
               }
             ],
             "title": "Parameters"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStep"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null or an empty list removes the steps.",
+            "title": "Steps"
           }
         },
         "title": "TaskDefinitionUpdate",
@@ -25045,6 +25124,96 @@
           "created_at"
         ],
         "title": "DataplaneRegistryCredentialResponse",
+        "type": "object"
+      },
+      "TaskStep": {
+        "additionalProperties": false,
+        "description": "One step of a task, run once the steps it comes after are done: either a saved task (task_definition_id), or an agent (agent_id) and what it is asked (description).",
+        "properties": {
+          "key": {
+            "description": "The step's name within this task.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "task_definition_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UUID of the saved task the step runs; one without steps of its own. It brings its own agent, description, parameters and acceptance.",
+            "title": "Task Definition Id"
+          },
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UUID of the agent that does the step.",
+            "title": "Agent Id"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What that agent is asked.",
+            "title": "Description"
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step's task parameters, as on a run.",
+            "title": "Parameters"
+          },
+          "acceptance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAcceptance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional check of the step's result; the steps after it wait until it passes.",
+            "title": "Acceptance"
+          },
+          "after": {
+            "default": [],
+            "description": "Keys of the steps that must finish first. Steps waiting for nothing unfinished run at the same time.",
+            "items": {
+              "type": "string"
+            },
+            "title": "After",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "TaskStep",
         "type": "object"
       }
     },

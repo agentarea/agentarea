@@ -359,6 +359,17 @@ type BundleTaskSpec struct {
 	Parameters            map[string]any
 	// Acceptance is the check of each run's result; nil for none.
 	Acceptance *BundleTaskAcceptance
+	// Steps run before AgentID; nil for none.
+	Steps []BundleTaskStep
+}
+
+// BundleTaskStep is a step of a task, run after the steps whose keys After names: the saved task
+// TaskID, or, when that is "", AgentID asked Prompt with Parameters and its own check.
+type BundleTaskStep struct {
+	Key, TaskID, AgentID, Prompt string
+	Parameters                   map[string]any
+	Acceptance                   *BundleTaskAcceptance
+	After                        []string
 }
 
 // BundleTaskAcceptance is a task's check: the agent that reads the result and how many times the
@@ -367,6 +378,9 @@ type BundleTaskAcceptance struct {
 	AgentID string
 	Repairs int
 }
+
+// BundleTaskHolder is a saved task that has another as a step.
+type BundleTaskHolder struct{ ID, Name string }
 
 // BundleTaskRef is a saved task of the workspace and the agent it runs.
 type BundleTaskRef struct{ ID, AgentID string }
@@ -377,6 +391,8 @@ type BundleTasks interface {
 	TaskName(ctx context.Context, c authn.Caller, id string) (string, bool, error)
 	// TaskNamed are the workspace's saved tasks called name.
 	TaskNamed(ctx context.Context, c authn.Caller, name string) ([]BundleTaskRef, error)
+	// TasksWithStep are the workspace's saved tasks that have task id as a step.
+	TasksWithStep(ctx context.Context, c authn.Caller, id string) ([]BundleTaskHolder, error)
 	CreateTask(ctx context.Context, c authn.Caller, spec BundleTaskSpec) (string, error)
 	// UpdateTask writes spec over the saved task; moving it to another agent is
 	// refused while triggers run it.

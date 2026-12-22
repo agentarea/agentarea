@@ -261,7 +261,7 @@ func statusUpdate(s *TaskStatus) *domain.StatusUpdate {
 	u := &domain.StatusUpdate{
 		Status: s.Status, Response: s.Response, Artifacts: s.Artifacts, ValidationState: s.ValidationState,
 		ErrorMessage: s.ErrorMessage, FailureReason: s.FailureReason, Fault: s.Fault, TotalCost: cost(s.TotalCost),
-		OwnCost: cost(s.OwnCost), TokensUsed: s.TokensUsed, RunStartedAt: s.RunStartedAt,
+		OwnCost: cost(s.OwnCost), TokensUsed: s.TokensUsed, RunStartedAt: s.RunStartedAt, Steps: s.Steps,
 	}
 	if s.Resume != nil {
 		r := domain.ResumePoint(*s.Resume)
@@ -302,7 +302,7 @@ func (a *Activities) CreateDelegationTask(ctx context.Context, req CreateDelegat
 	out, err := a.svc.CreateDelegationTask(ctx, principal(req.Principal), service.DelegationInput{
 		ParentTaskID: req.ParentTaskID, TargetAgentID: req.TargetAgentID, TargetAgentName: req.TargetAgentName,
 		Message: req.Message, ParentPolicy: req.ParentPolicy, RunBudget: req.RunBudget, ExecutionID: req.ExecutionID,
-		WorkspaceTaskID: req.WorkspaceTaskID, OwnFiles: req.OwnFiles, Acceptance: req.Acceptance,
+		WorkspaceTaskID: req.WorkspaceTaskID, OwnFiles: req.OwnFiles, Acceptance: req.Acceptance, Step: req.Step,
 	})
 	return CreateDelegationTaskResult(out), err
 }

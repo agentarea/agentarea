@@ -56,6 +56,8 @@ type agentRun struct {
 	acceptanceChecks  int
 	acceptanceOver    bool
 	acceptanceNotes   []string
+	// steps is how far the task's steps got; nil for a task without steps.
+	steps *domain.StepsState
 
 	budgetLimit       money.Decimal
 	cost              money.Decimal
@@ -235,7 +237,7 @@ func kindOf(m Message) string {
 func (r *agentRun) publish(ctx workflow.Context) error { return r.record(ctx, nil) }
 
 func (r *agentRun) persistStatus(ctx workflow.Context, st TaskStatus) error {
-	st.RunStartedAt = r.runStartedAt
+	st.RunStartedAt, st.Steps = r.runStartedAt, r.steps
 	return r.record(ctx, &st)
 }
 

@@ -397,6 +397,8 @@ type bundleExistence interface {
 	streamNamed(ctx context.Context, name string) (*string, error)
 	// taskNamed are the workspace's saved tasks called name.
 	taskNamed(ctx context.Context, name string) ([]catalogapi.BundleTaskRef, error)
+	// tasksWithStep are the workspace's saved tasks that have task id as a step.
+	tasksWithStep(ctx context.Context, id string) ([]catalogapi.BundleTaskHolder, error)
 }
 
 // deployChecks are the questions only the workspace answers, asked of every write.
@@ -455,6 +457,9 @@ func (noExistence) channelCredentialKeys(context.Context, string) (map[string]bo
 	return nil, nil
 }
 func (noExistence) streamNamed(context.Context, string) (*string, error) { return nil, nil }
+func (noExistence) tasksWithStep(context.Context, string) ([]catalogapi.BundleTaskHolder, error) {
+	return nil, nil
+}
 func (noExistence) taskNamed(context.Context, string) ([]catalogapi.BundleTaskRef, error) {
 	return nil, nil
 }

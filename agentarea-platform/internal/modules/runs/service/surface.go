@@ -27,6 +27,7 @@ import (
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 	modelsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
@@ -56,6 +57,9 @@ type SurfaceDeps struct {
 	Launcher    RunLauncher
 	Resumer     RunResumer
 	Permissions func(ctx context.Context, c authn.Caller, permission, resourceType, resourceID string) error
+	// Steps reads the steps of a task that starts without being saved (agents), refusing those the
+	// caller may not run; nil refuses every task with steps.
+	Steps func(ctx context.Context, c authn.Caller, steps json.RawMessage) ([]api.TaskStep, error)
 	// WebhookURL refuses a webhook URL the outbound policy does not admit.
 	WebhookURL func(ctx context.Context, rawURL string) error
 	// Files and Workspaces stage attachments; TaskFiles reads a task's

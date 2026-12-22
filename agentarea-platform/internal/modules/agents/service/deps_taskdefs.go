@@ -25,6 +25,8 @@ type TaskDefRun struct {
 	CreatedVia string
 	// Acceptance is the check of the run's result; nil for none.
 	Acceptance *TaskAcceptance
+	// Steps run before AgentID; nil for none.
+	Steps []api.ResolvedTaskStep
 }
 
 // TaskAcceptance is the saved task's check: the agent that reads the result and how many repairs the executor gets.

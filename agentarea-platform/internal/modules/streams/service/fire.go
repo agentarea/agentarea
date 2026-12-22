@@ -196,6 +196,9 @@ func (f firer) fire(ctx context.Context) (Firing, error) {
 			return Firing{}, ErrFiringTasksNotWired
 		}
 		d, ok, err := f.s.d.FiringTasks.Definition(ctx, f.ws, *t.TaskDefinitionID)
+		if Permanent(err) {
+			return f.failed(ctx, Firing{}, err, 0)
+		}
 		if err != nil {
 			return Firing{}, err
 		}
@@ -204,7 +207,7 @@ func (f firer) fire(ctx context.Context) (Firing, error) {
 			ex, err := f.record(ctx, ExecFailed, reason, "", 0)
 			return Firing{Outcome: OutcomeError, Reason: reason, Execution: ex}, err
 		}
-		def = &TaskDefinitionText{Description: d.Description, Parameters: d.Parameters, Acceptance: d.Acceptance}
+		def = &TaskDefinitionText{Description: d.Description, Parameters: d.Parameters, Acceptance: d.Acceptance, Steps: d.Steps}
 	}
 	if r.TaskID != "" {
 		if done, firing, err := f.retried(ctx, def); done || err != nil {
@@ -362,6 +365,9 @@ func (f firer) submit(ctx context.Context, def *TaskDefinitionText, answers map[
 	}
 	if def != nil && def.Acceptance != nil {
 		req.Acceptance = &runsapi.Acceptance{AgentID: def.Acceptance.AgentID, Repairs: def.Acceptance.Repairs}
+	}
+	if def != nil {
+		req.Steps = def.Steps
 	}
 	sub, err := f.s.d.Tasks.Submit(ctx, f.ws, req)
 	if err != nil {

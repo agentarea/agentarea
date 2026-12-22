@@ -116,8 +116,20 @@ type BundleTask struct {
 	Key, Name, Agent, Prompt string
 	Parameters               wirejson.Object
 	// Acceptance is the check of each run's result; nil for none.
-	Acceptance  *BundleAcceptance
+	Acceptance *BundleAcceptance
+	// Steps run before Agent; nil for none.
+	Steps       []BundleStep
 	RenamedFrom *string
+}
+
+// BundleStep is a step of a task: Task, another task of the bundle by key, or, when that is "",
+// Agent asked Prompt with Parameters and its own check. Key names the step, Task when left out;
+// After are the keys of the steps it waits for.
+type BundleStep struct {
+	Key, Task, Agent, Prompt string
+	Parameters               wirejson.Object
+	Acceptance               *BundleAcceptance
+	After                    []string
 }
 
 // BundleAcceptance is a task's check: the agent (by key) that reads the result and how many times
@@ -1277,9 +1289,61 @@ func bundleTaskFrom(c *checker, v any, loc []any) (BundleTask, bool) {
 	if v, ok := f.get("acceptance"); ok && v != nil {
 		out.Acceptance = c.acceptance(v, f.at("acceptance"))
 	}
+	if v, ok := f.get("steps"); ok && v != nil {
+		out.Steps = c.steps(v, f.at("steps"))
+	}
 	out.RenamedFrom = c.renamedFrom(f)
-	c.extra(o, []string{"key", "name", "agent", "prompt", "parameters", "acceptance", "renamed_from"}, loc)
+	c.extra(o, []string{"key", "name", "agent", "prompt", "parameters", "acceptance", "steps", "renamed_from"}, loc)
 	return out, c.count() == before
+}
+
+// steps reads a list of {task, key, after} and {key, agent, prompt, parameters, acceptance, after};
+// an item that is only a string is its task.
+func (c *checker) steps(v any, loc []any) []BundleStep {
+	list, ok := v.([]any)
+	if !ok {
+		c.add(httpx.ListType(loc...))
+		return nil
+	}
+	out := make([]BundleStep, 0, len(list))
+	for i, item := range list {
+		at := append(append([]any{}, loc...), i)
+		if s, isStr := item.(string); isStr {
+			item = wirejson.Object{{Key: "task", Value: s}}
+		}
+		o, ok := c.model(item, "BundleStep", at)
+		if !ok {
+			continue
+		}
+		f := fields{o, at}
+		var s BundleStep
+		known := []string{"task", "key", "after"}
+		if _, ok := f.get("task"); ok {
+			s.Task = c.requiredStr(f, "task", 1, 0)
+			s.Key = s.Task
+			if kv, ok := f.get("key"); ok && kv != nil {
+				s.Key, _ = c.str(kv, 1, 0, f.at("key"))
+			}
+		} else {
+			known = []string{"key", "agent", "prompt", "parameters", "acceptance", "after"}
+			s.Key, s.Agent, s.Prompt = c.requiredStr(f, "key", 1, 0), c.requiredStr(f, "agent", 1, 0), c.requiredStr(f, "prompt", 1, 0)
+			if s.Prompt != "" && pyStrip(s.Prompt) == "" {
+				c.valueError("must not be blank", f.at("prompt"))
+			}
+			if pv, ok := f.get("parameters"); ok && pv != nil {
+				s.Parameters, _ = c.anyDict(pv, f.at("parameters"))
+			}
+			if av, ok := f.get("acceptance"); ok && av != nil {
+				s.Acceptance = c.acceptance(av, f.at("acceptance"))
+			}
+		}
+		if av, ok := f.get("after"); ok && av != nil {
+			s.After, _ = c.strList(av, f.at("after"))
+		}
+		c.extra(o, known, at)
+		out = append(out, s)
+	}
+	return out
 }
 
 // acceptance reads {agent, repairs}; repairs is BundleAcceptanceDefaultRepairs when left out.
@@ -1751,13 +1815,39 @@ func (o BundleOpenAPI) dump() wirejson.Object {
 	return out
 }
 
+func (a BundleAcceptance) dump() wirejson.Object {
+	return wirejson.Object{{Key: "agent", Value: a.Agent}, {Key: "repairs", Value: int64(a.Repairs)}}
+}
+
+func (s BundleStep) dump() wirejson.Object {
+	out := wirejson.Object{{Key: "key", Value: s.Key}}
+	if s.Task != "" {
+		out = append(out, wirejson.Member{Key: "task", Value: s.Task})
+	} else {
+		out = append(out, wirejson.Member{Key: "agent", Value: s.Agent}, wirejson.Member{Key: "prompt", Value: s.Prompt})
+	}
+	if len(s.Parameters) > 0 {
+		out = append(out, wirejson.Member{Key: "parameters", Value: s.Parameters})
+	}
+	if s.Acceptance != nil {
+		out = append(out, wirejson.Member{Key: "acceptance", Value: s.Acceptance.dump()})
+	}
+	return append(out, wirejson.Member{Key: "after", Value: strList(s.After)})
+}
+
 func (t BundleTask) dump() wirejson.Object {
 	out := wirejson.Object{{Key: "key", Value: t.Key}, {Key: "name", Value: t.Name}, {Key: "agent", Value: t.Agent},
 		{Key: "prompt", Value: t.Prompt}, {Key: "parameters", Value: nonNilObject(t.Parameters)}}
 	// Written only when set, so a task without one keeps its fingerprint.
 	if t.Acceptance != nil {
-		out = append(out, wirejson.Member{Key: "acceptance", Value: wirejson.Object{
-			{Key: "agent", Value: t.Acceptance.Agent}, {Key: "repairs", Value: int64(t.Acceptance.Repairs)}}})
+		out = append(out, wirejson.Member{Key: "acceptance", Value: t.Acceptance.dump()})
+	}
+	if len(t.Steps) > 0 {
+		steps := make([]any, len(t.Steps))
+		for i, s := range t.Steps {
+			steps[i] = s.dump()
+		}
+		out = append(out, wirejson.Member{Key: "steps", Value: steps})
 	}
 	return withRenamedFrom(out, t.RenamedFrom)
 }

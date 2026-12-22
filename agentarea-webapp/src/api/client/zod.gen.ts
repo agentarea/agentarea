@@ -4161,52 +4161,11 @@ export const zTaskAcceptance = z.object({
 });
 
 /**
- * TaskDefinitionCreate
- *
- * A saved task: the agent, what to ask it, and the parameters to ask with.
- */
-export const zTaskDefinitionCreate = z.object({
-  acceptance: zTaskAcceptance.nullish(),
-  agent_id: z.uuid(),
-  description: z.string().min(1).max(20000),
-  name: z.string().min(1).max(255),
-  parameters: z.record(z.string(), z.unknown()).optional(),
-});
-
-/**
- * TaskDefinitionResponse
- */
-export const zTaskDefinitionResponse = z.object({
-  acceptance: zTaskAcceptance.nullish(),
-  agent_id: z.uuid(),
-  created_at: z.iso.datetime(),
-  created_by: z.string(),
-  description: z.string(),
-  id: z.uuid(),
-  name: z.string(),
-  parameters: z.record(z.string(), z.unknown()),
-  updated_at: z.iso.datetime(),
-});
-
-/**
  * TaskDefinitionRun
  *
  * One run of a saved task.
  */
 export const zTaskDefinitionRun = z.object({
-  parameters: z.record(z.string(), z.unknown()).nullish(),
-});
-
-/**
- * TaskDefinitionUpdate
- *
- * Changes to a saved task; a field left out stays as it is.
- */
-export const zTaskDefinitionUpdate = z.object({
-  acceptance: zTaskAcceptance.nullish(),
-  agent_id: z.uuid().nullish(),
-  description: z.string().min(1).max(20000).nullish(),
-  name: z.string().min(1).max(255).nullish(),
   parameters: z.record(z.string(), z.unknown()).nullish(),
 });
 
@@ -4585,41 +4544,6 @@ export const zPolicyDocument = z.object({
 export const zEffectivePolicyPreviewRequest = z.object({
   agent_id: z.uuid().nullish(),
   task_policy: zPolicyDocument.nullish(),
-});
-
-/**
- * ScheduleTaskCreate
- *
- * A task to run once, at a time the caller picks.
- */
-export const zScheduleTaskCreate = z.object({
-  attachments: z.array(z.string()).nullish(),
-  description: z.string(),
-  end_user_id: z.string().min(1).max(256).nullish(),
-  execution: zRunExecutionConfig.nullish(),
-  metadata: z.record(z.string(), z.unknown()).nullish(),
-  parameters: z.record(z.string(), z.unknown()).optional(),
-  project_id: z.string().nullish(),
-  requires_human_approval: z.boolean().nullish().default(false),
-  scheduled_at: z.iso.datetime(),
-  task_policy: zPolicyDocument.nullish(),
-  webhook: zTaskWebhook.nullish(),
-});
-
-/**
- * TaskCreate
- */
-export const zTaskCreate = z.object({
-  attachments: z.array(z.string()).nullish(),
-  description: z.string(),
-  end_user_id: z.string().min(1).max(256).nullish(),
-  execution: zRunExecutionConfig.nullish(),
-  metadata: z.record(z.string(), z.unknown()).nullish(),
-  parameters: z.record(z.string(), z.unknown()).optional(),
-  project_id: z.string().nullish(),
-  requires_human_approval: z.boolean().nullish().default(false),
-  task_policy: zPolicyDocument.nullish(),
-  webhook: zTaskWebhook.nullish(),
 });
 
 /**
@@ -5959,6 +5883,102 @@ export const zDataplaneRegistryCredentialResponse = z.object({
   registry: z.string(),
   secret_id: z.uuid(),
   username: z.string(),
+});
+
+/**
+ * TaskStep
+ *
+ * One step of a task, run once the steps it comes after are done: either a saved task (task_definition_id), or an agent (agent_id) and what it is asked (description).
+ */
+export const zTaskStep = z.object({
+  key: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,62}$/),
+  task_definition_id: z.uuid().nullish(),
+  agent_id: z.uuid().nullish(),
+  description: z.string().max(20000).nullish(),
+  parameters: z.record(z.string(), z.unknown()).nullish(),
+  acceptance: zTaskAcceptance.nullish(),
+  after: z.array(z.string()).optional().default([]),
+});
+
+/**
+ * ScheduleTaskCreate
+ *
+ * A task to run once, at a time the caller picks.
+ */
+export const zScheduleTaskCreate = z.object({
+  attachments: z.array(z.string()).nullish(),
+  description: z.string(),
+  end_user_id: z.string().min(1).max(256).nullish(),
+  execution: zRunExecutionConfig.nullish(),
+  metadata: z.record(z.string(), z.unknown()).nullish(),
+  parameters: z.record(z.string(), z.unknown()).optional(),
+  project_id: z.string().nullish(),
+  requires_human_approval: z.boolean().nullish().default(false),
+  scheduled_at: z.iso.datetime(),
+  steps: z.array(zTaskStep).max(20).nullish(),
+  task_policy: zPolicyDocument.nullish(),
+  webhook: zTaskWebhook.nullish(),
+});
+
+/**
+ * TaskCreate
+ */
+export const zTaskCreate = z.object({
+  attachments: z.array(z.string()).nullish(),
+  description: z.string(),
+  end_user_id: z.string().min(1).max(256).nullish(),
+  execution: zRunExecutionConfig.nullish(),
+  metadata: z.record(z.string(), z.unknown()).nullish(),
+  parameters: z.record(z.string(), z.unknown()).optional(),
+  project_id: z.string().nullish(),
+  requires_human_approval: z.boolean().nullish().default(false),
+  steps: z.array(zTaskStep).max(20).nullish(),
+  task_policy: zPolicyDocument.nullish(),
+  webhook: zTaskWebhook.nullish(),
+});
+
+/**
+ * TaskDefinitionCreate
+ *
+ * A saved task: the agent, what to ask it, and the parameters to ask with.
+ */
+export const zTaskDefinitionCreate = z.object({
+  acceptance: zTaskAcceptance.nullish(),
+  agent_id: z.uuid(),
+  description: z.string().min(1).max(20000),
+  name: z.string().min(1).max(255),
+  parameters: z.record(z.string(), z.unknown()).optional(),
+  steps: z.array(zTaskStep).max(20).nullish(),
+});
+
+/**
+ * TaskDefinitionResponse
+ */
+export const zTaskDefinitionResponse = z.object({
+  acceptance: zTaskAcceptance.nullish(),
+  agent_id: z.uuid(),
+  created_at: z.iso.datetime(),
+  created_by: z.string(),
+  description: z.string(),
+  id: z.uuid(),
+  name: z.string(),
+  parameters: z.record(z.string(), z.unknown()),
+  steps: z.array(zTaskStep).max(20).nullish(),
+  updated_at: z.iso.datetime(),
+});
+
+/**
+ * TaskDefinitionUpdate
+ *
+ * Changes to a saved task; a field left out stays as it is.
+ */
+export const zTaskDefinitionUpdate = z.object({
+  acceptance: zTaskAcceptance.nullish(),
+  agent_id: z.uuid().nullish(),
+  description: z.string().min(1).max(20000).nullish(),
+  name: z.string().min(1).max(255).nullish(),
+  parameters: z.record(z.string(), z.unknown()).nullish(),
+  steps: z.array(zTaskStep).max(20).nullish(),
 });
 
 /**

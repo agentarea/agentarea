@@ -77,6 +77,9 @@ func (f fakeTaskDefs) Create(_ context.Context, _ authn.Caller, doc json.RawMess
 	f.saw("create %s", doc)
 	return agentsapi.TaskDef{ID: "d2", Name: "Daily", Parameters: json.RawMessage(`{}`), UpdatedAt: defAt}, nil
 }
+func (f fakeTaskDefs) ResolveSteps(context.Context, authn.Caller, json.RawMessage) ([]agentsapi.ResolvedTaskStep, error) {
+	return nil, nil
+}
 func (f fakeTaskDefs) Run(_ context.Context, _ authn.Caller, id string, params json.RawMessage) (any, error) {
 	f.saw("run %s %s", id, params)
 	return map[string]any{"id": "r1", "status": "pending", "scheduled_at": nil, "agent_id": "a1"}, nil

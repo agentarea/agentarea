@@ -498,7 +498,10 @@ type ScheduleTaskCreate struct {
 	ProjectId             *string                 `json:"project_id"`
 	RequiresHumanApproval *bool                   `json:"requires_human_approval"`
 	ScheduledAt           time.Time               `json:"scheduled_at"`
-	TaskPolicy            *PolicyDocument         `json:"task_policy"`
+
+	// Steps Steps that run before this task's own agent, which then finishes the task from their results.
+	Steps      *[]TaskStep     `json:"steps"`
+	TaskPolicy *PolicyDocument `json:"task_policy"`
 
 	// Webhook POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it.
 	Webhook *TaskWebhook `json:"webhook"`
@@ -540,6 +543,15 @@ type ScopedSpendCapInputCategory string
 
 // ScopedSpendCapInputPeriod defines model for ScopedSpendCapInput.Period.
 type ScopedSpendCapInputPeriod string
+
+// TaskAcceptance A check on a run's result: another agent reads the task's files and answers pass or fail; failing notes go back to the executor.
+type TaskAcceptance struct {
+	// AgentId UUID of the agent that checks the result.
+	AgentId openapi_types.UUID `json:"agent_id"`
+
+	// Repairs How many times the executor may continue after a failed check before the task goes to a human.
+	Repairs *int `json:"repairs,omitempty"`
+}
 
 // TaskArtifactItem A file explicitly published from a live task sandbox.
 type TaskArtifactItem struct {
@@ -657,7 +669,10 @@ type TaskCreate struct {
 	Parameters            *map[string]interface{} `json:"parameters,omitempty"`
 	ProjectId             *string                 `json:"project_id"`
 	RequiresHumanApproval *bool                   `json:"requires_human_approval"`
-	TaskPolicy            *PolicyDocument         `json:"task_policy"`
+
+	// Steps Steps that run before this task's own agent, which then finishes the task from their results.
+	Steps      *[]TaskStep     `json:"steps"`
+	TaskPolicy *PolicyDocument `json:"task_policy"`
 
 	// Webhook POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it.
 	Webhook *TaskWebhook `json:"webhook"`
@@ -752,6 +767,30 @@ type TaskResponseResult1 = string
 // TaskResponse_Result defines model for TaskResponse.Result.
 type TaskResponse_Result struct {
 	union json.RawMessage
+}
+
+// TaskStep One step of a task, run once the steps it comes after are done: either a saved task (task_definition_id), or an agent (agent_id) and what it is asked (description).
+type TaskStep struct {
+	// Acceptance Optional check of the step's result; the steps after it wait until it passes.
+	Acceptance *TaskAcceptance `json:"acceptance"`
+
+	// After Keys of the steps that must finish first. Steps waiting for nothing unfinished run at the same time.
+	After *[]string `json:"after,omitempty"`
+
+	// AgentId UUID of the agent that does the step.
+	AgentId *openapi_types.UUID `json:"agent_id"`
+
+	// Description What that agent is asked.
+	Description *string `json:"description"`
+
+	// Key The step's name within this task.
+	Key string `json:"key"`
+
+	// Parameters The step's task parameters, as on a run.
+	Parameters *map[string]interface{} `json:"parameters"`
+
+	// TaskDefinitionId UUID of the saved task the step runs; one without steps of its own. It brings its own agent, description, parameters and acceptance.
+	TaskDefinitionId *openapi_types.UUID `json:"task_definition_id"`
 }
 
 // TaskSummary Headline rollup for a single task: its run times, answer, error and spend.

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
@@ -15,6 +16,8 @@ type RunStart struct {
 	RequiresHumanApproval bool
 	ProjectID             *string
 	ScheduledAt           *string
+	// Steps is a list of the agents module's TaskStep, run before AgentID; empty for none.
+	Steps json.RawMessage
 }
 
 // RunStarted is runs_start's output.

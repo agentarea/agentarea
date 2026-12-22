@@ -2365,6 +2365,7 @@ export type {
   TaskInputSubmission,
   TaskProvenance,
   TaskResponse,
+  TaskStep,
   TaskSummary,
   TaskWebhook,
   TaskWithAgent,

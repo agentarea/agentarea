@@ -170,6 +170,9 @@ func (p PlatformRuns) Start(ctx context.Context, c authn.Caller, in api.RunStart
 	if in.ProjectID != nil {
 		meta["project_id"] = *in.ProjectID
 	}
+	if err := p.s.addSteps(ctx, c, meta, in.Steps); err != nil {
+		return api.RunStarted{}, toolText(err)
+	}
 	sp := runSpec{
 		TaskID: uuid.NewString(), AgentID: in.AgentID, Description: in.Description, Parameters: params,
 		UserID: c.UserID, RequiresHumanApproval: in.RequiresHumanApproval, Metadata: meta,

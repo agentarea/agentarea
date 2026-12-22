@@ -33,6 +33,8 @@ type fakeHost struct {
 	mu       sync.Mutex
 	requests []map[string]any
 	apiCalls int
+	// reply, when set, answers a model call by the text of its messages; false is a provider error.
+	reply func(said string) (string, bool)
 }
 
 func (f *fakeHost) serve(t *testing.T) string {
@@ -56,7 +58,15 @@ func (f *fakeHost) serve(t *testing.T) string {
 		f.mu.Unlock()
 		msg := map[string]any{"role": "assistant", "content": finalAnswer}
 		finish := "stop"
-		if tool := agentTool(toolNames(req)); !hasToolResult(req) && tool != "" {
+		if f.reply != nil {
+			said, _ := json.Marshal(req["messages"])
+			answer, ok := f.reply(string(said))
+			if !ok {
+				http.Error(w, `{"error":{"message":"the suite refuses this call","type":"invalid_request_error"}}`, http.StatusBadRequest)
+				return
+			}
+			msg["content"] = answer
+		} else if tool := agentTool(toolNames(req)); !hasToolResult(req) && tool != "" {
 			msg = map[string]any{"role": "assistant", "content": nil, "tool_calls": []any{map[string]any{
 				"index": 0, "id": "call_suite_1", "type": "function",
 				"function": map[string]any{"name": tool, "arguments": `{}`},

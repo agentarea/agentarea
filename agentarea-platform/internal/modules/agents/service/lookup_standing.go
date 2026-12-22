@@ -34,8 +34,12 @@ func (l *Lookup) TaskDefinition(ctx context.Context, ws scope.Workspace, id stri
 	}
 	var row store.TaskDefRow
 	var ok bool
+	var resolved []api.ResolvedTaskStep
 	err = l.read(ctx, ws, func(s db.Session) error {
-		row, ok, err = store.TaskDefs{}.Get(ctx, s, parsed)
+		if row, ok, err = (store.TaskDefs{}).Get(ctx, s, parsed); err != nil || !ok {
+			return err
+		}
+		resolved, err = resolveSteps(ctx, s, row.Steps)
 		return err
 	})
 	if err != nil || !ok {
@@ -45,8 +49,13 @@ func (l *Lookup) TaskDefinition(ctx context.Context, ws scope.Workspace, id stri
 	if err != nil {
 		return api.TaskDef{}, false, err
 	}
+	steps, err := api.DecodeTaskSteps(row.Steps)
+	if err != nil {
+		return api.TaskDef{}, false, err
+	}
 	return api.TaskDef{
 		ID: row.ID.String(), Name: row.Name, Description: row.Description, AgentID: row.AgentID.String(),
 		Parameters: row.Parameters, CreatedBy: row.CreatedBy, UpdatedAt: row.UpdatedAt, Acceptance: acceptance,
+		Steps: steps, Resolved: resolved,
 	}, true, nil
 }

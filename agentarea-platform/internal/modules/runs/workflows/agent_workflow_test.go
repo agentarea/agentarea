@@ -42,6 +42,11 @@ type fakeRun struct {
 	toolCalls  []ToolCallRequest
 	tool       func(ToolCallRequest) (ToolCallResult, error)
 	created    []CreateDelegationTaskRequest
+	opened     []string
+	// refuse answers why a subtask is not created, by the step it does.
+	refuse map[string]string
+	// room is how many steps may run at once, 0 for any number.
+	room int
 	continued  []ContinueDelegationTaskRequest
 	handedOver []HandOverFilesRequest
 	// closed are the subtasks a parent closed after their run left them open.
@@ -211,7 +216,34 @@ func (f *fakeRun) createDelegation(_ context.Context, req CreateDelegationTaskRe
 	f.mu.Lock()
 	f.created = append(f.created, req)
 	f.mu.Unlock()
+	if req.Step != nil {
+		if why := f.refuse[req.Step.Key]; why != "" {
+			return CreateDelegationTaskResult{Status: "failed", Error: why}, nil
+		}
+		if f.room > 0 && f.openSteps() >= f.room {
+			return CreateDelegationTaskResult{Status: "failed", Error: "3 tasks already run", NoRoom: true}, nil
+		}
+		policy := testPolicy()
+		policy.Budget.RunBudget = req.RunBudget
+		f.mu.Lock()
+		f.opened = append(f.opened, stepTask(req.Step.Key))
+		f.mu.Unlock()
+		return CreateDelegationTaskResult{Status: "created", TaskID: stepTask(req.Step.Key), Policy: policy}, nil
+	}
 	return CreateDelegationTaskResult{Status: "created", TaskID: childTask, Policy: testPolicy(), RunnerClientID: f.client}, nil
+}
+
+// openSteps are the steps' tasks that were created and did not end.
+func (f *fakeRun) openSteps() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, task := range f.opened {
+		if s := f.statuses[task]; len(s) == 0 || (s[len(s)-1].Status != "completed" && s[len(s)-1].Status != StatusFailed) {
+			n++
+		}
+	}
+	return n
 }
 
 func (f *fakeRun) continueDelegation(_ context.Context, req ContinueDelegationTaskRequest) (ContinueDelegationTaskResult, error) {

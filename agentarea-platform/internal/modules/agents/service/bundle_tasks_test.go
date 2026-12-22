@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 )
 
@@ -53,6 +54,33 @@ func TestBundleTasksWriteSavedTasks(t *testing.T) {
 	}
 	if _, ok, err := b.TaskName(ctx, c, id); ok || err != nil {
 		t.Fatalf("after delete: %v %v", ok, err)
+	}
+}
+
+func TestBundleTasksWritesAStepWithItsOwnAgentAndText(t *testing.T) {
+	ctx := context.Background()
+	d, g, s, c := clientSetup(t)
+	agent := uuid.New()
+	clientExec(t, d, c.Workspace, `INSERT INTO agents (id, name, status, workspace_id, created_by, slug) VALUES ($1, 'A', 'active', $2, 'u', $3)`,
+		agent, c.Workspace.ID(), agent.String())
+	g.mu.Lock()
+	g.objects[agent.String()] = true
+	g.mu.Unlock()
+	b := BundleTasks{X: NewTaskDefs(s, TaskDefPorts{Triggers: taskDefFakeTriggers{}})}
+	id, err := b.CreateTask(ctx, c, catalogapi.BundleTaskSpec{Name: "T", Prompt: "Join", AgentID: agent.String(), Steps: []catalogapi.BundleTaskStep{
+		{Key: "facts", AgentID: agent.String(), Prompt: "Find", Parameters: map[string]any{"n": 1}, Acceptance: &catalogapi.BundleTaskAcceptance{AgentID: agent.String(), Repairs: 1}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := b.X.Get(ctx, c, uuid.MustParse(id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps, err := api.DecodeTaskSteps(row.Steps)
+	if err != nil || len(steps) != 1 || steps[0].AgentID != agent.String() || steps[0].Description != "Find" || len(steps[0].Parameters) == 0 ||
+		steps[0].Acceptance == nil || steps[0].Acceptance.Repairs != 1 {
+		t.Fatalf("steps = %+v, %v", steps, err)
 	}
 }
 
