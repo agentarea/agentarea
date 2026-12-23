@@ -259,14 +259,18 @@ func (g *Gate) ownsWorkspace(ctx context.Context, userID, workspaceID string) (b
 	return found && ws.OwnerUserID == userID, nil
 }
 
-// hasGraphMembership is _has_graph_membership: a graph failure denies.
-func (g *Gate) hasGraphMembership(ctx context.Context, userID, workspaceID string) bool {
+// memberOrOwner reports whether userID still belongs to the workspace. A graph
+// that cannot say is an error, not a refusal: the credential may be good.
+func (g *Gate) memberOrOwner(ctx context.Context, userID, workspaceID string) (bool, error) {
+	owned, err := g.ownsWorkspace(ctx, userID, workspaceID)
+	if err != nil || owned {
+		return owned, err
+	}
 	ok, err := g.graph.Check(ctx, userSubject(userID), "members", "Workspace", workspaceID)
 	if err != nil {
-		g.log.Error("Could not check membership", "user_id", userID, "workspace_id", workspaceID, "error", err.Error())
-		return false
+		return false, fmt.Errorf("check membership: %w", err)
 	}
-	return ok
+	return ok, nil
 }
 
 // verifyAPIKey is _validate_api_key: a key is only as good as its creator's
@@ -285,11 +289,11 @@ func (g *Gate) verifyAPIKey(ctx context.Context, token string) (port.Principal, 
 	if key.ExpiresAt != nil && !g.now().UTC().Before(*key.ExpiresAt) {
 		return port.Principal{}, false, nil
 	}
-	owned, err := g.ownsWorkspace(ctx, key.CreatedBy, key.WorkspaceID)
+	member, err := g.memberOrOwner(ctx, key.CreatedBy, key.WorkspaceID)
 	if err != nil {
 		return port.Principal{}, false, err
 	}
-	if !owned && !g.hasGraphMembership(ctx, key.CreatedBy, key.WorkspaceID) {
+	if !member {
 		g.log.Warn("API key refused: its owner is not a member of its workspace",
 			"key_id", key.ID, "user_id", key.CreatedBy, "workspace_id", key.WorkspaceID)
 		return port.Principal{}, false, nil
@@ -350,11 +354,11 @@ func (g *Gate) verifyTurn(ctx context.Context, token string) (port.Principal, bo
 	if agent {
 		userID = claims.OnBehalfOf
 	}
-	owned, err := g.ownsWorkspace(ctx, userID, claims.WorkspaceID)
+	member, err := g.memberOrOwner(ctx, userID, claims.WorkspaceID)
 	if err != nil {
 		return port.Principal{}, false, err
 	}
-	if !owned && !g.hasGraphMembership(ctx, userID, claims.WorkspaceID) {
+	if !member {
 		g.log.Warn("Turn token refused: its user is not a member of the workspace",
 			"turn_id", claims.TurnID, "task_id", claims.TaskID, "user_id", userID, "workspace_id", claims.WorkspaceID)
 		return port.Principal{}, false, nil
@@ -375,13 +379,13 @@ func (g *Gate) verifyTurn(ctx context.Context, token string) (port.Principal, bo
 	return p, true, nil
 }
 
-// memberWorkspaceIDs is _member_workspace_ids: a graph outage narrows reach
-// to owned workspaces instead of failing the request.
-func (g *Gate) memberWorkspaceIDs(ctx context.Context, userID string) []string {
+// memberWorkspaceIDs is the workspaces the graph names userID a member of. A
+// graph that cannot say fails the request: an outage must not read as the
+// person having left their workspaces (ADR-0070).
+func (g *Gate) memberWorkspaceIDs(ctx context.Context, userID string) ([]string, error) {
 	tuples, err := g.graph.Read(ctx, authz.Query{Type: "Workspace", Relation: "members", User: userSubject(userID)})
 	if err != nil {
-		g.log.Warn("Could not resolve workspace memberships", "user_id", userID, "error", err.Error())
-		return nil
+		return nil, fmt.Errorf("read workspace memberships: %w", err)
 	}
 	out := make([]string, 0, len(tuples))
 	for _, t := range tuples {
@@ -390,7 +394,7 @@ func (g *Gate) memberWorkspaceIDs(ctx context.Context, userID string) []string {
 		}
 	}
 	slices.Sort(out)
-	return slices.Compact(out)
+	return slices.Compact(out), nil
 }
 
 // ownedAndNamed is _owned_and_named_workspaces; database errors propagate.
@@ -459,7 +463,10 @@ func (g *Gate) resolveAccess(ctx context.Context, p *port.Principal, slug, id st
 		}
 		return out
 	}
-	memberIDs := g.memberWorkspaceIDs(ctx, p.UserID)
+	memberIDs, err := g.memberWorkspaceIDs(ctx, p.UserID)
+	if err != nil {
+		return nil, err
+	}
 	var unchecked []string
 	for _, m := range memberIDs {
 		if !slices.Contains(extra, m) && !slices.Contains(ownedIDs, m) {

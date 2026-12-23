@@ -18,6 +18,7 @@ func TestMaskInlineSecretsMatchesPython(t *testing.T) {
 		"sshpass -p hunter2 ssh x":                    "sshpass -p [redacted] ssh x",
 		"key ghp_abcdefghijklmnopqrstuvwxyz":          "key [redacted]",
 		"nothing to see here":                         "nothing to see here",
+		"PGPASSWORD=hunter2 psql":                     "PGPASSWORD=[redacted] psql",
 		"AUTHORIZATION: Token abc":                    "AUTHORIZATION: Token [redacted]",
 		"x BEARER abcdefgh123":                        "x BEARER [redacted]",
 		"apiKey: abc, API_KEY=def":                    "apiKey: [redacted], API_KEY=[redacted]",
@@ -37,7 +38,8 @@ func TestSecretNameIsAboutTheWordNotASubstring(t *testing.T) {
 			t.Errorf("%q is not a secret", name)
 		}
 	}
-	for _, name := range []string{"token", "access_token", "refresh-token", "apiKey", "api_key", "x-api-key", "Authorization", "password", "passwd", "client_secret", "credentials", "bearerToken"} {
+	for _, name := range []string{"token", "access_token", "refresh-token", "apiKey", "api_key", "x-api-key", "Authorization", "password", "passwd", "client_secret", "credentials", "bearerToken",
+		"DBPASSWORD", "accesstoken", "clientsecret", "MYAPIKEY"} {
 		if !SecretName(name) {
 			t.Errorf("%q is a secret", name)
 		}
