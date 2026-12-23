@@ -28,9 +28,8 @@ export type OpenAPIConfig = {
   openapi_connection_id: string;
   openapi_connection_name?: string; // resolved name for backend; filled by picker
   allowed_tools: string[] | null; // operation names; null = all, including ones added later; [] = none
-  // Disclosure mode (issue #115). "searchable" defers operation schemas
-  // behind a `load_tools` meta-tool; "explicit" sends every schema every call.
-  // Absent = legacy explicit behavior preserved.
+  // Set through the API only; "searchable" keeps the operations out of the model's tool
+  // list whatever they weigh. Without it the platform decides by their size.
   load_mode?: "explicit" | "searchable";
   requires_user_confirmation?: boolean;
 };

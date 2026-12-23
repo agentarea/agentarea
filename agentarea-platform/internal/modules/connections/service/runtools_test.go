@@ -146,8 +146,8 @@ func TestRunToolsMCPNamesPinningAndVisibility(t *testing.T) {
 	if got.Bindings["mcp__github__board"].MCP.OpensApp != "board" || got.Bindings["mcp__github__search"].MCP.OpensApp != "" {
 		t.Fatalf("board opens %q, search %q; want the raw tool name of the app's entry", got.Bindings["mcp__github__board"].MCP.OpensApp, bind.MCP.OpensApp)
 	}
-	if len(got.ToolProviders) != 2 || got.ToolProviders[0].ProviderType != "mcp" || len(got.ToolProviders[0].Tools) != 2 {
-		t.Fatalf("providers %+v", got.ToolProviders)
+	if len(got.Sources) != 2 || got.Sources[0].Kind != runsapi.SourceMCP || len(got.Sources[0].Tools) != 2 {
+		t.Fatalf("sources %+v", got.Sources)
 	}
 }
 
@@ -293,11 +293,16 @@ func TestRunToolsOpenAPISplitAndCodeToolsets(t *testing.T) {
 	if !slices.Equal(got.OpenAPIOperationTools[id.String()], []string{"get_forecast", "alerts"}) {
 		t.Fatalf("operations %v", got.OpenAPIOperationTools)
 	}
-	if len(got.SearchableTools) != 2 || got.SearchableTools[0].Name != "get_forecast" || got.SearchableTools[1].Description != "OpenAPI operation alerts" {
-		t.Fatalf("searchable %+v", got.SearchableTools)
+	if w := got.Sources[0]; w.Kind != runsapi.SourceOpenAPI || !w.OnDemand || len(w.Tools) != 2 || w.Tools[1].Description != "OpenAPI operation alerts" {
+		t.Fatalf("API source %+v", w)
+	}
+	for i, kind := range []string{runsapi.SourceBuiltin, runsapi.SourceBuiltin, runsapi.SourcePlatform} {
+		if s := got.Sources[i+1]; s.Kind != kind || s.OnDemand {
+			t.Fatalf("source %s is %s, want %s", s.Name, s.Kind, kind)
+		}
 	}
 	for _, d := range got.Tools {
-		if d.Name == "get_forecast" || d.Name == "files_search_files" {
+		if d.Name == "files_search_files" {
 			t.Fatalf("%s offered explicitly", d.Name)
 		}
 	}

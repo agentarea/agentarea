@@ -407,8 +407,8 @@ fields as runs' `service.ToolSet` (struct conversion).
   suffix. PolicyNames `mcp:<id>:<raw>` (+ attachment ref), RestrictingNames
   `mcp:<instance name>:<raw>`, raw.
 - OpenAPI: by `openapi_connection_id`, else exact name; stored operations
-  narrowed by `allowed_tools` (raw names); `load_mode: searchable` puts them
-  in SearchableTools (binding still set) instead of Tools.
+  narrowed by `allowed_tools` (raw names); `load_mode: searchable` marks
+  their source OnDemand, which runs keeps out of the model's tool list.
   OpenAPIOperationTools maps the attachment name to every operation tool.
 - Code: `agentarea/files`, `agentarea/shell`, `agentarea/context`,
   `agentarea/web`, `agentarea/media` (schemas in `service/codetools.go`;

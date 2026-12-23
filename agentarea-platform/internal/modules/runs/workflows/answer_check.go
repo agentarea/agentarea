@@ -23,7 +23,7 @@ func (r *agentRun) checkedAnswer(ctx workflow.Context, text string) (string, err
 	if config == nil {
 		return text, nil
 	}
-	leaks := domain.FindLeaks(text, domain.ToolNamesOf(r.tools), config.Language)
+	leaks := domain.FindLeaks(text, domain.ToolNamesOf(r.tools, r.cfg.OnDemand), config.Language)
 	if len(leaks) == 0 {
 		return text, nil
 	}

@@ -30,23 +30,23 @@ const (
 type llmScript func(req LLMCallRequest, attempt int32) (LLMCallResult, error)
 
 type fakeRun struct {
-	released   []string
-	mu         sync.Mutex
-	cfg        api.RunConfig
-	rows       map[string][]LogRow
-	live       map[string][]string
-	statuses   map[string][]TaskStatus
-	llm        map[string]llmScript
-	llmCalls   map[string]int
-	compacts   int
-	toolCalls  []ToolCallRequest
-	tool       func(ToolCallRequest) (ToolCallResult, error)
-	created    []CreateDelegationTaskRequest
-	opened     []string
+	released  []string
+	mu        sync.Mutex
+	cfg       api.RunConfig
+	rows      map[string][]LogRow
+	live      map[string][]string
+	statuses  map[string][]TaskStatus
+	llm       map[string]llmScript
+	llmCalls  map[string]int
+	compacts  int
+	toolCalls []ToolCallRequest
+	tool      func(ToolCallRequest) (ToolCallResult, error)
+	created   []CreateDelegationTaskRequest
+	opened    []string
 	// refuse answers why a subtask is not created, by the step it does.
 	refuse map[string]string
 	// room is how many steps may run at once, 0 for any number.
-	room int
+	room       int
 	continued  []ContinueDelegationTaskRequest
 	handedOver []HandOverFilesRequest
 	// closed are the subtasks a parent closed after their run left them open.

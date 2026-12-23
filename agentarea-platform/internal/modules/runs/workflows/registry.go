@@ -124,10 +124,6 @@ func ActivitySpecs() []ActivitySpec {
 		{Name: api.ActivityExecuteTool, Kind: durable.KindData, Queue: QueueAgent,
 			In: ToolCallRequest{}, Out: ToolCallResult{}, StartToClose: 40 * time.Minute, Heartbeat: heartbeat,
 			Retry: retry(3), WaitCancellation: true, Step: 12},
-		// A round computes for at most code.roundTimeout and may first wait for a free slot.
-		{Name: api.ActivityRunScript, Kind: durable.KindData, Queue: QueueAgent,
-			In: RunScriptRequest{}, Out: RunScriptResult{}, StartToClose: activity, Heartbeat: heartbeat,
-			Retry: retry(3), WaitCancellation: true, Step: 12},
 		// The longest command (AGENTAREA_SANDBOX_MAX_EXEC_SECONDS, 30 min) with its completion
 		// grace, staging and capacity wait fits ExecuteTool's 40 min. A command no worker took
 		// in 5 min is waited out as a sandbox outage.

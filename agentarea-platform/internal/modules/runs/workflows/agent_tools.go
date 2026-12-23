@@ -34,10 +34,6 @@ func parseArgs(call ToolCall) map[string]any {
 }
 
 func (r *agentRun) toolMessage(call ToolCall, content string) {
-	if s := r.scripted[call.ID]; s != nil {
-		s.refused = content
-		return
-	}
 	r.messages = append(r.messages, Message{Role: "tool", Content: content, ToolCallID: call.ID, Name: call.Name})
 }
 
@@ -72,7 +68,7 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 	}
 	r.toolCallsUsed += metered
 
-	var completion, delegations, regular, recall, skills, sources, loads, inputs []ToolCall
+	var completion, delegations, regular, recall, skills, loads, unnamed, inputs []ToolCall
 	for _, c := range calls {
 		switch c.Name {
 		case domain.ToolCompletion, domain.ToolTaskComplete:
@@ -81,10 +77,10 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 			inputs = append(inputs, c)
 		case domain.ToolRecallHistory:
 			recall = append(recall, c)
-		case domain.ToolActivateToolSource:
-			sources = append(sources, c)
 		case domain.ToolLoadTools:
 			loads = append(loads, c)
+		case domain.ToolCallTool:
+			unnamed = append(unnamed, c)
 		case domain.ToolActivateSkill:
 			skills = append(skills, c)
 		default:
@@ -105,7 +101,7 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 		if err := r.requestUserInput(ctx, inputs[0]); err != nil {
 			return err
 		}
-		skipped := slices.Concat(inputs[1:], recall, sources, loads, skills, delegations, regular, completion)
+		skipped := slices.Concat(inputs[1:], recall, loads, unnamed, skills, delegations, regular, completion)
 		for _, c := range skipped {
 			r.toolMessage(c, inputSkipped)
 		}
@@ -115,8 +111,7 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 		calls []ToolCall
 		run   func(workflow.Context, ToolCall) error
 	}{
-		{recall, r.recallHistory}, {sources, r.activateToolSource},
-		{loads, r.loadTools}, {skills, r.activateSkill},
+		{recall, r.recallHistory}, {loads, r.loadTools}, {unnamed, r.namesNoTool}, {skills, r.activateSkill},
 	}
 	for _, s := range steps {
 		for _, c := range s.calls {
@@ -193,8 +188,11 @@ func (r *agentRun) gate(ctx workflow.Context, c ToolCall) (bool, bool, error) {
 		r.deny(ctx, c, r.monthlyCapMessage, false, false)
 		return false, false, nil
 	}
-	if !r.callOffered(c) {
+	if !r.offered(c.Name) {
 		r.deny(ctx, c, "tool is not available to this agent", false, false)
+		return false, false, nil
+	}
+	if !r.readyToCall(ctx, c) {
 		return false, false, nil
 	}
 	if b, bound := r.cfg.Bindings[c.Name]; !bound || b.MCP == nil {
@@ -358,7 +356,7 @@ func (r *agentRun) toolActivity(ctx workflow.Context, c ToolCall, req ToolCallRe
 		return workflow.ExecuteActivity(actx, api.ActivityExecuteTool, req).Get(ctx, &res)
 	})
 	if err != nil && (isCancellation(err) || ctx.Err() != nil) {
-		r.stoppedToolCalls = append(r.stoppedToolCalls, r.stopped(c))
+		r.stoppedToolCalls = append(r.stoppedToolCalls, c)
 	}
 	return res, err
 }
@@ -398,7 +396,7 @@ func (r *agentRun) sandboxExec(ctx workflow.Context, c ToolCall, req ToolCallReq
 	})
 	if err != nil {
 		if isCancellation(err) || ctx.Err() != nil {
-			r.stoppedToolCalls = append(r.stoppedToolCalls, r.stopped(c))
+			r.stoppedToolCalls = append(r.stoppedToolCalls, c)
 		}
 		return ToolCallResult{}, err
 	}
@@ -505,9 +503,6 @@ func (r *agentRun) binding(name string) api.ToolBinding {
 
 // executeTool runs a capability tool through its activity.
 func (r *agentRun) executeTool(ctx workflow.Context, c ToolCall) error {
-	if domain.IsCode(r.binding(c.Name)) {
-		return r.runCode(ctx, c)
-	}
 	args := parseArgs(c)
 	allowed, granted, err := r.gate(ctx, c)
 	if err != nil || !allowed {
@@ -519,7 +514,11 @@ func (r *agentRun) executeTool(ctx workflow.Context, c ToolCall) error {
 	if err := r.publish(ctx); err != nil {
 		return err
 	}
-	req := r.toolRequest(c, args, granted)
+	req := ToolCallRequest{
+		Principal: r.principal, TaskID: r.taskID, ExecutionID: r.executionID, ToolCallID: c.ID, ToolName: c.Name,
+		Args: args, Binding: r.binding(c.Name), Policy: r.cfg.Policy, Counters: r.counters(),
+		RunMetadata: r.metadata, PolicyApprovalGranted: granted,
+	}
 	started := workflow.Now(ctx).UTC()
 	res, err := r.governedTool(ctx, c, args, req)
 	return r.finishTool(ctx, c, args, res, err, started)
@@ -583,18 +582,9 @@ func (r *agentRun) recordToolResult(ctx workflow.Context, c ToolCall, args map[s
 		"server_name": nullable(res.ServerName), "server_icon": nullable(res.ServerIcon),
 	}
 	r.chargeTool(res)
-	scripted := r.scripted[c.ID]
-	if scripted != nil {
-		scripted.answer = res.AnswerBytes
-	}
 	if !res.Success {
 		msg := firstNonEmpty(res.Error, res.Result, "Tool execution failed")
-		switch {
-		case scripted == nil:
-			r.messages = append(r.messages, Message{Role: "tool", Content: "Tool failed: " + msg, ToolCallID: c.ID, Name: c.Name, Meta: meta})
-		case !res.Kept:
-			scripted.refused = msg
-		}
+		r.messages = append(r.messages, Message{Role: "tool", Content: "Tool failed: " + msg, ToolCallID: c.ID, Name: c.Name, Meta: meta})
 		data := map[string]any{
 			"tool_name": c.Name, "tool_call_id": c.ID, "success": false,
 			"error": msg, "exit_code": exitCode, "artifact_paths": paths,
@@ -609,15 +599,13 @@ func (r *agentRun) recordToolResult(ctx workflow.Context, c ToolCall, args map[s
 		r.enforceAgentSpendCap()
 	}
 	text := res.Result
-	if c.Name != domain.ToolReadFile && scripted == nil {
+	if c.Name != domain.ToolReadFile {
 		var err error
 		if text, err = r.maybeOffload(ctx, res.Result, c.ID); err != nil {
 			return err
 		}
 	}
-	if scripted == nil {
-		r.messages = append(r.messages, Message{Role: "tool", Content: text, ToolCallID: c.ID, Name: c.Name, Attachments: res.Images, Meta: meta})
-	}
+	r.messages = append(r.messages, Message{Role: "tool", Content: text, ToolCallID: c.ID, Name: c.Name, Attachments: res.Images, Meta: meta})
 	data := map[string]any{
 		"tool_name": c.Name, "tool_call_id": c.ID, "success": true, "exit_code": exitCode, "artifact_paths": paths,
 		"iteration": r.iteration, "arguments": args, "execution_time": execTime,
@@ -634,9 +622,6 @@ func (r *agentRun) recordToolResult(ctx workflow.Context, c ToolCall, args map[s
 		paid["cost_metered"] = true
 	}
 	extra := map[string]any{}
-	if scripted != nil {
-		extra["result"] = text
-	}
 	switch {
 	case res.StructuredContent != nil:
 		extra["structured_content"] = res.StructuredContent
@@ -682,7 +667,7 @@ func mergeInto(dst map[string]any, srcs ...map[string]any) {
 	}
 }
 
-func (r *agentRun) offloads() bool { return r.cfg.ContextStrategy == "hybrid" || r.dynamic() }
+func (r *agentRun) offloads() bool { return r.cfg.ContextStrategy == "hybrid" }
 
 // maybeOffload keeps a large output in a task file and hands the model a summary instead.
 func (r *agentRun) maybeOffload(ctx workflow.Context, content, outputID string) (string, error) {
@@ -756,72 +741,6 @@ func (r *agentRun) recallHistory(ctx workflow.Context, c ToolCall) error {
 		parts = append(parts, fmt.Sprintf("[%s] %s: %s", e.Timestamp.Format("2006-01-02T15:04:05.999999-07:00"), e.Type, data))
 	}
 	r.toolMessage(c, strings.Join(parts, "\n"))
-	return nil
-}
-
-func (r *agentRun) activateToolSource(ctx workflow.Context, c ToolCall) error {
-	source, _ := parseArgs(c)["source_name"].(string)
-	if !r.dynamic() {
-		r.toolMessage(c, "Error: tool catalog not available (not in dynamic mode).")
-		return nil
-	}
-	var found []api.ToolDefinition
-	for _, p := range r.cfg.ToolProviders {
-		if p.Name == source {
-			found = append(found, p.Tools...)
-		}
-	}
-	added := domain.DisclosedTools(&r.cfg, found)
-	text := fmt.Sprintf("Tool source '%s' not found or has no tools.", source)
-	if len(added) > 0 {
-		r.tools = append(r.tools, added...)
-		if !slices.Contains(r.activatedSources, source) {
-			r.activatedSources = append(r.activatedSources, source)
-		}
-		names := make([]string, 0, len(added))
-		for _, t := range added {
-			names = append(names, t.Name)
-		}
-		text = fmt.Sprintf("Activated '%s' with %d tools: %s", source, len(added), strings.Join(names, ", "))
-	}
-	r.toolMessage(c, text)
-	r.emit(ctx, domain.EventToolResult, map[string]any{
-		"tool_name": domain.ToolActivateToolSource, "tool_call_id": c.ID, "source_name": source, "tools_loaded": len(added), "iteration": r.iteration,
-	})
-	return nil
-}
-
-func (r *agentRun) loadTools(ctx workflow.Context, c ToolCall) error {
-	var requested []string
-	if list, ok := parseArgs(c)["tool_names"].([]any); ok {
-		for _, n := range list {
-			if s := fmt.Sprint(n); n != nil && s != "" {
-				requested = append(requested, s)
-			}
-		}
-	}
-	if len(r.cfg.SearchableTools) == 0 {
-		r.toolMessage(c, "Error: no searchable OpenAPI pool available.")
-		return nil
-	}
-	res := domain.RevealTools(requested, r.cfg.SearchableTools)
-	for _, name := range res.Matched {
-		for _, cand := range r.cfg.SearchableTools {
-			if cand.Name == name && !r.offered(name) {
-				r.tools = append(r.tools, searchableDefinition(cand))
-			}
-		}
-	}
-	for _, name := range res.Matched {
-		if !slices.Contains(r.revealedTools, name) {
-			r.revealedTools = append(r.revealedTools, name)
-		}
-	}
-	r.toolMessage(c, firstNonEmpty(res.Message, fmt.Sprintf("Loaded %d OpenAPI operations.", len(res.Matched))))
-	r.emit(ctx, domain.EventToolResult, map[string]any{
-		"tool_name": domain.ToolLoadTools, "tool_call_id": c.ID, "matched_names": orEmpty(res.Matched),
-		"unknown_names": orEmpty(res.Unknown), "iteration": r.iteration,
-	})
 	return nil
 }
 
@@ -1336,7 +1255,11 @@ func (r *agentRun) executeTogether(ctx workflow.Context, calls []ToolCall) error
 		r.emit(ctx, domain.EventToolCall, map[string]any{
 			"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": args,
 		})
-		ps = append(ps, &prepared{c: c, args: args, req: r.toolRequest(c, args, granted)})
+		ps = append(ps, &prepared{c: c, args: args, req: ToolCallRequest{
+			Principal: r.principal, TaskID: r.taskID, ExecutionID: r.executionID, ToolCallID: c.ID, ToolName: c.Name,
+			Args: args, Binding: r.binding(c.Name), Policy: r.cfg.Policy, Counters: r.counters(),
+			RunMetadata: r.metadata, PolicyApprovalGranted: granted,
+		}})
 	}
 	if err := r.publish(ctx); err != nil {
 		return err

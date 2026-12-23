@@ -151,7 +151,9 @@ func (m *Module) Use(l Later) {
 func (m *Module) UseTaskFiles(f runsapi.TaskFileURLs) { m.svc.UseTaskFiles(f) }
 
 // UseTaskAccess sets runs' check of who may act on a task; runs is built after connections.
-func (m *Module) UseTaskAccess(f func(ctx context.Context, taskID string) error) { m.svc.UseTaskAccess(f) }
+func (m *Module) UseTaskAccess(f func(ctx context.Context, taskID string) error) {
+	m.svc.UseTaskAccess(f)
+}
 
 // UseHeldCalls sets runs' approval gate of held calls; runs is built after connections.
 func (m *Module) UseHeldCalls(h runsapi.HeldCalls) {

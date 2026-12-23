@@ -90,15 +90,17 @@ type LLMCallRequest struct {
 	ExecutionID string    `json:"execution_id"`
 	Iteration   int       `json:"iteration"`
 	// Purpose is turn or answer_check.
-	Purpose            string               `json:"purpose"`
-	Model              api.ResolvedModel    `json:"model"`
-	Conversation       *Conversation        `json:"conversation"`
-	Messages           []Message            `json:"messages"`
-	Tools              []api.ToolDefinition `json:"tools"`
-	Temperature        *float64             `json:"temperature"`
-	MaxTokens          *int                 `json:"max_tokens"`
-	ReasoningEffort    string               `json:"reasoning_effort"`
-	ReasoningMaxTokens *int                 `json:"reasoning_max_tokens"`
+	Purpose      string               `json:"purpose"`
+	Model        api.ResolvedModel    `json:"model"`
+	Conversation *Conversation        `json:"conversation"`
+	Messages     []Message            `json:"messages"`
+	Tools        []api.ToolDefinition `json:"tools"`
+	// ToolCatalog names the tools the run has on demand, "" without any.
+	ToolCatalog        string   `json:"tool_catalog,omitempty"`
+	Temperature        *float64 `json:"temperature"`
+	MaxTokens          *int     `json:"max_tokens"`
+	ReasoningEffort    string   `json:"reasoning_effort"`
+	ReasoningMaxTokens *int     `json:"reasoning_max_tokens"`
 	// StreamText false withholds reply text from the chunk stream; thinking still streams.
 	StreamText bool       `json:"stream_text"`
 	Policy     api.Policy `json:"policy"`
@@ -189,51 +191,6 @@ type ToolCallRequest struct {
 	EscalationApproved bool `json:"escalation_approved"`
 	// PolicyApprovalGranted: the workflow's policy gate approved this call.
 	PolicyApprovalGranted bool `json:"policy_approval_granted"`
-	// Script is the script that made the call, as its call ScriptCall: its answer is kept
-	// whole where the script reads it.
-	Script     string `json:"script,omitempty"`
-	ScriptCall int    `json:"script_call,omitempty"`
-}
-
-// ScriptStart is a script's first round: what the agent wrote and what it may call.
-type ScriptStart struct {
-	Source     string              `json:"source"`
-	Namespaces []api.CodeNamespace `json:"namespaces"`
-	Now        time.Time           `json:"now"`
-}
-
-// ScriptRefusal is a call of a script that has no kept answer.
-type ScriptRefusal struct {
-	N     int    `json:"n"`
-	Tool  string `json:"tool"`
-	Error string `json:"error"`
-}
-
-// ScriptCall is a tool call a script waits for; N is its number in the script, from 0.
-type ScriptCall struct {
-	N    int            `json:"n"`
-	Tool string         `json:"tool"`
-	Args map[string]any `json:"args"`
-}
-
-// RunScriptRequest runs a script over the answers of its first Settled calls. History
-// carries neither the script again nor the answers: both are kept in object storage.
-type RunScriptRequest struct {
-	Principal   Principal       `json:"principal"`
-	TaskID      string          `json:"task_id"`
-	FilesTaskID string          `json:"files_task_id"`
-	Script      string          `json:"script"`
-	Start       *ScriptStart    `json:"start,omitempty"`
-	Settled     int             `json:"settled"`
-	Refused     []ScriptRefusal `json:"refused,omitempty"`
-}
-
-// RunScriptResult is the calls to make next, or, without any, how the script ended.
-type RunScriptResult struct {
-	Pending []ScriptCall `json:"pending,omitempty"`
-	Success bool         `json:"success"`
-	Result  string       `json:"result"`
-	Error   string       `json:"error"`
 }
 
 // Payment is one wallet payment a tool call made (x402 or MPP).
@@ -278,9 +235,6 @@ type ToolCallResult struct {
 	Images                   []ImageRef `json:"images"`
 	// RemoteTask is the task a remote delegate still runs; the answer is not known yet.
 	RemoteTask *api.RemoteAgentTask `json:"remote_task"`
-	// Kept: the answer, AnswerBytes long, is where the script that made the call reads it.
-	Kept        bool `json:"kept,omitempty"`
-	AnswerBytes int  `json:"answer_bytes,omitempty"`
 }
 
 // RemoteTaskRequest reads or stops the task a remote delegate call started.

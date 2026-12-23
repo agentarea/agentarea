@@ -92,8 +92,7 @@ func (s *Service) ResolveRunConfig(ctx context.Context, p Principal, in ResolveI
 	cfg := api.RunConfig{
 		TaskID: in.TaskID, AgentID: p.AgentID, WorkspaceID: p.WorkspaceID, UserID: p.UserID, ResolvedAt: s.now(),
 		Agent: agent, Model: model, Policy: in.Policy, Governance: in.Governance, ProjectInstructions: projects,
-		ContextStrategy: model.DefaultContextStrategy, Tools: tools.Tools, SearchableTools: tools.SearchableTools,
-		ToolProviders: tools.ToolProviders, Bindings: bindingsWithPolicyNames(tools.Bindings),
+		ContextStrategy: contextStrategy(model.DefaultContextStrategy), Tools: tools.Tools, Bindings: bindingsWithPolicyNames(tools.Bindings),
 		OpenAPIOperationTools: tools.OpenAPIOperationTools, WithheldConnections: tools.Withheld, Skills: skills, WithheldSkills: withheld,
 		SkillsWindowShare: s.d.Settings.SkillsWindowShare, OutageWait: s.d.Settings.OutageWait,
 	}
@@ -104,6 +103,7 @@ func (s *Service) ResolveRunConfig(ctx context.Context, p Principal, in ResolveI
 	if err := s.addDelegates(ctx, p, &cfg); err != nil {
 		return api.RunConfig{}, err
 	}
+	domain.SetTools(&cfg, tools.Sources)
 	manifest, err := s.d.Runtime.Manifest(ctx)
 	if err != nil {
 		cfg.RuntimeError = err.Error()
@@ -134,8 +134,16 @@ func (s *Service) ResolveRunConfig(ctx context.Context, p Principal, in ResolveI
 			return api.RunConfig{}, fmt.Errorf("record the agent version of task %s: %w", in.TaskID, err)
 		}
 	}
-	domain.MoveToCode(&cfg)
 	return cfg, nil
+}
+
+// contextStrategy reads dynamic as hybrid: every run now keeps heavy sources out of the
+// model's tool list, which was all dynamic added.
+func contextStrategy(model string) string {
+	if model == "dynamic" {
+		return "hybrid"
+	}
+	return model
 }
 
 func toolConfigsJSON(tools []api.ToolConfig) []any {
@@ -224,7 +232,6 @@ func (s *Service) addDelegates(ctx context.Context, p Principal, cfg *api.RunCon
 		cfg.Delegates[name] = api.Delegate{AgentID: t.Settings.DelegateAgentID, AgentName: t.Name, Description: desc}
 		tool := delegateTool(name, t.Name, desc, true)
 		cfg.Tools = append(cfg.Tools, tool)
-		cfg.ToolProviders = append(cfg.ToolProviders, api.ToolProvider{Name: t.Name, ProviderType: "agent", Description: "Agent: " + t.Name, Tools: []api.ToolDefinition{tool}})
 	}
 	return nil
 }
@@ -243,7 +250,6 @@ func addRemoteDelegate(cfg *api.RunConfig, t api.ToolConfig) error {
 	cfg.Bindings[name] = api.ToolBinding{Source: "remote_agent", PolicyNames: []string{"a2a:" + t.Settings.A2AURL},
 		RemoteAgent: &api.RemoteAgentBinding{AgentName: t.Name, A2AURL: t.Settings.A2AURL, AuthSecretName: t.Settings.AuthSecretName}}
 	cfg.Tools = append(cfg.Tools, tool)
-	cfg.ToolProviders = append(cfg.ToolProviders, api.ToolProvider{Name: t.Name, ProviderType: "agent", Description: "Agent: " + t.Name, Tools: []api.ToolDefinition{tool}})
 	return nil
 }
 

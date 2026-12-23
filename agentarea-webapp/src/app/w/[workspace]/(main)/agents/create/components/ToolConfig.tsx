@@ -20,7 +20,6 @@ import { ConnectionKindBadge } from "@/components/ConnectionKindBadge";
 import FormError from "@/components/FormError";
 import FormLabel from "@/components/FormLabel/FormLabel";
 import ToolsScene from "@/components/illustrations/ToolsScene";
-import { InfoHint } from "@/components/InfoHint";
 import { MCPInstanceConfigForm } from "@/components/MCPInstanceConfigForm";
 import { PickerPanel } from "@/components/ResourcePicker/PickerPanel";
 import { ResourcePickerList } from "@/components/ResourcePicker/ResourcePicker";
@@ -28,7 +27,6 @@ import SectionLoadError from "@/components/SectionLoadError";
 import { Button } from "@/components/ui/button";
 import { CountSegmentedControl } from "@/components/ui/count-segmented-control";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { deterministicHue } from "@/lib/avatar-hue";
@@ -366,10 +364,6 @@ const ToolConfig = ({
       (f) => f.openapi_connection_id === connection.id
     );
     if (alreadyAdded) return;
-    // Default new OpenAPI attachments to "searchable" — the catalog block in
-    // the system prompt + load_tools meta-tool keeps token cost flat regardless
-    // of spec size (issue #115). Existing entries without load_mode keep their
-    // legacy "explicit" behavior.
     const operations = connection.available_tools ?? [];
     appendOpenapiTool({
       openapi_connection_id: connection.id,
@@ -377,20 +371,7 @@ const ToolConfig = ({
       allowed_tools: operations.length
         ? operations.map((operation) => operation.name)
         : null,
-      load_mode: "searchable",
     });
-  };
-
-  const handleOpenapiLoadModeChange = (
-    connectionId: string,
-    mode: "explicit" | "searchable"
-  ) => {
-    if (!setValue || !openapiFields) return;
-    const index = openapiFields.findIndex(
-      (f) => f.openapi_connection_id === connectionId
-    );
-    if (index === -1) return;
-    setValue(`tools_config.openapi_configs.${index}.load_mode`, mode);
   };
 
   const handleRemoveOpenapiConnection = (connectionId: string) => {
@@ -1093,8 +1074,6 @@ const ToolConfig = ({
               const allTools = connection?.available_tools || [];
               const activeCount =
                 allowedTools === null ? allTools.length : allowedTools.length;
-              const loadMode =
-                watchedOpenapiConfigs?.[index]?.load_mode ?? "explicit";
               const key = `openapi-${item.openapi_connection_id}`;
               return (
                 <SelectedItemRow
@@ -1123,33 +1102,6 @@ const ToolConfig = ({
                   removeLabel={t("create.removeTool", { name: displayName })}
                   onRemove={() => removeOpenapiTool?.(index)}
                 >
-                  <div className="space-y-2">
-                    <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                      {t("create.loadMode.label")}
-                      <InfoHint label={t("create.loadMode.label")}>
-                        {t("create.loadModeHint")}
-                      </InfoHint>
-                    </p>
-                    <SegmentedControl
-                      layoutId={`${key}-load-mode`}
-                      value={loadMode}
-                      onChange={(mode) =>
-                        handleOpenapiLoadModeChange(
-                          item.openapi_connection_id,
-                          mode
-                        )
-                      }
-                      items={(["explicit", "searchable"] as const).map(
-                        (mode) => ({
-                          value: mode,
-                          label: t(`create.loadMode.${mode}`),
-                        })
-                      )}
-                    />
-                    <p className="note">
-                      {t(`create.loadMode.${loadMode}Hint`)}
-                    </p>
-                  </div>
                   <div className="flex items-center gap-2">
                     <Switch
                       id={`${key}-all-tools`}

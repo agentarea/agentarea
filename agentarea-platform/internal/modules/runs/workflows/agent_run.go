@@ -80,8 +80,6 @@ type agentRun struct {
 	historyChunks      int
 	activatedSkills    []string
 	skillTokensUsed    int
-	activatedSources   []string
-	revealedTools      []string
 	runStartedAt       *time.Time
 	chainExpiresAt     *time.Time
 	continuedFromRunID string
@@ -119,11 +117,9 @@ type agentRun struct {
 	recordedTurnCalls    []ToolCall
 	recordedTurnAnswered []string
 	stoppedToolCalls     []ToolCall
-	// scripted are the calls a script is waiting for, by their id, while they are made.
-	scripted         map[string]*scriptedCall
-	stoppedModelCall bool
-	compactionFloor  *int64
-	awaitingFloor    bool
+	stoppedModelCall     bool
+	compactionFloor      *int64
+	awaitingFloor        bool
 
 	waitingForOutage  bool
 	outageReason      string
@@ -165,9 +161,6 @@ func (r *agentRun) emit(ctx workflow.Context, eventType string, data map[string]
 	out["execution_id"] = r.executionID
 	if r.principal.WorkspaceID != "" {
 		out["workspace_id"] = r.principal.WorkspaceID
-	}
-	if id, _ := out["tool_call_id"].(string); id != "" && r.scripted[id] != nil {
-		out["parent_tool_call_id"] = r.scripted[id].parent.ID
 	}
 	out = domain.EnsureTerminalMessage(eventType, out)
 	r.pending = append(r.pending, Event{ID: r.ids.uuid(), Type: eventType, Data: out, Timestamp: workflow.Now(ctx).UTC()})
@@ -412,7 +405,8 @@ func (r *agentRun) offered(name string) bool {
 			return true
 		}
 	}
-	return false
+	_, held := domain.OnDemandTool(&r.cfg, name)
+	return held
 }
 
 // versionRecordedMessagesCount: messages recorded since the last model call count toward

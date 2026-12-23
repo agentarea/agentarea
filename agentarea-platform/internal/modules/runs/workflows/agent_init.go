@@ -251,23 +251,12 @@ func runtimeEventData(cfg *api.RunConfig) map[string]any {
 	}
 }
 
-func (r *agentRun) dynamic() bool { return r.cfg.ContextStrategy == "dynamic" }
-
-// buildTools is the model-facing tool list: built-ins first, then the agent's, then disclosure.
+// buildTools is the model-facing tool list: built-ins first, then the agent's. It stays the same
+// for the whole turn: a change would void the provider's cache of the conversation.
 func (r *agentRun) buildTools() ([]api.ToolDefinition, error) {
-	var tools []api.ToolDefinition
-	if r.dynamic() {
-		for _, p := range r.cfg.ToolProviders {
-			if p.ProviderType == "builtin" || slices.Contains(r.activatedSources, p.Name) {
-				tools = append(tools, p.Tools...)
-			}
-		}
-		tools = append(tools, domain.ActivateToolSourceTool(r.cfg.ToolProviders, r.activatedSources))
-	} else {
-		tools = append(tools, r.cfg.Tools...)
-		if len(r.cfg.SearchableTools) > 0 {
-			tools = append(tools, domain.LoadToolsTool())
-		}
+	tools := slices.Clone(r.cfg.Tools)
+	if len(r.cfg.OnDemand) > 0 {
+		tools = append(tools, domain.LoadToolsTool(), domain.CallToolTool())
 	}
 	tools = slices.DeleteFunc(tools, func(t api.ToolDefinition) bool {
 		return t.Name == domain.ToolCompletion || t.Name == domain.ToolTaskComplete
@@ -286,23 +275,7 @@ func (r *agentRun) buildTools() ([]api.ToolDefinition, error) {
 	if len(r.cfg.Skills) > 0 {
 		tools = append(tools, domain.ActivateSkillTool(r.cfg.Skills))
 	}
-	for _, name := range r.revealedTools {
-		for _, c := range r.cfg.SearchableTools {
-			if c.Name == name {
-				tools = append(tools, searchableDefinition(c))
-			}
-		}
-	}
 	return domain.DisclosedTools(&r.cfg, tools), nil
-}
-
-func searchableDefinition(c api.SearchableTool) api.ToolDefinition {
-	def := api.ToolDefinition{Name: c.Name, Description: c.Description, Parameters: c.Schema}
-	if fn, ok := c.Schema["function"].(map[string]any); ok {
-		def.Description, _ = fn["description"].(string)
-		def.Parameters, _ = fn["parameters"].(map[string]any)
-	}
-	return def
 }
 
 // restore continues a run from the state its previous run carried over.
@@ -332,8 +305,6 @@ func (r *agentRun) restore(ctx workflow.Context, req AgentRunRequest, s *Continu
 	r.chainExpiresAt = s.ChainExpiresAt
 	r.runStartedAt = s.RunStartedAt
 	r.historyChunks = s.HistoryChunkCounter
-	r.activatedSources = s.ActivatedSources
-	r.revealedTools = s.RevealedTools
 	r.serviceCostUsed = s.ServiceCostUsed
 	r.llmCostUsed = s.LLMCostUsed
 	r.loop = s.Loop

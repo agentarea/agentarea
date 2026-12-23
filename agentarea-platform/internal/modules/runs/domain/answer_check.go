@@ -262,7 +262,11 @@ func FindLeaks(text string, toolNames []string, language string) []Leak {
 }
 
 // ToolNamesOf are the names a model could quote: each tool's name and, for MCP, its raw name.
-func ToolNamesOf(tools []api.ToolDefinition) []string {
+func ToolNamesOf(tools []api.ToolDefinition, onDemand []api.ToolSource) []string {
+	tools = slices.Clone(tools)
+	for _, s := range onDemand {
+		tools = append(tools, s.Tools...)
+	}
 	var names []string
 	for _, t := range tools {
 		if t.Name == "" {

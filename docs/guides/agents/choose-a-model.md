@@ -147,8 +147,8 @@ Two fields do more than describe:
 - **`context_window`** seeds context management and compaction. It has no
   default — a task whose model declares no positive window fails at startup with
   `InvalidExecutionSnapshot` rather than running against a guess.
-- **`default_context_strategy`** sets the per-model default of `static`,
-  `hybrid` or `dynamic`, which an agent may override.
+- **`default_context_strategy`** sets the model's [context
+  strategy](/concepts/agents/context-strategies), `static` or `hybrid`.
 
 Per-token costs drive budget accounting. Every paid call is metered, including
 context compaction, and a call that returns no token usage is an error rather

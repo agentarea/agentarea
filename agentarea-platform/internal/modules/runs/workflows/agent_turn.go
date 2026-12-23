@@ -106,24 +106,12 @@ func (r *agentRun) instruction() string {
 	if len(r.cfg.Skills) > 0 {
 		text += domain.SkillCatalog(r.cfg.Skills)
 	}
-	if r.dynamic() {
-		text += domain.ToolSourceCatalog(r.cfg.ToolProviders, r.activatedSources)
-	}
 	if truthyAny(r.metadata["project_id"]) {
 		text += "\n\nProject input files are available to shell commands in the " +
 			"`inputs/` directory of the sandbox. Use ordinary file operations " +
 			"such as `find inputs -maxdepth 2 -type f` to inspect them."
 	}
 	text += workspaceAttachmentPrompt(r.metadata["workspace_attachments"])
-	if !r.dynamic() && len(r.cfg.SearchableTools) > 0 {
-		var pool []api.SearchableTool
-		for _, c := range r.cfg.SearchableTools {
-			if !slices.Contains(r.revealedTools, c.Name) {
-				pool = append(pool, c)
-			}
-		}
-		text += domain.OpenAPICatalog(pool)
-	}
 	text += "\n\nInteraction contract: attempt the task autonomously with available " +
 		"context and tools. Do not invent missing facts, credentials, or authorization. " +
 		"Unavailable interaction alone does not block useful work. If an actual " +
@@ -407,7 +395,7 @@ func (r *agentRun) callLLM(ctx workflow.Context) (llmReply, error) {
 	conv := r.conversation()
 	req := LLMCallRequest{
 		Principal: r.principal, TaskID: r.taskID, ExecutionID: r.executionID, Iteration: r.iteration, Purpose: "turn",
-		Model: r.cfg.Model, Conversation: &conv, Messages: r.pendingPayload(), Tools: tools,
+		Model: r.cfg.Model, Conversation: &conv, Messages: r.pendingPayload(), Tools: tools, ToolCatalog: domain.OnDemandCatalog(r.cfg.OnDemand),
 		ReasoningEffort: effort, ReasoningMaxTokens: maxTokens, StreamText: true, Policy: r.cfg.Policy, Counters: r.counters(),
 	}
 	var res LLMCallResult
@@ -539,7 +527,7 @@ func (r *agentRun) processResponse(ctx workflow.Context, reply llmReply) error {
 		}
 	}
 	if strings.TrimSpace(content) == "" && len(reply.toolCalls) == 0 && reply.thinking != "" {
-		r.messages = append(r.messages, platformNudge("Your previous reply contained only reasoning, with no answer " +
+		r.messages = append(r.messages, platformNudge("Your previous reply contained only reasoning, with no answer "+
 			"and no tool call. Reply with your answer or call a tool."))
 	}
 	if strings.TrimSpace(content) != "" || len(reply.toolCalls) > 0 {
@@ -561,7 +549,7 @@ func (r *agentRun) processResponse(ctx workflow.Context, reply llmReply) error {
 		return r.watchForLoop(ctx, reply.toolCalls)
 	case strings.TrimSpace(content) != "" && reply.finishReason == "length":
 		r.truncatedReply += content
-		r.messages = append(r.messages, platformNudge("Your reply was cut off at the output limit. Continue exactly where " +
+		r.messages = append(r.messages, platformNudge("Your reply was cut off at the output limit. Continue exactly where "+
 			"it stopped, without repeating anything already written."))
 	case strings.TrimSpace(content) != "":
 		args := domain.PyDumps(domain.Ordered{{Key: "result", Value: strings.TrimSpace(r.truncatedReply + content)}, {Key: "artifacts", Value: []any{}}})

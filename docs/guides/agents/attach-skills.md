@@ -135,9 +135,8 @@ next model turn.
     replace the edit with the catalog's version, or leave it as it is.
   </Accordion>
   <Accordion title="Context is exhausted despite progressive disclosure">
-    Attaching many skills still costs their catalog entries. Consider the
-    `dynamic` context strategy — see
-    [context strategies](/concepts/agents/context-strategies) .
+    Attaching many skills still costs their catalog entries. Attach
+    only the skills the agent needs.
   </Accordion>
 </AccordionGroup>
 

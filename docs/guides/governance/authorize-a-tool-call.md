@@ -192,8 +192,8 @@ agent never attempting it rather than attempting and being refused.
   <Accordion title="A tool the model should not see is still in its context">
     Disclosure keeps tools that require approval, and always keeps the
     control-flow tools (`completion`, `task_complete` , `request_user_input` ,
-    `recall_history` , `read_file` , `activate_tool_source` ,
-    `load_tools` ) regardless of policy, so a restrictive rule cannot strand a
+    `recall_history` , `read_file` , `load_tools` ,
+    `call_tool` ) regardless of policy, so a restrictive rule cannot strand a
     run.
   </Accordion>
   <Accordion title="The call failed but not with a policy reason">

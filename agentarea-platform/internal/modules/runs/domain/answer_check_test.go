@@ -74,7 +74,8 @@ func TestAcceptRewrite(t *testing.T) {
 			t.Errorf("%q accepted", bad)
 		}
 	}
-	if names := ToolNamesOf([]api.ToolDefinition{{Name: "mcp__srv__fetch"}, {Name: "fetch"}}); len(names) != 3 || names[1] != "fetch" {
+	if names := ToolNamesOf([]api.ToolDefinition{{Name: "mcp__srv__fetch"}, {Name: "fetch"}},
+		[]api.ToolSource{{Tools: []api.ToolDefinition{{Name: "mcp__crm__list"}}}}); len(names) != 5 || names[1] != "fetch" || names[4] != "list" {
 		t.Fatalf("names = %v", names)
 	}
 }

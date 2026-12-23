@@ -832,7 +832,6 @@
       "answerCheckLanguage": "Answer language",
       "answerCheckLanguagePlaceholder": "ru, en, zh… (empty: any)",
       "answerCheckHint": "Models sometimes leak their internals into the reply: Chinese characters, tool names like web_search, internal codes, chunks of JSON, error texts, stray English words in a Russian answer. Chinese models do this more often.\n\nThe check looks for these traces in the final answer. If it finds any, the agent's model rewrites the answer once. The extra model call happens only when something is found.",
-      "loadModeHint": "All at once: on every step the model gets the full description of every tool of this connection. It never misses a tool, but each call spends more tokens.\n\nOn demand: the model sees only tool names with a short description and loads the full description of a tool when it needs it. Use it for connections with many tools.",
       "llmModel": "LLM Model",
       "runsOn": "Runs on",
       "runnerModel": "Model",
@@ -881,13 +880,6 @@
       "triggerStreamRequired": "Pick the stream this trigger listens to",
       "removeTool": "Remove {name}",
       "editTool": "Edit {name}",
-      "loadMode": {
-        "label": "How the agent sees operations",
-        "explicit": "Explicit",
-        "searchable": "Searchable",
-        "explicitHint": "Every operation's schema goes into every LLM call: simplest, but the context grows with the spec.",
-        "searchableHint": "Only names and descriptions go into the prompt; the agent loads the schemas it needs. Keeps cost flat for a large spec."
-      },
       "behavior": {
         "title": "Behavior",
         "note": "How the agent answers: rich UI in the chat, and a check of its answer before it is sent."

@@ -21,6 +21,8 @@ type CodeToolset struct {
 	Namespace   string
 	Description string
 	Methods     []CodeMethod
+	// Platform toolsets run the platform's own API; the others a run executes itself.
+	Platform bool
 }
 
 // ShortName is the namespace's last segment (Toolset.name).
@@ -85,9 +87,6 @@ func sandboxToolsets() []CodeToolset {
 	}
 }
 
-const codeDescription = "Call the agent's connections from TypeScript the agent writes: many calls, loops and filters " +
-	"in one step, with only the result in the conversation. Every call is still checked, approved, priced and logged on its own."
-
 // runtimeToolsets are the code toolsets runs executes itself, outside the
 // sandbox (context_toolset.py, web_toolset.py, media_toolset.py).
 func runtimeToolsets() []CodeToolset {
@@ -111,21 +110,6 @@ func runtimeToolsets() []CodeToolset {
 						"path":         str("Path in the workspace's files, e.g. projects/<project id>/wiki/index.md."),
 						"base_version": str("Version of the file being replaced; omit for a new file."),
 					}, "from", "path")}}, "files")},
-		}},
-		{Namespace: "agentarea/code", Description: codeDescription, Methods: []CodeMethod{
-			{Method: "run", Description: "Run TypeScript that calls this agent's connections. Each connection is an object on `tools`; " +
-				"a method takes one object of arguments and returns a promise. Do a whole job in one script: loop over pages, filter, join " +
-				"and count in code, and return only what you need to read, not raw answers. Make calls that do not depend on each other at " +
-				"once with Promise.all; one script may make up to 200.\n" +
-				"- Answers are parsed JSON, or text. Their shape is not declared: when you do not know it, first return one item.\n" +
-				"- A call that fails or is refused throws a ToolError; its message says why. Do not repeat a refused call.\n" +
-				"- A returned value too long for the conversation is saved whole as a file of the task; you get its path and a preview, " +
-				"and the shell can work on it.\n" +
-				"- describe(\"words\") returns the full declarations of the methods that match; console.log is shown to you as well.\n" +
-				"- Standard JavaScript only: no network, files, imports or timers. The clock stands still while the script runs.",
-				Parameters: obj(map[string]any{
-					"code": str("The body of an async function, in TypeScript: use await and return, no imports or exports."),
-				}, "code")},
 		}},
 		{Namespace: "agentarea/web", Description: "Search the web and read web pages into the conversation.", Methods: []CodeMethod{
 			{Method: "fetch_webpage", Description: "Read a public web page (HTML, text or JSON) and return its text and links. " +
@@ -211,7 +195,7 @@ func platformToolsets() ([]CodeToolset, error) {
 	for _, t := range tools.PlatformPinned.Tools {
 		ts, ok := byName[t.Toolset]
 		if !ok {
-			ts = &CodeToolset{Namespace: "agentarea/" + t.Toolset}
+			ts = &CodeToolset{Namespace: "agentarea/" + t.Toolset, Platform: true}
 			byName[t.Toolset] = ts
 			order = append(order, t.Toolset)
 		}

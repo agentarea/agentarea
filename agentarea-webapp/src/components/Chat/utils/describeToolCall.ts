@@ -93,7 +93,7 @@ export function describeToolCall(
   }
 
   // Shell / command execution
-  if (/(^code$|shell|bash|terminal|command|cmd|execute|exec|run_)/.test(n)) {
+  if (/(shell|bash|terminal|command|cmd|execute|exec|run_)/.test(n)) {
     const cmd = pick(a, ["command", "cmd", "script", "code"]);
     return cmd
       ? { text: "Ran", code: truncate(cmd) }
@@ -244,7 +244,7 @@ function toolCategory(toolName: string): ToolCategory {
   const n = (toolName || "").toLowerCase();
   if (n === "run_skill_script") return "ran";
   if (n === "activate_skill" || n.includes("skill")) return "skill";
-  if (/(^code$|shell|bash|terminal|command|cmd|execute|exec|run_)/.test(n))
+  if (/(shell|bash|terminal|command|cmd|execute|exec|run_)/.test(n))
     return "ran";
   if (
     n.startsWith("delegate") ||

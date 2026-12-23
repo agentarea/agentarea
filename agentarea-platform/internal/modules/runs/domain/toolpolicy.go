@@ -20,15 +20,15 @@ const (
 
 // Workflow built-in tool names (agentarea_governance.domain.tool_calls).
 const (
-	ToolCompletion         = "completion"
-	ToolTaskComplete       = "task_complete"
-	ToolRequestUserInput   = "request_user_input"
-	ToolRecallHistory      = "recall_history"
-	ToolReadFile           = "read_file"
-	ToolActivateToolSource = "activate_tool_source"
-	ToolActivateSkill      = "activate_skill"
-	ToolLoadTools          = "load_tools"
-	ToolWait               = "wait"
+	ToolCompletion       = "completion"
+	ToolTaskComplete     = "task_complete"
+	ToolRequestUserInput = "request_user_input"
+	ToolRecallHistory    = "recall_history"
+	ToolReadFile         = "read_file"
+	ToolActivateSkill    = "activate_skill"
+	ToolLoadTools        = "load_tools"
+	ToolCallTool         = "call_tool"
+	ToolWait             = "wait"
 )
 
 // FilesToolset is the code toolset of the task's files; read_file runs on its caller.
@@ -49,7 +49,7 @@ func Unmetered(name string) bool { return name == ToolCompletion || name == Tool
 func ControlFlowTool(name string) bool {
 	switch name {
 	case ToolCompletion, ToolTaskComplete, ToolRequestUserInput, ToolRecallHistory, ToolReadFile,
-		ToolActivateToolSource, ToolActivateSkill, ToolLoadTools, ToolWait:
+		ToolActivateSkill, ToolLoadTools, ToolCallTool, ToolWait:
 		return true
 	}
 	return false

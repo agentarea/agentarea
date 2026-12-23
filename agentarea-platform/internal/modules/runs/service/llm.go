@@ -28,12 +28,14 @@ type LLMCall struct {
 	NextSeq             *int64
 	Pending             []domain.Entry
 	Tools               []api.ToolDefinition
-	Temperature         *float64
-	MaxTokens           *int
-	ReasoningEffort     string
-	ReasoningMaxTokens  *int
-	StreamText          bool
-	Policy              api.Policy
+	// ToolCatalog names the tools on demand; the model reaches them with call_tool.
+	ToolCatalog        string
+	Temperature        *float64
+	MaxTokens          *int
+	ReasoningEffort    string
+	ReasoningMaxTokens *int
+	StreamText         bool
+	Policy             api.Policy
 	// Stopped reports whether the run asked the call to stop (not a worker shutdown).
 	Stopped func() bool
 }
@@ -199,6 +201,7 @@ func (s *Service) callLLM(ctx context.Context, p Principal, in LLMCall) (LLMResu
 	if err != nil {
 		return LLMResult{}, err
 	}
+	messages = domain.WithToolsOnDemand(messages, in.Tools, in.ToolCatalog)
 	maxTokens, err := maxTokensFor(in.MaxTokens, in.Model.MaxOutputTokens, in.Policy)
 	if err != nil {
 		return LLMResult{}, err
@@ -241,7 +244,7 @@ func (s *Service) callLLM(ctx context.Context, p Principal, in LLMCall) (LLMResu
 		onChunk(modelsapi.Chunk{Final: true, Index: reply.ChunkCount})
 	}
 	return LLMResult{
-		Content: reply.Content, Thinking: reply.Thinking, ToolCalls: replyToolCalls(reply.ToolCalls), Cost: charge.Amount,
+		Content: reply.Content, Thinking: reply.Thinking, ToolCalls: domain.CalledTools(replyToolCalls(reply.ToolCalls)), Cost: charge.Amount,
 		ProviderCostUSD: reply.ProviderCostUSD, Currency: charge.Currency, ManagedBy: in.Model.ManagedBy,
 		Usage: reply.Usage, Billing: charge, Interrupted: reply.Interrupted, FinishReason: reply.FinishReason, Quota: reply.Quota,
 	}, nil

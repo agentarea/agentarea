@@ -86,17 +86,16 @@ Do this through the API when you are scripting or testing. The dashboard at
   </Step>
 
   <Step title="Choose a context strategy">
-    Leave this alone unless you have a reason. The default is `hybrid`, resolved as
-    `agent override > model default > hybrid`.
+    Leave this alone unless you have a reason. The default is `hybrid`; a model's
+    spec may set another.
 
-    | Strategy | Tools | Large tool output |
-    |---|---|---|
-    | `static` | all loaded up front | kept inline |
-    | `hybrid` | all loaded up front | offloaded to object storage |
-    | `dynamic` | catalog plus an activation tool | offloaded |
+    | Strategy | Large tool output |
+    |---|---|
+    | `static` | kept inline |
+    | `hybrid` | offloaded to object storage |
 
-    Use `dynamic` when the attached tool set is large enough to crowd the context
-    window. See [context strategies](/concepts/agents/context-strategies).
+    A large set of attached tools needs no setting: heavy connections are
+    reached [on demand](/concepts/agents/context-strategies#tools-on-demand).
   </Step>
 </Steps>
 

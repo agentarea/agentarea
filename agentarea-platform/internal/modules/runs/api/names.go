@@ -28,7 +28,6 @@ const (
 	ActivityCallLLM                   = "call_llm_activity"
 	ActivityCompactMessages           = "compact_messages_activity"
 	ActivityExecuteTool               = "execute_mcp_tool_activity"
-	ActivityRunScript                 = "run_script_activity"
 	ActivityGetRemoteTask             = "get_remote_task_activity"
 	ActivityCancelRemoteTask          = "cancel_remote_task_activity"
 	ActivityReleaseTaskServers        = "release_task_servers_activity"
