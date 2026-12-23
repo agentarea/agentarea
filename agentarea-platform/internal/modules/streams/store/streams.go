@@ -437,7 +437,7 @@ func (Streams) UpdateProcessor(ctx context.Context, s db.Session, sub domain.Sub
 		return domain.Subscription{}, err
 	}
 	r, err := New(s.Q()).UpdateProcessor(ctx, UpdateProcessorParams{Code: text(sub.Code), OutputStreamIds: o, Filter: f,
-		Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: id})
+		Now: naive(now), CreatedBy: sub.CreatedBy, Status: sub.Status, StartedAt: tz(sub.StartedAt), WorkspaceID: s.Workspace().ID(), ID: id})
 	if err != nil {
 		return domain.Subscription{}, err
 	}

@@ -18,7 +18,8 @@ WHERE workspace_id = @workspace_id AND id = @id AND status = 'active'
   AND (expires_at IS NULL OR expires_at > now());
 
 -- name: UpdateProcessor :one
-UPDATE stream_subscriptions SET code = @code, output_stream_ids = @output_stream_ids, filter = @filter, updated_at = @now
+UPDATE stream_subscriptions SET code = @code, output_stream_ids = @output_stream_ids, filter = @filter, updated_at = @now,
+    created_by = @created_by, status = @status, started_at = @started_at
 WHERE workspace_id = @workspace_id AND id = @id
 RETURNING *;
 

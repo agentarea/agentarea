@@ -458,3 +458,49 @@ func TestResumingAStoppedSourceHandsItToTheCallerWhenItsCreatorIsGone(t *testing
 		t.Fatalf("a present member's source = %+v %v", got, err)
 	}
 }
+
+// A member's code, forwards and outside deliveries stop with their other work; a processor
+// starts again, for whoever saves it.
+func TestStoppingARemovedMembersWorkPausesTheirSubscriptions(t *testing.T) {
+	g := newRemovalRig(t)
+	in, err := g.svc.CreateStream(g.ctx, "in-"+uuid.NewString()[:6], "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := g.svc.CreateStream(g.ctx, "out-"+uuid.NewString()[:6], "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const code = "def process(event):\n    return None\n"
+	mine, err := g.svc.CreateProcessor(g.ctx, in.ID, []string{out.ID}, code, domain.EventFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u2, _ := storetest.Caller(context.Background(), g.ws, "u2")
+	theirs, err := g.svc.CreateProcessor(u2, in.ID, []string{out.ID}, code, domain.EventFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := func(id string) string {
+		return g.scalar(t, `SELECT status || ' ' || created_by FROM stream_subscriptions WHERE id = $1`, id)
+	}
+	g.members.Gone["u1"] = true
+	g.ended(t, identityapi.WorkKeep, time.Now())
+	if got := status(mine.ID); got != "active u1" {
+		t.Fatalf("kept work is %q", got)
+	}
+	g.ended(t, identityapi.WorkStop, time.Now())
+	if got, other := status(mine.ID), status(theirs.ID); got != "paused u1" || other != "active u2" {
+		t.Fatalf("u1's %q, u2's %q", got, other)
+	}
+	changed := code + "# reviewed\n"
+	if _, err := g.svc.UpdateProcessor(u2, in.ID, mine.ID, service.ProcessorPatch{Code: &changed}); err != nil {
+		t.Fatal(err)
+	}
+	if got := status(mine.ID); got != "active u2" {
+		t.Fatalf("saved by u2 it is %q", got)
+	}
+	if fresh := g.scalar(t, `SELECT (started_at > created_at::timestamptz)::text FROM stream_subscriptions WHERE id = $1`, mine.ID); fresh != "true" {
+		t.Fatal("it would run on events from while it was paused")
+	}
+}

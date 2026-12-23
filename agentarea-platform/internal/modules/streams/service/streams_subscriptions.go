@@ -297,6 +297,17 @@ func (s *Service) UpdateProcessor(ctx context.Context, streamID, subID string, p
 		if p.Filter != nil {
 			sub.Filter = p.Filter.Dump()
 		}
+		// A processor stopped by its creator's removal runs again for whoever saves it, from now on.
+		gone, err := s.creatorGone(ctx, sess, sub.CreatedBy)
+		if err != nil {
+			return err
+		}
+		if gone {
+			sub.CreatedBy = c.UserID
+		}
+		if sub.Status == domain.SubPaused {
+			sub.Status, sub.StartedAt = domain.SubActive, s.now()
+		}
 		if out, err = s.ss.UpdateProcessor(ctx, sess, sub, s.now()); err != nil {
 			return err
 		}

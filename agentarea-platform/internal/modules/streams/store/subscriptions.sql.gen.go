@@ -443,8 +443,9 @@ func (q *Queries) TriggerIDsOnStream(ctx context.Context, arg TriggerIDsOnStream
 }
 
 const updateProcessor = `-- name: UpdateProcessor :one
-UPDATE stream_subscriptions SET code = $1, output_stream_ids = $2, filter = $3, updated_at = $4
-WHERE workspace_id = $5 AND id = $6
+UPDATE stream_subscriptions SET code = $1, output_stream_ids = $2, filter = $3, updated_at = $4,
+    created_by = $5, status = $6, started_at = $7
+WHERE workspace_id = $8 AND id = $9
 RETURNING id, workspace_id, created_by, created_at, updated_at, stream_id, kind, trigger_id, filter, output_stream_ids, status, started_at, external_id, subscriber, callback_url, secret_name, expires_at, verified_at, last_delivery_at, last_error, failed_since, code, task_id
 `
 
@@ -453,6 +454,9 @@ type UpdateProcessorParams struct {
 	OutputStreamIds []byte
 	Filter          []byte
 	Now             pgtype.Timestamp
+	CreatedBy       string
+	Status          string
+	StartedAt       pgtype.Timestamptz
 	WorkspaceID     string
 	ID              uuid.UUID
 }
@@ -463,6 +467,9 @@ func (q *Queries) UpdateProcessor(ctx context.Context, arg UpdateProcessorParams
 		arg.OutputStreamIds,
 		arg.Filter,
 		arg.Now,
+		arg.CreatedBy,
+		arg.Status,
+		arg.StartedAt,
 		arg.WorkspaceID,
 		arg.ID,
 	)

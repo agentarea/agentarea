@@ -134,7 +134,8 @@ personal connections lent to agents, and their runs that have not finished.
 - **Stop** (`work=stop`): everything they own stops and nothing is deleted.
   Their triggers are switched off and marked `needs_owner`, with any batch
   waiting to fire closed; their stream sources stop polling and refuse
-  webhooks; every loan of their personal connections is withdrawn, so an agent
+  webhooks; the processors, forwards and outside event deliveries they set up
+  are paused; every loan of their personal connections is withdrawn, so an agent
   calling through one is refused as not lent; their unfinished runs are
   cancelled.
 
@@ -150,7 +151,8 @@ again makes whoever does it its creator. A stopped stream source starts again
 with `POST /v1/workspaces/{workspace}/streams/{stream_id}/sources/{source_id}/resume`
 (or the `streams_resume_source` tool), which needs the same right as changing
 the source; it becomes the caller's, and a webhook source keeps its URL. A
-withdrawn loan is lent again by attaching the connection to the agent.
+paused processor runs again, from then on, for whoever saves it; a paused
+forward is deleted and created again. A withdrawn loan is lent again by attaching the connection to the agent.
 
 A trigger whose creator had already left before removals carried this choice
 was marked kept when this arrived (with no `kept_by`), so it fires as before.
