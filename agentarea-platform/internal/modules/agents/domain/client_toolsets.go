@@ -103,7 +103,7 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 		{Namespace: "agentarea/streams", Name: "streams", DisplayName: "Event Streams", Description: "Create event streams and forwards between them; read what arrived, who listened and what they decided.", Methods: []ClientPlatformToolsetMethod{
 			{Name: "create", DisplayName: "Create stream", Description: "Create a stream. Its events are kept for the deployment's retention.", Effect: "write"},
 			{Name: "create_forward", DisplayName: "Create stream forward", Description: "Copy every matching event of this stream into the output streams.", Effect: "write"},
-			{Name: "create_processor", DisplayName: "Create stream processor", Description: "Run Python you write over every event of this stream; it writes new events.", Effect: "write"},
+			{Name: "create_processor", DisplayName: "Create stream processor", Description: "Run Python you write over every event of this stream; it writes new events.", Effect: "privileged"},
 			{Name: "create_source", DisplayName: "Add source to stream", Description: "Add a webhook or poll source to a stream; a webhook source returns its public URL.", Effect: "write"},
 			{Name: "delete", DisplayName: "Delete stream", Description: "Delete a stream and its events, sources and subscriptions.", Effect: "destructive"},
 			{Name: "delete_forward", DisplayName: "Delete stream forward", Description: "Remove a forward of this stream; ``subscription_id`` is from ``streams_list_subscriptions``.", Effect: "destructive"},
@@ -117,7 +117,7 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "list_subscriptions", DisplayName: "List stream subscriptions", Description: "List the triggers, forwards and processors that receive a stream's events.", Effect: "read"},
 			{Name: "replay_event", DisplayName: "Replay a stream event", Description: "Append a copy of a stored event to its stream as a new arrival; only its sender or a workspace admin.", Effect: "write"},
 			{Name: "resume_source", DisplayName: "Start a stopped stream source", Description: "Start a source again that removing the member who added it stopped; it becomes yours when that member is gone.", Effect: "write"},
-			{Name: "update_processor", DisplayName: "Update stream processor", Description: "Change a processor's code, outputs or filter; the next event runs the change.", Effect: "write"},
+			{Name: "update_processor", DisplayName: "Update stream processor", Description: "Change a processor's code, outputs or filter; the next event runs the change.", Effect: "privileged"},
 			{Name: "update_source", DisplayName: "Change who may write to a source", Description: "Change who may write to a source whose type admits senders (Telegram).", Effect: "write"},
 		}},
 		{Namespace: "agentarea/stream_events", Name: "stream_events", DisplayName: "Stream Events", Description: "Read the events a stream recorded after a cursor or since a time, or monitor a stream so its new events come into the running task.", Methods: []ClientPlatformToolsetMethod{

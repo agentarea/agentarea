@@ -216,7 +216,7 @@ func streamTools(s streamsapi.PlatformStreams) map[string]toolDef {
 			return s.ReplayEvent(ctx, c, in.EventID)
 		}},
 		"delete_forward": {title: "Delete stream forward", effect: effectDestructive, idempotent: true, call: subscriptionDelete(s.DeleteForward)},
-		"create_processor": {title: "Create stream processor", effect: effectWrite, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		"create_processor": {title: "Create stream processor", effect: effectPrivileged, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
 				StreamID    string         `json:"stream_id"`
 				Outputs     []string       `json:"output_stream_ids"`
@@ -228,7 +228,7 @@ func streamTools(s streamsapi.PlatformStreams) map[string]toolDef {
 			}
 			return s.CreateProcessor(ctx, c, in.StreamID, in.Outputs, in.Code, in.EventFilter)
 		}},
-		"update_processor": {title: "Update stream processor", effect: effectWrite, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		"update_processor": {title: "Update stream processor", effect: effectPrivileged, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
 				StreamID       string         `json:"stream_id"`
 				SubscriptionID string         `json:"subscription_id"`

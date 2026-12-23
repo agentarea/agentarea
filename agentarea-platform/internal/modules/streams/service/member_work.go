@@ -49,7 +49,7 @@ func (s *Service) RecordRemovalChoice(ctx context.Context, sess db.Session, user
 
 // MembershipEndedHandler is the outbox relay's side of a removal in streams: keep (or an event
 // from before removals carried the choice) marks the member's triggers kept; stop parks them and
-// stops their stream sources. A removal that no longer stands (the member is back, or was
+// stops their stream sources, processors, forwards and outside deliveries. A removal that no longer stands (the member is back, or was
 // removed again since) changes nothing, and what they created after it is never touched. Both
 // change nothing when run again.
 func (s *Service) MembershipEndedHandler(ctx context.Context, sess db.Session, e identityapi.MembershipEnded) error {
@@ -80,8 +80,19 @@ func (s *Service) MembershipEndedHandler(ctx context.Context, sess db.Session, e
 	if len(ts) > 0 {
 		s.log.InfoContext(ctx, "Triggers stopped: their creator was removed", "user_id", e.UserID, "triggers", len(ts))
 	}
-	_, err = store.MemberWork{}.StopSources(ctx, sess, e.UserID, s.now(), e.OccurredAt)
-	return err
+	if _, err := (store.MemberWork{}).StopSources(ctx, sess, e.UserID, s.now(), e.OccurredAt); err != nil {
+		return err
+	}
+	streams, err := store.MemberWork{}.PauseSubscriptions(ctx, sess, e.UserID, s.now(), e.OccurredAt)
+	if err != nil {
+		return err
+	}
+	for _, id := range streams {
+		if err := subscriptionsChanged(ctx, sess, actor, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // parkNow parks t in sess, then cancels the batches it closed and pauses its cron schedule. The

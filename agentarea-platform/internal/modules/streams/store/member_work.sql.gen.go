@@ -133,6 +133,47 @@ func (q *Queries) MemberTriggersToPark(ctx context.Context, arg MemberTriggersTo
 	return items, nil
 }
 
+const pauseMemberSubscriptions = `-- name: PauseMemberSubscriptions :many
+UPDATE stream_subscriptions SET status = 'paused', updated_at = $1
+WHERE workspace_id = $2 AND created_by = $3 AND status = 'active'
+  AND kind IN ('processor', 'forward', 'external') AND created_at <= $4::timestamp
+RETURNING stream_id
+`
+
+type PauseMemberSubscriptionsParams struct {
+	Now         pgtype.Timestamp
+	WorkspaceID string
+	CreatedBy   string
+	Before      pgtype.Timestamp
+}
+
+// Processors, forwards and outside deliveries act for whoever set them up, as sources do; a
+// trigger's own subscription stops with its trigger.
+func (q *Queries) PauseMemberSubscriptions(ctx context.Context, arg PauseMemberSubscriptionsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, pauseMemberSubscriptions,
+		arg.Now,
+		arg.WorkspaceID,
+		arg.CreatedBy,
+		arg.Before,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var stream_id uuid.UUID
+		if err := rows.Scan(&stream_id); err != nil {
+			return nil, err
+		}
+		items = append(items, stream_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const resumeSource = `-- name: ResumeSource :one
 UPDATE stream_sources SET stopped_at = NULL, created_by = $1, updated_at = $2
 WHERE workspace_id = $3 AND stream_id = $4 AND id = $5

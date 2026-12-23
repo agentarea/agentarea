@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -66,6 +67,23 @@ func (MemberWork) ToPark(ctx context.Context, s db.Session, userID string, befor
 func (MemberWork) StopSources(ctx context.Context, s db.Session, userID string, at, before time.Time) (int64, error) {
 	return New(s.Q()).StopMemberSources(ctx, StopMemberSourcesParams{At: tz(at), WorkspaceID: s.Workspace().ID(), CreatedBy: userID,
 		Before: naive(before)})
+}
+
+// PauseSubscriptions pauses the member's processors, forwards and outside deliveries, and
+// answers the streams they read.
+func (MemberWork) PauseSubscriptions(ctx context.Context, s db.Session, userID string, now, before time.Time) ([]string, error) {
+	ids, err := New(s.Q()).PauseMemberSubscriptions(ctx, PauseMemberSubscriptionsParams{Now: naive(now), WorkspaceID: s.Workspace().ID(),
+		CreatedBy: userID, Before: naive(before)})
+	if err != nil {
+		return nil, err
+	}
+	streams := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if !slices.Contains(streams, id.String()) {
+			streams = append(streams, id.String())
+		}
+	}
+	return streams, nil
 }
 
 // TakeOver makes userID the creator of the trigger and of its stream subscription and clears
