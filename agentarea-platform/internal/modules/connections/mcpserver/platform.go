@@ -93,7 +93,12 @@ func (p *Platform) Toolsets() []string {
 func (p *Platform) Handler(mount string) http.Handler {
 	endpoint := &Endpoint{Info: p.info, Log: p.log, Backend: p.backend, Events: p.eventsHandler()}
 	prefix := strings.Trim(strings.TrimSuffix(mount, "/{workspace}"), "/")
-	authed := p.auth.Wrap(endpoint, func(r *http.Request) Mount {
+	served := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		e := *endpoint
+		e.Info.Instructions += p.leftOut(r)
+		e.ServeHTTP(w, r)
+	})
+	authed := p.auth.Wrap(served, func(r *http.Request) Mount {
 		if !p.pinned(mount) {
 			return Mount{}
 		}
@@ -109,6 +114,9 @@ func (p *Platform) Handler(mount string) http.Handler {
 		if err != nil {
 			WriteError(w, http.StatusBadRequest, nil, &Error{Code: CodeInvalidParams, Message: err.Error()})
 			return
+		}
+		if sel == nil && p.onMCPHost(r) {
+			sel = p.usual()
 		}
 		authed.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), selectionKey{}, sel)))
 	})
@@ -212,8 +220,55 @@ func (p *Platform) pinned(mount string) bool { return strings.Contains(mount, "{
 
 type selectionKey struct{}
 
+// usualToolsets are what the host that serves only MCP offers when the address names no
+// toolset: work with agents, their runs, connected apps and files. Who may do what, keys
+// and money, and the wiring of events and schedules are asked for by name.
+func usualToolsets() []string {
+	return []string{"workspaces", "agents", "runs", "projects", "workspace_files", "inbox", "connections", "tools", "models"}
+}
+
+// The names ?toolsets= takes beside the toolsets' own.
+const (
+	selectUsual = "default"
+	selectAll   = "all"
+)
+
+func (p *Platform) usual() []mcpserve.Toolset {
+	return slices.DeleteFunc(slices.Clone(p.toolsets), func(t mcpserve.Toolset) bool { return !slices.Contains(usualToolsets(), t.Name()) })
+}
+
+func (p *Platform) onMCPHost(r *http.Request) bool {
+	return p.auth.MCPURL != "" && PublicBase(p.auth.APIURL, p.auth.MCPURL, r.Host) == p.auth.MCPURL
+}
+
+// leftOut tells the model which toolsets this address does not list and how the user adds
+// one, so that it does not take a tool it cannot see for one that does not exist.
+func (p *Platform) leftOut(r *http.Request) string {
+	sel, _ := r.Context().Value(selectionKey{}).([]mcpserve.Toolset)
+	if sel == nil {
+		return ""
+	}
+	var names []string
+	for _, t := range p.toolsets {
+		if !slices.Contains(sel, t) {
+			names = append(names, t.Name())
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return "\n\nNot listed at this address\n- AgentArea also has these toolsets: " + strings.Join(names, ", ") + ". When a task needs one, do not say " +
+		"AgentArea cannot do it. " + p.howToAdd(r, names[0])
+}
+
+func (p *Platform) howToAdd(r *http.Request, toolset string) string {
+	return "Tell the user to add it to the address of this connection, for example " + PublicBase(p.auth.APIURL, p.auth.MCPURL, r.Host) +
+		r.URL.Path + "?" + ToolsetsParam + "=" + selectUsual + "," + toolset + ", and reconnect."
+}
+
 // selection is ToolsetSelectionMiddleware: ?toolsets= names toolsets by name
-// or namespace; nil serves every toolset, an unknown name is refused.
+// or namespace, "default" the usual ones and "all" every one; nil when it is absent,
+// an unknown name is refused.
 func (p *Platform) selection(r *http.Request) ([]mcpserve.Toolset, error) {
 	values, ok := r.URL.Query()[ToolsetsParam]
 	if !ok {
@@ -227,18 +282,27 @@ func (p *Platform) selection(r *http.Request) ([]mcpserve.Toolset, error) {
 			}
 		}
 	}
-	available := strings.Join(p.Toolsets(), ", ")
+	available := strings.Join(append(p.Toolsets(), selectUsual, selectAll), ", ")
 	if len(names) == 0 {
 		return nil, errors.New("'" + ToolsetsParam + "' names no toolset. Available: " + available)
 	}
 	var out []mcpserve.Toolset
 	for _, n := range names {
-		t := p.resolve(n)
-		if t == nil {
+		var named []mcpserve.Toolset
+		switch t := p.resolve(n); {
+		case t != nil:
+			named = []mcpserve.Toolset{t}
+		case n == selectUsual:
+			named = p.usual()
+		case n == selectAll:
+			named = p.toolsets
+		default:
 			return nil, errors.New("Unknown toolset '" + n + "'. Available: " + available)
 		}
-		if !slices.Contains(out, t) {
-			out = append(out, t)
+		for _, t := range named {
+			if !slices.Contains(out, t) {
+				out = append(out, t)
+			}
 		}
 	}
 	return out, nil
@@ -309,9 +373,11 @@ func (b *platformBackend) ListTools(ctx context.Context) ([]Tool, error) {
 	return out, nil
 }
 
-func (b *platformBackend) owner(name string) mcpserve.Toolset {
+func (b *platformBackend) owner(name string) mcpserve.Toolset { return ownerOf(b.served, name) }
+
+func ownerOf(toolsets []mcpserve.Toolset, name string) mcpserve.Toolset {
 	var best mcpserve.Toolset
-	for _, t := range b.served {
+	for _, t := range toolsets {
 		if strings.HasPrefix(name, t.Name()+"_") && (best == nil || len(t.Name()) > len(best.Name())) {
 			best = t
 		}
@@ -322,6 +388,10 @@ func (b *platformBackend) owner(name string) mcpserve.Toolset {
 func (b *platformBackend) CallTool(ctx context.Context, name string, args json.RawMessage) (any, error) {
 	t := b.owner(name)
 	if t == nil {
+		if left := ownerOf(b.p.toolsets, name); left != nil {
+			return errorResult(name + " is not listed at this address of AgentArea. The user can add '" + left.Name() + "' to " + ToolsetsParam +
+				" in the address of this connection, for example ?" + ToolsetsParam + "=" + selectUsual + "," + left.Name() + ", and reconnect."), nil
+		}
 		return errorResult("Unknown tool: " + name), nil
 	}
 	if b.p.scoped(t) {
