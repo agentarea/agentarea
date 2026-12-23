@@ -57,14 +57,30 @@ func TestAChatMessageWithoutTriggerTextIsExactlyTheMessage(t *testing.T) {
 	assertEventKept(t, in, data)
 }
 
-func TestAChatMessageFollowsTheTriggerTextLabelled(t *testing.T) {
+func TestAChatTriggersTextIsToldBesideTheMessage(t *testing.T) {
 	e, data := chatEvent("what can you do?")
 	tr := domain.Trigger{Name: "Assistant", Type: "stream", TaskParameters: map[string]any{"text": "Answer politely."}}
 	in := fireOn(t, tr, e, data)
-	if in.ask != "Answer politely." || in.message != "Answer politely.\n\n## Message\n\nwhat can you do?" {
-		t.Errorf("the trigger text leads, the message follows labelled:\n%s", in.message)
+	in.chat = "## The chat"
+	if in.message != "what can you do?" {
+		t.Errorf("the task is what the person wrote, not:\n%s", in.message)
+	}
+	params := in.stamp(map[string]any{})
+	if params[runsapi.ParamMessageContext] != "## How to handle this message\n\nAnswer politely.\n\n## The chat" ||
+		params[runsapi.ParamFollowUpContext] != "## The chat" {
+		t.Errorf("told beside it: %q, with a follow-up: %q", params[runsapi.ParamMessageContext], params[runsapi.ParamFollowUpContext])
 	}
 	assertEventKept(t, in, data)
+}
+
+func TestASavedTaskKeepsItsAskOverAChatMessage(t *testing.T) {
+	e, data := chatEvent("what can you do?")
+	ev := StreamTriggerEvent(e, "Assistant", nil)
+	ev.Data = data
+	in, _, err := composeTaskInput(domain.Trigger{Type: "stream"}, data, &ev, &TaskDefinitionText{Description: "Answer politely."})
+	if err != nil || in.message != "Answer politely.\n\n## Message\n\nwhat can you do?" || in.instructions != "" {
+		t.Errorf("a saved task, whose result may be checked against its ask: %v\n%s", err, in.message)
+	}
 }
 
 func TestAnEventWithoutTextKeepsItsEventBlock(t *testing.T) {

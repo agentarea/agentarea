@@ -13,8 +13,15 @@ import (
 const FirstMessageIsTheTask = "The user's messages in this conversation are the task. The first one stays in view for " +
 	"the whole run; act on the latest one, with the earlier ones as its context."
 
+// ChatPromptSection is for a run people follow in a messenger's chat.
+const ChatPromptSection = `
+# Progress in the chat
+
+People follow this run in a chat while you work. In the same turn as your tool calls, write one short sentence that says what you are looking up or doing, in the language of their message and in plain words, without tool names. The next one replaces it and your answer replaces them all, so keep anything they need for the answer. When you need no tools, just answer.
+`
+
 // SystemPrompt is PromptBuilder.build_system_prompt.
-func SystemPrompt(agentName, instruction, goal string, criteria []string, a2ui bool, now time.Time) string {
+func SystemPrompt(agentName, instruction, goal string, criteria []string, a2ui, chat bool, now time.Time) string {
 	var kept []string
 	for _, c := range criteria {
 		if strings.TrimSpace(c) != "" {
@@ -32,6 +39,9 @@ func SystemPrompt(agentName, instruction, goal string, criteria []string, a2ui b
 		"{success_criteria}", criteriaText,
 		"{started_at}", now.UTC().Format("2006-01-02 15:04"),
 	).Replace(SystemPromptTemplate)
+	if chat {
+		prompt += ChatPromptSection
+	}
 	if a2ui {
 		prompt += A2UIPromptSection
 	}

@@ -1921,7 +1921,8 @@
       "messageStoredSeparately": "The message is stored separately and is not shown here.",
       "publishedFiles": "{count, plural, one {Published # file} other {Published # files}}",
       "streamEvent": "Event from stream {stream}",
-      "streamEventUnnamed": "Event from a stream"
+      "streamEventUnnamed": "Event from a stream",
+      "messageContext": "Context for the agent"
     },
     "runnerOffline": "{name} is offline: the task waits up to 10 minutes for it to come back.",
     "delegation": {

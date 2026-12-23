@@ -19,9 +19,10 @@ const (
 	sessionPage = 100
 	// sessionScan is the most it reads looking for the turn that opened the conversation.
 	sessionScan = 2000
-	// overheardMessages and overheardRunes are how much of a chat many people read a task is told:
-	// its latest messages, each cut to so many characters.
-	overheardMessages = 30
+	// overheardMessages, overheardFor and overheardRunes are how much of a chat many people read a
+	// task is told: its latest messages, how old they may be, and how much of each.
+	overheardMessages = 15
+	overheardFor      = 24 * time.Hour
 	overheardRunes    = 1000
 	// botHandleTTL is how long a bot's handle is kept before the messenger is asked again.
 	botHandleTTL = time.Hour
@@ -107,8 +108,8 @@ func (s *Service) botHandle(ctx context.Context, ws scope.Workspace, e domain.Ev
 }
 
 // Overheard tells the agent what surrounds a message written in a chat many people read: who wrote
-// it, the message it answers and the chat's latest messages; "" in a private chat or for a type
-// that says nothing of it.
+// it, the message it answers and what was said since the agent last took a message there; "" in a
+// private chat or for a type that says nothing of it.
 func (s *Service) Overheard(ctx context.Context, ws scope.Workspace, e domain.Event, door Door) (string, error) {
 	from, ok := senderOf(door.Admission, e.Data)
 	if !ok || from.private || e.SessionKey == nil {
@@ -133,14 +134,29 @@ func (s *Service) Overheard(ctx context.Context, ws scope.Workspace, e domain.Ev
 		author, _ := domain.RenderFirst(o.QuotedAuthor, current)
 		lines = append(lines, "", "It answers this message:", chatLine(author, quoted))
 	}
+	var bot map[string]any
+	if entry.Conversation.NamesBot() {
+		name, err := s.botHandle(ctx, ws, e)
+		if err != nil {
+			return "", err
+		}
+		bot = map[string]any{"bot": map[string]any{"username": name}}
+	}
 	var earlier []string
 	for r, err := range s.sessionEvents(ctx, ws, e) {
 		if err != nil {
 			return "", err
 		}
+		if e.ReceivedAt.Sub(r.ReceivedAt) > overheardFor {
+			break
+		}
 		tc, err := s.eventContext(ctx, r.Event)
 		if err != nil {
 			return "", err
+		}
+		tc.Values = bot
+		if r.Reacted > 0 && entry.Conversation.Turn(tc) == domain.TurnOpens {
+			break
 		}
 		text, ok := domain.RenderFirst(o.Text, tc)
 		if !ok && len(r.Attachments) > 0 {
@@ -156,7 +172,7 @@ func (s *Service) Overheard(ctx context.Context, ws scope.Workspace, e domain.Ev
 		}
 	}
 	if len(earlier) > 0 {
-		lines = append(lines, "", "Earlier messages of the chat, oldest first, times in UTC. Your own answers are not among them:")
+		lines = append(lines, "", "Said there since you last took a message, oldest first, times in UTC:")
 		for i := len(earlier) - 1; i >= 0; i-- {
 			lines = append(lines, earlier[i])
 		}

@@ -9,31 +9,32 @@ import { useFormatTimestamp } from "@/utils/dateUtils";
 import type { Part } from "../contract";
 import { messageSender } from "./message-sender";
 
-/** An event a stream monitor delivered: one line, the event itself on demand. */
-function StreamEventLine({
-  stream,
+/** One line that opens the text behind it. */
+function DisclosureLine({
+  icon,
+  label,
   content,
   timestamp,
+  className,
 }: {
-  stream: string | null;
+  icon?: React.ReactNode;
+  label: string;
   content: string;
-  timestamp: string;
+  timestamp?: string;
+  className?: string;
 }) {
-  const t = useTranslations("Chat.conversation");
   const formatTimestamp = useFormatTimestamp();
   const [open, setOpen] = useState(false);
   return (
-    <div className="min-w-0">
+    <div className={cn("min-w-0", className)}>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="flex items-center gap-2 rounded-md px-1 py-0.5 text-[13px] leading-5 text-muted-foreground hover:text-foreground"
       >
-        <Radio aria-hidden className="h-3.5 w-3.5 shrink-0" />
-        <span>
-          {stream ? t("streamEvent", { stream }) : t("streamEventUnnamed")}
-        </span>
+        {icon}
+        <span>{label}</span>
         {timestamp && (
           <span className="text-muted-foreground/70">
             {formatTimestamp(timestamp)}
@@ -57,7 +58,8 @@ function StreamEventLine({
 }
 
 /**
- * A message that entered the run: a person's (with their avatar), an event a
+ * A message that entered the run: a person's (with their avatar, and what the
+ * agent was told with it on demand), an event a
  * stream monitor delivered (one line), or the run's own nudge to the model,
  * which nobody wrote and the transcript leaves out.
  */
@@ -76,20 +78,36 @@ export const MessagePart: React.FC<{ part: Part }> = ({ part }) => {
   if (sender.kind === "platform") return null;
   if (sender.kind === "stream") {
     return (
-      <StreamEventLine
-        stream={sender.name}
+      <DisclosureLine
+        icon={<Radio aria-hidden className="h-3.5 w-3.5 shrink-0" />}
+        label={
+          sender.name
+            ? t("streamEvent", { stream: sender.name })
+            : t("streamEventUnnamed")
+        }
         content={content}
         timestamp={timestamp}
       />
     );
   }
+  const context =
+    typeof part.data.context === "string" ? part.data.context : "";
   return (
-    <UserMessage
-      id={part.partId}
-      content={content}
-      timestamp={timestamp}
-      authorId={sender.kind === "user" ? sender.id : null}
-    />
+    <>
+      <UserMessage
+        id={part.partId}
+        content={content}
+        timestamp={timestamp}
+        authorId={sender.kind === "user" ? sender.id : null}
+      />
+      {context && (
+        <DisclosureLine
+          label={t("messageContext")}
+          content={context}
+          className="mt-1 flex flex-col items-end pr-[2.125rem]"
+        />
+      )}
+    </>
   );
 };
 

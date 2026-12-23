@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,6 +27,8 @@ const (
 	DeliveryAddressParameter = runsapi.ParamDeliveryAddress
 	SessionParameter         = runsapi.ParamSession
 	FollowUpMessageParameter = runsapi.ParamFollowUpMessage
+	MessageContextParameter  = runsapi.ParamMessageContext
+	FollowUpContextParameter = runsapi.ParamFollowUpContext
 	TriggerEventParameter    = runsapi.ParamTriggerEvent
 	TriggerEventFileParam    = runsapi.ParamTriggerEventFile
 	triggerEventFileName     = "trigger-event.json"
@@ -180,6 +183,9 @@ type taskInput struct {
 	eventFile    string
 	eventData    map[string]any
 	followUp     string
+	// instructions are the trigger's own words about how to handle a chat message, chat what
+	// surrounds it there: the agent is told both beside the message.
+	instructions, chat string
 }
 
 func (in taskInput) stamp(p map[string]any) map[string]any {
@@ -189,6 +195,12 @@ func (in taskInput) stamp(p map[string]any) map[string]any {
 	}
 	if in.followUp != "" {
 		p[FollowUpMessageParameter] = in.followUp
+	}
+	if told := joinNonEmpty(in.instructions, in.chat); told != "" {
+		p[MessageContextParameter] = told
+	}
+	if in.chat != "" {
+		p[FollowUpContextParameter] = in.chat
 	}
 	return p
 }
@@ -204,6 +216,10 @@ func (in taskInput) noted(notes []string) taskInput {
 		in.followUp += "\n\n" + text
 	}
 	return in
+}
+
+func joinNonEmpty(parts ...string) string {
+	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), "\n\n")
 }
 
 var errEventDataMismatch = errors.New("the event a trigger fired on must carry the trigger data it was given")
@@ -228,8 +244,12 @@ func composeTaskInput(t domain.Trigger, triggerData map[string]any, ev *TriggerE
 		return taskInput{ask: ask, message: ask}, true, nil
 	}
 	if said := eventText(triggerData); ev.Conversation && said != "" {
-		return taskInput{ask: ask, message: renderMessage(ask, said), eventFile: triggerEventFileName,
-			eventData: ev.Data, followUp: said}, true, nil
+		in := taskInput{ask: ask, message: renderMessage(ask, said), eventFile: triggerEventFileName,
+			eventData: ev.Data, followUp: said}
+		if def == nil && ask != said {
+			in.message, in.instructions = said, "## How to handle this message\n\n"+ask
+		}
+		return in, true, nil
 	}
 	text, file, err := renderEventBlock(t.Name, t.Type, *ev, EventInlineLimitBytes)
 	if err != nil {
@@ -302,8 +322,8 @@ func renderEventBlock(triggerName, triggerType string, ev TriggerEvent, limit in
 	return strings.Join(lines, "\n"), triggerEventFileName, nil
 }
 
-// renderMessage is a chat message as its task reads it: the text alone, or after the trigger's own
-// ask under a label. The whole event stays with the task as its input file, unmentioned.
+// renderMessage is a chat message as the saved task that handles it reads it: the text after the
+// task's ask, under a label; the text alone without one. The whole event stays with the task as its input file, unmentioned.
 func renderMessage(ask, said string) string {
 	if ask == said {
 		return said

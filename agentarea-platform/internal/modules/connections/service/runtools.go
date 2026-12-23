@@ -502,7 +502,7 @@ func (s *Service) mcpTools(ctx context.Context, ws scope.Workspace, r *runTools,
 			description = "MCP tool: " + raw
 		}
 		name := toolname.QualifyMCPToolName(label, raw)
-		def := runsapi.ToolDefinition{Name: name, Description: description, Parameters: toolSchema(t)}
+		def := runsapi.ToolDefinition{Name: name, Title: toolTitle(t), Description: description, Parameters: toolSchema(t)}
 		policy := []string{toolname.ToolTarget(inst.ID, raw)}
 		if c.Name != inst.ID {
 			policy = append(policy, toolname.ToolTarget(c.Name, raw))
@@ -597,4 +597,14 @@ func (s *Service) openAPITools(ctx context.Context, ws scope.Workspace, agent ru
 		r.out.Sources = append(r.out.Sources, source)
 	}
 	return nil
+}
+
+// toolTitle is the name an MCP tool shows people: its title, else its annotations' title.
+func toolTitle(t map[string]any) string {
+	if title, _ := t["title"].(string); title != "" {
+		return title
+	}
+	annotations, _ := t["annotations"].(map[string]any)
+	title, _ := annotations["title"].(string)
+	return title
 }

@@ -139,6 +139,7 @@ func (r *agentRun) queueMessage(ctx workflow.Context, payload map[string]any) er
 		return nil
 	}
 	q := QueuedMessage{ID: id, Content: text}
+	q.Context, _ = payload["context"].(string)
 	if sender, has := payload["sender"]; has && sender != nil {
 		m, isMap := sender.(map[string]any)
 		if !isMap || (m["type"] != "user" && m["type"] != "agent" && m["type"] != api.SenderStream) {

@@ -230,7 +230,7 @@ func (r *agentRun) reloadConfig(ctx workflow.Context) error {
 		if r.runStartedAt != nil {
 			started = *r.runStartedAt
 		}
-		prompt := domain.SystemPrompt(name, instruction, domain.FirstMessageIsTheTask, r.criteria(), r.a2uiAvailable(), started)
+		prompt := domain.SystemPrompt(name, instruction, domain.FirstMessageIsTheTask, r.criteria(), r.a2uiAvailable(), r.followedInChat(), started)
 		r.messages = append(r.messages, Message{Role: "system", Content: prompt})
 	}
 	return nil

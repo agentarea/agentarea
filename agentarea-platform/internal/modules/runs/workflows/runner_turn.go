@@ -91,7 +91,7 @@ func senderActor(queued []QueuedMessage, fallback *RunnerActor) *RunnerActor {
 func joinContents(queued []QueuedMessage) string {
 	parts := make([]string, len(queued))
 	for i, m := range queued {
-		parts[i] = m.Content
+		parts[i] = m.text()
 	}
 	return strings.Join(parts, "\n\n")
 }
@@ -105,7 +105,9 @@ func (r *agentRun) executeRunnerTurn(ctx workflow.Context) error {
 		if r.goal == nil {
 			return nonRetryable("workflow goal is missing from execution state", ErrInvalidExecutionSnapshot)
 		}
-		queued = slices.Insert(queued, 0, QueuedMessage{ID: r.ids.uuid(), Content: r.goal.Description})
+		first := r.task()
+		first.ID = r.ids.uuid()
+		queued = slices.Insert(queued, 0, first)
 		r.conversationSeeded = true
 	}
 	if len(queued) == 0 && r.runner.retryMessage != nil {
@@ -336,7 +338,7 @@ func (r *agentRun) runnerResumedTurn(actor *RunnerActor) (string, *RunnerActor) 
 		return runnerResumeMessage, actor
 	}
 	for _, m := range queued {
-		r.messages = append(r.messages, Message{Role: "user", Content: m.Content})
+		r.messages = append(r.messages, m.message())
 	}
 	return joinContents(queued), senderActor(queued, actor)
 }
@@ -454,7 +456,7 @@ func (r *agentRun) settleSteer(s RunnerSteerOutcome) {
 	m := r.runner.steering[i]
 	r.runner.steering = slices.Delete(r.runner.steering, i, i+1)
 	if s.Accepted {
-		r.messages = append(r.messages, Message{Role: "user", Content: m.Content})
+		r.messages = append(r.messages, m.message())
 	} else {
 		r.runner.heldBack = append(r.runner.heldBack, m)
 	}

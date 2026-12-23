@@ -119,7 +119,7 @@ func TestAFileOnlyMessageGivesItsTaskTheFile(t *testing.T) {
 	e := r.event(telegramFile("IMG_6110.MOV", "F1", 11), telegramFile("file", "PHOTO", 10))
 	r.fire(t, e)
 	reqs := r.tasks.Submitted()
-	if len(reqs) != 1 || !strings.HasSuffix(reqs[0].Description, "## Message\n\n(files: IMG_6110.MOV, file)") {
+	if len(reqs) != 1 || reqs[0].Description != "(files: IMG_6110.MOV, file)" {
 		t.Fatalf("a message with only files says a line naming them: %+v", reqs)
 	}
 	got := reqs[0].Attachments

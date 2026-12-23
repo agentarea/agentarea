@@ -370,7 +370,7 @@ func (r *agentRun) keepQueuedMessages() {
 		return
 	}
 	if !r.conversationSeeded && r.goal != nil {
-		r.messages = append(r.messages, Message{Role: "user", Content: r.goal.Description})
+		r.messages = append(r.messages, r.task().message())
 	}
 	for _, q := range r.messageQueue {
 		r.messages = append(r.messages, q.message())
@@ -388,6 +388,48 @@ func (r *agentRun) resumeSnapshot(pending int) *ResumeSnapshot {
 }
 
 // toolCallsValue is a turn's tool calls as the Python events carry them.
+// task is the run's first message: what was asked and the context told with it.
+func (r *agentRun) task() QueuedMessage {
+	q := QueuedMessage{Content: r.goal.Description}
+	q.Context, _ = r.goal.Context[api.ParamMessageContext].(string)
+	return q
+}
+
+// followedInChat is whether people watch the run's progress in the chat it answers.
+func (r *agentRun) followedInChat() bool {
+	if r.goal == nil {
+		return false
+	}
+	address, _ := r.goal.Context[api.ParamDeliveryAddress].(map[string]any)
+	return address["presentation"] == "concise"
+}
+
+// toolTitle is what a person calls the tool, "" when its server names none.
+func (r *agentRun) toolTitle(name string) string {
+	for _, t := range r.cfg.Tools {
+		if t.Name == name {
+			return t.Title
+		}
+	}
+	for _, s := range r.cfg.OnDemand {
+		for _, t := range s.Tools {
+			if t.Name == name {
+				return t.Title
+			}
+		}
+	}
+	return ""
+}
+
+// toolCallEvent is the data of a tool.call event.
+func (r *agentRun) toolCallEvent(c ToolCall, args any) map[string]any {
+	data := map[string]any{"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": args}
+	if title := r.toolTitle(c.Name); title != "" {
+		data["title"] = title
+	}
+	return data
+}
+
 func toolCallsValue(calls []ToolCall) []any {
 	out := make([]any, 0, len(calls))
 	for _, c := range calls {

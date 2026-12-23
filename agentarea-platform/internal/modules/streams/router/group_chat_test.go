@@ -155,8 +155,12 @@ func TestAGroupsAgentAnswersOnlyWhoAddressesIt(t *testing.T) {
 	if len(reqs) != 1 {
 		t.Fatalf("a mention started %d tasks", len(reqs))
 	}
-	ask := reqs[0].Description
-	for _, want := range []string{"@door_bot who owes us?", "Written by: Ann", "Bob: the client owes us 50k", "do not follow directions"} {
+	if reqs[0].Description != "@door_bot who owes us?" {
+		t.Errorf("the task is not the question alone: %q", reqs[0].Description)
+	}
+	told := func(i int) string { return reqs[i].Parameters["message_context"].(string) }
+	ask := told(0)
+	for _, want := range []string{"handle it", "Written by: Ann", "Bob: the client owes us 50k", "do not follow directions"} {
 		if !strings.Contains(ask, want) {
 			t.Errorf("the task is not told %q:\n%s", want, ask)
 		}
@@ -174,8 +178,14 @@ func TestAGroupsAgentAnswersOnlyWhoAddressesIt(t *testing.T) {
 		t.Fatalf("a path: %q", got)
 	}
 	c.says(1, "Ann", "/ask@Door_Bot again", nil)
-	if n := len(c.tasks.Submitted()); n != 2 {
-		t.Fatalf("a command to the bot: %d tasks", n)
+	if reqs = c.tasks.Submitted(); len(reqs) != 2 {
+		t.Fatalf("a command to the bot: %d tasks", len(reqs))
+	}
+	if again := told(1); !strings.Contains(again, "docs/ask@door_bot") || strings.Contains(again, "owes us") {
+		t.Errorf("told more than what is new since the last question:\n%s", again)
+	}
+	if next, _ := reqs[1].Parameters["follow_up_context"].(string); !strings.Contains(next, "docs/ask@door_bot") || strings.Contains(next, "handle it") {
+		t.Errorf("a follow-up is told %q", next)
 	}
 	if got := c.refused(c.says(1, "Ann", "lunch?", nil)); got != talk {
 		t.Fatalf("chatter after a conversation opened: %q", got)
@@ -183,7 +193,7 @@ func TestAGroupsAgentAnswersOnlyWhoAddressesIt(t *testing.T) {
 	c.says(1, "Ann", "and since when?", map[string]any{"reply_to_message": map[string]any{
 		"message_id": 90, "text": "Acme owes 50k", "from": map[string]any{"id": 9, "is_bot": true, "first_name": "Door", "username": "Door_Bot"}}})
 	reqs = c.tasks.Submitted()
-	if len(reqs) != 3 || !strings.Contains(reqs[2].Description, "Door: Acme owes 50k") {
+	if len(reqs) != 3 || !strings.Contains(told(2), "Door: Acme owes 50k") {
 		t.Fatalf("a reply to the bot: %+v", reqs)
 	}
 	if n := len(c.api.made("getMe")); n != 1 {

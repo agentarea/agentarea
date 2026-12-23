@@ -232,10 +232,10 @@ func (r *agentRun) seedConversation(ctx workflow.Context, firstMessage bool) str
 	if firstMessage {
 		goalText = domain.FirstMessageIsTheTask
 	}
-	prompt := domain.SystemPrompt(firstNonEmpty(r.cfg.Agent.Name, "AI Agent"), r.instruction(), goalText, r.criteria(), r.a2uiAvailable(), workflow.Now(ctx))
+	prompt := domain.SystemPrompt(firstNonEmpty(r.cfg.Agent.Name, "AI Agent"), r.instruction(), goalText, r.criteria(), r.a2uiAvailable(), r.followedInChat(), workflow.Now(ctx))
 	switch {
 	case firstMessage:
-		r.messages = append(r.messages, Message{Role: "system", Content: prompt}, Message{Role: "user", Content: r.goal.Description})
+		r.messages = append(r.messages, Message{Role: "system", Content: prompt}, r.task().message())
 		r.conversationSeeded = true
 	case r.resumePromptMissing:
 		r.resumePromptMissing = false
@@ -245,7 +245,7 @@ func (r *agentRun) seedConversation(ctx workflow.Context, firstMessage bool) str
 }
 
 func (r *agentRun) refuseOversizedHead(prompt string) error {
-	pinned := estimateMessages([]Message{{Role: "system", Content: prompt}, {Role: "user", Content: r.goal.Description}})
+	pinned := estimateMessages([]Message{{Role: "system", Content: prompt}, {Role: "user", Content: r.task().text()}})
 	limit := r.effectiveLimit()
 	if pinned > int64(limit) {
 		return nonRetryable(fmt.Sprintf("The run's input and system prompt take about %d tokens, more than "+
