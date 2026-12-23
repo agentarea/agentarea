@@ -1,5 +1,5 @@
 {
- "app_routes": 355,
+ "app_routes": 350,
  "routes": [
   {
    "method": "GET",
@@ -536,35 +536,10 @@
    ]
   },
   {
-   "method": "WS",
-   "path": "/v1/runner/connect",
-   "name": "connect_runner",
-   "operation_id": null,
-   "router_file": "apps/api/agentarea_api/api/v1/harness_runner.py",
-   "in_openapi": false,
-   "streaming": "WS",
-   "host": null
-  },
-  {
    "method": "PUT",
    "path": "/v1/runner/tasks/{task_id}/files/{file_path:path}",
    "name": "upload_task_file",
    "operation_id": "upload_task_file_v1_runner_tasks__task_id__files__file_path__put",
-   "router_file": "apps/api/agentarea_api/api/v1/harness_runner.py",
-   "in_openapi": true,
-   "streaming": "none",
-   "host": null,
-   "tags": [
-    "v1",
-    "protected",
-    "harness runner"
-   ]
-  },
-  {
-   "method": "GET",
-   "path": "/v1/runner/whoami",
-   "name": "runner_whoami",
-   "operation_id": "runner_whoami_v1_runner_whoami_get",
    "router_file": "apps/api/agentarea_api/api/v1/harness_runner.py",
    "in_openapi": true,
    "streaming": "none",
@@ -1630,51 +1605,6 @@
    "path": "/v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets/{toolset:path}",
    "name": "remove_platform_toolset_from_client",
    "operation_id": "remove_platform_toolset_from_client_v1_clients__client_id__platform_toolsets__toolset__delete",
-   "router_file": "apps/api/agentarea_api/api/v1/clients.py",
-   "in_openapi": true,
-   "streaming": "none",
-   "host": null,
-   "tags": [
-    "v1",
-    "protected",
-    "clients"
-   ]
-  },
-  {
-   "method": "GET",
-   "path": "/v1/workspaces/{workspace}/clients/{client_id}/runner-keys",
-   "name": "list_runner_keys",
-   "operation_id": "list_runner_keys_v1_clients__client_id__runner_keys_get",
-   "router_file": "apps/api/agentarea_api/api/v1/clients.py",
-   "in_openapi": true,
-   "streaming": "none",
-   "host": null,
-   "tags": [
-    "v1",
-    "protected",
-    "clients"
-   ]
-  },
-  {
-   "method": "POST",
-   "path": "/v1/workspaces/{workspace}/clients/{client_id}/runner-keys",
-   "name": "issue_runner_key",
-   "operation_id": "issue_runner_key_v1_clients__client_id__runner_keys_post",
-   "router_file": "apps/api/agentarea_api/api/v1/clients.py",
-   "in_openapi": true,
-   "streaming": "none",
-   "host": null,
-   "tags": [
-    "v1",
-    "protected",
-    "clients"
-   ]
-  },
-  {
-   "method": "DELETE",
-   "path": "/v1/workspaces/{workspace}/clients/{client_id}/runner-keys/{key_id}",
-   "name": "revoke_runner_key",
-   "operation_id": "revoke_runner_key_v1_clients__client_id__runner_keys__key_id__delete",
    "router_file": "apps/api/agentarea_api/api/v1/clients.py",
    "in_openapi": true,
    "streaming": "none",

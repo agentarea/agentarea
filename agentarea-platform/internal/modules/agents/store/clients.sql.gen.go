@@ -169,7 +169,7 @@ func (q *Queries) DeleteClient(ctx context.Context, arg DeleteClientParams) (int
 }
 
 const getClient = `-- name: GetClient :one
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
 FROM clients WHERE workspace_id = $1 AND id = $2
 `
 
@@ -179,17 +179,18 @@ type GetClientParams struct {
 }
 
 type GetClientRow struct {
-	ID           uuid.UUID
-	WorkspaceID  string
-	CreatedBy    string
-	Name         string
-	Description  pgtype.Text
-	Kind         string
-	Models       []byte
-	DefaultModel pgtype.Text
-	AllowDomains []byte
-	Sandbox      bool
-	DataplaneID  uuid.NullUUID
+	ID               uuid.UUID
+	WorkspaceID      string
+	CreatedBy        string
+	Name             string
+	Description      pgtype.Text
+	Kind             string
+	Models           []byte
+	DefaultModel     pgtype.Text
+	AllowDomains     []byte
+	Sandbox          bool
+	DataplaneID      uuid.NullUUID
+	DataplaneBoundBy pgtype.Text
 }
 
 func (q *Queries) GetClient(ctx context.Context, arg GetClientParams) (GetClientRow, error) {
@@ -207,6 +208,7 @@ func (q *Queries) GetClient(ctx context.Context, arg GetClientParams) (GetClient
 		&i.AllowDomains,
 		&i.Sandbox,
 		&i.DataplaneID,
+		&i.DataplaneBoundBy,
 	)
 	return i, err
 }
@@ -264,7 +266,7 @@ func (q *Queries) ListClientIDs(ctx context.Context, workspaceID string) ([]uuid
 }
 
 const listClients = `-- name: ListClients :many
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
 FROM clients
 WHERE workspace_id = $1 AND id = ANY($2::uuid[])
 ORDER BY created_at DESC, id
@@ -279,17 +281,18 @@ type ListClientsParams struct {
 }
 
 type ListClientsRow struct {
-	ID           uuid.UUID
-	WorkspaceID  string
-	CreatedBy    string
-	Name         string
-	Description  pgtype.Text
-	Kind         string
-	Models       []byte
-	DefaultModel pgtype.Text
-	AllowDomains []byte
-	Sandbox      bool
-	DataplaneID  uuid.NullUUID
+	ID               uuid.UUID
+	WorkspaceID      string
+	CreatedBy        string
+	Name             string
+	Description      pgtype.Text
+	Kind             string
+	Models           []byte
+	DefaultModel     pgtype.Text
+	AllowDomains     []byte
+	Sandbox          bool
+	DataplaneID      uuid.NullUUID
+	DataplaneBoundBy pgtype.Text
 }
 
 func (q *Queries) ListClients(ctx context.Context, arg ListClientsParams) ([]ListClientsRow, error) {
@@ -318,6 +321,7 @@ func (q *Queries) ListClients(ctx context.Context, arg ListClientsParams) ([]Lis
 			&i.AllowDomains,
 			&i.Sandbox,
 			&i.DataplaneID,
+			&i.DataplaneBoundBy,
 		); err != nil {
 			return nil, err
 		}
@@ -330,7 +334,7 @@ func (q *Queries) ListClients(ctx context.Context, arg ListClientsParams) ([]Lis
 }
 
 const listClientsOnDataplane = `-- name: ListClientsOnDataplane :many
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
 FROM clients
 WHERE workspace_id = $1 AND dataplane_id = $2
 ORDER BY created_at, id
@@ -342,17 +346,18 @@ type ListClientsOnDataplaneParams struct {
 }
 
 type ListClientsOnDataplaneRow struct {
-	ID           uuid.UUID
-	WorkspaceID  string
-	CreatedBy    string
-	Name         string
-	Description  pgtype.Text
-	Kind         string
-	Models       []byte
-	DefaultModel pgtype.Text
-	AllowDomains []byte
-	Sandbox      bool
-	DataplaneID  uuid.NullUUID
+	ID               uuid.UUID
+	WorkspaceID      string
+	CreatedBy        string
+	Name             string
+	Description      pgtype.Text
+	Kind             string
+	Models           []byte
+	DefaultModel     pgtype.Text
+	AllowDomains     []byte
+	Sandbox          bool
+	DataplaneID      uuid.NullUUID
+	DataplaneBoundBy pgtype.Text
 }
 
 func (q *Queries) ListClientsOnDataplane(ctx context.Context, arg ListClientsOnDataplaneParams) ([]ListClientsOnDataplaneRow, error) {
@@ -376,6 +381,7 @@ func (q *Queries) ListClientsOnDataplane(ctx context.Context, arg ListClientsOnD
 			&i.AllowDomains,
 			&i.Sandbox,
 			&i.DataplaneID,
+			&i.DataplaneBoundBy,
 		); err != nil {
 			return nil, err
 		}
@@ -454,12 +460,13 @@ func (q *Queries) SetClientConnection(ctx context.Context, arg SetClientConnecti
 }
 
 const setClientDataplane = `-- name: SetClientDataplane :execrows
-UPDATE clients SET dataplane_id = $1::uuid, updated_at = $2
-WHERE workspace_id = $3 AND id = $4
+UPDATE clients SET dataplane_id = $1::uuid, dataplane_bound_by = $2::text, updated_at = $3
+WHERE workspace_id = $4 AND id = $5
 `
 
 type SetClientDataplaneParams struct {
 	DataplaneID uuid.NullUUID
+	BoundBy     pgtype.Text
 	Now         pgtype.Timestamp
 	WorkspaceID string
 	ID          uuid.UUID
@@ -468,6 +475,7 @@ type SetClientDataplaneParams struct {
 func (q *Queries) SetClientDataplane(ctx context.Context, arg SetClientDataplaneParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setClientDataplane,
 		arg.DataplaneID,
+		arg.BoundBy,
 		arg.Now,
 		arg.WorkspaceID,
 		arg.ID,
@@ -496,7 +504,7 @@ func (q *Queries) SetClientPlatformToolset(ctx context.Context, arg SetClientPla
 }
 
 const unbindDataplane = `-- name: UnbindDataplane :many
-UPDATE clients SET dataplane_id = NULL, updated_at = $1
+UPDATE clients SET dataplane_id = NULL, dataplane_bound_by = NULL, updated_at = $1
 WHERE workspace_id = $2 AND dataplane_id = $3
 RETURNING id
 `

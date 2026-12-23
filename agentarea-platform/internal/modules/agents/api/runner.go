@@ -19,6 +19,9 @@ type RunnerClient struct {
 	Sandbox      bool
 	// DataplaneID is the machine the client's turns run on; empty when none.
 	DataplaneID string
+	// DataplaneBoundBy is the graph subject that bound it there, whom every use asks the graph
+	// about again: it must still manage the machine.
+	DataplaneBoundBy string
 }
 
 // RunnerModel is one model a runner's CLI reported on hello.

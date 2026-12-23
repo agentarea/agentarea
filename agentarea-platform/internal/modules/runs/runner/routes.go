@@ -16,6 +16,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
@@ -57,6 +58,8 @@ type Deps struct {
 	// Machines authenticates the machine that uploads a turn's files (dataplanes).
 	Machines dataplanesapi.Identities
 	Clients  agentsapi.RunnerClients
+	// Graph decides, at every use, whether who bound a client to a machine still manages it.
+	Graph    authz.Checker
 	Slugs    identityapi.WorkspaceSlugs
 	Broker   events.Broker
 	Presence Presence
@@ -232,6 +235,14 @@ func (h *handlers) ownFile(w http.ResponseWriter, r *http.Request) (scope.Worksp
 	}
 	if !found || client.DataplaneID != m.ID {
 		h.d.Log.Warn("Refused a task file from a machine its task's client is not bound to", "dataplane_id", m.ID, "task_id", taskID)
+		return fail(httpx.NotFound(detailNoTask))
+	}
+	live, err := h.d.Live.Alive(ctx, taskLease(m.ID, taskID))
+	if err != nil {
+		return fail(err)
+	}
+	if !live {
+		h.d.Log.Warn("Refused a task file from a machine no turn of the task runs on", "dataplane_id", m.ID, "task_id", taskID)
 		return fail(httpx.NotFound(detailNoTask))
 	}
 	prefix := "/v1/runner/tasks/" + rawTask + "/files/"

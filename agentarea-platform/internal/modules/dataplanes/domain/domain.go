@@ -120,11 +120,11 @@ type Dataplane struct {
 	Version        string
 	Backend        string
 	// Roles and Harnesses are what the machine reported in its last hello.
-	Roles     []string
-	Harnesses []string
-	CreatedAt time.Time
-	LastSeenAt     *time.Time
-	RevokedAt      *time.Time
+	Roles      []string
+	Harnesses  []string
+	CreatedAt  time.Time
+	LastSeenAt *time.Time
+	RevokedAt  *time.Time
 }
 
 // Selector narrows a workspace's machines by label; empty selects all.

@@ -161,6 +161,10 @@ func (f *fakeStore) Dataplane(_ context.Context, s db.Session, id string) (domai
 	return domain.Dataplane{}, false, nil
 }
 
+func (f *fakeStore) LockedDataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error) {
+	return f.Dataplane(ctx, s, id)
+}
+
 func (f *fakeStore) DataplaneByKeyHash(_ context.Context, _ db.Querier, hash string) (domain.Dataplane, bool, error) {
 	for _, r := range f.planes {
 		if r.hash == hash {

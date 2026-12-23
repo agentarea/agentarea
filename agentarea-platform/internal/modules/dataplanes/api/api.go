@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 )
 
 // InternalSuffix names a machine's host API to the control plane: the host
@@ -92,6 +94,13 @@ type Identities interface {
 	// AuthenticateMachine is the live machine a key belongs to, bound to its
 	// workspace by the graph; ErrKeyRefused (wrapped) for any other key.
 	AuthenticateMachine(ctx context.Context, key string) (Machine, error)
+}
+
+// BoundMachines reads the machine a client is being bound to, in the binding's transaction.
+type BoundMachines interface {
+	// LockedMachine is the session workspace's machine, held against a concurrent revoke
+	// until the session's transaction ends; false when it has none.
+	LockedMachine(ctx context.Context, s db.Session, machineID string) (Machine, bool, error)
 }
 
 // Held is a machine's socket this process holds: Done is closed when it no

@@ -22,7 +22,7 @@ import (
 // modules, gives the harness role of those machines (ADR-0076).
 type machineHarnessDeps struct {
 	DB            db.Database
-	Graph         authz.Writer
+	Graph         authz.Graph
 	Blob          *clusterblob.Client
 	Redis         redis.Cmdable
 	Broker        kevents.Broker
@@ -47,7 +47,7 @@ func holdMachineHarnesses(dp *dataplanes.Module, d machineHarnessDeps) error {
 	ag := agents.New(agents.Deps{DB: d.DB, Graph: d.Graph, Blob: d.Blob.Artifacts(), Log: d.Log})
 	dp.UseClients(ag.MachineClients())
 	host := runs.NewRunnerSurface(runs.RunnerDeps{
-		DB: d.DB, Machines: dp.Identities(), Clients: ag.RunnerClients(), Slugs: identity.New(identity.Deps{DB: d.DB, Log: d.Log}).WorkspaceSlugs(),
+		DB: d.DB, Machines: dp.Identities(), Clients: ag.RunnerClients(), Graph: d.Graph, Slugs: identity.New(identity.Deps{DB: d.DB, Log: d.Log}).WorkspaceSlugs(),
 		Broker: d.Broker, Redis: d.Redis, FileStoreHost: d.Blob.PublicHost(), Workers: d.Durable, Tokens: tokens,
 		Live: clusterauthn.NewLiveTurns(d.Redis), Log: d.Log,
 	}).Host()

@@ -98,7 +98,7 @@ func (g *clientFakeGraph) Write(_ context.Context, writes, _ []authz.Tuple) erro
 
 type clientFakeMachines map[string]ClientMachine
 
-func (f clientFakeMachines) Machine(_ context.Context, _ scope.Workspace, id string) (ClientMachine, bool, error) {
+func (f clientFakeMachines) Machine(_ context.Context, _ db.Session, id string) (ClientMachine, bool, error) {
 	m, ok := f[id]
 	return m, ok, nil
 }
@@ -283,15 +283,22 @@ func TestClientsLifecycle(t *testing.T) {
 	if err := x.Delete(ctx, c, id); !errors.As(err, &inUse) || inUse.Error() != "1 agent(s) run on this client; move them to a model or another client before deleting it" {
 		t.Errorf("in use: %v", err)
 	}
-	machine, revoked, mcpOnly := uuid.New(), uuid.New(), uuid.New()
+	machine, revoked, mcpOnly, foreign, claudeOnly := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	var unwired *UnwiredError
 	if _, err := x.SetDataplane(ctx, c, id, &machine); !errors.As(err, &unwired) {
 		t.Errorf("machines unwired: %v", err)
 	}
-	for _, m := range []uuid.UUID{machine, revoked, mcpOnly} {
+	for _, m := range []uuid.UUID{machine, revoked, mcpOnly, foreign, claudeOnly} {
 		clientExec(t, d, c.Workspace, `INSERT INTO dataplanes (id, workspace_id, name, key_hash, key_prefix, created_at) VALUES ($1, $2, 'm', $3, 'p', now())`, m, c.Workspace.ID(), m.String())
 	}
-	machines := clientFakeMachines{machine.String(): {Harness: true}, revoked.String(): {Harness: true, Revoked: true}, mcpOnly.String(): {}}
+	codex := []string{"codex"}
+	machines := clientFakeMachines{machine.String(): {Harness: true, Harnesses: codex}, revoked.String(): {Harness: true, Revoked: true, Harnesses: codex},
+		mcpOnly.String(): {}, foreign.String(): {Harness: true, Harnesses: codex}, claudeOnly.String(): {Harness: true, Harnesses: []string{"claude"}}}
+	g.mu.Lock()
+	for _, m := range []uuid.UUID{machine, revoked, mcpOnly, claudeOnly} {
+		g.objects[m.String()] = true
+	}
+	g.mu.Unlock()
 	if _, err := NewClients(s, ClientPorts{APIURL: "https://api.test/", MCPNames: clientFakeConnections{}, Connections: clientFakeConnections{},
 		Machines: machines}).SetDataplane(ctx, c, id, &machine); !errors.As(err, &unwired) {
 		t.Errorf("turns unwired: %v", err)
@@ -300,10 +307,13 @@ func TestClientsLifecycle(t *testing.T) {
 	xm := NewClients(s, ClientPorts{APIURL: "https://api.test/", MCPNames: clientFakeConnections{}, Connections: clientFakeConnections{},
 		Machines: machines, Turns: turns})
 	unknown := uuid.New()
-	for _, m := range []uuid.UUID{unknown, revoked, mcpOnly} {
+	for _, m := range []uuid.UUID{unknown, revoked, mcpOnly, foreign} {
 		if _, err := xm.SetDataplane(ctx, c, id, &m); !errors.Is(err, ErrClientMachineUnusable) {
 			t.Errorf("machine %s: %v", m, err)
 		}
+	}
+	if _, err := xm.SetDataplane(ctx, c, id, &claudeOnly); !errors.Is(err, ErrClientMachineKind) {
+		t.Errorf("a machine that does not run codex: %v", err)
 	}
 	if _, err := xm.SetDataplane(ctx, c, other.ID, &machine); !errors.Is(err, ErrClientNoRunner) {
 		t.Errorf("not a harness client: %v", err)
@@ -319,7 +329,7 @@ func TestClientsLifecycle(t *testing.T) {
 		var err error
 		bound, err = clientStore().OnDataplane(ctx, sess, machine)
 		return err
-	}); err != nil || len(bound) != 1 || bound[0].ID != id {
+	}); err != nil || len(bound) != 1 || bound[0].ID != id || bound[0].DataplaneBoundBy != c.GraphSubject() {
 		t.Fatalf("on the machine %+v %v", bound, err)
 	}
 	if _, err := xm.SetDataplane(ctx, c, id, &machine); err != nil || len(turns.stopped) != 0 {

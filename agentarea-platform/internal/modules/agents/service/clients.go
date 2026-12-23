@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -34,8 +35,11 @@ var ErrClientNotFound = errors.New("client not found")
 var ErrClientNoRunner = errors.New("only a harness client runs on a machine")
 
 // ErrClientMachineUnusable is a machine a client cannot be bound to: none of the
-// workspace's, revoked, or not running harnesses.
+// workspace's, one the caller may not manage, revoked, or not running harnesses.
 var ErrClientMachineUnusable = errors.New("the machine is not one of the workspace's machines that run harnesses")
+
+// ErrClientMachineKind is a machine that does not run the client's harness.
+var ErrClientMachineKind = errors.New("the machine does not run this client's harness")
 
 // ClientInUseError is delete's ConflictError: agents still run on the client.
 type ClientInUseError struct{ Agents int64 }
@@ -565,8 +569,9 @@ func (x *Clients) HarnessAgent(ctx context.Context, c authn.Caller, id uuid.UUID
 	return vs[0], nil
 }
 
-// SetDataplane binds the client's harness turns to a machine of its workspace that runs harnesses, or
-// unbinds them with nil; after the edit check.
+// SetDataplane binds the client's harness turns to a machine of its workspace that runs its
+// harness and that the caller may manage, or unbinds them with nil; after the edit check.
+// The binding keeps who made it: every use asks the graph again whether they still may.
 func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID, dataplaneID *uuid.UUID) (ClientView, error) {
 	if x.p.Turns == nil {
 		return ClientView{}, &UnwiredError{Feature: "binding a client to a machine"}
@@ -575,11 +580,11 @@ func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID
 		if x.p.Machines == nil {
 			return ClientView{}, &UnwiredError{Feature: "binding a client to a machine"}
 		}
-		m, found, err := x.p.Machines.Machine(ctx, c.Workspace, dataplaneID.String())
+		ok, err := x.s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, dataplaneID.String())
 		if err != nil {
 			return ClientView{}, err
 		}
-		if !found || m.Revoked || !m.Harness {
+		if !ok {
 			return ClientView{}, ErrClientMachineUnusable
 		}
 	}
@@ -589,11 +594,23 @@ func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID
 		if err != nil || !ok {
 			return err
 		}
-		if dataplaneID != nil && !domain.RunnerKind(row.Kind) {
-			return ErrClientNoRunner
+		if dataplaneID != nil {
+			if !domain.RunnerKind(row.Kind) {
+				return ErrClientNoRunner
+			}
+			m, found, err := x.p.Machines.Machine(ctx, sess, dataplaneID.String())
+			if err != nil {
+				return err
+			}
+			if !found || m.Revoked || !m.Harness {
+				return ErrClientMachineUnusable
+			}
+			if !slices.Contains(m.Harnesses, row.Kind) {
+				return ErrClientMachineKind
+			}
 		}
 		left = row.DataplaneID != nil && (dataplaneID == nil || *dataplaneID != *row.DataplaneID)
-		found, err = clientStore().SetDataplane(ctx, sess, id, dataplaneID, x.s.d.Now())
+		found, err = clientStore().SetDataplane(ctx, sess, id, dataplaneID, c.GraphSubject(), x.s.d.Now())
 		return err
 	}); err != nil {
 		return ClientView{}, err

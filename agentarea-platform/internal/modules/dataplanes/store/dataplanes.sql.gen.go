@@ -438,6 +438,54 @@ func (q *Queries) LockJoins(ctx context.Context, workspaceID string) error {
 	return err
 }
 
+const lockedDataplaneByID = `-- name: LockedDataplaneByID :one
+SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses
+FROM dataplanes WHERE workspace_id = $1 AND id = $2
+FOR SHARE
+`
+
+type LockedDataplaneByIDParams struct {
+	WorkspaceID string
+	ID          uuid.UUID
+}
+
+type LockedDataplaneByIDRow struct {
+	ID             uuid.UUID
+	WorkspaceID    string
+	JoinTokenID    uuid.NullUUID
+	Name           string
+	Labels         []byte
+	ReportedLabels []byte
+	Version        string
+	Backend        string
+	CreatedAt      pgtype.Timestamptz
+	LastSeenAt     pgtype.Timestamptz
+	RevokedAt      pgtype.Timestamptz
+	Roles          []byte
+	Harnesses      []byte
+}
+
+func (q *Queries) LockedDataplaneByID(ctx context.Context, arg LockedDataplaneByIDParams) (LockedDataplaneByIDRow, error) {
+	row := q.db.QueryRow(ctx, lockedDataplaneByID, arg.WorkspaceID, arg.ID)
+	var i LockedDataplaneByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.JoinTokenID,
+		&i.Name,
+		&i.Labels,
+		&i.ReportedLabels,
+		&i.Version,
+		&i.Backend,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.RevokedAt,
+		&i.Roles,
+		&i.Harnesses,
+	)
+	return i, err
+}
+
 const putSettings = `-- name: PutSettings :exec
 INSERT INTO dataplane_settings (workspace_id, execution, selector, updated_by, updated_at)
 VALUES ($1, $2, $3, $4, $5)

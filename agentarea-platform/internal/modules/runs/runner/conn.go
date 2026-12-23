@@ -57,6 +57,7 @@ type conn struct {
 	ws        *websocket.Conn
 	client    agentsapi.RunnerClient
 	workspace scope.Workspace
+	machineID string
 	log       *slog.Logger
 	ctx       context.Context
 
@@ -113,10 +114,10 @@ func (t *turn) unheard() int {
 	return len(t.events) + len(t.approvals) + len(t.steers)
 }
 
-func newConn(d *Deps, ws *websocket.Conn, client agentsapi.RunnerClient, workspace scope.Workspace) *conn {
+func newConn(d *Deps, ws *websocket.Conn, client agentsapi.RunnerClient, workspace scope.Workspace, machineID string) *conn {
 	ws.SetReadLimit(4*frameMaxChars + 64)
 	return &conn{
-		d: d, ws: ws, client: client, workspace: workspace, capacity: 1,
+		d: d, ws: ws, client: client, workspace: workspace, machineID: machineID, capacity: 1,
 		log:   d.Log.With("client_id", client.ID),
 		msgs:  make(chan readResult),
 		turns: map[string]*turn{},
@@ -616,8 +617,12 @@ func (c *conn) RunTurn(ctx context.Context, call workflows.RunnerTurnCall) (work
 	if err != nil {
 		return workflows.RunnerTurnResult{}, err
 	}
+	files := taskLease(c.machineID, call.Request.TaskID)
 	if err := c.d.Live.Begin(ctx, t.id, lease); err != nil {
 		return workflows.RunnerTurnResult{}, err
+	}
+	if err := c.d.Live.Begin(ctx, files, lease); err != nil {
+		return workflows.RunnerTurnResult{}, errors.Join(err, c.d.Live.End(context.WithoutCancel(ctx), t.id))
 	}
 	c.mu.Lock()
 	c.turns[t.id] = t
@@ -627,8 +632,10 @@ func (c *conn) RunTurn(ctx context.Context, call workflows.RunnerTurnCall) (work
 		c.mu.Lock()
 		delete(c.turns, t.id)
 		c.mu.Unlock()
-		if err := c.d.Live.End(context.WithoutCancel(ctx), t.id); err != nil {
-			c.log.Error("Could not end the lease of the turn", "turn_key", call.Request.TurnKey, "error", err.Error())
+		for _, id := range []string{t.id, files} {
+			if err := c.d.Live.End(context.WithoutCancel(ctx), id); err != nil {
+				c.log.Error("Could not end the lease of the turn", "turn_key", call.Request.TurnKey, "lease", id, "error", err.Error())
+			}
 		}
 	}()
 	assign["type"], assign["turn_id"], assign["token"], assign["mcp_path"] = "turn.assign", t.id, token, "/mcp/clients/"+c.client.ID
@@ -659,11 +666,19 @@ func (c *conn) RunTurn(ctx context.Context, call workflows.RunnerTurnCall) (work
 			return workflows.RunnerTurnResult{}, ctx.Err()
 		case <-tick.C:
 			call.Heartbeat()
-			if err := c.d.Live.Renew(ctx, t.id, lease); err != nil {
-				c.log.Error("Could not renew the lease of the turn; trying again", "turn_key", call.Request.TurnKey, "error", err.Error())
+			for _, id := range []string{t.id, files} {
+				if err := c.d.Live.Renew(ctx, id, lease); err != nil {
+					c.log.Error("Could not renew the lease of the turn; trying again", "turn_key", call.Request.TurnKey, "lease", id, "error", err.Error())
+				}
 			}
 		}
 	}
+}
+
+// taskLease is live while a turn of the task runs on the machine: the machine's uploads of the
+// task's files are taken only then.
+func taskLease(machineID, taskID string) string {
+	return "harness-task:" + machineID + ":" + taskID
 }
 
 // failed: a lost socket fails the turn as lost; anything else stops the CLI's turn.
@@ -763,6 +778,14 @@ func (c *conn) assignment(ctx context.Context, req workflows.RunnerTurnRequest) 
 	}
 	if !ok {
 		return nil, workflows.RunnerActor{}, "", nonRetryable("TaskNotFound", fmt.Sprintf("agent or client of task %s not found", req.TaskID))
+	}
+	allowed, err := mayRunOn(ctx, c.d.Graph, client, c.machineID)
+	if err != nil {
+		return nil, workflows.RunnerActor{}, "", err
+	}
+	if !allowed {
+		return nil, workflows.RunnerActor{}, "", nonRetryable("MachineNotAllowed",
+			"The client is no longer bound to this machine by someone who may manage it; bind it to a machine again")
 	}
 	model := client.DefaultModel
 	if m, ok := task.Parameters[modelParameter].(string); ok && m != "" {

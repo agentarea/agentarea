@@ -22,18 +22,21 @@ const readLimit = 16 << 20
 
 // Config is a machine's harness setup.
 type Config struct {
-	API          *url.URL     // the platform's API base: the relay's target and the uploads'
-	Key          string       // the machine's key, for uploads
-	Root         string       // the machine's harness data: tasks/, profiles/
-	LoginFrom    string       // where the person's CLI logins are (empty: none)
-	Hidden       []string     // more folders no turn may reach: the machine's own state, its key
-	AllowDomains []string     // hosts every sandboxed turn may reach, beside the client's
-	Capacity     int          // turns one client runs at once (default 1)
-	Harnesses    []string     // the kinds this machine runs
-	ACPCommand   []string     // the command of the custom `acp` harness
-	PassEnv      []string     // env vars an ACP harness keeps
-	HTTP         *http.Client // for uploads; nil: a default with a timeout
-	Log          *slog.Logger
+	API          *url.URL // the platform's API base: the relay's target and the uploads'
+	Key          string   // the machine's key, for uploads
+	Root         string   // the machine's harness data: tasks/, profiles/
+	LoginFrom    string   // where the person's CLI logins are (empty: none)
+	Hidden       []string // more folders no turn may reach: the machine's own state, its key
+	AllowDomains []string // hosts every sandboxed turn may reach, beside the client's
+	Capacity     int      // turns one client runs at once (default 1)
+	Harnesses    []string // the kinds this machine runs
+	ACPCommand   []string // the command of the custom `acp` harness
+	PassEnv      []string // env vars an ACP harness keeps
+	// AllowUnsandboxed lets a client with its sandbox off run turns here, out of reach of nothing
+	// the machine's user may touch: its key and state included.
+	AllowUnsandboxed bool
+	HTTP             *http.Client // for uploads; nil: a default with a timeout
+	Log              *slog.Logger
 }
 
 // Machine serves the sockets of the harness clients bound to this machine,

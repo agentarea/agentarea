@@ -18,12 +18,12 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
-	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/tunnel"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
 )
 
@@ -169,6 +169,9 @@ func (m *Module) Hosts() bool { return m.registry != nil && m.registry.Hosts() }
 
 // Identities are the workspaces' machines by id and by key.
 func (m *Module) Identities() api.Identities { return m.svc }
+
+// BoundMachines reads the machine a client is bound to, in the binding's transaction.
+func (m *Module) BoundMachines() api.BoundMachines { return m.svc }
 
 func (m *Module) connected(ctx context.Context, s tunnel.Socket, done <-chan struct{}, through http.RoundTripper) {
 	m.mu.Lock()

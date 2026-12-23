@@ -56,7 +56,7 @@ func runnerClient(row store.ClientRow) (api.RunnerClient, error) {
 		DefaultModel: str(row.DefaultModel), AllowDomains: domains, Sandbox: row.Sandbox,
 	}
 	if row.DataplaneID != nil {
-		out.DataplaneID = row.DataplaneID.String()
+		out.DataplaneID, out.DataplaneBoundBy = row.DataplaneID.String(), row.DataplaneBoundBy
 	}
 	return out, nil
 }

@@ -273,6 +273,24 @@ func (Store) Dataplane(ctx context.Context, s db.Session, id string) (domain.Dat
 	return d, err == nil, err
 }
 
+// LockedDataplane is Dataplane held against a concurrent revoke until the session's
+// transaction ends, so that what is checked is what the transaction writes against.
+func (Store) LockedDataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error) {
+	u, ok := parseID(id)
+	if !ok {
+		return domain.Dataplane{}, false, nil
+	}
+	r, err := New(s.Q()).LockedDataplaneByID(ctx, LockedDataplaneByIDParams{WorkspaceID: wsID(s), ID: u})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Dataplane{}, false, nil
+	}
+	if err != nil {
+		return domain.Dataplane{}, false, err
+	}
+	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.ReportedLabels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
+	return d, err == nil, err
+}
+
 // DataplaneByKeyHash finds a machine of any workspace by its key's hash: a
 // socket names no workspace (db.Global).
 func (Store) DataplaneByKeyHash(ctx context.Context, q db.Querier, hash string) (domain.Dataplane, bool, error) {

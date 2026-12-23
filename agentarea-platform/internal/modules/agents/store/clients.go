@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 )
@@ -28,6 +29,8 @@ type ClientRow struct {
 	Sandbox      bool
 	// DataplaneID is the machine the client's turns run on; nil when none.
 	DataplaneID *uuid.UUID
+	// DataplaneBoundBy is the graph subject that bound it there; "" when unbound.
+	DataplaneBoundBy string
 }
 
 // ClientLink is one attached MCP instance or OpenAPI connection; AllowedTools is the JSON as stored.
@@ -56,7 +59,7 @@ func clientRow(r GetClientRow) ClientRow {
 	return ClientRow{
 		ID: r.ID, WorkspaceID: r.WorkspaceID, CreatedBy: r.CreatedBy, Name: r.Name, Description: fromText(r.Description),
 		Kind: r.Kind, Models: r.Models, DefaultModel: fromText(r.DefaultModel), AllowDomains: r.AllowDomains, Sandbox: r.Sandbox,
-		DataplaneID: nullUUIDPtr(r.DataplaneID),
+		DataplaneID: nullUUIDPtr(r.DataplaneID), DataplaneBoundBy: r.DataplaneBoundBy.String,
 	}
 }
 
@@ -113,13 +116,14 @@ func (Clients) Update(ctx context.Context, s db.Session, r ClientRow, now time.T
 	})
 }
 
-// SetDataplane binds the client to a machine, or unbinds it with nil; false when the workspace has no such client.
-func (Clients) SetDataplane(ctx context.Context, s db.Session, id uuid.UUID, dataplaneID *uuid.UUID, now time.Time) (bool, error) {
-	machine := uuid.NullUUID{}
+// SetDataplane binds the client to a machine for the graph subject boundBy, or unbinds it with nil;
+// false when the workspace has no such client.
+func (Clients) SetDataplane(ctx context.Context, s db.Session, id uuid.UUID, dataplaneID *uuid.UUID, boundBy string, now time.Time) (bool, error) {
+	machine, by := uuid.NullUUID{}, pgtype.Text{}
 	if dataplaneID != nil {
-		machine = uuid.NullUUID{UUID: *dataplaneID, Valid: true}
+		machine, by = uuid.NullUUID{UUID: *dataplaneID, Valid: true}, pgtype.Text{String: boundBy, Valid: true}
 	}
-	n, err := New(s.Q()).SetClientDataplane(ctx, SetClientDataplaneParams{DataplaneID: machine, Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: id})
+	n, err := New(s.Q()).SetClientDataplane(ctx, SetClientDataplaneParams{DataplaneID: machine, BoundBy: by, Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: id})
 	return n > 0, err
 }
 

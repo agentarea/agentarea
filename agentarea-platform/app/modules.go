@@ -259,7 +259,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		_, err := d.Outbound.Guard().CheckURL(ctx, rawURL)
 		return err
 	})
-	m.runner = runs.NewRunnerSurface(runs.RunnerDeps{DB: d.DB, Machines: m.machineIdentities(), Clients: m.agents.RunnerClients(), Slugs: m.identity.WorkspaceSlugs(),
+	m.runner = runs.NewRunnerSurface(runs.RunnerDeps{DB: d.DB, Machines: m.machineIdentities(), Clients: m.agents.RunnerClients(), Graph: d.Graph, Slugs: m.identity.WorkspaceSlugs(),
 		Broker: d.Broker, Redis: d.Redis, Files: harness, Artifacts: m.sandbox.TaskFiles(), Store: m.sandbox.TaskWorkspace(), FileStoreHost: fileStoreHost, Workers: d.Durable, Tokens: d.TurnTokens, Live: d.LiveTurns, Log: d.Log})
 	m.agents.UseClientTurns(m.runsSurface.ClientTurns())
 	if m.dataplanes != nil {
@@ -508,5 +508,5 @@ func (m *moduleSet) clientMachines() agentsservice.ClientMachines {
 	if m.dataplanes == nil {
 		return nil
 	}
-	return clientMachines{m: m.dataplanes.Identities()}
+	return clientMachines{m: m.dataplanes.BoundMachines()}
 }

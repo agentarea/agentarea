@@ -53,9 +53,19 @@ opened on the machine.
 
     `--login` opens the sign-in page (and prints its URL for a machine without
     a browser), creates a join token that admits this one machine for ten
-    minutes, joins with it and keeps nothing of your sign-in. `--workspace` is
-    needed only when you are in more than one workspace. Later starts use the
-    key and need neither.
+    minutes, joins with it, revokes your sign-in's token and keeps nothing of
+    it. `--workspace` is needed only when you are in more than one workspace.
+    Later starts use the key and need neither.
+
+    On a machine without a browser, the sign-in still returns to the machine
+    itself, on `http://127.0.0.1:<port>/callback`, the first free of ports
+    51789, 51790 and 51791. Forward that port from your computer before you
+    open the printed URL there; the port is the one in the URL's
+    `redirect_uri`:
+
+    ```bash
+    ssh -L 51789:127.0.0.1:51789 you@the-machine
+    ```
 
     For a fleet, create a join token instead and give it in
     `AGENTAREA_DATAPLANE_JOIN_TOKEN` or a file named by `--join-file`, as in
@@ -77,8 +87,11 @@ opened on the machine.
     ```
 
     `{"dataplane_id": null}` unbinds it. Binding needs permission to edit the
-    client; a machine that does not run harnesses, or one of another workspace,
-    is refused with `422`. Within a few seconds the client shows **Online** and
+    client and to manage the machine; a machine you may not manage, one that
+    does not run harnesses or this client's CLI, or one of another workspace,
+    is refused with `422`. Every turn asks again whether whoever bound the
+    client may still manage the machine; when they no longer may, the machine
+    stops running the client's turns until someone who may binds it again. Within a few seconds the client shows **Online** and
     the models its CLI offers.
   </Step>
 
@@ -107,6 +120,7 @@ Other harness flags:
 | `--login-from` | `~/.codex` for Codex | Where the CLI's sign-in lives; turns use it and cannot read it |
 | `--capacity` | `2` | Turns one client runs at once |
 | `--allow-domain` | none | A host every sandboxed turn may reach, besides the client's allowed domains; repeatable |
+| `--allow-unsandboxed` | off | Run the turns of clients whose sandbox is off; see [Sandbox](#sandbox) |
 | `--acp-command` | none | The command of the `acp` harness |
 | `--pass-env` | none | An env var an ACP harness keeps; repeatable |
 
@@ -115,7 +129,16 @@ Other harness flags:
 A client's turns run sandboxed unless its **Sandbox** setting is off: the CLI's
 commands see only the task's folder and reach only the allowed hosts; anything
 else waits for a person's approval. The machine's state directory, which holds
-its key, is outside every turn's reach. Codex needs its managed network proxy
+its key, is outside the reach of sandboxed turns only.
+
+A machine runs the turns of a client whose sandbox is off only when started
+with `--allow-unsandboxed` (or `AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED=true`);
+otherwise it fails them and says so. Such a turn runs with everything the
+machine's user may do: it can read the machine's key and its CLI logins. Allow
+it only on a machine that runs nothing else you need to keep from the
+client's agents.
+
+Codex needs its managed network proxy
 turned on once per machine, in `/etc/codex/requirements.toml`; the command asks
 for your password through `sudo` unless it already runs as root:
 

@@ -6,7 +6,6 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
-	kscope "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsdomain "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 	agentsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/service"
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
@@ -44,11 +43,11 @@ func (a agentLoans) Withdraw(ctx context.Context, connectionID, agentID string) 
 }
 
 // clientMachines is dataplanes' machines as binding a client to one reads them.
-type clientMachines struct{ m dataplanesapi.Identities }
+type clientMachines struct{ m dataplanesapi.BoundMachines }
 
-func (c clientMachines) Machine(ctx context.Context, ws kscope.Workspace, id string) (agentsservice.ClientMachine, bool, error) {
-	m, found, err := c.m.Machine(ctx, ws.ID(), id)
-	return agentsservice.ClientMachine{Revoked: m.Revoked, Harness: m.Has(dataplanesapi.RoleHarness)}, found, err
+func (c clientMachines) Machine(ctx context.Context, s db.Session, id string) (agentsservice.ClientMachine, bool, error) {
+	m, found, err := c.m.LockedMachine(ctx, s, id)
+	return agentsservice.ClientMachine{Revoked: m.Revoked, Harness: m.Has(dataplanesapi.RoleHarness), Harnesses: m.Harnesses}, found, err
 }
 
 // lateWalletCredentials is wallet's, built after agents.

@@ -23,9 +23,10 @@ import (
 
 // The person signs a machine in as the first-party CLI client: a public client with loopback
 // redirects on these ports, granted the whole account (agentarea-cli/source/services/oauth.ts).
+// The machine asks for no refresh token, and revokes its access token once the join token is minted.
 const (
 	cliClientID     = "agentarea-cli"
-	cliOAuthScope   = "api offline_access openid"
+	cliOAuthScope   = "api openid"
 	loginTimeout    = 5 * time.Minute
 	loginJoinExpiry = 10 * time.Minute
 )
@@ -49,12 +50,14 @@ type authServer struct {
 	Issuer                string   `json:"issuer"`
 	AuthorizationEndpoint string   `json:"authorization_endpoint"`
 	TokenEndpoint         string   `json:"token_endpoint"`
+	RevocationEndpoint    string   `json:"revocation_endpoint"`
 	ChallengeMethods      []string `json:"code_challenge_methods_supported"`
 }
 
 // joinToken signs the person in through their browser (authorization code with PKCE on a
 // loopback redirect), mints a join token that admits this one machine for a few minutes in
-// the workspace, and returns it. The person's token is used for that one call and kept nowhere.
+// the workspace, and returns it. The person's token is used for that one call, kept nowhere, and
+// revoked after it.
 func (l machineLogin) joinToken(ctx context.Context) (string, error) {
 	meta, err := l.discover(ctx)
 	if err != nil {
@@ -128,11 +131,39 @@ func (l machineLogin) joinToken(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	token, err := l.mintIn(ctx, access)
+	if rerr := l.revoke(context.WithoutCancel(ctx), meta, access); rerr != nil {
+		return "", errors.Join(err, rerr)
+	}
+	return token, err
+}
+
+func (l machineLogin) mintIn(ctx context.Context, access string) (string, error) {
 	slug, err := l.workspace(ctx, access)
 	if err != nil {
 		return "", err
 	}
 	return l.mint(ctx, access, slug)
+}
+
+// revoke ends the person's access token (RFC 7009).
+func (l machineLogin) revoke(ctx context.Context, meta authServer, access string) error {
+	form := url.Values{"token": {access}, "token_type_hint": {"access_token"}, "client_id": {cliClientID}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, meta.RevocationEndpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := l.HTTP.Do(req)
+	if err != nil {
+		return fmt.Errorf("revoke the sign-in's access token: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode/100 != 2 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("revoke the sign-in's access token: %s answered %d: %s", meta.RevocationEndpoint, resp.StatusCode, strings.TrimSpace(string(b)))
+	}
+	return nil
 }
 
 func (l machineLogin) discover(ctx context.Context) (authServer, error) {
@@ -141,8 +172,8 @@ func (l machineLogin) discover(ctx context.Context) (authServer, error) {
 	if err := l.call(ctx, http.MethodGet, target, "", nil, &meta); err != nil {
 		return authServer{}, fmt.Errorf("OAuth discovery: %w", err)
 	}
-	if meta.AuthorizationEndpoint == "" || meta.TokenEndpoint == "" {
-		return authServer{}, fmt.Errorf("OAuth discovery at %s names no authorization or token endpoint", target)
+	if meta.AuthorizationEndpoint == "" || meta.TokenEndpoint == "" || meta.RevocationEndpoint == "" {
+		return authServer{}, fmt.Errorf("OAuth discovery at %s names no authorization, token or revocation endpoint", target)
 	}
 	if !slices.Contains(meta.ChallengeMethods, "S256") {
 		return authServer{}, fmt.Errorf("authorization server %s does not offer PKCE S256", meta.Issuer)

@@ -19,9 +19,9 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
-	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 // Store is the dataplanes repository (store.Store).
@@ -37,6 +37,7 @@ type Store interface {
 	InsertDataplane(ctx context.Context, s db.Session, d domain.Dataplane, keyHash, keyPrefix string) error
 	ListDataplanes(ctx context.Context, s db.Session) ([]domain.Dataplane, error)
 	Dataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error)
+	LockedDataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error)
 	DataplaneByKeyHash(ctx context.Context, q db.Querier, hash string) (domain.Dataplane, bool, error)
 	RevokeDataplane(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
 	Seen(ctx context.Context, s db.Session, id string, h domain.Hello, now time.Time) (bool, error)
@@ -123,7 +124,9 @@ type Machine struct {
 }
 
 // workspaceSubject is the graph's name of a workspace as the user of a tuple.
-func workspaceSubject(workspaceID string) string { return authz.ObjectRef(authz.TypeWorkspace, workspaceID) }
+func workspaceSubject(workspaceID string) string {
+	return authz.ObjectRef(authz.TypeWorkspace, workspaceID)
+}
 
 // boundTuple binds a machine to its one workspace.
 func boundTuple(workspaceID, machineID string) authz.Tuple {
@@ -653,6 +656,16 @@ func (s *Service) Machine(ctx context.Context, workspaceID, machineID string) (a
 	}
 	defer done()
 	d, found, err := s.d.Store.Dataplane(ctx, ss, machineID)
+	if err != nil || !found {
+		return api.Machine{}, false, err
+	}
+	return machineOf(d), true, nil
+}
+
+// LockedMachine is the session workspace's machine, held against a concurrent revoke
+// until the session's transaction ends; false when it has none.
+func (s *Service) LockedMachine(ctx context.Context, ss db.Session, machineID string) (api.Machine, bool, error) {
+	d, found, err := s.d.Store.LockedDataplane(ctx, ss, machineID)
 	if err != nil || !found {
 		return api.Machine{}, false, err
 	}

@@ -402,10 +402,10 @@ func TestAgentKeyReachesOnlyItsAgentOverA2A(t *testing.T) {
 	wantRefusal(t, err, 403, port.DetailAgentKeyRefused)
 
 	for name, route := range map[string]port.Route{
-		"workspace path":     {WorkspaceRef: "own", HasWorkspaceRef: true, Binding: &port.Binding{WorkspaceID: "ws-own", WorkspaceSlug: "own", AgentID: "agent-1"}},
-		"no binding":         {},
-		"another agent":      {Binding: &port.Binding{WorkspaceID: "ws-own", WorkspaceSlug: "own", AgentID: "agent-2"}},
-		"another workspace":  {Binding: &port.Binding{WorkspaceID: "ws-joined", WorkspaceSlug: "joined", AgentID: "agent-1"}},
+		"workspace path":    {WorkspaceRef: "own", HasWorkspaceRef: true, Binding: &port.Binding{WorkspaceID: "ws-own", WorkspaceSlug: "own", AgentID: "agent-1"}},
+		"no binding":        {},
+		"another agent":     {Binding: &port.Binding{WorkspaceID: "ws-own", WorkspaceSlug: "own", AgentID: "agent-2"}},
+		"another workspace": {Binding: &port.Binding{WorkspaceID: "ws-joined", WorkspaceSlug: "joined", AgentID: "agent-1"}},
 	} {
 		_, err := w.gate.Caller(ctx, p, route)
 		if r, ok := asRefusal(err); !ok || r.Status != 403 || r.Detail != port.DetailAgentKeyRefused {

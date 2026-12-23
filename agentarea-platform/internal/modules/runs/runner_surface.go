@@ -8,6 +8,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
@@ -26,8 +27,10 @@ type RunnerDeps struct {
 	// Machines authenticates machines and reads their roles (dataplanes).
 	Machines dataplanesapi.Identities
 	Clients  agentsapi.RunnerClients
-	Slugs    identityapi.WorkspaceSlugs
-	Broker   events.Broker
+	// Graph decides whether who bound a client to a machine still manages it.
+	Graph  authz.Checker
+	Slugs  identityapi.WorkspaceSlugs
+	Broker events.Broker
 	// Redis keeps the runners' presence.
 	Redis redis.Cmdable
 	// Files is the default bucket, where a runner's task files go.
@@ -69,6 +72,7 @@ func (m *RunnerSurface) Missing() []string {
 	return missing([]port{
 		{"database", d.DB}, {"machines (dataplanes)", d.Machines}, {"runner clients (agents)", d.Clients},
 		{"harness files bucket", d.Files}, {"task artifacts (sandbox)", d.Artifacts}, {"task store (sandbox)", d.Store},
+		{"live turns", d.Live},
 	})
 }
 
@@ -76,7 +80,7 @@ func (m *RunnerSurface) Missing() []string {
 func (m *RunnerSurface) hostMissing() []string {
 	d := m.d
 	return missing([]port{
-		{"database", d.DB}, {"machines (dataplanes)", d.Machines}, {"runner clients (agents)", d.Clients}, {"workspace slugs (identity)", d.Slugs},
+		{"database", d.DB}, {"machines (dataplanes)", d.Machines}, {"runner clients (agents)", d.Clients}, {"authorization graph", d.Graph}, {"workspace slugs (identity)", d.Slugs},
 		{"broker", d.Broker}, {"redis", d.Redis}, {"temporal workers", d.Workers},
 		{"turn tokens (AGENTAREA_MCP_GATEWAY_SECRET)", d.Tokens}, {"live turns", d.Live},
 	})
@@ -120,7 +124,7 @@ func (m *RunnerSurface) Serve() serve.Module {
 func (m *RunnerSurface) deps(log *slog.Logger) runner.Deps {
 	d := m.d
 	return runner.Deps{
-		Tasks: runner.StoreTasks{DB: d.DB}, Machines: d.Machines, Clients: d.Clients, Slugs: d.Slugs, Broker: d.Broker,
+		Tasks: runner.StoreTasks{DB: d.DB}, Machines: d.Machines, Clients: d.Clients, Graph: d.Graph, Slugs: d.Slugs, Broker: d.Broker,
 		Presence: runner.RedisPresence{RDB: d.Redis}, Files: d.Files, Artifacts: d.Artifacts, Store: d.Store, FileStoreHost: d.FileStoreHost, Workers: d.Workers,
 		Tokens: d.Tokens, Live: d.Live, Log: log.With("component", "runner"),
 	}

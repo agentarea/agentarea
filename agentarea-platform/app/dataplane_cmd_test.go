@@ -100,3 +100,26 @@ func TestTheJoinTokenComesFromTheEnvironmentOrAFile(t *testing.T) {
 		t.Fatal("a missing file was accepted")
 	}
 }
+
+func TestUnsandboxedTurnsAreAllowedByTheFlagOrTheEnvironment(t *testing.T) {
+	env := func(v string) *config.Loader {
+		return config.New(func(k string) (string, bool) {
+			if k == "AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED" && v != "" {
+				return v, true
+			}
+			return "", false
+		})
+	}
+	for _, c := range []struct {
+		flag  bool
+		env   string
+		allow bool
+	}{{false, "", false}, {true, "", true}, {false, "true", true}, {false, "false", false}} {
+		if got, err := allowUnsandboxed(env(c.env), c.flag); err != nil || got != c.allow {
+			t.Errorf("flag %v env %q: %v %v", c.flag, c.env, got, err)
+		}
+	}
+	if _, err := allowUnsandboxed(env("maybe"), false); err == nil {
+		t.Fatal("an unreadable value was taken for false")
+	}
+}

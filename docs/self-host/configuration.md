@@ -435,6 +435,7 @@ On the machine itself, `agentarea dataplane` reads:
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `AGENTAREA_DATAPLANE_JOIN_TOKEN` | string | unset | The join token the machine trades for its key on its first start; or a file named by `--join-file`, not both. A machine that already holds a key does not need it. |
+| `AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED` | boolean | `false` | Run the turns of harness clients whose sandbox is off; or `--allow-unsandboxed`. Such a turn has the full access of the machine's user, the machine's key included. Without it the machine refuses them. |
 
 ### Event streams (not in `config.yaml`)
 

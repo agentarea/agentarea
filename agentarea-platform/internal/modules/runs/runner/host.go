@@ -11,6 +11,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
@@ -175,11 +176,27 @@ func (h *Host) wanted(ctx context.Context, m dataplanesapi.Held) (map[string]age
 		return nil, err
 	}
 	for _, c := range bound {
-		if c.Runner && slices.Contains(machine.Harnesses, c.Kind) {
+		if !c.Runner || !slices.Contains(machine.Harnesses, c.Kind) {
+			continue
+		}
+		allowed, err := mayRunOn(ctx, h.d.Graph, c, m.MachineID)
+		if err != nil {
+			return nil, err
+		}
+		if allowed {
 			out[c.ID] = c
 		}
 	}
 	return out, nil
+}
+
+// mayRunOn is whether the client's turns run on machineID: it is bound there, and the graph
+// lets whoever bound it manage the machine now.
+func mayRunOn(ctx context.Context, g authz.Checker, c agentsapi.RunnerClient, machineID string) (bool, error) {
+	if c.DataplaneID != machineID || c.DataplaneBoundBy == "" {
+		return false, nil
+	}
+	return g.Check(ctx, c.DataplaneBoundBy, authz.CanManage, authz.TypeDataplane, machineID)
 }
 
 // serveClient dials the client's runner socket on the machine and serves it until it ends;
@@ -204,6 +221,6 @@ func (h *Host) serveClient(ctx context.Context, log *slog.Logger, m dataplanesap
 		return false
 	}
 	log.Info("Opened a harness client's socket on its machine")
-	newConn(h.d, sock, c, ws).serve(ctx)
+	newConn(h.d, sock, c, ws, m.MachineID).serve(ctx)
 	return true
 }

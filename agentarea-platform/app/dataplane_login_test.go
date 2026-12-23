@@ -24,6 +24,7 @@ type fakeOAuth struct {
 	minted     map[string]any
 	mintedIn   string
 	bearer     string
+	revoked    []string
 }
 
 func newFakeOAuth(t *testing.T, workspaces ...string) *fakeOAuth {
@@ -32,7 +33,8 @@ func newFakeOAuth(t *testing.T, workspaces ...string) *fakeOAuth {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/oauth-authorization-server", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"issuer": f.srv.URL, "authorization_endpoint": f.srv.URL + "/oauth2/auth",
-			"token_endpoint": f.srv.URL + "/oauth2/token", "code_challenge_methods_supported": []string{"S256"}})
+			"token_endpoint": f.srv.URL + "/oauth2/token", "revocation_endpoint": f.srv.URL + "/oauth2/revoke",
+			"code_challenge_methods_supported": []string{"S256"}})
 	})
 	mux.HandleFunc("GET /oauth2/auth", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -60,6 +62,15 @@ func newFakeOAuth(t *testing.T, workspaces ...string) *fakeOAuth {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "user-token", "token_type": "bearer"})
+	})
+	mux.HandleFunc("POST /oauth2/revoke", func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil || r.PostForm.Get("client_id") != cliClientID || r.PostForm.Get("token_type_hint") != "access_token" {
+			http.Error(w, `{"error":"invalid_request"}`, http.StatusBadRequest)
+			return
+		}
+		f.mu.Lock()
+		f.revoked = append(f.revoked, r.PostForm.Get("token"))
+		f.mu.Unlock()
 	})
 	mux.HandleFunc("GET /v1/workspaces", func(w http.ResponseWriter, r *http.Request) {
 		out := []map[string]string{}
@@ -119,6 +130,12 @@ func TestMachineLoginMintsASingleUseJoinTokenInTheOnlyWorkspace(t *testing.T) {
 		time.Until(expires) > loginJoinExpiry || time.Until(expires) < loginJoinExpiry-time.Minute {
 		t.Fatalf("minted %v in %s with %s", f.minted, f.mintedIn, f.bearer)
 	}
+	if len(f.revoked) != 1 || f.revoked[0] != "user-token" {
+		t.Fatalf("the person's token outlived the mint: revoked %v", f.revoked)
+	}
+	if strings.Contains(cliOAuthScope, "offline_access") {
+		t.Fatalf("a machine's sign-in asks for a refresh token: %s", cliOAuthScope)
+	}
 }
 
 func TestMachineLoginNeedsAWorkspaceWhenThePersonHasSeveral(t *testing.T) {
@@ -156,7 +173,7 @@ func TestMachineLoginRefusesAForgedCallback(t *testing.T) {
 
 func TestMachineLoginRefusesAServerWithoutPKCE(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"issuer": "x", "authorization_endpoint": "http://x/a", "token_endpoint": "http://x/t"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"issuer": "x", "authorization_endpoint": "http://x/a", "token_endpoint": "http://x/t", "revocation_endpoint": "http://x/r"})
 	}))
 	defer srv.Close()
 	api, _ := url.Parse(srv.URL)

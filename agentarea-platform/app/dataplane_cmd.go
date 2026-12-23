@@ -56,7 +56,7 @@ func (s *stringList) Set(v string) error {
 // runs until stopped.
 func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	usage := fmt.Errorf("%w: dataplane --api url [--join-file path | --login [--workspace slug]] [--insecure] [--name name] [--label k=v]... [--state-dir dir] "+
-		"[--role mcp|harness]... [--harness kind]... [--harness-dir dir] [--login-from dir] [--allow-domain host]... [--capacity turns] [--acp-command cmd] [--pass-env NAME]...\n"+
+		"[--role mcp|harness]... [--harness kind]... [--harness-dir dir] [--login-from dir] [--allow-domain host]... [--allow-unsandboxed] [--capacity turns] [--acp-command cmd] [--pass-env NAME]...\n"+
 		"       dataplane --setup-codex", ErrUsage)
 	fs := flag.NewFlagSet("dataplane", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -72,6 +72,8 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	capacity := fs.Int("capacity", 2, "turns one harness client runs at once")
 	acpCommand := fs.String("acp-command", "", "the command of the custom acp harness")
 	setupCodex := fs.Bool("setup-codex", false, "turn on Codex's managed network proxy on this machine, then exit")
+	unsandboxed := fs.Bool("allow-unsandboxed", false, "run the turns of clients whose sandbox is off, with this machine's user's full access; "+
+		"or AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED")
 	var labels, roles, harnesses, allowDomains, passEnv stringList
 	fs.Var(&labels, "label", "a label the machine reports of itself, key=value; repeatable. Placement selects by the labels its admins set")
 	fs.Var(&roles, "role", "what the machine does: mcp (host MCP workloads) or harness (run harness turns); repeatable, default mcp")
@@ -125,6 +127,13 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	if err != nil {
 		return err
 	}
+	allowUnsandboxedTurns, err := allowUnsandboxed(l, *unsandboxed)
+	if err != nil {
+		return err
+	}
+	if allowUnsandboxedTurns && !runsHarness {
+		return fmt.Errorf("%w: --allow-unsandboxed is for the harness role", ErrUsage)
+	}
 	if *login && join != "" {
 		return fmt.Errorf("%w: --login mints its own join token; give no other", ErrUsage)
 	}
@@ -173,7 +182,7 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	}
 	var turns *harness.Machine
 	if runsHarness {
-		if turns, err = machineHarness(apiURL, st.Key, *stateDir, *harnessDir, *loginFrom, harnesses, allowDomains, passEnv, *capacity, *acpCommand, log); err != nil {
+		if turns, err = machineHarness(apiURL, st.Key, *stateDir, *harnessDir, *loginFrom, harnesses, allowDomains, passEnv, *capacity, *acpCommand, allowUnsandboxedTurns, log); err != nil {
 			return err
 		}
 		defer func() { err = errors.Join(err, turns.Close()) }()
@@ -213,7 +222,8 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 
 // machineHarness is the machine's harness role: the CLIs it runs turns of, in dir, with the
 // machine's own state out of every turn's reach.
-func machineHarness(api *url.URL, key, stateDir, dir, loginFrom string, kinds, allowDomains, passEnv []string, capacity int, acpCommand string, log *slog.Logger) (*harness.Machine, error) {
+func machineHarness(api *url.URL, key, stateDir, dir, loginFrom string, kinds, allowDomains, passEnv []string, capacity int, acpCommand string,
+	allowUnsandboxed bool, log *slog.Logger) (*harness.Machine, error) {
 	if dir == "" || (loginFrom == "" && slices.Contains(kinds, "codex")) {
 		home, err := os.UserHomeDir()
 		if err != nil {
@@ -239,7 +249,7 @@ func machineHarness(api *url.URL, key, stateDir, dir, loginFrom string, kinds, a
 	}
 	return harness.New(harness.Config{API: api, Key: key, Root: root, LoginFrom: loginFrom, Hidden: []string{state},
 		AllowDomains: splitList(allowDomains), Capacity: capacity, Harnesses: kinds, ACPCommand: strings.Fields(acpCommand),
-		PassEnv: splitList(passEnv), Log: log.With("component", "harness")})
+		PassEnv: splitList(passEnv), AllowUnsandboxed: allowUnsandboxed, Log: log.With("component", "harness")})
 }
 
 func splitList(values []string) []string {
@@ -292,6 +302,16 @@ func dataplaneJoinToken(l *config.Loader, file string) (string, error) {
 		return strings.TrimSpace(string(raw)), nil
 	}
 	return env, nil
+}
+
+// allowUnsandboxed is whether the machine runs the turns of clients whose sandbox is off:
+// --allow-unsandboxed or AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED; off by default.
+func allowUnsandboxed(l *config.Loader, flag bool) (bool, error) {
+	env := l.BoolEnv("AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED", false)
+	if err := l.Err(); err != nil {
+		return false, err
+	}
+	return flag || env, nil
 }
 
 // stopRevoked removes every workload a revoked machine created, then fails:

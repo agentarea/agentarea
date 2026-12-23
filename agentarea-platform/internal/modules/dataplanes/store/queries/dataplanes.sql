@@ -39,6 +39,11 @@ FROM dataplanes WHERE workspace_id = $1 AND revoked_at IS NULL ORDER BY created_
 SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses
 FROM dataplanes WHERE workspace_id = @workspace_id AND id = @id;
 
+-- name: LockedDataplaneByID :one
+SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses
+FROM dataplanes WHERE workspace_id = @workspace_id AND id = @id
+FOR SHARE;
+
 -- name: DataplaneByKeyHash :one
 SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses
 FROM dataplanes WHERE key_hash = $1;

@@ -20,6 +20,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
@@ -43,6 +44,8 @@ const (
 	otherTask  = "33333333-3333-4333-8333-333333333333"
 	subTask    = "44444444-4444-4444-8444-444444444444"
 	parentTask = "55555555-5555-4555-8555-555555555555"
+	idleTask   = "77777777-7777-4777-8777-777777777777"
+	binder     = "user:owner"
 )
 
 var clientID = uuid.NewSHA1(uuid.NameSpaceOID, []byte("client")).String()
@@ -66,6 +69,28 @@ func (f *fakeMachines) Machine(_ context.Context, ws, id string) (dataplanesapi.
 	defer f.mu.Unlock()
 	m, ok := f.machines[id]
 	return m, ok && m.WorkspaceID == ws, nil
+}
+
+// fakeGraph lets a subject manage the machines it lists; err answers every check.
+type fakeGraph struct {
+	mu     sync.Mutex
+	manage map[string]map[string]bool
+	err    error
+}
+
+func (g *fakeGraph) Check(_ context.Context, subject, relation, objectType, id string) (bool, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.err != nil {
+		return false, g.err
+	}
+	return relation == authz.CanManage && objectType == authz.TypeDataplane && g.manage[subject][id], nil
+}
+
+func (g *fakeGraph) set(subject, machine string, allowed bool, err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.manage[subject][machine], g.err = allowed, err
 }
 
 type fakeClients struct {
@@ -333,6 +358,7 @@ type rig struct {
 	host     *Host
 	held     chan struct{}
 	clients  *fakeClients
+	graph    *fakeGraph
 	broker   *fakeBroker
 	files    *fakeFiles
 	outputs  *fakeArtifacts
@@ -350,16 +376,19 @@ func newRig(t *testing.T) *rig {
 	r := &rig{
 		clients: &fakeClients{clients: map[string]agentsapi.RunnerClient{
 			clientID: {ID: clientID, WorkspaceID: wsID, Kind: "codex", Runner: true, DefaultModel: "gpt-5",
-				AllowDomains: []string{"example.com"}, Sandbox: true, DataplaneID: machineID},
-			"harness-client": {ID: "harness-client", WorkspaceID: wsID, Kind: "harness", DataplaneID: machineID},
-			"claude-client":  {ID: "claude-client", WorkspaceID: wsID, Kind: "claude", Runner: true, DataplaneID: machineID},
+				AllowDomains: []string{"example.com"}, Sandbox: true, DataplaneID: machineID, DataplaneBoundBy: binder},
+			"harness-client": {ID: "harness-client", WorkspaceID: wsID, Kind: "harness", DataplaneID: machineID, DataplaneBoundBy: binder},
+			"claude-client":  {ID: "claude-client", WorkspaceID: wsID, Kind: "claude", Runner: true, DataplaneID: machineID, DataplaneBoundBy: binder},
 		}},
-		broker:   &fakeBroker{notes: make(chan notified, 64), deliveries: make(chan map[string]string, 4)},
-		files:    &fakeFiles{},
-		outputs:  &fakeArtifacts{},
-		shared:   &fakeShared{},
-		workers:  &fakeWorkers{},
-		live:     &fakeLiveTurns{alive: map[string]bool{}},
+		graph:   &fakeGraph{manage: map[string]map[string]bool{binder: {machineID: true}}},
+		broker:  &fakeBroker{notes: make(chan notified, 64), deliveries: make(chan map[string]string, 4)},
+		files:   &fakeFiles{},
+		outputs: &fakeArtifacts{},
+		shared:  &fakeShared{},
+		workers: &fakeWorkers{},
+		live: &fakeLiveTurns{alive: map[string]bool{
+			taskLease(machineID, turnTaskID): true, taskLease(machineID, subTask): true,
+		}},
 		tokens:   fakeTokens{claims: make(chan authn.TurnClaims, 4)},
 		turns:    make(chan workflows.RunnerTurns, 1),
 		presence: fakePresence{marks: make(chan string, 64)},
@@ -369,6 +398,8 @@ func newRig(t *testing.T) *rig {
 			subTask: {ID: subTask, AgentID: agentID, CreatedBy: "creator", Parameters: map[string]any{}, Metadata: map[string]any{
 				runnerClientKey: clientID, workspaceTaskKey: parentTask,
 			}},
+			idleTask: {ID: idleTask, AgentID: agentID, CreatedBy: "creator",
+				Parameters: map[string]any{}, Metadata: map[string]any{runnerClientKey: clientID}},
 			otherTask: {ID: otherTask, AgentID: agentID, CreatedBy: "creator",
 				Parameters: map[string]any{}, Metadata: map[string]any{runnerClientKey: "another"}},
 		}},
@@ -383,7 +414,7 @@ func newRig(t *testing.T) *rig {
 	errs := httpx.NewErrors("http://api", log)
 	mux := chi.NewRouter()
 	d := Deps{
-		Tasks: r.tasks, Machines: r.machines, Clients: r.clients, Slugs: fakeSlugs{}, Broker: r.broker, Presence: r.presence,
+		Tasks: r.tasks, Machines: r.machines, Clients: r.clients, Graph: r.graph, Slugs: fakeSlugs{}, Broker: r.broker, Presence: r.presence,
 		Files: r.files, Artifacts: r.outputs, Store: r.shared, FileStoreHost: "storage.example.com", Workers: r.workers, Tokens: r.tokens, Live: r.live, Log: log,
 		register: func(_ durable.Worker, turns workflows.RunnerTurns, _ durable.Executor) { r.turns <- turns },
 	}
@@ -486,6 +517,7 @@ func TestUploadStoresTheFileInItsTaskFolder(t *testing.T) {
 		{"no key", "/v1/runner/tasks/" + turnTaskID + "/files/a.txt", "", http.StatusUnauthorized, detailOnlyMachineKey},
 		{"a member's key", "/v1/runner/tasks/" + turnTaskID + "/files/a.txt", "aa_member", http.StatusUnauthorized, detailOnlyMachineKey},
 		{"a machine the client is not bound to", "/v1/runner/tasks/" + turnTaskID + "/files/a.txt", otherKey, http.StatusNotFound, detailNoTask},
+		{"a task of the client with no turn on the machine", "/v1/runner/tasks/" + idleTask + "/files/a.txt", machineKey, http.StatusNotFound, detailNoTask},
 	} {
 		status, body := r.do(t, http.MethodPut, c.path, c.key, strings.NewReader("x"))
 		if status != c.status || !strings.Contains(body, c.detail) {
@@ -670,6 +702,51 @@ func TestTheHostOpensASocketForEachBoundClientTheMachineRuns(t *testing.T) {
 	}
 }
 
+func TestTheHostServesAClientOnlyWhileWhoBoundItMayManageTheMachine(t *testing.T) {
+	r := newRig(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	r.graph.set(binder, machineID, false, nil)
+	r.holdMachine(t)
+	select {
+	case s := <-r.sockets:
+		t.Fatalf("a socket for a client bound by someone who may not manage the machine: %v", s)
+	case <-time.After(200 * time.Millisecond):
+	}
+	r.graph.set(binder, machineID, true, nil)
+	c := r.socket(t, ctx)
+	r.graph.set(binder, machineID, false, nil)
+	if _, _, err := c.Read(ctx); err == nil {
+		t.Fatal("the socket stayed open after its binder lost the machine")
+	}
+}
+
+func TestATurnIsRefusedOnAMachineItsBinderMayNoLongerManage(t *testing.T) {
+	r := newRig(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_, turns := helloed(t, ctx, r)
+	r.host.every = time.Hour
+	run := func() error {
+		_, err := turns.RunTurn(ctx, workflows.RunnerTurnCall{Request: workflows.RunnerTurnRequest{TaskID: turnTaskID, TurnKey: "1.1"}})
+		return err
+	}
+	r.graph.set(binder, machineID, false, errors.New("graph unreachable"))
+	var appErr *durable.ApplicationError
+	if err := run(); err == nil || errors.As(err, &appErr) && appErr.NonRetryable {
+		t.Fatalf("an unreachable graph: %v", err)
+	}
+	r.graph.set(binder, machineID, false, nil)
+	if err := run(); !errors.As(err, &appErr) || appErr.Type != "MachineNotAllowed" || !appErr.NonRetryable {
+		t.Fatalf("binder lost the machine: %v", err)
+	}
+	r.graph.set(binder, machineID, true, nil)
+	r.clients.bind(clientID, uuid.NewString())
+	if err := run(); !errors.As(err, &appErr) || appErr.Type != "MachineNotAllowed" {
+		t.Fatalf("client moved to another machine: %v", err)
+	}
+}
+
 func TestTheHostRedialsAfterTheMachineRefusesWithBackoff(t *testing.T) {
 	r := newRig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -761,6 +838,7 @@ func helloed(t *testing.T, ctx context.Context, r *rig) (*websocket.Conn, workfl
 
 func TestSocketRoundTripOfATurn(t *testing.T) {
 	r := newRig(t)
+	_ = r.live.set(taskLease(machineID, turnTaskID), false)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	c, turns := helloed(t, ctx, r)
@@ -803,6 +881,9 @@ func TestSocketRoundTripOfATurn(t *testing.T) {
 	}
 	if alive, _ := r.live.Alive(ctx, turnID); !alive {
 		t.Error("turn is not live")
+	}
+	if alive, _ := r.live.Alive(ctx, taskLease(machineID, turnTaskID)); !alive {
+		t.Error("the task's turn on the machine is not live, so its files would be refused")
 	}
 
 	sendFrame(t, ctx, c, map[string]any{"type": "turn.started", "turn_id": turnID, "session_id": "sess-1"})
@@ -870,6 +951,9 @@ func TestSocketRoundTripOfATurn(t *testing.T) {
 	r.tasks.mu.Unlock()
 	if alive, _ := r.live.Alive(ctx, turnID); alive {
 		t.Error("turn still live after it finished")
+	}
+	if alive, _ := r.live.Alive(ctx, taskLease(machineID, turnTaskID)); alive {
+		t.Error("the task's files are still taken after its turn finished")
 	}
 }
 

@@ -21,6 +21,10 @@ import (
 // codexRequirementsFile is where Codex reads the machine's requirements; only they let a person approve a host.
 const codexRequirementsFile = "/etc/codex/requirements.toml"
 
+// unsandboxedRefused is why a turn of a client with its sandbox off does not run on a machine that does not allow it.
+const unsandboxedRefused = "This machine runs only sandboxed turns, and the client's sandbox is off. " +
+	"Turn the client's sandbox on, or start the machine with --allow-unsandboxed (AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED=true)"
+
 // requirementsMissing is why a sandboxed Codex turn cannot run: no approval could reach a host off the list.
 const requirementsMissing = codexRequirementsFile + " must turn on Codex's managed network proxy, so a person can allow a host " +
 	"the client does not list; run `agentarea dataplane --setup-codex` on the machine, or turn the client's sandbox off"

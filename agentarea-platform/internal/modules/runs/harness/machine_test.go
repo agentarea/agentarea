@@ -190,7 +190,7 @@ func TestServeRunsACodexTurnAndUploadsItsFiles(t *testing.T) {
 		{"slug":"gpt-hidden","visibility":"hide"}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p := newPlatform(t, Config{Harnesses: []string{"codex"}, LoginFrom: login})
+	p := newPlatform(t, Config{Harnesses: []string{"codex"}, LoginFrom: login, AllowUnsandboxed: true})
 	ws := p.connect("codex")
 	sameJSON(t, next(t, ws), `{"type":"hello","capacity":1,"version":"runner/2","turns":[],
 		"models":[{"name":"gpt-6","reasoning_levels":["low","high"],"default_reasoning":"low"}],"default_model":"gpt-6"}`)
@@ -264,6 +264,23 @@ func TestASandboxedCodexTurnFailsWithoutTheManagedNetworkProxy(t *testing.T) {
 	last := f[len(f)-1]
 	if last["status"] != "failed" || !strings.Contains(text(last["error"]), "managed network proxy") {
 		t.Fatalf("finished %v", last)
+	}
+}
+
+func TestAnUnsandboxedTurnIsRefusedUnlessTheMachineAllowsIt(t *testing.T) {
+	onPath(t)
+	p := newPlatform(t, Config{Harnesses: []string{"codex"}})
+	ws := p.connect("codex")
+	next(t, ws)
+	welcome(t, ws)
+	send(t, ws, assignTurn("a3f1c2d4-0000-4000-8000-000000000041", "a3f1c2d4-0000-4000-8000-000000000042", "hi", false))
+	f := until(t, ws, typed("turn.finished"))
+	last := f[len(f)-1]
+	if last["status"] != "failed" || text(last["error"]) != unsandboxedRefused {
+		t.Fatalf("finished %v", last)
+	}
+	if !strings.Contains(unsandboxedRefused, "--allow-unsandboxed") {
+		t.Fatalf("the refusal does not say how to allow it: %s", unsandboxedRefused)
 	}
 }
 
@@ -456,12 +473,22 @@ func TestTheRelayForwardsTheCLIsMCPExchangeWithTheTurnsToken(t *testing.T) {
 		t.Fatalf("answer %d %v %q", res.StatusCode, res.Header, b)
 	}
 
-	wrong := strings.Replace(relay.url("task-1"), relay.secret, strings.Repeat("0", len(relay.secret)), 1)
+	secret := relay.secretFor("task-1")
+	wrong := strings.Replace(relay.url("task-1"), secret, strings.Repeat("0", len(secret)), 1)
 	if code := status(t, wrong); code != http.StatusNotFound {
 		t.Fatalf("a wrong secret: %d", code)
 	}
 	if code := status(t, relay.url("task-2")); code != http.StatusForbidden {
 		t.Fatalf("a task without a turn: %d", code)
+	}
+	turn2 := *turn
+	turn2.TaskID, turn2.MCPPath = "task-2", "/mcp/clients/c2"
+	relay.turnOf = func(task string) *turnAssign {
+		return map[string]*turnAssign{"task-1": turn, "task-2": &turn2}[task]
+	}
+	another := strings.Replace(relay.url("task-1"), "/tasks/task-1/", "/tasks/task-2/", 1)
+	if code := status(t, another); code != http.StatusNotFound {
+		t.Fatalf("one task's address opened another task's turn, of another client: %d", code)
 	}
 }
 

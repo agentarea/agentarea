@@ -3,8 +3,9 @@ package harness
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
-	"crypto/subtle"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -30,12 +31,13 @@ func relayPath() *regexp.Regexp { return regexp.MustCompile(`^/([\da-f]+)/tasks/
 
 // mcpRelay is the CLI's way to the client's MCP endpoint: a local endpoint per
 // task that forwards there with the token of the task's running turn. Between
-// turns, or for a task this machine holds no turn of, it refuses. Its address
-// carries a random secret; commands the CLI runs in its sandbox cannot reach
-// it anyway.
+// turns, or for a task this machine holds no turn of, it refuses. Each task's
+// address carries its own secret, keyed from the relay's random key, so one
+// task's CLI cannot reach another task's turn, of its client or another; commands
+// the CLI runs in its sandbox cannot reach the relay anyway.
 type mcpRelay struct {
 	api    *url.URL
-	secret string
+	key    []byte
 	turnOf func(taskID string) *turnAssign
 	log    *slog.Logger
 	client *http.Client
@@ -44,11 +46,11 @@ type mcpRelay struct {
 }
 
 func newRelay(api *url.URL, turnOf func(string) *turnAssign, log *slog.Logger) (*mcpRelay, error) {
-	secret := make([]byte, 16)
-	if _, err := rand.Read(secret); err != nil {
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
 		return nil, err
 	}
-	r := &mcpRelay{api: api, secret: hex.EncodeToString(secret), turnOf: turnOf, log: log, client: &http.Client{}}
+	r := &mcpRelay{api: api, key: key, turnOf: turnOf, log: log, client: &http.Client{}}
 	r.server = &http.Server{Handler: http.HandlerFunc(r.relay), ReadHeaderTimeout: 10 * time.Second}
 	return r, nil
 }
@@ -73,13 +75,20 @@ func (r *mcpRelay) listen() error {
 
 func (r *mcpRelay) close() error { return r.server.Close() }
 
+// secretFor is the secret of the task's relay address.
+func (r *mcpRelay) secretFor(taskID string) string {
+	mac := hmac.New(sha256.New, r.key)
+	mac.Write([]byte(taskID))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
 func (r *mcpRelay) url(taskID string) string {
-	return fmt.Sprintf("http://127.0.0.1:%d/%s/tasks/%s/mcp", r.port, r.secret, taskID)
+	return fmt.Sprintf("http://127.0.0.1:%d/%s/tasks/%s/mcp", r.port, r.secretFor(taskID), taskID)
 }
 
 func (r *mcpRelay) relay(w http.ResponseWriter, req *http.Request) {
 	match := relayPath().FindStringSubmatch(req.URL.EscapedPath())
-	if match == nil || subtle.ConstantTimeCompare([]byte(match[1]), []byte(r.secret)) != 1 {
+	if match == nil || !hmac.Equal([]byte(match[1]), []byte(r.secretFor(match[2]))) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
