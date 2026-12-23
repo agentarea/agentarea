@@ -54,11 +54,23 @@ jobs:
 
       - name: Is this version new
         id: version
+        env:
+          PUSHED_FROM: ${{ github.event.before }}
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # A staged version waits for approval and is not in `npm view`, so a push that left the
+          # version alone has to be told apart here, or it stages the same version again (E409).
+          BEFORE=""
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            git fetch --quiet --depth=1 origin "$PUSHED_FROM"
+            BEFORE="$(git show "$PUSHED_FROM:agentarea-cli/package.json" | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")"
+          fi
           if npm view "@agentarea/cli@$VERSION" version >/dev/null 2>&1; then
             echo "@agentarea/cli@$VERSION is already on npm; nothing to release"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          elif [ "$BEFORE" = "$VERSION" ]; then
+            echo "This push left the version at $VERSION, which is not on npm yet: it may be staged and waiting for approval"
             echo "release=false" >> "$GITHUB_OUTPUT"
           else
             echo "release=true" >> "$GITHUB_OUTPUT"
