@@ -97,9 +97,11 @@ export function ActivityGroup({
         ? duration
           ? t("stoppedAfter", { duration })
           : t("workStopped")
-        : duration
-          ? t("workedFor", { duration })
-          : actionSummary || t("workCompleted");
+        : run.actionCount === 0
+          ? t("thoughts")
+          : duration
+            ? t("workedFor", { duration })
+            : actionSummary;
   const marker: StatusKind | null = !run.completed
     ? paused
       ? "paused"

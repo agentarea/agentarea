@@ -1855,7 +1855,7 @@
     },
     "ActivityGroup": {
       "working": "Working",
-      "workCompleted": "Work completed",
+      "thoughts": "Thoughts",
       "workStopped": "Work stopped",
       "workFailed": "Work failed",
       "paused": "Paused",

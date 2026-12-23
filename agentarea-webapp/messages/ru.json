@@ -1856,7 +1856,7 @@
     },
     "ActivityGroup": {
       "working": "Работает",
-      "workCompleted": "Работа завершена",
+      "thoughts": "Размышления",
       "workStopped": "Работа остановлена",
       "workFailed": "Работа не удалась",
       "paused": "Приостановлено",

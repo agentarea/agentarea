@@ -82,6 +82,26 @@ describe("activity view", () => {
       segments[0].kind === "work" && segments[0].run.parts.map((p) => p.partId)
     ).toEqual(["think"]);
   });
+  // A chat reply given through the completion tool stood under "Work completed" with nothing in it.
+  it("shows no work before an answer when there is nothing to read in it", () => {
+    const silent = llm("done", "");
+    silent.data.thinking = "[omitted from event log: 970 units]";
+    const segments = buildActivitySegments(
+      [silent],
+      [completed("run-1", [silent], "Ok.")]
+    );
+    expect(segments.map((s) => s.kind)).toEqual(["answer"]);
+  });
+  it("keeps the model's thinking before an answer given without tools", () => {
+    const thought = llm("done", "");
+    thought.data.thinking = "They want to be left alone";
+    const segments = buildActivitySegments(
+      [thought],
+      [completed("run-1", [thought], "Ok.")]
+    );
+    expect(segments.map((s) => s.kind)).toEqual(["work", "answer"]);
+    expect(segments[0].kind === "work" && segments[0].run.actionCount).toBe(0);
+  });
   it("uses explicit final response instead of promoting progress", () => {
     const parts = [llm("intro", "Checking"), tool("t")];
     const segments = buildActivitySegments(parts, [
