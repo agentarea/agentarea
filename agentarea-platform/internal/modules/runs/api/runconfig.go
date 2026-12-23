@@ -48,6 +48,9 @@ type RunConfig struct {
 	// Bindings say how each model-facing tool name runs; the tool activity
 	// gets only the binding of the tool it calls.
 	Bindings map[string]ToolBinding `json:"bindings"`
+	// Code are the connections' tools the agent calls from the code tool, which Tools,
+	// SearchableTools and ToolProviders then leave out; nil without that tool.
+	Code []CodeNamespace `json:"code,omitempty"`
 	// OpenAPIOperationTools maps an OpenAPI attachment's name to its operation tools, for policy names.
 	OpenAPIOperationTools map[string][]string `json:"openapi_operation_tools"`
 	// WithheldConnections are the agent's connections whose tools the run could not be given.
@@ -230,6 +233,21 @@ type ToolProvider struct {
 	ProviderType string           `json:"provider_type"`
 	Description  string           `json:"description"`
 	Tools        []ToolDefinition `json:"tools"`
+	// Namespace names a connection in code, no other of the run's connections the same.
+	Namespace string `json:"namespace,omitempty"`
+}
+
+// CodeNamespace is one connection as the code tool's scripts see it: tools.<Name>.
+type CodeNamespace struct {
+	Name  string     `json:"name"`
+	Tools []CodeTool `json:"tools"`
+}
+
+// CodeTool is a tool a script calls as Method: the run's Tool, and its TypeScript declaration.
+type CodeTool struct {
+	Method string `json:"method"`
+	Tool   string `json:"tool"`
+	Type   string `json:"type"`
 }
 
 // ToolBinding is how one model-facing tool runs. Exactly one of the pointers

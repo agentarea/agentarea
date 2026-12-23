@@ -25,6 +25,8 @@ var loadCodeToolsets = sync.OnceValues(CodeToolsets)
 type runTools struct {
 	out    api.RunToolSet
 	labels map[string]string
+	// namespaces are the names claimNamespace gave, by the connection that has each.
+	namespaces map[string]string
 	// selected are the API connections the run's starter selected for it.
 	selected map[string]bool
 }
@@ -63,6 +65,18 @@ func (r *runTools) claimLabel(instanceID, instanceName string) string {
 	return label
 }
 
+// claimNamespace is the name a connection of either kind has in the agent's code;
+// same-named ones get an id suffix. It is apart from claimLabel, whose labels are in
+// MCP tool names that policies and prompts already hold.
+func (r *runTools) claimNamespace(connectionID, connectionName string) string {
+	name := strings.ReplaceAll(toolname.ServerLabel(connectionName), "-", "_")
+	if owner, ok := r.namespaces[name]; ok && owner != connectionID {
+		name += "_" + strings.ReplaceAll(connectionID, "-", "")[:6]
+	}
+	r.namespaces[name] = connectionID
+	return name
+}
+
 // RunTools is the run's tool resolution (config.py _resolve_task_resources,
 // ToolManager.discover_available_tools_split / discover_tool_providers /
 // openapi_operation_tools): the agent's connections it may use, the
@@ -89,7 +103,7 @@ func (s *Service) RunTools(ctx context.Context, req api.RunToolsRequest) (api.Ru
 	}
 	r := &runTools{out: api.RunToolSet{Tools: []runsapi.ToolDefinition{}, SearchableTools: []runsapi.SearchableTool{},
 		ToolProviders: []runsapi.ToolProvider{}, Bindings: map[string]runsapi.ToolBinding{}, OpenAPIOperationTools: map[string][]string{}},
-		labels: map[string]string{}, selected: selected}
+		labels: map[string]string{}, namespaces: map[string]string{}, selected: selected}
 	for _, c := range configs {
 		if c.Name == "" {
 			s.d.Log.WarnContext(ctx, "skipping a tool with no name", "type", c.Type)
@@ -483,7 +497,7 @@ func (s *Service) mcpTools(ctx context.Context, ws scope.Workspace, r *runTools,
 	if inst.Description != nil && *inst.Description != "" {
 		desc = *inst.Description
 	}
-	provider := runsapi.ToolProvider{Name: label, ProviderType: "mcp", Description: desc}
+	provider := runsapi.ToolProvider{Name: label, ProviderType: "mcp", Description: desc, Namespace: r.claimNamespace(inst.ID, inst.Name)}
 	for _, entry := range listed {
 		t, ok := entry.(map[string]any)
 		if !ok {
@@ -569,7 +583,7 @@ func (s *Service) openAPITools(ctx context.Context, ws scope.Workspace, agent ru
 	if conn.Description != nil && *conn.Description != "" {
 		desc = *conn.Description
 	}
-	provider := runsapi.ToolProvider{Name: conn.Name, ProviderType: "openapi", Description: desc}
+	provider := runsapi.ToolProvider{Name: conn.Name, ProviderType: "openapi", Description: desc, Namespace: r.claimNamespace(conn.ID, conn.Name)}
 	names := []string{}
 	for _, op := range connectionOperations(conn) {
 		if c.Settings.AllowedTools != nil && !slices.Contains(c.Settings.AllowedTools, op.Operation) {

@@ -56,6 +56,12 @@ func sandboxCodeToolsets() []CodeToolset {
 				method("read_org_file", "read", "Read a text file of the workspace."),
 				method("save_org_files", "write", "Save files of this task into the workspace's files or a project's folder."),
 			}},
+		{Name: "agentarea/code", DisplayName: "Code", Category: "utility", Plane: ref("runtime"),
+			Description: "Call the agent's connections from TypeScript the agent writes: many calls, loops and filters " +
+				"in one step, with only the result in the conversation. Every call is still checked, approved, priced and logged on its own.",
+			Methods: []CodeToolMethod{
+				method("run", "destructive", "Run TypeScript that calls this agent's connections."),
+			}},
 		{Name: webNamespace, DisplayName: "Web Tools", Category: "information", Plane: ref("runtime"),
 			Description:              "Search the web and read web pages into the conversation.",
 			RequiresUserConfirmation: true, Methods: []CodeToolMethod{

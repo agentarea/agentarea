@@ -119,6 +119,7 @@
               "guides/agents/create-and-configure",
               "guides/agents/choose-a-model",
               "guides/agents/attach-skills",
+              "guides/agents/call-connections-from-code",
               "guides/agents/add-a-skill-registry",
               "guides/agents/deploy-from-a-folder",
               "guides/agents/run-a-harness-on-your-machine",

@@ -25,6 +25,8 @@ type MCPCall struct {
 	// Paid keys the payments of a 402 the agent's wallet answers; an empty
 	// CallRef leaves a 402 unpaid.
 	Paid PaidCall
+	// Whole keeps structured content of any size, for a caller that is not an event.
+	Whole bool
 }
 
 // MCPFile is a file a tool returned: inline (an image, audio, a resource's

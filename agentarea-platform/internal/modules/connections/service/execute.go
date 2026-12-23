@@ -211,7 +211,10 @@ func (s *Service) ExecuteTool(ctx context.Context, ws scope.Workspace, call api.
 		return fail(text, text)
 	}
 	s.stampDispatch(inst.ID, nil)
-	structured, dropped := cappedStructured(res.StructuredContent)
+	structured, dropped := res.StructuredContent, false
+	if !call.Whole {
+		structured, dropped = cappedStructured(structured)
+	}
 	out := api.MCPResult{Success: true, Result: text, ToolName: tool, ServerInstanceID: inst.ID, Meta: res.Meta,
 		StructuredContent: structured, StructuredContentDropped: dropped, Payments: pay.Payments()}
 	for _, f := range files {

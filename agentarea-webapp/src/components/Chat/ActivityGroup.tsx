@@ -137,15 +137,20 @@ export function ActivityGroup({
       </summary>
       <div className="space-y-0.5 pb-1 pl-5">
         {run.parts.map((part) => (
-          <PartRenderer
+          <div
             key={part.partId}
-            part={part}
-            interactionClosed={isInteractionClosed?.(part)}
-            onFormSubmit={onFormSubmit}
-            onA2UIAction={onA2UIAction}
-            onToolInspect={() => setUserOpen(true)}
-            suppressUnavailableDetails={hasUnavailableDetails}
-          />
+            // A call the agent's code made sits under the code that made it.
+            className={cn(part.data.parent_tool_call_id != null && "pl-5")}
+          >
+            <PartRenderer
+              part={part}
+              interactionClosed={isInteractionClosed?.(part)}
+              onFormSubmit={onFormSubmit}
+              onA2UIAction={onA2UIAction}
+              onToolInspect={() => setUserOpen(true)}
+              suppressUnavailableDetails={hasUnavailableDetails}
+            />
+          </div>
         ))}
         {hasUnavailableDetails && (
           <p className="px-1 pt-1 text-[11px] leading-5 text-muted-foreground">

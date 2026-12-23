@@ -304,6 +304,14 @@ billing installed and no hold is an error.
   as step 11 (`model_billing`); wallet payments are the wallet's, not
   `tool_billing`.
 
+`run_script_activity` (data) runs one round of the script a `code` call carries, over
+the answers its calls have so far, and answers with the calls it makes next or with its
+end. It calls no tool: the workflow gates, runs and records each of those calls through
+`execute_mcp_tool_activity`, which keeps the whole answer under
+`tasks/{workspace}/{task}/code/{script}/{n}.json` (a failed write is retried there, never
+the call). The script and its answers stay out of history. 5 min, heartbeat 30 s, 3
+attempts; a round computes for at most 10 s.
+
 `release_task_servers_activity` runs once a run that called tools has ended,
 and stops the MCP servers that ran for that task alone
 (`json_spec.per_task`). A failure is logged; they stop at their idle timeout.
