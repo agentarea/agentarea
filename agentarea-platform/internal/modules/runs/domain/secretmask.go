@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -103,36 +104,65 @@ func maskNamed(s string, m []int, nameGroup, valueGroup int) string {
 
 // MaskInlineSecrets is mask_inline_secrets: the secret-shaped parts of a text
 // masked in place, everything else kept.
+//
+// The expressions read a few megabytes a second and the feed masks every tool
+// body it shows, so each runs only on a text holding a word it cannot match
+// without; most bodies hold none.
 func MaskInlineSecrets(text string) string {
-	out := replaceAll(maskAuthorization, text, nil, func(s string, m []int) string {
-		scheme := ""
-		if g := group(s, m, 2); g != "" {
-			scheme = g + " "
+	lower := strings.ToLower(text)
+	has := func(words ...string) bool {
+		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(lower, w) })
+	}
+	out := text
+	if has("authorization") {
+		out = replaceAll(maskAuthorization, out, nil, func(s string, m []int) string {
+			scheme := ""
+			if g := group(s, m, 2); g != "" {
+				scheme = g + " "
+			}
+			return group(s, m, 1) + scheme + redacted
+		})
+	}
+	if has("bearer") {
+		out = replaceAll(maskBearer, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted })
+	}
+	// What secretWord and SecretName take for a secret's name.
+	if has("authorization", "credential", "passwd", "password", "secret", "token", "apikey") || has("api") && has("key") {
+		if has("-") {
+			out = replaceAll(maskFlag, out, func(before string) bool {
+				r, ok := lastRune(before)
+				return !ok || (!wordRune(r) && r != '-')
+			}, func(s string, m []int) string { return maskNamed(s, m, 2, 4) })
 		}
-		return group(s, m, 1) + scheme + redacted
-	})
-	out = replaceAll(maskBearer, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted })
-	out = replaceAll(maskFlag, out, func(before string) bool {
-		r, ok := lastRune(before)
-		return !ok || (!wordRune(r) && r != '-')
-	}, func(s string, m []int) string { return maskNamed(s, m, 2, 4) })
-	out = replaceAll(maskAssignment, out, nil, func(s string, m []int) string {
-		switch {
-		case m[2] >= 0:
-			return maskNamed(s, m, 1, 3)
-		case m[8] >= 0:
-			return maskNamed(s, m, 4, 6)
-		}
-		return maskNamed(s, m, 7, 9)
-	})
-	out = replaceAll(maskURLUserinfo, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted + group(s, m, 3) })
-	out = replaceAll(maskUserFlag, out, func(before string) bool {
-		r, ok := lastRune(before)
-		return !ok || unicode.IsSpace(r)
-	}, func(s string, m []int) string { return group(s, m, 1) + redacted })
-	out = replaceAll(maskMySQLPassword, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted })
-	out = replaceAll(maskSSHPass, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted })
-	return maskTokenShapes.ReplaceAllString(out, redacted)
+		out = replaceAll(maskAssignment, out, nil, func(s string, m []int) string {
+			switch {
+			case m[2] >= 0:
+				return maskNamed(s, m, 1, 3)
+			case m[8] >= 0:
+				return maskNamed(s, m, 4, 6)
+			}
+			return maskNamed(s, m, 7, 9)
+		})
+	}
+	if has("://") && has("@") {
+		out = replaceAll(maskURLUserinfo, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted + group(s, m, 3) })
+	}
+	if has("-u") {
+		out = replaceAll(maskUserFlag, out, func(before string) bool {
+			r, ok := lastRune(before)
+			return !ok || unicode.IsSpace(r)
+		}, func(s string, m []int) string { return group(s, m, 1) + redacted })
+	}
+	if has("mysql", "mariadb") {
+		out = replaceAll(maskMySQLPassword, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted })
+	}
+	if has("sshpass") {
+		out = replaceAll(maskSSHPass, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted })
+	}
+	if has("sk-", "rk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "xox", "akia") {
+		out = maskTokenShapes.ReplaceAllString(out, redacted)
+	}
+	return out
 }
 
 // secretWord reports a word that names a secret in a key: its value is masked.

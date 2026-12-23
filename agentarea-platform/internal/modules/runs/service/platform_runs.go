@@ -646,36 +646,12 @@ func (p PlatformRuns) Events(ctx context.Context, c authn.Caller, runID string, 
 		return api.RunEventsPage{}, errors.New("run_id must be a UUID")
 	}
 	limit, offset = max(limit, 0), max(offset, 0)
-	sess, release, err := p.s.d.DB.Read(ctx, c.Workspace)
+	rows, total, err := p.s.feedPage(ctx, c.Workspace, id, eventType, offset, limit)
 	if err != nil {
 		return api.RunEventsPage{}, err
-	}
-	defer release()
-	q := store.New(sess.Q())
-	typ := store.Text(nil)
-	if eventType != nil && *eventType != "" {
-		typ = store.Text(eventType)
-	}
-	total, err := q.SurfaceFeedCount(ctx, store.SurfaceFeedCountParams{TaskID: id, WorkspaceID: c.Workspace.ID(), EventType: typ})
-	if err != nil {
-		return api.RunEventsPage{}, err
-	}
-	got, err := q.SurfaceFeedPage(ctx, store.SurfaceFeedPageParams{
-		TaskID: id, WorkspaceID: c.Workspace.ID(), EventType: typ, Skip: int32(offset), MaxRows: int32(limit), //nolint:gosec // bounded by the tool
-	})
-	if err != nil {
-		return api.RunEventsPage{}, err
-	}
-	rows := make([]feedRow, len(got))
-	showsTools := false
-	for i, g := range got {
-		if rows[i], err = feedRowOf(store.SurfaceFeedAfterRow(g)); err != nil {
-			return api.RunEventsPage{}, err
-		}
-		showsTools = showsTools || rows[i].Name == domain.EventToolCall || rows[i].Name == domain.EventToolResult
 	}
 	revealed := false
-	if showsTools {
+	if showsTools(rows) {
 		t, ok, err := p.s.loadTask(ctx, c.Workspace, runID)
 		if err != nil {
 			return api.RunEventsPage{}, err
@@ -686,7 +662,7 @@ func (p PlatformRuns) Events(ctx context.Context, c authn.Caller, runID string, 
 			}
 		}
 	}
-	bodies, err := p.s.readBodies(ctx, q, c.Workspace, id, rows, revealed)
+	bodies, err := p.s.readBodies(ctx, c.Workspace, id, rows, revealed)
 	if err != nil {
 		return api.RunEventsPage{}, err
 	}

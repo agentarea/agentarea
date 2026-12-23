@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -323,10 +324,57 @@ func (s *Surface) readStored(ctx context.Context, rows []feedRow) error {
 	return nil
 }
 
+// read runs fn on a session of ws and gives the connection back when fn
+// returns: the graph, the object store and building the answer do not hold one.
+func (s *Surface) read(ctx context.Context, ws scope.Workspace, fn func(sess db.Session) error) error {
+	sess, release, err := s.d.DB.Read(ctx, ws)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return fn(sess)
+}
+
+// feedPage is one page of a task's feed rows and how many it has.
+func (s *Surface) feedPage(ctx context.Context, ws scope.Workspace, taskID pgUUID, eventType *string, skip, limit int) (rows []feedRow, total int64, err error) {
+	typ := store.Text(nil)
+	if eventType != nil && *eventType != "" {
+		typ = store.Text(eventType)
+	}
+	err = s.read(ctx, ws, func(sess db.Session) error {
+		q := store.New(sess.Q())
+		var err error
+		if total, err = q.SurfaceFeedCount(ctx, store.SurfaceFeedCountParams{TaskID: taskID, WorkspaceID: ws.ID(), EventType: typ}); err != nil {
+			return err
+		}
+		got, err := q.SurfaceFeedPage(ctx, store.SurfaceFeedPageParams{
+			TaskID: taskID, WorkspaceID: ws.ID(), EventType: typ, Skip: int32(skip), MaxRows: int32(limit), //nolint:gosec // bounded by the caller
+		})
+		if err != nil {
+			return err
+		}
+		rows = make([]feedRow, len(got))
+		for i, g := range got {
+			if rows[i], err = feedRowOf(store.SurfaceFeedAfterRow(g)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return rows, total, err
+}
+
+// showsTools reports whether a row is a tool call's, whose body only some may read.
+func showsTools(rows []feedRow) bool {
+	return slices.ContainsFunc(rows, func(r feedRow) bool {
+		return r.Name == domain.EventToolCall || r.Name == domain.EventToolResult
+	})
+}
+
 // readBodies reads what the feed rows show from elsewhere: the messages kept
 // outside their rows and, for a viewer with the task's authority, the tool
 // calls' arguments and results.
-func (s *Surface) readBodies(ctx context.Context, q *store.Queries, ws scope.Workspace, taskID pgUUID, rows []feedRow, revealed bool) (*feedBodies, error) {
+func (s *Surface) readBodies(ctx context.Context, ws scope.Workspace, taskID pgUUID, rows []feedRow, revealed bool) (*feedBodies, error) {
 	if err := s.readStored(ctx, rows); err != nil {
 		return nil, err
 	}
@@ -348,15 +396,21 @@ func (s *Surface) readBodies(ctx context.Context, q *store.Queries, ws scope.Wor
 	if len(ids) == 0 {
 		return bodiesOf(nil), nil
 	}
-	got, err := q.SurfaceFeedBodies(ctx, store.SurfaceFeedBodiesParams{TaskID: taskID, WorkspaceID: ws.ID(), CallIds: ids})
-	if err != nil {
-		return nil, err
-	}
-	body := make([]feedRow, len(got))
-	for i, g := range got {
-		if body[i], err = feedRowOf(store.SurfaceFeedAfterRow(g)); err != nil {
-			return nil, err
+	var body []feedRow
+	if err := s.read(ctx, ws, func(sess db.Session) error {
+		got, err := store.New(sess.Q()).SurfaceFeedBodies(ctx, store.SurfaceFeedBodiesParams{TaskID: taskID, WorkspaceID: ws.ID(), CallIds: ids})
+		if err != nil {
+			return err
 		}
+		body = make([]feedRow, len(got))
+		for i, g := range got {
+			if body[i], err = feedRowOf(store.SurfaceFeedAfterRow(g)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	if err := s.readStored(ctx, body); err != nil {
 		return nil, err
@@ -385,42 +439,18 @@ func (s *Surface) EventsPage(ctx context.Context, agentID, taskID string, page, 
 }
 
 func (s *Surface) eventsPage(ctx context.Context, ws scope.Workspace, t Task, page, pageSize int, eventType *string, mayAct func() (bool, error)) (wirejson.Object, error) {
-	sess, release, err := s.d.DB.Read(ctx, ws)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
-	q := store.New(sess.Q())
 	id, _ := parseID(t.ID)
-	typ := store.Text(nil)
-	if eventType != nil && *eventType != "" {
-		typ = store.Text(eventType)
-	}
-	total, err := q.SurfaceFeedCount(ctx, store.SurfaceFeedCountParams{TaskID: id, WorkspaceID: ws.ID(), EventType: typ})
+	rows, total, err := s.feedPage(ctx, ws, id, eventType, (page-1)*pageSize, pageSize)
 	if err != nil {
 		return nil, err
-	}
-	got, err := q.SurfaceFeedPage(ctx, store.SurfaceFeedPageParams{
-		TaskID: id, WorkspaceID: ws.ID(), EventType: typ, Skip: int32((page - 1) * pageSize), MaxRows: int32(pageSize),
-	})
-	if err != nil {
-		return nil, err
-	}
-	rows := make([]feedRow, len(got))
-	showsTools := false
-	for i, g := range got {
-		if rows[i], err = feedRowOf(store.SurfaceFeedAfterRow(g)); err != nil {
-			return nil, err
-		}
-		showsTools = showsTools || rows[i].Name == domain.EventToolCall || rows[i].Name == domain.EventToolResult
 	}
 	revealed := false
-	if showsTools {
+	if showsTools(rows) {
 		if revealed, err = mayAct(); err != nil {
 			return nil, err
 		}
 	}
-	bodies, err := s.readBodies(ctx, q, ws, id, rows, revealed)
+	bodies, err := s.readBodies(ctx, ws, id, rows, revealed)
 	if err != nil {
 		return nil, err
 	}

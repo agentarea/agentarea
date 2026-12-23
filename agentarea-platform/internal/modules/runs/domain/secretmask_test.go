@@ -15,6 +15,12 @@ func TestMaskInlineSecretsMatchesPython(t *testing.T) {
 		"sshpass -p hunter2 ssh x":                    "sshpass -p [redacted] ssh x",
 		"key ghp_abcdefghijklmnopqrstuvwxyz":          "key [redacted]",
 		"nothing to see here":                         "nothing to see here",
+		"AUTHORIZATION: Token abc":                    "AUTHORIZATION: Token [redacted]",
+		"x BEARER abcdefgh123":                        "x BEARER [redacted]",
+		"apiKey: abc, API_KEY=def":                    "apiKey: [redacted], API_KEY=[redacted]",
+		"mariadb -h db -psecret":                      "mariadb -h db -p[redacted]",
+		"key AKIA0123456789ABCDEF":                    "key [redacted]",
+		"curl --user=bob:pw http://x":                 "curl --user=bob:[redacted] http://x",
 	} {
 		if got := MaskInlineSecrets(in); got != want {
 			t.Errorf("MaskInlineSecrets(%q) = %q, want %q", in, got, want)
