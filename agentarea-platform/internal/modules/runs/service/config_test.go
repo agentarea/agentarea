@@ -66,9 +66,9 @@ func delegatingRun(t *testing.T, strategy string, delegate agentsapi.Definition,
 	svc := New(Deps{
 		Agents: agents, Resolver: configModels{strategy: strategy}, Runtime: configRuntime{},
 		Definitions: configDefinitions{tools: ToolSet{
-			Tools:         []api.ToolDefinition{files},
-			ToolProviders: []api.ToolProvider{{Name: "agentarea/files", ProviderType: "code", Tools: []api.ToolDefinition{files}}},
-			Bindings:      map[string]api.ToolBinding{"files_read": {Source: "code"}},
+			Tools:    []api.ToolDefinition{files},
+			Sources:  []api.ToolSource{{Name: "agentarea/files", Kind: api.SourceBuiltin, Tools: []api.ToolDefinition{files}}},
+			Bindings: map[string]api.ToolBinding{"files_read": {Source: "code"}},
 		}},
 		Settings: RunSettings{OutageWait: api.OutageWait{RetryWindow: time.Minute}, SkillsWindowShare: 0.3},
 		Log:      quiet(), Now: fixedNow,
@@ -115,30 +115,6 @@ func TestResolveRunConfigOffersTheModelALocalDelegate(t *testing.T) {
 	if _, ok := toolNamed(cfg.Tools, "files_read"); !ok {
 		t.Errorf("the connection tools were dropped: %+v", cfg.Tools)
 	}
-}
-
-func TestResolveRunConfigOffersADelegateAsAToolSourceInDynamicMode(t *testing.T) {
-	cfg := delegatingRun(t, "dynamic",
-		agentsapi.Definition{ID: researcherID, Name: "Eval Research"},
-		agentsapi.ToolSettings{AgentID: researcherID, DescriptionOverride: "Owns the eval write-ups."})
-
-	for _, p := range cfg.ToolProviders {
-		if p.Name != "Eval Research" {
-			continue
-		}
-		if p.ProviderType != "agent" || p.Description != "Agent: Eval Research" {
-			t.Errorf("provider = %+v, want an agent source", p)
-		}
-		def, ok := toolNamed(p.Tools, "delegate_to_Eval_Research")
-		if !ok {
-			t.Fatalf("the source has no delegation tool: %+v", p.Tools)
-		}
-		if want := "Delegate a task to the 'Eval Research' agent. Owns the eval write-ups."; def.Description != want {
-			t.Errorf("description = %q, want %q", def.Description, want)
-		}
-		return
-	}
-	t.Fatalf("no tool source for the delegate: %+v", cfg.ToolProviders)
 }
 
 func TestResolveRunConfigDoesNotOfferAnArchivedDelegate(t *testing.T) {

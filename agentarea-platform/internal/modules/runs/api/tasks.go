@@ -31,7 +31,7 @@ type RunNotice struct {
 	TaskID, MonitorID, Message string
 	// Stream is the name of the stream the event came from, for the transcript.
 	Stream string
-	Claim                      FollowUpClaim
+	Claim  FollowUpClaim
 }
 
 // NoticeResult: Delivered when the run took the notice, Ended when the task no

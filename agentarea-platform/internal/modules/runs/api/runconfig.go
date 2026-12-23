@@ -36,21 +36,17 @@ type RunConfig struct {
 
 	// ProjectInstructions are the project's and its ancestors', root first.
 	ProjectInstructions []string `json:"project_instructions"`
-	// ContextStrategy is static, hybrid or dynamic.
+	// ContextStrategy is static or hybrid.
 	ContextStrategy string `json:"context_strategy"`
 
-	// Tools are the model-facing definitions (static and hybrid strategies).
+	// Tools are the model-facing definitions.
 	Tools []ToolDefinition `json:"tools"`
-	// SearchableTools are revealed by load_tools.
-	SearchableTools []SearchableTool `json:"searchable_tools"`
-	// ToolProviders are activated by activate_tool_source (dynamic strategy).
-	ToolProviders []ToolProvider `json:"tool_providers"`
+	// OnDemand are the sources whose tools are left out of Tools: the prompt names them,
+	// load_tools reads their parameters and call_tool calls them.
+	OnDemand []ToolSource `json:"on_demand,omitempty"`
 	// Bindings say how each model-facing tool name runs; the tool activity
 	// gets only the binding of the tool it calls.
 	Bindings map[string]ToolBinding `json:"bindings"`
-	// Code are the connections' tools the agent calls from the code tool, which Tools,
-	// SearchableTools and ToolProviders then leave out; nil without that tool.
-	Code []CodeNamespace `json:"code,omitempty"`
 	// OpenAPIOperationTools maps an OpenAPI attachment's name to its operation tools, for policy names.
 	OpenAPIOperationTools map[string][]string `json:"openapi_operation_tools"`
 	// WithheldConnections are the agent's connections whose tools the run could not be given.
@@ -218,36 +214,23 @@ type ToolDefinition struct {
 	Parameters  map[string]any `json:"parameters"`
 }
 
-// SearchableTool is held back until load_tools reveals it.
-type SearchableTool struct {
-	Name         string         `json:"name"`
-	Description  string         `json:"description"`
-	ConnectionID string         `json:"connection_id"`
-	Schema       map[string]any `json:"schema"`
-	SourceType   string         `json:"source_type"`
-}
+// The kinds of ToolSource.
+const (
+	SourceMCP      = "mcp"
+	SourceOpenAPI  = "openapi"
+	SourcePlatform = "platform"
+	// SourceBuiltin are the toolsets a run executes itself: files, shell, web and the like.
+	SourceBuiltin = "builtin"
+)
 
-// ToolProvider is one source activate_tool_source opens.
-type ToolProvider struct {
-	Name         string           `json:"name"`
-	ProviderType string           `json:"provider_type"`
-	Description  string           `json:"description"`
-	Tools        []ToolDefinition `json:"tools"`
-	// Namespace names a connection in code, no other of the run's connections the same.
-	Namespace string `json:"namespace,omitempty"`
-}
-
-// CodeNamespace is one connection as the code tool's scripts see it: tools.<Name>.
-type CodeNamespace struct {
-	Name  string     `json:"name"`
-	Tools []CodeTool `json:"tools"`
-}
-
-// CodeTool is a tool a script calls as Method: the run's Tool, and its TypeScript declaration.
-type CodeTool struct {
-	Method string `json:"method"`
-	Tool   string `json:"tool"`
-	Type   string `json:"type"`
+// ToolSource is a connection or toolset and the tools the agent has from it.
+type ToolSource struct {
+	Name        string           `json:"name"`
+	Kind        string           `json:"kind"`
+	Description string           `json:"description"`
+	Tools       []ToolDefinition `json:"tools"`
+	// OnDemand keeps the tools out of the model's list whatever they weigh (load_mode searchable).
+	OnDemand bool `json:"on_demand,omitempty"`
 }
 
 // ToolBinding is how one model-facing tool runs. Exactly one of the pointers

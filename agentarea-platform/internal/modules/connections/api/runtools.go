@@ -25,8 +25,7 @@ type RunToolsRequest struct {
 // fields match runs' service.ToolSet, so the app converts it as is.
 type RunToolSet struct {
 	Tools                 []runsapi.ToolDefinition
-	SearchableTools       []runsapi.SearchableTool
-	ToolProviders         []runsapi.ToolProvider
+	Sources               []runsapi.ToolSource
 	Bindings              map[string]runsapi.ToolBinding
 	OpenAPIOperationTools map[string][]string
 	Withheld              []runsapi.WithheldConnection

@@ -31,7 +31,7 @@ func (c mcpCaller) Call(ctx context.Context, inv runsservice.ToolInvocation) (ru
 	call := connectionsapi.MCPCall{
 		WorkspaceID: inv.Principal.WorkspaceID, UserID: inv.Principal.UserID, AgentID: inv.Principal.AgentID,
 		TaskID: inv.TaskID, ToolCallID: inv.ToolCallID, InstanceID: b.InstanceID, Tool: b.RawName,
-		Args: inv.Args, TaskMetadata: inv.RunMetadata, Paid: paidCall(inv), Whole: inv.ForScript,
+		Args: inv.Args, TaskMetadata: inv.RunMetadata, Paid: paidCall(inv),
 	}
 	if call.Tool == "" {
 		call.Tool = inv.ToolName

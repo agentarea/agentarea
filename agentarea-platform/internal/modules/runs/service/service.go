@@ -16,7 +16,6 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/code"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 )
 
@@ -36,9 +35,6 @@ func New(d Deps) *Service {
 	}
 	if d.Log == nil {
 		d.Log = slog.Default()
-	}
-	if d.Code == nil {
-		d.Code = code.NewEngine(parallelScripts)
 	}
 	return &Service{d: d}
 }

@@ -8,7 +8,7 @@ related:
   - /concepts/integration/triggers
   - /reference/policy-syntax
   - /guides/agents/deploy-from-a-folder
-last_updated: 2026-12-23
+last_updated: 2026-11-26
 ---
 
 A platform toolset is a set of AgentArea's own tools an agent carries by its
@@ -50,7 +50,6 @@ by the namespace.
 | `agentarea/audit` | observe | Inspect workspace audit log entries |
 | `agentarea/network` | observe | Inspect the workspace's network topology |
 | `agentarea/workspace_config` | build | Export the workspace configuration as YAML |
-| `agentarea/code` | runtime | Call the agent's connections from TypeScript it writes: see [Let an agent call its connections from code](/guides/agents/call-connections-from-code) |
 | `agentarea/llm` | runtime | Call another model with a prompt and task files, or ask a decision model |
 
 ## agentarea/messages

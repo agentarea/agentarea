@@ -142,8 +142,6 @@ type ContinuedState struct {
 	ChainExpiresAt       *time.Time                     `json:"chain_expires_at"`
 	RunStartedAt         *time.Time                     `json:"run_started_at"`
 	HistoryChunkCounter  int                            `json:"history_chunk_counter"`
-	ActivatedSources     []string                       `json:"activated_tool_sources"`
-	RevealedTools        []string                       `json:"revealed_openapi_tools"`
 	ServiceCostUsed      money.Decimal                  `json:"service_cost_used"`
 	LLMCostUsed          money.Decimal                  `json:"llm_cost_used"`
 	MessageQueue         []QueuedMessage                `json:"message_queue"`

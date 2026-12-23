@@ -34,15 +34,6 @@ func TestResolveRunConfigOffersTheModelARemoteDelegate(t *testing.T) {
 	if !slices.Equal(b.PolicyNames, []string{"a2a:https://remote.test/a2a"}) {
 		t.Errorf("policy names = %v", b.PolicyNames)
 	}
-	var provider *api.ToolProvider
-	for i := range cfg.ToolProviders {
-		if cfg.ToolProviders[i].Name == "Eval Research" {
-			provider = &cfg.ToolProviders[i]
-		}
-	}
-	if provider == nil || provider.ProviderType != "agent" || len(provider.Tools) != 1 || provider.Tools[0].Name != tool {
-		t.Fatalf("tool source = %+v", provider)
-	}
 }
 
 func TestResolveRunConfigUsesADescriptionOverrideForARemoteDelegate(t *testing.T) {

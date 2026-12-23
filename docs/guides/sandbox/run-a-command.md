@@ -111,11 +111,9 @@ kubectl get pods -n agentarea -l mcp.agentarea.io/task-id=$TASK_ID \
 
 <AccordionGroup>
   <Accordion title="The agent says it has no shell tool, or never calls bash">
-    Built-in tools are disclosed progressively rather than all being present in
-    every prompt, so the agent may need to activate the tool source before the
-    tool appears. Check the event stream for an `activate_tool_source` call. If
-    the agent is not activating it, make the instruction explicit about using
-    the shell tool. Confirm the tool name is exactly `agentarea/shell` — an
+    The shell is always in the model's tool list when the agent has it, unless a
+    policy denies it. If the agent does not use it, make the instruction explicit
+    about using the shell tool. Confirm the tool name is exactly `agentarea/shell` — an
     unknown name is equipped without error and simply never resolves.
   </Accordion>
   <Accordion title='The tool returns "shell tool is not configured"'>

@@ -65,9 +65,7 @@ function pickString(
 function isShellTool(toolName: string, command?: string): boolean {
   return (
     Boolean(command) &&
-    /(^code$|shell|bash|terminal|command|cmd|execute|exec|run_|script)/i.test(
-      toolName
-    )
+    /(shell|bash|terminal|command|cmd|execute|exec|run_|script)/i.test(toolName)
   );
 }
 
@@ -203,7 +201,6 @@ export const ToolPart: React.FC<{
     "code",
   ]);
   const shellTool = isShellTool(toolName, command);
-  const prompt = toolName === "code" ? "" : "$ ";
   const toolIconUrl = pickString(data, [
     "server_icon",
     "mcp_server_icon",
@@ -257,7 +254,7 @@ export const ToolPart: React.FC<{
   );
   const copyText = [
     command
-      ? `${prompt}${command}${hasShellParameters ? `\n\n${formatValue(shellParameters)}` : ""}`
+      ? `$ ${command}${hasShellParameters ? `\n\n${formatValue(shellParameters)}` : ""}`
       : hasArguments
         ? formatValue(displayArgsRecord)
         : null,
@@ -375,10 +372,7 @@ export const ToolPart: React.FC<{
             {shellTool && command ? (
               <>
                 <pre className="max-h-40 overflow-auto border-t border-border/70 bg-background/70 px-3 py-2 font-mono text-[12px] leading-5 text-foreground [overflow-wrap:normal]">
-                  <code className="whitespace-pre">
-                    {prompt}
-                    {command}
-                  </code>
+                  <code className="whitespace-pre">$ {command}</code>
                 </pre>
                 {hasShellParameters && (
                   <pre className="max-h-32 overflow-auto border-t border-border/70 px-3 py-2 font-mono text-[12px] leading-5 text-muted-foreground [overflow-wrap:normal]">

@@ -200,54 +200,6 @@ func ActivateSkillTool(skills []api.Skill) api.ToolDefinition {
 	}
 }
 
-// LoadToolsTool reveals searchable OpenAPI operations.
-func LoadToolsTool() api.ToolDefinition {
-	return api.ToolDefinition{
-		Name: ToolLoadTools,
-		Description: "Load full schemas for operations listed in 'Available OpenAPI " +
-			"Operations'. Pass the exact operation names you need; after this " +
-			"call those operations become callable as regular tools.",
-		Parameters: obj{
-			"type": "object",
-			"properties": obj{
-				"tool_names": obj{"type": "array", "items": obj{"type": "string"}, "description": "Exact operation names from the catalog."},
-			},
-			"required": []any{"tool_names"},
-		},
-	}
-}
-
-// ActivateToolSourceTool opens a source of the dynamic catalog.
-func ActivateToolSourceTool(providers []api.ToolProvider, activated []string) api.ToolDefinition {
-	var names []any
-	seen := map[string]bool{}
-	for _, p := range providers {
-		if !seen[p.Name] && !contains(activated, p.Name) {
-			seen[p.Name] = true
-			names = append(names, p.Name)
-		}
-	}
-	sortAny(names)
-	source := obj{"type": "string", "description": "Name of the tool source to activate", "enum": nil}
-	if len(names) > 0 {
-		source["enum"] = names
-	}
-	return api.ToolDefinition{
-		Name: ToolActivateToolSource,
-		Description: "Activate a tool source to load its tools into the current session. " +
-			"Use this when you need tools from a source listed in Available Tool Sources.",
-		Parameters: obj{"type": "object", "properties": obj{"source_name": source}, "required": []any{"source_name"}},
-	}
-}
-
-func sortAny(xs []any) {
-	for i := 1; i < len(xs); i++ {
-		for j := i; j > 0 && xs[j].(string) < xs[j-1].(string); j-- {
-			xs[j], xs[j-1] = xs[j-1], xs[j]
-		}
-	}
-}
-
 // DisclosedTools keeps the tools policy would let the model call; tools that
 // need approval stay offered (filter_disclosed_tools).
 func DisclosedTools(cfg *api.RunConfig, tools []api.ToolDefinition) []api.ToolDefinition {

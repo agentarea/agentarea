@@ -121,7 +121,7 @@ func TestActivitySpecs(t *testing.T) {
 	names := []string{
 		api.ActivityResolveRunConfig, api.ActivityCheckMonthlySpendCap, api.ActivityRecord,
 		api.ActivityUpdateGovernanceSnapshot, api.ActivityCreateDelegationTask, api.ActivityContinueDelegationTask, api.ActivityHandOverFiles, api.ActivityDeliverFiles, api.ActivityDelegatedTaskSpend, api.ActivityCloseStoppedTask,
-		api.ActivityCallLLM, api.ActivityCompactMessages, api.ActivityExecuteTool, api.ActivityRunScript, sandboxapi.ActivitySandboxExec, api.ActivityGetRemoteTask,
+		api.ActivityCallLLM, api.ActivityCompactMessages, api.ActivityExecuteTool, sandboxapi.ActivitySandboxExec, api.ActivityGetRemoteTask,
 		api.ActivityCancelRemoteTask, api.ActivityReleaseTaskServers, api.ActivityValidateArtifacts,
 		api.ActivityActivateSkill, api.ActivityRecallHistory, api.ActivityStoreContextOutput,
 		api.ActivitySearchHistory, api.ActivityRunRunnerTurn,
