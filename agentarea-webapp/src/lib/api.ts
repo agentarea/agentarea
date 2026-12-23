@@ -1024,6 +1024,14 @@ export const completeChatGptSignIn = async (configId: string) => {
   return { data, error };
 };
 
+export const getPlanUsage = async (configId: string) => {
+  const response = await sdk.getPlanUsageV1ProviderConfigsConfigIdPlanUsageGet({
+    client: serverClient,
+    path: { config_id: configId },
+  });
+  return withStatus(response);
+};
+
 export const discoverModelsPreview = async (body: {
   provider_key: string;
   api_key?: string | null;

@@ -960,6 +960,10 @@
   "router_file": "provider_configs"
  },
  {
+  "operation_id": "get_plan_usage_v1_provider_configs__config_id__plan_usage_get",
+  "router_file": "provider_configs"
+ },
+ {
   "operation_id": "list_provider_specs_v1_provider_specs__get",
   "router_file": "provider_specs"
  },

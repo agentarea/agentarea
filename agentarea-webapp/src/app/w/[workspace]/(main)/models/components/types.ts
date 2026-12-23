@@ -34,4 +34,5 @@ export interface ProviderConfig {
   // "platform" means the operator supplied this config for every workspace;
   // it's read-only from the UI (the API refuses writes to it regardless).
   managed_by?: string | null;
+  has_credential?: boolean;
 }

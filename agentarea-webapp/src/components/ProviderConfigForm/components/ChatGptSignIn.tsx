@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { LogIn } from "lucide-react";
 import type { ChatGptDeviceCodeResponse } from "@/api/client/types.gen";
@@ -30,9 +30,11 @@ type Step =
 export default function ChatGptSignIn({
   resolveConfigId,
   signedIn,
+  planUsage,
 }: {
   resolveConfigId: () => Promise<string | undefined>;
   signedIn: boolean;
+  planUsage?: ReactNode;
 }) {
   const t = useTranslations("ProviderConfigForm.chatgpt");
   const [step, setStep] = useState<Step>(
@@ -108,6 +110,9 @@ export default function ChatGptSignIn({
         <div className="space-y-2">
           {step.kind === "signedIn" && (
             <StatusIndicator kind="active">{t("signedIn")}</StatusIndicator>
+          )}
+          {step.kind === "signedIn" && planUsage && (
+            <div className="max-w-sm py-1">{planUsage}</div>
           )}
           {step.kind === "failed" && (
             <StatusIndicator kind="failed">{step.message}</StatusIndicator>

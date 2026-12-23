@@ -845,6 +845,22 @@ export const zChatGptSignInResponse = z.object({
 });
 
 /**
+ * PlanUsageWindow
+ */
+export const zPlanUsageWindow = z.object({
+  used_percent: z.number(),
+  window_minutes: z.int().nullable(),
+  resets_at: z.int().nullable(),
+});
+
+/**
+ * PlanUsageResponse
+ */
+export const zPlanUsageResponse = z.object({
+  windows: z.array(zPlanUsageWindow),
+});
+
+/**
  * CheckRequest
  */
 export const zCheckRequest = z.object({
@@ -8088,6 +8104,16 @@ export const zCompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInComplet
  */
 export const zCompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostResponse =
   zChatGptSignInResponse;
+
+export const zGetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetPath = z.object({
+  config_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zGetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponse =
+  zPlanUsageResponse;
 
 export const zListProviderSpecsV1ProviderSpecsGetQuery = z.object({
   is_builtin: z.boolean().nullish(),

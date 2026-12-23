@@ -1664,7 +1664,8 @@
     "table": {
       "name": "Имя",
       "provider": "Провайдер",
-      "models": "Модели"
+      "models": "Модели",
+      "planUsage": "Остаток подписки"
     },
     "noInstancesConfigured": "Нет настроенных моделей",
     "unknownModel": "Неизвестная модель",
@@ -1797,6 +1798,16 @@
       "signedIn": "Вход выполнен. Агенты на этом провайдере работают на подписке ChatGPT.",
       "failed": "Не удалось войти через ChatGPT"
     }
+  },
+  "PlanUsage": {
+    "window": "Лимит",
+    "week": "Неделя",
+    "hours": "{count, plural, one {# час} few {# часа} many {# часов} other {# часа}}",
+    "days": "{count, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+    "left": "Осталось {percent}%",
+    "resets": "Сброс {when}",
+    "unavailable": "ChatGPT не ответил, сколько осталось",
+    "signInExpired": "Вход в ChatGPT больше не работает. Войдите заново."
   },
   "Chat": {
     "writeNewTaskFor": "Напишите новую задачу для {agentName}...",

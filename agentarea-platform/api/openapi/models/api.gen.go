@@ -236,6 +236,24 @@ type ModelInstanceTestResponseCurrency string
 // “decision“. A model has exactly one kind.
 type ModelKind string
 
+// PlanUsageResponse defines model for PlanUsageResponse.
+type PlanUsageResponse struct {
+	// Windows The plan's usage windows, the shorter first
+	Windows []PlanUsageWindow `json:"windows"`
+}
+
+// PlanUsageWindow defines model for PlanUsageWindow.
+type PlanUsageWindow struct {
+	// ResetsAt When the window starts over, Unix seconds
+	ResetsAt *int `json:"resets_at"`
+
+	// UsedPercent Share of the window spent, 0 to 100
+	UsedPercent float32 `json:"used_percent"`
+
+	// WindowMinutes Length of the window: 300 is five hours, 10080 a week
+	WindowMinutes *int `json:"window_minutes"`
+}
+
 // PricingCurrencyResponse defines model for PricingCurrencyResponse.
 type PricingCurrencyResponse struct {
 	Currency string `json:"currency"`
@@ -499,6 +517,9 @@ type ServerInterface interface {
 	// DiscoverModelsV1ProviderConfigsConfigIdDiscoverPost Discover Models
 	// (POST /v1/workspaces/{workspace}/provider-configs/{config_id}/discover)
 	DiscoverModelsV1ProviderConfigsConfigIdDiscoverPost(w http.ResponseWriter, r *http.Request, workspace string, configId openapi_types.UUID)
+	// GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet Get Plan Usage
+	// (GET /v1/workspaces/{workspace}/provider-configs/{config_id}/plan-usage)
+	GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet(w http.ResponseWriter, r *http.Request, workspace string, configId openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -616,6 +637,12 @@ func (_ Unimplemented) CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSign
 // DiscoverModelsV1ProviderConfigsConfigIdDiscoverPost Discover Models
 // (POST /v1/workspaces/{workspace}/provider-configs/{config_id}/discover)
 func (_ Unimplemented) DiscoverModelsV1ProviderConfigsConfigIdDiscoverPost(w http.ResponseWriter, r *http.Request, workspace string, configId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet Get Plan Usage
+// (GET /v1/workspaces/{workspace}/provider-configs/{config_id}/plan-usage)
+func (_ Unimplemented) GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet(w http.ResponseWriter, r *http.Request, workspace string, configId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1313,6 +1340,41 @@ func (siw *ServerInterfaceWrapper) DiscoverModelsV1ProviderConfigsConfigIdDiscov
 	handler.ServeHTTP(w, r)
 }
 
+// GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet operation middleware
+func (siw *ServerInterfaceWrapper) GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "config_id" -------------
+	var configId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "config_id", chi.URLParam(r, "config_id"), &configId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "config_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet(w, r, workspace, configId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1482,6 +1544,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/provider-configs/{config_id}/discover", wrapper.DiscoverModelsV1ProviderConfigsConfigIdDiscoverPost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/provider-configs/{config_id}/plan-usage", wrapper.GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet)
 	})
 
 	return r
@@ -2176,6 +2241,43 @@ func (response DiscoverModelsV1ProviderConfigsConfigIdDiscoverPost422JSONRespons
 	return err
 }
 
+type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetRequestObject struct {
+	Workspace string             `json:"workspace"`
+	ConfigId  openapi_types.UUID `json:"config_id"`
+}
+
+type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponseObject interface {
+	VisitGetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponse(w http.ResponseWriter) error
+}
+
+type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet200JSONResponse PlanUsageResponse
+
+func (response GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet200JSONResponse) VisitGetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet422JSONResponse HTTPValidationError
+
+func (response GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet422JSONResponse) VisitGetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetPricingCurrencyV1PricingCurrencyGet Get Pricing Currency
@@ -2235,6 +2337,9 @@ type StrictServerInterface interface {
 	// DiscoverModelsV1ProviderConfigsConfigIdDiscoverPost Discover Models
 	// (POST /v1/workspaces/{workspace}/provider-configs/{config_id}/discover)
 	DiscoverModelsV1ProviderConfigsConfigIdDiscoverPost(ctx context.Context, request DiscoverModelsV1ProviderConfigsConfigIdDiscoverPostRequestObject) (DiscoverModelsV1ProviderConfigsConfigIdDiscoverPostResponseObject, error)
+	// GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet Get Plan Usage
+	// (GET /v1/workspaces/{workspace}/provider-configs/{config_id}/plan-usage)
+	GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet(ctx context.Context, request GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetRequestObject) (GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -2823,6 +2928,33 @@ func (sh *strictHandler) DiscoverModelsV1ProviderConfigsConfigIdDiscoverPost(w h
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DiscoverModelsV1ProviderConfigsConfigIdDiscoverPostResponseObject); ok {
 		if err := validResponse.VisitDiscoverModelsV1ProviderConfigsConfigIdDiscoverPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet operation middleware
+func (sh *strictHandler) GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet(w http.ResponseWriter, r *http.Request, workspace string, configId openapi_types.UUID) {
+	var request GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetRequestObject
+
+	request.Workspace = workspace
+	request.ConfigId = configId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet(ctx, request.(GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponseObject); ok {
+		if err := validResponse.VisitGetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

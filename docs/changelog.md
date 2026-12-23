@@ -17,6 +17,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 ## [Unreleased]
 
 ### Added
+- A provider signed in with ChatGPT shows how much of the plan is left in each usage window and when it resets (`GET .../provider-configs/{config_id}/plan-usage`).
 - MCP OAuth 2.0 authorization server support with per-user token issuance
 - Compound MCP servers: aggregate multiple MCP servers behind a single endpoint
 - MCP access token management API with scope-based permissions

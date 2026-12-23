@@ -441,6 +441,9 @@ import type {
   GetPaymentHistoryV1AgentsAgentIdWalletPaymentsGetData,
   GetPaymentHistoryV1AgentsAgentIdWalletPaymentsGetErrors,
   GetPaymentHistoryV1AgentsAgentIdWalletPaymentsGetResponses,
+  GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetData,
+  GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetErrors,
+  GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponses,
   GetPolicyRuleV1PoliciesRuleIdGetData,
   GetPolicyRuleV1PoliciesRuleIdGetErrors,
   GetPolicyRuleV1PoliciesRuleIdGetResponses,
@@ -8169,6 +8172,39 @@ export const completeChatgptSignInV1ProviderConfigsConfigIdChatgptSignInComplete
       url: "/v1/workspaces/{workspace}/provider-configs/{config_id}/chatgpt-sign-in/complete",
       ...options,
     });
+
+/**
+ * Get Plan Usage
+ *
+ * How much of its ChatGPT plan the configuration's sign-in has spent, asked of ChatGPT now. It counts everything the account does, outside AgentArea too, and spends none of the plan.
+ */
+export const getPlanUsageV1ProviderConfigsConfigIdPlanUsageGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponses,
+  GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponses,
+    GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/provider-configs/{config_id}/plan-usage",
+    ...options,
+  });
 
 /**
  * List Provider Specs

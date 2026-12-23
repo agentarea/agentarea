@@ -92,6 +92,7 @@ export default function ProviderConfigForm({
   showModelSelection = true,
   autoRedirect = true,
   existingModelInstances = [],
+  planUsage,
 }: ProviderConfigFormProps) {
   const router = useWorkspaceRouter();
   const pathname = useWorkspacePathname();
@@ -673,6 +674,7 @@ export default function ProviderConfigForm({
                     savedConfigId ?? (await createForSignIn())
                   }
                   signedIn={isEdit && !!initialData?.has_credential}
+                  planUsage={planUsage}
                 />
               ) : undefined
             }

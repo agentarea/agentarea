@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { AlertCircle, Check } from "lucide-react";
@@ -11,9 +12,13 @@ import { ProviderConfig } from "./types";
 
 interface ProviderConfigCardProps {
   config: ProviderConfig;
+  planUsage?: ReactNode;
 }
 
-export function ProviderConfigCard({ config }: ProviderConfigCardProps) {
+export function ProviderConfigCard({
+  config,
+  planUsage,
+}: ProviderConfigCardProps) {
   const t = useTranslations("Models");
   const modelInstances = config.model_instances || [];
 
@@ -38,6 +43,7 @@ export function ProviderConfigCard({ config }: ProviderConfigCardProps) {
           {t("noInstancesConfigured")}
         </Badge>
       )}
+      {planUsage && <div className="mt-3">{planUsage}</div>}
     </LinkedCard>
   );
 }

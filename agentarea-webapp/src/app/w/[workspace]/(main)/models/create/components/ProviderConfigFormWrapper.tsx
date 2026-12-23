@@ -1,7 +1,12 @@
-import type { ModelInstanceResponse } from "@/api/client/types.gen";
 import { getTranslations } from "next-intl/server";
+import type { ModelInstanceResponse } from "@/api/client/types.gen";
+import PlanUsage from "@/components/PlanUsage";
 import ProviderConfigForm from "@/components/ProviderConfigForm";
-import { getProviderConfig, listModelInstances } from "@/lib/api";
+import {
+  getProviderConfig,
+  listModelInstances,
+  listProviderSpecs,
+} from "@/lib/api";
 
 interface ProviderConfigFormWrapperProps {
   preselectedProviderId?: string;
@@ -17,19 +22,28 @@ export default async function ProviderConfigFormWrapper({
   // Load initial data if in edit mode
   let initialData = undefined;
   let existingModelInstances: ModelInstanceResponse[] = [];
+  let onChatGptPlan = false;
 
   if (isEdit && preselectedProviderId) {
     try {
-      const [configResponse, instancesResponse] = await Promise.all([
-        getProviderConfig(preselectedProviderId),
-        listModelInstances({
-          provider_config_id: preselectedProviderId,
-          is_active: true,
-        }),
-      ]);
+      const [configResponse, instancesResponse, specsResponse] =
+        await Promise.all([
+          getProviderConfig(preselectedProviderId),
+          listModelInstances({
+            provider_config_id: preselectedProviderId,
+            is_active: true,
+          }),
+          listProviderSpecs(),
+        ]);
 
       initialData = configResponse;
-      existingModelInstances = (instancesResponse.data as ModelInstanceResponse[]) || [];
+      onChatGptPlan =
+        configResponse.has_credential &&
+        specsResponse.data?.find(
+          (spec) => spec.id === configResponse.provider_spec_id
+        )?.auth === "chatgpt";
+      existingModelInstances =
+        (instancesResponse.data as ModelInstanceResponse[]) || [];
     } catch (error) {
       console.error("Failed to load provider config for editing:", error);
       return (
@@ -48,6 +62,11 @@ export default async function ProviderConfigFormWrapper({
         isClear={true}
         initialData={initialData}
         existingModelInstances={existingModelInstances}
+        planUsage={
+          onChatGptPlan && preselectedProviderId ? (
+            <PlanUsage configId={preselectedProviderId} />
+          ) : undefined
+        }
       />
     </div>
   );
