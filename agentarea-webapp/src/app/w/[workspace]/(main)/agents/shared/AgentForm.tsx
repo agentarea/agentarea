@@ -52,9 +52,9 @@ import {
   BasicInformation,
   BehaviorConfig,
   DelegationConfig,
-  TaskToolsConfig,
   PresetPicker,
   SkillsConfig,
+  TaskToolsConfig,
   ToolConfig,
   TriggersConfig,
 } from "../create/components";
@@ -514,7 +514,10 @@ export default function AgentForm({
           >
             {formError && <FormError className="mb-4">{formError}</FormError>}
             {saved && (
-              <p className="mb-4 text-caption text-muted-foreground" role="status">
+              <p
+                className="mb-4 text-caption text-muted-foreground"
+                role="status"
+              >
                 {tCommon("saved")}
               </p>
             )}
