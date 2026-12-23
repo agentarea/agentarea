@@ -278,8 +278,9 @@ type ToolCallResult struct {
 	Images                   []ImageRef `json:"images"`
 	// RemoteTask is the task a remote delegate still runs; the answer is not known yet.
 	RemoteTask *api.RemoteAgentTask `json:"remote_task"`
-	// Kept: the answer is where the script that made the call reads it.
-	Kept bool `json:"kept,omitempty"`
+	// Kept: the answer, AnswerBytes long, is where the script that made the call reads it.
+	Kept        bool `json:"kept,omitempty"`
+	AnswerBytes int  `json:"answer_bytes,omitempty"`
 }
 
 // RemoteTaskRequest reads or stops the task a remote delegate call started.

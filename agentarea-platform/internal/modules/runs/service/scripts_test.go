@@ -147,3 +147,27 @@ func TestAnswersAreReadFromTheTasksOwnStore(t *testing.T) {
 		}
 	}
 }
+
+func TestALargeBatchIsMadeInSeveralRounds(t *testing.T) {
+	tool := &answering{out: ToolOutput{Success: true, Result: `1`}}
+	res, made := playScript(t, scriptService(newMemBlob(), tool), `
+		const r = await Promise.all(Array.from({ length: 120 }, (_, i) => tools.crm.list({ i, body: "x".repeat(i < 10 ? 200000 : 10) })));
+		return r.length;`)
+	if res.Result != "120" || len(made) != 120 {
+		t.Fatalf("%+v after %d calls", res, len(made))
+	}
+	for i, inv := range tool.got {
+		if inv.Args["i"] != float64(i) {
+			t.Fatalf("call %d had the arguments of %v", i, inv.Args["i"])
+		}
+	}
+}
+
+func TestAnswersTooLargeTogetherAreNotLoaded(t *testing.T) {
+	big, _ := json.Marshal(strings.Repeat("x", 7<<20))
+	res, _ := playScript(t, scriptService(newMemBlob(), &answering{out: ToolOutput{Success: true, Result: string(big)}}),
+		`await Promise.all([1, 2, 3].map(() => tools.crm.list())); return 1;`)
+	if res.Success || !strings.Contains(res.Error, "more than the 16 MiB a script can hold") || !strings.Contains(res.Error, "3 tool call(s)") {
+		t.Fatalf("%+v", res)
+	}
+}

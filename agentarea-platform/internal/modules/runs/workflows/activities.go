@@ -462,7 +462,7 @@ func (a *Activities) ExecuteTool(ctx context.Context, req ToolCallRequest) (Tool
 		Attempt: res.Attempt, Source: o.Source, ServerInstanceID: o.ServerInstanceID, ServerName: o.ServerName,
 		ServerIcon: o.ServerIcon, StructuredContent: o.StructuredContent, StructuredContentDropped: o.StructuredContentDropped,
 		MCPAppTool: o.MCPAppTool, Images: fromImageRefs(res.Images), RemoteTask: o.RemoteTask,
-		Kept: res.Kept,
+		Kept: res.Kept, AnswerBytes: res.AnswerBytes,
 	}
 	if o.ModelBilling != nil {
 		c := ChargeLine(*o.ModelBilling)

@@ -86,10 +86,12 @@ rule for `agentarea/code` decides whether the agent may write scripts at all.
 
 | What | Limit |
 |---|---|
-| Tool calls of one script | 200, up to 10 at once |
+| Tool calls of one script | 200 |
 | Code | 64 KB |
+| Calls at once | 10, or the policy's `max_tool_calls_per_turn` when it is lower |
+| Arguments of one call; of all calls together | 256 KB; 4 MB |
 | Computing between two calls | 10 seconds, 128 MB of memory |
-| One answer; all answers of a script | 8 MB; 32 MB |
+| One answer; all answers of a script | 8 MB; 16 MB |
 
 A returned value over 8000 characters is saved whole as a file of the task,
 where the [shell](/concepts/sandbox/sessions) can work on it; the agent reads

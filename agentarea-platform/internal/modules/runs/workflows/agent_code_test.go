@@ -3,6 +3,7 @@ package workflows
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -28,6 +29,8 @@ type scriptedRun struct {
 	scripts map[string]code.Script
 	answers map[string]map[int]code.Answer
 	rounds  []RunScriptRequest
+	// broken is the number of settled calls from which rounds fail; 0 for none.
+	broken int
 }
 
 func newScriptedRun(t *testing.T) (*scriptedRun, *testsuite.TestWorkflowEnvironment) {
@@ -61,7 +64,7 @@ func newScriptedRun(t *testing.T) (*scriptedRun, *testsuite.TestWorkflowEnvironm
 	}
 	// The engine compiles on its first run, longer under the race detector than a workflow
 	// test may stand still.
-	if _, err := scriptEngine.Run(context.Background(), code.Script{JS: "export default async function script() {}"}, nil); err != nil {
+	if _, err := scriptEngine.Run(context.Background(), code.Script{JS: "export default async function script() {}"}, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	env := newEnv(t, f.fakeRun)
@@ -86,8 +89,12 @@ func (f *scriptedRun) keep(req ToolCallRequest, a code.Answer) ToolCallResult {
 func (f *scriptedRun) runScript(ctx context.Context, req RunScriptRequest) (RunScriptResult, error) {
 	f.mu.Lock()
 	f.rounds = append(f.rounds, req)
+	if f.broken > 0 && req.Settled >= f.broken {
+		f.mu.Unlock()
+		return RunScriptResult{}, errors.New("storage is down")
+	}
 	if req.Start != nil {
-		js, err := code.Compile(req.Start.Source)
+		js, err := scriptEngine.Compile(ctx, req.Start.Source)
 		if err != nil {
 			f.mu.Unlock()
 			return RunScriptResult{Error: err.Error()}, nil
@@ -111,7 +118,7 @@ func (f *scriptedRun) runScript(ctx context.Context, req RunScriptRequest) (RunS
 	for _, r := range req.Refused {
 		answers[r.N] = code.Answer{Tool: r.Tool, Error: &r.Error}
 	}
-	out, err := scriptEngine.Run(ctx, s, answers)
+	out, err := scriptEngine.Run(ctx, s, len(answers), func(context.Context) ([]code.Answer, error) { return answers, nil })
 	if err != nil {
 		return RunScriptResult{}, err
 	}
@@ -310,5 +317,47 @@ func TestTheModelCannotCallAConnectionPastItsScript(t *testing.T) {
 	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
 	if len(f.toolCalls) != 0 || !strings.Contains(f.answer(t), "not available to this agent") {
 		t.Fatalf("calls %v, the model read %q", f.called(), f.answer(t))
+	}
+}
+
+func TestAScriptThePlatformCannotFinishSaysWhatItDid(t *testing.T) {
+	f, env := newScriptedRun(t)
+	f.broken = 1
+	f.script(`await tools.mail.send({ id: 1 }); return 1;`)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+	if got := f.answer(t); !strings.Contains(got, "Its 1 calls were made and stay done") {
+		t.Fatalf("the model read %q", got)
+	}
+}
+
+// What a script logs or throws can be customer data; an event is read by more people than
+// the conversation is.
+func TestTheEventOfAFailedScriptDoesNotCarryItsErrorsText(t *testing.T) {
+	f, env := newScriptedRun(t)
+	f.script(`throw new Error("the card is 4111");`)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+	if got := f.answer(t); !strings.Contains(got, "4111") {
+		t.Fatalf("the model read %q", got)
+	}
+	for _, e := range f.eventData(parentTask, domain.EventToolResult) {
+		delete(e, "arguments")
+		if raw, _ := json.Marshal(e); strings.Contains(string(raw), "4111") {
+			t.Fatalf("event %s", raw)
+		}
+	}
+}
+
+func TestAScriptStopsWhenItsAnswersAreTooLargeTogether(t *testing.T) {
+	f, env := newScriptedRun(t)
+	keep := f.tool
+	f.tool = func(req ToolCallRequest) (ToolCallResult, error) {
+		res, err := keep(req)
+		res.AnswerBytes = 6 << 20
+		return res, err
+	}
+	f.script(`for (let id = 0; ; id++) await tools.crm.get({ id });`)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+	if got := f.answer(t); len(f.toolCalls) != 3 || !strings.Contains(got, "more than 16 MB together. 3 calls were made") {
+		t.Fatalf("%d calls, the model read %q", len(f.toolCalls), got)
 	}
 }

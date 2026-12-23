@@ -14,8 +14,13 @@ import (
 // CodeToolset is the code toolset whose one tool runs a script over the agent's connections.
 const CodeToolset = "agentarea/code"
 
-// MaxCodeCalls is how many tool calls one script may make.
-const MaxCodeCalls = 200
+// Bounds of one script over all its rounds: its tool calls, the bytes their answers take
+// together, and the characters of their arguments, which the run's history carries.
+const (
+	MaxCodeCalls       = 200
+	MaxCodeAnswerBytes = 16 << 20
+	MaxCodeArgsChars   = 4 << 20
+)
 
 // codeCatalogChars is how much of the code tool's description its catalog may take.
 const codeCatalogChars = 12000

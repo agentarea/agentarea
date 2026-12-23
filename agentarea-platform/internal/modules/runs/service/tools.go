@@ -65,8 +65,9 @@ type ToolResult struct {
 	CostMetered bool
 	Replayed    bool
 	Attempt     *int
-	// Kept: the answer is where the script that made the call reads it.
-	Kept bool
+	// Kept: the answer, AnswerBytes long, is where the script that made the call reads it.
+	Kept        bool
+	AnswerBytes int
 }
 
 // connection is the connection a call runs on and its declared cost.

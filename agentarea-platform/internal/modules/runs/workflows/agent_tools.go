@@ -584,6 +584,9 @@ func (r *agentRun) recordToolResult(ctx workflow.Context, c ToolCall, args map[s
 	}
 	r.chargeTool(res)
 	scripted := r.scripted[c.ID]
+	if scripted != nil {
+		scripted.answer = res.AnswerBytes
+	}
 	if !res.Success {
 		msg := firstNonEmpty(res.Error, res.Result, "Tool execution failed")
 		switch {

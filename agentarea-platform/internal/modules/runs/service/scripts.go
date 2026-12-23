@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -20,7 +21,11 @@ const (
 	parallelScripts = 4
 	// maxScriptAnswer and maxScriptAnswers bound one call's answer, and a script's all together.
 	maxScriptAnswer  = 8 << 20
-	maxScriptAnswers = 32 << 20
+	maxScriptAnswers = domain.MaxCodeAnswerBytes
+	// maxRoundCalls and maxRoundArgs bound the calls one round answers with, which the run's
+	// history carries; the script gets the rest of a larger batch in the rounds after it.
+	maxRoundCalls = 50
+	maxRoundArgs  = 1 << 20
 	// scriptAnswerPreview is how much of an answer a call's event shows.
 	scriptAnswerPreview = 2000
 	parallelReads       = 16
@@ -88,7 +93,7 @@ func (s *Service) answerScript(ctx context.Context, p Principal, in ToolCall, re
 		}
 		return res
 	}
-	res.Kept = true
+	res.Kept, res.AnswerBytes = true, len(body)
 	return res
 }
 
@@ -138,30 +143,35 @@ func (s *Service) RunScript(ctx context.Context, p Principal, in ScriptRound) (S
 	if err != nil {
 		return ScriptResult{}, err
 	}
-	answers, err := s.scriptAnswers(ctx, p, in)
-	if err != nil {
-		return ScriptResult{}, err
-	}
-	size := 0
-	for _, a := range answers {
-		size += len(a.Value)
-	}
-	if size > maxScriptAnswers {
-		return ScriptResult{Error: scriptFailure(fmt.Sprintf("the answers its calls got take %d MiB together, more than the %d MiB a script can hold; "+
-			"split the job into several scripts", size>>20, maxScriptAnswers>>20), nil, in.Settled)}, nil
-	}
-	out, err := s.d.Code.Run(ctx, script, answers)
+	out, err := s.d.Code.Run(ctx, script, in.Settled, func(ctx context.Context) ([]code.Answer, error) { return s.scriptAnswers(ctx, p, in) })
 	switch {
+	case errors.Is(err, errAnswersTooLarge):
+		return ScriptResult{Error: scriptFailure(fmt.Sprintf("the answers its calls got take more than the %d MiB a script can hold; "+
+			"split the job into several scripts", maxScriptAnswers>>20), nil, in.Settled)}, nil
 	case errors.Is(err, code.ErrDiverged):
 		return ScriptResult{}, nonRetryable("ScriptDiverged", err.Error(), err)
 	case err != nil:
 		return ScriptResult{}, err
 	case len(out.Pending) > 0:
-		return ScriptResult{Pending: out.Pending}, nil
+		return ScriptResult{Pending: firstCalls(out.Pending)}, nil
 	case out.Error != "":
 		return ScriptResult{Error: scriptFailure(out.Error, out.Logs, in.Settled)}, nil
 	}
 	return ScriptResult{Success: true, Result: s.scriptResult(ctx, p, in, out)}, nil
+}
+
+var errAnswersTooLarge = errors.New("the answers of the script are too large together")
+
+// firstCalls are the calls of a batch the run makes now.
+func firstCalls(calls []code.Call) []code.Call {
+	size := 0
+	for i, c := range calls {
+		raw, _ := json.Marshal(c.Args)
+		if size += len(raw); i > 0 && (i == maxRoundCalls || size > maxRoundArgs) {
+			return calls[:i]
+		}
+	}
+	return calls
 }
 
 func (s *Service) script(ctx context.Context, p Principal, in ScriptRound) (code.Script, error) {
@@ -174,7 +184,7 @@ func (s *Service) script(ctx context.Context, p Principal, in ScriptRound) (code
 		var script code.Script
 		return script, json.Unmarshal([]byte(body), &script)
 	}
-	js, err := code.Compile(in.Start.Source)
+	js, err := s.d.Code.Compile(ctx, in.Start.Source)
 	if err != nil {
 		return code.Script{}, err
 	}
@@ -208,6 +218,7 @@ func (s *Service) scriptAnswers(ctx context.Context, p Principal, in ScriptRound
 		answers[r.N] = code.Answer{Tool: r.Tool, Error: &r.Error}
 	}
 	errs := make([]error, in.Settled)
+	var size atomic.Int64
 	slots := make(chan struct{}, parallelReads)
 	var wg sync.WaitGroup
 	for n := range in.Settled {
@@ -217,7 +228,12 @@ func (s *Service) scriptAnswers(ctx context.Context, p Principal, in ScriptRound
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()
+			if size.Load() > maxScriptAnswers {
+				errs[n] = errAnswersTooLarge
+				return
+			}
 			body, err := s.getText(ctx, domain.CodeKey(p.WorkspaceID, in.TaskID, in.Script, strconv.Itoa(n)))
+			size.Add(int64(len(body)))
 			if err == nil {
 				err = json.Unmarshal([]byte(body), &answers[n])
 			}
@@ -227,6 +243,9 @@ func (s *Service) scriptAnswers(ctx context.Context, p Principal, in ScriptRound
 		})
 	}
 	wg.Wait()
+	if size.Load() > maxScriptAnswers {
+		return nil, errAnswersTooLarge
+	}
 	return answers, errors.Join(errs...)
 }
 
